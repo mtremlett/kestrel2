@@ -408,11 +408,11 @@ def test_a_run_that_failed_is_code_1_and_recorded_and_the_next_run_tries_again_b
     assert "8 of 9 steps done on VUAG" in (said := capsys.readouterr().out)
     assert "A later day tries again; the account left as found." in said
     root = tmp_path / "conformance"
-    with (root / "trades-london-20261116-1005.csv").open(newline="", encoding="utf-8") as kept:
+    with (root / "tried-london-20261116-1005.csv").open(newline="", encoding="utf-8") as kept:
         assert list(csv.reader(kept))[-1][1:3] == ["the run", "FAILED, at: the stop triggered"]
     assert (root / "ended-london-20261116-1005.csv").exists()  # the desk's check is told it ended
     _run(tmp_path, MON + timedelta(minutes=30), "london")  # the loop's next: a record of its own
-    assert len(list(root.glob("trades-london-*"))) == 2
+    assert len(list(root.glob("tr*-london-*"))) == 2
 
 
 def test_beside_a_desk_holding_it_trades_another_line_ends_flat_and_names_a_holding_moved(
@@ -496,9 +496,7 @@ def test_an_own_book_share_the_broker_sold_is_settled_from_its_fills_and_the_run
     monkeypatch.setattr(placing, "Paper", lambda _list, _root, _clock, door: _seen(door) or Told())
     _run(tmp_path, MON, "london")
     assert "NOT BEGUN" not in capsys.readouterr().out
-    rows = "".join(
-        x.read_text(encoding="utf-8") for x in (tmp_path / "conformance").glob("trades-*")
-    )
+    rows = "".join(x.read_text(encoding="utf-8") for x in (tmp_path / "conformance").glob("tr*-*"))
     assert f"VUAG settled from the broker's fills: {sale.order_id} -1" in rows
 
 
@@ -557,7 +555,7 @@ def test_a_run_with_a_step_not_tried_reads_part_by_name_never_whole(
     monkeypatch.setattr(broker, "place", unfilled)
     assert _run(tmp_path, MON, "london") == 0  #: the broker's answer, never a failure
     said = capsys.readouterr().out
-    record = tmp_path / "conformance" / "trades-london-20261116-1005.csv"
+    record = tmp_path / "conformance" / "tried-london-20261116-1005.csv"
     with record.open(newline="", encoding="utf-8") as kept:
         rows = list(csv.reader(kept))
     buy = next(row[1] for row in rows if row[2].startswith(parts.NO_FILL))

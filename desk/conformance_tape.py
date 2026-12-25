@@ -60,7 +60,18 @@ RUN_LONGEST = timedelta(minutes=30)  #: a tape with no end mark, older than this
 def tape_end(record: Path) -> Path:
     """The mark a run leaves beside its tape when it ends, however it ends, the order code it ran
     in it: no reader ever holds the tape a run is replacing (Windows, pattern 19)."""
-    return record.with_name(record.name.replace("trades-", "ended-", 1))
+    return record.with_name(re.sub(r"^(trades|tried)-", "ended-", record.name))
+
+
+def apart(record: Path, clean: bool) -> Path:
+    """The tape a run keeps: as it is when the run ended clean; else tried-..., a name the
+    pre-flight's order test check never reads, though it still counts among the day's tries."""
+    kept = record.with_name(record.name.replace("trades-", "tried-", 1))
+    if clean or not record.exists():
+        return record
+    kept.write_text(record.read_text(encoding="utf-8"), encoding="utf-8")  # bounded: a dozen rows
+    record.unlink()
+    return kept
 
 
 def running(root: Path, now: datetime) -> str | None:
@@ -78,7 +89,8 @@ def made(root: Path, market: str, now: datetime) -> tuple[str, bool]:
     """Why the market is owed no more runs today (empty: one is owed), and whether a clean one is
     why. ONE clean run of the order code as it is now; a second try when the first was not clean;
     a change to the order code is owed its own, RUNS_A_DAY in all."""
-    ran = [t.name for t in root.glob(f"trades-{market}-{now:%Y%m%d}-*.csv")]
+    found = (root.glob(f"{kind}-{market}-{now:%Y%m%d}-*.csv") for kind in ("trades", "tried"))
+    ran = [t.name for tapes in found for t in tapes]
     ends = {name: tape_end(root / name) for name in ran}
     #: a run that died left no mark: it is counted a try of the code as it is
     code = dict.fromkeys(ran, "")

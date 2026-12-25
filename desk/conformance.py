@@ -332,6 +332,7 @@ def _lived(side: Side, run: Plan, note: Callable[[str, str], None], record: Path
         return live(side, run, note)
     except BaseException:  #: whatever stopped the run, the account is still put back
         _leave(side, run)
+        tape.apart(record, False)
         raise
     finally:
         tape.tape_end(record).write_text(tape.ORDER_CODE)
@@ -527,7 +528,6 @@ def trade(
     now, refused = clock(), next(x for x in REFERENCE if x.retail is False)
     seed, home = (int(now.timestamp()) if seeded else None), root.parent
     door = paper.Door(CLIENTS[market])  #: this market's own client; its apart set later
-
     if barred := _barred(root, market, now, door, partial(_book_died, root, clock, door)):
         return barred
     today, fits = now.date(), (MARKETS[market], 1, True)  #: the venue's own, plain, open to retail
@@ -560,8 +560,9 @@ def trade(
     failed += [f"{s} (THE TWO SIDES DID DIFFERENT THINGS)" for s in differ if s not in failed]
     part, untried = _closed(note, rows, failed)
     done = len(beside) - len(failed) - len(untried)
-    counts = (market, done, len(beside), run.second.line.symbol, record)
     fault = _moved(door, held)
+    kept = tape.apart(record, not (failed or fault or untried or part))
+    counts = (market, done, len(beside), run.second.line.symbol, kept)
     return not (failed or fault), _told(counts, seed, failed, rows, run) + part + fault + _aside(
         aside
     )
