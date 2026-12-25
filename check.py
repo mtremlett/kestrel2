@@ -660,13 +660,18 @@ def _take(path: Path) -> bool:
     return True
 
 
+#: the most at once on this PC: on 25 December the shipping checks alone filled it (RB-810)
+TURNS = 3
+
+
 @contextlib.contextmanager
 def turn() -> Iterator[None]:
-    """AT MOST N FULL CHECKS AT ONCE ON ONE PC. Up to twelve sessions check side by side on
-    the operator's PC; on 14 November six at once took nine minutes each against thirty
-    seconds alone. KESTREL_CHECK_TURNS=N (set by the runner) makes a check wait its turn;
-    unset, on GitHub or in a person's own run, nothing waits."""
-    turns = int(os.environ.get("KESTREL_CHECK_TURNS") or 0)
+    """AT MOST N CHECKS AT ONCE ON ONE PC, the full one, --changed and --ship alike (RB-810).
+    Up to twelve sessions check side by side on the operator's PC; on 14 November six at once
+    took nine minutes each against thirty seconds alone. KESTREL_CHECK_TURNS=N (set by the
+    runner) makes a check wait its turn; unset, on GitHub or in a person's own run, nothing
+    waits."""
+    turns = min(int(os.environ.get("KESTREL_CHECK_TURNS") or 0), TURNS)
     if turns <= 0:
         yield
         return
@@ -684,9 +689,15 @@ def turn() -> Iterator[None]:
                     path.unlink(missing_ok=True)
                 return
         if not told:
-            print(f"  waiting for a turn: {turns} full checks at once on this PC")
+            print(f"  waiting for a turn: {turns} checks at once on this PC", flush=True)
             told = True
         time.sleep(WAIT_SECONDS)
+
+
+def _in_turn(steps: list[Step]) -> int:
+    """The shipping check, which waits its turn like the full one."""
+    with turn():
+        return _check(steps)
 
 
 def run(name: str, command: list[str]) -> tuple[str, int, float]:
@@ -811,7 +822,7 @@ def main(argv: list[str] | None = None) -> int:
         #: the guards judge the title and the box it ticks before its commit and pull request exist
         os.environ.update(KESTREL2_TITLE=args.ship, KESTREL2_BODY=said)
         fetch_seconds()
-        return ship(args.ship, args.claim, paths, said, _check, _do, branch, _proof)
+        return ship(args.ship, args.claim, paths, said, _in_turn, _do, branch, _proof)
     if args.scenes:
         steps = [("scenes", ["pytest", "tests/scenes", "-q", "-v"])]
     elif args.changed:
@@ -829,7 +840,7 @@ def main(argv: list[str] | None = None) -> int:
         steps = share(steps[0][1], part, parts)
 
     results: list[tuple[str, int, float]] = []
-    with turn() if steps is FULL else contextlib.nullcontext():
+    with turn() if steps is FULL or args.changed else contextlib.nullcontext():
         (_until_red if args.changed or args.fast else _steps)(steps, results)
     _keep_seconds(args.shard, results)
     return _report(results)

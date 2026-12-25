@@ -63,6 +63,14 @@ class Given:
     tick: Callable[[], float] = clocks.monotonic
 
 
+def _both(home: Path, sql: str, *args: Any) -> list[Any]:
+    rows: list[Any] = []
+    for uri in ((home / name).as_uri() for name in (bars.LIVE, bars.HISTORY)):
+        with closing(sqlite3.connect(f"{uri}?mode=ro", uri=True, timeout=bars.WAIT)) as db:
+            rows += db.execute(sql, args).fetchall()
+    return rows
+
+
 def scan(home: Path, due: Mapping[str, date]) -> Seen:
     """Each held span's (newest day in either database, fresh); a row with no bar is none held."""
     sql = (
@@ -70,10 +78,7 @@ def scan(home: Path, due: Mapping[str, date]) -> Seen:
         "symbol = h.symbol AND span = h.span) n FROM held h WHERE n NOT NULL AND "
         "span IN ('1m','2m','five-minute','10m','15m','30m','1h','4h','1wk','daily')"
     )
-    rows: list[Any] = []
-    for uri in ((home / name).as_uri() for name in (bars.LIVE, bars.HISTORY)):
-        with closing(sqlite3.connect(f"{uri}?mode=ro", uri=True, timeout=bars.WAIT)) as db:
-            rows += db.execute(sql).fetchall()
+    rows = _both(home, sql)
     seen: Seen = {}
     for venue, symbol, span, at in sorted(r for r in rows if r[0] in due):  # the newest is last
         day = date.fromordinal(at) if span == DAILY else (EPOCH + timedelta(seconds=at)).date()
@@ -83,32 +88,35 @@ def scan(home: Path, due: Mapping[str, date]) -> Seen:
     return seen
 
 
+#: a row's next bar by the store's own key: read whole, a pass took over 55 minutes (25 Dec)
+_NEXT = """SELECT venue, symbol, span, (SELECT min(at) FROM bar
+    WHERE venue = h.venue AND symbol = h.symbol AND span = h.span"""
+
+
 def firsts(home: Path, also: tuple[str, ...] = ()) -> dict[Key, dict[str, date]]:
     """Each short span's first held day (and that of each span in `also`), in either database."""
-    spans = (*store_depth.HELD_BACK, *also)
-    sql = "SELECT venue, symbol, span, min(at) FROM bar WHERE span IN (%s) GROUP BY 1, 2, 3"
-    out: dict[Key, dict[str, date]] = {}
-    for name in (bars.LIVE, bars.HISTORY):
-        with closing(sqlite3.connect(f"{(home / name).as_uri()}?mode=ro", uri=True)) as db:
-            for venue, symbol, span, at in db.execute(sql % ",".join("?" * len(spans)), spans):
-                day = (EPOCH + timedelta(seconds=at)).date()
-                held = out.setdefault((venue, symbol), {})
-                held[span] = min(day, held.get(span, day))
+    spans, out = (*store_depth.HELD_BACK, *also), dict[Key, dict[str, date]]()
+    sql = f"{_NEXT}) n FROM held h WHERE n NOT NULL AND span IN ({','.join('?' * len(spans))})"
+    for venue, symbol, span, at in _both(home, sql, *spans):
+        day, held = (EPOCH + timedelta(seconds=at)).date(), out.setdefault((venue, symbol), {})
+        held[span] = min(day, held.get(span, day))
     return out
 
 
 def holes(home: Path) -> dict[Key, dict[str, date]]:
     """Each line's first session in a short span's held days with a daily bar and none of the
     span's, in either database; a day with no daily bar is one the line never traded."""
-    spans = (DAILY, *(store_depth.HELD_BACK.keys() - store_depth.FROM_1M))
-    sql = "SELECT DISTINCT venue, symbol, span, IIF(span = ?, at, at / 86400 + 719163) FROM bar "
+    spans = store_depth.HELD_BACK.keys() - store_depth.FROM_1M
+    sql = f"WITH RECURSIVE h AS ({_NEXT}) at FROM held h WHERE span IN "
+    sql += f"({','.join('?' * len(spans))}) UNION ALL {_NEXT} AND at >= (h.at / 86400 + 1) * 86400)"
+    sql += " FROM h WHERE h.at NOT NULL) SELECT * FROM h WHERE at NOT NULL"
     held: dict[tuple[str, ...], set[int]] = {}
-    for name in (bars.LIVE, bars.HISTORY):
-        with closing(sqlite3.connect(f"{(home / name).as_uri()}?mode=ro", uri=True)) as db:
-            for *line, day in db.execute(
-                sql + f"WHERE span IN ({','.join('?' * len(spans))})", (DAILY, *spans)
-            ):
-                held.setdefault(tuple(line), set()).add(day)
+    for *line, at in _both(home, sql, *spans):
+        held.setdefault(tuple(line), set()).add(at // 86400 + 719163)
+    sql = "SELECT h.venue, h.symbol, h.span, b.at FROM held h CROSS JOIN bar b USING (venue, "
+    sql += "symbol, span) WHERE h.span = ? AND b.at > ?"
+    for *line, day in _both(home, sql, DAILY, min(map(min, held.values()), default=0)):
+        held.setdefault(tuple(line), set()).add(day)
     out: dict[Key, dict[str, date]] = {}
     for (venue, symbol, span), days in held.items():
         traded = held.get((venue, symbol, DAILY), set()) - days

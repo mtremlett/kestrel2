@@ -359,3 +359,19 @@ def test_a_grid_pass_calls_no_variant_maker_and_still_writes_its_count(
     sweep.main([str(tmp_path)] * 3)
     assert not called, "the grid pass still runs the old ladder's variant maker"
     assert '"died": []' in capsys.readouterr().out.splitlines()[-1]
+
+
+def test_the_old_ladders_variant_maker_is_gone_and_nothing_names_it() -> None:
+    """The old ladder's variant maker (lab/chain) is deleted, and nothing still names it."""
+    root = Path(__file__).resolve().parents[2]
+    assert not (root / "lab" / "chain.py").exists()
+    assert not (root / "tests" / "unit" / ("test_lab" + "_chain.py")).exists()
+    marks = ("test_lab" + "_chain", "lab/" + "chain.py", "lab." + "chain")
+    files = [*(root / "lab").rglob("*.py"), *(root / "tests").rglob("*.py")]
+    files += [*(root / "manifest").glob("*.toml"), root / "manifest.toml"]
+    named = sorted(
+        f.relative_to(root).as_posix()
+        for f in files
+        if any(m in f.read_text(encoding="utf-8") for m in marks)
+    )
+    assert named == [], f"still named in {named}"
