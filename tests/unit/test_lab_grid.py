@@ -16,7 +16,7 @@ from test_strategy import GOLDEN, START, _bars, _jumpy, _walk
 from desk import strategy
 from desk.store import Bar
 from desk.strategy import Action
-from lab import grid
+from lab import block_stops, grid, presets
 from lab.block_stops import FixedStop, SupportTrail
 from lab.presets import STOP_BLOCKS, Overlay
 
@@ -204,8 +204,6 @@ def test_his_fixed_three_per_cent_stop_on_the_grid_leaves_where_the_stop_block_l
             out.append(holding)
         return out
 
-    stopped = getattr(grid, "stopped", None)
-    assert stopped is not None, "the fast engine has no way to lay a stop over a strategy"
     fired = 0
     for seed in (1, 2, 3):
         bars = _walk(seed, 1200)
@@ -215,7 +213,7 @@ def test_his_fixed_three_per_cent_stop_on_the_grid_leaves_where_the_stop_block_l
                 plain = grid.held(name, p).tolist()
             except grid.TooClose:
                 continue
-            found = stopped(name, p, Overlay.FIXED).tolist()
+            found = grid.held(name, p, Overlay.FIXED).tolist()
             assert found == walked(name, bars, p), f"{name} on walk {seed}"
             fired += found != plain
     assert fired, "the stop never fired on any walk: the test proves nothing"
@@ -248,7 +246,7 @@ def test_his_five_bar_support_trail_on_the_grid_leaves_where_the_trail_block_lea
                 plain = grid.held(name, p).tolist()
             except grid.TooClose:
                 continue
-            found = grid.stopped(name, p, Overlay.SUPPORT_TRAIL).tolist()
+            found = grid.held(name, p, Overlay.SUPPORT_TRAIL).tolist()
             assert found == walked(name, bars, p), f"{name} on walk {seed}"
             fired += found != plain
     assert fired, "the trail never fired on any walk: the test proves nothing"
@@ -275,3 +273,38 @@ def test_the_grid_hands_each_strategys_trades_as_the_desks_decisions_make_them()
             except grid.TooClose:
                 continue
             assert found == trades, f"{name} on walk {seed}"
+
+
+def _ratchet_walk(name: str, bars: Sequence[Bar]) -> list[bool]:
+    """The rule with his ATR ratchet laid over it, bar by bar: in, it stays while the rule
+    stays and the lab's own ratchet block does not fire; out, it enters when the rule enters."""
+    enter, stay = grid.RULES[name](grid.prices(bars))
+    _, v = presets.STOP_BLOCKS[presets.Overlay.ATR_RATCHET]
+    block = block_stops.AtrRatchet(int(v["n"]), Decimal(v["k"]), Decimal(v["step"]))
+    holding, out = False, list[bool]()
+    for n, bar in enumerate(bars):
+        fires = block.see(bar, holding)
+        holding = bool(stay[n]) and not fires if holding else bool(enter[n])
+        out.append(holding)
+    return out
+
+
+def test_his_atr_ratchet_on_the_grid_leaves_where_the_ratchet_block_leaves() -> None:
+    """Each of the five with his ATR ratchet (14, 2, 1, read from his stops' one home) holds,
+    after every bar, what the lab's ratchet block walked bar by bar holds, on the walk whole
+    and cut short; refused only where floating point cannot call it, never guessed."""
+    stop, fired, answered = presets.Overlay.ATR_RATCHET, 0, 0
+    for seed in (1, 2, 3):
+        bars = _walk(seed, 1200)
+        for name in grid.RULES:
+            plain, walked = grid.held(name, grid.prices(bars)).tolist(), _ratchet_walk(name, bars)
+            fired += sum(p and not w for p, w in zip(plain, walked, strict=True))
+            for cut in (300, 777, len(bars)):
+                try:
+                    found = grid.held(name, grid.prices(bars[:cut]), stop).tolist()
+                except grid.TooClose:
+                    continue
+                answered += 1
+                assert found == walked[:cut], f"{name}, walk {seed}, its first {cut} bars"
+    assert fired, "the ratchet never took a strategy out where it would have stayed"
+    assert answered >= 12, f"the grid answered only {answered} of 45 ratchet cells"

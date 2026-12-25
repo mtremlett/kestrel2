@@ -6,11 +6,10 @@ before any result (`_kept`; DECISIONS, 22 Dec), whole shares, each trade charged
 account is marked to the close, so a fall before a sale shows on the days it happened.
 Every rung of the new ladder reads this book alone (DECISIONS, 13 Dec: one daily account).
 
-A line's price is in its own currency's small unit and each day's rate turns it into pence; a market
-shut that day keeps its last close and is not traded; a split multiplies the shares held, its price
-already the day's; a line that falls to a close of 0 is a total loss, booked. A day with no rate for
-a line that is held or asked for is refused by name, never guessed. A strategy may name `How` it
-trades: at the open and not the close, and in fixed sums; unsaid, all is as above."""
+A line's price is in its own currency's small unit and each day's rate turns it into pence; a
+shut market keeps its last close and is not traded; a split multiplies the shares held; a close
+of 0 is a total loss, booked. A day with no rate for a line held or asked for is refused by name.
+A strategy may name `How` it trades: at the open, in fixed sums; unsaid, all is as above."""
 
 from __future__ import annotations
 
