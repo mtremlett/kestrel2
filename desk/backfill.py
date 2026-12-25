@@ -9,6 +9,7 @@ for every hole.
 
 from __future__ import annotations
 
+import csv
 import json
 import os
 import sys
@@ -200,12 +201,14 @@ def adopt(
         if isinstance(answer, Refused):
             named.append(f"{line.symbol}: the archive was refused: {answer.reason}")
             continue
-        given = backfill_dollars.not_dollars(line, _held(path, line), answer, old, rates, named)
+        held = _held(path, line)
+        given = backfill_dollars.not_dollars(line, held, answer, old, rates, named)
         if lacking := sorted(old - {bar.day for bar in given}):
             gap = f"{len(lacking)} old days the archive lacks, first {lacking[0]}"
             named.append(f"{line.symbol}: {gap}")
         if not given:
             continue
+        kinds = bars.by_day(path, line)
         try:
             with bars.writing(path, Source.ARCHIVE) as opened:
                 opened.daily(line, given)
@@ -213,7 +216,30 @@ def adopt(
             named.append(f"{line.symbol}: {err}")
             continue
         replaced.append(f"{line.symbol}: {len(given)} days")
+        _keep_replaced(path, line, held, given, kinds)
     return replaced, named
+
+
+REPLACED_FIELDS = ("symbol", "venue", "day", "old_close", "old_source", "new_close")
+
+
+def replaced_at(path: Path) -> Path:
+    """Where each old-store day the archive replaced is kept: beside the database, one a row."""
+    return path.with_suffix(".replaced.csv")
+
+
+def _keep_replaced(
+    path: Path, line: Line, held: Sequence[Bar], given: Sequence[Bar], kinds: dict[date, Source]
+) -> None:
+    was, file = {bar.day: bar.close for bar in held}, replaced_at(path)
+    new = not file.exists()
+    with file.open("a", newline="", encoding="utf-8") as kept:
+        out = csv.writer(kept)
+        if new:
+            out.writerow(REPLACED_FIELDS)
+        for bar in given:
+            old = (was[bar.day], kinds[bar.day].value)
+            out.writerow((line.symbol, line.venue, bar.day, *old, bar.close))
 
 
 def refusals(unfilled: Sequence[str]) -> str:
