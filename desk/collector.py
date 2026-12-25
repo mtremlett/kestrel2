@@ -59,6 +59,8 @@ SCHEMA = (
 SERIES = "DGS10 DGS2 T10Y2Y VIXCLS VXVCLS BAMLH0A0HYM2 FEDFUNDS CPIAUCSL UNRATE".split()
 BLS_SERIES = ("CUUR0000SA0", "LNS14000000", "CES0000000001")  #: CPI, unemployment, payrolls
 A_PRICE = re.compile(r"\d+(\.\d+)?")  #: a price as a vendor writes one; nought is none
+_NEWEST_FIVE = "&limit=5"  #: FRED's ask for the newest five figures, dropped to ask for all
+_KNOWN = ("SELECT DISTINCT subject FROM fact WHERE kind = 'macro' AND source = ?",)
 AHEAD = timedelta(days=14)  #: how far ahead earnings dates are asked for
 US = tuple(line.symbol for line in LINES if line.venue == "US")
 LONDON = tuple(line.symbol for line in LINES if line.venue == "LSE")
@@ -287,6 +289,9 @@ def _keep(
     asked again: None if none was owed. Returns what a price source has not told, in words."""
     held = _held(store, source, day)
     asks = [(subject, address) for subject, address in source.asks(key, day) if subject not in held]
+    if source.kind == MACRO:  # a series the store holds no figure of is asked whole, once
+        known = {row[0] for row in store.execute(*_KNOWN, (source.name,))}
+        asks = [(s, a if s in known else a.replace(_NEWEST_FIVE, "")) for s, a in asks]
     if not asks:
         return None
     answers = [(subject, ask(address)) for subject, address in asks]
