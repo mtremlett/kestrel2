@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 import time as clocks
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
@@ -286,6 +287,26 @@ class Batch:
         """The batch has ended (a slow write) or is out of its time."""
         return bool(self.ended) or self.given.tick() > self.until
 
+    def fetch(self, asks: list[Page], most: int) -> None:
+        """Ask the broker; a fetch still running when the batch's time is out is given up."""
+        failed: list[BaseException] = []
+
+        def run() -> None:
+            try:
+                self.given.fetch(asks, self.answer, most, self.late)
+            except Exception as err:  # handed to the caller's thread, raised there too
+                failed.append(err)
+                raise
+
+        worker = threading.Thread(target=run, daemon=True)
+        worker.start()
+        while worker.is_alive() and not self.late():
+            worker.join(0.05)
+        if worker.is_alive():
+            self.ended.append("the broker fetch was cut at the batch's time")
+        if failed:
+            raise failed[0]
+
     def took(self, key: str, began: float, what: str) -> float:
         """What a write took, kept as its kind's slowest; too long ends the batch."""
         took = self.given.tick() - began
@@ -452,7 +473,7 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     b = Batch(given, home, now, notes, row, units, last, until, wants)
     b.sent.update(a.cell for a in asks)
     try:
-        given.fetch(asks, b.answer, open_, b.late)
+        b.fetch(asks, open_)
         b.roll(wants)
     finally:  # what was asked is kept whatever broke
         given.notes.write_text(json.dumps(notes), "utf-8")

@@ -6,6 +6,7 @@ import importlib
 import json
 import re
 import sqlite3
+import threading
 from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass, replace
@@ -278,8 +279,7 @@ def test_a_missing_daily_bar_is_brought_first_and_the_short_bars_land_in_the_sam
     monkeypatch.setattr(backfill, "_archive", given_day)
     rig.run()
     assert NIGHT.date() in {bar.day for bar in bars.daily(rig.hot, late)}
-    assert [frame for _, frame in rig.asked] == ["30m"]
-    assert rig.rows[-1]["bars"] > 0
+    assert [frame for _, frame in rig.asked] == ["30m"] and rig.rows[-1]["bars"] > 0
 
 
 def test_a_day_no_source_gave_is_asked_again_though_a_later_day_landed(
@@ -358,9 +358,8 @@ def test_the_bars_land_the_hour_is_rolled_and_a_line_with_no_weekly_has_one_roll
     rig.run()
     assert rig.newest(rig.hot, "five-minute", TR)[0] > int(OLD.timestamp())
     assert rig.newest(rig.hot, "30m", TR)[0] > int(OLD.timestamp())
-    assert rig.newest(rig.long, "1h", A)[1] > 0 and rig.newest(rig.long, "1h", TR)[0] > int(
-        OLD.timestamp()
-    )
+    assert rig.newest(rig.long, "1h", A)[1] > 0
+    assert rig.newest(rig.long, "1h", TR)[0] > int(OLD.timestamp())
     assert rig.newest(rig.long, "1wk", W)[1] > 0
     assert "ABT" not in {s for s, _ in rig.asked}
 
@@ -368,10 +367,8 @@ def test_the_bars_land_the_hour_is_rolled_and_a_line_with_no_weekly_has_one_roll
 def test_each_page_is_counted_and_what_the_broker_refuses_or_leaves_empty_is_kept_by_line_and_span(
     rig: Rig,
 ) -> None:
-    rig.empty, rig.refuse = (
-        {"III"},
-        {"AOS": "the broker's 200: No security definition has been found"},
-    )
+    rig.empty = {"III"}
+    rig.refuse = {"AOS": "the broker's 200: No security definition has been found"}
     rig.run()
     row = rig.rows[-1]
     assert (row["pages"], row["with_bars"], row["empty"], row["refused"]) == (6, 4, 1, 1)
@@ -448,9 +445,7 @@ def test_a_batch_is_as_many_pages_as_its_time_holds_and_a_small_one_far_fewer(
     rig.run()
     assert len(rig.asked) == 1200 and len({s for s, _ in rig.asked}) == 60 and rig.opens == [45]
     rig.run(DAY_TIME)
-    assert (
-        len({s for s, _ in rig.asked}) == 1 and rig.opens[-1] == 5
-    )  # a first line over the size goes alone
+    assert len({s for s, _ in rig.asked}) == 1 and rig.opens[-1] == 5  # over the size: alone
     rig.pages = 5
     rig.run(DAY_TIME)
     assert len(rig.asked) == 30 and rig.opens[-1] == 5  # 33 pages fit six lines of five, not seven
@@ -571,7 +566,7 @@ def test_a_span_filled_in_the_live_database_is_fresh_and_next_day_asked_from_the
 def test_a_line_short_on_its_finest_spans_is_owed_a_one_minute_and_a_five_minute_ask_and_its_two_and_ten_minute_spans_are_asked_or_rolled() -> (  # noqa: E501
     None
 ):  # noqa: E501
-    held = dict.fromkeys(("1m", "2m", "10m", "five-minute"), (date(2026, 12, 10), False))
+    held = {s: (date(2026, 12, 10), False) for s in ("1m", "2m", "10m", "five-minute")}
     frames = {frame for _, _, frame, _ in store_fill._owes(held)}
     assert {"1m", "five-minute"} <= frames and "roll" not in frames
 
@@ -615,11 +610,8 @@ def test_a_roll_that_holds_the_writer_over_two_seconds_ends_the_batch_and_that_l
     monkeypatch.setattr(history_write, "roll", slow)
     rig.run()
     first = rolled[0]
-    assert (
-        len(rolled) == 1
-        and "roll of" in rig.rows[-1]["ended"]
-        and rig.rows[-1]["slowest_roll"] == 3.0
-    )
+    assert len(rolled) == 1 and "roll of" in rig.rows[-1]["ended"]
+    assert rig.rows[-1]["slowest_roll"] == 3.0
     assert [k for k in rig.notes()["quiet"] if k.endswith(f"{first}/roll")]
     rolled.clear()
     rig.run(NIGHT + timedelta(days=1))
@@ -658,6 +650,20 @@ def test_a_small_batch_is_out_of_time_after_300_seconds_and_a_full_one_after_120
         seen.clear()
         store_fill.fill(rig.home, now, replace(rig.given(), fetch=stop), simcity, 3000)
         assert seen == ([False, True, True] if now == DAY_TIME else [False, False, True])
+
+
+def test_a_fetch_that_never_returns_ends_the_batch_at_its_time(rig: Rig) -> None:
+    never, said, ticks = threading.Event(), list[str](), iter(range(0, 10**9, 100))
+    given = replace(rig.given(), fetch=lambda *_: never.wait(), tick=lambda: float(next(ticks)))
+
+    def run() -> None:
+        said.append(store_fill.fill(rig.home, NIGHT, given, False, 3000))
+
+    job = threading.Thread(target=run, daemon=True)
+    job.start()
+    job.join(10)
+    never.set()
+    assert said and "ENDED" in said[0]
 
 
 def test_an_empty_page_of_a_line_that_also_gave_bars_is_kept_and_the_line_does_not_rest(
