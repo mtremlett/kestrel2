@@ -1,9 +1,6 @@
-"""incident one_line_store: one held line's reference or store goes wrong on a night, and the desk
-names that line once while every other line trades its round (his 4 Dec, O250 (A)). Two nights,
-drawn by the world's seed: its history read cut short (timed out, rows locked), or the
-line gone from LINES while held. A split overnight while held waits: the day and the pretend broker
-read no split yet. The yardstick is never hurt: a cut in its history stops the whole day
-(day_money's close owed), a fault requested."""
+"""incident one_line_store: one held line's history is cut short or the line is gone from LINES;
+the desk names it once, the rest trade (his 4 Dec, O250 (A)).
+NOT DRAWN: its own unit test tries it."""
 
 from __future__ import annotations
 

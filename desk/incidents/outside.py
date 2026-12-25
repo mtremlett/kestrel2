@@ -1,4 +1,5 @@
-"""incident outside: SimCity's scenario for one real night (see `git log`, DECISIONS)."""
+"""incident outside: SimCity's scenario for one real night (see `git log`, DECISIONS).
+NOT DRAWN: its night needs no held line; its own unit test tries it."""
 
 from __future__ import annotations
 

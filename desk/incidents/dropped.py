@@ -1,4 +1,5 @@
-"""incident dropped: SimCity's scenario for one real night (see `git log`, DECISIONS)."""
+"""incident dropped: SimCity's scenario for one real night (see `git log`, DECISIONS).
+NOT DRAWN: it plants a working buy by hand; its own unit test tries it."""
 
 from __future__ import annotations
 
