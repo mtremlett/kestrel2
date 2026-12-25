@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import date
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from desk import halt
 from desk.broker import Pretend, Report
@@ -37,6 +37,15 @@ def _placed(broker: _Counted) -> Callable[[Order | Sale], Report]:
 def _filled(broker: Pretend, order_id: str) -> bool:
     """The order, or its one re-send, had its fill."""
     return any(r and r.fills for r in map(broker.report, (order_id, f"{order_id}-r1")))
+
+
+def lived(life: _Life, on: date) -> tuple[Any, bool]:
+    """The day lived, and whether the halts it newly called, by the kept halts before and after,
+    are all the gap's: a rightful halt the night is not judged on (28 Jan 2020, world 74)."""
+    before = len(halt.kept(life.desk))
+    record = life.live(on)
+    new = halt.kept(life.desk)[before:]
+    return record, bool(new) and all(h.by == halt.GAP_CALLER for h in new)
 
 
 def _lost(life: _Life, symbol: str, zoo: bool) -> Callable[[], None]:
@@ -91,12 +100,12 @@ def one_line_stops(life: _Life, on: date) -> str | bool:
     seen = len(broker.submitted())
     broker.place = _placed(broker)  # type: ignore[method-assign, assignment]
     try:
-        record = life.live(on)  #: the world's own random order faults are not this night's
+        record, gap = lived(life, on)  #: the world's own random order faults are not this night's
     finally:
         del broker.place
         broker._faults.clear()  # noqa: SLF001 - what no order met is not left waiting
-    if night == 0 and not dict(broker.holdings()).get(symbol):
-        clear()  #: sold whole that day: no stop was left to name, the night stays owed
+    if gap or (night == 0 and not dict(broker.holdings()).get(symbol)):
+        clear()  #: a rightful gap halt, or sold whole that day: the night stays owed
         return False
     clear()
     mentions = sum(

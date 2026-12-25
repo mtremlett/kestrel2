@@ -252,3 +252,26 @@ def test_his_five_bar_support_trail_on_the_grid_leaves_where_the_trail_block_lea
             assert found == walked(name, bars, p), f"{name} on walk {seed}"
             fired += found != plain
     assert fired, "the trail never fired on any walk: the test proves nothing"
+
+
+def test_the_grid_hands_each_strategys_trades_as_the_desks_decisions_make_them() -> None:
+    """Each strategy's trades from the grid are the desk's own buys and sales, bar for bar."""
+    for seed in (1, 2, 3):
+        bars = _walk(seed, 1200)
+        desk: dict[str, list[tuple[int, int | None]]] = {n: [] for n in strategy.STRATEGIES}
+        index: dict[str, int] = {n: -1 for n in strategy.STRATEGIES}
+        for decision in strategy.decide({"X": bars}):
+            name = decision.strategy
+            index[name] += 1
+            if decision.action is Action.BUY:
+                desk[name].append((index[name], None))
+            elif decision.action is Action.SELL and desk[name] and desk[name][-1][1] is None:
+                desk[name][-1] = (desk[name][-1][0], index[name])
+        assert any(desk.values()), f"walk {seed} made no trade"
+        prices = grid.prices(bars)
+        for name, trades in desk.items():
+            try:
+                found = grid.trades(grid.held(name, prices))
+            except grid.TooClose:
+                continue
+            assert found == trades, f"{name} on walk {seed}"
