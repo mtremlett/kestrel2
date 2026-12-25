@@ -225,6 +225,8 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Done when: the test finds no month-end kinds module in the research code and no entry for it in the data lane's list; today both are there.
   Deletes: the month-end kinds module's own test file, whole.
   {id: data-month-end-kinds-module-gone; outcome: ag; goal: enabler; files: lab/longrun_kinds.py, manifest/data.toml, tests/unit/test_lab_longrun_kinds.py, tests/unit/test_lab_longrun.py; evidence: his-2026-12-22; check: tests/unit/test_lab_longrun.py::test_no_uncalled_month_end_kinds_module_is_kept}
+- [ ] **After New York shuts, the five-minute round folds the day's kept minutes instead of asking the broker for every line** Root-blocker row 732: once the close has settled, the round finds no streamed minutes and asks the broker for all nine lines again. Must be true: after the US close, a line's minutes kept today are still read for folding until the next session opens. Seen failing: 23 Dec, after the close the five-minute rounds asked the broker for all nine lines and kept 0 of 9. Done when: the test shows a US line's minute kept at 20:50 is read back at 23:00 the same evening. Deletes: no test.
+  {id: data-after-close-round-folds-the-days-minutes; outcome: fl; goal: FL; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; evidence: records-2026-12-23; check: tests/unit/test_keeper_live.py::test_after_the_us_close_the_days_kept_minutes_are_still_read_for_folding}
 
 ## Phase 2 — the money path, in simulation
 
