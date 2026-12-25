@@ -8,11 +8,12 @@ from __future__ import annotations
 import json
 import random
 import re
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import redirect_stdout, suppress
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
+from hashlib import sha256
 from io import StringIO
 from itertools import chain, pairwise
 from pathlib import Path
@@ -34,6 +35,7 @@ MONTH = 20  #: sessions of a line's that stay together, in their saved order, in
 FINDINGS = "simcity_findings.json"  #: each night's rows, kept beside simcity.csv
 RISEN = re.compile(r"^((?:NEW|DOUBLED): (.*) \((?:was (\d+), now )?)\d+(, (first )?world (\w+)\))$")
 WORLD_RISE = 3  #: days a row must rise by in one world alone to count: under it, chance (O731)
+LINES_AFTER = " #"  #: parts a night's seeds from the hash of its tradable lines
 NIGHTS_KEPT = 30  #: nights of rows kept
 
 
@@ -62,7 +64,7 @@ class Past:
 
     def ran(self, world: int) -> bool:
         """Whether this night lived that world, by the range its seeds name."""
-        found = re.fullmatch(r"range\((\d+), (\d+)\)", self.seeds)
+        found = re.fullmatch(r"range\((\d+), (\d+)\)", self.seeds.partition(LINES_AFTER)[0])
         return found is not None and int(found[1]) <= world < int(found[2])
 
 
@@ -86,10 +88,28 @@ def keep(root: Path, nights: Sequence[Past]) -> None:
     (root / FINDINGS).write_text(text, encoding="utf-8")
 
 
+def mark(worlds: Sequence[int], lines: Iterable[str]) -> str:
+    """How a night's worlds were dealt: its seeds and the set of lines it may trade, whatever their
+    order; one line more or fewer re-deals every world, so is a new mark (root-blocker row 769)."""
+    kinds = ",".join(sorted(set(lines)))
+    return (
+        f"{worlds}{LINES_AFTER}{sha256(kinds.encode()).hexdigest()[:8]}" if kinds else str(worlds)
+    )
+
+
+def _lines(seeds: str) -> str:
+    """The lines part of a mark: "" on a night kept before marks, never beside a marked one."""
+    return seeds.partition(LINES_AFTER)[2]
+
+
 def beside(worlds: int, nights: Sequence[Past], seeds: str) -> list[Past]:
     """The nights a night is set beside, the last of them: of the SAME worlds by number, or, where
     none of those has a verdict, of as many, so no red turns green for want of a night."""
-    size = [n for n in nights if n.worlds == worlds and n.verdict is not None]
+    size = [
+        n
+        for n in nights
+        if n.worlds == worlds and n.verdict is not None and _lines(n.seeds) == _lines(seeds)
+    ]
     return [n for n in size if seeds and n.seeds == seeds] or size
 
 
@@ -146,11 +166,11 @@ def standing(night: Night, last: Past, before: Sequence[Past]) -> Iterator[str]:
             yield f"{head}{now}{tail}"
 
 
-def begun(root: Path, at: datetime, worlds: Sequence[int]) -> list[Past]:
+def begun(root: Path, at: datetime, worlds: Sequence[int], lines: Iterable[str] = ()) -> list[Past]:
     """The nights before, kept with this one begun and no verdict yet; a night that dies leaves
     it so, and the next names it in its words."""
     nights = past(root)
-    keep(root, [*nights, Past(at.isoformat(), len(worlds), None, {}, str(worlds))])
+    keep(root, [*nights, Past(at.isoformat(), len(worlds), None, {}, mark(worlds, lines))])
     return nights
 
 
