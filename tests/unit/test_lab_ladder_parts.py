@@ -14,7 +14,7 @@ import pytest
 from desk import keeper, lines
 from desk.lines import Line
 from desk.store import Bar
-from lab import ladder_parts, market, reproduce, shiller, trials, verdict
+from lab import history_bars, ladder_parts, market, reproduce, shiller, trials, verdict
 from lab.bills import RATE_LINE
 from lab.cell import Cell
 from lab.published import Case
@@ -183,3 +183,39 @@ def test_a_line_too_new_or_refused_for_its_bars_waits_and_never_withholds_a_sets
     said, shown = ladder_parts.faults([judged] * 90 + waits * 5 + [broke])
     assert not shown and said[-1] == "NOT PUBLISHED: 1 of 91 cells FAULT, 90 judged"
     assert not ladder_parts.faults(waits)[1], "a pass that judged nothing is never published"
+
+
+def test_a_figure_counted_on_prices_as_traded_is_made_from_them_at_every_cell(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    #: root-blocker row 773: Double 7 is marked traded, and every cell made it from the
+    #: dividend-added series; a traded figure is made from the prices as traded, or refused
+    closes = Case("", tuple(Decimal(c) for c in (*[10] * 11, 12, 13, 14, 8, 7)), ()).bars()
+    months = tuple(
+        replace(b, day=date(2020 + n // 12, n % 12 + 1, 1)) for n, b in enumerate(closes)
+    )
+    added = tuple(replace(bar, close=bar.close + Decimal(5)) for bar in months)
+    cagr = (Stated(Measure.CAGR, Decimal(0), Decimal(999)),)
+    span = (months[0].day, months[-1].day, Fill.CLOSE, cagr, Hand.AUTHOR)
+    faber = Figure("faber_tactical", "Faber", shiller.LINE, *span, monthly=True, traded=True)
+    monkeypatch.setattr(reproduce, "FIGURES", (faber,))
+    asked: list[str] = []
+
+    class Door(history_bars.Daily):
+        def __init__(self) -> None:  #: no store: the two series are planted
+            pass
+
+        def __call__(self, _line: Line) -> Sequence[Bar]:
+            asked.append("added")
+            return added
+
+        def traded(self, _line: Line) -> Sequence[Bar]:
+            asked.append("traded")
+            return months
+
+    (made,) = ladder_parts._made("faber_tactical", {}, Door())
+    assert asked == ["traded"]
+    assert made == reproduce.reproduce(faber, months)
+    assert made != reproduce.reproduce(faber, added)
+    with pytest.raises(ValueError, match="faber_tactical"):
+        ladder_parts._made("faber_tactical", {}, lambda _line: added)
