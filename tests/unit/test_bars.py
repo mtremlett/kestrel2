@@ -778,3 +778,20 @@ def test_a_store_whose_bar_table_has_drifted_is_refused_by_name_before_a_round_b
         one.execute("ALTER TABLE bar DROP COLUMN volume")
     with pytest.raises(ValueError, match=rf"{history.name}.*volume"), bars.writing(store):
         pass
+
+
+def test_the_live_read_gives_the_brokers_bars_alone_and_never_an_archive_bar(
+    tmp_path: Path,
+) -> None:
+    store, line = tmp_path / "bars.db", LINES[0]
+    start = datetime(2026, 12, 18, 15, 0, tzinfo=UTC)
+    price = (Decimal("10"), Decimal("11"), Decimal("9"), Decimal("10.5"))
+    broker = tuple(Five(start + timedelta(minutes=5 * n), *price, 100 + n) for n in range(3))
+    planted = Five(start + timedelta(minutes=15), *price, 999)
+    with bars.writing(store, Source.IBKR) as round_:
+        round_.five(line, broker)
+    with bars.writing(store, Source.ARCHIVE) as round_:
+        round_.five(line, (planted,))
+    until = start + timedelta(hours=1)
+    assert bars.five(store, line, start, until) == (*broker, planted)
+    assert bars.broker_five(store, line, start, until) == broker
