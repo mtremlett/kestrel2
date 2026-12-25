@@ -248,17 +248,23 @@ def test_a_gap_halt_in_a_world_is_lifted_by_its_operator_after_the_day(
 ) -> None:
     """World 74, 25 Dec: a gap halt stood for weeks, and every one-line test after it failed."""
     monkeypatch.setattr(simcity_world, "FAULTY", 10**9)
-    life = simcity._Life(tmp_path, SHORT, ROOM, RATES, 0, Census(simcity.PATH))
     on = sorted({b.day for bars in SHORT.values() for b in bars})[30]
     at = datetime.combine(on, time(7), UTC)
-    halt.call(tmp_path, at, halt.gap_why("x-stop", "8.01"), by=halt.GAP_CALLER, his=True)
-    halt.call(tmp_path, at, "by hand", by=halt.OPERATOR, his=True)
-    life.pretend.open(on)
-    bought = life.pretend.buys
-    life.live(on)
-    assert life.pretend.buys == bought, "the halt stood through its own day: nothing was bought"
-    (stands,) = halt.in_force(tmp_path)
-    assert stands.why == "by hand", "a halt of another kind is left as it stands"
-    lifted = next(h for h in halt.kept(tmp_path) if h.by == halt.GAP_CALLER)
+    lives = {}
+    for name, why in (("free", None), ("gap", halt.gap_why("x-stop", "8.01")), ("hand", "hand")):
+        root = tmp_path / name
+        root.mkdir()
+        life = lives[name] = simcity._Life(root, SHORT, ROOM, RATES, 0, Census(simcity.PATH))
+        if why:
+            by = halt.GAP_CALLER if name == "gap" else halt.OPERATOR
+            halt.call(root, at, why, by=by, his=True)
+        life.pretend.open(on)
+        life.live(on)
+    assert lives["free"].pretend.buys > 0, "the control day buys"
+    assert lives["gap"].pretend.buys == 0, "the gap halt stops its own day"
+    root = tmp_path / "gap"
+    assert not halt.in_force(root), "the gap halt still stands after its day"
+    (lifted,) = halt.kept(root)
     assert lifted.lifted is not None and lifted.lifted[2] == halt.OPERATOR
     assert lifted.lifted[0].date() == on and lifted.lifted[0] > at, "lifted when the day ended"
+    assert [h.why for h in halt.in_force(tmp_path / "hand")] == ["hand"], "other kinds stand"
