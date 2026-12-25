@@ -19,9 +19,9 @@ from desk.lines import POLLED_LINES, Line
 from desk.orders_stop import atr
 from desk.store import Bar
 
-#: The agreed stop (his 20 Dec): BUFFER ATR(WINDOW) under the latest swing low of the last LOOK
-#: bars, never nearer the close than FLOOR ATR, where an ordinary day would take it.
-WINDOW, FLOOR, BUFFER, LOOK = 14, Decimal(2), Decimal("0.2"), 60
+#: The agreed stop (his 23 Dec): FLOOR ATR(WINDOW) under the highest close of the last RECENT
+#: bars, or their lowest low, whichever is nearer the price.
+WINDOW, FLOOR, RECENT = 14, Decimal(2), 5
 MANUAL_RISK = Decimal(1000)  #: the pounds a holding may lose at its stop (his 20 Dec)
 FLAT = Decimal("0.000001")  #: shares left under this after a sale are none: the export rounds
 PER_UNIT = {"GBX": Decimal("0.01"), "GBP": Decimal(1)}  #: to pounds: MANUAL_RISK is pounds, no FX
@@ -115,25 +115,11 @@ def holdings(given: Iterable[Fill]) -> list[Holding]:
     return list(book.values())
 
 
-def swing_low(seen: Sequence[Bar], under: Decimal) -> Decimal | None:
-    """The latest swing low under a price in the last LOOK bars: a low below the two lows before
-    it and the two after it (the one after, on the newest but one)."""
-    seen = seen[-LOOK:]
-    for i in range(len(seen) - 2, 1, -1):
-        low = seen[i].low
-        before, after = seen[i - 2 : i], seen[i + 1 : i + 3]
-        if low < under and low < min(b.low for b in before) and low < min(b.low for b in after):
-            return low
-    return None
-
-
 def stop_for(line: Line, seen: Sequence[Bar]) -> tuple[Decimal, Decimal]:
-    """THE AGREED STOP and the ATR it was read with: BUFFER ATR under the latest swing low,
-    never nearer the close than FLOOR ATR; a stop at or under nothing is refused by name."""
-    close, width = seen[-1].close, atr(line, seen, WINDOW)
-    low = swing_low(seen, close)
-    under = close - FLOOR * width
-    stop = under if low is None else min(low - BUFFER * width, under)
+    """THE AGREED STOP and the ATR it was read with: the nearer the price of FLOOR ATR under the
+    highest close of the last RECENT bars and their lowest low; at or under nothing is refused."""
+    recent, width = seen[-RECENT:], atr(line, seen, WINDOW)
+    stop = max(max(b.close for b in recent) - FLOOR * width, min(b.low for b in recent))
     if stop <= 0:
         raise ValueError(f"{line.symbol}: its stop {stop:.4f} is at or under nothing")
     return stop, width
