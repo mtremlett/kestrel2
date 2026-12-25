@@ -14,8 +14,8 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
-from load_drill import load_drill
 from test_simcity import NOW, RATES, ROOM, SHORT
+from test_simcity_load_drill import load_drill
 
 from desk import book, intraday, kill, orders, simcity, simcity_night, simcity_world
 from desk.broker import RANDOM_FAULTS, Fill, Pretend, Report

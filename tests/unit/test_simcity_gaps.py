@@ -123,25 +123,43 @@ def test_the_gap_promise_reads_the_halt_by_its_order_and_kind_never_its_words(
     assert halt.gap_why("o1-stop", 5).startswith("o1-stop:")
 
 
+_MORNING, _RESTING = simcity.morning, simcity_checks._trading  #: the desk's own, never a patch
+
+
+def _owed(patch: pytest.MonkeyPatch, root: Path, night: int, days: list[int]) -> list[str]:
+    """The gap promise's findings of one busy world whose stops rest only from that night of
+    it on, the gap the only thing done to it; each desk day it lives is counted into days."""
+    real_morning, real, nights = _MORNING, _RESTING, [0]
+
+    def counted(*asked: Any) -> Any:
+        days[0] += 1
+        return real_morning(*asked)
+
+    def rests(stops: Any, market: Any, on: date) -> Any:
+        nights[0] += 1
+        return real(stops, market, on) if nights[0] >= night else {}
+
+    patch.setattr(simcity, "morning", counted)
+    patch.setattr(simcity, "EVENTS", ((THROUGH, _through),))
+    patch.setattr(simcity_checks, "_trading", rests)
+    return [b for b in busy(patch, root, (0,)).broken if "the gap is owed, never lived" in b]
+
+
 def test_a_world_that_ends_with_its_gap_still_owed_names_it_and_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(simcity, "EVENTS", ((THROUGH, _through),))
-    real, nights = simcity_checks._trading, [0]
+    assert _owed(monkeypatch, tmp_path, 10**6, [0]), "owed passed"
 
-    def no_stop_before(night: int) -> Any:  #: a stop rests only from this night of the world on
-        def rests(stops: Any, market: Any, on: date) -> Any:
-            nights[0] += 1
-            return real(stops, market, on) if nights[0] >= night else {}
 
-        return rests
-
-    owed = "the gap is owed, never lived"
-    monkeypatch.setattr(simcity_checks, "_trading", no_stop_before(10**6))
-    assert [b for b in busy(monkeypatch, tmp_path / "a", (0,)).broken if owed in b], "owed passed"
-    nights[0] = 0
-    monkeypatch.setattr(simcity_checks, "_trading", no_stop_before(2))
-    assert not [b for b in busy(monkeypatch, tmp_path / "b", (0,)).broken if owed in b]
+def test_a_gap_still_owed_at_a_worlds_end_is_named_and_one_lived_is_not_within_two_dozen_days(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """His 22 Dec, tests in seconds: the owed gap is red and the lived one clean, both lives
+    together living no more than 24 desk days (each day about a quarter of a second)."""
+    days = [0]
+    assert _owed(monkeypatch, tmp_path / "a", 10**6, days), "owed passed"
+    assert not _owed(monkeypatch, tmp_path / "b", 2, days), "a gap lived was named owed"
+    assert days[0] <= 24, f"the two lives lived {days[0]} desk days for one gap promise"
 
 
 def test_each_gap_promise_turns_red_under_its_own_planted_break(
