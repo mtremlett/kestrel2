@@ -229,7 +229,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Must be true: each of the 33 funds is on the research list as an American line in dollars, held once, and no ticker the desk trades or watches gets different facts. The two country funds already held as London listings stay London lines and are not added a second time.
   Seen failing: 22 Dec 2026: the data-needs register counted these funds as not held, with about thirty strategy cards waiting on them. On 25 Dec the research list still holds none of the 33.
   Done when: the test finds every one of the 33 funds on the research list as an American line in dollars; today all 33 are missing.
-  {id: data-research-list-holds-the-missing-us-funds; outcome: ag; goal: AG; after: data-delete-uncalled-month-end-kinds; files: lab/universe.py, tests/unit/test_lab_universe.py; evidence: his-2026-12-22; check: tests/unit/test_lab_universe.py::test_the_us_funds_the_waiting_cards_name_are_held_once_as_us_lines_in_dollars}
+  {id: data-research-list-holds-the-missing-us-funds; outcome: ag; goal: AG; files: lab/universe.py, tests/unit/test_lab_universe.py; evidence: his-2026-12-22; check: tests/unit/test_lab_universe.py::test_the_us_funds_the_waiting_cards_name_are_held_once_as_us_lines_in_dollars}
 
 ## Phase 2 — the money path, in simulation
 
