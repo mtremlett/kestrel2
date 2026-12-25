@@ -2,12 +2,12 @@
 
 A row is a file, `lab/cards/<id>.toml`, with no Python of its own: the funds it trades and reads,
 when it decides, the gate, the score, how many it picks, what stands in when the gate is shut, the
-fill its card names, and the card's own made-up test as its cases. Every part is from a closed list
-and any other is refused by name, and so is a row whose cases do not come out as written. A
-decision reads month-end closes up to its own, and holds nothing until every figure is known.
-A row decided at `every_close` names the spec book's blocks (`lab.spec`), no gate and no score, and
-each of its funds is held by that rule on its own bars; or, `against` a second fund it reads and
-never trades, one of the rules of `lab.card_pairs`."""
+fill, and the card's own made-up test as its cases. Every part is from a closed list, any other
+refused by name, as is a row whose cases do not come out as written. A decision reads month-end
+closes up to its own, and holds nothing until every figure is known. A row decided at
+`every_close` names the spec book's blocks (`lab.spec`), no gate and no score, each fund held by
+that rule on its own bars; or, `against` a second fund it reads and never trades, a rule of
+`lab.card_pairs`."""
 
 from __future__ import annotations
 

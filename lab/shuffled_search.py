@@ -1,12 +1,11 @@
 """shuffled_search - THE SEARCH A WINNER CAME FROM, RUN AGAIN ON SHUFFLED HISTORY.
 
 A row's winner is the best of many cells: every setting, every stop, on one line. Shuffling
-one fixed setting (`lab/shuffle.py`) cannot say what the search itself finds in noise. So the
-line's days are put in SEARCHES new orders, drawn as `shuffle` draws them and seeded by row
-and line; each order has every cell run on it and the winner chosen as the board chooses
-(`plateau.choose`, the best stop). The share is the searches, the real one among them, whose
-winner's standard errors are the real winner's or more: a share that is often reached means
-the search finds as much in noise. Pure: the caller hands in how a cell is judged on bars.
+one setting (`lab/shuffle.py`) cannot say what the search finds in noise. So the line's days are
+put in SEARCHES new orders (seeded by row and line), every cell run on each and the winner chosen
+as the board chooses (`plateau.choose`). The share is the searches, the real one among them,
+whose winner's standard errors are the real winner's or more: often reached, the search finds as
+much in noise. Pure: the caller hands in how a cell is judged on bars.
 """
 
 from __future__ import annotations

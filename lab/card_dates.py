@@ -3,11 +3,11 @@
 A window sits at an anchor, a point between two sessions of the exchange's own calendar: session
 -1 is the last one before it, 1 the first on it or after, and there is no 0. It is bought at the
 close of session `from` and sold at the close of session `to`, or of session `to_next` before the
-next anchor of its kind. Sessions are counted on the
-exchange's calendar as planned, never on the data nor on a closing nobody foresaw (a storm, a day
-of mourning): a trade due on such a day is made at the next close there was. A window that `counts`
-sessions "held" waits one more session for each such day after its anchor, known by then. So no
-later day changes an answer. Anchors other than these few are `lab.card_anchors`'."""
+next anchor of its kind. Sessions are counted on the exchange's calendar as planned, never on
+the data nor on a closing nobody foresaw (a storm): a trade due on such a day is made at the next
+close there was. A window that `counts` sessions "held" waits one more session for each such day
+after its anchor, known by then. So no later day changes an answer.
+Anchors other than these few are `lab.card_anchors`'."""
 
 from __future__ import annotations
 

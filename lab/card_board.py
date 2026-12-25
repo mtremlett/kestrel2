@@ -1,10 +1,9 @@
 """card_board - A CARD'S ROW ON THE BOARD: ITS OWN FUNDS, YEARS, PRICES AND FILL.
 
-The ten kinds the board judges the old rules on are not what a card's author traded. A row is judged
-on a grid of its own: SPY first, the market every rung reads, held or not; then the row's other
-funds; cash last. Its gains hold dividends always; its signals read the prices its row names, every
-bar of its funds from their first; it trades at the price its card names, or not at all. Before SHY
-began cash earns the US short rate, held by the month (`lab.bills`).
+A row is judged on a grid of its own, not the ten kinds the board judges old rules on: SPY first,
+the market every rung reads; then the row's other funds; cash last. Its gains hold dividends
+always; its signals read the prices its row names, every bar of its funds from their first; it
+trades at the price its card names, or not at all. Before SHY began cash earns the US short rate.
 
 `gate` and `read` are why a row is refused: a card no second reader has confirmed is NOT CONFIRMED,
 one whose series are not held for its years WAITS DATA, each with what is missing."""
