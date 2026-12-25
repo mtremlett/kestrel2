@@ -686,3 +686,8 @@ Asked: restart the grid week job on a clone of current main and re-date grid-wee
 - 25 Dec, grid-stops-fixed-on-whole-arrays: `grid.stopped` lays the stop named in `presets.STOP_BLOCKS` over a rule in one walk along the bars, each close against its buying close in whole numbers (100 x close <= 97 x bought), refused with `TooClose` where floating point cannot call it. The trailing two stops are refused the same way (options: refuse, or walk them here too); refused, as their levels move bar by bar and the desk's own engine walks them.
 
 - 25 Dec: ruling "always go with recommended": the grid-week restart is runner ops (runner folder, not a lane file); not done here, left to the runner. Weighting now refuses a book moved on under 20 in-sample days.
+- 25 Dec, grid-week restart ruling a fifth time (his words: "please always go with recommended to avoid waiting for me to attend"). Options: restart and re-date here, or leave to runner ops. Taken: runner ops again: the job is in the runner's folder and the wait in docs/PLAN.md, both barred to a lane.
+- 25 Dec, grid-moving-average-families-at-every-length: `grid` answers EMA_CROSS, TRIPLE_EMA_STACK and PRICE_VS_EMA_VS_TIME for many settings at once. Options for a near tie in floating point: call it, or refuse it; refused with `TooClose` (as `lab.grid` does), so a level line is never called.
+- 25 Dec, #7120 red on `test_no_module_of_the_lab_is_a_second_engine_for_the_spec_rows` (canon B2: the cell alone
+  reads the fast engine). Options: widen the guard (his alone), or fold the families into `lab/grid.py`;
+  folded, `lab/grid_averages.py` deleted. The channel, momentum and z-score cards' own modules meet the same guard.

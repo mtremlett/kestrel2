@@ -25,6 +25,7 @@ def _own_turns(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("KESTREL_CHECK_TURNS_IN", raising=False)
 
 
+@pytest.fixture(autouse=True)
 def no_holder(monkeypatch: pytest.MonkeyPatch) -> None:
     """These tests run inside a check that holds a turn; each starts as if none did."""
     monkeypatch.delenv("KESTREL_CHECK_HOLDER", raising=False)
@@ -36,11 +37,14 @@ def test_a_check_started_by_one_that_holds_a_turn_never_waits(
     monkeypatch.setenv("KESTREL_CHECK_TURNS", "1")
     monkeypatch.setenv("KESTREL_CHECK_TURNS_IN", str(tmp_path))
     with check.turn():
-        monkeypatch.setenv("KESTREL_CHECK_HOLDER", "1")  # as a child reads its parent's
-        took = threading.Thread(target=lambda: check.turn().__enter__(), daemon=True)
-        took.start()
-        took.join(5)
+        assert (tmp_path / "check-turns" / "turn-0").is_file()
+        with monkeypatch.context() as child:
+            child.setenv("KESTREL_CHECK_HOLDER", "1")  # as a child reads its parent's
+            took = threading.Thread(target=lambda: check.turn().__enter__(), daemon=True)
+            took.start()
+            took.join(5)
         assert not took.is_alive(), "it waited on the turn its own parent holds"
+    assert "KESTREL_CHECK_HOLDER" not in os.environ
 
 
 def test_at_most_n_full_checks_run_at_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
