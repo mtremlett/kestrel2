@@ -20,6 +20,7 @@ import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import NDArray
 
+from desk import strategy
 from desk.store import Bar
 from lab.presets import STOP_BLOCKS, Overlay
 
@@ -28,8 +29,9 @@ Bools = NDArray[np.bool_]
 
 #: Floating point holds every whole number below this exactly.
 EXACT = 2.0**53
-#: The largest multiple of one price a sum here forms: 200 closes and 200 times a close.
-LINEAR = 400
+#: The largest multiple of one price a sum here forms: the trend cross at its widest listed
+#: setting adds 60 closes weighed 250 to 250 closes weighed 60, 2 * 60 * 250 in all.
+LINEAR = 30000
 #: A comparison is trusted when its sides differ by more than this part of its size.
 MARGIN = 1e-9
 #: The desk keeps 28 digits. Its sums of a line's prices are exact below this.
@@ -130,20 +132,21 @@ def _bollinger(p: Prices) -> tuple[Bools, Bools]:
     return _late(19, enter, len(p.close)), _late(19, stay, len(p.close))
 
 
-def _breakout(p: Prices) -> tuple[Bools, Bools]:
-    top = _windows(p.high, 20).max(axis=1)[:-1]  #: the 20 highs before each bar from 20
-    floor = _windows(p.low, 10).min(axis=1)[:-1]  #: the 10 lows before each bar from 10
-    return _late(20, p.close[20:] > top, len(p.close)), _late(
-        10, p.close[10:] >= floor, len(p.close)
+def _breakout(p: Prices, entry: int = 20, exit_length: int = 10) -> tuple[Bools, Bools]:
+    top = _windows(p.high, entry).max(axis=1)[:-1]  #: the `entry` highs before each bar from it
+    floor = _windows(p.low, exit_length).min(axis=1)[:-1]  #: the `exit_length` lows before each
+    return _late(entry, p.close[entry:] > top, len(p.close)), _late(
+        exit_length, p.close[exit_length:] >= floor, len(p.close)
     )
 
 
-def _trend(p: Prices) -> tuple[Bools, Bools]:
-    slow = _windows(p.close, 200).sum(axis=1)
-    fast = _windows(p.close, 50).sum(axis=1)[150:]
-    above = _sure(p, 4 * fast - slow, 4 * fast + slow) > 0
+def _trend(p: Prices, fast: int = 50, slow: int = 200) -> tuple[Bools, Bools]:
+    longer = _windows(p.close, slow).sum(axis=1)
+    shorter = _windows(p.close, fast).sum(axis=1)[slow - fast :]
+    margin = slow * shorter - fast * longer  #: positive when the fast average is the higher
+    above = _sure(p, margin, slow * shorter + fast * longer) > 0
     crossed = above & ~np.r_[True, above[:-1]]  #: a cross before both averages existed is none
-    return _late(199, crossed, len(p.close)), _late(199, above, len(p.close))
+    return _late(slow - 1, crossed, len(p.close)), _late(slow - 1, above, len(p.close))
 
 
 def _carried(band: Floats, close: Floats) -> Floats:
@@ -170,6 +173,12 @@ def _supertrend(p: Prices) -> tuple[Bools, Bools]:
     return _late(10, enter, total), _late(10, stay, total)
 
 
+#: The two rules whose sweeps the fast engine answers at any listed setting, by the desk's name.
+_SWEPT: Mapping[str, Callable[..., tuple[Bools, Bools]]] = {
+    "breakout_20_10": _breakout,
+    "trend_50_200": _trend,
+}
+
 #: The desk's five, by its names: for every bar, would it enter if out, would it stay if in.
 RULES: Mapping[str, Callable[[Prices], tuple[Bools, Bools]]] = {
     "rsi2_pullback": _rsi2,
@@ -180,12 +189,26 @@ RULES: Mapping[str, Callable[[Prices], tuple[Bools, Bools]]] = {
 }
 
 
+def _rule(name: str, p: Prices) -> tuple[Bools, Bools]:
+    """The rule's enter and stay, by the desk's name: a published setting's, or the desk's listed
+    neighbour of the breakout or the trend cross (`breakout_20_10[entry=15]`), its length read from
+    `strategy.SWEEPS`. A name the desk does not list is refused by name."""
+    if name in RULES:
+        return RULES[name](p)
+    base, _, rest = name.partition("[")
+    key, _, text = rest.rstrip("]").partition("=")
+    if name not in strategy.VARIANTS or base not in _SWEPT:
+        raise KeyError(f"{name}: not a rule or a listed setting the fast engine answers")
+    value = next(v for v in strategy.SWEEPS[base][key] if str(v) == text)
+    return _SWEPT[base](p, **{key: int(value)})
+
+
 def held(name: str, p: Prices, overlay: Overlay = Overlay.NONE) -> Bools:
     """Whether the strategy is in the market after each bar, under his stop if one is given.
     Both enter and stay, or neither, settles it; only stay leaves it; only enter turns it over."""
     if overlay is not Overlay.NONE:
         return stopped(name, p, overlay)
-    enter, stay = RULES[name](p)
+    enter, stay = _rule(name, p)
     turns = np.cumsum(enter & ~stay)
     settled = np.maximum.accumulate(np.where(enter == stay, np.arange(len(enter)), 0))
     was: Bools = enter[settled]  #: what the last settling bar left it
@@ -233,14 +256,14 @@ def stopped(name: str, p: Prices, overlay: Overlay) -> Bools:
     close, or the lowest low of his bars before, raised as it rises, less his per cent)."""
     kind, settings = STOP_BLOCKS[overlay]
     if kind == "atr_ratchet":
-        return _ratcheted(RULES[name](p), p, settings)
+        return _ratcheted(_rule(name, p), p, settings)
     if kind not in ("fixed_stop", "support_trail"):
         raise TooClose(f"{kind} is walked only by the desk's own engine")
     top, base = (1 - Decimal(settings["pct"]) / 100).as_integer_ratio()
     trail, size = kind == "support_trail", int(settings.get("n", 1))
     floors = np.zeros(len(p.low))
     floors[size:] = _windows(p.low, size)[:-1].min(axis=1)  #: the lowest low of the bars before
-    (enter, stay), out, holding, level, sides = RULES[name](p), [], False, 0.0, []
+    (enter, stay), out, holding, level, sides = _rule(name, p), [], False, 0.0, []
     for n, close in enumerate(p.close.tolist()):
         if not holding:
             holding, level = bool(enter[n]), 0.0 if trail else close
