@@ -22,15 +22,16 @@ from desk.store import Bar
 def _peak_fall(root: Path, day: date, settings: Settings, tell: book.Tell | None) -> None:
     """A FALL FROM THE BOOK'S HIGHEST POINT (BIC-05, AG-05) AT THE GATE'S LIMIT IS TOLD TO HIM and
     buys stay refused; a quarter of capital raises the go-flat flag once: every line sold."""
-    if tell is None:
-        return  #: nobody to tell: the records are not summed
-    held = standing(root, day)
+    held, say = (
+        standing(root, day),
+        tell or (lambda *_: None),
+    )  #: the flag never waits on a listener
     if fall_limit(held, settings.capital, settings.peak_fall) is not None:
-        tell(f"peak fall {day}", f"DRAWDOWN HALT: £{held.fall} below its high; buys refused.")
+        say(f"peak fall {day}", f"DRAWDOWN HALT: £{held.fall} below its high; buys refused.")
     flag = root / goflat.FLAG
     if held.fall >= settings.capital / 4 and not flag.exists():
         flag.write_text(f"{day}\n", "utf-8")
-        tell(f"quarter fall {day}", f"£{held.fall} below its high: whole-book sale.")
+        say(f"quarter fall {day}", f"£{held.fall} below its high: whole-book sale.")
 
 
 def _currency(
