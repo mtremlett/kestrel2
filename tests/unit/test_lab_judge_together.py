@@ -84,3 +84,14 @@ def test_a_book_that_moved_on_too_few_in_sample_days_is_refused_by_name_never_gi
     rare[[10, 200, 400]] = 0.0001
     with pytest.raises(ValueError, match=r"book 1 moved on 3 of its 500 in-sample days"):
         judge_together.weights([busy, _book(rare)], 500)
+
+
+def test_a_near_idle_book_is_refused_not_given_the_whole_weight() -> None:
+    """A book moving a billionth a day beside two ordinary books is refused, never weighted."""
+    rng = np.random.default_rng(7)
+    ordinary = [_book(rng.normal(0.0004, 0.01, 300)) for _ in range(2)]
+    idle = _book(rng.normal(0.0, 1e-9, 300))
+    share = judge_together.weights(ordinary, 250)
+    assert share.sum() == pytest.approx(1.0) and (share > 0.3).all()
+    with pytest.raises(ValueError, match="barely moves"):
+        judge_together.weights([*ordinary, idle], 250)

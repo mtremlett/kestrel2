@@ -82,7 +82,8 @@ def test_a_clean_week_holds_every_first_light_clause_and_each_drill_turns_exactl
     assert _drilled(stopped=None) is Clause.SENT
     assert _drilled(stopped=2) is Clause.UNSTOPPED
     monkeypatch.setattr(simcity_world, "FAULTY", 10**9)
-    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)  #: a clean week: nothing done to the desk
+    #: a clean week: nothing done to the desk
+    monkeypatch.setattr(simcity, "eventful", lambda rng, *_: rng.randrange(10**9) < 0)
     night = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (3,))
     assert sum(map(len, night.weeks.values())) == night.days and set(night.weeks) == {3}
     assert not any(night.lapsed().values())
@@ -569,7 +570,8 @@ def test_a_world_with_no_fault_tells_ten_counted_days_in_a_row_and_one_whose_day
     """Root-blocker row 561: a world with no fault planted counts every day, and the night says
     one world of one held ten counted days in a row; the same night with every day failing, none,
     and one whose tenth day in a row failed, none."""
-    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)  #: no morning is done anything to
+    #: no morning is done anything to
+    monkeypatch.setattr(simcity, "eventful", lambda rng, *_: rng.randrange(10**9) < 0)
     monkeypatch.setattr(simcity_world, "FAULTY", 10**9)  #: no order meets a fault
     night = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (0,))
     assert night.days >= 10 and all(held == frozenset(Clause) for held in night.weeks[0])

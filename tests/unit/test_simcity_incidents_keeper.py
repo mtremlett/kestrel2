@@ -34,7 +34,7 @@ def test_a_keeper_round_beside_a_held_long_database_ends_and_rolling_in_it_is_re
     One world is enough: its census shows the lock was lived, and the rolled night ends in it."""
     event = ((simcity_incidents.ROUND_LOCK, simcity_incidents.round_beside_lock),)
     monkeypatch.setattr(simcity, "MORNINGS", event)
-    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    monkeypatch.setattr(simcity, "eventful", lambda rng, *_: rng.randrange(10**9) < 0)
     result = simcity.run(tmp_path / "kept", SHORT, ROOM, RATES, NOW, (1,))
     assert simcity_incidents.ROUND_LOCK not in str(result.broken)
     assert simcity_incidents.ROUND_LOCK in result.census["day.run"]
