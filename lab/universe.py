@@ -347,7 +347,15 @@ REFERENCE = tuple(line for line in ETFS if line.symbol == "SPY")
 _US = {ln.symbol: ln for ln in UNIVERSE if ln.venue == "US"}
 FUNDS_SCORED = tuple(_US[us] for us, _ in BROAD.values())
 #: Twelve more held US funds the faithful cards read: bills, bonds, high yield, shares.
-FUNDS_READ = tuple(map(_US.__getitem__, "BIL HYG JNK TIP IWM DIA VNQ LQD EWJ VGK BND VWO".split()))
+_READ_MORE = "XLB XLE XLF XLI XLK XLP XLU XLV XLY USO ACWI AGG GSG EMB SLV ICF RWX IEV"
+#: Plus the sector, oil, world, bond, commodity, silver and property funds strategies wait for.
+FUNDS_READ = tuple(
+    _US[s]
+    for s in dict.fromkeys(
+        "BIL HYG JNK TIP IWM DIA VNQ LQD EWJ VGK BND VWO".split() + _READ_MORE.split()
+    )
+    if _US[s] not in FUNDS_SCORED
+)
 #: Each of them again with its dividends in, kept under its own name beside the price as traded.
 FUNDS_ADJUSTED = tuple(
     replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in (*FUNDS_SCORED, *FUNDS_READ)

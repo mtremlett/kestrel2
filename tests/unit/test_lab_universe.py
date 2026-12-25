@@ -25,6 +25,7 @@ from desk.lines import (
     POUND,
     STAMP_DUTY,
     STUDIED,
+    TAG,
     WATCHED,
     Line,
 )
@@ -461,7 +462,7 @@ def test_the_ten_scored_funds_are_kept_with_dividends_beside_their_prices_as_tra
     assert twins["GLD-ADJUSTED"][0].close == traded[universe.FUNDS_SCORED[6]][0].close * Decimal(
         "0.9"
     )
-    assert sum(len(h) > 0 for h in twins.values()) == 22 and said.count("ADJUSTED") == 1
+    assert sum(len(h) > 0 for h in twins.values()) == 40 and said.count("ADJUSTED") == 1
     night = universe.nightly(tmp_path, DAY, (MMM,), _ask, whole=adjusted(Decimal("0.7"), "TLT"))
     assert "refused: TLT-ADJUSTED" in night and "VTI" not in night
 
@@ -540,3 +541,15 @@ def test_the_us_funds_the_waiting_cards_name_are_held_once_as_us_lines_in_dollar
     missing = [s for s in WANTED if s not in held]
     assert missing == [], f"not on the research list: {' '.join(missing)}"
     assert {s: held[s] for s in WANTED if held[s] != [("US", "USD")]} == {}
+
+
+def test_the_held_us_funds_researched_strategies_wait_for_are_each_asked_with_dividends_added_back() -> (  # noqa: E501
+    None
+):
+    wanted = "XLB XLE XLF XLI XLK XLP XLU XLV XLY USO ACWI AGG GSG EMB SLV ICF RWX IEV".split()
+    read = {ln.symbol: ln for ln in universe.FUNDS_READ}
+    absent = [s for s in wanted if s not in read or read[s].venue != "US" or read[s].leverage != 1]
+    assert not absent, f"not on the dividend fetch list as plain US funds: {absent}"
+    twins = [ln.symbol for ln in universe.FUNDS_ADJUSTED]
+    assert {s + TAG for s in wanted} <= set(twins)
+    assert len(twins) == len(set(twins))
