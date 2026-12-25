@@ -529,6 +529,35 @@ def no_plain_line(life: _Life, on: date) -> None:
     life.live(on)
 
 
+LONDON_LINK = (
+    "a gateway link lost as conformance-london's round reads the account ends its run in a named"
+    " row of the ledger, nothing sent"
+)
+_1102 = "the gateway says 1102: Connectivity between IBKR and Trader Workstation has been restored."
+
+
+def london_link(life: _Life, on: date) -> None:
+    """10 December, conformance-london died on Disconnected: the gateway's 2110 (link broken) came
+    as the round read the account, and 1102 (restored) after it. The soak's ledger keeps the row
+    naming Disconnected as the newest fault, the error stands, and nothing is sent."""
+    root, sent = life.desk / "london-link", len(life.pretend.submitted())
+    now = datetime.combine(on, time(), UTC)
+
+    def trade(_root: Path, _market: str, _clock: Callable[[], datetime]) -> tuple[bool, str]:
+        say = f"{_2110} {_1102}"  #: the round's account read hears 2110, then 1102 behind it
+        raise Disconnected(say)
+
+    try:
+        conformance_tape.soak(root, "london", lambda: now, trade)
+        raised = False
+    except Disconnected:  #: the run's own stop: the row is judged, not the raise
+        raised = True
+    fault = conformance_tape.streaks(root)["london"].fault
+    kept = fault is not None and "Disconnected: the gateway says 2110" in fault[1]
+    life.promise(LONDON_LINK, raised and kept and len(life.pretend.submitted()) == sent)
+    life.live(on)
+
+
 REFUSED_CANCEL = (
     "a cancel the broker refuses on an order it still lists working ends the kill switch naming it,"
     " the other side's cancels sent, nothing new ordered"
