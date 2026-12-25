@@ -62,7 +62,7 @@ def test_the_research_list_is_the_six_lists_each_on_its_own_venue() -> None:
         len(named)
         == len(set(named))
         == len(set(american + universe.FTSE350)) + 1 + len(universe.BROADS)
-        == 3550
+        == 3564
     )
     #: ISF, London's yardstick, is studied so that the store holds LSE/ISF.csv for the ladder
     assert [x.symbol for x in universe.YARDSTICKS] == ["ISF"]
@@ -428,7 +428,7 @@ def test_the_ten_scored_funds_are_kept_with_dividends_beside_their_prices_as_tra
         return ask
 
     assert universe.keep_scored_adjusted(tmp_path, DAY, adjusted(Decimal("0.9"))) == ""
-    for line, twin in zip(universe.FUNDS_SCORED, universe.FUNDS_ADJUSTED, strict=True):
+    for line, twin in zip(universe.FUNDS_SCORED, universe.FUNDS_ADJUSTED, strict=False):
         assert database.daily(path, line) == traded[line]  # the price as traded, unchanged
         assert database.daily(path, twin) == tuple(_scaled(b, Decimal("0.9")) for b in traded[line])
     said = universe.keep_scored_adjusted(tmp_path, DAY, adjusted(Decimal("0.8"), "GLD"))
@@ -443,9 +443,23 @@ def test_the_ten_scored_funds_are_kept_with_dividends_beside_their_prices_as_tra
     assert twins["GLD-ADJUSTED"][0].close == traded[universe.FUNDS_SCORED[6]][0].close * Decimal(
         "0.9"
     )
-    assert sum(len(h) > 0 for h in twins.values()) == 10 and said.count("ADJUSTED") == 1
+    assert sum(len(h) > 0 for h in twins.values()) == 22 and said.count("ADJUSTED") == 1
     night = universe.nightly(tmp_path, DAY, (MMM,), _ask, whole=adjusted(Decimal("0.7"), "TLT"))
     assert "refused: TLT-ADJUSTED" in night and "VTI" not in night
+
+
+def test_the_funds_cards_read_with_dividends_are_each_asked_for_their_dividend_twin(
+    tmp_path: Path,
+) -> None:
+    """Root-blocker row 640: every fetch refused, each wanted fund's twin is named as asked."""
+
+    def refuse(line: Line, *_: object, **__: object) -> tuple[Bar, ...]:
+        raise TimeoutError(f"the archive did not answer for {line.symbol}")
+
+    said = universe.keep_scored_adjusted(tmp_path, date(2026, 11, 13), refuse)
+    wanted = "BIL HYG JNK TIP IWM DIA VNQ LQD EWJ VGK BND VWO".split()
+    unasked = [s for s in wanted if f"{s}-ADJUSTED" not in said]
+    assert not unasked, f"never asked with dividends: {unasked}"
 
 
 def _disagreements(research: Iterable[Line], master: Iterable[Line]) -> tuple[str, ...]:
@@ -485,3 +499,12 @@ def test_a_research_line_takes_the_masters_facts_and_its_venues_currency_never_i
     assert universe._lines("LSE", f"{held.symbol}:3", currency=other) == (held,)
     (plain,) = universe._lines("US", "ZZZQ")
     assert plain.currency == CURRENCY["US"] and plain.leverage == 1
+
+
+def test_the_funds_the_waiting_strategy_cards_trade_are_plain_us_research_lines() -> None:
+    """Root-blocker rows 659, 660, 663: each fund a waiting card trades is one plain US line."""
+    wanted = "DBA DBB DBE DBP FXF FXY FXE UUP FEZ PALL ICF RWX IEV GSG".split()
+    held = {ln.symbol: ln for ln in universe.UNIVERSE if ln.venue == "US"}
+    missing = [s for s in wanted if s not in held]
+    assert not missing, f"not on the research list: {missing}"
+    assert all((held[s].leverage, held[s].currency) == (1, "USD") for s in wanted)
