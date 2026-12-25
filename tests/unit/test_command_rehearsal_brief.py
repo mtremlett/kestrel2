@@ -4,6 +4,7 @@ day of half-hour steps through the same code, which gives the whole day's own ve
 from __future__ import annotations
 
 import inspect
+import re
 from datetime import timedelta
 from pathlib import Path
 
@@ -33,11 +34,23 @@ def test_a_day_of_half_hour_steps_gives_the_whole_days_verdict_and_every_many_da
     assert [record.day for record in day.records(scratch)] == [FRI]
     assert [note.what for note in running_notes.notes(scratch)] == ["orders LSE", "orders US"]
 
-    lived = {  # each test of the rehearsal that lives days through the desk's real step
+
+RUN = re.compile(r"(?<!def )\b(?:_run|rehearse)\(")  #: a rehearsal run, never its definition
+
+
+def test_the_one_whole_day_run_stands_alone_and_every_other_case_lives_half_hour_steps() -> None:
+    lived = {  # each rehearsal test that lives days through the desk's real step
         name: inspect.getsource(test)
         for name, test in vars(rehearsal).items()
         if name.startswith("test_") and "fast_store(" in inspect.getsource(test)
     }
-    whole = sorted(name for name, source in lived.items() if "EVERY" not in source)
-    assert len(lived) >= 2, "the rehearsal's tests of whole days are no longer found"
-    assert not whole, f"every case lives a whole day of five-minute steps, 199 each: {whole}"
+    whole = {}  # a test whose first run comes before any half-hour setting: a whole day
+    for name, source in lived.items():
+        runs = [found.start() for found in RUN.finditer(source)]
+        every = source.find("EVERY")
+        if runs and (every < 0 or runs[0] < every):
+            whole[name] = len(runs)
+    assert len(lived) >= 2, "the rehearsal's tests of lived days are no longer found"
+    assert len(whole) == 1, f"one test lives the whole day of five-minute steps, not {whole}"
+    ((name, count),) = whole.items()
+    assert count == 1, f"{name} lives a whole day and then {count - 1} more runs in the same test"
