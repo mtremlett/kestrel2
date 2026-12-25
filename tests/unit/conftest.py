@@ -8,6 +8,7 @@ its seconds, so a lane's inner loop cannot grow slow unseen. The ceiling is only
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Generator
 from pathlib import Path
 
@@ -36,3 +37,11 @@ def pytest_runtest_makereport() -> Generator[None, pytest.TestReport, None]:
     """Each test's report, judged against the ceiling."""
     outcome = yield
     judged(outcome.get_result())
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_xdist_auto_num_workers() -> int | None:
+    """Three workers for `-n auto` on the operator's PC, which up to eight builders share: at
+    eight each the PC stood at 100% on 25 December and a build took 69 minutes, not 10. On
+    GitHub, one runner a job, xdist's own count (None)."""
+    return None if os.environ.get("CI") else 3
