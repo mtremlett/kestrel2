@@ -43,13 +43,15 @@ from desk import (
     store_parts,
     venues,
 )
-from desk.broker import Disconnected, Fill
+from desk.broker import Disconnected, Fault, Fill
 from desk.keeper_rotate import Kept, record
 from desk.lines import LINES, YARDSTICK, Line
 from desk.listing import Listing
 from desk.orders import Leg, Refused, charges
 from desk.paper import Resting
 from desk.rollup import Candle
+from desk.running_parts import UNRESTED
+from desk.simcity_world import NOT_DONE, put_right
 from desk.spans import Five, Timed
 from desk.store import Bar
 from desk.trading_hours import trading
@@ -645,3 +647,32 @@ def round_beside_lock(life: _Life, on: date) -> None:
         bars.WAIT = wait
     life.promise(ROUND_LOCK, not missed and bool(bars.five(hot, YARDSTICK, bar.start, now)))
     life.live(on)
+
+
+FAULT_PAIR = (Fault.PARTIAL, Fault.STRAND)  #: one line each
+MORNING_REPAIR = (
+    "a day with one line's buy part filled and another's stranded working leaves a book the next"
+    " morning puts right, naming nothing it could not mend"
+)
+
+
+def partial_and_strand(life: _Life, on: date) -> bool:
+    """21 December, job:deep: the night's red grew on 'book not the broker's' by PARTIAL (9 to 37)
+    and STRAND (3 to 17). Two lines meet those faults on one day; the morning after, the account is
+    set beside the book and put right, no line left unmended. False: no buy met them today."""
+    planted = dict(zip((x.symbol for x in life.begun(on)), FAULT_PAIR, strict=False))
+    if len(planted) < len(FAULT_PAIR):
+        return False
+    broker = life.pretend
+    waiting = vars(broker)["_faults"]  #: the world's own broker, told what to do
+    met = broker.met[Fault.PARTIAL] + broker.met[Fault.STRAND]
+    waiting.update(planted)
+    try:
+        life.live(on)
+    finally:
+        waiting.clear()  # what no order met is not left waiting
+    if broker.met[Fault.PARTIAL] + broker.met[Fault.STRAND] == met:
+        return False
+    said = put_right(life, on)
+    life.promise(MORNING_REPAIR, not any(UNRESTED in w or w.startswith(NOT_DONE) for w in said))
+    return True
