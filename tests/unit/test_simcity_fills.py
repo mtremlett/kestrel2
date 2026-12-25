@@ -505,7 +505,7 @@ def test_a_buy_counted_at_its_live_price_replays_at_the_live_price_the_desk_kept
     assert replay(STORE, CLEAN, resent, stops, ROOM, RATES, counted=both, unjudged=[]) == ()
 
 
-def test_the_command_sizes_each_desk_buy_at_the_live_price_its_size_row_kept(
+def test_the_command_replays_each_buy_at_the_live_price_its_size_row_kept_and_names_one_with_none(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Root-blocker row 751: the nightly replay of 23 Dec still read ISF's 3 Dec buy as 187 where
@@ -541,7 +541,11 @@ def test_the_command_sizes_each_desk_buy_at_the_live_price_its_size_row_kept(
     monkeypatch.setattr(simcity_fills, "CAPITALS", {date.min: ROOM.capital})
     env = {"KESTREL2_DATA": str(tmp_path)}
     assert simcity_fills.main(env) == 0, capsys.readouterr().out
-    capsys.readouterr()
+    twice = [[*r[:-1], str(live * 2)] if r[0] == f.order_id else r for r in kept_rows]
+    with sizes.open("w", newline="", encoding="utf-8") as write:
+        csv.writer(write).writerows(twice)  #: shares counted at twice the price
+    assert simcity_fills.main(env) == 1, "a doubled kept price was not named"
+    assert f"fill {f.execution_id}: size" in capsys.readouterr().out
     with sizes.open("w", newline="", encoding="utf-8") as write:
         csv.writer(write).writerows(r[:-1] if r[0] == f.order_id else r for r in kept_rows)
     later = orders.Order("later", line, 1, live, Decimal(1), live / 2)
