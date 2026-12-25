@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 
+import pytest
+
+from desk import intraday, messenger, rsi_alarm
+from desk.lines import Line
 from desk.rollup import Candle
 from desk.rsi_alarm import FIFTEEN, Zone, read
 
@@ -65,3 +70,71 @@ def test_an_unfinished_short_or_stale_line_gives_no_alarm_and_is_named() -> None
     assert short.alarms == () and short.unread is not None and "10 finished" in short.unread
     stale = read("X", series, after(series) + timedelta(hours=1))
     assert stale.alarms == () and stale.unread is not None and "stale" in stale.unread
+
+
+def test_the_rsi_alarm_reads_the_store_only_at_a_step_where_a_fifteen_minute_bar_has_just_finished(  # noqa: E501 - the check is named by the card
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    reads: list[str] = []
+
+    def session(_hot: Path, line: Line, _span: intraday.Span, _day: date) -> tuple[()]:
+        reads.append(line.symbol)
+        return ()
+
+    monkeypatch.setattr(intraday, "session", session)
+    per_step = []
+    for minute in (5, 10, 15):  # a London trading Monday's five-minute steps
+        before = len(reads)
+        now = datetime(2026, 12, 21, 10, minute, tzinfo=UTC)
+        assert rsi_alarm.tell(tmp_path, tmp_path, now, lambda _words: 1) is None
+        per_step.append(len(reads) - before)
+    assert per_step[:2] == [0, 0], f"store reads at 10:05 and 10:10, no bar finished: {per_step}"
+    assert per_step[2] > 0, "at 10:15 the 10:00 bar has finished: every open zoo line is read"
+
+
+def _refuse(_words: str) -> int:
+    raise messenger.Undelivered("refused")
+
+
+def test_a_refused_alarm_goes_again_at_the_next_step_between_bars(tmp_path: Path) -> None:
+    now = datetime(2026, 12, 21, 10, 0, tzinfo=UTC)
+    name = rsi_alarm.RSI_NAME + "X@202612211000"
+    with pytest.raises(messenger.Undelivered):
+        messenger.send(tmp_path, now, name, "X overbought", _refuse)
+    later = now + timedelta(minutes=5)
+    assert rsi_alarm.tell(tmp_path, tmp_path, later, lambda _words: 7) is not None
+    assert rsi_alarm.tell(tmp_path, tmp_path, later + timedelta(minutes=5), lambda _w: 8) is None
+
+
+def test_between_bars_only_fresh_refused_alarms_go_again_and_all_of_them(tmp_path: Path) -> None:
+    old = datetime(2026, 12, 21, 16, 0, tzinfo=UTC)
+    for at, key in (
+        (old, "A@202612211600"),
+        (old + timedelta(hours=16), "B@202612220800"),
+        (old + timedelta(hours=16), "C@202612220800"),
+    ):
+        with pytest.raises(messenger.Undelivered):
+            messenger.send(tmp_path, at, rsi_alarm.RSI_NAME + key, "words", _refuse)
+    sent: list[str] = []
+
+    def post(words: str) -> int:
+        sent.append(words)
+        return len(sent) + 10
+
+    now = datetime(2026, 12, 22, 8, 5, tzinfo=UTC)
+    assert rsi_alarm.tell(tmp_path, tmp_path, now, post) is not None
+    assert len(sent) == 2, "B and C go again; A, a night old, is not told as if current"
+
+
+def test_an_alarm_refused_again_keeps_its_bars_age_and_one_told_in_a_bundle_is_not_resent(
+    tmp_path: Path,
+) -> None:
+    bar = datetime(2026, 12, 21, 10, 0, tzinfo=UTC)
+    x = rsi_alarm.RSI_NAME + "X@202612211000"
+    for minutes in (20, 25, 35):  # refused again and again: its age stays its bar's
+        with pytest.raises(messenger.Undelivered):
+            messenger.send(tmp_path, bar + timedelta(minutes=minutes), x, "x", _refuse)
+    assert rsi_alarm.tell(tmp_path, tmp_path, bar + timedelta(minutes=70), lambda _w: 1) is None
+    bundle = rsi_alarm.RSI_NAME + "X@202612211000 Y@202612211015"
+    messenger.send(tmp_path, bar + timedelta(minutes=30), bundle, "xy", lambda _w: 2)
+    assert rsi_alarm.tell(tmp_path, tmp_path, bar + timedelta(minutes=35), lambda _w: 3) is None
