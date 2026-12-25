@@ -131,8 +131,8 @@ def _history(root: Path, line: Line, told: str) -> Decimal:
 
 
 def _live(root: Path, line: Line, told: str) -> Decimal:
-    five = Five(NOON - live.BAR, *(Decimal(told),) * 4, 5)
-    ask = live.ibkr(root, lambda _s: None, lambda *_: (five,), lambda *_, **__: LISTED)
+    five, forming = (Five(at, *(Decimal(told),) * 4, 5) for at in (NOON - live.BAR, NOON))
+    ask = live.ibkr(root, lambda _s: None, lambda *_: (five, forming), lambda *_, **__: LISTED)
     bar: Five = ask(line, NOON)[0]
     return bar.close
 
