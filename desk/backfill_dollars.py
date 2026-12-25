@@ -25,9 +25,10 @@ OLD_ROWS = (
 
 def _dollars(line: Line, old: Bar, new: Bar, rates: store.Rates) -> bool:
     """The new close stands away from the old row by the day's pound rate, or by a jump no
-    dividend makes: a London line's close given in dollars, never the desk's own day."""
+    dividend makes: a pound line's close given in dollars, never the desk's own day. A dollar
+    line's close is in dollars by right, so only the jump is asked of it (EWU, 25 Dec 2026)."""
     ratio = new.close / old.close
-    pound = pound_on(rates, new.day) if line.leverage == 1 else None
+    pound = pound_on(rates, new.day) if (line.leverage, line.currency) == (1, "GBP") else None
     return same_as_pound(ratio, pound, FX_STEP) or not 1 / JUMP < ratio < JUMP
 
 
