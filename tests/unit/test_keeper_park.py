@@ -159,3 +159,29 @@ def test_a_line_whose_feed_runs_late_is_parked_as_feed_late_naming_its_delay_nev
     parked = keeper.parked_live(hot, [late, none], NOW)
     assert parked["A"].startswith("feed late") and "20 minutes" in parked["A"], parked
     assert "no ended bar" in parked["B"] and "late" not in parked["B"], parked
+
+
+def test_every_london_line_late_together_names_the_whole_feed_delayed_and_its_login_cause(
+    tmp_path: Path,
+) -> None:
+    """22 Dec from 08:43 every London line came 10 to 14 minutes late: a delayed feed, cured at
+    12:53 by the login that holds the subscriptions (root-blocker rows 600 and 622)."""
+    now = datetime(2026, 11, 16, 10, tzinfo=UTC)
+    first, second = Line("LA", "LSE", "GBP", 1), Line("LB", "LSE", "GBP", 1)
+    one = Decimal(1)
+
+    def bar(ended_ago: int) -> Five:
+        return Five(now - timedelta(minutes=ended_ago + 5), one, one, one, one, 1)
+
+    hot = tmp_path / keeper.HOT
+    with bars.writing(hot, Source.IBKR) as kept:
+        kept.five(first, [bar(15), bar(10)])
+        kept.five(second, [bar(15), bar(10)])
+    told = keeper.watch(hot, [first, second], now)
+    assert told["LA"].startswith("LATE") and told["LB"].startswith("LATE"), told
+    whole = told.get("LSE", "")
+    assert whole.startswith("LATE"), told
+    assert "shared market data" in whole and "162" in whole, whole
+    with bars.writing(hot, Source.IBKR) as kept:
+        kept.five(first, [bar(5)])
+    assert "LSE" not in keeper.watch(hot, [first, second], now), "one line on time is no delay"
