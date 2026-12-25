@@ -6,14 +6,14 @@ the author's instrument and period, and the figure he published.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
-from decimal import Decimal, localcontext
+from decimal import Decimal
 from typing import ClassVar
 
 from desk.lines import LINES
 from desk.store import Bar
-from desk.strategy import ARITHMETIC, RANGES, Decision, Declared, Rule, Timeframe, _run
+from desk.strategy import RANGES, Declared, Rule, Timeframe
 
 
 @dataclass(frozen=True)
@@ -96,17 +96,6 @@ class _Darvas:
 
 #: The rules of this module, by name; none is one of the paper desk's five.
 RULES: Mapping[str, type[Rule]] = {"darvas_box": _Darvas}
-
-
-def decide(bars: Mapping[str, Sequence[Bar]]) -> tuple[Decision, ...]:
-    """A decision from every rule here for every line and every day the bars cover."""
-    with localcontext(ARITHMETIC):
-        return tuple(
-            decision
-            for symbol, series in bars.items()
-            for name, make in RULES.items()
-            for decision in _run(name, make(), symbol, series)
-        )
 
 
 EPONYMOUS: Mapping[str, type[Rule]] = {"darvas_box": _Darvas}

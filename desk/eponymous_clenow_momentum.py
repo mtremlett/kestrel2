@@ -30,14 +30,11 @@ from typing import ClassVar
 from desk.lines import LINES
 from desk.store import Bar
 from desk.strategy import (
-    ARITHMETIC,
     CLOSES,
     ZERO,
-    Decision,
     Declared,
     Rule,
     Timeframe,
-    _run,
     _Window,
 )
 
@@ -133,16 +130,6 @@ class ClenowMomentum:
         if not self._average.full or any(self._gapped) or close <= self._average.mean():
             return False
         return holding or self._score.score() > ZERO
-
-
-def decide(bars: Mapping[str, Sequence[Bar]]) -> tuple[Decision, ...]:
-    """The rule's decision for every line and every day the bars cover."""
-    with localcontext(ARITHMETIC):
-        return tuple(
-            d
-            for symbol, series in bars.items()
-            for d in _run(NAME, ClenowMomentum(), symbol, series)
-        )
 
 
 EPONYMOUS: Mapping[str, type[Rule]] = {NAME: ClenowMomentum}

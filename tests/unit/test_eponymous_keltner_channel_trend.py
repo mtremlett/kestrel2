@@ -2,11 +2,16 @@
 
 from datetime import date, timedelta
 from decimal import Decimal
+from functools import partial
+
+from test_eponymous_bands import decided
 
 from desk import eponymous_keltner_channel_trend
-from desk.eponymous_keltner_channel_trend import decide
+from desk.eponymous_keltner_channel_trend import NAME, KeltnerChannelTrend
 from desk.store import Bar
 from desk.strategy import Action
+
+decide = partial(decided, NAME, KeltnerChannelTrend)
 
 
 def _trades(closes: list[int]) -> dict[int, Action]:

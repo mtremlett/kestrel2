@@ -2,11 +2,16 @@
 
 from datetime import date, timedelta
 from decimal import Decimal
+from functools import partial
+
+from test_eponymous_bands import decided
 
 from desk import eponymous_connors_three_day_high_low
-from desk.eponymous_connors_three_day_high_low import decide
+from desk.eponymous_connors_three_day_high_low import NAME, ConnorsThreeDayHighLow
 from desk.store import Bar
 from desk.strategy import Action
+
+decide = partial(decided, NAME, ConnorsThreeDayHighLow)
 
 
 def _bars(closes: list[int]) -> list[Bar]:

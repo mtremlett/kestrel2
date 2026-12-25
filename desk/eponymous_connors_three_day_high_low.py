@@ -22,13 +22,12 @@ The old desk is a quarry for the reading only; none of its code is copied.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from decimal import localcontext
+from collections.abc import Mapping
 from typing import ClassVar
 
 from desk.lines import LINES
 from desk.store import Bar
-from desk.strategy import ARITHMETIC, RANGES, Decision, Declared, Rule, Timeframe, _run, _Window
+from desk.strategy import RANGES, Declared, Rule, Timeframe, _Window
 
 NAME = "connors_three_day_high_low"
 #: the book's days of trend, days of exit, and lower-high-and-low days in a row to buy on
@@ -55,16 +54,6 @@ class ConnorsThreeDayHighLow:
         if holding:
             return bar.close <= self._short.mean()
         return self._long.full and bar.close > self._long.mean() and self._lower >= RUN
-
-
-def decide(bars: Mapping[str, Sequence[Bar]]) -> tuple[Decision, ...]:
-    """The rule's decision for every line and every day the bars cover."""
-    with localcontext(ARITHMETIC):
-        return tuple(
-            d
-            for symbol, series in bars.items()
-            for d in _run(NAME, ConnorsThreeDayHighLow(), symbol, series)
-        )
 
 
 EPONYMOUS: Mapping[str, type[Rule]] = {NAME: ConnorsThreeDayHighLow}
