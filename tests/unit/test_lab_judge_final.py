@@ -335,3 +335,17 @@ def test_no_skill_or_riding_book_passes_real_money_through_the_whole_ladder() ->
             got = judge_rates.answered(kind, seed)
             assert got.final is not None and got.final.verdict is not Verdict.PASSED, (kind, seed)
     judge_strategies.REGISTERED.clear()
+
+
+def test_the_best_of_a_thousand_no_edge_tries_is_refused_at_the_paper_door_and_a_true_edge_tried_as_often_passes() -> (  # noqa: E501 - the card names this check
+    None
+):
+    """Seed 11's eight-year market with no edge reaches paper trial when judged alone; the same book
+    told as the best of 1,000 tries is refused, luck named; a true edge of 1.0 tried as often still
+    passes every rung (RB-831)."""
+    flat, named = judge_final.crashed(11, 0.0, judge_final.SHORT_YEARS)
+    assert judge_final.answer(flat, named, 11).verdict is Verdict.PAPER_TRIAL
+    best = judge_final.answer(flat, named, 11, tries=1000)
+    assert best.verdict is Verdict.REFUSED and "luck" in best.refused
+    edge, crash = judge_final.crashed(0, 1.0)
+    assert judge_final.answer(edge, crash, 0, tries=1000).verdict is Verdict.PASSED
