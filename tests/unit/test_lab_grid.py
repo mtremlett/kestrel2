@@ -17,6 +17,8 @@ from desk import strategy
 from desk.store import Bar
 from desk.strategy import Action
 from lab import grid
+from lab.block_stops import FixedStop
+from lab.presets import STOP_BLOCKS, Overlay
 
 #: Either side of each rule's warm-up, and the middle of a walk.
 CUTS = (0, 1, 2, 9, 10, 11, 19, 20, 21, 199, 200, 201, 777)
@@ -185,3 +187,35 @@ def test_a_tie_floating_point_cannot_call_is_refused_never_guessed() -> None:
     assert _desk(bars)["supertrend_10_3"][-1] is True
     with pytest.raises(grid.TooClose, match="too close"):
         grid.held("supertrend_10_3", grid.prices(bars))
+
+
+def test_his_fixed_three_per_cent_stop_on_the_grid_leaves_where_the_stop_block_leaves() -> None:
+    """His fixed stop (3% under the buying close, fired on a close at or under it, read from
+    the one home of his stops) laid over each of the five on whole arrays holds, after every
+    bar, what the bar-by-bar walk of the lab's own stop block holds: in only while the rule
+    would stay and the stop has not fired, back in only when the rule would enter again."""
+
+    def walked(name: str, bars: tuple[Bar, ...], p: grid.Prices) -> list[bool]:
+        enter, stay = grid.RULES[name](p)
+        stop, holding, out = FixedStop(Decimal(STOP_BLOCKS[Overlay.FIXED][1]["pct"])), False, []
+        for n, bar in enumerate(bars):
+            fires = stop.see(bar, holding)
+            holding = bool(stay[n]) and not fires if holding else bool(enter[n]) and stop.ready
+            out.append(holding)
+        return out
+
+    stopped = getattr(grid, "stopped", None)
+    assert stopped is not None, "the fast engine has no way to lay a stop over a strategy"
+    fired = 0
+    for seed in (1, 2, 3):
+        bars = _walk(seed, 1200)
+        p = grid.prices(bars)
+        for name in grid.RULES:
+            try:
+                plain = grid.held(name, p).tolist()
+            except grid.TooClose:
+                continue
+            found = stopped(name, p, Overlay.FIXED).tolist()
+            assert found == walked(name, bars, p), f"{name} on walk {seed}"
+            fired += found != plain
+    assert fired, "the stop never fired on any walk: the test proves nothing"

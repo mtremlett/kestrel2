@@ -2,11 +2,10 @@
 in fresh worker processes under a memory ceiling Windows itself holds, as many at once as the
 free cores allow, fewer while the PC is short of memory or busy with other work.
 
-The ceiling is a Job Object every worker is put in: the workers together may commit 95% of
-the PC's memory and each one its share of that, so a memory-hungry cell is refused its
-memory, it alone, and its neighbours and the PC carry on. Windows keeps the workers below
-normal priority, and ends them all if the pass itself dies. No pass runs without the
-ceiling: on a machine that is not Windows it is refused.
+The ceiling is a Job Object every worker is put in: together they may commit 95% of the PC's
+memory and each its share of that, so a memory-hungry cell alone is refused, and its
+neighbours and the PC carry on. Windows keeps the workers below normal priority and ends them
+all if the pass dies. No pass runs without the ceiling: off Windows it is refused.
 
 Workers are sized to the cores: two of the PC's threads are left free while markets are open
 (UK 08:00 to 21:00 on a day London or New York trades), one overnight and at weekends. Once a
@@ -14,16 +13,15 @@ second the pass reads the PC: under 25% free memory, or above 85% busy with othe
 taking more than the threads left to them, it starts one worker fewer, never fewer than one;
 with room it steps back up by one. The workers' own load is no reason to back off.
 
-A batch is cut from the front of the work, eight cells at first and then as many as fit half
-a worker's share at the memory the last batch measured per cell, and no more than its part
-of what is left, so a worker reads only its own cells' bars, never the whole universe. A
-worker that dies has its batch halved and run again until the one cell that kills it stands
-alone, and that one is reported.
+A batch is cut from the front of the work, eight cells at first, then as many as fit half a
+worker's share at the memory the last batch measured per cell, no more than its part of what
+is left, so a worker reads only its own cells' bars. A worker that dies has its batch halved
+and run again until the one cell that kills it stands alone, and that one is reported.
 
-While a pass runs it keeps `autotune.json` in the data folder as busy with the time, and as
-not busy when it ends; the runner starts fewer sessions meanwhile. Each pass appends one
-line to `passes.jsonl` there, however it ends: its peak memory, peak CPU, least free memory and
-most workers, and the error that ended it if it did not end well (the error still raises).
+While a pass runs it keeps `autotune.json` in the data folder as busy with the time, and not
+busy when it ends; the runner starts fewer sessions meanwhile. Each pass appends one line to
+`passes.jsonl` there, however it ends: its peak memory, peak CPU, least free memory and most
+workers, and the error that ended it if it did not end well (the error still raises).
 """
 
 from __future__ import annotations
