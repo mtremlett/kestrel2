@@ -53,6 +53,7 @@ RULES = hashlib.sha256(  #: a hash of every desk/store*.py: a record of another 
 SETTLED = timedelta(minutes=30)
 HELD = SETTLED + timedelta(minutes=5 + 4)  #: by this long after the auction the closes are held
 LATE = timedelta(minutes=15)  #: a line's five-minute bars are late, and it is parked, after this
+TIMELY = timedelta(minutes=7)  #: a line's five-minute feed is named LATE from this far behind
 ROOM = 6  #: lines one call asks the broker for, per venue: at its pacing, two venues fit in SPENT
 SPENT = 2 * keeper_live.FIVE_ROUND_SECONDS  #: seconds of a call the archive is asked (runner: 240)
 DAY = timedelta(days=1)
@@ -259,10 +260,26 @@ def parked_live(hot: Path, lines: Sequence[Line], now: datetime) -> dict[str, st
     return parked
 
 
-def delays(hot: Path, lines: Sequence[Line], now: datetime) -> dict[str, int]:
-    """THE SOURCE'S DELAY: minutes since each line's newest ended bar ended; parked lines absent."""
-    found = {line.symbol: _ended(hot, line, now) for line in lines}
-    return {s: (now - (e[-1].start + live.BAR)).seconds // 60 for s, e in found.items() if e}
+def watch(hot: Path, lines: Sequence[Line], now: datetime) -> dict[str, str]:
+    """THE FIVE-MINUTE WATCH: each line in its venue's hours, open for LATE, named green under
+    TIMELY behind, LATE with its minutes from TIMELY, MISSING with no ended bar this session."""
+    told = {}
+    for line in lines:
+        session = venues.open_at(line.venue, now)
+        if session is None or now - session.open < LATE:
+            continue
+        try:
+            held = bars.five(hot, line, session.open, now)
+        except LookupError:  # the store never held a bar of the line
+            held = ()
+        ends = [bar.start + live.BAR for bar in held if bar.start + live.BAR <= now]
+        if not ends:
+            told[line.symbol] = "MISSING: no five-minute bar this session"
+            continue
+        behind = now - max(ends)
+        name = "green" if behind < TIMELY else "LATE"
+        told[line.symbol] = f"{name}: newest bar ended {behind.seconds // 60} minutes ago"
+    return told
 
 
 def stale(hot: Path, lines: Sequence[Line], now: datetime) -> list[str]:
@@ -385,8 +402,8 @@ def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | N
         done += rolled(home / HOT, TRADED, now)
         if stopped := parked_live(home / HOT, TRADED, now):
             done.append(f"parked live, not traded: {stopped}")
-        if late := delays(home / HOT, TRADED, now):
-            done.append(f"five-minute delay in minutes, by line: {late}")
+        if fed := watch(home / HOT, TRADED, now):
+            done.append(f"five-minute feed, by line: {fed}")
         studied = [line for line in POLLED_LINES if line not in TRADED]
         missed += [f"stale: {words}" for words in stale(home / HOT, TRADED, now)]
         done += [f"stale, not traded: {words}" for words in stale(home / HOT, studied, now)]
