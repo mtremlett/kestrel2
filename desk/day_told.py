@@ -15,7 +15,7 @@ from desk import book, day_money, goflat, halt, venues
 from desk.day_parts import Clause, Record, records, standing
 from desk.lines import Line
 from desk.orders import Settings
-from desk.risk import fall_limit
+from desk.risk import fall_limit, sale_due
 from desk.store import Bar
 
 
@@ -28,10 +28,10 @@ def _peak_fall(root: Path, day: date, settings: Settings, tell: book.Tell | None
     )  #: the flag never waits on a listener
     if fall_limit(held, settings.capital, settings.peak_fall) is not None:
         say(f"peak fall {day}", f"DRAWDOWN HALT: £{held.fall} below its high; buys refused.")
-    flag = root / goflat.FLAG
-    if held.fall >= settings.capital / 4 and not flag.exists():
+    flag, due = root / goflat.FLAG, sale_due(held, settings.capital)
+    if due is not None and not flag.exists():
         flag.write_text(f"{day}\n", "utf-8")
-        say(f"quarter fall {day}", f"£{held.fall} below its high: whole-book sale.")
+        say(f"quarter fall {day}", f"WHOLE-BOOK SALE called: {due}.")
 
 
 def _currency(
