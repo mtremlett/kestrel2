@@ -248,8 +248,12 @@ def _news(fields: list[str], sent: bool) -> None:
     """The gateway's news by its table: passed over, Disconnected, or a fault in its words."""
     code, words = fields[3], fields[4]
     meant = ANSWERS.get(code)
-    if meant is None and code.isdigit() and 2100 <= int(code) <= 2169:
-        meant = Kind.FEED  # IBKR's own warnings: news, however many it adds
+    if meant is None and (
+        (code.isdigit() and 2100 <= int(code) <= 2169)
+        or (code == "399" and words.lower().startswith("warning"))
+    ):
+        sys.stderr.write(f"the gateway warns {code}: {words}; read past\n")
+        meant = Kind.FEED  # IBKR's own warnings: told by code, however many it adds
     if meant in (Kind.FEED, Kind.CANCELLED):
         return
     if meant is Kind.LINK_BACK and not sent:

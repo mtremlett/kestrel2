@@ -450,3 +450,21 @@ def test_every_ending_of_a_conversation_reaches_its_caller_as_itself_through_eve
             assert type(ended.value) is kind, (how, door)
             assert time.monotonic() - began < 20, (how, door)  # clock: ends a hang
         server.close()
+
+
+def test_a_gateway_warning_the_table_lacks_is_told_and_read_past_and_any_other_still_stops(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """RB-796: an IBKR warning the table lacks is told and read past; any other code stops."""
+    warnings = (
+        ("2100", "API client has been unsubscribed from account data."),
+        ("2109", "Order Event Warning: Attribute 'Outside Regular Trading Hours' is ignored"),
+        ("399", "Warning: your order will not be placed at the exchange until 14:30 UTC"),
+    )
+    for code, words in warnings:
+        fields = paper.receive(io.BytesIO(paper.message("4", "2", "-1", code, words)))
+        assert paper.other(fields) == paper.NEWS
+        assert code in capsys.readouterr().err
+    for code, words in (("9999", "new"), ("399", "Order rejected")):
+        with pytest.raises(ConnectionError, match=f"{code}.*the desk's table lacks"):
+            paper.other(paper.receive(io.BytesIO(paper.message("4", "2", "-1", code, words))))
