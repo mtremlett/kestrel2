@@ -15,6 +15,7 @@ SETTINGS = (
     (20, Decimal("-1"), Decimal("0.5")),
     (60, Decimal("-1.5"), Decimal("0")),
     (40, Decimal("-0.5"), Decimal("0")),
+    (30, Decimal("1"), Decimal("-0.5")),
 )
 CUTS = (300, 777, 1200)
 
