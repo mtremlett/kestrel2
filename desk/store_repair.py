@@ -25,6 +25,7 @@ class Repaired:
 
     changed: tuple[tuple[date, Decimal, Decimal], ...]
     unavailable: tuple[date, ...]
+    dollars: tuple[date, ...] = ()  #: withdrawn as wrong-currency days, not counted as silent
 
 
 MOST_SILENT = 5
@@ -73,24 +74,22 @@ def _refuse(line: Line, days: Iterable[date], why: str) -> ValueError:
     )
 
 
-def _mended(
-    round_: bars.Round, line: Line, held: dict[date, tuple[Any, ...]], given: list[Bar]
-) -> list[Bar]:
-    """The silent days of a pound line held in dollars: a stored close that, divided by the
-    day's stored pound rate, stands within SPLICE_GAP of an answered neighbour while the close
-    itself does not, turned into pounds at that rate; none for any other line or day."""
-    if line.currency != "GBP" or not given or not held:
+def _dollars(
+    line: Line, held: dict[date, tuple[Any, ...]], given: list[Bar], rates: dict[date, Decimal]
+) -> list[date]:
+    """The silent days of a pound line kept in dollars: a kept close that, divided by the day's
+    pound rate, stands within SPLICE_GAP of an answered neighbour while the close itself does
+    not; none for any other line, and none for a day without a rate."""
+    if line.currency != "GBP" or not given:
         return []
-    rates = round_.held(POUND, min(held), max(held))
-    mended: list[Bar] = []
+    found: list[date] = []
     for day in sorted(set(held) - {bar.day for bar in given}):
-        rate = Decimal(rates[day][3]) if day in rates else Decimal(0)
+        rate = rates.get(day, Decimal(0))
         near = min(given, key=lambda bar: abs((bar.day - day).days)).close
         close = Decimal(held[day][3])
         if rate > 0 and abs(close / rate - near) <= SPLICE_GAP * near < abs(close - near):
-            ohlc = [(Decimal(x) / rate).quantize(Decimal("0.0001")) for x in held[day][:4]]
-            mended.append(Bar(day, ohlc[0], ohlc[1], ohlc[2], ohlc[3], int(held[day][4])))
-    return mended
+            found.append(day)
+    return found
 
 
 def repair(
@@ -101,10 +100,13 @@ def repair(
     answers: Iterable[Bar],
     source: bars.Source = bars.Source.IBKR,
     dry: bool = False,
+    rates: dict[date, Decimal] | None = None,
 ) -> Repaired:
     """The stretch first to last of a line's daily bars made the source's answers, in one round:
     an answered day takes its bar, the old row kept (bars.Round.daily); another source's day left
-    unanswered is withdrawn, more than MOST_SILENT of them refused by name. An answer outside the
+    unanswered is withdrawn, more than MOST_SILENT of them refused by name; a pound line's day kept
+    in dollars (its close over the day's `rates`, else the stored pound's, fits a neighbour) is
+    withdrawn as such and not counted silent. An answer outside the
     stretch or refused by the writer lands nothing; `dry` tells all and lands nothing."""
     given = list(answers)
     outside = sorted(bar.day for bar in given if not first <= bar.day <= last)
@@ -114,12 +116,14 @@ def repair(
     with suppress(_Trial), bars.writing(store, source) as round_:
         before = round_.held(line, first, last)
         silent = {d: row for d, row in before.items() if d not in days and row[5] != source.value}
-        fixed = _mended(round_, line, silent, given)
-        days |= {bar.day for bar in fixed}
+        if rates is None:
+            held = round_.held(POUND, first, last)
+            rates = {d: Decimal(row[3]) for d, row in held.items()}
+        dollars = _dollars(line, silent, given, rates)
         gone = sorted(set(silent) - days)
-        if len(gone) > MOST_SILENT:
-            raise _refuse(line, gone, "unanswered")
-        round_.daily(line, given + fixed, withdrawn=gone)
+        if len(gone) - len(dollars) > MOST_SILENT:
+            raise _refuse(line, sorted(set(gone) - set(dollars)), "unanswered")
+        round_.daily(line, given, withdrawn=gone)
         after = round_.held(line, first, last)
         refused = sorted(d for d in days if d not in after or after[d][5] != source.value)
         if refused:
@@ -128,7 +132,7 @@ def repair(
         told = tuple((d, Decimal(before[d][3]), Decimal(after[d][3])) for d in moved)
         if dry:
             raise _Trial
-    return Repaired(told, tuple(gone))
+    return Repaired(told, tuple(set(gone) - set(dollars)), tuple(dollars))
 
 
 Ask = Callable[[Line, date, date], Sequence[Bar]]  #: the source's bars of a line, first to last day

@@ -13,7 +13,7 @@ import pytest
 
 from desk import bars, store_repair
 from desk.bars import Source
-from desk.lines import POLLED_LINES, POUND, Line
+from desk.lines import POLLED_LINES, Line
 from desk.store import Bar
 
 EWU = Line("EWU", "US", "USD", 1)
@@ -157,20 +157,23 @@ def test_each_stretch_where_the_old_stores_rows_sit_among_traded_rows_is_found_a
     assert store_repair.spliced(store, vlue) == ()
 
 
-def test_a_pound_line_day_held_in_dollars_is_turned_into_pounds_at_its_rate(
+def test_a_london_day_kept_in_dollars_that_the_broker_lacks_is_withdrawn_by_the_pound_rate_not_as_silence(  # noqa: E501
     tmp_path: Path,
 ) -> None:
-    """SGLN, 2011: six days the broker lacks hold the close times the pound's rate; each is
-    turned into pounds at its day's stored rate, never refused as unanswered."""
+    """SGLN's case of 25 Dec: the old store kept some 2011 days in dollars and the broker holds
+    no bar on exactly those days. A day whose kept close is the broker's neighbouring close
+    times that day's pound rate is a wrong-currency day, withdrawn with that reason and never
+    counted as silent; a day fitting no rate stays silent."""
     sgln = Line("SGLN", "LSE", "GBP", 1)
-    days = [d for d in (date(2011, 4, 4) + timedelta(n) for n in range(14)) if d.weekday() < 5]
+    days = [d for d in (date(2011, 4, 4) + timedelta(n) for n in range(21)) if d.weekday() < 5]
+    pounds, dollars = "28.00", "44.80"  # the pound at 1.60 dollars
+    rates = {d: Decimal("1.60") for d in days}
     store = tmp_path / "bars.db"
-    with bars.writing(store, Source.ARCHIVE) as round_:
-        round_.days(POUND, [_bar(d, "1.6000") for d in days])
+    old = [_bar(d, dollars) for d in days[4:11]] + [_bar(days[11], "35.00")]
     with bars.writing(store, Source.STOOQ_DAILY) as round_:
-        round_.days(sgln, [_bar(d, "16.00") for d in days[2:8]])
-    answered = [_bar(d, "10.00") for d in days[:2] + days[8:]]
-    done = store_repair.repair(store, sgln, days[0], days[-1], answered, Source.IBKR)
-    assert done.unavailable == ()
-    shown = {b.day: b.close for b in bars.daily(store, sgln)}
-    assert all(shown[d] == Decimal("10.0000") for d in days[2:8])
+        round_.days(sgln, [_bar(d, pounds) for d in days[:4]] + old)
+    answered = [_bar(d, pounds) for d in days[:4] + days[12:]]
+    done = store_repair.repair(store, sgln, days[0], days[-1], answered, Source.IBKR, rates=rates)
+    assert done.dollars == tuple(days[4:11])
+    assert done.unavailable == (days[11],)
+    assert not {b.day for b in bars.daily(store, sgln)} & set(days[4:12])
