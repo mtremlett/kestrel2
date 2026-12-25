@@ -1,0 +1,2 @@
+- [x] **One share an earlier order test left on a line sits that line out, named, and the order test goes on with the market's next line**
+      {id: paper-order-test-leftover-sits-its-line-out; files: desk/conformance.py, tests/unit/test_conformance_market.py; check: tests/unit/test_conformance_market.py::test_an_earlier_runs_leftover_share_sits_its_line_out_named_and_the_run_tests_the_next_line}

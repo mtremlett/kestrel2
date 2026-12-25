@@ -1,0 +1,2 @@
+- [x] **The whole ladder refuses a planted strategy with no edge, and one that only rides the market, at the rates frozen beforehand**
+      {id: rungs-judge-ladder-refuses-no-edge-and-rider; outcome: ag; files: lab/judge.py, lab/judge_final.py, tests/unit/test_lab_judge.py; evidence: his-2026-12-13, LAD-01; after: rungs-judge-final-asks-crash; check: tests/unit/test_lab_judge.py::test_a_planted_strategy_with_no_edge_or_only_riding_the_market_is_refused_at_the_frozen_rates}

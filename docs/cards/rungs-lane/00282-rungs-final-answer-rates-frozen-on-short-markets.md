@@ -1,0 +1,2 @@
+- [x] **The rates a strategy's final answer must hold on short markets are measured once and frozen in one place**
+      {id: rungs-final-answer-rates-frozen-on-short-markets; outcome: ag; files: lab/judge_final.py, tests/unit/test_lab_judge_final.py, manifest/rungs.toml; evidence: his-2026-12-13, LAD-01; after: rungs-planted-market-of-a-given-length; check: tests/unit/test_lab_judge_final.py::test_the_final_answers_on_short_planted_markets_hold_their_frozen_rates}

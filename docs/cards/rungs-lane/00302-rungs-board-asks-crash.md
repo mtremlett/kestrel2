@@ -1,0 +1,2 @@
+- [x] **The board asks each real strategy what the named crashes would have cost it**
+      {id: rungs-board-asks-crash; outcome: ag; goal: AG; evidence: his-2026-12-13, LAD-01; after: rungs-board-asks-market; files: lab/judge_board.py, lab/judge_board_crash.py, lab/judge_rung_crash.py, manifest/rungs.toml, tests/unit/test_lab_judge_board.py, tests/unit/test_lab_judge_board_crash.py; check: tests/unit/test_lab_judge_board_crash.py::test_the_board_refuses_a_strategy_that_fell_in_a_named_crash_and_passes_a_steady_one}

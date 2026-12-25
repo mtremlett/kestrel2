@@ -1,0 +1,2 @@
+- [x] **SimCity's gap promises are each proven on a world that lives only its last few sessions, the weeks before kept as history, so the gap tests take seconds** (root-blocker row 551)
+      {id: money-simcity-gap-cases-live-their-last-days; outcome: fl; goal: enabler; after: money-simcity-faults-dealt-by-line-and-day; evidence: his-2026-12-22; files: tests/unit/test_simcity.py, tests/unit/test_simcity_gaps.py; check: tests/unit/test_simcity_gaps.py::test_a_gap_still_owed_at_a_worlds_end_is_named_and_one_lived_is_not_within_two_dozen_days}

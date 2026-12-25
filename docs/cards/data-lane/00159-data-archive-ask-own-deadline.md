@@ -1,0 +1,2 @@
+- [x] **One ask of the free archive ends inside one overall time limit, its back-off waits included, and names the line it gave up on, so a slow or trickling archive never holds the keeper's step until the runner kills it at 240 seconds with the rest of the round unsaid**
+      {id: data-archive-ask-own-deadline; files: desk/archive.py, tests/unit/test_archive.py; check: tests/unit/test_archive.py::test_an_ask_whose_answer_trickles_or_whose_waits_run_long_ends_at_one_limit_naming_the_line}

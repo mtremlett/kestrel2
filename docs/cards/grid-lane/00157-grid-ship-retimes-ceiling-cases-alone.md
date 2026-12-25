@@ -1,0 +1,2 @@
+- [x] **When the ship command's only red is a test over the unit time limit on a loaded PC, it times each such test again alone and ships if each is under the limit, the two times written in the pull request**
+      {id: grid-ship-retimes-ceiling-cases-alone; files: check.py, tests/unit/test_check.py; check: tests/unit/test_check.py::test_a_ship_red_only_on_the_ceiling_retimes_each_case_alone_and_says_both_times}

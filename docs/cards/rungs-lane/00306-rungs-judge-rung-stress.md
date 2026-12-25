@@ -1,0 +1,2 @@
+- [x] **A market where one line truly falls 70% in a few days is refused, by one stress rung**
+      {id: rungs-judge-rung-stress; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/judge_rung_stress.py, manifest/rungs.toml, tests/unit/test_lab_judge_rung_stress.py, tests/unit/test_lab_judge_rungs.py, tests/unit/test_lab_judge_final.py, tests/unit/test_lab_judge_board.py, tests/unit/test_lab_judge.py; check: tests/unit/test_lab_judge_rung_stress.py::test_a_market_where_one_line_truly_falls_seventy_per_cent_is_refused_by_the_stress_rung_alone}

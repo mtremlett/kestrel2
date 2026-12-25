@@ -1,0 +1,2 @@
+- [x] **The old stores' days the history lacks for the desk's own lines are taken in, and a count says what each still holds that the history does not, so each can be deleted at zero**
+      {id: data-old-stores-gaps-into-history; files: lab/headstart.py, tests/unit/test_lab_headstart.py; check: tests/unit/test_lab_headstart.py::test_the_old_stores_missing_days_of_a_desk_line_enter_the_history_and_the_count_of_what_they_lack_falls_to_the_refused}

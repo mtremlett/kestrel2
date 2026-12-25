@@ -1,0 +1,2 @@
+- [x] **The planted strategy's market is 25 years long, the length the 12 Dec frozen rates were measured on**
+      {id: rungs-planted-market-twenty-five-years; outcome: ag; evidence: records-rungs-2026-12-18-0630-blocked, LAD-01; files: lab/judge_planted.py, tests/unit/test_lab_judge_planted.py, manifest/rungs.toml; check: tests/unit/test_lab_judge_planted.py::test_a_planted_market_is_twenty_five_years_as_the_frozen_rates_were_measured_on}

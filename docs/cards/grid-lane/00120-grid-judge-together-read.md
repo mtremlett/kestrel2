@@ -1,0 +1,2 @@
+- [x] **PLUMB 12b-i, held together: one size cut for strategies whose days are drawn again side by side**
+      {id: grid-judge-together-read; after: grid-judge-size-read-recut; files: lab/judge_together.py, manifest/grid.toml, tests/unit/test_lab_judge_together.py; check: tests/unit/test_lab_judge_together.py::test_books_that_move_together_are_cut_alike_until_their_joint_fall_fits_and_unpaired_days_are_caught}

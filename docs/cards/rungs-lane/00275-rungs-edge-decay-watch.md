@@ -1,0 +1,2 @@
+- [x] **A promoted strategy's paper results are set each week against the range its backtest promised, and one outside it two weeks running is paused by name**
+      {id: rungs-edge-decay-watch; outcome: ag; evidence: his-2026-12-17; after: rungs-idle-conditions-named; files: lab/promotion.py, tests/unit/test_lab_promotion.py; check: tests/unit/test_lab_promotion.py::test_a_strategy_under_its_promised_range_two_weeks_running_is_paused_by_name}

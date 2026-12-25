@@ -1,0 +1,2 @@
+- [x] **PLUMB 5a-i, luck: how far the mean day stands above cash, over its honest error, is read from the one daily book**
+      {id: grid-judge-luck-read; after: grid-judge-costs-read; files: lab/judge_luck.py, manifest/grid.toml, tests/unit/test_lab_judge_luck.py; check: tests/unit/test_lab_judge_luck.py::test_the_mean_day_over_its_widened_error_equals_the_separate_calculation_and_is_never_narrowed}

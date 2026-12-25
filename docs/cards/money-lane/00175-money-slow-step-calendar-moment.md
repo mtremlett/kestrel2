@@ -1,0 +1,2 @@
+- [x] **SimCity's "a rehearsal step whose gateway read times out is named, and the next step still runs" holds on every day a world draws, so the deep night turns green**
+      {id: money-slow-step-calendar-moment; files: desk/simcity_incidents.py, tests/unit/test_simcity_incidents.py; check: tests/unit/test_simcity_incidents.py::test_the_slow_step_promise_holds_on_a_day_new_york_trades_at_midnight_utc}

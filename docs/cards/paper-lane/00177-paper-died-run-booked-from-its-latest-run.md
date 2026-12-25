@@ -1,0 +1,2 @@
+- [x] **The 486 NVDA a died conformance run left at the broker are booked from that run's own fills, so the desk's daily check agrees with the broker and the paper day can count**
+      {id: paper-died-run-booked-from-its-latest-run; files: desk/conformance_parts.py, tests/unit/test_conformance_settle.py; check: tests/unit/test_conformance_settle.py::test_the_486_nvda_a_died_run_left_are_booked_from_its_own_run_never_from_the_runs_its_stop_sold}

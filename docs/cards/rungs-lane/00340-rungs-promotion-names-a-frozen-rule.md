@@ -1,0 +1,2 @@
+- [x] **A rule of the frozen strategy list that the final judge passed can be named in the plan as a graduate, by its own name**
+      {id: rungs-promotion-names-a-frozen-rule; outcome: ag; goal: AG; evidence: his-2026-12-21; files: lab/promotion.py, tests/unit/test_lab_promotion.py; check: tests/unit/test_lab_promotion.py::test_a_rule_of_the_frozen_list_the_final_judge_passed_is_named_by_promotion_by_its_own_name}

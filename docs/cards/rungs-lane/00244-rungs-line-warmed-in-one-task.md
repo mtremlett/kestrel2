@@ -1,0 +1,2 @@
+- [x] **A line's warming is one task, its bars read and hashed once**
+      {id: rungs-line-warmed-in-one-task; outcome: ag; evidence: his-2026-12-12; after: rungs-long-rule-in-small-slices, rungs-plan-says-pooled; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_cells_window_and_fold_years_are_warmed_by_one_task_reading_its_bars_once}

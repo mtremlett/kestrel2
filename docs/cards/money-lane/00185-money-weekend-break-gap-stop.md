@@ -1,0 +1,2 @@
+- [x] **On a weekend, the gap-through-a-resting-stop promise is broken once on purpose, and the deep line says one planted and one caught**
+      {id: money-weekend-break-gap-stop; files: desk/simcity_checks.py, desk/simcitycmd.py, tests/unit/test_simcitycmd.py; check: tests/unit/test_simcitycmd.py::test_a_weekend_plants_one_break_in_the_gap_through_a_stop_promise_and_the_deep_line_counts_it_caught}

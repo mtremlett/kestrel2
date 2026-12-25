@@ -1,0 +1,2 @@
+- [x] **Every kept conformance tape is replayed against the pretend broker, and a step where the pretend answers otherwise than the real broker did is named**
+      {id: paper-tapes-replayed-against-the-pretend; files: desk/conformance_parts.py, tests/unit/test_conformance_parts.py; check: tests/unit/test_conformance_parts.py::test_a_kept_tape_replays_against_the_pretend_and_a_step_it_answers_otherwise_is_named}

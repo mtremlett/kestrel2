@@ -1,0 +1,2 @@
+- [x] **A new rung adds its own column to the board and leaves the older answers as they were judged**
+      {id: rungs-judge-board-by-rung; files: lab/judge_board.py, lab/judge.py, tests/unit/test_lab_judge_board.py, tests/unit/test_lab_judge.py; after: rungs-judge-board-settings-dated, rungs-judge-board-real-prices; check: tests/unit/test_lab_judge_board.py::test_a_new_rung_adds_its_column_without_judging_the_older_ones_again}

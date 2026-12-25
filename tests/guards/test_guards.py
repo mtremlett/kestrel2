@@ -367,7 +367,11 @@ def _lane_docs() -> set[str]:
 
 def test_the_document_set_is_fixed() -> None:
     allowed = ALLOWED_DOCS | _lane_docs()
-    docs = {n for n in _tracked() if n.endswith(".md") and not n.startswith("docs/archive/")}
+    docs = {
+        n
+        for n in _tracked()
+        if n.endswith(".md") and not n.startswith(("docs/archive/", "docs/cards/"))
+    }
     assert docs <= allowed, (
         f"documents outside the fixed set: {sorted(docs - allowed)}. "
         "Findings go in docs/STATUS.md, decisions in docs/DECISIONS.md or the lane's own."

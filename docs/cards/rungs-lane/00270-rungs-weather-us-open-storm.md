@@ -1,0 +1,2 @@
+- [x] **The weather names the US-open storm: each intraday trade on a line priced from a US market is told whether it was entered in London alone, in the first half hour of the US cash session, or after it**
+      {id: rungs-weather-us-open-storm; outcome: ag; evidence: his-2026-12-17; files: lab/weather.py, tests/unit/test_lab_weather.py; check: tests/unit/test_lab_weather.py::test_a_trade_is_named_by_the_us_open_phase_on_new_yorks_own_clock_and_a_london_line_never_is}

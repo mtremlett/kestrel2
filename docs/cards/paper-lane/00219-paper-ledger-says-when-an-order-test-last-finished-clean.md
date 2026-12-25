@@ -1,0 +1,2 @@
+- [x] **The order tests' one ledger says when a run last finished clean, in either market, so a failed run can never stand in for a clean one** (TRD-15)
+      {id: paper-ledger-says-when-an-order-test-last-finished-clean; files: desk/conformance_tape.py, tests/unit/test_conformance_tape_clean.py; check: tests/unit/test_conformance_tape_clean.py::test_the_ledger_says_when_an_order_test_last_finished_clean_and_a_failed_one_never_counts}

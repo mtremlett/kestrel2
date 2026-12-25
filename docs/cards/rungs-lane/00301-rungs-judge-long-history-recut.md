@@ -1,0 +1,2 @@
+- [x] **The ten-month average is judged on the century of month ends, against the same luck mark**
+      {id: rungs-judge-long-history-recut; outcome: ag; goal: AG; evidence: his-2026-12-14; files: lab/judge_long.py, manifest/rungs.toml, tests/unit/test_lab_judge_long.py; check: tests/unit/test_lab_judge_long.py::test_an_edge_that_passes_on_the_century_does_not_pass_on_21_years_and_no_setting_is_chosen_from_it}

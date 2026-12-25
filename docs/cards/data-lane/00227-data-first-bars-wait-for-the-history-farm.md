@@ -1,0 +1,2 @@
+- [x] **The greenkeeper's first question to the broker, each line's first day of prices, waits as long as the broker's history service takes to answer, so the nightly fill is no longer lost before it asks for anything**
+      {id: data-first-bars-wait-for-the-history-farm; outcome: fl; goal: FL; files: desk/history.py, tests/unit/test_history.py; evidence: job-greenkeeper; check: tests/unit/test_history.py::test_the_first_bars_wait_for_the_history_farm_at_each_step_and_for_every_line}

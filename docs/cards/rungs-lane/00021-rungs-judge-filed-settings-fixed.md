@@ -1,0 +1,2 @@
+- [x] **A strategy's filed settings are the ones written down that day, so a setting changed later is refused, and its yearly growth is shown compounded**
+      {id: rungs-judge-filed-settings-fixed; after: rungs-judge-board-command; files: lab/judge_board.py, tests/unit/test_lab_judge_board.py; check: tests/unit/test_lab_judge_board.py::test_a_setting_or_mark_changed_after_its_file_is_refused_by_name_and_growth_is_shown_compounded}

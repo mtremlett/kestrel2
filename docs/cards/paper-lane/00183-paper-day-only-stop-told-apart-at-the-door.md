@@ -1,0 +1,2 @@
+- [x] **A stop that would die at the end of the day is named and protects nothing, so every held paper position stays covered at the broker if the desk's computer dies**
+      {id: paper-day-only-stop-told-apart-at-the-door; files: desk/paper.py, desk/clearance.py, tests/unit/test_clearance.py, tests/unit/test_paper.py; check: tests/unit/test_clearance.py::test_a_stop_for_the_day_only_is_named_and_protects_nothing}

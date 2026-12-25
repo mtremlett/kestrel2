@@ -1,0 +1,2 @@
+- [x] **A line a gateway drop left unread is asked again at the keeper's next call, so the crash watch is never blind for more than one look after the gateway answers again**
+      {id: data-refused-line-asked-next; files: desk/keeper.py, desk/keeper_rotate.py, desk/keeper_round.py, tests/unit/test_keeper_live.py, tests/unit/test_keeper.py; check: tests/unit/test_keeper_live.py::test_a_line_refused_at_a_reconnect_is_asked_first_on_the_next_call}

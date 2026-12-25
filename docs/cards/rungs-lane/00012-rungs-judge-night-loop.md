@@ -1,0 +1,2 @@
+- [x] **PLUMB 1g: every night the rungs built so far are put through fresh pretend markets until morning, and every wrong answer is kept as a test**
+      {id: rungs-judge-night-loop; waits: 2026-12-14; after: rungs-judge-answer-table; files: lab/judge.py, tests/unit/test_lab_judge.py; check: tests/unit/test_lab_judge.py::test_a_rung_broken_on_purpose_is_caught_by_the_night_and_its_seed_is_red_again_alone}

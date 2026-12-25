@@ -1,0 +1,2 @@
+- [x] **Each strategy its author ran at month-end, given its days, changes what it holds only at a month's turn**
+      {id: grid-month-end-held-monthly-given-days; files: lab/judge_strategies.py, lab/judge_sources.py, tests/unit/test_lab_judge_strategies.py; check: tests/unit/test_lab_judge_strategies.py::test_given_its_days_each_month_end_strategy_changes_what_it_holds_only_on_a_months_first_session}

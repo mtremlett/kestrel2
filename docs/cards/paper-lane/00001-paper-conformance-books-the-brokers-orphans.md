@@ -1,0 +1,2 @@
+- [x] **A conformance run's own shares that no book records are booked from the broker and sold**
+      {id: paper-conformance-books-the-brokers-orphans; outcome: fl; evidence: records-2026-12-16; files: desk/conformance.py, desk/conformance_parts.py, tests/unit/test_conformance_settle.py; check: tests/unit/test_conformance_settle.py::test_shares_under_the_runs_own_stop_that_no_book_records_are_booked_and_sold}

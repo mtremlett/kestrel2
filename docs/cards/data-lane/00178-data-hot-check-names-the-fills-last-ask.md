@@ -1,0 +1,2 @@
+- [x] **The store-hot check says for each short cell whether the fill asked for it since its session ended and what came back, so a red hot check names its cause**
+      {id: data-hot-check-names-the-fills-last-ask; files: lab/store_hot.py, tests/unit/test_lab_store_hot.py; check: tests/unit/test_lab_store_hot.py::test_a_short_cell_is_named_with_the_fills_last_ask_of_it_or_that_none_was_made_and_the_check_still_fails}

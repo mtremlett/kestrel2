@@ -1,0 +1,2 @@
+- [x] **The one VUSA share a London run died buying is booked from its own accepted buy, so the last share beside the desk's book is put right and the paper day can count**
+      {id: paper-died-buy-booked-from-its-accepted-order; after: paper-died-run-booked-from-its-latest-run; files: desk/conformance_parts.py, tests/unit/test_conformance_settle.py; check: tests/unit/test_conformance_settle.py::test_the_one_vusa_a_run_died_buying_is_booked_from_its_accepted_buy_and_a_clean_line_is_not}

@@ -1,0 +1,2 @@
+- [x] **A round whose venue's index line has no fresh bars buys nothing, naming the index; its sells and stops go on**
+      {id: money-trend-index-absent; after: money-again-keeps-its-index, paper-test-desk-holds-its-index; files: desk/rounds.py, desk/trend.py, desk/simcity_world.py, tests/unit/test_rounds_index.py, tests/unit/test_trend.py; check: tests/unit/test_rounds_index.py::test_a_round_with_its_index_line_parked_refuses_its_buys_naming_the_index_and_still_sells}

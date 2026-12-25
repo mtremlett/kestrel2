@@ -1,0 +1,2 @@
+- [x] **Each winner of the wide search is put to the new ladder, at a luck bar set by how many settings the search tried**
+      {id: rungs-judge-takes-the-trawl-winners; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/judge_trawl.py, lab/judge_final.py, tests/unit/test_lab_judge_trawl.py, manifest/rungs.toml; check: tests/unit/test_lab_judge_trawl.py::test_each_trawl_winner_is_judged_by_the_new_ladder_at_the_mark_its_own_tries_set}

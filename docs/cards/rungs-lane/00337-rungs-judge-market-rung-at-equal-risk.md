@@ -1,0 +1,2 @@
+- [x] **A strategy holding less than the whole market is set against its funds held at its own risk by the market rung, so a true edge is never refused merely for carrying less risk**
+      {id: rungs-judge-market-rung-at-equal-risk; outcome: ag; goal: AG; evidence: his-2026-12-21; files: lab/judge_rung_market.py, lab/judge_results.py, manifest/rungs.toml, tests/unit/test_lab_judge_rung_market.py; check: tests/unit/test_lab_judge_rung_market.py::test_a_day_in_a_second_fund_or_a_fixed_mix_leaves_a_holder_no_better_than_its_funds}

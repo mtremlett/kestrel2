@@ -1,0 +1,2 @@
+- [x] **Every strategy in the book that crashes or never buys on planted prices is named, with its error or "never bought", so a dead strategy is seen before it is judged or traded** (STR-08)
+      {id: grid-every-rule-fires-or-is-named; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_each_rule_that_crashes_or_never_buys_on_planted_bars_is_named_and_no_other}

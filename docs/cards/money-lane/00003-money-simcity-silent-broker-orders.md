@@ -1,0 +1,2 @@
+- [x] **SimCity plays a broker that falls silent around an order: before it is sent, after it is taken, after part of it fills**
+      {id: money-simcity-silent-broker-orders; files: desk/simcity_faults.py, desk/simcity_world.py, desk/simcity_checks.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_broker_silent_around_an_order_leaves_no_share_bare_and_no_buy_twice}
