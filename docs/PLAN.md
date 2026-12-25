@@ -397,6 +397,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: 25 Dec, the by-strategy verdict landed and nothing calls it; the command still prints one figure for every strategy together.
       Done when: a planted ledger of two strategies, one with a single fill, prints a line naming each strategy, the single-fill one unjudged with too few fills.
       {id: money-slippage-report-tells-each-strategy; outcome: ag; goal: AG; files: lab/slippage.py, tests/unit/test_lab_slippage.py; evidence: his-2026-12-25; check: tests/unit/test_lab_slippage.py::test_the_command_prints_each_strategys_verdict_beside_the_all_lines_report}
+- [ ] **After a whole-book sale the desk starts buying again only when his restart conditions all hold** root-blocker row 576 (RB-576). Must be true: after the book is sold at a big fall, buying stays off until at least twenty trading days have passed, the S&P 500 closes above its 200-day average and the cause of the fall is written down; each condition not met is named in words. Seen failing: 25 Dec, the desk has no restart rule at all, so the only way back after a sale is a hand lift, the gap his 22 Dec ruling on restarting after a big fall closes. Done when: the test shows a restart refused at nineteen trading days, refused with the index under its average, refused with no cause written, each naming its reason, and allowed when all three hold.
+  {id: money-restart-after-sale-needs-his-three-conditions; outcome: fl; goal: FL; files: desk/risk.py, tests/unit/test_risk.py; evidence: his-2026-12-22; check: tests/unit/test_risk.py::test_a_restart_after_the_whole_book_sale_waits_for_twenty_days_the_index_over_its_average_and_a_written_cause}
 
 ## Phase 3 — the money path, on paper
 
