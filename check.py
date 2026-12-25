@@ -846,13 +846,18 @@ def _keep_seconds(shard_given: str | None, results: list[tuple[str, int, float]]
         write_seconds(junit, Path(report))
 
 
+RULES = ("format", "lint", "guards")  #: the cheap steps, said together when one is red
+
+
 def _until_red(steps: list[Step], results: list[tuple[str, int, float]]) -> None:
     """Each step in turn, ended at the first red, naming what was not run (--fast, --changed and
     --ship): 282 of 716 local minutes in two days came after a red (RB-559). The whole check and
-    GitHub's run every step, whatever is red."""
+    GitHub's run every step, whatever is red. A red rule step first lets the RULES after it speak
+    too: of 56 runs that followed a lint or guards red, 24 were red on one again (O762, 25 Dec)."""
     for at, step in enumerate(steps):
         _steps([step], results)
-        if any(code for _, code, _ in results) and (left := [name for name, _ in steps[at + 1 :]]):
+        left = [name for name, _ in steps[at + 1 :]]
+        if any(code for _, code, _ in results) and left and left[0] not in RULES:
             print(f"\nstopped at the first red; not run: {', '.join(left)}")
             return
 

@@ -690,3 +690,27 @@ def test_a_file_run_in_part_is_not_kept_as_passed(
     name = "tests/unit/test_apart.py"
     assert name in check.keep(report, {})
     assert name not in check.keep(report, {}, {name})
+
+
+@pytest.mark.parametrize(
+    ("red", "ran"),
+    [
+        ("format", ["format", "lint", "guards"]),
+        ("lint", ["format", "lint", "guards"]),
+        ("guards", ["format", "lint", "guards"]),
+        ("types", ["format", "lint", "guards", "types"]),
+    ],
+)
+def test_a_red_rule_lets_the_other_rules_speak_and_no_test_runs_after(
+    red: str, ran: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The builder mends every cheap red in one go; the slow steps still wait for green."""
+
+    def one(steps: list[check.Step], results: list[tuple[str, int, float]]) -> None:
+        results.extend((name, int(name == red), 0.0) for name, _ in steps)
+
+    monkeypatch.setattr(check, "_steps", one)
+    results: list[tuple[str, int, float]] = []
+    names = ("format", "lint", "guards", "types", "unit", "scenes")
+    check._until_red([(name, []) for name in names], results)
+    assert [name for name, _, _ in results] == ran
