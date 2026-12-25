@@ -11,7 +11,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import book, day_money, halt, venues
+from desk import book, day_money, goflat, halt, venues
 from desk.day_parts import Clause, Record, records, standing
 from desk.lines import Line
 from desk.orders import Settings
@@ -20,18 +20,17 @@ from desk.store import Bar
 
 
 def _peak_fall(root: Path, day: date, settings: Settings, tell: book.Tell | None) -> None:
-    """A FALL FROM THE BOOK'S HIGHEST POINT AT THE GATE'S LIMIT IS TOLD TO HIM (BIC-05, AG-05): the
-    profits of the records so far, summed, against their highest running total, judged by the
-    gate's own figure and limit. The desk's new buys are refused from then, and stay refused:
-    nothing reopens the gate but his word. Sales and stops still run."""
+    """A FALL FROM THE BOOK'S HIGHEST POINT (BIC-05, AG-05) AT THE GATE'S LIMIT IS TOLD TO HIM and
+    buys stay refused; a quarter of capital raises the go-flat flag once: every line sold."""
     if tell is None:
         return  #: nobody to tell: the records are not summed
-    if fall_limit(standing(root, day), settings.capital, settings.peak_fall) is not None:
-        fall = standing(root, day).fall
-        tell(
-            f"peak fall {day}",
-            f"DRAWDOWN HALT: £{fall} below its high; new desk buys refused; sales and stops run.",
-        )
+    held = standing(root, day)
+    if fall_limit(held, settings.capital, settings.peak_fall) is not None:
+        tell(f"peak fall {day}", f"DRAWDOWN HALT: £{held.fall} below its high; buys refused.")
+    flag = root / goflat.FLAG
+    if held.fall >= settings.capital / 4 and not flag.exists():
+        flag.write_text(f"{day}\n", "utf-8")
+        tell(f"quarter fall {day}", f"£{held.fall} below its high: whole-book sale.")
 
 
 def _currency(
