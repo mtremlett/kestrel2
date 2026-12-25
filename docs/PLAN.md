@@ -1337,6 +1337,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: 24 Dec on main, the desk has no rehearsal of its own step, so a day can be lived through it only by hand in a test, and December's faults were met live, never in rehearsal.
       Done when: with a gateway that refuses every call as a live account, one hour from nine o'clock is lived step by step at five-minute steps, the first at nine, every step named as that refusal, no order sent, and the day said not to count.
       {id: money-rehearse-lives-a-day-through-the-desks-step; outcome: fl; goal: FL; evidence: his-2026-12-22; files: desk/rehearse.py, tests/unit/test_rehearse.py, manifest/money.toml; check: tests/unit/test_rehearse.py::test_a_rehearsed_hour_lives_every_five_minutes_through_the_desks_own_step_and_names_each_fault}
+- [ ] **A buy that follows a buy-back past flat is named in the fills replay, never a crash** SimCity's replay of real fills is how a paper day's trades are proven faithful; a crash there proves no line at all.
+      Must be true: when a buy-back bought more than the line was short and the same side then buys, the replay finishes and names that buy's shares as wrong.
+      Seen failing: read on main 22 Dec by the chat seat's review of the replay, root-blocker row 466 (1), reproduced 25 Dec: the count has no opening buy for those shares and stops with a missing-key error.
+      Done when: the test shows the buy-back's size and the later buy's shares each named once, and no error.
+      {id: money-fills-buy-after-overbuyback-named; outcome: fl; goal: FL; files: desk/simcity_fills.py, tests/unit/test_simcity_fills.py; evidence: his-2026-12-22; check: tests/unit/test_simcity_fills.py::test_a_buy_after_a_buy_back_past_flat_is_named_never_a_crash}
 
 ## Phase 3 — the money path, on paper
 
