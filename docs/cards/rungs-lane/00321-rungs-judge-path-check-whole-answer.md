@@ -1,0 +1,2 @@
+- [x] **One command walks the whole path from a planted strategy to a paper ticket and names the first step that is broken**
+      {id: rungs-judge-path-check-whole-answer; outcome: ag; goal: AG; evidence: his-2026-12-20; files: lab/judge_path.py, manifest/rungs.toml, tests/unit/test_lab_judge_path.py; check: tests/unit/test_lab_judge_path.py::test_the_path_check_asks_each_step_in_order_and_names_the_first_broken_one}

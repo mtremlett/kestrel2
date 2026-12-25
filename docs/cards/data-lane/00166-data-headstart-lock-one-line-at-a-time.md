@@ -1,0 +1,2 @@
+- [x] **An old store's import into the five-minute database takes the write lock one line at a time, so a keeper round (one-minute, polled or streamed) begins between two lines of the headstart and is never refused for the whole import ("held by: job headstart", six keeper jobs on 11-12 Dec)**
+      {id: data-headstart-lock-one-line-at-a-time; files: lab/headstart.py, tests/unit/test_lab_headstart.py; check: tests/unit/test_lab_headstart.py::test_a_keeper_round_begins_between_two_lines_of_an_old_stores_import}

@@ -1,0 +1,2 @@
+- [x] **A cell of a line and span that every source answered empty today is not asked again until tomorrow, so the greenkeeper stops spending 446 asks a pass on 52 cells (LXP one-minute) that no source holds and landing none**
+      {id: data-cell-answered-empty-not-asked-again; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_an_intraday_cell_every_pull_answered_empty_is_not_asked_again_that_day}

@@ -1,0 +1,2 @@
+- [x] **A studied line whose hour bars stop before the day is named as left out, and every other line's Supertrend books still show**
+      {id: grid-shadow-supertrend-stale-line-named; after: grid-shadow-board-lists-supertrend-books; files: lab/shadow.py, lab/shadow_supertrend.py, tests/unit/test_lab_shadow.py; check: tests/unit/test_lab_shadow.py::test_a_studied_line_whose_hour_bars_stop_before_the_day_is_named_left_out_and_the_rest_are_listed}

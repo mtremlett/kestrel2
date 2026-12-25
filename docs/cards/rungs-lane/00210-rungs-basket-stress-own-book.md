@@ -1,0 +1,2 @@
+- [x] **A basket's stress is the worst its own book met, never the worst of its 1,900 lines, so the rung can open**
+      {id: rungs-basket-stress-own-book; after: rungs-basket-one-capital; files: lab/ladder_table.py, lab/basket.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_ladder_table.py::test_a_baskets_stress_is_its_pooled_books_worst_never_its_worst_lines}

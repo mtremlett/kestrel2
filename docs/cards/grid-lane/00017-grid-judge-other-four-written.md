@@ -1,0 +1,2 @@
+- [x] **PLUMB 11b-i: the other four strategies are written down as plain holdings before any score of them exists**
+      {id: grid-judge-other-four-written; after: grid-judge-parity-read; files: lab/judge_strategies.py, tests/unit/test_lab_judge_strategies.py; check: tests/unit/test_lab_judge_strategies.py::test_each_of_the_other_four_holds_what_its_published_rule_says_and_never_reads_a_later_day}

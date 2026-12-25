@@ -1,0 +1,2 @@
+- [x] **PLUMB 9b-i, size: histories drawn again from the daily book name the largest size that keeps the worst fall inside a limit**
+      {id: grid-judge-size-read; after: grid-judge-tries-count; files: lab/judge_survival.py, manifest/grid.toml, tests/unit/test_lab_judge_survival.py; check: tests/unit/test_lab_judge_survival.py::test_tripled_swings_give_a_third_of_the_size_and_the_gain_is_halved_before_any_history_is_drawn}

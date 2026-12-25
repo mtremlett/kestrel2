@@ -1,0 +1,2 @@
+- [x] **Every minute of London's hours, the live keeper asks London lines for their one-minute bars, and never spends a minute's turn on a market that is shut**
+      {id: data-live-rota-turns-among-open-lines; outcome: fl; goal: FL; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; evidence: records-2026-12-22; check: tests/unit/test_keeper_live.py::test_every_minute_of_london_hours_asks_london_lines_never_a_turn_on_a_shut_market}

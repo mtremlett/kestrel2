@@ -1,0 +1,2 @@
+- [x] **A greenkeeper pass that finds the broker's gateway refusing connections ends at the first refusal and says so, instead of spending a couple of hundred asks on it**
+      {id: data-greenkeeper-gateway-down-ends-pass; files: desk/history_write.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_a_pass_whose_gateway_refuses_the_first_ask_makes_no_other_and_names_the_gateway_down}

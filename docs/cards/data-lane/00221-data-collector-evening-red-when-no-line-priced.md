@@ -1,0 +1,2 @@
+- [x] **The evening collector job ends red when its price vendors priced no line of the session, and says so that evening**
+      {id: data-collector-evening-red-when-no-line-priced; outcome: fl; goal: FL; files: desk/collector.py, tests/unit/test_collector.py; evidence: records-2026-12-22; check: tests/unit/test_collector.py::test_the_evening_collection_whose_price_vendors_priced_no_line_ends_red_saying_so}

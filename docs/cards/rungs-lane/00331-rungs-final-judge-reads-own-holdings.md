@@ -1,0 +1,2 @@
+- [x] **The final judge walks and counts a strategy on its own holdings, never on the planted rule's, so a trawl winner cannot pass on another rule's record**
+      {id: rungs-final-judge-reads-own-holdings; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/judge_final.py, lab/judge_planted.py, tests/unit/test_lab_judge_final.py, tests/unit/test_lab_judge_final_own_holdings.py; check: tests/unit/test_lab_judge_final_own_holdings.py::test_a_strategy_is_walked_and_counted_on_its_own_holdings_never_the_planted_rules}

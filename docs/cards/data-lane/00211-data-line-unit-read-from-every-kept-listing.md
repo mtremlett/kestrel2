@@ -1,0 +1,2 @@
+- [x] **A London line's price unit is known from the newest broker listing any job of the desk kept, the history job's too**
+      {id: data-line-unit-read-from-every-kept-listing; outcome: fl; goal: FL; files: desk/quality_listed.py, manifest/data.toml, tests/unit/test_quality_listed.py; evidence: his-2026-12-21; check: tests/unit/test_quality_listed.py::test_a_london_line_whose_listing_only_the_history_job_kept_is_not_named_unlisted}

@@ -1,0 +1,2 @@
+- [x] **Each of the board's four strategies can be held as its author traded it, deciding at a month's last close, under its own new name beside its daily form**
+      {id: rungs-judge-holdings-at-month-ends; outcome: ag; goal: AG; evidence: his-2026-12-21; files: lab/judge_holdings.py, manifest/rungs.toml, tests/unit/test_lab_judge_holdings.py; check: tests/unit/test_lab_judge_holdings.py::test_each_of_the_four_is_held_at_its_authors_month_ends_under_its_own_name_and_daily_under_its_old}

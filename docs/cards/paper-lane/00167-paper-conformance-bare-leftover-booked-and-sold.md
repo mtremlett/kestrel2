@@ -1,0 +1,2 @@
+- [x] **A share the paper broker holds that no book records and no stop covers is booked from its own fills and sold, so one stray holding never stops every day from counting**
+      {id: paper-conformance-bare-leftover-booked-and-sold; files: desk/conformance_parts.py, tests/unit/test_conformance_settle.py; check: tests/unit/test_conformance_settle.py::test_a_share_the_broker_holds_with_no_book_and_no_stop_is_booked_from_its_own_fills_and_sold_and_one_not_its_own_is_left_named}

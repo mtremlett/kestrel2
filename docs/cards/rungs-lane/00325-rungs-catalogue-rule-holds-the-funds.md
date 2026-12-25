@@ -1,0 +1,2 @@
+- [x] **A rule of the research catalogue says what it holds on the board's ten funds, so the new ladder has something of it to judge**
+      {id: rungs-catalogue-rule-holds-the-funds; outcome: ag; goal: AG; evidence: his-2026-12-21; files: lab/judge_catalogue.py, manifest/rungs.toml, tests/unit/test_lab_judge_catalogue.py; check: tests/unit/test_lab_judge_catalogue.py::test_a_catalogue_rule_holds_a_ninth_of_the_account_in_each_fund_it_is_in_and_never_reads_a_later_day}

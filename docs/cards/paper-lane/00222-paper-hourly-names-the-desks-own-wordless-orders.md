@@ -1,0 +1,2 @@
+- [x] **His hourly profit line names each of the desk's own orders of today that ended unfilled with none of the broker's words kept, so a stall of the desk's own reaches him the hour it happens**
+      {id: paper-hourly-names-the-desks-own-wordless-orders; files: desk/pnl.py, tests/unit/test_pnl_wordless.py; check: tests/unit/test_pnl_wordless.py::test_his_hourly_names_the_desks_own_orders_of_today_that_ended_unfilled_with_no_words_kept}

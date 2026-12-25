@@ -1,0 +1,2 @@
+- [x] **A simulated week is judged by FIRST-LIGHT's own day clauses, and each drill turns exactly its own clause red** (TST-22)
+      {id: money-simulated-week-by-first-light-clauses; files: desk/simcity_night.py, desk/simcity_checks.py, tests/unit/test_simcity_night.py; check: tests/unit/test_simcity_night.py::test_a_clean_week_holds_every_first_light_clause_and_each_drill_turns_exactly_its_own_red}

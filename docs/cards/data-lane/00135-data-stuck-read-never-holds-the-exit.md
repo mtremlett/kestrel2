@@ -1,0 +1,2 @@
+- [x] **A price job whose database read ran past its time limit ends as soon as its work is done, never kept alive until the stuck read finishes, so the one-minute keeper stops being killed at 55 seconds after reporting "0 stale"**
+      {id: data-stuck-read-never-holds-the-exit; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_job_whose_store_read_ran_out_its_limit_ends_at_once_never_held_by_the_stuck_read}

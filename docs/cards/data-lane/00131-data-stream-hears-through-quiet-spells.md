@@ -1,0 +1,2 @@
+- [x] **The resident US stream hears trades all session long, through quiet spells, never only the door's first 150 seconds**
+      {id: data-stream-hears-through-quiet-spells; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; after: paper-quiet-wait-leaves-the-wire-readable; check: tests/unit/test_keeper_live.py::test_the_resident_stream_keeps_a_trade_that_comes_after_a_quiet_spell_and_the_doors_default_limit}

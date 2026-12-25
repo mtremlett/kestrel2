@@ -1,0 +1,2 @@
+- [x] **The Gateway's own nightly restart (02:55 to 03:15 UK) reads as UNKNOWN on the hover and ends the job clean, with no red job and no alarm; only a Gateway down outside that window reads RED**
+      {id: data-hover-restart-window-quiet; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_the_gateways_own_restart_reads_unknown_and_ends_the_hover_clean_with_no_alarm}

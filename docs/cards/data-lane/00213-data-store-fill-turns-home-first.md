@@ -1,0 +1,2 @@
+- [x] **What the store fill has already asked a line for today is kept in one place of its own, told which kind of ask each finished request was, so the next kind of ask is added there and never as another mend to the store fill**
+      {id: data-store-fill-turns-home-first; outcome: ag; goal: enabler; files: manifest/data.toml, desk/store_turns.py, desk/store_fill.py, tests/unit/test_store_fill.py; evidence: his-2026-12-20; check: tests/unit/test_store_fill.py::test_the_store_fill_keeps_no_turn_record_itself_and_tells_the_turns_home_which_kind_of_ask_it_finished}

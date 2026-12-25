@@ -1,0 +1,2 @@
+- [x] **The five-minute and the one-minute question to the broker are one question asked at two sizes, so a fix to one reaches the other and a line's failure is told in the same words in both rounds**
+      {id: data-one-live-question; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_line_the_broker_fails_is_told_alike_by_the_five_minute_and_the_one_minute_question}

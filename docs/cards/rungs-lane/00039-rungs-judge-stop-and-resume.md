@@ -1,0 +1,2 @@
+- [x] **PLUMB 10a: a pass stopped part-way goes on from where it stopped, and an edit to one rung judges that rung alone**
+      {id: rungs-judge-stop-and-resume; after: rungs-judge-board-keeps-answers, rungs-judge-hung-strategy-named; files: lab/judge_board.py, manifest/rungs.toml, tests/unit/test_lab_judge.py; check: tests/unit/test_lab_judge.py::test_an_edit_to_one_rung_judges_only_that_rung_and_a_killed_pass_judges_nothing_twice}

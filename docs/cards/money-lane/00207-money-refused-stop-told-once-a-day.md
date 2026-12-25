@@ -1,0 +1,2 @@
+- [x] **A stop the broker refuses at every round is told to him once a day for that line, and is still tried each time**
+      {id: money-refused-stop-told-once-a-day; after: money-one-door-for-every-stop-call; files: desk/rounds.py, desk/bar_rounds.py, tests/unit/test_rounds_restop.py; check: tests/unit/test_rounds_restop.py::test_a_stop_refused_at_every_round_is_told_once_that_day_for_its_line_and_still_tried}

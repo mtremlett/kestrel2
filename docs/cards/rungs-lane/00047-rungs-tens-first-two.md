@@ -1,0 +1,2 @@
+- [x] **The catalogue rules of the first two sets of ten are judged by name on the board, which took the sets' place on 24 December**
+      {id: rungs-tens-first-two; after: rungs-tens-membership, rungs-verdict-for-a-pooled-line; files: lab/judge_catalogue.py, tests/unit/test_lab_judge_board_catalogue.py; check: tests/unit/test_lab_judge_board_catalogue.py::test_every_catalogue_rule_is_judged_by_its_name_or_refused_by_name_with_the_reason}

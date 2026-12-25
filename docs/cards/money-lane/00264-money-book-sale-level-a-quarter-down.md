@@ -1,0 +1,2 @@
+- [x] **The paper book knows when it has fallen a quarter from its highest point, the level at which every holding is to be sold** (root-blocker row 529)
+      {id: money-book-sale-level-a-quarter-down; outcome: fl; goal: FL; files: desk/risk.py, tests/unit/test_risk.py; evidence: his-2026-12-22; check: tests/unit/test_risk.py::test_a_paper_book_a_quarter_below_its_high_is_due_its_whole_sale_and_a_pound_less_is_not}

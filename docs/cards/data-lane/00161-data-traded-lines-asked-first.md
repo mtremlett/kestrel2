@@ -1,0 +1,2 @@
+- [x] **When the broker cannot be asked for every line at once, the lines the desk trades are asked before the watched and studied ones, so a short call never leaves a traded line's bars behind** (GOV-13)
+      {id: data-traded-lines-asked-first; files: desk/keeper_rotate.py, tests/unit/test_keeper.py; check: tests/unit/test_keeper.py::test_a_short_call_asks_the_traded_lines_before_the_watched_and_studied_and_still_rotates_past_a_refused_line}

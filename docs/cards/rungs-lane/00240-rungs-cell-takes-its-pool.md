@@ -1,0 +1,2 @@
+- [x] **A cell is judged from its rule's pool handed in, never by pricing every other line of the rule itself, so a pass can later go share by share**
+      {id: rungs-cell-takes-its-pool; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-11-worker-idle; files: lab/ladder.py, lab/ladder_pool.py, lab/ladder_parts.py, tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_ladder.py::test_a_cell_is_judged_from_its_handed_pool_reading_no_other_lines_bars}

@@ -1,0 +1,2 @@
+- [x] **The fills replay sizes a buy at its kept live price, one with none kept named not judged**
+      {id: money-replay-sizes-at-the-kept-live-price; outcome: fl; goal: FL; after: money-size-row-keeps-its-live-price; files: desk/simcity_fills.py, desk/book.py, desk/book_parts2.py, tests/unit/test_simcity_fills.py; evidence: job-fills-replay; check: tests/unit/test_simcity_fills.py::test_a_buy_counted_at_its_live_price_replays_at_the_live_price_the_desk_kept}

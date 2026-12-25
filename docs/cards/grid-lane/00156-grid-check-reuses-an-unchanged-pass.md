@@ -1,0 +1,2 @@
+- [x] **The local check skips a unit test file that last passed when nothing it reads has changed, so every rung build's own check takes minutes less; a failed file always runs again and GitHub still runs every test**
+      {id: grid-check-reuses-an-unchanged-pass; files: check.py, tests/unit/test_check.py; check: tests/unit/test_check.py::test_a_passed_unit_file_whose_reads_are_unchanged_is_not_run_again_and_a_failed_one_is}

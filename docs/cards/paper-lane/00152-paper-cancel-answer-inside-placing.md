@@ -1,0 +1,2 @@
+- [x] **Asking the broker to cancel gives one plain answer inside the placing code, so the kill switch, a sale and a stop's move each read it and none catches an error to learn it**
+      {id: paper-cancel-answer-inside-placing; files: desk/placing.py, desk/placing_parts.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_the_kill_switch_a_sale_and_a_stops_move_each_read_one_cancel_answer_and_none_catches_a_refusal}

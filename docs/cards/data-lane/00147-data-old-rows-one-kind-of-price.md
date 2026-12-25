@@ -1,0 +1,2 @@
+- [x] **A line's old rows with dividends taken out are replaced by the archive's as-traded ones, so one history has one kind of price**
+      {id: data-old-rows-one-kind-of-price; after: data-judge-held-days-one-unit; files: desk/backfill.py, tests/unit/test_backfill.py; check: tests/unit/test_backfill.py::test_old_rows_with_dividends_out_are_replaced_by_the_archives_as_traded_ones_and_kept_as_corrections}

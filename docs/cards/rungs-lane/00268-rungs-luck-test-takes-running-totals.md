@@ -1,0 +1,2 @@
+- [x] **The luck test gives the same answer from a setting's running totals as from every one of its gains, so the trawl's board never holds every trade of every line to ask it**
+      {id: rungs-luck-test-takes-running-totals; outcome: ag; evidence: job-trawl; files: lab/deflated.py, tests/unit/test_lab_deflated.py; check: tests/unit/test_lab_deflated.py::test_the_luck_test_answers_the_same_from_running_totals_as_from_every_gain}

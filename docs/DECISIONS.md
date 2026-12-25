@@ -3714,3 +3714,7 @@ Check: tests/unit/test_lab_judge_rates.py::test_a_planted_true_edge_passes_as_of
 
 ## 2026-12-24: two desk modules deleted
 `desk/tiers.py` and `desk/events.py` are gone; nothing called them. Lost: the A/B/C data tiers, and the one view of a line's bank-decision and earnings day. The calendar and earnings data stay.
+
+## 2026-12-22 - One file per card (O637)
+His words: "yes, one file per card, no cap on the total".
+Check: tests/guards/test_plan_cards.py::test_each_card_file_is_one_box_of_its_lane

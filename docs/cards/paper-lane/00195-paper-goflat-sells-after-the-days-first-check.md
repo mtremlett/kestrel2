@@ -1,0 +1,2 @@
+- [x] **When go flat is called before the day's first check, its sales go on that same step and are not refused as "not checked today"**
+      {id: paper-goflat-sells-after-the-days-first-check; outcome: fl; goal: FL; files: desk/running.py, tests/unit/test_running.py; evidence: his-2026-12-19; check: tests/unit/test_running.py::test_go_flat_called_before_the_days_first_check_sells_on_that_same_step}

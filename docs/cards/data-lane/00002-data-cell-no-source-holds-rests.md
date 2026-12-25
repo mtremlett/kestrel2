@@ -1,0 +1,2 @@
+- [x] **A cell of the live store that no source can give a bar for stops being asked again every pass, so the greenkeeper job stops reading red over cells nobody holds**
+      {id: data-cell-no-source-holds-rests; files: desk/quality.py, desk/backfill.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_an_intraday_cell_no_source_holds_rests_until_a_new_bar_is_due_while_a_link_fault_is_asked_again}

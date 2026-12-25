@@ -1,0 +1,2 @@
+- [x] **Every question the stop pass asks the broker goes through one door, in place of a guard written at each call**
+      {id: money-one-door-for-every-stop-call; after: money-restop-sides-refusal-named; files: desk/restop.py, tests/unit/test_rounds_restop.py; check: tests/unit/test_rounds_restop.py::test_every_broker_call_the_stop_pass_makes_failing_on_one_line_names_it_and_every_other_line_goes_on}

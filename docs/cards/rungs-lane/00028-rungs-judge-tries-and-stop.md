@@ -1,0 +1,2 @@
+- [x] **PLUMB 5b: the luck mark rises with every rule ever tried, and a figure too good to be true is stopped**
+      {id: rungs-judge-tries-and-stop; waits: 2026-12-14; after: grid-judge-tries-count, rungs-judge-luck-holds; files: lab/judge.py, manifest/rungs.toml, tests/unit/test_lab_judge.py; check: tests/unit/test_lab_judge.py::test_the_mark_rises_with_each_rule_tried_never_a_line_or_a_fold_and_a_sharpe_of_three_is_stopped}

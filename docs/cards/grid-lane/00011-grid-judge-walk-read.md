@@ -1,0 +1,2 @@
+- [x] **PLUMB 7-i, walk-forward: a strategy's settings are chosen on the years before each window alone and the unseen windows become one daily book**
+      {id: grid-judge-walk-read; after: grid-judge-years-read; files: lab/judge_walk.py, manifest/grid.toml, tests/unit/test_lab_judge_walk.py; check: tests/unit/test_lab_judge_walk.py::test_each_window_is_chosen_on_the_days_before_it_alone_and_the_unseen_windows_join_into_one_book}

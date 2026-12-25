@@ -1,0 +1,2 @@
+- [x] **No test file is bigger than one share of GitHub's check: a file heavier than a share is split by its tests across the shares, so the slowest share stops setting the whole check's time**
+      {id: grid-check-heavy-file-split-by-tests; files: check.py, tests/unit/test_check.py; check: tests/unit/test_check.py::test_a_file_heavier_than_a_share_is_split_by_its_tests_so_no_share_runs_a_quarter_over_the_mean}

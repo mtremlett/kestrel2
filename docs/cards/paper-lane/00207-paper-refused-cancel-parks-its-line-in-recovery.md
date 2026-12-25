@@ -1,0 +1,2 @@
+- [x] **After a restart, one order the broker will not cancel never keeps every other line without its stop**
+      {id: paper-refused-cancel-parks-its-line-in-recovery; outcome: fl; goal: FL; files: desk/running_parts.py, tests/unit/test_running_parts.py, tests/unit/test_running_parts_refused.py; evidence: his-2026-12-19; check: tests/unit/test_running_parts_refused.py::test_a_cancel_refused_after_a_restart_leaves_its_own_line_and_every_other_gets_its_stop_back}

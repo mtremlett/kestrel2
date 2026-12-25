@@ -1,0 +1,2 @@
+- [x] **A thin London line that is quiet is told as quiet by the one-minute round, never as a missed bar (re-cuts the set-aside data-thin-line-quiet-never-missed)**
+      {id: data-keeper-live-quiet-line-told-quiet; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_thin_line_with_a_clean_answer_older_than_two_minutes_is_quiet_while_a_busy_line_or_a_refused_one_is_missed}

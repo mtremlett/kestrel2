@@ -1,0 +1,2 @@
+- [x] **PLUMB: the years and the walk-forward rungs move to files of their own, and nothing of any rung is left in the judge**
+      {id: rungs-judge-rung-files-rest; after: rungs-judge-rung-files-recut; files: lab/judge.py, lab/judge_rung_years.py, lab/judge_rung_walk.py, manifest/rungs.toml, tests/unit/test_lab_judge.py, tests/unit/test_lab_judge_rungs.py; check: tests/unit/test_lab_judge_rungs.py::test_the_judges_own_file_names_no_rung}

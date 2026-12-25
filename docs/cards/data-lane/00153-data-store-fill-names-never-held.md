@@ -1,0 +1,2 @@
+- [x] **A line the desk knows but holds no price of is counted and named beside the store's two figures, so neither can read green over it**
+      {id: data-store-fill-names-never-held; after: data-store-fill-asks-yahoo-next; files: desk/store_fill.py, tests/unit/test_store_fill.py; check: tests/unit/test_store_fill.py::test_a_known_line_that_holds_no_bar_is_counted_and_named_beside_the_fresh_figure}

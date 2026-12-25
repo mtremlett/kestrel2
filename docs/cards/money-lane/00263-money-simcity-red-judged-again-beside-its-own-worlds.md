@@ -1,0 +1,2 @@
+- [x] **A SimCity night red only because it was set beside other worlds no longer keeps the next night red** (root-blocker row 755)
+      {id: money-simcity-red-judged-again-beside-its-own-worlds; outcome: fl; goal: FL; evidence: job-deep; files: desk/simcity_night.py, tests/unit/test_simcity_night.py; check: tests/unit/test_simcity_night.py::test_a_red_night_kept_without_alarms_is_judged_again_only_beside_nights_of_its_own_worlds}

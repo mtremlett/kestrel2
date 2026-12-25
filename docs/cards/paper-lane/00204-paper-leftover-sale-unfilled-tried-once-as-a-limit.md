@@ -1,0 +1,2 @@
+- [x] **A leftover share's sale the broker accepts and never fills is tried once more as a limit sale just under the last price, so the leftover clears and the paper day can count**
+      {id: paper-leftover-sale-unfilled-tried-once-as-a-limit; files: desk/conformance_parts.py, tests/unit/test_conformance_settle.py; check: tests/unit/test_conformance_settle.py::test_a_leftover_sale_the_broker_never_fills_is_tried_once_more_as_a_limit_under_the_last_price}

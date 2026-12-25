@@ -1,0 +1,2 @@
+- [x] **A rule's basket is judged against its market like a single line is, so a pooled rule is no longer held back by a "market: not judged" gap**
+      {id: rungs-basket-market-rung; after: rungs-basket-days-marked; files: lab/basket.py, lab/ladder_parts.py, lab/ladder_table.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_ladder_parts.py; check: tests/unit/test_lab_basket.py::test_a_baskets_market_rung_is_read_from_its_pooled_days_beside_its_market}

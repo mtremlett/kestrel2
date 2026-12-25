@@ -1,0 +1,2 @@
+- [x] **No conformance run begins within ten minutes of a desk round, nor after three runs of its market that day, so order tests never crowd the desk's own trading**
+      {id: paper-conformance-three-runs-ten-minutes-clear; files: desk/conformance.py, desk/conformance_tape.py, tests/unit/test_conformance_gate.py; check: tests/unit/test_conformance_gate.py::test_no_run_begins_within_ten_minutes_of_a_desk_round_nor_after_three_runs_of_its_market_that_day}
