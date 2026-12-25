@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 
+import pytest
+
+from desk import intraday, rsi_alarm
+from desk.lines import Line
 from desk.rollup import Candle
 from desk.rsi_alarm import FIFTEEN, Zone, read
 
@@ -65,3 +70,23 @@ def test_an_unfinished_short_or_stale_line_gives_no_alarm_and_is_named() -> None
     assert short.alarms == () and short.unread is not None and "10 finished" in short.unread
     stale = read("X", series, after(series) + timedelta(hours=1))
     assert stale.alarms == () and stale.unread is not None and "stale" in stale.unread
+
+
+def test_the_rsi_alarm_reads_the_store_only_at_a_step_where_a_fifteen_minute_bar_has_just_finished(  # noqa: E501 - the check is named by the card
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    reads: list[str] = []
+
+    def session(_hot: Path, line: Line, _span: intraday.Span, _day: date) -> tuple[()]:
+        reads.append(line.symbol)
+        return ()
+
+    monkeypatch.setattr(intraday, "session", session)
+    per_step = []
+    for minute in (5, 10, 15):  # a London trading Monday's five-minute steps
+        before = len(reads)
+        now = datetime(2026, 12, 21, 10, minute, tzinfo=UTC)
+        assert rsi_alarm.tell(tmp_path, tmp_path, now, lambda _words: 1) is None
+        per_step.append(len(reads) - before)
+    assert per_step[:2] == [0, 0], f"store reads at 10:05 and 10:10, no bar finished: {per_step}"
+    assert per_step[2] > 0, "at 10:15 the 10:00 bar has finished: every open zoo line is read"

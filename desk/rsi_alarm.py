@@ -22,6 +22,7 @@ PERIOD = 14
 OVERBOUGHT = Decimal(70)
 OVERSOLD = Decimal(40)
 FIFTEEN = timedelta(minutes=15)
+STEP_MINUTES = 5  #: the desk's step; a bar finishes within this many minutes before a read
 UNREAD_AFTER = (
     2 * FIFTEEN
 )  #: the last finished bar ended longer ago than this: the line is not read
@@ -104,6 +105,8 @@ def tell(root: Path, hot: Path, now: datetime, post: messenger.Post) -> Delivery
     its ticker, overbought or oversold, the RSI and its bar's time in London. An alarm already
     on the delivery record is not told again, across a restart too; none new sends nothing. A
     door that refuses raises its error, and the same words are asked again at the next step."""
+    if now.minute % 15 >= STEP_MINUTES:  # no fifteen-minute bar finished since the step before
+        return None
     told = {
         k for d in messenger.deliveries(root) if d.name.startswith(RSI_NAME) for k in d.name.split()
     }
