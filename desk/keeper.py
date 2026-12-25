@@ -387,15 +387,16 @@ def rolled(hot: Path, lines: Sequence[Line], now: datetime) -> list[str]:
     ] * bool(landed)
 
 
-def _weathered(home: Path) -> str:
+def _weathered(home: Path) -> tuple[str, bool]:
     """The roll's weather step, said: the index's daily bars unheld means none to record, said."""
     index = next(line for line in LINES if line.symbol == weather.INDEX)
     try:
         bars.daily(home / HOT, index)
     except LookupError:
-        return f"weather: no {weather.INDEX} daily bars held, none recorded"
-    weather.main(home)
-    return "weather: recorded the market weather of every day not yet held"
+        return f"weather: no {weather.INDEX} daily bars held, none recorded", False
+    if weather.main(home):
+        return "weather: the command failed, the market weather was not recorded", True
+    return "weather: recorded the market weather of every day not yet held", False
 
 
 def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | None = None) -> int:
@@ -404,7 +405,9 @@ def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | N
     missed: list[str] = []
     if args == ["--roll"]:
         done = [keeper_live.roll(home / HOT)]
-        done.append(_weathered(home))
+        said, failed = _weathered(home)
+        done.append(said)
+        missed += [said] * failed
     elif args == ["--live"]:
         ask = live.minutes(home, home / HOT)
         words, missed = keeper_live.minute_round(home / HOT, TRADED, now, ask)

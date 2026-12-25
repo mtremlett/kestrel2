@@ -219,3 +219,20 @@ def test_the_nightly_roll_records_the_days_market_weather(tmp_path: Path) -> Non
     market = tmp_path / weather.FOLDER / "market.jsonl"
     assert market.is_file(), "the nightly roll recorded no market weather"
     assert len(market.read_text("utf-8").splitlines()) == len(days) - weather.TREND_DAYS + 1
+
+
+def test_a_failed_weather_step_fails_the_roll_and_an_unheld_index_is_said(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The roll says no weather recorded when the index is unheld, and exits 1 when it fails."""
+    now = datetime(2025, 4, 18, 22, tzinfo=UTC)
+    keep = planted(tmp_path / bars.LIVE, {"SPY": 1, "QQQ": 1})
+    one = (Bar(date(2025, 4, 17), Decimal(1), Decimal(1), Decimal(1), Decimal(1), 1),)
+    keep(next(line for line in LINES if line.symbol == "QQQ"), "1d", one)
+    assert keeper.main(tmp_path, now, ["--roll"]) == 0
+    assert "no SPY daily bars held" in capsys.readouterr().out
+    spy = next(line for line in LINES if line.symbol == "SPY")
+    keep(spy, "1d", one)
+    monkeypatch.setattr(weather, "main", lambda _: 1)
+    assert keeper.main(tmp_path, now, ["--roll"]) == 1
+    assert "MISSED: weather: the command failed" in capsys.readouterr().err
