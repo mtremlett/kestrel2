@@ -323,12 +323,8 @@ def _swept_held(bars: Sequence[Bar], variant: str) -> list[bool]:
     return states
 
 
-def test_the_grid_holds_what_the_desk_holds_at_every_setting_of_the_breakout_and_trend_sweeps() -> (
-    None
-):
-    variants = sorted(
-        v for v in strategy.VARIANTS if v.split("[")[0] in ("breakout_20_10", "trend_50_200")
-    )
+def _swept_agree(rules: tuple[str, ...]) -> None:
+    variants = sorted(v for v in strategy.VARIANTS if v.split("[")[0] in rules)
     assert len(variants) == 8
     for variant in variants:
         traded = []
@@ -340,6 +336,18 @@ def test_the_grid_holds_what_the_desk_holds_at_every_setting_of_the_breakout_and
                 assert found == desk[:cut], f"{variant} on walk {seed}, its first {cut} bars"
             traded.append(any(desk))
         assert all(traded), f"{variant} traded on {traded}"
+
+
+def test_the_grid_holds_what_the_desk_holds_at_every_setting_of_the_bollinger_and_supertrend_sweeps() -> (  # noqa: E501  # the card's named check
+    None
+):
+    _swept_agree(("bollinger_pullback", "supertrend_10_3"))
+
+
+def test_the_grid_holds_what_the_desk_holds_at_every_setting_of_the_breakout_and_trend_sweeps() -> (
+    None
+):
+    _swept_agree(("breakout_20_10", "trend_50_200"))
     for refused in ("breakout_20_10[entry=16]", "rsi2_pullback[length=3]"):
         with pytest.raises(KeyError, match=refused.replace("[", r"\[")):
             grid.held(refused, grid.prices(_walk(1, 300)))
