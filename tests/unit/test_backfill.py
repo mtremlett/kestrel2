@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 from contextlib import closing
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -341,3 +342,23 @@ def test_a_dollar_line_whose_old_row_stands_off_by_the_pounds_rate_is_replaced_a
     }
     assert replaced == ["SPY: 1 days"]
     assert any(f"{b}" in n for n in named) and not any(f"SPY {a}" in n for n in named)
+
+
+def test_each_old_day_the_archive_replaces_is_kept_in_a_record_with_its_old_and_new_close_and_a_second_run_adds_none(  # noqa: E501 - the check is named by the card
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / bars.LIVE
+    feb = [date(2011, 2, 1), date(2011, 2, 2), date(2011, 2, 3)]
+    with bars.writing(path, Source.STOOQ_DAILY) as old:  # an old store's dividends-out rows
+        old.days(SPY, [bar(feb[0], "64"), bar(feb[1], "65")])
+    with bars.writing(path, Source.ARCHIVE) as archive_round:
+        archive_round.daily(SPY, [bar(feb[2], "103")])
+    traded = [bar(feb[0], "100"), bar(feb[1], "101"), bar(feb[2], "103")]
+    for run, added in ((1, ["SPY: 2 days"]), (2, [])):
+        assert backfill.adopt(path, [SPY], lambda _line: traded, 5) == (added, []), run
+        with backfill.replaced_at(path).open(newline="") as kept:
+            rows = [(*r.values(),) for r in csv.DictReader(kept)]
+        assert [(*r[:3], Decimal(r[3]), r[4], Decimal(r[5])) for r in rows] == [
+            ("SPY", SPY.venue, str(day), Decimal(old), Source.STOOQ_DAILY.value, Decimal(new))
+            for day, old, new in ((feb[0], "64", "100"), (feb[1], "65", "101"))
+        ]
