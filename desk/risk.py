@@ -69,6 +69,22 @@ def fall_limit(standing: Standing, capital: Decimal, share: Decimal) -> str | No
     return None
 
 
+#: the share of the capital below its highest point at which the whole paper book is sold
+#: (his 22 Dec: a 25% worst fall)
+SALE_FALL = Decimal("0.25")
+
+
+def sale_due(standing: Standing, capital: Decimal) -> str | None:
+    """Whether the book has fallen a quarter of its capital below its highest point, so that
+    every holding is to be sold, in words, or None while it is nearer the high."""
+    if standing.fall >= capital * SALE_FALL:
+        return (
+            f"the whole-book sale: {standing.fall} pounds below the book's highest, "
+            f"{SALE_FALL:.0%} of the capital of {capital} ({capital * SALE_FALL} pounds)"
+        )
+    return None
+
+
 ORDERS_PER_MINUTE = 10
 
 
