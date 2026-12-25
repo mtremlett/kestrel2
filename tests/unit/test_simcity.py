@@ -26,6 +26,7 @@ import pytest
 
 from desk import (
     book,
+    book_fills,
     clearance,
     day,
     history_write,
@@ -63,6 +64,9 @@ NOW = datetime(2025, 11, 17, 22, 0, tzinfo=UTC)
 #: Ten weeks of it: too few for every rule to buy and to sell.
 SHORT = {line: [bar for bar in bars if bar.day <= SESSIONS[50]] for line, bars in MARKET.items()}
 BRIEF = {x: [b for b in bars if b.day <= SESSIONS[30]] for x, bars in MARKET.items()}
+#: The ten weeks with the yardstick begun five sessions before their end: those five lived, the
+#: weeks before them history the rules read (his 22 Dec, tests in seconds).
+LATE = {**SHORT, YARDSTICK: [b for b in SHORT[YARDSTICK] if b.day >= SESSIONS[45]]}
 WORLD = simcity_world._Counted  #: a world's broker, kept for a test that puts another in its place
 
 
@@ -71,12 +75,14 @@ def drawn(seed: int) -> random.Random:
 
 
 def busy(
-    patch: pytest.MonkeyPatch, root: Path, worlds: tuple[int, ...], market: simcity.Archive = SHORT
+    patch: pytest.MonkeyPatch, root: Path, worlds: tuple[int, ...], market: simcity.Archive = LATE
 ) -> simcity.Night:
-    """The ten weeks, or the market given, in some worlds, with something done to the desk
-    every morning it is fit for it and a fault waiting for every order."""
+    """The last sessions of the ten weeks, the weeks before them history, or the market given
+    (SHORT: all ten lived), in some worlds, with something done to the desk every morning it is
+    fit for it and a fault waiting for every order."""
     patch.setattr(simcity, "EVENTFUL", 1)
     patch.setattr(simcity_world, "FAULTY", 1)
+    book_fills._kind.cache_clear()  #: a cold start: no world depends on a run before it
     return simcity.run(root, market, ROOM, RATES, NOW, worlds)
 
 
@@ -115,14 +121,14 @@ def lived(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, simcity.Night
         patch.setattr(simcity._Life, "live", counted)
         patch.setattr(Path, "open", opened)
         patch.setattr(Path, "replace", replaced)
-        return root, simcity.run(root, MARKET, ROOM, RATES, NOW, (7,)), seen
+        return root, simcity.run(root, MARKET, ROOM, RATES, NOW, (0,)), seen
 
 
 @pytest.fixture(scope="module")
 def sound(tmp_path_factory: pytest.TempPathFactory) -> simcity.Night:
     """Two busy worlds of the desk as it stands, nothing in it broken by a test."""
     with pytest.MonkeyPatch.context() as patch:
-        return busy(patch, tmp_path_factory.mktemp("sound"), (2, 3))
+        return busy(patch, tmp_path_factory.mktemp("sound"), (2, 3), SHORT)  #: as the broken
 
 
 def test_a_world_of_the_fourteen_months_is_lived_with_every_fault_and_the_night_is_recorded(
@@ -303,7 +309,7 @@ def test_a_worlds_market_is_the_saved_lines_on_their_own_days_dealt_again_by_its
 def test_a_night_is_its_worlds_added_up_and_a_world_lived_alone_is_the_same_world_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    seeds, live, run, shown = (3, 5, 8), simcity._live, day.run, list[object]()
+    seeds, live, run, shown = (3, 6, 8), simcity._live, day.run, list[object]()
 
     def watched(desk: Path, saved: simcity.Archive, *rest: Any) -> day.Record:
         shown.append(saved)
@@ -328,7 +334,7 @@ def test_a_night_is_its_worlds_added_up_and_a_world_lived_alone_is_the_same_worl
     for part, ran in whole.census.items():
         assert set(ran) == {scenario for night in alone for scenario in night.census[part]}, part
     assert set(whole.idle) == set.intersection(*(set(night.idle) for night in alone))
-    named = "the test's own (in 2 worlds, the first world 5)"
+    named = "the test's own (in 2 worlds, the first world 6)"
     assert named in whole.broken and named in whole.words(), whole.broken
     with (tmp_path / simcity.NIGHTS).open(newline="", encoding="utf-8") as kept:
         assert [row[1:3] for row in csv.reader(kept)][1:] == [["RED", "3"], *[["RED", "1"]] * 3]
@@ -360,7 +366,7 @@ def test_each_thing_done_to_the_desk_has_its_turn_and_one_never_done_leaves_its_
         return name, lambda life, on: done.append((name, life.live(on))[0])  #: a plain day
 
     monkeypatch.setattr(simcity, "EVENTS", tuple(map(thing, "abc")))
-    busy(monkeypatch, tmp_path, (1,))
+    busy(monkeypatch, tmp_path, (1,), SHORT)  #: two deals or more need ten weeks of mornings
     deals = {"".join(done[at : at + 3]) for at in range(0, len(done) - 2, 3)}
     assert len(deals) > 1 and all(sorted(deal) == [*"abc"] for deal in deals), done
 
@@ -409,7 +415,7 @@ def test_a_desk_that_stops_is_a_red_night_and_a_night_that_dies_is_an_error_and_
 def test_a_worlds_broker_draws_faults_at_its_door_and_counts_each_when_it_is_used_up(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    door = simcity_world._Counted(SHORT, drawn(0))
+    door = simcity_world._Counted(SHORT, 0)
     order = orders.Order("o-1", LINES[0], 1, Decimal(50), Decimal(1), Decimal(45))
     monkeypatch.setattr(simcity_world, "FAULTY", 1)  #: a fault waits for every order
     door.place(order)  #: no market has opened yet: the fault still waits on its line
@@ -420,6 +426,46 @@ def test_a_worlds_broker_draws_faults_at_its_door_and_counts_each_when_it_is_use
     assert (door.met[None], sum(door.met.values()), door.buys) == (1, 3, 3), door.met
     monkeypatch.setattr(simcity_world, "FAULTY", 10**9)  #: and for none
     assert door.place(replace(order, order_id="o-4")).reason is None and door.met[None] == 2
+
+
+def test_one_more_order_on_another_line_never_re_deals_the_faults_a_lines_orders_meet(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Root-blocker row 564: the first order of line A on a day meets the same fault, or none,
+    whether or not an order of line C went before it, in twenty seeded worlds."""
+    from collections import Counter
+
+    from desk.simcity_census import Census
+
+    monkeypatch.setattr(simcity_world, "FAULTY", 2)
+    a, c = LINES[0], LINES[2]
+    differ = list[int]()
+    for seed in range(20):
+        met = list[tuple[object, ...]]()
+        for busier in (False, True):
+            life = simcity._Life(
+                tmp_path / f"{seed}-{busier}", SHORT, ROOM, RATES, seed, Census(simcity.PATH)
+            )
+            life.pretend.open(SESSIONS[1])
+            if busier:
+                with suppress(Crash, Disconnected):
+                    life.pretend.place(
+                        orders.Order("c-1", c, 1, Decimal(50), Decimal(1), Decimal(45))
+                    )
+            before, said = Counter(life.pretend.met), "filled"
+            try:
+                said = (
+                    life.pretend.place(
+                        orders.Order("a-1", a, 1, Decimal(50), Decimal(1), Decimal(45))
+                    ).reason
+                    or said
+                )
+            except (Crash, Disconnected) as error:
+                said = type(error).__name__
+            met.append((said, tuple(sorted((life.pretend.met - before).items(), key=str))))
+        if met[0] != met[1]:
+            differ.append(seed)
+    assert differ == [], f"an order of another line re-dealt line A's fault in worlds {differ}"
 
 
 def test_a_gap_night_drawn_on_a_holiday_of_its_stopped_lines_still_keeps_the_days_record(
@@ -501,7 +547,7 @@ def test_a_promise_the_desk_breaks_in_any_world_turns_the_night_red_and_names_th
     monkeypatch.setattr(owner, name, broken_desk)
     names = [scenario for scenario, _ in simcity.EVENTS]  #: up to the unheld line, by name
     monkeypatch.setattr(simcity, "EVENTS", simcity.EVENTS[first : names.index(UNHELD) + 1])
-    night = busy(monkeypatch, tmp_path, (0, 1))
+    night = busy(monkeypatch, tmp_path, (10, 11), SHORT)  #: every scenario in turn: ten weeks
     for promise in promises:
         assert promise not in str(sound.broken), "broken on a sound desk"
         assert [b for b in night.broken if promise in b and "the first world" in b], night.broken

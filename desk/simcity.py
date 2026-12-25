@@ -90,7 +90,6 @@ def _unstopped(life: _Life, on: date) -> None:
     life.done.add(UNSTOPPED)
     life.pretend.cancel_stop(life.rng.choice(life.pretend.stops())[0])
     life.live(on)
-    life.rng.randrange(8)  #: a draw no longer used, so each world is the world it was
 
 
 Event = incidents.Event

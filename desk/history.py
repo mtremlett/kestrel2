@@ -113,7 +113,7 @@ def firsts(lines: Sequence[Line], now: datetime, door: paper.Door) -> dict[str, 
         got = {line.symbol: first(wire, send, line) for line in lines}
         return {symbol: day for symbol, day in got.items() if isinstance(day, date)}
 
-    return paper.dial(talk)
+    return paper.dial(paper.Slow(talk, ANSWER_SECONDS * (len(lines) + 1)), ANSWER_SECONDS)
 
 
 def request(line: Line, day: date, since: date, timeframe: str = "1d", ident: int = ID) -> bytes:
