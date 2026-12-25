@@ -2,18 +2,23 @@
 desk/bars.py (which only writes): a caller's rows of one line and span read at one moment of the
 store, its last whole round, by the wall clock never held past READ_SECONDS (`within`), and the
 one opener of each database (`opened`). desk/bars.py hands each name on, so callers read as
-before."""
+before. A caller that reads thousands of times in a row does so in `one_pass`: one thread and one
+connection to each database, held, and an answer given again only while SQLite says that nothing
+has been committed to that file (RB-752, RB-822)."""
 
 from __future__ import annotations
 
 import sqlite3
 import threading
-from collections.abc import Callable, Iterable
-from contextlib import closing, suppress
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import closing, contextmanager, suppress
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
+from queue import SimpleQueue
 from typing import Any, TypeVar
 
 from desk.bars_parts import NEWEST, READ, SOURCES, StoreWait
@@ -45,16 +50,34 @@ def within(seconds: float, told: str, work: Callable[[list[sqlite3.Connection]],
     held: list[sqlite3.Connection] = []
     answers: list[T] = []
     faults: list[Exception] = []
-
-    def run() -> None:
-        try:
-            answers.append(work(held))
-        except Exception as fault:  # noqa: BLE001 - every fault is handed to the caller, who raises it
-            faults.append(fault)
-
-    worker = threading.Thread(target=run, daemon=True)  # a daemon never holds the process's exit
+    # a daemon never holds the process's exit
+    worker = threading.Thread(target=_worked, args=(work, held, answers, faults), daemon=True)
     worker.start()
     worker.join(seconds)
+    return _ended(seconds, told, held, answers, faults)
+
+
+def _worked(
+    work: Callable[[list[sqlite3.Connection]], T],
+    held: list[sqlite3.Connection],
+    answers: list[T],
+    faults: list[Exception],
+) -> None:
+    """The work on its own thread: its answer or its fault, kept for the caller."""
+    try:
+        answers.append(work(held))
+    except Exception as fault:  # noqa: BLE001 - every fault is handed to the caller, who raises it
+        faults.append(fault)
+
+
+def _ended(
+    seconds: float,
+    told: str,
+    held: list[sqlite3.Connection],
+    answers: list[T],
+    faults: list[Exception],
+) -> T:
+    """How a bounded piece of work ends for its caller: its fault, its answer, or StoreWait."""
     if faults:
         raise faults[0]
     if not answers:
@@ -63,6 +86,135 @@ def within(seconds: float, told: str, work: Callable[[list[sqlite3.Connection]],
                 one.interrupt()
         raise StoreWait(f"{told} did not end within {seconds} seconds")
     return answers[0]
+
+
+@dataclass
+class _Kept:
+    """A connection held through a pass: the file it opened, the state of the store it has
+    answered from (`PRAGMA data_version`) and the answers of that state."""
+
+    db: sqlite3.Connection
+    file: tuple[int, int]
+    version: int
+    answers: dict[tuple[object, ...], list[tuple[Any, ...]]]
+
+
+def _identity(path: Path) -> tuple[int, int]:
+    """Which file the path names now: a store put in another's place is another file."""
+    found = path.stat()
+    return found.st_dev, found.st_ino
+
+
+class _Pass:
+    """The one thread of a pass and the connections it holds, under `within`'s limit: a read not
+    ended in time is told as there, and its thread and connections are given up for new ones."""
+
+    def __init__(self) -> None:
+        self.kept: dict[Path, _Kept] = {}
+        self._jobs: SimpleQueue[Callable[[], None] | None] = SimpleQueue()
+        self.thread = threading.Thread(target=self._serve, daemon=True)
+        self.thread.start()
+        self.lost = False
+
+    def _serve(self) -> None:
+        while (job := self._jobs.get()) is not None:
+            job()
+        for kept in self.kept.values():
+            kept.db.close()
+
+    def within(self, seconds: float, told: str, work: Callable[[list[sqlite3.Connection]], T]) -> T:
+        held: list[sqlite3.Connection] = []
+        answers: list[T] = []
+        faults: list[Exception] = []
+        done = threading.Event()
+
+        def run() -> None:
+            try:
+                _worked(work, held, answers, faults)
+            finally:
+                done.set()
+
+        self._jobs.put(run)
+        done.wait(seconds)
+        self.lost = not done.is_set()
+        if self.lost:
+            self.end()
+        return _ended(seconds, told, held, answers, faults)
+
+    def end(self) -> None:
+        """No more reads: the thread closes what it holds, once free to."""
+        self._jobs.put(None)
+
+
+_PASS: ContextVar[list[_Pass] | None] = ContextVar("bars_read_pass", default=None)
+
+
+@contextmanager
+def one_pass() -> Iterator[None]:
+    """Reads made in here, on this thread, share one thread and one connection to each database,
+    all closed on the way out (within READ_SECONDS). Every read still asks the store whether
+    anything was committed since the answers it holds; if so it opens and reads anew."""
+    if _PASS.get() is not None:  # a pass inside a pass is the same pass
+        yield
+        return
+    mine: list[_Pass] = []
+    token = _PASS.set(mine)
+    try:
+        yield
+    finally:
+        _PASS.reset(token)
+        for each in mine:
+            each.end()
+            if not each.lost:
+                each.thread.join(READ_SECONDS)
+
+
+def _began(held: sqlite3.Connection, path: Path) -> None:
+    """A read's own moment of the store, refused where no round has landed."""
+    held.execute("BEGIN")
+    if held.execute(MADE).fetchone() is None:
+        raise FileNotFoundError(f"{path}: no round of the store has landed there")
+
+
+def _version(held: sqlite3.Connection) -> int:
+    """SQLite's count that changes when another connection commits; asked inside a read, it is
+    of that read's own moment."""
+    return int(held.execute("PRAGMA data_version").fetchone()[0])
+
+
+def _rows(
+    held: sqlite3.Connection,
+    path: Path,
+    key: tuple[str, str, str],
+    first: int,
+    end: int,
+    what: str,
+) -> list[tuple[Any, ...]]:
+    """A begun read's rows, a span never held refused by name."""
+    rows: list[tuple[Any, ...]] = held.execute(what, (*key, first, end)).fetchall()
+    if not rows and held.execute(HELD, key).fetchone() is None:
+        venue, symbol, span = key
+        raise LookupError(f"{path}: the store never held {span} bars for {symbol} on {venue}")
+    return rows
+
+
+def _unchanged(kept: _Kept, path: Path, mine: list[sqlite3.Connection]) -> bool:
+    """Whether what a held connection has answered still stands: the path names the same file and,
+    in a read begun here (and left begun when it does), no commit has landed since. A connection
+    that no longer stands is closed."""
+    mine.append(kept.db)
+    if kept.file == _identity(path):
+        _began(kept.db, path)
+        if _version(kept.db) == kept.version:
+            return True
+    kept.db.close()
+    return False
+
+
+def _put_back(shared: _Pass, path: Path, kept: _Kept) -> None:
+    """End the read, so no writer or checkpoint is held back, and keep the connection."""
+    kept.db.rollback()
+    shared.kept[path] = kept
 
 
 UNDER = READ.replace("NOT EXISTS", "EXISTS")  #: the bars held under a withdrawn mark
@@ -127,22 +279,56 @@ class Reads:
         def read(mine: list[sqlite3.Connection]) -> list[tuple[Any, ...]]:
             with closing(self.door(path, True)) as held:
                 mine.append(held)
-                held.execute("BEGIN")
-                if held.execute(MADE).fetchone() is None:
-                    raise FileNotFoundError(f"{path}: no round of the store has landed there")
-                rows: list[tuple[Any, ...]] = held.execute(what, (*key, first, end)).fetchall()
-                if not rows and held.execute(HELD, key).fetchone() is None:
-                    raise LookupError(
-                        f"{path}: the store never held {span} bars for "
-                        f"{line.symbol} on {line.venue}"
-                    )
-            return rows
+                _began(held, path)
+                return _rows(held, path, key, first, end, what)
 
         told = (
             f"{path}: the read of {span} bars for {line.symbol} on {line.venue} "
             f"from {first} to {end}"
         )
-        return within(READ_SECONDS, told, read)
+        running = _PASS.get()
+        if running is None:
+            return within(READ_SECONDS, told, read)
+        if not running or running[-1].lost:
+            running.append(_Pass())
+        again = partial(self._kept, running[-1], path, key, first, end, what)
+        return running[-1].within(READ_SECONDS, told, again)
+
+    def _kept(
+        self,
+        shared: _Pass,
+        path: Path,
+        key: tuple[str, str, str],
+        first: int,
+        end: int,
+        what: str,
+        mine: list[sqlite3.Connection],
+    ) -> list[tuple[Any, ...]]:
+        """The same rows on a pass's held connection: opened anew unless the file is the same and
+        nothing has been committed to it since that connection's first read."""
+        kept, asked = shared.kept.pop(path, None), (key, first, end, what)
+        try:
+            if kept is not None and not _unchanged(kept, path, mine):
+                kept = None
+            if kept is None:
+                file = _identity(path)
+                kept = _Kept(self.door(path, True), file, 0, {})
+                mine.append(kept.db)
+                _began(kept.db, path)
+                kept.version = _version(kept.db)
+            rows = kept.answers.get(asked)
+            if rows is None:
+                rows = kept.answers[asked] = _rows(kept.db, path, key, first, end, what)
+        except LookupError:  # a span never held: the connection is as good as before
+            if kept is not None:
+                _put_back(shared, path, kept)
+            raise
+        except BaseException:
+            if kept is not None:
+                kept.db.close()
+            raise
+        _put_back(shared, path, kept)
+        return rows
 
     def daily(
         self, path: Path, line: Line, what: str = READ, since: date = date.min
