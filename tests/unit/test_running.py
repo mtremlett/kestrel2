@@ -415,7 +415,7 @@ def test_a_check_that_names_what_a_dead_desk_left_is_run_again_once_it_is_put_ri
     assert clearance.checks(tmp_path) == (Check(MON, (NAMED,)), Check(MON, ()))
     what = [note.what for note in running_notes.notes(tmp_path)]
     assert what == ["recovered", "orders LSE"] and book.positions(tmp_path) == {}
-    assert _told(post)[1] == "09:05 UK · IITU · order a-sale · SELL · 26 shares · 37.55"
+    assert _told(post)[1] == "09:05 UK · IITU · SELL · 26 shares · 37.55"
     assert "IITU left under no stop, none of it held" in _told(post)[2]
     assert _told(post)[3] == "London, today's orders: none sent in this round."
     # started again only once the markets are shut, it is put right before the day's record,

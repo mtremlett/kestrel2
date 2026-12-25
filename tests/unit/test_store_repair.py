@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Sequence
 from contextlib import closing
 from datetime import date, timedelta
 from decimal import Decimal
@@ -12,7 +13,7 @@ import pytest
 
 from desk import bars, store_repair
 from desk.bars import Source
-from desk.lines import Line
+from desk.lines import POLLED_LINES, Line
 from desk.store import Bar
 
 EWU = Line("EWU", "US", "USD", 1)
@@ -95,3 +96,41 @@ def test_a_trial_repair_tells_each_change_and_writes_nothing_and_a_silent_source
     with pytest.raises(ValueError, match="EWU.*unanswered"):
         store_repair.repair(store, EWU, DAYS[0], DAYS[9], answered[:2], Source.IBKR)
     assert [b.close for b in bars.daily(store, EWU)] == [Decimal("20.0000")] * 10
+
+
+def test_the_repair_command_shows_a_stretch_first_and_writes_only_when_told(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """SGLN's case of 25 Dec: three closes in dollars among pound ones. The plain run prints each
+    day it would change with both closes and writes nothing; told WRITE, no move over 25% is
+    read back; an unknown line and an empty answer fail and change nothing."""
+    sgln = next(line for line in POLLED_LINES if line.symbol == "SGLN")
+    days = [d for d in (date(2011, 5, 9) + timedelta(n) for n in range(14)) if d.weekday() < 5]
+    store = tmp_path / "bars.db"
+    old = ["16.40" if 2 <= n < 5 else "10.00" for n in range(len(days))]
+    with bars.writing(store, Source.STOOQ_DAILY) as round_:
+        round_.days(sgln, [_bar(d, c) for d, c in zip(days, old, strict=True)])
+    asked: list[str] = []
+
+    def ask(line: Line, first: date, last: date) -> Sequence[Bar]:
+        asked.append(line.symbol)
+        return [_bar(d, "10.00") for d in days if first <= d <= last]
+
+    def silent(_line: Line, _first: date, _last: date) -> Sequence[Bar]:
+        return []
+
+    def closes() -> list[Decimal]:
+        return [b.close for b in bars.daily(store, sgln)]
+
+    held = closes()
+    span = [str(days[0]), str(days[-1])]
+    assert store_repair.main(store, ["ZZZZ", *span], ask) == 1 and asked == []
+    assert store_repair.main(store, ["SGLN", *span], silent) == 1 and closes() == held
+    assert store_repair.main(store, ["SGLN", *span], ask) == 0 and closes() == held
+    rows = capsys.readouterr().out.splitlines()
+    for day in days[2:5]:
+        assert any(str(day) in row and "16.4" in row and "10.0" in row for row in rows)
+    assert store_repair.main(store, ["SGLN", *span, "WRITE"], ask) == 0
+    after = closes()
+    assert all(abs(b / a - 1) <= Decimal("0.25") for a, b in zip(after, after[1:], strict=False))
+    assert after == [Decimal("10.0000")] * len(days)

@@ -362,7 +362,7 @@ def _lived(
         )
     except Exception:
         found[:] = ["its finished worlds were not read"]  #: stands only if the next line dies
-        found[:] = simcity.breaks(root, list(lives), worlds)
+        found[:] = simcity.breaks(root, list(lives), worlds, saved)
         raise
     block = f" Soak: seeds {worlds[0]}-{worlds[-1]}." if argv == ["--soak"] else ""
     if argv == ["--full"]:

@@ -145,9 +145,13 @@ def risk_balanced(closes: Grid) -> Grid:
     held = np.zeros(closes.shape, dtype=np.int64)
     for day in range(VOL_DAYS, len(closes)):
         window = closes[day - VOL_DAYS : day + 1, :RISKY].astype(np.float64)
-        spread = np.std(window[1:] / window[:-1] - 1, axis=0)
-        if (spread == 0).any():
-            raise ValueError(f"risk balanced: a kind did not move in a year, ending day {day}")
+        changes = window[1:] / window[:-1] - 1
+        spread = np.std(changes, axis=0)
+        still = np.flatnonzero((changes == 0).mean(axis=0) > 0.5)
+        if still.size:
+            raise ValueError(
+                f"risk balanced: kind {still[0]} close unchanged on over half the days, day {day}"
+            )
         held[day, :RISKY] = np.floor(FULL * (1 / spread) / (1 / spread).sum()).astype(np.int64)
     return held
 
