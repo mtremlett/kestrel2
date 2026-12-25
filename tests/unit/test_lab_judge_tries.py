@@ -49,3 +49,25 @@ def test_a_rule_with_its_settings_is_one_try_whatever_its_lines_folds_and_window
     assert judge_tries.mark(5000) > judge_tries.mark(100)
     with pytest.raises(ValueError, match="0 rules tried"):
         judge_tries.mark(0)
+
+
+def test_a_rule_on_another_timeframe_is_another_try_and_a_winner_picked_for_one_ticker_is_charged_every_ticker(  # noqa: E501 - the check is named by the card
+) -> None:
+    """His full-grid search: a timeframe makes a try; a one-ticker winner pays for every ticker."""
+    settings = (("n", 10), ("k", 3))
+    plain = Try("supertrend", settings, line="3LGO.L")
+    daily = Try("supertrend", settings, line="3LGO.L", span="1d")
+    hourly = Try("supertrend", settings, line="3LGO.L", span="1h")
+    assert judge_tries.count([plain, daily]) == 1, "no timeframe named is a daily try"
+    assert judge_tries.count([daily, hourly]) == 2
+    grid = [(("n", n), ("k", 3)) for n in (7, 10, 14)]
+    record = [
+        Try("supertrend", s, line=line, span=span)
+        for s in grid
+        for line in ("3LGO.L", "VUAG.L", "SPY", "QQQ")
+        for span in ("1h", "1d")
+    ]
+    record.append(Try("supertrend", grid[0], line="3LGO.L", fold=2, window="w2", span="1h"))
+    assert judge_tries.count(record) == 6, "any ticker: settings by timeframe"
+    assert judge_tries.count_for_one_ticker(record) == 24, "one ticker's winner: every ticker too"
+    assert judge_tries.mark(judge_tries.count_for_one_ticker(record * 50)) == 3.16
