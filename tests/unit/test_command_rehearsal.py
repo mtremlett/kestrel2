@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Sequence
 from datetime import datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -16,8 +17,10 @@ from test_reports import BOUGHT, CENT, END, LISTED
 from test_running import MADE, fast_store
 
 from desk import book, command, day, keeper, listing, running, running_notes
+from desk.command_parts import Found
 from desk.lines import TRADED, Line
 from desk.listing import Listing, Unlisted
+from desk.paper import Account, Holding, Resting
 
 HERE = Path(__file__).parent
 COMMAND = HERE / "test_command.py"
@@ -29,6 +32,8 @@ MOVED = (  #: the rehearsal's tests no box names as its check
     "test_the_rehearsal_may_begin_on_a_weekday_once_the_markets_are_shut_and_far_from_the_next_open",
     "test_the_rehearsals_cancel_all_cancels_a_working_order_on_every_line_the_master_trades",
 )
+HELD = "test_the_rehearsal_runs_beside_a_held_account_and_leaves_its_holdings_and_stops_as_found"
+ENDINGS = ("was cancelled", "was moved", "shares held, now", "is still working")
 NAMED = (  #: the rehearsal's tests that ticked boxes name in their check: they stay where named
     "test_a_rehearsal_of_many_orders_ends_inside_its_time_with_none_working",
     "test_an_early_stopped_rehearsal_counts_only_the_steps_it_ran",
@@ -159,24 +164,10 @@ def test_the_rehearsal_runs_beside_a_held_account_and_leaves_its_holdings_and_st
 ) -> None:
     answers = _world(monkeypatch)
     fast_store(tmp_path / keeper.HOT, 51)
-    whole = running.step
     monkeypatch.setattr(command, "EVERY", timedelta(minutes=30))  #: half-hour steps, 34 a day
     held = [_but(tp.HELD, 4, name) for name in ("MSTR", "IB1T")]
-
-    def stop(number: str, level: str) -> tuple[Sequence[str], Sequence[str]]:
-        return _order(number, f"SELL STP {level}", f"old-{number}-stop", "PreSubmitted")
-
-    both = (stop("7", "171.5"), stop("8", "30.5"))
-    account = _account(held, *(part for pair in both for part in pair))
-    cases = {  # the account at the rehearsal's end: what it says
-        "REHEARSAL GO": account,
-        "old-8-stop (AAPL) was cancelled": _account(held, *both[0]),
-        "old-8-stop (AAPL) was moved": _account(held, *both[0], *stop("8", "29.5")),
-        "shares held, now 0": _account(held[:1], *both[0], *both[1]),
-        "its own order a-stop (AAPL) is still working": _account(
-            held, *both[0], *both[1], *_order("9", "SELL STP", "a-stop", "PreSubmitted")
-        ),
-    }
+    stops = [_order("7", "SELL STP 171.5", "old-7-stop", "PreSubmitted")]
+    stops += [_order("8", "SELL STP 30.5", "old-8-stop", "PreSubmitted")]
     # Fri 13 Nov: the real desk's buys of the held lines, under the ids the rehearsal decides
     real = [
         _but(
@@ -184,18 +175,36 @@ def test_the_rehearsal_runs_beside_a_held_account_and_leaves_its_holdings_and_st
         )
         for n in ("IB1T", "MSTR")
     ]
+    answers[tp.ACCOUNT] = _account(held, *(part for pair in stops for part in pair))
+    answers[tp.FILLS] = [*real, END]
+    code = _run(tmp_path, SUNDAY, "--rehearse")
+    out = capsys.readouterr().out
+    assert (code, "REHEARSAL GO" in out) == (0, True), out
+
+
+def _rests(number: str, level: str, state: str = "PreSubmitted", ref: str = "") -> Resting:
+    return Resting(
+        f"id{number}", number, "222", "DU0000001", "AAPL", "SELL", Decimal(10), "STP", "265598",
+        ref or f"old-{number}-stop", state, Decimal(10), Decimal(level),
+    )  # fmt: skip
+
+
+def test_each_other_way_the_rehearsal_leaves_a_held_account_is_named_by_its_ending_check() -> None:
+    held = (Holding("DU0000001", "MSTR", "STK", "USD", Decimal(4)),)
+    stop8, stop9 = _rests("8", "30.5"), _rests("9", "9.5")
+    found = Found(frozenset(h.name for h in held), frozenset({"id8", "id9"}))
+    ours = _rests("5", "1", ref="a-stop")
+    cases = {  # the account at the rehearsal's end: what the ending check says of it
+        "old-8-stop (AAPL) was cancelled": Account(held, (stop9,)),
+        "old-8-stop (AAPL) was moved": Account(held, (_rests("8", "29.5"), stop9)),
+        "MSTR STK USD: 4 shares held, now 0": Account((), (stop8, stop9)),
+        "its own order a-stop (AAPL) is still working": Account(held, (stop8, stop9, ours)),
+    }
+    before = Account(held, (stop8, stop9))
+    assert found.changes(before, before) == []
     for said, end in cases.items():
-        answers[tp.ACCOUNT], answers[tp.FILLS] = account, [*real, END]
-
-        def step(desk: running_notes.Desk, now: datetime, end: Said = end) -> None:
-            whole(desk, now)
-            if (now.hour, now.minute) == (22, 0):
-                answers[tp.ACCOUNT] = end
-
-        monkeypatch.setattr(running, "step", step)
-        code = _run(tmp_path, SUNDAY, "--rehearse")
-        out = capsys.readouterr().out
-        assert (said in out, code) == (True, int(said != "REHEARSAL GO")), out
+        (words,) = found.changes(before, end)
+        assert said in words, words
 
 
 def test_the_rehearsal_may_begin_on_a_weekday_once_the_markets_are_shut_and_far_from_the_next_open(
@@ -240,3 +249,41 @@ def test_the_rehearsals_cancel_all_cancels_a_working_order_on_every_line_the_mas
     answers.update({tp.CANCELS: tp.GONE})
     assert _run(tmp_path, SUNDAY, "--rehearse") == 1
     assert "left working, now cancelled: ('a', 'f')" in capsys.readouterr().out
+
+
+def _tests(file: Path) -> dict[str, ast.FunctionDef]:
+    tree = ast.parse(file.read_text(encoding="utf-8"))
+    return {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
+
+
+def _calls(node: ast.AST, name: str) -> list[ast.Call]:
+    return [
+        c
+        for c in ast.walk(node)
+        if isinstance(c, ast.Call)
+        and name in (getattr(c.func, "id", ""), getattr(c.func, "attr", ""))
+    ]
+
+
+def test_the_held_account_rehearsal_lives_one_day_and_its_ending_judges_the_rest() -> None:
+    """25 Dec 2026, on main: the held-account rehearsal lived five whole days of 34 steps (101 s
+    of the file 219 s alone), differing only in the account read at its last step. It lives one
+    day, left as found; each other ending is judged by the rehearsal ending itself, its words
+    each named; the pre-flight test file stays at most 640 lines."""
+    own = _tests(Path(__file__))
+    assert not set(MOVED) & _defined(COMMAND), "a rehearsal test left beside the pre-flight tests"
+    held = own[HELD]
+    loops = [n for n in ast.walk(held) if isinstance(n, ast.For | ast.While)]
+    assert not any(_calls(loop, "_run") for loop in loops), "the rehearsal still lives a day a case"
+    assert len(_calls(held, "_run")) == 1, "the held-account rehearsal lives more than one day"
+    judged = [t for t in own.values() if _calls(t, "changes") or _calls(t, "_changes")]
+    words = {
+        c.value
+        for t in judged
+        for c in ast.walk(t)
+        if isinstance(c, ast.Constant) and isinstance(c.value, str)
+    }
+    missing = [e for e in ENDINGS if not any(e in w for w in words)]
+    assert not missing, f"endings no test judges by the rehearsal ending: {missing}"
+    lines = len(COMMAND.read_text(encoding="utf-8").splitlines())
+    assert lines <= 640, f"the pre-flight test file is {lines} lines, over 640"
