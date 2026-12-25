@@ -7,6 +7,7 @@
 "lab/block_cards.py" = "the spec book's pattern parts the faithful one-fund cards need: outside days in a row, a first low after a quiet stretch, a low that turns up, a new low closing at a new high, a down day after a rise; each reads the last few bars alone"
 "lab/batch.py" = "the ladder's batch service: runs many cells, records a bad one and carries on, and takes up where a stopped run left off"
 "lab/grid.py" = "the fast grid engine: each strategy's position after every bar, on whole arrays; it matches the desk's own decisions or refuses"
+"lab/grid_averages.py" = "his three exponential-average families in the fast engine's shape, many settings at once"
 "lab/tune.py" = "the pass's auto-tune: the memory ceiling Windows holds on the workers, their number sized to the free cores and backed off under load, each pass's peaks logged"
 "lab/sweep.py" = "the grid's pass: every strategy at every setting on every ticker of a list, a ticker to a worker under the auto-tune, each cell kept by its code and its bars"
 "lab/card_dates.py" = "the calendar windows a faithful card may name: bought and sold a count of the exchange's sessions from a day of the year, a month's end or a US holiday, the dates known beforehand"
