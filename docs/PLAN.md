@@ -219,6 +219,17 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Seen failing: 22 Dec 2026: the true-costs review found no way to turn the broker's quotes into a spread.
   Done when: the test hands one planted London day and reads the three medians and worst tenths exactly, and a crossed quote refused by name.
   {id: data-half-spread-measured-from-quotes; outcome: ag; goal: AG; files: desk/spreads.py, manifest/data.toml, tests/unit/test_spreads.py; evidence: NS-05; check: tests/unit/test_spreads.py::test_a_lines_half_spread_is_measured_at_the_open_the_close_and_the_whole_day}
+- [ ] **Make room in the research code by removing the month-end module for shares outside the US. Nothing calls it and no command runs it** Root-blocker row 515. The research code is at its size limit to the line, so the funds the waiting strategy cards need cannot be added. This module has sat unused since 14 Dec, and any rows it ever kept stay in the database.
+  Must be true: the month-end module for other kinds of asset is gone from the research code and from the data lane's list of modules, along with its own tests. Nothing else changes. The long-run reader of American month-end history stays as it is, and no row is deleted from either database.
+  Seen failing: 24 and 25 Dec 2026: the research code stood at 31,928 of 31,928 lines, and the urgent triage found boxes held for want of room, while this module was called by nothing.
+  Done when: the test finds no month-end kinds module in the research code and no entry for it in the data lane's list; today both are there.
+  Deletes: the month-end kinds module's own test file, whole.
+  {id: data-delete-uncalled-month-end-kinds; outcome: ag; goal: enabler; files: lab/longrun_kinds.py, manifest/data.toml, tests/unit/test_lab_longrun_kinds.py, tests/unit/test_lab_longrun.py; evidence: his-2026-12-22; check: tests/unit/test_lab_longrun.py::test_the_month_end_history_keeps_one_home_and_no_uncalled_kinds_module}
+- [ ] **The research list holds the 33 American funds that waiting strategy cards name, so the greenkeeper fills their history into both databases** Root-blocker rows 515, 659 and 660. The country funds, the 2x and inverse funds, the petrol fund and the short Treasuries fund are not on the research list, so nothing fetches them and the cards that read them cannot be judged.
+  Must be true: each of the 33 funds is on the research list as an American line in dollars, held once, and no ticker the desk trades or watches gets different facts. The two country funds already held as London listings stay London lines and are not added a second time.
+  Seen failing: 22 Dec 2026: the data-needs register counted these funds as not held, with about thirty strategy cards waiting on them. On 25 Dec the research list still holds none of the 33.
+  Done when: the test finds every one of the 33 funds on the research list as an American line in dollars; today all 33 are missing.
+  {id: data-research-list-holds-the-missing-us-funds; outcome: ag; goal: AG; after: data-delete-uncalled-month-end-kinds; files: lab/universe.py, tests/unit/test_lab_universe.py; evidence: his-2026-12-22; check: tests/unit/test_lab_universe.py::test_the_us_funds_the_waiting_cards_name_are_held_once_as_us_lines_in_dollars}
 
 ## Phase 2 — the money path, in simulation
 
