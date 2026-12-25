@@ -6,7 +6,8 @@ The desk works in exact decimals; this in floating point, so it never guesses. P
 whole numbers of the line's last decimal place, exact under 2**53; anything else is trusted only
 by a wide margin, a closer comparison refused with `TooClose` for the desk's own engine. Each rule
 says for every bar whether it would enter if out and stay if in; the position follows. His
-exponential-average families answer the same, for many settings at once (settings by bars).
+exponential-average and momentum families answer the same, for many settings at once (settings
+by bars).
 """
 
 from __future__ import annotations
@@ -121,16 +122,16 @@ def _rsi2(p: Prices) -> tuple[Bools, Bools]:
     return _late(199, above & low, total), _late(4, stay, total)
 
 
-def _bollinger(p: Prices) -> tuple[Bools, Bools]:
-    window = _windows(p.close, 20)
+def _bollinger(p: Prices, length: int = 20, width: Decimal = Decimal(2)) -> tuple[Bools, Bools]:
+    window = _windows(p.close, length)
     close, total = window[:, -1], window.sum(axis=1)
-    under = total - 20 * close  #: 20 times how far the close is under the average
-    stay = _sure(p, under, total + 20 * close) >= 0
-    left = 20 * under * np.abs(under)
-    right = 4 * ((20 * window - total[:, None]) ** 2).sum(axis=1)
+    under = total - length * close  #: `length` times how far the close is under the average
+    stay = _sure(p, under, total + length * close) >= 0
+    left = length * under * np.abs(under)
+    right = float(Fraction(width) ** 2) * ((length * window - total[:, None]) ** 2).sum(axis=1)
     reach = np.sqrt(np.abs(left)) + np.sqrt(right)
     enter = _sure(p, left - right, total * reach, np.abs(left) + right) > 0
-    return _late(19, enter, len(p.close)), _late(19, stay, len(p.close))
+    return _late(length - 1, enter, len(p.close)), _late(length - 1, stay, len(p.close))
 
 
 def _breakout(p: Prices, entry: int = 20, exit_length: int = 10) -> tuple[Bools, Bools]:
@@ -159,25 +160,28 @@ def _carried(band: Floats, close: Floats) -> Floats:
     return np.array(out)
 
 
-def _supertrend(p: Prices) -> tuple[Bools, Bools]:
+def _supertrend(p: Prices, length: int = 10, multiple: Decimal = Decimal(3)) -> tuple[Bools, Bools]:
     high, low, close, total = p.high, p.low, p.close, len(p.close)
+    first, times = length - 1, float(multiple)
     spread = high - low
     gap = np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1]))
     spread[1:] = np.maximum(spread[1:], gap)
-    width, middle = _wilder(spread, 10), (high[9:] + low[9:]) / 2  #: both from bar 9
-    upper = _carried(middle + 3 * width, close[9:])
-    lower = -_carried(3 * width - middle, -close[9:])
+    width, middle = _wilder(spread, length), (high[first:] + low[first:]) / 2  #: both from `first`
+    upper = _carried(middle + times * width, close[first:])
+    lower = -_carried(times * width - middle, -close[first:])
     for band in (upper, lower):  #: whether each was carried, a close against its own day's
-        _sure(p, close[9:-1] - band[:-1], p.largest[9:-1], np.inf)
-    enter = _sure(p, close[10:] - upper[:-1], p.largest[10:], np.inf) > 0
-    stay = _sure(p, close[10:] - lower[:-1], p.largest[10:], np.inf) >= 0
-    return _late(10, enter, total), _late(10, stay, total)
+        _sure(p, close[first:-1] - band[:-1], p.largest[first:-1], np.inf)
+    enter = _sure(p, close[length:] - upper[:-1], p.largest[length:], np.inf) > 0
+    stay = _sure(p, close[length:] - lower[:-1], p.largest[length:], np.inf) >= 0
+    return _late(length, enter, total), _late(length, stay, total)
 
 
-#: The two rules whose sweeps the fast engine answers at any listed setting, by the desk's name.
+#: The rules whose sweeps the fast engine answers at any listed setting, by the desk's name.
 _SWEPT: Mapping[str, Callable[..., tuple[Bools, Bools]]] = {
+    "bollinger_pullback": _bollinger,
     "breakout_20_10": _breakout,
     "trend_50_200": _trend,
+    "supertrend_10_3": _supertrend,
 }
 
 #: The desk's five, by its names: for every bar, would it enter if out, would it stay if in.
@@ -201,7 +205,7 @@ def _rule(name: str, p: Prices) -> tuple[Bools, Bools]:
     if name not in strategy.VARIANTS or base not in _SWEPT:
         raise KeyError(f"{name}: not a rule or a listed setting the fast engine answers")
     value = next(v for v in strategy.SWEEPS[base][key] if str(v) == text)
-    return _SWEPT[base](p, **{key: int(value)})
+    return _SWEPT[base](p, **{key: value})
 
 
 def held(name: str, p: Prices, overlay: Overlay = Overlay.NONE) -> Bools:
@@ -329,3 +333,91 @@ def price_vs_ema_vs_time(p: Prices, settings: Sequence[tuple[int, ...]]) -> tupl
     gaps = np.array([_gap(p.close, ema[n]) for (n,) in settings])
     gaps = gaps.reshape(len(settings), len(p.close))
     return gaps > 0, ~(gaps < 0)
+
+
+# His MACD, CCI and RSI trend families (RB-825, RB-826), many settings at once by every bar,
+# as the lab's rows `macd_zero_cross`, `cci_trend`, `cci_mean_revert` and `rsi_trend_50`
+# decide a bar at a time: no bar before a setting's longest look-back trades.
+
+
+def _rows(values: Sequence[Bools], total: int) -> Bools:
+    """One row of every bar for each setting, in the settings' order."""
+    return np.array(values, dtype=np.bool_).reshape(len(values), total)
+
+
+def _trends(p: Prices, lengths: Sequence[int]) -> dict[int, Floats]:
+    """How far each close is over each length's exponential average, NaN until it is seeded."""
+    return {n: _gap(p.close, ema) for n, ema in _averages(p.close, lengths).items()}
+
+
+def _cci(p: Prices, n: int, level: int, over: bool) -> Bools:
+    """Whether Lambert's `n`-bar CCI is over `level` (`over`) or under minus `level` after each
+    bar, compared on whole sums as the lab's block is: false before its window fills and on a
+    window with no deviation."""
+    window = _windows(p.high + p.low + p.close, n)
+    total = window.sum(axis=1)
+    gap = (n * window[:, -1] - total) * (1 if over else -1)
+    spread = np.abs(n * window - total[:, None]).sum(axis=1)
+    left, right = 200 * n * gap, 3 * level * spread
+    size = np.abs(left) + right
+    beyond = _sure(p, left - right, size, size) > 0
+    return _late(n - 1, beyond, len(p.close))
+
+
+def _rsi_over_half(p: Prices, n: int) -> tuple[Bools, Bools]:
+    """Whether Wilder's `n`-bar RSI is over 50 after each bar (100 while nothing has been lost),
+    and whether it is read yet: gains over losses, as their smoothed difference is over nothing."""
+    change, total = np.diff(p.close), len(p.close)
+    if len(change) < n:
+        return np.zeros(total, dtype=np.bool_), np.zeros(total, dtype=np.bool_)
+    net = _wilder(change, n)  #: the smoothed gain less the smoothed loss, from bar n
+    size = _wilder(np.maximum(change, 0), n) + _wilder(np.maximum(-change, 0), n)
+    seed = p.whole and float(change[:n].sum()) == 0
+    flat = np.logical_and.accumulate(np.r_[seed, change[n:] == 0])  #: exactly even
+    if (~flat & (np.abs(net) < MARGIN * size)).any():
+        raise TooClose("an RSI too close to 50 for floating point to call")
+    unlost = np.logical_and.accumulate(change >= 0)[n - 1 :]
+    over = unlost | (~flat & (net > 0))
+    return _late(n, over, total), _late(n, np.ones(len(net), dtype=np.bool_), total)
+
+
+def macd_zero_cross(p: Prices, settings: Sequence[tuple[int, ...]]) -> tuple[Bools, Bools]:
+    """Enter as the MACD line (the `fast` average less the `slow`) crosses over zero with the
+    close over its `trend` average; stay until the line crosses under zero."""
+    enter, stay = ema_cross(p, [(fast, slow) for fast, slow, _ in settings])
+    trends = _trends(p, [trend for *_, trend in settings])
+    over = _rows([trends[trend] > 0 for *_, trend in settings], len(p.close))
+    return enter & over, stay
+
+
+def cci_trend(p: Prices, settings: Sequence[tuple[int, ...]]) -> tuple[Bools, Bools]:
+    """Enter as the `n`-bar CCI crosses over `level`, read and not over it the bar before, with
+    the close over its `average`; stay until a close under that average."""
+    trends, enter, stay = _trends(p, [average for *_, average in settings]), [], []
+    for n, level, average in settings:
+        over = _cci(p, n, level, over=True)
+        crossed = over & ~np.r_[True, over[:-1]]
+        crossed[:n] = False  #: the bar before was not yet read
+        enter.append(crossed & (trends[average] > 0))
+        stay.append(~(trends[average] < 0))
+    return _rows(enter, len(p.close)), _rows(stay, len(p.close))
+
+
+def cci_mean_revert(p: Prices, settings: Sequence[tuple[int, ...]]) -> tuple[Bools, Bools]:
+    """Enter while the `n`-bar CCI is under minus `buy`; stay until it is over `sell`."""
+    enter = [_cci(p, n, buy, over=False) for n, buy, _ in settings]
+    leave = [_cci(p, n, sell, over=True) for n, _, sell in settings]
+    return _rows(enter, len(p.close)), ~_rows(leave, len(p.close))
+
+
+def rsi_trend_50(p: Prices, settings: Sequence[tuple[int, ...]]) -> tuple[Bools, Bools]:
+    """Enter as the `n`-bar RSI crosses over 50 from at or under it, with the close over its
+    `average`; stay until it falls back to 50 or under from over it."""
+    trends, enter, stay = _trends(p, [average for _, average in settings]), [], []
+    for n, average in settings:
+        over, read = _rsi_over_half(p, n)
+        both = read & np.r_[False, read[:-1]]  #: read on this bar and the one before
+        before = np.r_[False, over[:-1]]
+        enter.append(both & ~before & over & (trends[average] > 0))
+        stay.append(~(both & before & ~over))
+    return _rows(enter, len(p.close)), _rows(stay, len(p.close))

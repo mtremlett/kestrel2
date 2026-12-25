@@ -233,7 +233,8 @@ def test_a_days_work_does_not_grow_with_the_days_the_desk_has_lived(
 
     monkeypatch.setattr(simcity, "Census", Quiet)
     monkeypatch.setattr(simcity._Life, "live", counted)
-    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)  #: the same plain days, nothing done to them
+    #: the same plain days, nothing done to them
+    monkeypatch.setattr(simcity, "eventful", lambda rng, *_: rng.randrange(10**9) < 0)
     monkeypatch.setattr(simcity_world, "FAULTY", 10**9)
     room = Settings(Decimal(10_000), peak_fall=Decimal(1))  #: the 15% fall gate would idle the book
     night = simcity.run(tmp_path, market, room, {"GBP": Decimal(1)}, NOW, (7,))
@@ -343,8 +344,9 @@ def test_a_night_is_its_worlds_added_up_and_a_world_lived_alone_is_the_same_worl
 def test_each_thing_done_to_the_desk_has_its_turn_and_one_never_done_leaves_its_parts_bare(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)  #: nothing is done to any desk
-    night = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, range(2))
+    with monkeypatch.context() as plain:  #: nothing is done to any desk
+        plain.setattr(simcity, "eventful", lambda rng, *_: rng.randrange(10**9) < 0)
+        night = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, range(2))
     assert not night.green and "SIMCITY RED" in night.words()
     assert {f"never happened: {scenario}" for scenario, _ in simcity.EVENTS} <= {*night.broken}
     assert any("every rule asks" in broken for broken in night.broken), "ten weeks is too few"
@@ -640,7 +642,7 @@ def test_a_buy_waiting_under_a_stop_sized_for_it_passes_the_preflight_and_withou
     """7 Dec, preflight NOT READY: VHYG's stop for 25, the book 24, a buy of 1 waiting (#3472)."""
     event = ((simcity_incidents.SIZED_STOP, simcity_incidents.sized_stop),)
     monkeypatch.setattr(simcity, "MORNINGS", event)
-    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    monkeypatch.setattr(simcity, "eventful", lambda rng, *_: rng.randrange(10**9) < 0)
     result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert simcity_incidents.SIZED_STOP not in str(result.broken)
     assert simcity_incidents.SIZED_STOP in result.census["day.run"]
@@ -798,7 +800,7 @@ def test_a_day_twice_the_busiest_ends_every_round_in_its_time_and_drops_no_order
         return record
 
     monkeypatch.setattr(simcity._Life, "live", counted)
-    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    monkeypatch.setattr(simcity, "eventful", lambda rng, *_: rng.randrange(10**9) < 0)
     monkeypatch.setattr(simcity_world, "FAULTY", 10**9)
     night = simcity.run(tmp_path, {**MARKET, **twin}, ROOM, RATES, NOW, (7,))
     kept = [b for b in night.broken if not b.startswith("never happened")]  #: no event is drawn
@@ -807,3 +809,18 @@ def test_a_day_twice_the_busiest_ends_every_round_in_its_time_and_drops_no_order
     assert max(sent) <= paper.MAX_ORDERS, f"a day sent {max(sent)}, past {paper.MAX_ORDERS}"
     worst = max(sent) * (paper.FILL_SECONDS + paper.CLOSE_SECONDS) + paper.OTHER_SECONDS
     assert worst + paper.STEP_MARGIN <= paper.STEP_SECONDS, f"a round of {worst} s"
+
+
+def test_a_quiet_desk_is_owed_every_scenario_before_its_sessions_run_out_and_a_busy_one_draws_as_before() -> (  # noqa: E501 - the box's named check
+    None
+):
+    for seed in range(40):
+        plenty, alone = random.Random(seed), random.Random(seed)  # noqa: S311 - a seeded draw
+        drawn = alone.randrange(simcity.EVENTFUL) == 0
+        assert simcity.eventful(plenty, 10**6, 1) == drawn, f"world {seed}"
+        assert plenty.random() == alone.random(), f"world {seed}: its later draws moved"
+        late, after = random.Random(seed), random.Random(seed)  # noqa: S311 - a seeded draw
+        assert all(simcity.eventful(late, owed, owed) for owed in range(29, 0, -1)), seed
+        for _ in range(29):
+            after.randrange(simcity.EVENTFUL)
+        assert late.random() == after.random(), f"world {seed}: a forced morning moved its draws"

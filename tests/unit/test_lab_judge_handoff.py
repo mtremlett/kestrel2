@@ -283,3 +283,39 @@ def test_a_share_bought_on_a_ticket_is_sold_once_the_board_refuses_its_strategy(
     assert broker.holdings() == broker.stops() == ()
     (trip,) = book.round_trips(root, LINES)
     assert trip.gross == 0 and trip.costs.total > 0 and trip.profit == -trip.costs.total
+
+
+def test_a_paper_trial_of_an_older_ladder_is_asked_again_and_its_new_answer_alone_makes_its_ticket(
+    home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Three paper trials kept under an older ladder's mark are each asked again, alone, through the
+    board's one door: the one granted again is handed over, the one now refused is not, the one
+    whose asking fails is named and stops neither; a second run asks again only that one."""
+    refused, broken = "dual momentum", "ten-month average"
+    for name in (BLEND, refused, broken):
+        _answer(home, Verdict.PAPER_TRIAL, ("luck",), 3.2, name, ladder="an older ladder")
+    asked: list[str] = []
+
+    def ask(
+        *_: object, only: str | None = None, keep: Path | None = None, **__: object
+    ) -> tuple[str, ...]:
+        asked.append(str(only))
+        assert keep == home
+        if only == broken:
+            raise judge_board.Refused(f"not held: {only}")
+        if only == BLEND:
+            _answer(home, Verdict.PAPER_TRIAL, ("luck",), 3.2)
+        else:
+            _answer(home, Verdict.REFUSED, ("costs",), 4.5, refused)
+        return (f"{only}: answered",)
+
+    monkeypatch.setattr(judge_board, "command", ask)
+    assert judge_trial.on_trial(home) == ()
+    assert judge_handoff.main(home, _door, AFTER) == 0
+    given = tickets.handed(home / ROOT)
+    assert [(t.strategy, t.tier) for t in given.tickets] == [(BLEND, "paper trial")]
+    assert broken in capsys.readouterr().out
+    assert sorted(asked) == sorted((BLEND, refused, broken))
+    asked.clear()
+    judge_handoff.hand(home, _door, AFTER)
+    assert asked == [broken]
