@@ -254,8 +254,11 @@ def test_a_gap_halt_in_a_world_is_lifted_by_its_operator_after_the_day(
     halt.call(tmp_path, at, halt.gap_why("x-stop", "8.01"), by=halt.GAP_CALLER, his=True)
     halt.call(tmp_path, at, "by hand", by=halt.OPERATOR, his=True)
     life.pretend.open(on)
+    bought = life.pretend.buys
     life.live(on)
+    assert life.pretend.buys == bought, "the halt stood through its own day: nothing was bought"
     (stands,) = halt.in_force(tmp_path)
     assert stands.why == "by hand", "a halt of another kind is left as it stands"
     lifted = next(h for h in halt.kept(tmp_path) if h.by == halt.GAP_CALLER)
     assert lifted.lifted is not None and lifted.lifted[2] == halt.OPERATOR
+    assert lifted.lifted[0].date() == on and lifted.lifted[0] > at, "lifted when the day ended"

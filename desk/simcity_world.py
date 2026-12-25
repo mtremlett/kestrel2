@@ -90,7 +90,7 @@ class _Life:
         self.records, self.deaths, self.trips = list[day.Record](), 0, 0
         self.caused = list[str]()  #: each day's record: the faults met that day, else its scenario
         self.kept, self.done, self.held = dict[str, bool](), set[str](), set[str]()
-        self.owing = set[str]()  #: scenarios drawn, not lived yet: owed until a night lives them
+        self.owing = set[str]()  #: scenarios drawn, not lived yet: owed until lived
         self.planted = planted  #: a weekend's deliberate break: the promise's name, made wrong
         self.stopped = ""  #: the day the desk said it could not go on, and its words
 
@@ -117,11 +117,12 @@ class _Life:
 
     def live(self, on: date) -> day.Record:
         """One day whole, and its record."""
-        for h in (h for h in halt.in_force(self.desk) if h.by == halt.GAP_CALLER):
-            halt.lift(self.desk, h, h.at, "the gap is lived through", halt.OPERATOR)
         scenario, buys = self.census.scenario, self.pretend.bought.copy()
         met = self.pretend.met.copy()
         record = self.attempt(on)
+        end = datetime.combine(on, time.max, UTC)  #: the day lived, its operator lifts a gap halt
+        for h in [h for h in halt.in_force(self.desk) if h.by == halt.GAP_CALLER]:
+            halt.lift(self.desk, h, max(h.at, end), "the gap is lived through", halt.OPERATOR)
         self.census.now(scenario)
         odd = {m for m in record.mismatches if not day_money.is_owed(m)} - book.adopted(
             self.desk, on
@@ -208,9 +209,8 @@ def morning(life: _Life, on: date) -> None:
 
 
 def put_right(life: _Life, on: date) -> tuple[str, ...]:
-    """THE MORNING AFTER A DAY APART, as the live desk has it (running._clean): the account is
-    set beside the book, and what differs is put right by the desk's own recover through its own
-    placing.Paper; only the wire is stood in for (_Wire). What was done or refused, noted."""
+    """THE MORNING AFTER A DAY APART, as the live desk has it (running._clean): the account is set
+    beside the book, what differs put right by the desk's own recover; only the wire is _Wire."""
     root, w, door = life.desk, _Wire(life), paper.Door(paper.DESK)
     at, lines, own = datetime.combine(on, time(7), UTC), tuple(life.market), book.positions(root)
     life.census.now(None)  #: the live desk's daily rehearsal of the switch: no scenario's
@@ -247,9 +247,9 @@ def history(bars: Sequence[Bar]) -> list[Decimal]:
 
 
 def _market(archive: Archive, rng: random.Random) -> dict[Line, tuple[Bar, ...]]:
-    """A WORLD'S MARKET with its overnight gaps: the days dealt again (simcity_night), each
-    opened away from the close before it by a gap drawn from the line's own history before that
-    day, point-in-time, by a copy of the world's draw. A line's first day keeps its dealt open."""
+    """A WORLD'S MARKET with overnight gaps: the days dealt again (simcity_night), each opened
+    away from the close before it by a gap from the line's own history before that day, by a copy
+    of the world's draw. A line's first day keeps its dealt open."""
     market, draw = dealt(archive, rng), random.Random()  # noqa: S311 - a repeatable draw
     draw.setstate(rng.getstate())
     for line, bars in market.items():
