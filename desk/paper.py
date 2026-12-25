@@ -586,6 +586,42 @@ def newest(
     return bars(line, contract, route, "5 mins", count * 300, _five, door)
 
 
+@dataclass(frozen=True)
+class Live:
+    """A line's live prices (None: none given), whence and when received."""
+
+    bid: Decimal | None
+    ask: Decimal | None
+    last: Decimal | None
+    received: datetime
+    source: str
+
+
+PRICE_TICKS = {"1": "bid", "2": "ask", "4": "last"}  #: the price ticks of a snapshot read
+
+
+def quote(
+    line: Line, contract: str, route: str, clock: Callable[[], datetime], door: Door | None = None
+) -> Live:
+    """THE READ-ONLY QUESTION OF A LIVE PRICE: a snapshot of bid, ask and last, stamped with
+    source and arrival; a line with no price is refused by name."""
+
+    def talk(wire: BinaryIO, send: Send) -> dict[str, Decimal]:
+        start(wire, send, door)
+        send(message(ASK_TRADES, 11, 1, *_asked(line, contract, route), 0, "", 1, 0, ""))
+        got: dict[str, Decimal] = {}
+        while (fields := receive(wire))[:1] != ["57"]:  # 57: the snapshot is whole
+            if fields[0] == "1" and fields[3] in PRICE_TICKS and number(fields[4], fields) > 0:
+                got[PRICE_TICKS[fields[3]]] = number(fields[4], fields)
+            elif fields[0] not in ("1", "2"):
+                other(fields)
+        return got
+
+    if not (got := dial(Slow(talk, SECONDS))):
+        raise ValueError(f"{line.symbol}: the paper broker gave no live price")
+    return Live(got.get("bid"), got.get("ask"), got.get("last"), clock(), "IBKR paper broker")
+
+
 def named(
     held: Mapping[str, int], entries: Iterable[tuple[str, Decimal]], saying: str
 ) -> tuple[str, ...]:
