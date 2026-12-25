@@ -41,3 +41,13 @@ def test_month_end_history_is_kept_whole_and_a_missing_month_is_refused_by_name(
             longrun.keep(tmp_path / "other.db", bad)
     with pytest.raises(ValueError, match="1926"):  # a short date names itself
         longrun.keep(tmp_path / "other.db", TABLE.replace("192607", "1926"))
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_the_month_end_history_keeps_one_home_and_no_uncalled_kinds_module() -> None:
+    """The month-end history lives in lab/longrun.py alone: the kinds module, called by
+    nothing, is gone from the tree and from the data lane's manifest."""
+    assert not (ROOT / "lab" / "longrun_kinds.py").exists()
+    assert "lab/longrun_kinds.py" not in (ROOT / "manifest" / "data.toml").read_text("utf-8")
