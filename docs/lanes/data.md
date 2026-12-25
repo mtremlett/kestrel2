@@ -781,3 +781,16 @@ the coordinator writes the pattern-15 twin line naming `desk/backfill.py` on mai
 files become `desk/backfill.py` and `tests/unit/test_backfill.py` and it is reopened from
 1b68873b as its own session; nothing of it built here. Check:
 `test_after_the_us_close_the_days_kept_minutes_are_still_read_for_folding`.
+
+### 2026-12-25 — the 33 American funds on the research list
+(data-research-list-holds-the-missing-us-funds)
+`universe.BROADS` now holds the country funds, UGA, BWX, RPV, the seven two times funds and the five
+inverse ones as American lines in dollars, each once; the inverse funds carry their signed factor
+(-1 or -3) as each ProShares fund page's daily objective states it, read 25 Dec 2026, so no inverse
+fund is read as a long one. Options: plain lines for all (rejected: SPXU would size as +3); leave
+the inverse funds out (rejected: the cards read them). His words: "please always go with recommended
+to avoid waiting for me to attend". data-quality-broker-silence, handed again under the same words:
+its gap is docs/FAILURE_PATTERNS.md, which no lane may change; the coordinator writes the pattern-15
+twin line naming `desk/backfill.py` on main, then the box's files become `desk/backfill.py` and
+`tests/unit/test_backfill.py` and it is reopened from 1b68873b as its own session; nothing of it
+built here. Check: `test_the_us_funds_the_waiting_cards_name_are_held_once_as_us_lines_in_dollars`.

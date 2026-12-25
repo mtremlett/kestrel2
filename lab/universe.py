@@ -316,6 +316,15 @@ YARDSTICKS = _lines("LSE", "ISF")
 BROADS = _lines("US", "EWU DBC DBA DBB DBE DBP FXF FXY FXE UUP FEZ PALL ICF RWX IEV GSG")
 BROADS += _lines("LSE", "VUSA SGLN IWDP ERNS XMWX")
 BROADS += _lines("LSE", "IDTL EIMI CBU7 CMOD", currency="USD")
+#: The American funds waiting strategy cards read (root-blocker rows 515, 659, 660): country funds,
+#: the petrol fund, two times funds and, signed as ProShares' fund pages state them, inverse ones.
+BROADS += _lines("US", "UGA EWA EWD EWH EWK EWL EWM EWN EWO EWP EWQ EWS EWW EZA EPI EIS ECH TUR")
+BROADS += _lines("US", "THD BWX RPV UWM:2 URE:2 UBT:2 UST:2 DDM:2 UGL:2 AGQ:2")
+INVERSE_SOURCE = "ProShares fund page's daily objective, read 25 Dec 2026"
+BROADS += tuple(
+    replace(line, stated=-line.leverage, cited=-line.leverage, source=INVERSE_SOURCE)
+    for line in _lines("US", "TBF SH PSQ SPXU:3 SQQQ:3")
+)
 #: Every ticker once: a share on two lists (most of the Nasdaq 100) is one line.
 UNIVERSE = one_each(
     SP500, NASDAQ100, MIDCAP400, SMALLCAP600, RUSSELL, FTSE350, ETFS, YARDSTICKS, BROADS
