@@ -77,3 +77,21 @@ def test_a_repair_the_writer_will_not_let_in_lands_nothing_and_names_its_days(
     with pytest.raises(ValueError, match=f"EWU.*{DAYS[1]}.*refused"):
         store_repair.repair(store, EWU, DAYS[0], DAYS[1], answers, Source.ARCHIVE)
     assert [b.close for b in bars.daily(store, EWU)] == [Decimal("20.0000"), Decimal("30.1000")]
+
+
+def test_a_trial_repair_tells_each_change_and_writes_nothing_and_a_silent_source_withdraws_nothing(
+    tmp_path: Path,
+) -> None:
+    """A trial says what the repair would do and leaves the store as it was; a source that
+    answers too few of the held days is refused by the line's name, so nothing is withdrawn."""
+    store = tmp_path / "bars.db"
+    with bars.writing(store, Source.STOOQ_DAILY) as round_:
+        round_.days(EWU, [_bar(d, "20.00") for d in DAYS])
+    answered = [_bar(d, "30.00") for d in DAYS[:9]]
+    tried = store_repair.repair(store, EWU, DAYS[0], DAYS[9], answered, Source.IBKR, dry=True)
+    assert tried.changed == tuple((d, Decimal("20.0000"), Decimal("30.0000")) for d in DAYS[:9])
+    assert tried.unavailable == (DAYS[9],)
+    assert [b.close for b in bars.daily(store, EWU)] == [Decimal("20.0000")] * 10
+    with pytest.raises(ValueError, match="EWU.*unanswered"):
+        store_repair.repair(store, EWU, DAYS[0], DAYS[9], answered[:2], Source.IBKR)
+    assert [b.close for b in bars.daily(store, EWU)] == [Decimal("20.0000")] * 10
