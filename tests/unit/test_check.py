@@ -13,9 +13,29 @@ import threading
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 
+import conftest
 import pytest
 
 import check
+
+
+@pytest.fixture(autouse=True)
+def no_holder(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests run inside a check that holds a turn; each starts as if none did."""
+    monkeypatch.delenv("KESTREL_CHECK_HOLDER", raising=False)
+
+
+def test_a_check_started_by_one_that_holds_a_turn_never_waits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("KESTREL_CHECK_TURNS", "1")
+    monkeypatch.setenv("KESTREL2_DATA", str(tmp_path))
+    with check.turn():
+        monkeypatch.setenv("KESTREL_CHECK_HOLDER", "1")  # as a child reads its parent's
+        took = threading.Thread(target=lambda: check.turn().__enter__(), daemon=True)
+        took.start()
+        took.join(5)
+        assert not took.is_alive(), "it waited on the turn its own parent holds"
 
 
 def test_at_most_n_full_checks_run_at_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -36,7 +56,9 @@ def test_at_most_n_full_checks_run_at_once(tmp_path: Path, monkeypatch: pytest.M
     waiting.join(5)
 
 
-@pytest.mark.parametrize("asked", [["--changed"], ["--ship", "fix: x", "--claim", "check.py"]])
+@pytest.mark.parametrize(
+    "asked", [["--changed"], ["--fast"], ["--ship", "fix: x", "--claim", "check.py"]]
+)
 def test_a_builders_check_takes_a_turn(asked: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
     held: list[str] = []
 
@@ -80,10 +102,30 @@ def test_never_more_than_three_turns_whatever_is_asked(
     fourth.join(5)
 
 
-def test_without_turns_nothing_waits(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_on_github_nothing_waits(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("KESTREL_CHECK_TURNS", raising=False)
-    with check.turn(), check.turn(), check.turn():
-        pass
+    monkeypatch.setenv("KESTREL2_DATA", str(tmp_path))
+    monkeypatch.setenv("CI", "true")
+    with check.turn(), check.turn(), check.turn(), check.turn():
+        assert not (tmp_path / "check-turns").exists()
+
+
+def test_on_the_pc_a_check_takes_a_turn_though_nobody_set_the_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("KESTREL_CHECK_TURNS", raising=False)
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.setenv("KESTREL2_DATA", str(tmp_path))
+    with check.turn():
+        assert len(list((tmp_path / "check-turns").iterdir())) == 1
+
+
+@pytest.mark.parametrize(("ci", "workers"), [("", 3), ("true", None)])
+def test_three_workers_on_the_pc_and_xdists_own_count_on_github(
+    ci: str, workers: int | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CI", ci)
+    assert conftest.pytest_xdist_auto_num_workers() == workers
 
 
 def test_a_turn_left_by_a_check_that_died_is_freed(
