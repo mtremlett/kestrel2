@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import threading
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -92,3 +94,26 @@ def test_a_body_that_ticks_another_card_is_refused() -> None:
     assert check.said_for("t", "x\n", "", "money-a") == "x\n\nTicks: money-a\n"
     other = "x\n\nTicks: none: mends the check, no box\n"
     assert check.said_for("t", other, "", "money-a") == other
+
+
+@pytest.mark.parametrize("red", ["lint", "rules", ""])
+def test_a_ship_red_on_a_quick_rule_is_told_before_it_waits_in_the_line(
+    red: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """25 December: SimCity's ship waited 40 minutes with a function one line over its limit."""
+    did: list[str] = []
+
+    def ran(name: str, _: list[str]) -> tuple[str, int, float]:
+        did.append(name)
+        return name, int(name == red), 0.0
+
+    @contextlib.contextmanager
+    def turn() -> Iterator[None]:
+        did.append("its turn")
+        yield
+
+    monkeypatch.setattr(check, "run", ran)
+    monkeypatch.setattr(check, "turn", turn)
+    assert check._in_turn([("unit", ["pytest", "tests/unit"])]) == int(bool(red))
+    whole = ["format", "lint", "rules", "its turn", "unit"]
+    assert did == (whole[: whole.index(red) + 1] if red else whole)
