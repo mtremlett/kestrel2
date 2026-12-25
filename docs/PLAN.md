@@ -482,6 +482,12 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   Seen failing: 25 Dec 2026, a try cannot say its timeframe, so a search of eight timeframes counts as one, and no count charges a winner for the tickers it was picked among. Measured on main: 3 settings on 4 tickers and 2 timeframes count 3 tries at dc88183fe.
   Done when: the test shows the same strategy on daily and hour bars counted twice, a record with no timeframe counted as a daily one, and 3 settings on 4 tickers and 2 timeframes counted 6 for any ticker and 24 for one ticker's winner, a repeat on another fold adding nothing.
       {id: grid-tries-count-timeframes-and-picked-tickers; outcome: ag; goal: AG; evidence: his-2026-12-23; files: lab/judge_tries.py, tests/unit/test_lab_judge_tries.py; check: tests/unit/test_lab_judge_tries.py::test_a_rule_on_another_timeframe_is_another_try_and_a_winner_picked_for_one_ticker_is_charged_every_ticker}
+- [ ] **The fast grid engine finds his EMA cross at any pair of lengths he lists, on the very bars the lab's own cross finds it**
+  His full-grid search (23 Dec) names the EMA cross first, fast 5 to 201 against slow 5 to 201, and his own example of a one-ticker winner is a 9 against 21 cross; the fast engine knows only the desk's five strategies, so his first family cannot be searched fast at all.
+  Must be true: given a line's prices and any fast and slow length of his ranges, the fast engine says, for every bar at once, whether the faster exponential average crossed over the slower and whether it crossed under, the same bars the lab's own cross over and cross under fire on; where floating point cannot call a cross it refuses, never guesses, as the engine does now.
+  Seen failing: 25 Dec 2026, the fast engine has no EMA cross: asked for one it has nothing to answer with. Measured on main: 0 of his EMA cross settings can be answered by the fast engine at df80f02b1.
+  Done when: on five planted 1,200-day walks at five pairs from 5 against 21 to 5 against 201, every pair answered fires over and under on exactly the lab's cross bars, and at least half of all the pairs are answered.
+      {id: grid-ema-cross-on-whole-arrays; outcome: ag; goal: AG; evidence: his-2026-12-23; files: lab/grid_ema.py, manifest/grid.toml, tests/unit/test_lab_grid_ema.py; check: tests/unit/test_lab_grid_ema.py::test_his_ema_cross_on_the_grid_fires_where_the_labs_cross_blocks_fire}
 
 ### The rungs lane's book
 
