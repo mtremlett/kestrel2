@@ -38,19 +38,11 @@ Settled: the keeper names lines parked live; pulled broker bars are written to t
 
 Settled: a refused line is kept and parked, never wiped (withdrawal a table beside `bar`, R-RUNNER-309); arrival time lives in the receipt, no schema change (DQ-10, DQ-12); an unfillable short-timeframe gap is named red; six store rules (whole writes, `rollup:<from>` sources, HOURS_YEARS and SESSION_YEARS, volume 50%, one price grid, fault window 400 sessions). Git keeps every word.
 
-### 2026-11-23 — #2088 (R-DATA-77): the withdraw rule, not the SimCity start (DATA)
-Options: move the SimCity start past 2019-06-18 (rejected: it hides the fault); fix `keeper._dropped` to withdraw a refused day only when the stored bar is the refused bar (chosen: the withdraw rule was the cause). Days already hidden stay hidden until a bar is given again.
-
-### 2026-11-23 — #2098 (data-members): unmeasured sources named, never bought (DATA)
-Options: buy FTSE Russell/funds data (rejected: no paid data before profit; his 22 Nov "nothing parks on him but hard lines"); store by-date members in a file (left: the nightly line is the record for now); name them UNMEASURED in the nightly line (chosen).
-
-### 2026-11-26 — three settled keeper checks, folded (#2201, #2205, #2208)
-
-Settled: only held-but-behind spans are named stale; a missing old bar is named, vouching not judged again; the live-day copy is silent in `keep`. Git keeps every word.
-
-### 2026-11-29 — the keeper receipt is never replaced under a reader (DATA, #2587)
-
-Decided: the receipt is append-only, with no second file: each line carries what the call saw, one append says both, and the next call reads the last whole line from the file's tail (yesterday's file at midnight). A line torn by a kill is skipped, so arrivals are said again, never lost. Options: a lock file, a retry, an in-place write, or no second file; chose none (pattern 19, A2 less code, no lock, no retry). The in-place write was tried first and could still be refused, and readers lose atomicity (coordinator's blind review, CHANGES e4b59eb2). Accepted, repeats only and never a loss: a line over 32 KB, the first call after deploy (old lines carry no held), a clock set back across midnight.
+### 2026-11-23 to 29 — withdraw rule, unmeasured members, keeper checks, folded (#2088-#2587)
+Settled: a refused day is withdrawn only when the stored bar is the refused bar (#2088); unmeasured
+member sources are named UNMEASURED, never bought (#2098); only held-but-behind spans are stale, a
+missing old bar is named, the live-day copy silent (#2201-#2208); the keeper receipt is append-only,
+a torn line skipped and said again, never lost (#2587). Git keeps every word.
 
 ## LADDER (until 13 November; since then GRID and RUNGS)
 
@@ -794,3 +786,14 @@ its gap is docs/FAILURE_PATTERNS.md, which no lane may change; the coordinator w
 twin line naming `desk/backfill.py` on main, then the box's files become `desk/backfill.py` and
 `tests/unit/test_backfill.py` and it is reopened from 1b68873b as its own session; nothing of it
 built here. Check: `test_the_us_funds_the_waiting_cards_name_are_held_once_as_us_lines_in_dollars`.
+
+### 2026-12-25 — #7159 closed: SGLN's dollar days stay turned into pounds, not withdrawn
+#7159 renamed the ticked box data-repair-mends-dollar-days-at-the-days-rate's check (#7135) and
+swapped its behaviour for withdrawing the days. Options: land it (rejected: unticks a met box, loses
+seven days of SGLN), both paths (rejected: two paths, one job), close it (chosen: the repair already
+lands, each dollar day in pounds at its rate). data-repair-names-dollar-days-by-the-pound-rate is a
+duplicate. His words: "please always go with recommended to avoid waiting for me to attend".
+data-quality-broker-silence, handed again: its gap is docs/FAILURE_PATTERNS.md, no lane's; the
+coordinator writes the pattern-15 twin line naming `desk/backfill.py`, then its files become
+`desk/backfill.py`, `tests/unit/test_backfill.py`, reopened from 1b68873b; nothing built here.
+Check: `test_a_pound_line_day_held_in_dollars_is_turned_into_pounds_at_its_rate`.
