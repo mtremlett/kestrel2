@@ -83,3 +83,13 @@ def test_a_hole_told_a_checked_day_is_never_before_the_spans_first_bar(home: Pat
     """MMM's 15m starts Monday; told a day before it, a daily-only day earlier is no hole."""
     before = MONDAY - timedelta(days=1000)
     assert store_fill.holes(home, since=before) == {("US", "MMM"): {"15m": MONDAY + timedelta(2)}}
+
+
+def test_a_first_bar_held_in_the_long_database_is_the_lines_first_bar(home: Path) -> None:
+    """The long database holds Monday to Friday's 15m; the live one only a later day's."""
+    with closing(sqlite3.connect(home / bars.LIVE)) as db, db:
+        db.execute("DELETE FROM bar WHERE span = '15m'")
+        later = int(datetime(2026, 12, 21, 12, tzinfo=UTC).timestamp())
+        db.execute("INSERT INTO bar VALUES ('US', 'MMM', '15m', ?)", (later,))
+    found = store_fill.holes(home, since=MONDAY + timedelta(days=1))
+    assert found == {("US", "MMM"): {"15m": MONDAY + timedelta(days=2)}}
