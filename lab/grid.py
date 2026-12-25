@@ -421,3 +421,12 @@ def rsi_trend_50(p: Prices, settings: Sequence[tuple[int, ...]]) -> tuple[Bools,
         enter.append(both & ~before & over & (trends[average] > 0))
         stay.append(~(both & before & ~over))
     return _rows(enter, len(p.close)), _rows(stay, len(p.close))
+
+
+def ema_distance_revert(p: Prices, settings: Sequence[tuple[int, Decimal]]) -> tuple[Bools, Bools]:
+    """His EMA-distance mean reversion (RB-826), as the lab's row `ema_distance_revert`: enter on
+    a close more than `pct` per cent under its `n` average; stay until a close back over it."""
+    ema = _averages(p.close, [n for n, _ in settings])
+    under = [_gap(ema[n] * float(1 - pct / 100), p.close) > 0 for n, pct in settings]
+    over = [_gap(p.close, ema[n]) > 0 for n, _ in settings]
+    return _rows(under, len(p.close)), ~_rows(over, len(p.close))
