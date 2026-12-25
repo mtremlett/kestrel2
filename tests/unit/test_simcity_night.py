@@ -599,3 +599,15 @@ def test_a_night_is_compared_only_with_nights_dealt_the_same_way_and_a_standing_
     night = _made({APART: simcity_night.Finding(4, 72, {72: 4})})
     made = simcity_night.ended(tmp_path, NOW, [red], night, seeds, dealt="b")
     assert made.alarms, "a standing alarm is not cleared by a new dealing alone"
+
+
+def test_a_nights_dealing_mark_changes_when_its_tradable_lines_change() -> None:
+    """Root-blocker row 769 (1): one more tradable line re-deals every world, so its mark is new."""
+    worlds = range(40, 80)
+    before = simcity_night.mark(worlds, ("AAPL", "NVDA", "VUSA"))
+    assert simcity_night.mark(worlds, ("VUSA", "AAPL", "NVDA")) == before
+    after = simcity_night.mark(worlds, ("AAPL", "NVDA", "VUSA", "MU"))
+    assert after != before
+    old = simcity_night.Past("2026-12-21", 40, "GREEN", {"prices fail": 3}, before)
+    assert simcity_night.beside(40, [old], after) == []
+    assert simcity_night.beside(40, [old], before) == [old]

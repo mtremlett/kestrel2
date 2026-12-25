@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from desk import book, book_parts2, halt, orders
+from desk import book, book_parts2, halt, orders, risk
 from desk.broker import Fill
 from desk.lines import Line
 from desk.orders import Order, Refused, Sale, Settings
@@ -232,3 +232,16 @@ def test_a_line_whose_buys_filled_four_times_in_a_day_is_named() -> None:
     )
     assert lines_bought_too_often(parts) == ()  #: one order filled in four parts is one buy
     assert lines_bought_too_often(fills[:3] + (fill(9, "AAA", -1),) * 5) == ()
+
+
+def test_a_five_times_buy_is_refused_when_its_market_swings_fifteen_per_cent_a_year_or_more() -> (
+    None
+):
+    wild = tuple(0.01575 * (-1) ** n for n in range(20))
+    calm = tuple(0.0063 * (-1) ** n for n in range(20))
+    refused = risk.five_times_refusal(Decimal(5), wild)
+    assert refused is not None and "15%" in refused
+    assert risk.five_times_refusal(Decimal(3), wild) is None
+    assert risk.five_times_refusal(Decimal(5), calm) is None
+    with pytest.raises(ValueError, match="20 daily returns"):
+        risk.five_times_refusal(Decimal(5), wild[:5])

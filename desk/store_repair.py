@@ -1,34 +1,43 @@
-"""store_repair - a stretch of a line's daily bars spliced from two bases read again from one
-source (O757): the old desk's dividend-adjusted rows beside the broker's traded ones (EWU from
-2005, DBC, SGLN in 2011) read by the judge as false falls and jumps. A fill never writes over a
-held day; this does, through the store's one writer, keeping each row it replaces first."""
+"""store_repair - a stretch of a line's daily bars spliced from two bases (O757: EWU, DBC, SGLN)
+read again from one source, through the one writer, keeping each row it replaces first."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+import os
+import sys
+from collections.abc import Callable, Iterable, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import bars
+from desk import bars, history, paper
 from desk.bars_form import same
-from desk.lines import Line
-from desk.store import Bar
+from desk.lines import POLLED_LINES, Line
+from desk.store import Bar, Refused
 
 
 @dataclass(frozen=True)
 class Repaired:
-    """What a repair did: each day it changed with its old and new close, and each day held in
-    the stretch the source gave no answer for, withdrawn and never read."""
+    """What a repair did, or a trial would: each day changed, old close and new; each withdrawn."""
 
     changed: tuple[tuple[date, Decimal, Decimal], ...]
     unavailable: tuple[date, ...]
 
 
-def _named(days: Iterable[date]) -> str:
-    """Days as he reads them, in ISO form."""
-    return ", ".join(map(str, days))
+MOST_SILENT = 5
+
+
+class _Trial(Exception):
+    """The end of a trial: raised so the round lands nothing."""
+
+
+def _refuse(line: Line, days: Iterable[date], why: str) -> ValueError:
+    """The refusal naming the line and its days; nothing was repaired."""
+    return ValueError(
+        f"{line.symbol} on {line.venue}: {', '.join(map(str, days))} {why}: nothing repaired"
+    )
 
 
 def repair(
@@ -38,30 +47,79 @@ def repair(
     last: date,
     answers: Iterable[Bar],
     source: bars.Source = bars.Source.IBKR,
+    dry: bool = False,
 ) -> Repaired:
     """The stretch first to last of a line's daily bars made the source's answers, in one round:
-    a held day it answers takes its bar, the old row kept in `correction` (bars.Round.daily); a
-    held day of another source it does not answer is withdrawn. An answer outside the stretch,
-    or one the writer will not let in (another unit, the broker's day), lands nothing. Run again
-    with the same answers, it changes nothing and keeps nothing more."""
+    an answered day takes its bar, the old row kept (bars.Round.daily); another source's day left
+    unanswered is withdrawn, more than MOST_SILENT of them refused by name. An answer outside the
+    stretch or refused by the writer lands nothing; `dry` tells all and lands nothing."""
     given = list(answers)
     outside = sorted(bar.day for bar in given if not first <= bar.day <= last)
     if outside or first > last:
-        what = (
-            f"{line.symbol} on {line.venue}: {_named(outside or [first])} outside {first} to {last}"
-        )
-        raise ValueError(f"{what}: nothing repaired")
+        raise _refuse(line, outside or [first], f"outside {first} to {last}")
     days = {bar.day for bar in given}
-    with bars.writing(store, source) as round_:
+    with suppress(_Trial), bars.writing(store, source) as round_:
         before = round_.held(line, first, last)
         gone = sorted(d for d, row in before.items() if d not in days and row[5] != source.value)
+        if len(gone) > MOST_SILENT:
+            raise _refuse(line, gone, "unanswered")
         round_.daily(line, given, withdrawn=gone)
         after = round_.held(line, first, last)
         refused = sorted(d for d in days if d not in after or after[d][5] != source.value)
         if refused:
-            raise ValueError(
-                f"{line.symbol} on {line.venue}: {_named(refused)} refused: nothing repaired"
-            )
-    moved = (d for d in sorted(before) if not same(before[d][:5], after[d][:5]))
-    told = tuple((d, Decimal(before[d][3]), Decimal(after[d][3])) for d in moved)
+            raise _refuse(line, refused, "refused")
+        moved = (d for d in sorted(before) if not same(before[d][:5], after[d][:5]))
+        told = tuple((d, Decimal(before[d][3]), Decimal(after[d][3])) for d in moved)
+        if dry:
+            raise _Trial
     return Repaired(told, tuple(gone))
+
+
+Ask = Callable[[Line, date, date], Sequence[Bar]]  #: the source's bars of a line, first to last day
+
+
+def _broker(home: Path, now: datetime) -> Ask:
+    """The broker's daily bars of a stretch, in the line's currency; a refusal is an error."""
+    door = paper.Door(history.CLIENT)
+
+    def ask(line: Line, first: date, last: date) -> Sequence[Bar]:
+        got = history.gather((line,), last + timedelta(1), first, now)
+        answer = history.priced(home, now, got, door)[line]
+        if isinstance(answer, Refused):
+            raise ValueError(f"{line.symbol}: the broker refused: {answer.reason}")
+        return answer
+
+    return ask
+
+
+def main(store: Path, argv: Sequence[str], ask: Ask) -> int:
+    """`SYMBOL FIRST LAST [WRITE]`: the stretch asked of the source and each day it would change
+    printed with its old and new close; written only when told WRITE. 1 on an unknown line (before
+    anything is asked), an empty answer or a refusal, the store unchanged."""
+    if len(argv) not in (3, 4) or (len(argv) == 4 and argv[3] != "WRITE"):
+        sys.stderr.write("USAGE: SYMBOL FIRST LAST [WRITE]\n")
+        return 1
+    lines = {line.symbol: line for line in POLLED_LINES}
+    if argv[0] not in lines:
+        sys.stderr.write(f"UNKNOWN SYMBOL: {argv[0]} is not a line the keeper polls\n")
+        return 1
+    line, first, last = lines[argv[0]], date.fromisoformat(argv[1]), date.fromisoformat(argv[2])
+    try:
+        answers = list(ask(line, first, last))
+        if not answers:
+            raise ValueError(f"{line.symbol}: the source answered no day from {first} to {last}")
+        done = repair(store, line, first, last, answers, dry=len(argv) == 3)
+    except (ValueError, OSError, history.Busy) as err:
+        sys.stderr.write(f"NOT REPAIRED: {err}\n")
+        return 1
+    verb = "CHANGED" if len(argv) == 4 else "WOULD CHANGE"
+    for day, was, now in done.changed:
+        sys.stdout.write(f"{verb} {line.symbol} {day}: {was} -> {now}\n")
+    sys.stdout.write("".join(f"WITHDRAWN {line.symbol} {day}\n" for day in done.unavailable))
+    return 0
+
+
+if __name__ == "__main__":
+    home = Path(os.environ["KESTREL2_DATA"])
+    at = datetime.now(UTC)
+    sys.exit(main(home / bars.LIVE, sys.argv[1:], _broker(home, at)))
