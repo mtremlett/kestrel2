@@ -14,6 +14,7 @@ import pkgutil
 import sys
 import tempfile
 import threading
+import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
@@ -59,7 +60,7 @@ from lab.judge_filed import agree as agree
 from lab.judge_filed import filed as filed
 from lab.judge_filed import live as live
 from lab.judge_holdings import AT_MONTH_ENDS_TAIL, Holdings
-from lab.judge_kept import Store
+from lab.judge_kept import Came, Store
 from lab.judge_rung import BOOK_PENCE
 from lab.judge_strategies import THE_FOUR
 from lab.universe_parts import BROAD
@@ -303,6 +304,8 @@ RUNG_FILES = {name: file for name, file in EVERY_FILE.items() if hasattr(file, "
 BOARD_RUNGS: tuple[judge.Rung, ...] = (*judge.WRITTEN, judge_board_crash.BOARD_CRASH)
 
 
+#: heads the line said on stderr as each rung's proof lands, so a run cut short names each
+PROOF = "PROOF"
 #: keyed by code hash, so shared safely
 PROOFS = Path(tempfile.gettempdir(), "kestrel2_rung_proofs")
 
@@ -331,7 +334,7 @@ def _proved(store: Store) -> tuple[judge.Rung, ...]:
         parts = {
             "proof": rung.name,
             "code": _code_digest(rung.name),
-            "planted": _digest("".join(map(_source_text, files))),
+            "planted": _digest("".join(f.read_text("utf-8") for f in files)),  # bounded: our code
             "column": repr((rung.marks, rung.asked, judge.DOOR_COLUMNS.get(rung.name))),
             "owners": repr(sorted((w, judge.OWNER.get(w)) for w in rung.asked or judge.PLANTED)),
             "numpy": np.__version__,
@@ -340,14 +343,13 @@ def _proved(store: Store) -> tuple[judge.Rung, ...]:
         def make() -> bytes:
             return b"1" if _stands(rung) else b"0"
 
-        return store.keep(parts, make).data == b"1"
+        t0, piece = time.perf_counter(), store.keep(parts, make)
+        how, held = ("kept" if piece.came is Came.GIVEN else "made"), piece.data == b"1"
+        said = f"{rung.name}: {('falls', 'stands')[held]}, {how}, {time.perf_counter() - t0:.1f} s"
+        sys.stderr.write(f"{PROOF} {said}\n")  #: line-buffered, so told as it lands
+        return held
 
     return tuple(r for r in BOARD_RUNGS if stands(r))
-
-
-def _source_text(source: Path) -> str:
-    """One source file's text."""
-    return source.read_text(encoding="utf-8")  # bounded: one source file
 
 
 def unasked(landed: Iterable[str], asked: Iterable[str]) -> tuple[str, ...]:

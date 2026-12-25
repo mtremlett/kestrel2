@@ -200,3 +200,23 @@ def test_a_kept_answer_names_the_code_that_gave_it_and_the_luck_figure_and_mark_
     again = (home / judge_final.VERDICTS).read_text(encoding="utf-8").splitlines()
     assert [json.loads(text)["luck"] for text in again] == [[4.5, 3.16], [4.5, 3.9]]
     assert judge_final.passed_strategies(home / judge_final.VERDICTS) == ("planted",)
+
+
+def test_the_board_says_each_rung_proof_as_it_lands(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run cut short still says which rungs it proved: one line a rung, made then kept."""
+    two = jb.BOARD_RUNGS[:2]
+    monkeypatch.setattr(jb, "BOARD_RUNGS", two)
+    monkeypatch.setattr(jb, "_stands", lambda rung: rung is two[0])
+    store = Store(tmp_path)
+    jb._proved(store)
+    first = capsys.readouterr().err.splitlines()
+    jb._proved(store)
+    second = capsys.readouterr().err.splitlines()
+    assert len(first) == len(second) == 2
+    for rung, made, kept in zip(two, first, second, strict=True):
+        assert rung.name in made and "made" in made
+        assert rung.name in kept and "kept" in kept
+    assert all("stands" in line for line in (first[0], second[0]))
+    assert all("falls" in line for line in (first[1], second[1]))
