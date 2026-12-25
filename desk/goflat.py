@@ -81,6 +81,8 @@ def _sold(root: Path, broker: Broker, room: Settings, sale: Sale) -> str:
         filled = book.send(root, broker, sale, room).filled
     except (Stopped, Refused, placing.Unprotected) as refused:
         return str(refused)
+    except book.Alarm:  # the send path's place went silent: its switch is on, the step goes on
+        return f"{sale.order_id}: {UNKNOWN}"
     except TimeoutError:  # silent after the send: told as gone when the broker holds the sale
         try:
             held = broker.report(sale.order_id)
