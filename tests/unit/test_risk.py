@@ -51,6 +51,16 @@ def test_a_book_15_percent_below_its_high_has_reached_the_fall_limit_and_a_pound
     orders.gate(Sale("s-A", Line("A", "LSE", "GBP", 1), 5), TEN_K, {"A": 5}, _standing(fall=9_000))
 
 
+def test_a_paper_book_a_quarter_below_its_high_is_due_its_whole_sale_and_a_pound_less_is_not() -> (
+    None
+):
+    from desk.risk import sale_due
+
+    assert sale_due(_standing(fall=2499), TEN_K.capital) is None
+    said = str(sale_due(_standing(fall=2500), TEN_K.capital))
+    assert "25%" in said and "sale" in said
+
+
 def test_the_gate_refuses_past_a_loss_limit_or_a_fifth_new_line_and_buys_under_all_three() -> None:
     orders.gate(_buy("A"), TEN_K, {}, _standing(399, 999, 3))  #: under all three buys
     for standing, named in (
