@@ -1346,6 +1346,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: 24 Dec on main, the desk has no rehearsal of its own step, so a day can be lived through it only by hand in a test, and December's faults were met live, never in rehearsal.
       Done when: with a gateway that refuses every call as a live account, one hour from nine o'clock is lived step by step at five-minute steps, the first at nine, every step named as that refusal, no order sent, and the day said not to count.
       {id: money-rehearse-lives-a-day-through-the-desks-step; outcome: fl; goal: FL; evidence: his-2026-12-22; files: desk/rehearse.py, tests/unit/test_rehearse.py, manifest/money.toml; check: tests/unit/test_rehearse.py::test_a_rehearsed_hour_lives_every_five_minutes_through_the_desks_own_step_and_names_each_fault}
+- [ ] **A SimCity night red only because it was set beside other worlds no longer keeps the next night red** (root-blocker row 755, part B: SimCity red on 25 Dec, next US session Mon 28 Dec, a red night can make the pre-flight say NO-GO). An old red night that kept no alarms is judged again only beside nights that lived the same worlds; a true rise on the same worlds stays red.
+      Must be true: a red night with no alarms kept raises a standing alarm only where nights of its own worlds show the rise; with no such night it raises none; an alarm a night kept still stands until its row falls.
+      Seen failing: 25 Dec 00:00, the 24 Dec 23:00 night on worlds 0-39 was red on four rows measured against the 21 Dec 04:55 red, which had only nights of worlds 40-79 beside it (DISCONNECT 3 to 10; beside its own worlds it was 26 to 10).
+      Done when: the named test shows a red night of worlds 0-39 kept with no alarms and only nights of worlds 40-79 before it gives no standing alarm, while the same night with a night of worlds 0-39 before it at a third of its count still gives one.
+      {id: money-simcity-red-judged-again-beside-its-own-worlds; outcome: fl; goal: FL; evidence: job-deep; files: desk/simcity_night.py, tests/unit/test_simcity_night.py; check: tests/unit/test_simcity_night.py::test_a_red_night_kept_without_alarms_is_judged_again_only_beside_nights_of_its_own_worlds}
 
 ## Phase 3 — the money path, on paper
 
