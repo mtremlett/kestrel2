@@ -1351,6 +1351,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: 25 Dec 00:00, the 24 Dec 23:00 night on worlds 0-39 was red on four rows measured against the 21 Dec 04:55 red, which had only nights of worlds 40-79 beside it (DISCONNECT 3 to 10; beside its own worlds it was 26 to 10).
       Done when: the named test shows a red night of worlds 0-39 kept with no alarms and only nights of worlds 40-79 before it gives no standing alarm, while the same night with a night of worlds 0-39 before it at a third of its count still gives one.
       {id: money-simcity-red-judged-again-beside-its-own-worlds; outcome: fl; goal: FL; evidence: job-deep; files: desk/simcity_night.py, tests/unit/test_simcity_night.py; check: tests/unit/test_simcity_night.py::test_a_red_night_kept_without_alarms_is_judged_again_only_beside_nights_of_its_own_worlds}
+- [ ] **A buy that follows a buy-back past flat is named in the fills replay, never a crash** SimCity's replay of real fills is how a paper day's trades are proven faithful; a crash there proves no line at all.
+      Must be true: when a buy-back bought more than the line was short and the same side then buys, the replay finishes and names that buy's shares as wrong.
+      Seen failing: read on main 22 Dec by the chat seat's review of the replay, root-blocker row 466 (1), reproduced 25 Dec: the count has no opening buy for those shares and stops with a missing-key error.
+      Done when: the test shows the buy-back's size and the later buy's shares each named once, and no error.
+      {id: money-fills-buy-after-overbuyback-named; outcome: fl; goal: FL; files: desk/simcity_fills.py, tests/unit/test_simcity_fills.py; evidence: his-2026-12-22; check: tests/unit/test_simcity_fills.py::test_a_buy_after_a_buy_back_past_flat_is_named_never_a_crash}
 
 ## Phase 3 — the money path, on paper
 
