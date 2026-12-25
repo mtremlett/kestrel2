@@ -2,13 +2,18 @@
 
 from datetime import date, timedelta
 from decimal import Decimal
+from functools import partial
+
+from test_eponymous_bands import decided
 
 from desk import eponymous_raschke_swing
-from desk.eponymous_raschke_swing import RaschkeTurtleSoup, decide
+from desk.eponymous_raschke_swing import NAME, RaschkeTurtleSoup
 from desk.store import Bar
 from desk.strategy import Action
 
 FLAT = (109, 110)  # (low, close)
+
+decide = partial(decided, NAME, RaschkeTurtleSoup)
 
 
 def _trades(days: list[tuple[int, int]]) -> dict[int, Action]:
