@@ -58,7 +58,7 @@ class Past:
     unexplained: Sequence[str] | None = None  #: rows a red night left, still seen; None: not said
     by_world: Mapping[str, Mapping[int, int]] | None = None  #: each row's count per world
     risen: Sequence[str] | None = None  #: its alarms, which stand till cleared; None: not kept
-    dealt: str = ""  #: how its faults were dealt (RB-765); counts are set only beside the same
+    dealt: str = ""  #: how its worlds' faults were dealt (RB-765): "" before it was kept
 
     def ran(self, world: int) -> bool:
         """Whether this night lived that world, by the range its seeds name."""
@@ -102,15 +102,13 @@ def alarms(
 ) -> tuple[str, ...]:
     """What turns the night red beside the nights before (O731, his 23 Dec): a row that is new, or
     has doubled over the whole night since the last beside it, or in one world alone doubled by
-    `WORLD_RISE` days. None on a first night; a night that died is told, never red (his 22 Dec)."""
+    `WORLD_RISE` days. None on a first night; a night that died is told, never red (his 22 Dec).
+    Only nights whose faults were `dealt` the same way are set beside it (RB-765)."""
     said: list[tuple[str, int, int, str]] = []
     nights = [n for n in nights if n.dealt == dealt]
     same = beside(worlds, nights, seeds)
     for key, f in rows.items() if same else ():
-        own = {
-            w: kept.get(key, 0)
-            for w, kept in _own_nights(f, [n for n in nights if n.dealt == dealt]).items()
-        }
+        own = {w: kept.get(key, 0) for w, kept in _own_nights(f, nights).items()}
         alone = same[-1].seeds != seeds and len(own) == len(f.by_world) > 0
         last = sum(own.values()) if alone else same[-1].rows.get(key, 0)
         if f.count >= 2 * last:
@@ -140,9 +138,7 @@ def standing(night: Night, last: Past, before: Sequence[Past]) -> Iterator[str]:
     judged again beside those before it."""
     then = {k: Finding(n, None, (last.by_world or {}).get(k, {})) for k, n in last.rows.items()}
     own = [n for n in before if n.seeds == last.seeds] if last.seeds else before  #: RB-755 (B)
-    kept = (
-        alarms(then, last.worlds, own, last.seeds, last.dealt) if last.risen is None else last.risen
-    )
+    kept = alarms(then, last.worlds, own, last.seeds) if last.risen is None else last.risen
     for head, key, was, tail, whole, world in (RISEN.findall(said)[0] for said in kept):  #: or dies
         f = night.rows.get(key, Finding(0, None))
         now = f.count if whole else f.by_world.get(int(world), 0)
@@ -230,10 +226,8 @@ class Night:
 
     def tens(self) -> int:
         """The worlds that held FIRST-LIGHT's run of days in a row, each holding every clause."""
-        run, days = (
-            "1" * streak.NEEDED,
-            (map(frozenset(Clause).__eq__, w) for w in self.weeks.values()),
-        )
+        run = "1" * streak.NEEDED
+        days = (map(frozenset(Clause).__eq__, w) for w in self.weeks.values())
         return sum(run in "".join(" 1"[held] for held in week) for week in days)
 
     def words(self) -> str:
@@ -298,9 +292,8 @@ def _behind(life: _Life, on: date) -> None:
     symbol = life.rng.choice(life.begun(on)).symbol
     life.pretend.inject(symbol, life.rng.randint(1, 50))
     record = life.live(on)
-    mine = [
-        f.quantity for f in book.fills(life.desk) if f.order_id == f"{on:%Y%m%d}-stranger-{symbol}"
-    ]
+    stranger = f"{on:%Y%m%d}-stranger-{symbol}"
+    mine = [f.quantity for f in book.fills(life.desk) if f.order_id == stranger]
     sold = (bool(mine) and sum(mine) == 0) or symbol in record.mismatches
     life.promise("a position the desk did not make is sold or named", sold)
 
@@ -322,19 +315,13 @@ def _gapped(life: _Life, on: date) -> bool:
     life.promise("a stop rests where its fill puts it", fits)
     shares = book.positions(life.desk)  #: what is held, bought on the gap day or before it
     held = {f.symbol: f for f in book.fills(life.desk) if f.quantity > 0 and f.symbol in shares}
-    lows = {x.symbol: b.low for x, bars in life.market.items() for b in bars if b.day == on}
+    low = {x.symbol: b.low for x, bars in life.market.items() for b in bars if b.day == on}
+    fx = {x.symbol: life.rates[x.currency] for x in life.market}
     gone = [
         s
         for s, f in held.items()
-        if s in lows
-        and _past_the_limit(
-            lines[s],
-            f.price,
-            min(f.quantity, shares[s]),
-            lows[s],
-            life.rates[lines[s].currency],
-            life.room,
-        )
+        if s in low
+        and _past_the_limit(lines[s], f.price, min(f.quantity, shares[s]), low[s], fx[s], life.room)
     ]
     life.promise("a gap down to the low leaves a stop's loss inside the gap limit", not gone)
     return bool(held)
