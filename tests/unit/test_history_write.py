@@ -13,7 +13,17 @@ from typing import Any
 
 import pytest
 
-from desk import backfill, bars, bars_read, conformance_tape, history, listing, paper, venues
+from desk import (
+    backfill,
+    bars,
+    bars_read,
+    collector,
+    conformance_tape,
+    history,
+    listing,
+    paper,
+    venues,
+)
 from desk import keeper as rounds
 from desk.history_write import clashes, deep, deep_pass, green, held, keeper, main, roll
 from desk.lines import LINES, POLLED_LINES, TRADED, Line
@@ -543,3 +553,48 @@ def test_a_greenkeeper_pass_walks_each_polled_lines_minutes_back_from_its_oldest
 def _no_deep_page(monkeypatch: pytest.MonkeyPatch) -> None:
     """The pass's deep pages dial no gateway here: the broker answers every page empty."""
     monkeypatch.setattr(history, "page", lambda *_: ())
+
+
+def test_a_london_price_is_turned_by_the_listing_the_history_job_kept(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The unit the history job learns of a London line is kept where the collector's one
+    reader looks, so a vendor's close in pence is kept in pounds and never refused."""
+    sgln = next(line for line in LINES if line.symbol == "SGLN")
+
+    def read(lines: Iterable[Line], *_: Any, **__: Any) -> dict[str, Any]:
+        return {
+            x.symbol: listing.Listing(x, "1", "LSEETF", 100, STEP)
+            if x == sgln
+            else listing.Unlisted(x, "not listed in this test")
+            for x in lines
+        }
+
+    def run(asks: Any, keep: Any, *_: Any, **__: Any) -> int:
+        told = Decimal(5534)
+        for line, frame in asks:
+            if frame == "1d":
+                keep(line, frame, (Bar(date(2026, 11, 13), told, told, told, told, 7),))
+        return len(asks)
+
+    def refuse(*_: Any, **__: Any) -> None:
+        raise ConnectionRefusedError("nothing listens at 4002")
+
+    monkeypatch.setattr(listing, "read", read)
+    monkeypatch.setattr(history, "run", run)
+    monkeypatch.setattr(socket, "create_connection", refuse)
+    now = datetime(2026, 11, 14, 12, tzinfo=UTC)
+    assert main(tmp_path, now, []) == 0
+    day = str(now.date())
+    with closing(sqlite3.connect(tmp_path / bars.HISTORY)) as store:
+        for statement in collector.SCHEMA:
+            store.execute(statement)
+        store.execute(
+            "INSERT INTO fact VALUES (?, ?, ?, ?, ?)",
+            (collector.PRICE, "eodhd", "SGLN", day, "5534"),
+        )
+        store.commit()
+    assert collector.prices(tmp_path, now.date()) == (
+        [collector.Price("SGLN", "eodhd", day, "5534", 100, Decimal("55.34"))],
+        [],
+    )
