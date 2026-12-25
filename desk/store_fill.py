@@ -122,7 +122,10 @@ def holes(home: Path, since: date | None = None) -> dict[Key, dict[str, date]]:
     for *line, day in _both(home, sql, DAILY, floor):
         held.setdefault(tuple(line), set()).add(day)
     sql = f"{_NEXT}) n FROM held h WHERE n >= ?"
-    new = {(v, y, p): n // 86400 + 719163 for v, y, p, n in _both(home, sql, start) if p in spans}
+    new: dict[tuple[str, ...], int] = {}
+    for v, y, p, n in _both(home, sql, start):
+        if p in spans:
+            new[v, y, p] = min(n // 86400 + 719163, new.get((v, y, p), n))
     sql = "SELECT venue, symbol, span, NULL FROM held h WHERE EXISTS (SELECT 1 FROM bar WHERE "
     sql += "venue = h.venue AND symbol = h.symbol AND span = h.span AND at < ?)"
     older = {tuple(r[:3]) for r in _both(home, sql, start)}  # a bar held before: not a new line

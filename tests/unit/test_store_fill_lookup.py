@@ -93,3 +93,12 @@ def test_a_first_bar_held_in_the_long_database_is_the_lines_first_bar(home: Path
         db.execute("INSERT INTO bar VALUES ('US', 'MMM', '15m', ?)", (later,))
     found = store_fill.holes(home, since=MONDAY + timedelta(days=1))
     assert found == {("US", "MMM"): {"15m": MONDAY + timedelta(days=2)}}
+
+
+def test_a_first_bar_in_both_databases_is_the_earlier_one(home: Path) -> None:
+    """The long database starts at Friday's 15m, the live one at Monday's: Wednesday is a hole."""
+    friday = int(datetime(2026, 12, 18, tzinfo=UTC).timestamp())
+    with closing(sqlite3.connect(home / bars.HISTORY)) as db, db:
+        db.execute("DELETE FROM bar WHERE span = '15m' AND at < ?", (friday,))
+    found = store_fill.holes(home, since=MONDAY - timedelta(days=1))
+    assert found == {("US", "MMM"): {"15m": MONDAY + timedelta(days=2)}}
