@@ -43,15 +43,19 @@ def test_the_z_score_family_on_whole_arrays_holds_what_the_labs_z_score_blocks_h
                 assert found.tolist() == expected[:cut], f"{n} {entry} {leave}, {seed}, {cut}"
 
 
-def test_a_z_score_on_long_prices_that_floating_point_cannot_call_is_refused_never_guessed() -> (
-    None
-):
+def _bars(closes: Sequence[str]) -> list[Bar]:
+    """One bar a day at each close, open to close the same."""
+    days = [bar.day for bar in _walk(3, len(closes))]
+    return [Bar(d, *(Decimal(c),) * 4, 1) for d, c in zip(days, closes, strict=True)]
+
+
+def test_a_z_score_exactly_on_its_level_is_not_beyond_it_or_is_refused_on_long_prices() -> None:
+    ties = _bars(["10", "9", "11", "10", "12", "8"])  #: every 2-bar window exactly z = +1 or -1
+    found = grid.z_score(grid.prices(ties), 2, Decimal(-1), Decimal(1))
+    assert found.tolist() == _slow(ties, 2, Decimal(-1), Decimal(1)) == [False] * 6
     steps = ["4503.599627370497"] * 10 + ["4503.599597370496"] * 10  #: each window exactly z = -1
     for n in (20, 2):
-        days = [bar.day for bar in _walk(3, n)]
-        bars = [
-            Bar(d, *(Decimal(v),) * 4, 1)
-            for d, v in zip(days, steps[10 - n // 2 : 10 + n // 2], strict=True)
-        ]
-        with pytest.raises(grid.TooClose):
-            grid.z_score(grid.prices(bars), n, Decimal(-1), Decimal(0))
+        with pytest.raises(grid.TooClose, match="floating point"):
+            grid.z_score(
+                grid.prices(_bars(steps[10 - n // 2 : 10 + n // 2])), n, Decimal(-1), Decimal(0)
+            )
