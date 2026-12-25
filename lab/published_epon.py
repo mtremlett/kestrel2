@@ -184,7 +184,7 @@ EPONYMOUS_PUBLISHED: Mapping[str, Published] = {
         ),
     ),
     "connors_three_day_high_low": Published(
-        "Connors and Alvarez, High Probability ETF Trading (2009): three lower days in an "
+        "After Connors and Alvarez, High Probability ETF Trading (2009): three lower days in an "
         "uptrend bought, a close over the 5-day average sold",
         (
             known(

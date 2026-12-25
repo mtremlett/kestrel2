@@ -45,7 +45,30 @@ def _audited(path: Path, venue: str, symbol: str, span: str) -> tuple[int, list[
         return len(every), checked(line, every)[1]
     every_day = daily(path, line)
     end = max((b.day for b in every_day), default=date.today()) + timedelta(1)
-    return len(every_day), [f.what for f in cleaned(line, every_day, end, end)[1]]
+    kept, faults = cleaned(line, every_day, end, end)
+    return len(every_day), [f.what for f in faults] + _spliced(path, line, kept)
+
+
+SPLICE = Decimal("0.25")  #: a plain line's one-day move past this where its source changes
+
+
+def _spliced(path: Path, line: Line, kept: list[store.Bar]) -> list[str]:
+    """Each day a plain line's close moved over a quarter from the day before where the two
+    days' bars came from different sources (adjusted rows of one beside traded rows of
+    another), naming the day and both sources; a move the line records as real is not."""
+    if line.leverage != 1:
+        return []
+    source, real = bars.by_day(path, line), {d for d, _ in line.real_moves}
+    told = []
+    for before, after in zip(kept, kept[1:], strict=False):
+        was, now = source[before.day], source[after.day]
+        move = after.close / before.close - 1
+        if was != now and abs(move) > SPLICE and after.day not in real:
+            told.append(
+                f"{after.day}: close moved {move:.0%} from {before.day} where its source "
+                f"changes from {was.value} to {now.value}: a splice, not a market move"
+            )
+    return told
 
 
 #: what a line's held rows come to, in one SQL pass that builds no bar: a changed, added or

@@ -3,9 +3,10 @@ rule under the one template (SET 1 of the eponymous strategies, R-RUNNER-62). Fa
 The paper desk does not trade it.
 
 AUTHORS: Larry Connors and Cesar Alvarez. SOURCE: High Probability ETF Trading (TradingMarkets,
-2009). The book's rule, long only: buy at the close when the close is above its 200-day simple
-average and the day's high and low are each lower than the day before's, for three days in a
-row; sell at the close that is above the 5-day simple average.
+2009), the book not opened: two websites also ask a close under the 5-day average (cards T5-5,
+T5-5b). This port's rule, long only: buy at the close when it is above its 200-day simple average
+and the day's high and low are each lower than the day before's, three days in a row; sell at the
+close that is above the 5-day simple average.
 
 AUTHOR'S TEST: US index and sector ETFs, daily bars, roughly 1998 to 2008. The author's
 published figure for the rule is NOT written here: this session had no copy of the book to read
@@ -35,7 +36,7 @@ TREND, EXIT, RUN = 200, 5, 3
 
 
 class ConnorsThreeDayHighLow:
-    """The book's rule: in above the 200-day average after three lower highs and lows."""
+    """This port's rule: in above the 200-day average after three lower highs and lows."""
 
     declared: ClassVar[Declared] = Declared(Timeframe.DAILY, None, LINES, RANGES)
 

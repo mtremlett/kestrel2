@@ -18,7 +18,7 @@ from itertools import chain, pairwise
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from desk import book, kill, orders, venues
+from desk import book, kill, orders, streak, venues
 from desk.broker import Fault
 from desk.day_parts import Clause
 from desk.lines import Line
@@ -216,6 +216,14 @@ class Night:
         days = [day for week in self.weeks.values() for day in week]
         return {c: sum(c not in held for held in days) for c in Clause}
 
+    def tens(self) -> int:
+        """The worlds that held FIRST-LIGHT's run of days in a row, each holding every clause."""
+        run, days = (
+            "1" * streak.NEEDED,
+            (map(frozenset(Clause).__eq__, w) for w in self.weeks.values()),
+        )
+        return sum(run in "".join(" 1"[held] for held in week) for week in days)
+
     def words(self) -> str:
         """One message, in plain English, for whoever must be told."""
         met = "; ".join(f"{fault.value}: {n}" for fault, n in self.met.items() if fault)
@@ -224,6 +232,7 @@ class Night:
         broken = f" BROKEN: {'; '.join(self.broken)}." if self.broken else ""
         lapsed = "; ".join(f"{c.name} {n}" for c, n in self.lapsed().items() if n)
         clauses = f" Days a clause of a clean day failed: {lapsed}." if lapsed else ""
+        clauses += f" Worlds that held ten counted days in a row: {self.tens()} of {self.worlds}."
         left = f" Left out until their first bar: {', '.join(self.left)}." if self.left else ""
         worse = f" RED BY NAME: {'; '.join(self.alarms)}." if self.alarms else ""
         worse += f" TOLD, NOT RED: {'; '.join(self.died)}." if self.died else ""

@@ -161,11 +161,14 @@ def placed() -> Placed:
 FEWEST = 3  #: days beside the one kept in front, under which no figure is read
 
 
+TOKEN = 100  #: a hundredth of the account (of 10,000) or less, held, is a token and starts nothing
+
+
 def judged_days(h: Holdings) -> slice:
-    """The strategy's days the funds are judged on: from the first it held anything, or could once
-    its warm-up was over, for a fund's rise or fall before that is none of its own. The book's day
-    before them is kept in front, as every read here takes its moves from the day before."""
-    first = int(np.argmax(h.held().any(axis=1)))  #: nothing ever held: its first day
+    """The strategy's days the funds are judged on: from the first it held more than a token, or
+    could once its warm-up was over, for a fund's rise or fall before that is none of its own. The
+    book's day before them is kept in front, as every read takes its moves from the day before."""
+    first = int(np.argmax(h.held().sum(axis=1) > TOKEN))  #: nothing real held: its first day
     return slice(max(min(h.warm - 2, first - 1), 0), None)
 
 

@@ -24,7 +24,16 @@ from desk.incubation import INC
 from desk.lines import LINES
 from desk.orders import HOLDINGS, Settings
 from desk.rounds import KILLED_ON
-from lab import basket, judge_final, ladder, promotion, search_door, trials, verdict
+from lab import (
+    basket,
+    judge_final,
+    ladder,
+    ladder_set_epon,
+    promotion,
+    search_door,
+    trials,
+    verdict,
+)
 from lab.basket import NAME as BASKET
 from lab.judge_strategies import THE_FOUR
 from lab.plan_cards import rendered
@@ -421,13 +430,13 @@ def test_a_killed_candidate_is_the_one_name_the_killed_file_holds(tmp_path: Path
 
 def _basket_lines(home: Path) -> list[dict[str, Any]]:
     """The old ladder's basket lines in home: two passing, faber_tactical's THIN, its register."""
-    results = home / ladder.FOLDER / f"{ladder.FIRST.stem}.jsonl"
+    results = home / ladder.FOLDER / f"{ladder_set_epon.EPON.stem}.jsonl"
     results.parent.mkdir()
     rows = [_row(), _row("trend_50_200"), _row("faber_tactical", answer="THIN")]
     results.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
     trials.start(register := results.with_suffix(".trials.jsonl"))
-    trials.ask(register, ladder.FIRST.question)
-    trials.enter(register, ladder.FIRST.question, [f"trial {n}" for n in range(SET)])
+    trials.ask(register, ladder_set_epon.EPON.question)
+    trials.enter(register, ladder_set_epon.EPON.question, [f"trial {n}" for n in range(SET)])
     return rows
 
 

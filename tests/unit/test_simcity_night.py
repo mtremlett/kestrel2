@@ -14,8 +14,8 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
-from load_drill import load_drill
 from test_simcity import NOW, RATES, ROOM, SHORT
+from test_simcity_load_drill import load_drill
 
 from desk import book, intraday, kill, orders, simcity, simcity_night, simcity_world
 from desk.broker import RANDOM_FAULTS, Fill, Pretend, Report
@@ -549,3 +549,20 @@ def test_a_rise_in_one_world_is_red_from_three_days_or_when_the_whole_night_doub
     old = replace(was, verdict="RED", risen=(f"DOUBLED: {APART} (was 1, now 2, world 84)",))
     tonight = _made({APART: row(15, 84, {84: 2, 85: 6, 86: 7}), "other": row(20, 90, {90: 20})})
     assert simcity_night.ended(tmp_path, NOW, [old], tonight, seeds).green
+
+
+def test_a_world_with_no_fault_tells_ten_counted_days_in_a_row_and_one_whose_days_failed_tells_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Root-blocker row 561: a world with no fault planted counts every day, and the night says
+    one world of one held ten counted days in a row; the same night with every day failing, none,
+    and one whose tenth day in a row failed, none."""
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)  #: no morning is done anything to
+    monkeypatch.setattr(simcity_world, "FAULTY", 10**9)  #: no order meets a fault
+    night = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (0,))
+    assert night.days >= 10 and all(held == frozenset(Clause) for held in night.weeks[0])
+    assert "Worlds that held ten counted days in a row: 1 of 1." in night.words(), night.words()
+    failed = replace(night, weeks={0: tuple(frozenset() for _ in night.weeks[0])})
+    assert "Worlds that held ten counted days in a row: 0 of 1." in failed.words()
+    nine = (frozenset(Clause),) * 9 + (frozenset(Clause) - {Clause.HALT},)
+    assert "in a row: 0 of 1." in replace(night, weeks={0: nine * 2}).words()
