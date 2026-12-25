@@ -96,6 +96,7 @@ def opened(file: Path, reader: bool = False) -> sqlite3.Connection:
 #: The store's reads, each opening through `opened` as it is now (a patched one included).
 _reads = bars_read.Reads(lambda file, reader: opened(file, reader))
 daily, five, timed = _reads.daily, _reads.five, _reads.timed  # a Round's methods share the names
+broker_five = _reads.broker_five
 oldest, moved_off, total_return = _reads.oldest, _reads.moved_off, _reads.total_return
 sources, by_day, newest, bridged, rolled_day = (
     _reads.sources,
