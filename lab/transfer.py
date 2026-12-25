@@ -11,10 +11,9 @@ daily catalogue row with settings is a family of the chain's grid (`rulebook.ran
 published value and a step either side), each setting the variant `rulebook.rule` resolves.
 
 The cells are run by the batch service into the sweep's own journals, so a stopped study
-resumes at the first cell not kept. Nothing is chosen by eye and nothing is promoted: the
-study writes `ladder/sets/grid-transfer.md` and `.json` in the data folder, each naming the day
-it was made, the code version and a run id, and ends with one line of counts.
-`python -m lab.transfer STORE KEPT DATA`.
+resumes at the first cell not kept. Nothing is promoted: the study writes
+`ladder/sets/grid-transfer.md` and `.json` in the data folder, naming the day, the code version
+and a run id. `python -m lab.transfer STORE KEPT DATA`.
 """
 
 from __future__ import annotations

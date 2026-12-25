@@ -12,10 +12,8 @@ any cell of the pass runs (B6). The everything-on-everything grid (`--transfer`:
 on every ticker of the research list, or the store's with `--held`) is a transfer study, never
 a verdict (does an idea carry over?): no cell of it is judged on a line its strategy did not.
 
-The auto-tune's unit (`lab/tune.py`) is a ticker, not a cell: a worker reads one ticker's bars
-once, runs every strategy on them and lets them go, so none holds the universe. Bars are read
-as research reads them (`universe.read`), from the history database alone: a ticker the store
-has parked for trading is studied too, on its longest run at one scale of price.
+The auto-tune's unit (`lab/tune.py`) is a ticker: a worker reads one ticker's bars once (from
+the history database alone, parked lines too), runs every strategy on them and lets them go.
 
 Each ticker has its own journal, in its venue's folder (one symbol can be two companies),
 written by the batch service, one worker and so one process at a time. A failed cell is
@@ -24,13 +22,11 @@ cells counted undone. One pass at a time holds a folder's lock, which the system
 the pass dies; a second pass on it is refused.
 
 The week (`python -m lab.sweep STORE KEPT DATA --days 7`) is pass after pass, one starting
-each hour until one has ended that many days after the first began, each over the declared
-universe from the archive's first day to that day, in a process of its own: a pass runs that
-hour's code on disk and one that dies costs the week only itself. Every pass is one line of
-`week.jsonl` in the data folder, its count or the error that ended it; `unbroken` reads there
-how long the grid has run unstopped, and seven days is the proof. A run stops at a pass that
-failed, held no cell at its end, or started over a pause after the last ended. A pass still
-running at LIMIT is ended with its workers and logged failed, a hang costing only itself.
+each hour until one has ended that many days after the first began, each in a process of its
+own over the declared universe, so one that dies costs the week only itself. Each is one line of
+`week.jsonl`, its count or its error; `unbroken` reads how long the grid has run unstopped. A run
+stops at a pass that failed, held no cell at its end, or started over a pause after the last
+ended; a pass still running at LIMIT is ended with its workers and logged failed.
 """
 
 from __future__ import annotations

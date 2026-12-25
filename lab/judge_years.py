@@ -3,10 +3,9 @@
 A year's gain is its days' returns compounded; its error figure is how many plain errors that gain
 stands from nothing (the sum of its daily returns over their spread times the root of the days).
 A year is whole when the book's days run from its first week to its last (a first day by 7 January,
-a last on or after 24 December, no hole over ten days); a part year at either end is named and
-never counted as whole. The last five whole years, each the year after the one before, are read
-together as one span. It sees the book and nothing else of the desk.
-The mark, the answers and the pass or refusal are another card's."""
+a last on or after 24 December, no hole over ten days); a part year at either end is named, never
+counted. The last five whole years, each the year after the one before, are read together as one
+span. It sees the book alone; the mark, the answers and the verdict are another card's."""
 
 from __future__ import annotations
 

@@ -1,11 +1,10 @@
 """judge_kept - THE ONE STORE A PASS KEEPS ITS PIECES IN, EACH UNDER EVERYTHING THAT MADE IT.
 
-A piece is named from every part that went into it (the rule, its settings, the prices' version,
-the code's version, whatever the caller lists): change one part and the name is another, so only
-that piece is made again. A piece is written aside and then linked in place, so one cut short is
-never at its name; one that is there but damaged (cut, altered, copied under another name) is
-named, taken away and made again, never trusted. It knows nothing of the ladder: the bytes and
-the parts are the caller's."""
+A piece is named from every part that went into it (the rule, its settings, the prices' and the
+code's version, whatever the caller lists): change one part and only that piece is made again. A
+piece is written aside and then linked in place, so one cut short is never at its name; a damaged
+one (cut, altered, copied under another name) is named, taken away and made again, never trusted.
+It knows nothing of the ladder: the bytes and the parts are the caller's."""
 
 from __future__ import annotations
 

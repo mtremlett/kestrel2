@@ -20,8 +20,7 @@ UNIT_FAULTS = ("turn", "recorded", *(f"split-{n}" for n in (2, 3, 4, 5, 10)))
 #: line 5: pence for good; a 3-for-1 split on record; five splits nobody recorded
 FALSE = ("dead", "early", "copies", "rare")
 #: an edge that turned to a loss 5 years ago; one paid the day before it can be had; ten copies
-#: of one line;
-#: small steady gains (0.2 of a swing, 98 days in 100) with a rare large loss and no edge at all
+#: of one line; small steady gains (98 days in 100) with a rare large loss and no edge at all
 FALSE_EDGE, DEAD = 2.0, 15 * YEAR  #: the yearly Sharpe a false edge pays, and the session it dies
 DEAD_SINCE = -0.7  #: the yearly Sharpe the dead edge pays from then on, a loss
 LAST_YEAR = 2025  #: the calendar year of a market's last session, however many years it has

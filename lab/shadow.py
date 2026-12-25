@@ -2,13 +2,11 @@
 
 After each close every one of the twenty decides on the bars stored, for every line it is
 given, and fills at the next open in its own account of £5,000, every cost of `orders.charges`
-taken on both legs. The account is cut into one equal slot a line, so a rule buying a line never
-keeps another off it. A pure function of the bars: bars in, a board out, and a run begun again
-or a later day added gives the same earlier days. It imports no broker, book or paper door: no
-order leaves it, and the desk's own book, cash and counted days are never read.
+taken on both legs, one equal slot a line. A pure function of the bars: a later day added gives
+the same earlier days. It imports no broker, book or paper door; the desk's own book is never read.
 
-An account enters only on a rule's fresh BUY on or after its first day, and is valued at each
-close net of the sale that would close it. THE BOARD IS NOT JUDGED (`SAYS`, on every row)."""
+An account enters only on a rule's fresh BUY on or after its first day, valued at each close
+net of the sale that would close it. THE BOARD IS NOT JUDGED (`SAYS`, on every row)."""
 
 from __future__ import annotations
 

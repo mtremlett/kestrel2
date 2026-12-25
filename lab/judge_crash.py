@@ -3,10 +3,9 @@
 A crash is a named span of the book's days. Its fall is the worst drop of the account's close from
 the highest it stood at since the close before the span began, in pence and as a share of the whole
 capital the strategy was given, never of what it held: a smaller size would only loosen the figure.
-A crash the strategy could not trade through (it was not yet trading, or the history a decision
-needs was not there) is untested, with why, never a fall of nothing. A gap of a size over one night
-costs each day's holdings that share, read against the same capital. It sees the book alone. The
-limit, the answers and the pass or refusal are another card's."""
+A crash the strategy could not trade through (not yet trading, or history missing) is untested,
+with why, never a fall of nothing. A gap of a size over one night costs each day's holdings that
+share, against the same capital. It sees the book alone; the verdict is another card's."""
 
 from __future__ import annotations
 
