@@ -691,3 +691,7 @@ Asked: restart the grid week job on a clone of current main and re-date grid-wee
 - 25 Dec, #7120 red on `test_no_module_of_the_lab_is_a_second_engine_for_the_spec_rows` (canon B2: the cell alone
   reads the fast engine). Options: widen the guard (his alone), or fold the families into `lab/grid.py`;
   folded, `lab/grid_averages.py` deleted. The channel, momentum and z-score cards' own modules meet the same guard.
+- 25 Dec, grid-week restart ruling a sixth time (his words: "please always go with recommended to avoid
+  waiting for me to attend"): runner ops again, the job's folder and docs/PLAN.md being barred to a lane.
+- 25 Dec, #7161 red on the same one-engine guard: `z_score` folded into `lab/grid.py`, `lab/grid_revert.py`
+  deleted (options as for #7120; widening the guard is his alone).

@@ -6,7 +6,7 @@ from decimal import Decimal
 from test_strategy import _walk
 
 from desk.store import Bar
-from lab import grid, grid_revert
+from lab import grid
 from lab.block_oscillators import ZScore
 
 #: Length, in under this many deviations, out over this many: each trades on both walks.
@@ -41,7 +41,7 @@ def test_the_z_score_family_on_whole_arrays_holds_what_the_labs_z_score_blocks_h
             for cut in CUTS:
                 cases += 1
                 try:
-                    found = grid_revert.z_score(grid.prices(bars[:cut]), n, entry, leave)
+                    found = grid.z_score(grid.prices(bars[:cut]), n, entry, leave)
                 except grid.TooClose:
                     continue
                 answered += 1
