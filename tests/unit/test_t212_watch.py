@@ -42,12 +42,12 @@ AT = datetime(2026, 12, 21, 10, 0, tzinfo=UTC)
 TODAY = AT.date()
 
 
-def _bars(closes: Sequence[str | int], end: date = TODAY) -> list[Bar]:
-    """Daily bars of these closes, the last on `end` (the look's own day unless said)."""
+def _bars(closes: Sequence[str | int], end: date = TODAY, under: int = 1) -> list[Bar]:
+    """Daily bars of these closes, the last on `end`, each low `under` below its close."""
     closes = list(closes)
     day = end - timedelta(len(closes) - 1)
     return [
-        Bar(day + timedelta(i), Decimal(c), Decimal(c) + 1, Decimal(c) - 1, Decimal(c), 1000)
+        Bar(day + timedelta(i), Decimal(c), Decimal(c) + 1, Decimal(c) - under, Decimal(c), 1000)
         for i, c in enumerate(closes)
     ]
 
@@ -148,7 +148,7 @@ class Phone:
         self.said = []
         at = datetime.combine(date(2026, 12, self.day), clock, UTC)
         read = read or _fresh(_calm, at)
-        plan = daily or (lambda _l: _bars([100, 101] * 30))
+        plan = daily or (lambda _l: _bars([100, 101] * 30, under=3))
         watch(self.home, client, {ISIN: LINE}, read, plan, self.post, at)
         return self.said
 
