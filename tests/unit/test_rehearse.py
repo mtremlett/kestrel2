@@ -1,0 +1,29 @@
+"""The rehearsal: a planted stretch of a day lived through the desk's own step."""
+
+from __future__ import annotations
+
+import importlib
+import importlib.util
+from datetime import timedelta
+from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
+from test_running import MON, _desk
+
+from desk import paper
+
+
+def test_a_rehearsed_hour_lives_every_five_minutes_through_the_desks_own_step_and_names_each_fault(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    assert importlib.util.find_spec("desk.rehearse"), "the desk has no rehearsal of its own step"
+    rehearse = importlib.import_module("desk.rehearse")
+    monkeypatch.setattr(paper, "dial", Mock(side_effect=paper.NotPaper("account 'U1' is live")))
+    desk, _post = _desk(tmp_path)
+    start = MON.replace(hour=9, minute=0, second=0, microsecond=0)
+    lived = rehearse.lived(desk, start, start + timedelta(hours=1))
+    assert lived.steps == 12  # every five minutes, none skipped after a fault
+    assert lived.faults[0][0] == start and len(lived.faults) == lived.steps
+    assert all("NotPaper" in why for _at, why in lived.faults)
+    assert lived.sent == () and lived.counted is False
