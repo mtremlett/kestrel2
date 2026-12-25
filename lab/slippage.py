@@ -138,6 +138,39 @@ def report(rows: Sequence[Slip], waiting: int, untimed: Sequence[str] = ()) -> s
     return "\n".join(lines)
 
 
+def by_strategy(
+    fills: Sequence[Fill],
+    moments: Mapping[str, datetime],
+    prices: Prices,
+    sent_by: Mapping[str, str],
+    least: int,
+) -> dict[str, str]:
+    """One sentence per strategy, from the fills of the orders it sent: its measured fills, mean
+    slip, the model's charge and the gap, each weighed by fill. A strategy with fewer than least
+    measured fills says too few fills and gives no gap, never a pass. An order no strategy
+    sent is refused."""
+    groups: dict[str, list[Fill]] = defaultdict(list)
+    for fill in fills:
+        if fill.order_id not in sent_by:
+            raise ValueError(f"fill {fill.execution_id}: order {fill.order_id} has no strategy")
+        groups[sent_by[fill.order_id]].append(fill)
+    said: dict[str, str] = {}
+    for name, own in sorted(groups.items()):
+        rows = measure(own, moments, prices)[0]
+        total = sum(r.fills for r in rows)
+        if total < least:
+            said[name] = f"{name}: {total} measured, too few fills (least {least})"
+            continue
+        cent = Decimal(100)
+        measured = sum(r.fills * r.measured for r in rows) * cent / total
+        model = sum(r.fills * r.model for r in rows) * cent / total
+        said[name] = (
+            f"{name}: {total} fills, measured {measured:.4f}% model {model:.4f}% "
+            f"gap {measured - model:+.4f}%"
+        )
+    return said
+
+
 def stored(home: Path) -> Prices:
     """The market's price at a moment in UTC: the open of the store's five-minute bar holding it,
     the first price of its five minutes, never one after them; None while that bar is not held."""

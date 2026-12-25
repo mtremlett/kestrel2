@@ -69,6 +69,24 @@ def test_known_slips_are_measured_beside_the_models_charge() -> None:
     assert "1 waiting" in slippage.report(rows, waiting, untimed)
 
 
+def test_each_strategy_has_its_own_slip_and_too_few_fills_say_so() -> None:
+    fills = [
+        _fill("a", 10, "100.20", "o-a-1"),
+        _fill("b", 10, "100.40", "o-a-2"),
+        _fill("c", -10, "99.90", "o-a-3"),
+        _fill("d", 10, "100.10", "o-b-1"),
+    ]
+    moments = {f.order_id: AT for f in fills}
+    sent_by = {"o-a-1": "rsi2", "o-a-2": "rsi2", "o-a-3": "rsi2", "o-b-1": "donchian"}
+    said = slippage.by_strategy(fills, moments, _prices, sent_by, least=3)
+    assert set(said) == {"rsi2", "donchian"}
+    assert "3 fills" in said["rsi2"] and "measured 0.2333%" in said["rsi2"]
+    assert "gap" in said["rsi2"]
+    assert "too few fills" in said["donchian"] and "gap" not in said["donchian"]
+    with pytest.raises(ValueError, match="no strategy"):
+        slippage.by_strategy(fills, moments, _prices, {}, least=3)
+
+
 def test_a_fill_of_a_line_the_zoo_alone_trades_is_measured_never_refused(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
