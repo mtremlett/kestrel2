@@ -505,7 +505,7 @@ def test_a_buy_counted_at_its_live_price_replays_at_the_live_price_the_desk_kept
     assert replay(STORE, CLEAN, resent, stops, ROOM, RATES, counted=both, unjudged=[]) == ()
 
 
-def test_the_command_replays_each_buy_at_the_live_price_its_size_row_kept_and_names_one_with_none(
+def test_the_command_sizes_each_desk_buy_at_the_live_price_its_size_row_kept(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Root-blocker row 751: the nightly replay of 23 Dec still read ISF's 3 Dec buy as 187 where
