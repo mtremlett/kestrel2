@@ -194,6 +194,22 @@ def test_the_nightly_refresh_enters_the_database_and_writes_the_day_and_list(
     assert note[:2] == [f"day {DAY}", f"lines 1 {sizes}"]
 
 
+def test_a_share_left_out_of_the_research_list_still_reads_and_keeps_the_day_it_left(
+    tmp_path: Path,
+) -> None:
+    stays, leaves = universe.SP500[0], universe.SP500[1]
+    assert universe.leavers(tmp_path) == {}  # no night yet: nobody has left
+    universe.nightly(tmp_path, DAY, (stays, leaves), _ask)
+    assert universe.leavers(tmp_path) == {}
+    later = DAY + timedelta(3)
+    universe.nightly(tmp_path, later, (stays,), _ask)
+    name = f"{leaves.venue}:{leaves.symbol}"
+    assert universe.leavers(tmp_path) == {name: later}
+    universe.nightly(tmp_path, later + timedelta(1), (stays,), _ask)
+    assert universe.leavers(tmp_path) == {name: later}  # the day it left is never moved
+    assert database.daily(tmp_path / database.LIVE, leaves) == _ask(leaves, DAY)
+
+
 MMM = universe.SP500[0]
 AT = 60
 
