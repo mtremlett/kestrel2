@@ -488,6 +488,8 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   Seen failing: 25 Dec 2026, the fast engine has no EMA cross: asked for one it has nothing to answer with. Measured on main: 0 of his EMA cross settings can be answered by the fast engine at df80f02b1.
   Done when: on five planted 1,200-day walks at five pairs from 5 against 21 to 5 against 201, every pair answered fires over and under on exactly the lab's cross bars, and at least half of all the pairs are answered.
       {id: grid-ema-cross-on-whole-arrays; outcome: ag; goal: AG; evidence: his-2026-12-23; files: lab/grid_ema.py, manifest/grid.toml, tests/unit/test_lab_grid_ema.py; check: tests/unit/test_lab_grid_ema.py::test_his_ema_cross_on_the_grid_fires_where_the_labs_cross_blocks_fire}
+- [ ] **A strategy that barely moves cannot take almost all of a combined book** Must be true: when strategies are combined into one book, one whose in-sample days hardly move at all is refused by name, as one that never moves already is, so it cannot be handed nearly the whole weight on the strength of a near-zero spread. Seen failing: the review helper found on 24 Dec that only an exact zero spread is refused; a planted book moving a billionth a day beside two ordinary books takes over 99% of the weight today. Done when: the test shows the combine refuses the near-idle book with an error and still weights ordinary books as before.
+  {id: grid-together-refuses-near-idle-book; outcome: ag; goal: AG; files: lab/judge_together.py, tests/unit/test_lab_judge_together.py; evidence: his-2026-12-25; check: tests/unit/test_lab_judge_together.py::test_a_near_idle_book_is_refused_not_given_the_whole_weight}
 
 ### The rungs lane's book
 
