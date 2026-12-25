@@ -121,16 +121,16 @@ def _rsi2(p: Prices) -> tuple[Bools, Bools]:
     return _late(199, above & low, total), _late(4, stay, total)
 
 
-def _bollinger(p: Prices) -> tuple[Bools, Bools]:
-    window = _windows(p.close, 20)
+def _bollinger(p: Prices, length: int = 20, width: Decimal = Decimal(2)) -> tuple[Bools, Bools]:
+    window = _windows(p.close, length)
     close, total = window[:, -1], window.sum(axis=1)
-    under = total - 20 * close  #: 20 times how far the close is under the average
-    stay = _sure(p, under, total + 20 * close) >= 0
-    left = 20 * under * np.abs(under)
-    right = 4 * ((20 * window - total[:, None]) ** 2).sum(axis=1)
+    under = total - length * close  #: `length` times how far the close is under the average
+    stay = _sure(p, under, total + length * close) >= 0
+    left = length * under * np.abs(under)
+    right = float(Fraction(width) ** 2) * ((length * window - total[:, None]) ** 2).sum(axis=1)
     reach = np.sqrt(np.abs(left)) + np.sqrt(right)
     enter = _sure(p, left - right, total * reach, np.abs(left) + right) > 0
-    return _late(19, enter, len(p.close)), _late(19, stay, len(p.close))
+    return _late(length - 1, enter, len(p.close)), _late(length - 1, stay, len(p.close))
 
 
 def _breakout(p: Prices, entry: int = 20, exit_length: int = 10) -> tuple[Bools, Bools]:
@@ -159,25 +159,28 @@ def _carried(band: Floats, close: Floats) -> Floats:
     return np.array(out)
 
 
-def _supertrend(p: Prices) -> tuple[Bools, Bools]:
+def _supertrend(p: Prices, length: int = 10, multiple: Decimal = Decimal(3)) -> tuple[Bools, Bools]:
     high, low, close, total = p.high, p.low, p.close, len(p.close)
+    first, times = length - 1, float(multiple)
     spread = high - low
     gap = np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1]))
     spread[1:] = np.maximum(spread[1:], gap)
-    width, middle = _wilder(spread, 10), (high[9:] + low[9:]) / 2  #: both from bar 9
-    upper = _carried(middle + 3 * width, close[9:])
-    lower = -_carried(3 * width - middle, -close[9:])
+    width, middle = _wilder(spread, length), (high[first:] + low[first:]) / 2  #: both from `first`
+    upper = _carried(middle + times * width, close[first:])
+    lower = -_carried(times * width - middle, -close[first:])
     for band in (upper, lower):  #: whether each was carried, a close against its own day's
-        _sure(p, close[9:-1] - band[:-1], p.largest[9:-1], np.inf)
-    enter = _sure(p, close[10:] - upper[:-1], p.largest[10:], np.inf) > 0
-    stay = _sure(p, close[10:] - lower[:-1], p.largest[10:], np.inf) >= 0
-    return _late(10, enter, total), _late(10, stay, total)
+        _sure(p, close[first:-1] - band[:-1], p.largest[first:-1], np.inf)
+    enter = _sure(p, close[length:] - upper[:-1], p.largest[length:], np.inf) > 0
+    stay = _sure(p, close[length:] - lower[:-1], p.largest[length:], np.inf) >= 0
+    return _late(length, enter, total), _late(length, stay, total)
 
 
-#: The two rules whose sweeps the fast engine answers at any listed setting, by the desk's name.
+#: The rules whose sweeps the fast engine answers at any listed setting, by the desk's name.
 _SWEPT: Mapping[str, Callable[..., tuple[Bools, Bools]]] = {
+    "bollinger_pullback": _bollinger,
     "breakout_20_10": _breakout,
     "trend_50_200": _trend,
+    "supertrend_10_3": _supertrend,
 }
 
 #: The desk's five, by its names: for every bar, would it enter if out, would it stay if in.
@@ -201,7 +204,7 @@ def _rule(name: str, p: Prices) -> tuple[Bools, Bools]:
     if name not in strategy.VARIANTS or base not in _SWEPT:
         raise KeyError(f"{name}: not a rule or a listed setting the fast engine answers")
     value = next(v for v in strategy.SWEEPS[base][key] if str(v) == text)
-    return _SWEPT[base](p, **{key: int(value)})
+    return _SWEPT[base](p, **{key: value})
 
 
 def held(name: str, p: Prices, overlay: Overlay = Overlay.NONE) -> Bools:

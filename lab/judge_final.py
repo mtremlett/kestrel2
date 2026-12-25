@@ -356,7 +356,8 @@ def answer(
     strategy: PlantedMarket, crashes: list[judge_crash.Crash], seed: int, tries: int = 1
 ) -> Final:
     """The whole ladder's answer for a strategy's own book: luck, survival and every rung of
-    `STRATEGY_RUNGS`; a book luck cannot read is refused there alone."""
+    `STRATEGY_RUNGS`; a book luck cannot read is refused there alone, as is one picked as the best
+    of `tries` settings whose luck figure does not beat what that many tries give by chance."""
     book, trades = strategy.book, _trades(strategy)
     marks = dict(judge_rung_luck.LUCK.marks)
     marks["mark"] = max(marks["mark"], judge_tries.mark(tries))
@@ -364,7 +365,8 @@ def answer(
     stopped = judge_rung_luck.too_good(book)
     figure = got.figure if isinstance(got, judge_luck.Read) and not stopped else None
     luck = Said(judge_rung_luck.stands(book, trades, marks), figure, marks["mark"])
-    if figure is None:  #: too good, or unread: neither door opens
+    chance = tries > 1 and figure is not None and figure < judge_tries.mark(tries)
+    if figure is None or chance:  #: too good, unread, or a find its tries explain: no door opens
         return Final(Verdict.REFUSED, (LUCK,), None)
     asks = {LUCK: luck, PAID: costs_of(strategy)}
     if not asks[PAID].passed:  #: no paper; with luck far off or the market refusing, no pass either
