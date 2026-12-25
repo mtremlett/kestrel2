@@ -218,6 +218,10 @@ def _put_back(shared: _Pass, path: Path, kept: _Kept) -> None:
 
 
 UNDER = READ.replace("NOT EXISTS", "EXISTS")  #: the bars held under a withdrawn mark
+#: The bars the paper broker sent, or rolled up here from held bars: never another source's.
+BROKERS_ONLY = READ.replace(
+    " ORDER BY at", f" AND (source = '{Source.IBKR.value}' OR source LIKE 'rollup:%') ORDER BY at"
+)
 #: The days a bar the broker gave was replaced by another source's, the broker's kept in correction.
 OFF_IBKR = (
     "SELECT DISTINCT k.at FROM correction k"
@@ -367,7 +371,20 @@ class Reads:
     def five(self, path: Path, line: Line, since: datetime, until: datetime) -> tuple[Five, ...]:
         """A line's five-minute bars starting from since up to, not including, until, oldest
         first: its last week is the seven days up to now."""
-        rows = self._read(path, line, FIVE, _seconds(since), _seconds(until))
+        return self._fives(path, line, since, until, READ)
+
+    def broker_five(
+        self, path: Path, line: Line, since: datetime, until: datetime
+    ) -> tuple[Five, ...]:
+        """The same bars, only those the paper broker sent (or rolled up from them): what a live
+        round decides on, so a free-archive price can never become a trade."""
+        return self._fives(path, line, since, until, BROKERS_ONLY)
+
+    def _fives(
+        self, path: Path, line: Line, since: datetime, until: datetime, what: str
+    ) -> tuple[Five, ...]:
+        """A line's five-minute bars read with the query given."""
+        rows = self._read(path, line, FIVE, _seconds(since), _seconds(until), what)
         return tuple(
             Five(EPOCH + timedelta(seconds=at), Decimal(o), Decimal(h), Decimal(lo), Decimal(c), v)
             for at, o, h, lo, c, v in rows
