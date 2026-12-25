@@ -652,6 +652,21 @@ def test_a_market_with_no_plain_line_ends_in_a_named_ledger_row_and_without_that
     assert any(simcity_incidents.NO_LINE in broken for broken in result.broken)
 
 
+def test_a_gateway_link_lost_in_londons_round_ends_in_a_named_ledger_row_and_without_it_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """10 December: conformance-london died on Disconnected, 2110 then 1102; the ledger names it."""
+    event = ((simcity_incidents.LONDON_LINK, simcity_incidents.london_link),)
+    monkeypatch.setattr(simcity, "EVENTS", event)
+    monkeypatch.setattr(simcity, "EVENTFUL", 1)
+    result = simcity.run(tmp_path / "read", SHORT, WIDE, RATES, NOW, (1, 2, 3))
+    assert simcity_incidents.LONDON_LINK not in str(result.broken)
+    assert simcity_incidents.LONDON_LINK in result.census["day.run"]
+    monkeypatch.setattr(conformance_tape, "_kept", lambda *_: None)  #: the row never written
+    result = simcity.run(tmp_path / "refused", SHORT, WIDE, RATES, NOW, (1, 2, 3))
+    assert any(simcity_incidents.LONDON_LINK in broken for broken in result.broken)
+
+
 def test_a_cancel_refused_on_a_working_order_is_named_and_without_that_is_red(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
