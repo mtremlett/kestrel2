@@ -40,7 +40,7 @@ from desk.quality_kinds import GOLDEN, TREAT, Emptied, Finding, Kind, silent_lin
 from desk.quality_kinds import emptied as emptied
 from desk.quality_kinds import kind as kind
 from desk.spans import EPOCH, FIVE, SPANS, Five, Timed
-from desk.store import AGREE, Answer, Bar, Refused
+from desk.store import AGREE, ASTRAY, Answer, Bar, Refused
 from desk.store import _clean as cleaned
 
 _T = TypeVar("_T")
@@ -556,6 +556,17 @@ def judged(paths: dict[str, Path], lines: Iterable[Line], now: datetime) -> list
     return out
 
 
+def _units(db: str, path: Path, lines: list[Line], now: datetime) -> str:
+    """One table row: the held daily days the store's checks judge a wrong unit, goal none."""
+    odd = []
+    for line in lines:
+        held = backfill._held(path, line)
+        faults = cleaned(line, held, _through(line, now), now.date())[1] if held else []
+        odd += [(line.symbol, f.day) for f in faults if ASTRAY in f.what]
+    first = f", the first {odd[0][0]} {odd[0][1]}" if odd else ""
+    return f"{db} wrong units: {len(odd)}{first}"
+
+
 def table(paths: dict[str, Path], lines: Iterable[Line], now: datetime) -> str:
     """The hourly table: per database and span, the share fresh, the faults and the gaps, its golden
     lines (green, or each red cell with why), then its register of sources (each newest daily
@@ -577,6 +588,7 @@ def table(paths: dict[str, Path], lines: Iterable[Line], now: datetime) -> str:
             if c.db == db and c.why and c.line.symbol in GOLDEN
         ]
         rows.append(f"{db} golden: {', '.join(red) or 'green'}")
+        rows.append(_units(db, path, held, now))
         counts, replaced = register(path, held)
         rows.append(f"{db} sources: {counts}; replaced: {', '.join(replaced) or 'none'}")
     return "\n".join(rows)
