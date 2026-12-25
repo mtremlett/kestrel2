@@ -766,3 +766,18 @@ The runner handed the 22 Dec ruling again, taken for him by his standing words (
 
 ### 2026-12-25 — each old-store day the archive replaces is kept with its old and new close (data-old-rows-replaced-told-day-by-day)
 `backfill.adopt` appends one row a replaced day to `replaced_at(path)` (the store's `.replaced.csv`): symbol, venue, day, old close, old source, new close, written only after the round lands; a day the archive lacks, the broker's day and an archive day add none, and a second run adds none. Options: a table in the store (rejected: a schema change in desk/bars.py, outside the claim) or a file beside it like `answered_at` (chosen). The close is kept as the store holds it (64.0000). Runner ops' ruling on data-quality-broker-silence, his words "please always go with recommended to avoid waiting for me to attend": the coordinator writes the pattern-15 twin line in FAILURE_PATTERNS.md (no lane may), then the box reopens on desk/backfill.py and its test from 1b68873b; nothing of it is this card's to build.
+
+### 2026-12-25 — after the US close the day's minutes are folded (data-after-close-round-folds-the-days-minutes)
+`keeper_live.streamed(hot, line, now)` reads a US line's one-minute bars from the open of
+today's (UTC) session to now whenever that session has opened, so after the close they are
+still folded rather than asked of the broker; before the next open it reads nothing of the day
+before. The `settled` margin left `streamed` and `round_`: `rounds` alone decides when a round
+runs. Options: widen `settled` (rejected: it also keeps whole rounds running all evening); read
+the day's session (chosen: the minutes are the day's whatever the hour). Seen red on main (0 of
+1 at 23:00), green after. Restored from the kept branch lane/data-1225-144831-s3. His words:
+"please always go with recommended to avoid waiting for me to attend". data-quality-broker-silence,
+handed again under the same words: its gap is docs/FAILURE_PATTERNS.md, which no lane may change;
+the coordinator writes the pattern-15 twin line naming `desk/backfill.py` on main, then the box's
+files become `desk/backfill.py` and `tests/unit/test_backfill.py` and it is reopened from
+1b68873b as its own session; nothing of it built here. Check:
+`test_after_the_us_close_the_days_kept_minutes_are_still_read_for_folding`.

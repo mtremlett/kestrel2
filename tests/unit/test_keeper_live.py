@@ -642,3 +642,4 @@ def test_after_the_us_close_the_days_kept_minutes_are_still_read_for_folding(
     keeper_live.minute_round(hot, (line,), during, ask)
     later = datetime(2026, 12, 22, 23, 0, tzinfo=UTC)
     assert len(keeper_live.streamed(hot, line, later)) == 1
+    assert keeper_live.streamed(hot, line, datetime(2026, 12, 23, 14, 0, tzinfo=UTC)) == ()
