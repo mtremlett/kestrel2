@@ -22,6 +22,8 @@ from lab import rulebook, spec, trials, universe, variants
 from lab.cell import Cell
 from lab.rulebook import CATALOGUE
 
+rulebook.rules()  #: the desk's own rules load before any test here swaps sys.modules
+
 PLANTED = """
 from desk.strategy import STRATEGIES
 
