@@ -62,7 +62,7 @@ def test_the_research_list_is_the_six_lists_each_on_its_own_venue() -> None:
         len(named)
         == len(set(named))
         == len(set(american + universe.FTSE350)) + 1 + len(universe.BROADS)
-        == 3550
+        == 3564
     )
     #: ISF, London's yardstick, is studied so that the store holds LSE/ISF.csv for the ladder
     assert [x.symbol for x in universe.YARDSTICKS] == ["ISF"]
@@ -485,3 +485,12 @@ def test_a_research_line_takes_the_masters_facts_and_its_venues_currency_never_i
     assert universe._lines("LSE", f"{held.symbol}:3", currency=other) == (held,)
     (plain,) = universe._lines("US", "ZZZQ")
     assert plain.currency == CURRENCY["US"] and plain.leverage == 1
+
+
+def test_the_funds_the_waiting_strategy_cards_trade_are_plain_us_research_lines() -> None:
+    """Root-blocker rows 659, 660, 663: each fund a waiting card trades is one plain US line."""
+    wanted = "DBA DBB DBE DBP FXF FXY FXE UUP FEZ PALL ICF RWX IEV GSG".split()
+    held = {ln.symbol: ln for ln in universe.UNIVERSE if ln.venue == "US"}
+    missing = [s for s in wanted if s not in held]
+    assert not missing, f"not on the research list: {missing}"
+    assert all((held[s].leverage, held[s].currency) == (1, "USD") for s in wanted)
