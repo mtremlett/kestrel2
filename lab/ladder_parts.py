@@ -222,7 +222,8 @@ def _traded(figure: reproduce.Figure, bars: Bars) -> Bars:
     from lab import history_bars  #: it reads `ladder`, which reads this: the one cycle, met late
 
     if not isinstance(bars, history_bars.Daily):
-        raise keeper.Stale(f"{figure.strategy}: {figure.line.symbol}: no bars are held as traded")
+        said = f"{figure.strategy}: {figure.line.symbol}: no bars are held as traded"
+        raise keeper.Stale(f"{said}; its author counted prices as traded; none here")
     return bars.traded
 
 
