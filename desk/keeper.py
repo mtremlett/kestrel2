@@ -279,6 +279,13 @@ def watch(hot: Path, lines: Sequence[Line], now: datetime) -> dict[str, str]:
         behind = now - max(ends)
         name = "green" if behind < TIMELY else "LATE"
         told[line.symbol] = f"{name}: newest bar ended {behind.seconds // 60} minutes ago"
+    for venue in {line.venue for line in lines if line.symbol in told}:
+        mine = [told[line.symbol] for line in lines if line.venue == venue and line.symbol in told]
+        if len(mine) > 1 and all(said.startswith("LATE") for said in mine):
+            told[venue] = (
+                f"LATE: every {venue} line runs late; first check which login the paper "
+                "account's shared market data is set to"
+            )
     return told
 
 
