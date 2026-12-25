@@ -387,6 +387,13 @@ def _broken(lives: Sequence[Account]) -> tuple[list[str], dict[str, Finding]]:
         broken.append(f"the desk stops on no day (in {len(halt)} worlds, the first {halt[0]})")
     rows = _rows(lives, broke)
     broken += [
+        f"world {life.seed} day {r.day.isoformat()} book not the broker's with no fault planted "
+        f"that day, lines {', '.join(r.mismatches)}"
+        for life in lives
+        for r, cause in zip(life.records, life.caused, strict=True)
+        if r.profit is None and cause in ("", DAY)
+    ]
+    broken += [
         f"{k} ({f.count} days, first world {f.first})" for k, f in rows.items() if k == NO_FAULT
     ]
     return broken, rows
@@ -412,13 +419,9 @@ def _rows(lives: Sequence[Account], broke: Mapping[str, Sequence[int]]) -> dict[
     for life in lives:
         found = [f"unlived: {s}" for s in life.owing] + [f"left out: {s}" for s in life.left]
         found += ["the desk stops on no day"] * bool(life.stopped)
-        left = ""  #: the cause of the apart days running up to this one: a fault leaves it so
         for record, cause in zip(life.records, life.caused, strict=True):
-            if record.profit is None:
-                left = cause if cause not in ("", DAY) else left
-                found.append(f"book not the broker's, {left}" if left else NO_FAULT)
-            else:
-                left = ""
+            if record.profit is None:  #: each apart day is explained by its own planted fault
+                found.append(NO_FAULT if cause in ("", DAY) else f"book not the broker's, {cause}")
         for key in found:
             count, first, by = seen.get(key, (0, life.seed, {}))
             seen[key] = (count + 1, first, {**by, life.seed: by.get(life.seed, 0) + 1})
