@@ -158,7 +158,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 
 
-- [ ] **Each old-store day the archive replaces is written down with its old and new close, so a repair says what it changed** Root-blocker row 748 (RB-748). The repair must report the old and new close of every day it changed. Today the replacement says only how many days each line had replaced. For EWU that would be about 5,000 days changed with nothing saying which, or by how much.
+- [x] **Each old-store day the archive replaces is written down with its old and new close, so a repair says what it changed** Root-blocker row 748 (RB-748). The repair must report the old and new close of every day it changed. Today the replacement says only how many days each line had replaced. For EWU that would be about 5,000 days changed with nothing saying which, or by how much.
   Must be true: each day that the archive's bar replaces in place of an old-store row is added to one record kept beside the store, one row per day: line, venue, day, old close, old source, new close. A day the archive lacks, the broker's day and a day already from the archive add no row. A second run adds nothing. No price row is deleted, and the old row is still kept as a correction, as now.
   Seen failing: 24 Dec 2026: the repair of EWU and DBC asked for every changed day's old and new close, and the replacement keeps no such record. Measured on main: 0 rows written down for 2 planted replaced days at 618f27d7a.
   Done when: the test plants two old-store days at 64 and 65 and one archive day, the archive answers 100, 101 and 103, and the record holds exactly two rows, with their old closes, the old source and the new closes. A second run returns nothing and the record still holds two rows.
