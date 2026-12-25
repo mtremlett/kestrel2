@@ -3580,7 +3580,6 @@ Check: tests/unit/test_lab_judge.py::test_the_size_named_keeps_the_fall_inside_t
 ## 2026-12-15 - lab/'s ceiling rises for the build-out: 25,200 to 27,000 (#902)
 His words, Tue 15 Dec ~08:50 in chat: "we keep agreeing to increase it during this time of build-out. in this period of development, i agree to these increases, so keep increasing it as necessary. increase now to 27,000." They cover `lab_lines` for PLUMB and the build-out, and later rises while it lasts; each is still recorded here with his words.
 Check: tests/guards/test_ratchets.py::test_a_budget_limit_rises_only_beside_his_quoted_words
-- His words, Fri 18 Dec 08:4x: "yes to a second RUNGS session for cards 3 and 5". slots_per_lane rungs 2. Check: test_each_lane_runs_one_session.
 
 ## 2026-12-18 - Deep SimCity re-runs by day after its fix; a stale record is not DESK DOWN
 His words, Fri 18 Dec 08:24: "elite desk recommendations ? if it means we can build the desk sooner then yes. yes to all your root fixes register recommendations."
@@ -3589,7 +3588,6 @@ Check: drive: drive_deepbyday
 (b) The stop gate and pages tell trading stopped (a halt, the kill switch, a failed desk-day or conformance run: DESK DOWN) from a stale control record (pre-flight NOT READY, no halt: paged and its lane's session started, never DESK DOWN).
 Check: drive: drive_stalecontrol
 - 18 Dec, His words: "re-measure the marks on the full seven-rung ladder, using planted markets only, before any real price is seen ... i agree" (O460: card 4 re-measured, three corrections; no edge 0 of 200); "raise the cap to 50" (max_open_plan_boxes 50, AHEAD 10 a lane; restored after a card PR cut it to 39; 12:05 "yes to the guard lock": test_ratchets floor); "let us fix this and be faithful to the strategy logic" and, of the index filter, "i agree" (the five trade their published rules whole: no stop, thirds, trail or index gate of the desk's; the gate and kill switches stand). Check: test_lab_judge_rates, test_ratchets, test_orders.
-- His words, Fri 18 Dec 18:56:59: "yes: MONEY and PAPER get 2 slots". slots_per_lane money 2, paper 2. Check: test_each_lane_runs_one_session.
 
 ## 2026-12-19 - Never wait on a timer or a human: the 7 design updates (O523) and the audit-halt carve-out (O521)
 His words, Sat 19 Dec ~10:0x UK, to #929: "can we review how we avoid having to wait for things to finish? can we chain and gate everything? how would a top desk track and monitor work to observe stalls?" and, of the RUNGS deadlock, "elite desk recommendations to fix in code, in gates, in goals, in loops, in whatever form necessary so we do not forget." Then ~10:1x: "Chain on events, not timers ... yes i agree." / "Every gate has a key.....yes i agree." / "Never sit idle waiting....yes i agree." / "How top desks watch for stalls ... YES TO ALL. I trust your recommendations. Be thorough. Do it so well that the operator is genuinely impressed" / "How we stop waiting for things to finish....YES TO ALL." and, of the card template, "the card always has a certain status advertised so that it is read easily and quickly. so when the runner sweeps all cards, it will take seconds to do this."
@@ -3729,4 +3727,5 @@ Check: tests/guards/test_guards.py::test_the_tree_is_inside_this_phases_ceiling
 
 ## 2026-12-25 - DATA gets three of the 8 builders
 His words, 25 Dec 11:14 UK, to seat #1024 (O770): "yes to all", to 'share the 8 builders across all lanes, starting with 3 for data, replacing your 10 December one-builder rule?'. slots_per_lane data 1 -> 3.
+His words, 25 Dec ~14:00 UK, to seat #1045 (O778), to 'raising the limit to 4 builders in every lane': "yes. i agree. if it allows this build to progress more efficiently then raise from 4 to 5 to 6 if you think it will help." slots_per_lane 4 in money, data, paper, grid, rungs; the 8 in all stands.
 Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
