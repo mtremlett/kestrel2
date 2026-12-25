@@ -2,10 +2,15 @@
 
 from datetime import date, timedelta
 from decimal import Decimal
+from functools import partial
 
-from desk.eponymous_williams_r import decide
+from test_eponymous_bands import decided
+
+from desk.eponymous_williams_r import NAME, WilliamsR
 from desk.store import Bar
 from desk.strategy import Action
+
+decide = partial(decided, NAME, WilliamsR)
 
 
 def _trades(closes: list[int]) -> dict[int, Action]:

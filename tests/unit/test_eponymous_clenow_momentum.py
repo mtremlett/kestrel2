@@ -5,15 +5,20 @@ import random
 import sys
 from datetime import date, timedelta
 from decimal import Decimal
+from functools import partial
 from types import FrameType
 from typing import Any
 
+from test_eponymous_bands import decided
+
 import desk.eponymous_clenow_momentum as _module
-from desk.eponymous_clenow_momentum import RollingScore, decide, score
+from desk.eponymous_clenow_momentum import NAME, ClenowMomentum, RollingScore, score
 from desk.store import Bar
 from desk.strategy import Action
 
 _MODULE = str(_module.__file__)
+
+decide = partial(decided, NAME, ClenowMomentum)
 
 
 def _trades(closes: list[int]) -> dict[int, Action]:

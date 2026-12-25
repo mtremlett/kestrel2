@@ -28,13 +28,13 @@ The old desk is a quarry for the reading only; none of its code is copied.
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Mapping, Sequence
-from decimal import Decimal, localcontext
+from collections.abc import Mapping
+from decimal import Decimal
 from typing import ClassVar
 
 from desk.lines import LINES
 from desk.store import Bar
-from desk.strategy import ARITHMETIC, CLOSES, Decision, Declared, Rule, Timeframe, _run
+from desk.strategy import CLOSES, Declared, Rule, Timeframe
 from desk.strategy_parts import ZERO
 
 NAME = "faber_tactical"
@@ -75,16 +75,6 @@ class FaberTactical:
             sum(window, ZERO) / MONTHS
         )
         return self._wants
-
-
-def decide(bars: Mapping[str, Sequence[Bar]]) -> tuple[Decision, ...]:
-    """The rule's decision for every line and every day the bars cover."""
-    with localcontext(ARITHMETIC):
-        return tuple(
-            d
-            for symbol, series in bars.items()
-            for d in _run(NAME, FaberTactical(), symbol, series)
-        )
 
 
 EPONYMOUS: Mapping[str, type[Rule]] = {NAME: FaberTactical}

@@ -3,12 +3,18 @@
 import importlib
 from datetime import date, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 
+from test_eponymous_bands import decided
+
 from desk import eponymous_connors
-from desk.eponymous_connors import decide, decide_percent_b
+from desk.eponymous_connors import NAME, ConnorsPercentB, ConnorsRsi2
 from desk.store import Bar
 from desk.strategy import Action
+
+decide = partial(decided, NAME, ConnorsRsi2)
+decide_percent_b = partial(decided, "connors_percent_b", ConnorsPercentB)
 
 DESK = Path(__file__).resolve().parents[2] / "desk"
 MODULES = sorted(p.stem for p in DESK.glob("eponymous_*.py"))

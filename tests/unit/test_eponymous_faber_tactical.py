@@ -2,11 +2,16 @@
 
 from datetime import date, timedelta
 from decimal import Decimal
+from functools import partial
+
+from test_eponymous_bands import decided
 
 from desk import eponymous_faber_tactical
-from desk.eponymous_faber_tactical import decide
+from desk.eponymous_faber_tactical import NAME, FaberTactical
 from desk.store import Bar
 from desk.strategy import Action
+
+decide = partial(decided, NAME, FaberTactical)
 
 
 def _trades(month_ends: list[int]) -> dict[int, Action]:
