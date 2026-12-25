@@ -121,10 +121,12 @@ def holes(home: Path, since: date | None = None) -> dict[Key, dict[str, date]]:
     sql += "symbol, span) WHERE h.span = ? AND b.at > ?"
     for *line, day in _both(home, sql, DAILY, floor):
         held.setdefault(tuple(line), set()).add(day)
+    sql = f"SELECT * FROM ({_NEXT}) n FROM held h) WHERE n >= ?"
+    new = {(v, y, p): n // 86400 + 719163 for v, y, p, n in _both(home, sql, start) if p in spans}
     out: dict[Key, dict[str, date]] = {}
     for (venue, symbol, span), days in held.items():
         traded = held.get((venue, symbol, DAILY), set()) - days
-        low = since.toordinal() if since else min(days)
+        low = max(since.toordinal(), new.get((venue, symbol, span), 0)) if since else min(days)
         if span != DAILY and (gap := [d for d in traded if low < d < max(days)]):
             out.setdefault((venue, symbol), {})[span] = date.fromordinal(min(gap))
     return out

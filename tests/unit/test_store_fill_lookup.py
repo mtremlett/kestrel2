@@ -77,3 +77,9 @@ def test_the_hole_search_told_a_checked_day_walks_only_later_days(
     assert found == {("US", "MMM"): {"15m": MONDAY + timedelta(days=2)}}
     end = int(datetime(2026, 12, 16, tzinfo=UTC).timestamp())
     assert not [r for r in read if r[-1] is not None and r[-1] < end]
+
+
+def test_a_hole_told_a_checked_day_is_never_before_the_spans_first_bar(home: Path) -> None:
+    """MMM's 15m starts Monday; told a day before it, a daily-only day earlier is no hole."""
+    before = MONDAY - timedelta(days=1000)
+    assert store_fill.holes(home, since=before) == {("US", "MMM"): {"15m": MONDAY + timedelta(2)}}
