@@ -285,9 +285,8 @@ def _first_stops(life: _Life) -> None:
 def _break(life: _Life, on: date, fit: bool) -> bool:
     """The weekend's break of the book, on the first fit morning with a line no fault explains: a
     stranger's share, with no random fault in the world to hide it. True: the day is lived."""
-    life.pretend.quiet = life.planted == NO_FAULT
     free = _free(life, on)
-    if not (fit and life.pretend.quiet and NO_FAULT not in life.done and free):
+    if not (fit and life.planted == NO_FAULT and NO_FAULT not in life.done and free):
         return False
     life.done.add(NO_FAULT)
     life.pretend.inject(free[0], 1)
@@ -315,6 +314,7 @@ def _sessions(life: _Life) -> Iterable[tuple[int, date]]:
 def _live(life: _Life) -> None:
     """The life, day by day, and its reckoning; on one in EVENTFUL mornings, a thing is done."""
     census, pretend, todo = life.census, life.pretend, list[Event]()
+    pretend.quiet = life.planted == NO_FAULT  #: no random fault from the first morning
     for left, on in _sessions(life):
         census.now(DAY)
         morning(life, on)
