@@ -72,7 +72,9 @@ def _facts(one: One) -> list[str]:
     out = []
     if now.stop is not None:
         kind = "trailing the price since its gap up" if now.trails else "the agreed one"
-        out.append(f"Its stop: {shown(now.stop, unit)}, {kind}.")
+        lose = (s.price - now.stop) * s.held.shares  #: store prices are pounds in every unit
+        cost = f", losing £{lose:,.2f} from the price if it sold all held" if lose > 0 else ""
+        out.append(f"Its stop: {shown(now.stop, unit)}, {kind}{cost}.")
     if s.stops is None:
         own = "cannot be read from here"
     else:

@@ -57,7 +57,7 @@ def test_a_message_and_the_table_begin_with_the_same_instruction_and_hold_no_oth
         "LATE: T212 TST £100.00: SET STOP TO £97.00 on all 10 shares",
         "LATE: price 12 min old.",
         "Held: 10 shares at £100.00.",
-        "Its stop: £97.00, the agreed one.",
+        "Its stop: £97.00, the agreed one, losing £30.00 from the price if it sold all held.",
         "Your own stop: none pending.",
     ]
     table = row(one, ("LATE: ", "LATE: price 12 min old.")).split("\n  ")
@@ -142,3 +142,20 @@ def test_a_price_carried_since_the_last_trade_says_when_that_was() -> None:
     )
     assert aged(None, [bar(90, 5), bar(3, 5)], AT)[1] == "Price 3 min old."
     assert aged(None, [bar(-1, 5)], AT)[1] == "Price 0 min old."
+
+
+def _plan(one: One) -> Plan:
+    assert isinstance(one.seen.plan, Plan)
+    return one.seen.plan
+
+
+def test_the_stop_that_counts_is_told_with_the_pounds_it_would_lose_from_the_price() -> None:
+    far = (D(120), D(130), D(140))  # no take-profit reached: the stop stays at 97
+    for price, lose in (("100", "£30.00"), ("110", "£130.00")):
+        base = _told(price, ())
+        one = _told(price, (), plan=replace(_plan(base), tps=far))
+        for said in (message(one, ("", "")), row(one, ("", ""))):
+            stop = next(line for line in said.split("\n") if "Its stop: £97.00" in line)
+            assert lose in stop, stop
+    pence = _told("100", (), held=replace(_told("100", ()).seen.held, unit="GBX"))
+    assert "Its stop: 9,700.00p, the agreed one, losing £30.00" in message(pence, ("", ""))

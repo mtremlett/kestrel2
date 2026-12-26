@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal
 from enum import Enum
 from operator import attrgetter
@@ -40,10 +40,12 @@ from desk.orders_stop import stop_under as stop_under
 from desk.orders_stop import zoo_level as zoo_level
 from desk.risk import (
     BUYS_PER_LINE_PER_DAY,
+    SWING_DAYS,
     AtRisk,
     Exposure,
     Standing,
     fall_limit,
+    five_times_refusal,
     open_risk_limit,
 )
 from desk.store import Bar
@@ -58,6 +60,8 @@ moves = daily_moves  #: the daily returns the correlation gate reads (orders_par
 #: STP-10, the one home (R-RUNGS-11, docs/DECISIONS.md): the most of the capital one holding may
 #: lose when a gap jumps its stop; the stop alone risks STOP_FALL / HOLDINGS of it (2%).
 GAP_LOSS = Decimal("0.05")
+#: RB-888: a buy's price older than this many bars of its line is refused, a sale's told
+STALE_BARS = 2
 
 
 #: His 22 Dec ruling (NORTH_STAR T8, root-blocker row 633): the five buy one share a line, on a
@@ -410,6 +414,15 @@ def _within_standing(
         raise Refused(f"{order.order_id}: no buy past {fallen}")
 
 
+def _calm(order: Order, moves: Mapping[str, tuple[float, ...]]) -> None:
+    """Refuses a buy of a five-times line whose market (its last twenty returns over its
+    leverage) swings too much; a line with no returns is not asked."""
+    line = order.line
+    market = tuple(r / line.leverage for r in moves.get(line.symbol, ())[-SWING_DAYS:])
+    if market and (why := five_times_refusal(Decimal(line.leverage), market)):
+        raise Refused(f"{order.order_id}: {why}")
+
+
 def gate(
     order: Order | Sale,
     settings: Settings,
@@ -420,25 +433,22 @@ def gate(
     traded: Decimal | None = None,
     at_risk: AtRisk | None = None,
     fills: tuple[Fill, ...] | None = None,
-) -> None:
-    """The one pre-trade gate, on the send path: raises Refused, or lets the order through.
-    Given the day's fills, a buy of a line already bought BUYS_PER_LINE_PER_DAY times that day
-    (distinct buy orders) is refused, naming the line; a sale never is; None checks nothing.
-    held is the book (book.positions): a sale, or a buy-back of a line held short, meets its
-    shares alone (_shares); a new line needs one of the five holdings free, and a line's shares,
-    held and ordered, are counted together at the order's price and rate. Given the book's standing
-    (risk.Standing), a buy is refused once a loss limit is reached, and a new line once the
-    day's new lines are used up; None checks neither (the send path does not yet give it). Given
-    the pounds the book controls per underlying (exposure), a buy is refused that would take
-    its underlying market over its share of the capital; None checks nothing. Given the daily
-    returns of the order's line and of the lines held, over the same days (moves, by symbol), a
-    buy is refused that moves with a held line above the settings' correlation; None checks
-    nothing, as does a line with no returns. Given the pounds the line traded (traded_value), a
-    buy is refused that takes shares, held and ordered, above LIQUIDITY of them (SIZ-10). Given the
-    pounds at risk of each line held (at_risk), one past the open-risk cap (_within_open_risk)."""
+    price_age: timedelta | None = None,
+    bar: timedelta | None = None,
+) -> str | None:
+    """The one pre-trade gate, on the send path: raises Refused, or lets the order through,
+    words back when its price was stale (_stale): a buy on one refused, a sale told. None checks
+    nothing. held is the book (book.positions): a sale, or a buy-back of a short, meets its shares
+    alone (_shares); a new line needs a holding free, shares held and ordered counted at the
+    order's price and rate. A buy is refused: bought BUYS_PER_LINE_PER_DAY times in the
+    day's fills; past a loss limit or the day's new lines (standing, risk.Standing); taking its
+    underlying over its share of the capital (exposure); moving with a held line above the
+    settings' correlation, or a five-times line swinging 15% a year (moves, _calm); above
+    LIQUIDITY of the pounds its line traded (SIZ-10); past the open-risk cap (at_risk)."""
     symbol = order.line.symbol
     if _shares(order, held) or isinstance(order, Sale):
-        return
+        return _stale(order, price_age, bar)
+    _fresh(order, price_age, bar)
     _above_stop(order)
     _near_market(order)
     if fills is not None:
@@ -449,6 +459,7 @@ def gate(
         _within_underlying(order, settings, exposure)
     if moves is not None:
         _apart(order, settings, held, moves)
+        _calm(order, moves)
     if symbol not in held and len(held) >= settings.lines:
         raise Refused(f"{order.order_id}: {len(held)} holdings already, at most {settings.lines}")
     whole = replace(order, quantity=order.quantity + held.get(symbol, 0))
@@ -460,6 +471,24 @@ def gate(
             f"capital of {settings.capital}"
         )
     _within_open_risk(order, settings, at_risk)
+    return None
+
+
+def _stale(order: Order | Sale, age: timedelta | None, bar: timedelta | None) -> str | None:
+    """Words for a price older than STALE_BARS bars of its line, else None; no age or no bar
+    tells nothing (RB-888)."""
+    if age is None or bar is None or age <= STALE_BARS * bar:
+        return None
+    return (
+        f"{order.order_id}: the price of {order.line.symbol} is {age.total_seconds() / 60:g} min "
+        f"old, over {STALE_BARS} bars of {bar.total_seconds() / 60:g} min"
+    )
+
+
+def _fresh(order: Order, age: timedelta | None, bar: timedelta | None) -> None:
+    """Refuses a buy whose price is stale (_stale), naming the line, the age and the bar."""
+    if stale := _stale(order, age, bar):
+        raise Refused(stale)
 
 
 def _bought_often(order: Order, fills: tuple[Fill, ...]) -> None:
