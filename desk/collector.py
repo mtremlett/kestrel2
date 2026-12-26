@@ -56,11 +56,20 @@ SCHEMA = (
     " at TEXT NOT NULL, told TEXT NOT NULL, unit INTEGER NOT NULL, close TEXT NOT NULL,"
     " PRIMARY KEY (subject, source, at, told)) WITHOUT ROWID",
 )
-SERIES = "DGS10 DGS2 T10Y2Y VIXCLS VXVCLS BAMLH0A0HYM2 FEDFUNDS CPIAUCSL UNRATE".split()
+SERIES = (
+    "DGS10 DGS2 T10Y2Y VIXCLS VXVCLS BAMLH0A0HYM2 FEDFUNDS CPIAUCSL UNRATE CPILFESL T10Y3M TB3MS"
+    " GS10 BAA DGS1 DGS3MO DFII20 DTP30A28 T10YIE RRSFS INDPRO HOUST PCU3222113222110"
+).split()
+FROM_ITS_FIRST_YEARS = timedelta(
+    days=365
+)  #: a series held from before this far back was once asked whole
 BLS_SERIES = ("CUUR0000SA0", "LNS14000000", "CES0000000001")  #: CPI, unemployment, payrolls
 A_PRICE = re.compile(r"\d+(\.\d+)?")  #: a price as a vendor writes one; nought is none
 _NEWEST_FIVE = "&limit=5"  #: FRED's ask for the newest five figures, dropped to ask for all
-_KNOWN = ("SELECT DISTINCT subject FROM fact WHERE kind = 'macro' AND source = ?",)
+_KNOWN = (
+    "SELECT subject FROM fact WHERE kind = 'macro' AND source = ?"
+    " GROUP BY subject HAVING min(at) < ?",
+)
 AHEAD = timedelta(days=14)  #: how far ahead earnings dates are asked for
 US = tuple(line.symbol for line in LINES if line.venue == "US")
 LONDON = tuple(line.symbol for line in LINES if line.venue == "LSE")
@@ -289,8 +298,10 @@ def _keep(
     asked again: None if none was owed. Returns what a price source has not told, in words."""
     held = _held(store, source, day)
     asks = [(subject, address) for subject, address in source.asks(key, day) if subject not in held]
-    if source.kind == MACRO:  # a series the store holds no figure of is asked whole, once
-        known = {row[0] for row in store.execute(*_KNOWN, (source.name,))}
+    if source.kind == MACRO:  # a series not yet held from its first years is asked whole, once
+        known = {
+            row[0] for row in store.execute(*_KNOWN, (source.name, str(day - FROM_ITS_FIRST_YEARS)))
+        }
         asks = [(s, a if s in known else a.replace(_NEWEST_FIVE, "")) for s, a in asks]
     if not asks:
         return None
