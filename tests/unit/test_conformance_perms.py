@@ -73,7 +73,7 @@ def test_a_stop_sold_on_its_buys_day_finds_the_runs_own_rates(
     )  #: falls through the stop
     broker.open(run.today)
     side = conformance.Side(tmp_path, broker, lambda: (), lambda _: None)
-    conformance.live(side, run, said.__setitem__)
+    conformance._lived(side, run, said.__setitem__, tmp_path / "trades.csv")
     bought = said[FIRST]
     assert not bought.startswith(conformance.FAILED), bought
     assert "rate kept" not in bought, bought

@@ -656,7 +656,6 @@ def live(
     the broker left unfilled (or, at the pretend, one given as unfilled) is a named no-fill, and
     the step that needs its fill is not tried: no fill is the broker's, never a failure."""
     steps, failed, empty, skipped = _steps(run), list[str](), set(unfilled), list[str]()
-    book.record_rates(side.root, run.today, run.rates)  #: the day's rates, before any order
     buys = {FIRST: run.first, ZOO: run.zoo, BOUGHT: run.second}
     ids = {**buys, RESTORED: run.first, SALE: run.sale, MOVED: run.zoo_sale, TRIGGER: run.second}
     for name, act in steps:
