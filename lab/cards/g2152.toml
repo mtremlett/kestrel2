@@ -1,7 +1,7 @@
 card = "reversal/g2152-first-5-day-low-in-a-while.md"
 card_sha256 = "60aa28909100b525d93a5cc4dbe9400c7c3f3e3d4e18c441e69decafd3f0ff7b"
 variant = "our exit on a published entry: held 2 days"
-tried = ["its trial run of 22 Dec", "held 1", "held 3", "held 4", "held 5", "held 6", "held 7", "held 8", "held 9", "held 10"] # the other exit days its page's table shows
+tried = ["its trial run of 22 Dec", "its judged run of 23 Dec", "held 1", "held 3", "held 4", "held 5", "held 6", "held 7", "held 8", "held 9", "held 10"] # the other exit days its page's table shows
 judged_from = "2000-01-01" # the card's KILL IT IF
 lines = ["QQQ"]
 when = "every_close"
