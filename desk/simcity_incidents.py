@@ -740,6 +740,8 @@ def keeper_roll_wait(life: _Life, on: date) -> None:
         bars.WAIT = wait
     life.promise(ROLL_WAIT, named)
     life.live(on)
+
+
 FAULT_PAIR = (Fault.PARTIAL, Fault.STRAND)  #: one line each
 MORNING_REPAIR = (
     "a day with one line's buy part filled and another's stranded working leaves a book the next"
@@ -756,13 +758,13 @@ def partial_and_strand(life: _Life, on: date) -> bool:
         return False
     broker = life.pretend
     waiting = vars(broker)["_faults"]  #: the world's own broker, told what to do
-    met = broker.met[Fault.PARTIAL] + broker.met[Fault.STRAND]
+    met = {fault: broker.met[fault] for fault in FAULT_PAIR}
     waiting.update(planted)
     try:
         life.live(on)
     finally:
         waiting.clear()  # what no order met is not left waiting
-    if broker.met[Fault.PARTIAL] + broker.met[Fault.STRAND] == met:
+    if any(broker.met[fault] == before for fault, before in met.items()):  #: both, or no such day
         return False
     said = put_right(life, on)
     life.promise(MORNING_REPAIR, not any(UNRESTED in w or w.startswith(NOT_DONE) for w in said))

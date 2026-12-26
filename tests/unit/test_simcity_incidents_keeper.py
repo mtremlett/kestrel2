@@ -72,6 +72,8 @@ def test_a_nightly_roll_behind_a_held_long_write_is_refused_by_name_and_without_
     monkeypatch.setattr(bars, "named", lambda _file, _seconds: contextlib.nullcontext())
     with pytest.raises(sqlite3.OperationalError, match="locked"):
         simcity.run(tmp_path / "bare", SHORT, ROOM, RATES, NOW, (1,))
+
+
 def test_a_day_of_a_part_filled_buy_and_a_stranded_one_is_put_right_the_morning_after(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
