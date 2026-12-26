@@ -211,6 +211,24 @@ def _unchanged(kept: _Kept, path: Path, mine: list[sqlite3.Connection]) -> bool:
     return False
 
 
+def _answered(
+    shared: _Pass,
+    kept: _Kept | None,
+    path: Path,
+    asked: tuple[object, ...],
+    mine: list[sqlite3.Connection],
+) -> list[tuple[Any, ...]] | None:
+    """The rows a held connection gave to this ask, if the file is the same and, by one question
+    outside any read, nothing has been committed since; else none."""
+    if kept is None or asked not in kept.answers or kept.file != _identity(path):
+        return None
+    mine.append(kept.db)
+    if _version(kept.db) != kept.version:
+        return None
+    _put_back(shared, path, kept)
+    return kept.answers[asked]
+
+
 def _put_back(shared: _Pass, path: Path, kept: _Kept) -> None:
     """End the read, so no writer or checkpoint is held back, and keep the connection."""
     kept.db.rollback()
@@ -298,6 +316,14 @@ class Reads:
         again = partial(self._kept, running[-1], path, key, first, end, what)
         return running[-1].within(READ_SECONDS, told, again)
 
+    def _fresh(self, path: Path, mine: list[sqlite3.Connection]) -> _Kept:
+        """A new connection, begun, with the state of the store it will answer from."""
+        kept = _Kept(self.door(path, True), _identity(path), 0, {})
+        mine.append(kept.db)
+        _began(kept.db, path)
+        kept.version = _version(kept.db)
+        return kept
+
     def _kept(
         self,
         shared: _Pass,
@@ -311,15 +337,11 @@ class Reads:
         """The same rows on a pass's held connection: opened anew unless the file is the same and
         nothing has been committed to it since that connection's first read."""
         kept, asked = shared.kept.pop(path, None), (key, first, end, what)
+        if (again := _answered(shared, kept, path, asked, mine)) is not None:
+            return again
         try:
-            if kept is not None and not _unchanged(kept, path, mine):
-                kept = None
-            if kept is None:
-                file = _identity(path)
-                kept = _Kept(self.door(path, True), file, 0, {})
-                mine.append(kept.db)
-                _began(kept.db, path)
-                kept.version = _version(kept.db)
+            if kept is None or not _unchanged(kept, path, mine):
+                kept = self._fresh(path, mine)
             rows = kept.answers.get(asked)
             if rows is None:
                 rows = kept.answers[asked] = _rows(kept.db, path, key, first, end, what)
