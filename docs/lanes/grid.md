@@ -734,3 +734,15 @@ go with recommended to avoid waiting for me to attend".
 - The one-engine guard (`test_lab_blocks`) lets only the cell read the fast engine's arrays, and
   #7349 went red reading them from the search. Options: loosen the guard (his alone, refused), or
   read them through the cell. Chosen: `cell.family` gives each setting's decided trades a stop.
+
+### 2026-12-26 — the grid week's restart ruling, held back (grid-week waits on 2026-12-06)
+
+Ruling taken for him ("please always go with recommended to avoid waiting for me to attend"):
+restart the week job on a clone brought to current main, and re-date grid-week's wait to the
+restart plus seven days. Found: `grid/week.pid` names 41976, no such process; week-out and
+week-err are empty since 14 Nov. Options: (a) start the week from this lane session; (b) leave
+the restart and the PLAN re-date to the runner. Chosen (b): the clone and its restart are the
+runner's to supply (R-GRID-8), a lane may not touch the runner or a scheduled task, and
+docs/PLAN.md is never a lane's to edit. The runner restarts the week and re-dates the wait.
+- RB-946 (1): the grind passes over a line with no bar before the seal, naming it in its day,
+  and leaves it out of the settings left; before, the search raised IndexError and the walk stopped.

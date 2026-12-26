@@ -4,7 +4,8 @@ RB-829. The one search command (`grid_search.search`) runs one family on one lin
 lines in his order (`universe.WATCHLIST`, then the list's others, no line twice), each line kept
 in its own file, and called again carries on from the first setting not yet tried. It reads no
 model and spends no token. Each call ends with one line: the family, the lines done of those
-asked, the settings tried, the settings left and the hours left at the speed it just ran."""
+asked, the settings tried, the settings left and the hours left at the speed it just ran, and
+each line passed over because it has no prices before the sealed year (RB-946)."""
 
 from __future__ import annotations
 
@@ -35,21 +36,26 @@ def run(
 ) -> str:
     """Search line after line, `most` settings at the most this call, and say the day in a line."""
     tried_now, tried, done = 0, 0, 0
+    passed: list[str] = []
     started = time.monotonic()
     for line in lines:
         file = folder / f"{family}-{line.venue}-{line.symbol}.jsonl"
         if most - tried_now <= 0 and not file.is_file():
             continue
-        before = _kept(file, tried_now, most, family, line, settings, bars_of(line))
+        bars = bars_of(line)
+        if not bars:
+            passed.append(f"; passed over {line.symbol}: no prices before the seal")
+            continue
+        before = _kept(file, tried_now, most, family, line, settings, bars)
         tried_now += before[0]
         tried += before[1]
         done += before[1] == len(settings)
-    left = len(lines) * len(settings) - tried
+    left = (len(lines) - len(passed)) * len(settings) - tried
     seconds = max(time.monotonic() - started, 1e-9)
     hours = f"{left * seconds / tried_now / 3600:.1f}" if tried_now else "not known"
     return (
         f"{family}: {done} of {len(lines)} lines done, {tried} settings tried, {left} left, "
-        f"{hours} hours left at this speed"
+        f"{hours} hours left at this speed{''.join(passed)}"
     )
 
 
