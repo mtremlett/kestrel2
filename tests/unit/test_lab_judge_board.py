@@ -14,6 +14,7 @@ from typing import Any
 import numpy as np
 import pytest
 from numpy.typing import NDArray
+from test_lab_card_board import _write, cards, store  # noqa: F401 - asked for by name
 
 from desk.lines import TAG, Line
 from desk.store import Bar
@@ -561,3 +562,26 @@ def test_a_month_end_form_is_walked_forward_on_its_own_month_end_holdings(
     got = Holdings(month.name, closes[:n], days[:n]).held()
     assert np.array_equal(got, judge_strategies.held("trend blend", closes, dates)[:n])
     assert not np.array_equal(got, judge_strategies.held("trend blend", closes[:n]))
+
+
+def test_the_board_joins_a_rows_find_under_the_count_of_tries_its_own_record_holds(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-923: one planted answer, luck short at 2.5. A row whose record lists no other setting
+    passes as now; the same row listed as the best of 1,000 is refused, luck named; one whose
+    record cannot give its count is refused by name, never read as one try."""
+    folder, prices = map(request.getfixturevalue, ("cards", "store"))
+    planted = {r.name: judge_final.Said(True) for r in jb.BOARD_RUNGS} | {
+        "costs": judge_final.Said(True, 0.06, 0.05),
+        "luck": judge_final.Said(False, 2.5, 3.16),
+        "survival": judge_final.Said(True, size=0.25),
+    }
+    monkeypatch.setattr(jb, "_asked", lambda _name, rung, *_, **__: planted[rung.name].passed)
+    monkeypatch.setattr(jb, "_said", lambda _name, rung, *_: planted[rung.name])
+    _write(folder, "g2", "SPY", "next_open", more="tried = 0")
+    assert "; final: passed;" in jb.command(prices, RAN, only="g2")[0]
+    _write(folder, "g2", "SPY", "next_open", more="tried = 999")
+    assert "; final: refused by luck;" in jb.command(prices, RAN, only="g2")[0]
+    _write(folder, "g2", "SPY", "next_open", more="tried = -1")
+    with pytest.raises(ValueError, match="g2: tried: -1 is no whole number"):
+        jb.command(prices, RAN, only="g2")
