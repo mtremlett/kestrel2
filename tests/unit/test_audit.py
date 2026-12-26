@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from desk import audit, bars, collector, lines, listing, store_parts
+from desk import audit, bars, bars_parts, collector, lines, listing, store_parts
 from desk import store as store_module
 from desk.bars_parts import StoreWait
 from desk.lines import LINES, POLLED_LINES, Line
@@ -244,6 +244,9 @@ def test_an_edit_in_the_store_files_outside_the_code_that_judges_a_bar_keeps_eve
         monkeypatch.setattr(store_module, name, value)
         audit.audit(held)
         assert len(read) == 3 * (2 + (name == "STRETCH")), read
+    monkeypatch.setattr(bars_parts, "_near", lambda *_: True)
+    audit.audit(held)
+    assert len(read) == 12, read
 
 
 def test_a_studied_leveraged_line_is_audited_on_its_own_facts_never_as_a_plain_one(

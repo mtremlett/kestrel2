@@ -19,7 +19,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from desk import bars, lines, store, store_parts, store_scope, venues
+from desk import bars, bars_parts, lines, store, store_parts, store_scope, venues
 from desk.bars import DAILY, EPOCH, FIVE, LIVE, WAIT, checked, daily, files, five
 from desk.bars_parts import named as store_wait
 from desk.collector import prices
@@ -88,7 +88,7 @@ _SAVE_EVERY = 250  #: lines re-judged between saves, so a run cut short keeps it
 def _judging_code(module: Any) -> str:
     """Every function's source and every upper-case number the module defines: its callees and
     thresholds too, so a change to any helper of the judging code moves the key."""
-    own = {n: v for n, v in vars(module).items() if inspect.isfunction(v)}
+    own = {n: v for n, v in vars(module).items() if inspect.isfunction(v) or inspect.isclass(v)}
     code = [inspect.getsource(v) for n, v in sorted(own.items()) if v.__module__ == module.__name__]
     return "".join(code) + repr(sorted((n, str(v)) for n, v in vars(module).items() if n.isupper()))
 
@@ -97,7 +97,7 @@ def _rules() -> str:
     """The code that judges a bar as one key; an edit beside it keeps each line (`_fingerprint`)."""
     judging = (_audited, _spliced, cleaned, checked, bars.by_day)
     digest = hashlib.sha256("".join(inspect.getsource(f) for f in judging).encode())
-    digest.update(_judging_code(store).encode())
+    digest.update((_judging_code(store) + _judging_code(bars_parts)).encode())
     digest.update(f"{AGREE}{SPLICE}".encode())
     for module in (store_parts, store_scope, venues):
         with Path(str(module.__file__)).open("rb") as source:
