@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -9,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from desk import bars, keeper, orders, orders_parts
+from desk import bars, book, keeper, order_times, orders, orders_parts
 from desk.broker import Fill
 from desk.lines import LINES, WATCHED
 from desk.spans import Five
@@ -154,6 +155,22 @@ def test_the_ledgers_measured_slippage_is_set_beside_the_cost_model() -> None:
         assert set(re.findall(r"money-[a-z-]+", text)) - {"money-costs-calibrated"}
 
 
+def test_the_command_prints_each_strategys_verdict_beside_the_all_lines_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fills = [_fill(str(n), 10, "100.10", f"o-rsi2-{n}") for n in range(5)]
+    fills.append(_fill("x", 10, "100.30", "o-donchian-1"))
+    monkeypatch.setattr(book, "fills", lambda _root: fills)
+    monkeypatch.setattr(order_times, "first_fills", lambda _root: {f.order_id: AT for f in fills})
+    monkeypatch.setattr(slippage, "stored", lambda _home: _prices)
+    assert slippage.main({"KESTREL2_DATA": str(tmp_path)}) == 0
+    out = capsys.readouterr().out
+    assert "all lines" in out
+    (lone,) = [s for s in out.splitlines() if s.startswith("donchian:")]
+    assert "unjudged, too few fills" in lone
+    assert [s for s in out.splitlines() if s.startswith("rsi2:")]
+
+
 def test_each_strategys_slip_is_judged_against_the_a_gates_limit_of_one_and_a_quarter_times_the_model(  # noqa: E501 - the check is named by the card
 ) -> None:
     """A strategy costing at most 1.25 times the model is within, one over is told over."""
@@ -173,3 +190,21 @@ def test_each_strategys_slip_is_judged_against_the_a_gates_limit_of_one_and_a_qu
     assert "within the A-GATE's 1.25 times the model" in said["calm"]
     assert "over the A-GATE's 1.25 times the model" in said["dear"]
     assert "unjudged" in said["rare"] and "within" not in said["rare"]
+
+
+def test_the_command_keeps_each_strategys_verdict_where_the_a_gate_reads_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-794: the night's verdict of each strategy is kept, one entry each, not only printed."""
+    fills = [Fill(str(n), f"o-rsi2-{n}", LINE.symbol, 10, CLOSE, DAY) for n in range(5)]
+    fills.append(Fill("x", "o-donchian-1", LINE.symbol, 10, CLOSE, DAY))
+    monkeypatch.setattr(book, "fills", lambda _root: fills)
+    monkeypatch.setattr(order_times, "first_fills", lambda _root: {f.order_id: AT for f in fills})
+    monkeypatch.setattr(slippage, "stored", lambda _home: lambda _l, _m: CLOSE)
+    assert slippage.main({"KESTREL2_DATA": str(tmp_path)}) == 0
+    kept = tmp_path / "desk" / "fill_costs.jsonl"
+    rows = [json.loads(s) for s in kept.read_text("utf-8").splitlines() if s.strip()]
+    by = {r["strategy"]: r for r in rows}
+    assert set(by) == {"rsi2", "donchian"}
+    assert by["rsi2"]["verdict"] == "within" and by["rsi2"]["fills"] == 5
+    assert by["donchian"]["verdict"] == "unjudged" and by["donchian"]["fills"] == 1

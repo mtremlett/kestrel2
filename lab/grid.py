@@ -111,15 +111,20 @@ def _wilder(values: Floats, size: int) -> Floats:
     return np.array(out)
 
 
-def _rsi2(p: Prices) -> tuple[Bools, Bools]:
-    close, total = p.close, len(p.close)
-    long, short = _windows(close, 200).sum(axis=1), _windows(close, 5).sum(axis=1)
-    above = _sure(p, 200 * close[199:] - long, 200 * close[199:] + long) > 0
-    stay = _sure(p, short - 5 * close[4:], short + 5 * close[4:]) >= 0
-    gain, loss = (_wilder(np.maximum(sign * np.diff(close), 0), 2)[197:] for sign in (1, -1))
+def _rsi2(
+    p: Prices, length: int = 2, trend: int = 200, exit_length: int = 5, below: Decimal = Decimal(5)
+) -> tuple[Bools, Bools]:
+    close, total, cap = p.close, len(p.close), float(below)
+    long, short = _windows(close, trend).sum(axis=1), _windows(close, exit_length).sum(axis=1)
+    above = _sure(p, trend * close[trend - 1 :] - long, trend * close[trend - 1 :] + long) > 0
+    last = exit_length * close[exit_length - 1 :]
+    stay = _sure(p, short - last, short + last) >= 0
+    first = trend - 1 - length  #: the Wilder values start at bar `length`
+    gain, loss = (_wilder(np.maximum(sign * np.diff(close), 0), length)[first:] for sign in (1, -1))
     low = loss > 0
-    low[low] = _sure(p, (loss - 19 * gain)[low], p.largest[199:][low], np.inf) > 0
-    return _late(199, above & low, total), _late(4, stay, total)
+    gap = cap * loss - (100 - cap) * gain  #: positive when the RSI is under `below`
+    low[low] = _sure(p, gap[low], cap * p.largest[trend - 1 :][low], np.inf) > 0
+    return _late(trend - 1, above & low, total), _late(exit_length - 1, stay, total)
 
 
 def _bollinger(p: Prices, length: int = 20, width: Decimal = Decimal(2)) -> tuple[Bools, Bools]:
@@ -178,6 +183,7 @@ def _supertrend(p: Prices, length: int = 10, multiple: Decimal = Decimal(3)) -> 
 
 #: The rules whose sweeps the fast engine answers at any listed setting, by the desk's name.
 _SWEPT: Mapping[str, Callable[..., tuple[Bools, Bools]]] = {
+    "rsi2_pullback": _rsi2,
     "bollinger_pullback": _bollinger,
     "breakout_20_10": _breakout,
     "trend_50_200": _trend,
@@ -259,16 +265,21 @@ def _ratcheted(rule: tuple[Bools, Bools], p: Prices, cfg: Mapping[str, int | Dec
 def stopped(name: str, p: Prices, overlay: Overlay) -> Bools:
     """`held` under his stop, from its one home: out at a close at or under its level (the buying
     close, or the lowest low of his bars before, raised as it rises, less his per cent)."""
+    return overlaid(_rule(name, p), p, overlay)
+
+
+def overlaid(rule: tuple[Bools, Bools], p: Prices, overlay: Overlay) -> Bools:
+    """Whether one setting's enter and stay hold it in the market after each bar under his stop."""
     kind, settings = STOP_BLOCKS[overlay]
     if kind == "atr_ratchet":
-        return _ratcheted(_rule(name, p), p, settings)
+        return _ratcheted(rule, p, settings)
     if kind not in ("fixed_stop", "support_trail"):
         raise TooClose(f"{kind} is walked only by the desk's own engine")
     top, base = (1 - Decimal(settings["pct"]) / 100).as_integer_ratio()
     trail, size = kind == "support_trail", int(settings.get("n", 1))
     floors = np.zeros(len(p.low))
     floors[size:] = _windows(p.low, size)[:-1].min(axis=1)  #: the lowest low of the bars before
-    (enter, stay), out, holding, level, sides = _rule(name, p), [], False, 0.0, []
+    (enter, stay), out, holding, level, sides = rule, [], False, 0.0, []
     for n, close in enumerate(p.close.tolist()):
         if not holding:
             holding, level = bool(enter[n]), 0.0 if trail else close
@@ -333,6 +344,92 @@ def price_vs_ema_vs_time(p: Prices, settings: Sequence[tuple[int, ...]]) -> tupl
     gaps = np.array([_gap(p.close, ema[n]) for (n,) in settings])
     gaps = gaps.reshape(len(settings), len(p.close))
     return gaps > 0, ~(gaps < 0)
+
+
+# His three channel breakout families (`lab/catalogue.toml`): DONCHIAN_BREAKOUT,
+# KELTNER_BREAKOUT and BB_SQUEEZE_BREAKOUT, each for a block of settings at once, as the
+# lab's slow rule for the row holds (`lab.spec.SpecRule`). Their averages and bands are
+# floating point, so a comparison is trusted only by the wide margin, else `TooClose`.
+
+#: A setting of a channel family, in its catalogue row's order: see each family.
+Setting = tuple[int | Decimal, ...]
+
+
+def _side(p: Prices, line: Floats) -> Floats:
+    """How far each close is over the line, its sign trusted; not a number where it is not."""
+    return _sure(p, p.close - line, np.abs(p.close) + np.abs(line), np.inf)
+
+
+def _true_range(p: Prices, days: int) -> Floats:
+    """Wilder's `days`-bar average of the true range from its first full bar; before it, not a
+    number."""
+    high, low, close = p.high, p.low, p.close
+    spread = high - low
+    spread[1:] = np.maximum(spread[1:], np.abs(high[1:] - close[:-1]))
+    spread[1:] = np.maximum(spread[1:], np.abs(low[1:] - close[:-1]))
+    out = np.full(len(close), np.nan)
+    out[days - 1 :] = _wilder(spread, days)
+    return out
+
+
+def _donchian(p: Prices, n_hi: int, n_lo: int, n: int) -> tuple[Bools, Bools]:
+    """A close over the `n_hi` highs before, over its `n`-bar exponential average; out on a close
+    under the `n_lo` lows before or under the average."""
+    total, edge = len(p.close), _side(p, _averages(p.close, [n])[n])
+    top = _windows(p.high, n_hi).max(axis=1)[:-1]
+    floor = _windows(p.low, n_lo).min(axis=1)[:-1]
+    enter = _late(n_hi, p.close[n_hi:] > top, total) & (edge > 0)
+    leave = _late(n_lo, p.close[n_lo:] < floor, total) | (edge < 0)
+    return enter, ~leave
+
+
+def _keltner(p: Prices, n: int, days: int, mult: Decimal) -> tuple[Bools, Bools]:
+    """A close over the `n`-bar exponential average plus `mult` of the `days`-bar average true
+    range; out on a close under the average."""
+    average = _averages(p.close, [n])[n]
+    enter = _side(p, average + float(mult) * _true_range(p, days)) > 0
+    return enter, ~(_side(p, average) < 0)
+
+
+def _squeeze(p: Prices, n: int, look: int, k: Decimal) -> tuple[Bools, Bools]:
+    """A close over the upper band, `k` deviations over the `n`-bar average, the bar after the
+    band's width was the lowest of the last `look`, ties counted; out on a close under the
+    average."""
+    total, window = len(p.close), _windows(p.close, n)
+    sums, dev = window.sum(axis=1), window.std(axis=1)
+    width = _windows(4 * dev * n / sums, look)  #: from bar n + look - 2
+    others = width[:, :-1].min(axis=1, initial=np.inf)
+    squeezed = _sure(p, others - width[:, -1], width[:, -1], np.inf) >= 0
+    close = p.close[n - 1 :]
+    over = _sure(p, close - sums / n - float(k) * dev, close + sums / n, np.inf) > 0
+    enter = _late(n + look - 1, squeezed[:-1] & over[look:], total)
+    under = _sure(p, sums - n * close, sums + n * close) > 0
+    return enter, ~_late(n - 1, under, total)
+
+
+def _block(
+    rule: Callable[..., tuple[Bools, Bools]], p: Prices, settings: Sequence[Setting]
+) -> tuple[Bools, Bools]:
+    """Each setting's enter and stay, a row each, a column a bar."""
+    pairs = [rule(p, *(s if isinstance(s, Decimal) else int(s) for s in each)) for each in settings]
+    shape = (len(settings), len(p.close))
+    enter = np.array([e for e, _ in pairs], dtype=np.bool_).reshape(shape)
+    return enter, np.array([s for _, s in pairs], dtype=np.bool_).reshape(shape)
+
+
+def donchian_breakout(p: Prices, settings: Sequence[Setting]) -> tuple[Bools, Bools]:
+    """DONCHIAN_BREAKOUT at each setting (n_hi, n_lo, the average's length)."""
+    return _block(_donchian, p, settings)
+
+
+def keltner_breakout(p: Prices, settings: Sequence[Setting]) -> tuple[Bools, Bools]:
+    """KELTNER_BREAKOUT at each setting (the average's length, true range days, mult)."""
+    return _block(_keltner, p, settings)
+
+
+def bb_squeeze_breakout(p: Prices, settings: Sequence[Setting]) -> tuple[Bools, Bools]:
+    """BB_SQUEEZE_BREAKOUT at each setting (the band's length, look, k deviations)."""
+    return _block(_squeeze, p, settings)
 
 
 # His MACD, CCI and RSI trend families (RB-825, RB-826), many settings at once by every bar,
@@ -430,3 +527,30 @@ def ema_distance_revert(p: Prices, settings: Sequence[tuple[int, Decimal]]) -> t
     under = [_gap(ema[n] * float(1 - pct / 100), p.close) > 0 for n, pct in settings]
     over = [_gap(p.close, ema[n]) > 0 for n, _ in settings]
     return _rows(under, len(p.close)), ~_rows(over, len(p.close))
+
+
+def _near(p: Prices, ranges: tuple[Floats, Floats], pct: int, from_top: bool) -> Bools:
+    """Whether each close lies within `pct` per cent of its window's range, from the top or the
+    bottom: false before the window fills and where the range is flat."""
+    top, bottom = ranges
+    close = p.close[len(p.close) - len(top) :]
+    gap = top - close if from_top else close - bottom
+    left, right = 100 * gap, pct * (top - bottom)
+    size = np.abs(left) + right
+    ranged = top > bottom
+    margin = np.zeros(len(top))
+    margin[ranged] = _sure(p, (right - left)[ranged], size[ranged], size[ranged])
+    return _late(len(p.close) - len(top), ranged & (margin >= 0), len(p.close))
+
+
+def williams_r(p: Prices, settings: Sequence[tuple[int, ...]]) -> tuple[Bools, Bools]:
+    """His Williams %R mean reversion (RB-825), as the lab's `close_near_range_low` and `_high`:
+    buy while the close is within `low` per cent of the `n`-bar range from its bottom (his minus
+    90 is 10); stay until it is within `high` per cent of it from its top."""
+    ranges = {
+        n: (_windows(p.high, n).max(axis=1), _windows(p.low, n).min(axis=1))
+        for n in {n for n, *_ in settings}
+    }
+    enter = [_near(p, ranges[n], low, from_top=False) for n, low, _ in settings]
+    leave = [_near(p, ranges[n], high, from_top=True) for n, _, high in settings]
+    return _rows(enter, len(p.close)), ~_rows(leave, len(p.close))

@@ -140,12 +140,14 @@ def _rolled(path: Path, line: Line, made: Mapping[str, list[Candle]]) -> int:
         (bars.Source.ROLLUP_1D, ("1wk",)),
     ):
         for f in frames:
+            if not any(made[g] for g in frames):
+                continue  # no bar of the group: no round at all
             for at in range(0, max(len(made[f]), 1), BATCH):  # a batch a round, never the history
                 with bars.writing(path, source) as round_:
                     landed += round_.timed(
                         line, f, (_timed(f, c) for c in made[f][at : at + BATCH])
                     )
-    for at in range(0, max(len(made["5m"]), 1), BATCH):
+    for at in range(0, len(made["5m"]), BATCH):
         with bars.writing(path, bars.Source.ROLLUP_1M) as round_:
             landed += round_.five(line, (Five(c.start, c.open, c.high, c.low, c.close, c.volume)
                                          for c in made["5m"][at : at + BATCH]))  # fmt: skip
@@ -234,7 +236,6 @@ def _midnight(day: date) -> datetime:
 
 ENDED = (bars.Source.IBKR,)  #: the source a finished deep walk is kept under
 _SPAN = "deep-{}"  #: the cell's span for a frame's deep walk, resting the day it ended
-DEEP_PASS_PAGES = 4  #: deep pages the greenkeeper's pass asks, one a line a frame
 
 
 def _ended(path: Path, line: Line, frame: str, day: date) -> None:
@@ -307,14 +308,14 @@ def deep(
 
 def deep_pass(
     path: Path, lines: Sequence[Line], units: Mapping[str, int], frames: Sequence[str],
-    now: datetime, wait: history.Wait, pages: int = DEEP_PASS_PAGES,
+    now: datetime, wait: history.Wait, pages: int | None = None,
 ) -> list[str]:  # fmt: skip
-    """THE GREENKEEPER'S DEEP PAGES: at most `pages` asked in all, one a line a frame, each from
-    the line's oldest broker bar (a walked line costs none): each line goes back a page a pass."""
+    """THE GREENKEEPER'S DEEP PAGES: one a line a frame, each from the line's oldest broker bar
+    (a walked line costs none), asked until the broker's pacing (Busy) or `pages`, if given."""
     told: list[str] = []
     for frame in frames:
         for line in lines:
-            if pages <= 0:
+            if pages is not None and pages <= 0:
                 return told
             try:
                 ended, used = _walk(
@@ -324,7 +325,7 @@ def deep_pass(
             except history.Busy as busy:
                 return [*told, str(busy)]
             told.append(ended)
-            pages -= used
+            pages = None if pages is None else pages - used
     return told
 
 

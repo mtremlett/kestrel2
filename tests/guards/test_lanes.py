@@ -33,6 +33,8 @@ import re
 import subprocess
 import sys
 import tempfile
+import tomllib
+from collections.abc import Iterable
 from fnmatch import fnmatch
 from pathlib import Path
 
@@ -164,6 +166,32 @@ def test_a_lane_changes_only_its_own_files() -> None:
     if fragment in _changes():
         wrong = _module_lines_only(fragment, base)
         assert not wrong, f"the {lane[1]} lane may only register or fold away modules: {wrong}"
+
+
+def _settled(changed: Iterable[str], kept: dict[str, dict[str, str]]) -> list[str]:
+    """The changed strategy rows (`lab/cards/<id>.toml`) that `lab/cards_frozen.toml` holds as
+    frozen or as confirmed by a second reader."""
+    held = {f"lab/cards/{name}.toml" for part in ("rows", "confirmed") for name in kept[part]}
+    return sorted(held & set(changed))
+
+
+def test_a_lane_never_changes_a_frozen_or_confirmed_row() -> None:
+    """RB-869, 26 Dec: a lane adds strategy rows, a file each. A row frozen for judging or
+    confirmed by a second reader on main stays as it was read: changed after its result it would be
+    a new try, so a lane's branch may not touch or remove it."""
+    planted = {"rows": {"g1": "mark"}, "confirmed": {"g1": "sum", "g2": "sum"}}
+    assert _settled(["lab/cards/g1.toml", "lab/cards/g2.toml"], planted) == [
+        "lab/cards/g1.toml",
+        "lab/cards/g2.toml",
+    ]
+    assert not _settled(["lab/cards/g3.toml", "lab/spec.py"], planted)  # a new row passes
+    base = _git("merge-base", "HEAD", "origin/main").strip()
+    kept = tomllib.loads(_git("show", f"{base}:lab/cards_frozen.toml"))
+    assert kept["rows"], "the frozen batch could not be read"
+    if LANE_BRANCH.match(_branch()) is None:
+        return  # not a lane's branch: a batch is frozen by a seat, under its own ruling
+    wrong = _settled(_changes(), kept)
+    assert not wrong, f"rows already frozen or confirmed, never changed by a lane: {wrong}"
 
 
 def test_no_change_grows_the_product_by_more_than_300_lines() -> None:

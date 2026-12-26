@@ -422,12 +422,34 @@ def test_a_store_read_past_its_deadline_raises_storewait_naming_the_line(
     store, days = tmp_path / bars.LIVE, _days(3)
     with bars.writing(store) as round_:
         round_.daily(US, days)
-    monkeypatch.setattr(bars_read, "READ_SECONDS", 0.2)
-    began = timeit.default_timer()
-    with pytest.raises(bars.StoreWait, match=rf"daily bars for {US.symbol} on {US.venue}"):
-        bars.daily(store, US, what=ENDLESS)
-    assert timeit.default_timer() - began < 0.4
+    with monkeypatch.context() as planted:  # the tiny deadline is for the stuck read alone
+        planted.setattr(bars_read, "READ_SECONDS", 0.2)
+        began = timeit.default_timer()
+        with pytest.raises(bars.StoreWait, match=rf"daily bars for {US.symbol} on {US.venue}"):
+            bars.daily(store, US, what=ENDLESS)
+        assert timeit.default_timer() - began < 0.4
     assert bars.daily(store, US) == days  # a quick read returns its rows unchanged
+
+
+def test_the_deadline_test_passes_with_its_quick_read_slowed_by_a_second(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = bars_read.within
+
+    def slowed(seconds: float, told: str, work: Callable[[list[sqlite3.Connection]], Any]) -> Any:
+        def late(held: list[sqlite3.Connection]) -> Any:
+            answer = work(held)  # a stuck read never gets here and is interrupted as before
+            threading.Event().wait(1.0)  # a slow machine: the answer comes a second late
+            return answer
+
+        return real(seconds, told, late)
+
+    monkeypatch.setattr(bars_read, "within", slowed)
+    try:
+        test_a_store_read_past_its_deadline_raises_storewait_naming_the_line(tmp_path, monkeypatch)
+    except bars.StoreWait as held:
+        told = f"the quick read was held to the stuck read's planted deadline: {held}"
+        raise AssertionError(told) from None
 
 
 def test_a_read_blocked_before_its_first_step_ends_within_its_limit_and_names_its_line(
@@ -795,3 +817,27 @@ def test_the_live_read_gives_the_brokers_bars_alone_and_never_an_archive_bar(
     until = start + timedelta(hours=1)
     assert bars.five(store, line, start, until) == (*broker, planted)
     assert bars.broker_five(store, line, start, until) == broker
+
+
+def test_a_daily_move_over_three_times_no_split_explains_is_refused_on_entry(
+    tmp_path: Path,
+) -> None:
+    """Part of RB-854: a day over three times, or under a third of, both held neighbours that no
+    recorded split, move or change of quote explains is named and never kept; a recorded split and
+    a leveraged fund's real worst day still land."""
+    line = next(ln for ln in LINES if ln.symbol == "AAPL")
+    tue = date(2026, 12, 8)
+
+    def bar(day: date, price: str) -> Bar:
+        return Bar(day, *(Decimal(price),) * 4, 1000)
+
+    with bars.writing(tmp_path / bars.LIVE, Source.IBKR) as held:
+        held.days(line, [bar(tue - timedelta(1), "100"), bar(tue + timedelta(1), "100")])
+    with bars.writing(tmp_path / bars.LIVE, Source.ARCHIVE) as held:
+        assert held.days(line, [bar(tue, "480")]) == 0  # NVDA's 4.8 times: no market made it
+        assert any(str(tue) in told for told in held.astray)
+        assert held.days(line, [bar(tue, "45")]) == 1  # a 3x fund's worst day, down 55%
+    split = replace(line, splits=frozenset({(tue, Decimal(10))}))
+    with bars.writing(tmp_path / "split.db", Source.IBKR) as held:
+        held.days(split, [bar(tue - timedelta(1), "1000"), bar(tue + timedelta(1), "1000")])
+        assert held.days(split, [bar(tue, "100")]) == 1  # a recorded split is not judged

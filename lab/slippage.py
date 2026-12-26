@@ -18,6 +18,7 @@ yet is counted as waiting, never dropped silently. Prints one line per line and 
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from collections import defaultdict
@@ -34,6 +35,7 @@ from desk.lines import TRADED, Line
 G2_COST_LIMIT = Decimal(
     "1.25"
 )  #: the A-GATE's most a strategy's fills may cost, in times the model
+LEAST_FILLS = 5  #: measured fills a strategy needs before its cost is judged
 Prices = Callable[[Line, datetime], Decimal | None]  #: the market's price at a moment, if held
 
 
@@ -141,6 +143,57 @@ def report(rows: Sequence[Slip], waiting: int, untimed: Sequence[str] = ()) -> s
     return "\n".join(lines)
 
 
+@dataclass(frozen=True)
+class Verdict:
+    """One strategy's night: its measured fills, and within, over or unjudged against the limit."""
+
+    fills: int
+    verdict: str
+    measured: Decimal | None  #: per cent of value; None when unjudged
+    model: Decimal | None
+
+
+def judge(
+    fills: Sequence[Fill],
+    moments: Mapping[str, datetime],
+    prices: Prices,
+    sent_by: Mapping[str, str],
+    least: int,
+) -> dict[str, Verdict]:
+    """Each strategy's verdict from the fills of the orders it sent. A strategy with fewer than
+    least measured fills is unjudged, never a pass; the rest are within or over the A-GATE's
+    limit, G2_COST_LIMIT times the model's charge. An order no strategy sent is refused."""
+    groups: dict[str, list[Fill]] = defaultdict(list)
+    for fill in fills:
+        if fill.order_id not in sent_by:
+            raise ValueError(f"fill {fill.execution_id}: order {fill.order_id} has no strategy")
+        groups[sent_by[fill.order_id]].append(fill)
+    judged: dict[str, Verdict] = {}
+    for name, own in sorted(groups.items()):
+        rows = measure(own, moments, prices)[0]
+        total = sum(r.fills for r in rows)
+        if total < least:
+            judged[name] = Verdict(total, "unjudged", None, None)
+            continue
+        cent = Decimal(100)
+        measured = sum(r.fills * r.measured for r in rows) * cent / total
+        model = sum(r.fills * r.model for r in rows) * cent / total
+        verdict = "within" if measured <= G2_COST_LIMIT * model else "over"
+        judged[name] = Verdict(total, verdict, measured, model)
+    return judged
+
+
+def say(name: str, got: Verdict, least: int) -> str:
+    """One sentence for a strategy's verdict: its fills, mean slip, the model's charge, the gap."""
+    if got.measured is None or got.model is None:
+        return f"{name}: {got.fills} measured, unjudged, too few fills (least {least})"
+    return (
+        f"{name}: {got.fills} fills, measured {got.measured:.4f}% model {got.model:.4f}% "
+        f"gap {got.measured - got.model:+.4f}%, "
+        f"{got.verdict} the A-GATE's {G2_COST_LIMIT} times the model"
+    )
+
+
 def by_strategy(
     fills: Sequence[Fill],
     moments: Mapping[str, datetime],
@@ -148,33 +201,26 @@ def by_strategy(
     sent_by: Mapping[str, str],
     least: int,
 ) -> dict[str, str]:
-    """One sentence per strategy, from the fills of the orders it sent: its measured fills, mean
-    slip, the model's charge and the gap, each weighed by fill. A strategy with fewer than least
-    measured fills says unjudged, too few fills, and gives no gap, never a pass; the rest end
-    within or over the A-GATE's limit, G2_COST_LIMIT times the model's charge. An order no
-    strategy sent is refused."""
-    groups: dict[str, list[Fill]] = defaultdict(list)
-    for fill in fills:
-        if fill.order_id not in sent_by:
-            raise ValueError(f"fill {fill.execution_id}: order {fill.order_id} has no strategy")
-        groups[sent_by[fill.order_id]].append(fill)
-    said: dict[str, str] = {}
-    for name, own in sorted(groups.items()):
-        rows = measure(own, moments, prices)[0]
-        total = sum(r.fills for r in rows)
-        if total < least:
-            said[name] = f"{name}: {total} measured, unjudged, too few fills (least {least})"
-            continue
-        cent = Decimal(100)
-        measured = sum(r.fills * r.measured for r in rows) * cent / total
-        model = sum(r.fills * r.model for r in rows) * cent / total
-        verdict = "within" if measured <= G2_COST_LIMIT * model else "over"
-        said[name] = (
-            f"{name}: {total} fills, measured {measured:.4f}% model {model:.4f}% "
-            f"gap {measured - model:+.4f}%, "
-            f"{verdict} the A-GATE's {G2_COST_LIMIT} times the model"
-        )
-    return said
+    """One sentence per strategy, from `judge`'s verdicts."""
+    judged = judge(fills, moments, prices, sent_by, least)
+    return {name: say(name, got, least) for name, got in judged.items()}
+
+
+def keep(path: Path, judged: Mapping[str, Verdict]) -> None:
+    """Write one JSON line per strategy to the desk record the A-GATE's cost condition reads."""
+    rows = [
+        {
+            "strategy": name,
+            "fills": got.fills,
+            "verdict": got.verdict,
+            "measured_pct": None if got.measured is None else str(got.measured),
+            "model_pct": None if got.model is None else str(got.model),
+            "limit_times_model": str(G2_COST_LIMIT),
+        }
+        for name, got in judged.items()
+    ]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
 
 
 def stored(home: Path) -> Prices:
@@ -196,8 +242,13 @@ def main(env: Mapping[str, str]) -> int:
         sys.exit("slippage: KESTREL2_DATA names no data folder, so there are no fills to read")
     home = Path(env["KESTREL2_DATA"])
     root = home / "desk"
-    measured = measure(book.fills(root), order_times.first_fills(root), stored(home))
-    sys.stdout.write(report(*measured) + "\n")
+    fills, moments, prices = book.fills(root), order_times.first_fills(root), stored(home)
+    sys.stdout.write(report(*measure(fills, moments, prices)) + "\n")
+    sent_by = {f.order_id: orders.strategy_of(f.order_id) for f in fills}
+    judged = judge(fills, moments, prices, sent_by, LEAST_FILLS)
+    for name, got in judged.items():
+        sys.stdout.write(say(name, got, LEAST_FILLS) + "\n")
+    keep(root / "fill_costs.jsonl", judged)
     return 0
 
 

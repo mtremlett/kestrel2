@@ -14,7 +14,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from itertools import combinations, product
-from math import comb
+from math import comb, prod
 
 from lab.spec import MOST_FILTERS, Spec
 
@@ -86,6 +86,54 @@ def settings(spec: Spec, preset: Preset, seed: int) -> tuple[Setting, ...]:
         if len(made) > BUDGET:
             raise ValueError(f"spec {spec.name}: {preset.name.lower()} is over {BUDGET} settings")
     return tuple(made)
+
+
+@dataclass(frozen=True)
+class Coarse:
+    """A family's first try: its settings, whether they are the whole family, and its size."""
+
+    settings: tuple[Setting, ...]
+    whole: bool
+    of: int  #: the settings the whole family holds, the stops counted
+
+
+def _held(spec: Spec, kept: Sequence[Sequence[int | Decimal]]) -> tuple[Setting, ...]:
+    """Every setting of these values the order rule keeps, each with every stop."""
+    return tuple(Setting(v, s) for v in filter(spec.ordered, product(*kept)) for s in Overlay)
+
+
+def _counts(sizes: Sequence[int]) -> list[int]:
+    """Values to keep of each range: as even as the budget allows, then grown while it fits."""
+    room = BUDGET // len(Overlay)
+    each = max(2, int(room ** (1 / len(sizes))))
+    counts = [min(each, n) for n in sizes]
+    for i, n in enumerate(sizes):
+        while counts[i] < n and prod(counts) // counts[i] * (counts[i] + 1) <= room:
+            counts[i] += 1
+    return counts
+
+
+def coarse(spec: Spec, seed: int) -> Coarse:
+    """A family at or under the budget whole; a larger one spaced, ends of each range kept."""
+    if not spec.ranges:
+        raise ValueError(f"spec {spec.name}: no ranges, so no coarse pass")
+    ranges = list(spec.ranges.values())
+    whole = _held(spec, ranges)
+    if len(whole) <= BUDGET:
+        return Coarse(whole, True, len(whole))
+    counts = _counts([len(v) for v in ranges])
+    kept = [spread(v, c, seed + i) for i, (v, c) in enumerate(zip(ranges, counts, strict=True))]
+    return Coarse(_held(spec, kept), False, len(whole))
+
+
+def fine(spec: Spec, around: Setting, reach: int) -> tuple[Setting, ...]:
+    """Every setting of the full ranges within `reach` places of this one on each range, with
+    every stop, the order rule kept."""
+    near = []
+    for values, mine in zip(spec.ranges.values(), around.values, strict=True):
+        at = list(values).index(mine)
+        near.append(values[max(0, at - reach) : at + reach + 1])
+    return _held(spec, near)
 
 
 def combos(blocks: Sequence[str], seed: int) -> tuple[tuple[str, ...], ...]:

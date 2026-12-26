@@ -46,3 +46,65 @@ def broken(deaths: Deaths, paper: Sequence[float]) -> str:
         f"broken: paper fell {fall:.1%}, past the line {deaths.fall:.1%} written "
         f"{deaths.written} (backtest's deepest {deaths.backtest_fall:.1%})"
     )
+
+
+TURNOVER_TIMES = 2.0
+
+
+@dataclass(frozen=True)
+class TurnoverLine:
+    """The turnover line written: a year's trading that kills, the backtest's own, the day."""
+
+    turnover: float
+    backtest_turnover: float
+    written: date
+
+
+def turnover_written(backtest_turnover: float, on: date) -> TurnoverLine:
+    """The turnover line from a backtest's yearly share of account traded; zero is refused."""
+    if backtest_turnover <= 0:
+        raise ValueError("backtest never traded: a line of nothing would stop every strategy")
+    return TurnoverLine(TURNOVER_TIMES * backtest_turnover, backtest_turnover, on)
+
+
+def turnover_broken(line: TurnoverLine, paper_turnover: float) -> str:
+    """Empty while paper trades within the line a year, else the words naming it broken."""
+    if paper_turnover <= line.turnover:
+        return ""
+    return (
+        f"broken: paper traded {paper_turnover:.1f} times its account a year, past the line "
+        f"{line.turnover:.1f} written {line.written} (backtest's {line.backtest_turnover:.1f})"
+    )
+
+
+COST_TIMES = 1.25
+
+
+@dataclass(frozen=True)
+class CostLine:
+    """The cost line written: a trade's cost that kills, the backtest's own average, the day."""
+
+    cost: float
+    backtest_cost: float
+    written: date
+
+
+def cost_written(backtest: Sequence[float], on: date) -> CostLine:
+    """The cost line from each backtest trade's cost share; a backtest paying nothing is refused."""
+    average = sum(backtest) / len(backtest) if backtest else 0.0
+    if average <= 0:
+        raise ValueError("backtest paid no cost: a line of nothing would stop every strategy")
+    return CostLine(COST_TIMES * average, average, on)
+
+
+def cost_broken(line: CostLine, paper: Sequence[float]) -> str:
+    """Empty with no trade or an average within the line, else the words naming it broken."""
+    if not paper:
+        return ""
+    average = sum(paper) / len(paper)
+    if average <= line.cost:
+        return ""
+    return (
+        f"broken: paper paid {average:.2%} a trade, past the line {line.cost:.2%} written "
+        f"{line.written} (backtest's {line.backtest_cost:.2%})"
+    )

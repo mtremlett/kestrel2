@@ -847,3 +847,18 @@ def test_every_incident_module_is_drawn_by_the_registry_or_says_why_it_cannot_be
         if name not in drawn and "NOT DRAWN:" not in reason:
             unlived.append(info.name)
     assert unlived == [], f"incidents neither drawn on a night nor excused: {unlived}"
+
+
+def test_a_link_lost_and_restored_as_a_round_starts_is_a_ledger_row_and_without_that_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """10 December: conformance-london, Disconnected 2110 then 1102; the census counts it."""
+    event = ((simcity_incidents.ROUND_LINK, simcity_incidents.round_link),)
+    monkeypatch.setattr(simcity, "MORNINGS", event)
+    monkeypatch.setattr(simcity, "eventful", lambda rng, *_: rng.randrange(10**9) < 0)
+    result = simcity.run(tmp_path / "read", SHORT, WIDE, RATES, NOW, (1,))
+    assert simcity_incidents.ROUND_LINK not in str(result.broken)
+    assert simcity_incidents.ROUND_LINK in result.census["day.run"]
+    monkeypatch.setattr(conformance_tape, "_kept", lambda *_: None)  #: the row is not kept
+    result = simcity.run(tmp_path / "refused", SHORT, WIDE, RATES, NOW, (1,))
+    assert any(simcity_incidents.ROUND_LINK in broken for broken in result.broken)

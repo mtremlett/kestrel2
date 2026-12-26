@@ -145,6 +145,36 @@ def link_lost(life: _Life, on: date) -> None:
     life.live(on)
 
 
+ROUND_LINK = "a link lost and restored as a round starts is a conformance ledger row naming it"
+_1102 = "the gateway says 1102: Connectivity between IBKR and Trader Workstation has been restored."
+
+
+def round_link(life: _Life, on: date) -> None:
+    """The gateway's 2110 and then its 1102 reach a conformance round before it sends anything
+    (10 December, conformance-london, Disconnected): the soak must keep its row, naming the
+    link, and let the error stand; nothing is sent."""
+    sent = len(life.pretend.submitted())
+
+    def round_(_root: Path, _market: str, _clock: Callable[[], datetime]) -> tuple[bool, str]:
+        try:
+            raise Disconnected(_2110)
+        except Disconnected as lost:
+            raise Disconnected(_1102) from lost
+
+    home = life.desk / f"round-link-{on}"
+    try:
+        conformance_tape.soak(home, "london", lambda: datetime.combine(on, time(), UTC), round_)
+    except Disconnected:  #: the error stands: the job fails, loudly, as it must
+        ledger = home / conformance_tape.LEDGER
+        kept = ledger.open(encoding="utf-8") if ledger.is_file() else None
+        row = " ".join(kept) if kept else ""  #: streamed: the ledger grows
+    else:
+        row = ""
+    told = "Disconnected" in row and "1102" in row and "london" in row
+    life.promise(ROUND_LINK, told and len(life.pretend.submitted()) == sent)
+    life.live(on)
+
+
 SLOW_REASON = (
     "a slow answer to the read of a cancelled order's reason never ends the conformance round"
 )
@@ -649,6 +679,67 @@ def round_beside_lock(life: _Life, on: date) -> None:
     life.live(on)
 
 
+LIVE_WAIT = "a keeper round behind a held write to the live database is refused by name, never bare"
+
+
+def keeper_live_wait(life: _Life, on: date) -> None:
+    """14 December, job:keeper-live: StoreWait, pid (keeper.py) waited 5.0 seconds for
+    market_live.db, held by another. A round whose reader must write a missing table, behind a
+    held write, ends inside its limit in the named StoreWait: its pid and the live database."""
+    hot = life.desk / f"live-wait-{on}" / keeper.HOT
+    first = venues.sessions(YARDSTICK.venue, on, on + timedelta(days=10))[0]
+    now = venues.hours(YARDSTICK.venue, first).open + timedelta(hours=1)
+    bar = Five(now - timedelta(minutes=5), *(Decimal(1),) * 4, 1)
+    with bars.writing(hot) as made:
+        made.five(YARDSTICK, ())
+    with closing(sqlite3.connect(hot)) as old:
+        old.execute("DROP TABLE withdrawn")  #: the round's reader must now write the table
+    named, wait = False, bars.WAIT
+    bars.WAIT = 0.05  #: the world will not wait the five seconds a real night does
+    try:
+        with closing(sqlite3.connect(hot, timeout=0)) as other:
+            other.execute("BEGIN IMMEDIATE")
+            try:
+                keeper.keep(
+                    hot.parent, now, [YARDSTICK], five=lambda _line, _at: (bar,),
+                    clock=lambda: 0.0, series=(), back=lambda _line, _at: (), every=(),
+                )  # fmt: skip
+            except bars.StoreWait as busy:
+                named = f"pid {os.getpid()}" in str(busy) and keeper.HOT in str(busy)
+    finally:
+        bars.WAIT = wait
+    life.promise(LIVE_WAIT, named)
+    life.live(on)
+
+
+ROLL_WAIT = (
+    "the nightly roll behind a held write to the long database is refused by name, never bare"
+)
+
+
+def keeper_roll_wait(life: _Life, on: date) -> None:
+    """15 December, job:keeper-roll: StoreWait, pid (keeper.py) waited 5.0 seconds for
+    market_history.db, held by another. The roll, opening the long database behind a held write,
+    ends inside its limit in the named StoreWait: its pid and the long database."""
+    hot = life.desk / f"roll-wait-{on}" / keeper.HOT
+    with bars.writing(hot) as made:  # both databases made
+        made.five(YARDSTICK, ())
+    long = bars.files(hot)[bars.DAILY]
+    with closing(sqlite3.connect(long)) as old:
+        old.execute("DROP TABLE withdrawn")  #: the roll's opener must now write the table
+    named, wait = False, bars.WAIT
+    bars.WAIT = 0.05  #: the world will not wait the five seconds a real night does
+    try:
+        with closing(sqlite3.connect(long, timeout=0)) as other:
+            other.execute("BEGIN IMMEDIATE")
+            try:
+                keeper_live.roll(hot)
+            except bars.StoreWait as busy:
+                named = f"pid {os.getpid()}" in str(busy) and long.name in str(busy)
+    finally:
+        bars.WAIT = wait
+    life.promise(ROLL_WAIT, named)
+    life.live(on)
 FAULT_PAIR = (Fault.PARTIAL, Fault.STRAND)  #: one line each
 MORNING_REPAIR = (
     "a day with one line's buy part filled and another's stranded working leaves a book the next"

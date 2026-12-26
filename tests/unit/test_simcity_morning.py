@@ -268,3 +268,33 @@ def test_a_gap_halt_in_a_world_is_lifted_by_its_operator_after_the_day(
     assert lifted.lifted is not None and lifted.lifted[2] == halt.OPERATOR
     assert lifted.lifted[0].date() == on and lifted.lifted[0] > at, "lifted when the day ended"
     assert [h.why for h in halt.in_force(tmp_path / "hand")] == ["hand"], "other kinds stand"
+
+
+@pytest.mark.parametrize("new_stray", [False, True])
+def test_a_stray_held_over_its_shut_market_carries_its_planted_cause_and_a_new_stray_does_not(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, new_stray: bool
+) -> None:
+    """World 74, ERNS, Easter Monday 2020: 21 planted strays could not be sold, London shut,
+    and the night called the day unplanted, a desk fault, on 25 Dec."""
+    monkeypatch.setattr(simcity_world, "FAULTY", 10**9)
+    life = simcity._Life(tmp_path, SHORT, ROOM, RATES, 0, Census(simcity.PATH))
+    days = [on for _, on in simcity._sessions(life)]
+    planted, shut = days[1], days[2]
+    lines = {x.symbol: x for x in life.market}
+    for symbol, closed in (("L01", (planted, shut)), ("L02", (shut,))):
+        bars = life.market[lines[symbol]]
+        life.market[lines[symbol]] = tuple(b for b in bars if b.day not in closed)
+        for d in closed:
+            life.pretend._bars.pop((symbol, d))  #: its market shut: the broker has no bar
+    for d in days[:3]:
+        life.census.now(simcity.DAY)
+        simcity_world.morning(life, d)
+        if d == planted:
+            life.census.now(simcity.BEHIND)
+            life.pretend.inject("L01", 21)
+        if d == shut and new_stray:
+            life.pretend.inject("L02", 5)  #: nothing planted it: still a desk's day
+        life.live(d)
+    assert "L01" in life.records[2].mismatches, life.records[2]
+    want = simcity.DAY if new_stray else simcity.BEHIND
+    assert life.caused[2] == want, life.caused

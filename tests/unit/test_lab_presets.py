@@ -59,3 +59,29 @@ def test_a_block_named_twice_is_refused_naming_it() -> None:
     with pytest.raises(ValueError, match="repeated.*rsi"):
         presets.combos(["rsi", "macd", "rsi", "adx"], 1)
     assert len(presets.combos(["rsi", "macd", "adx"], 1)) == 1
+
+
+def test_a_family_over_budget_is_tried_spaced_then_fine_round_a_setting_and_never_called_whole() -> (  # noqa: E501 - the card's fixed name
+    None
+):
+    span = {"from": 5, "to": 201, "step": 1}
+    stops = len(Overlay)
+    ordered = _kell(span, ["filter.n < filter.slow"])
+    whole = presets.coarse(ordered, 1)
+    assert whole.whole and whole.of == 19_306 * stops
+    assert len(whole.settings) == 19_306 * stops
+    free = _kell(span, [])
+    spaced = presets.coarse(free, 1)
+    assert not spaced.whole and spaced.of == 197 * 197 * stops
+    assert presets.BUDGET // 2 < len(spaced.settings) <= presets.BUDGET
+    for place in range(2):
+        kept = {s.values[place] for s in spaced.settings}
+        assert 5 in kept and 201 in kept
+    assert spaced == presets.coarse(free, 1)
+    middle = presets.fine(free, presets.Setting((100, 150), Overlay.FIXED), 2)
+    assert len(middle) == 5 * 5 * stops and len(set(middle)) == len(middle)
+    assert {s.values for s in middle} == {(a, b) for a in range(98, 103) for b in range(148, 153)}
+    corner = presets.fine(free, presets.Setting((5, 201), Overlay.NONE), 2)
+    assert len(corner) == 3 * 3 * stops
+    near = presets.fine(ordered, presets.Setting((100, 101), Overlay.NONE), 2)
+    assert near and all(s.values[0] < s.values[1] for s in near)

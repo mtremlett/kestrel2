@@ -390,3 +390,33 @@ def test_an_earnings_date_is_not_known_before_the_moment_it_was_told(tmp_path: P
     assert collector.run(tmp_path, {"FINNHUB_API_KEY": "k"}, NOW, _ask) == 0
     assert collector.known(tmp_path, "NVDA", NOW) == (date(2026, 12, 9),)
     assert collector.known(tmp_path, "NVDA", NOW - timedelta(seconds=1)) == ()
+
+
+def test_each_named_economic_series_held_only_in_part_is_asked_whole_once_then_newest(
+    tmp_path: Path,
+) -> None:
+    now = datetime(2026, 12, 23, 22, 0, tzinfo=UTC)
+    whole = [{"date": f"{1990 + n // 12}-{n % 12 + 1:02d}-01", "value": str(n)} for n in range(60)]
+    with sqlite3.connect(tmp_path / bars.HISTORY) as store:
+        for table in collector.SCHEMA:
+            store.execute(table)
+        for n in range(30):  # as the old daily asks for the newest five left it
+            at = str((now - timedelta(days=40 - n)).date())
+            store.execute("INSERT INTO fact VALUES ('macro', 'fred', 'CPIAUCSL', ?, ?)", (at, n))
+    asked: list[str] = []
+
+    def _fred(address: str) -> bytes:
+        asked.append(address)
+        rows = whole[-5:][::-1] if "limit=" in address else whole
+        return json.dumps({"observations": rows}).encode()
+
+    env = {"FRED_API_KEY": HIDDEN}
+    assert collector.run(tmp_path, env, now, _fred) == 0
+    names = collector.SERIES
+    assert len(names) == 23
+    first = {s: [a for a in asked if f"series_id={s}&" in a + "&"] for s in names}
+    assert [s for s, got in first.items() if len(got) != 1 or "limit=" in got[0]] == []
+    asked.clear()
+    assert collector.run(tmp_path, env, now + timedelta(days=1), _fred) == 0
+    later = {s: [a for a in asked if f"series_id={s}&" in a + "&"] for s in names}
+    assert [s for s, got in later.items() if len(got) != 1 or "limit=" not in got[0]] == []
