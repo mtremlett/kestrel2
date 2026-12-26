@@ -376,7 +376,7 @@ class Printed:
     """A rule's published test as its page prints it; with none found, where it was looked for."""
 
     found: Search
-    page: str  #: the address read, or, with nothing found, where it was looked for
+    page: str  #: the address or printed page read, or, with nothing found, where it was looked
     market: str = ""
     period: str = ""
     numbers: str = ""  #: every number, word for word
@@ -387,7 +387,8 @@ class Printed:
         told = [part.strip() for part in (self.market, self.period, self.numbers)]
         if self.found is Search.NONE and any(told):
             raise ValueError(f"{self.page}: numbers found are not none found")
-        if self.found is not Search.NONE and not (self.page.startswith("https://") and all(told)):
+        where = self.page.startswith("https://") or ", page " in self.page  #: an address, a page
+        if self.found is not Search.NONE and not (where and all(told)):
             raise ValueError(f"{self.page}: a test with no address, market, period or numbers")
 
     @property
@@ -446,7 +447,13 @@ TESTED: Mapping[str, Printed] = {
     "connors_percent_b": Printed(
         Search.NONE, _QS + "larry-connors-b-strategy-bollinger-eb7 (rules and numbers paywalled)"
     ),
-    "connors_double_7": Printed(Search.NONE, "not searched yet: the book is not on hand"),
+    "connors_double_7": Printed(
+        Search.AUTHOR,
+        "Connors and Alvarez, Short Term Trading Strategies That Work (2008), chapter 10, page 70",
+        "SPY, long only, filled at the close",
+        "from 29 January 1993, SPY's first day (its end not printed)",
+        "153 trades; 0.85% a trade; 80.4% of trades right; 122.36 points, every trade's together",
+    ),
     "connors_three_day_high_low": Printed(
         Search.NONE, _QS + "larry-connors-3-day-highlow-method-4f3 (rules and numbers paywalled)"
     ),
@@ -496,8 +503,9 @@ TESTED: Mapping[str, Printed] = {
         Search.NONE, _OXFORD + "?p=5513 (42 futures 1980-2011, numbers in images only)"
     ),
 }
-"""Each rule's published test as found on 22 November 2026 (RSI-2's on 27 November): Faber's
-alone is its author's own; reproduction may be held only to a `candidate`."""
+"""Each rule's published test as found on 22 November 2026 (RSI-2's on 27 November): Double 7's
+(chapter 10's figure, on file) and Faber's are their authors' own; reproduction is held only to a
+`candidate`."""
 
 
 @dataclass(frozen=True)

@@ -31,19 +31,25 @@ def test_each_rule_on_file_is_proven_on_its_cases_and_names_its_source() -> None
         assert published.proven(name) is EPONYMOUS_PUBLISHED[name]
         assert name not in published.PUBLISHED and EPONYMOUS_PUBLISHED[name].source.strip()
     assert set(TESTED) == set(EPONYMOUS_PUBLISHED)  #: each one's published test, or where looked
-    assert [n for n, t in TESTED.items() if t.candidate] == ["connors_rsi2", "faber_tactical"]
+    assert [n for n, t in TESTED.items() if t.candidate] == [
+        "connors_rsi2",
+        "connors_double_7",
+        "faber_tactical",
+    ]
     assert TESTED["darvas_box"].said().startswith("no numbers found free (looked: web search")
     with pytest.raises(ValueError, match="no page read and nowhere looked"):
         Printed(Search.NONE, " ")
     with pytest.raises(ValueError, match="no address, market, period or numbers"):
         Printed(Search.SECOND, "https://x", "SPY")  #: no period, no numbers
+    with pytest.raises(ValueError, match="no address, market, period or numbers"):
+        Printed(Search.AUTHOR, "a book, no page named", "SPY", "1993", "153 trades")
 
 
 def test_double_sevens_row_buys_a_seven_day_closing_low_and_sells_a_seven_day_high() -> None:
     """Connors' Double 7's is a catalogue row of two close-only blocks, proven on its known
     answer: 100..299 then 290 (bought on 200), 295, then 300 (sold on 202), 301."""
     rule = published.proven("connors_double_7")
-    assert rule.cases[0].trades == ((200, 202),) and TESTED["connors_double_7"].found is Search.NONE
+    assert rule.cases[0].trades == ((200, 202),)  #: its author's test: the figure's own test
 
 
 def test_a_rule_off_file_or_with_other_trades_or_other_code_is_refused_by_name(
@@ -90,3 +96,15 @@ def test_a_secondary_figure_names_its_source_and_reproduction_lands_inside_the_r
         replace(rsi2, period=" ")
     with pytest.raises(ValueError, match="prints no number"):
         Replication(rsi2.page, "x", "x", "x", "x", {"CAGR": Decimal("NaN")})
+
+
+def test_a_rule_with_a_figure_on_file_names_the_page_that_printed_it() -> None:
+    hands = {reproduce.Hand.AUTHOR: Search.AUTHOR, reproduce.Hand.SECOND: Search.SECOND}
+    for figure in reproduce.FIGURES:
+        printed = TESTED[figure.strategy]
+        assert printed.found is hands[figure.hand], f"{figure.strategy}: {printed.said()}"
+    seven = TESTED["connors_double_7"].said()
+    for words in ("chapter 10", "page 70", "SPY", "29 January 1993"):
+        assert words in seven, f"Double 7's record does not name {words}: {seven}"
+    for number in ("153", "0.85%", "80.4%", "122.36"):
+        assert number in TESTED["connors_double_7"].numbers, f"{number} not in {seven}"
