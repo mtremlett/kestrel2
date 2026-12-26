@@ -39,11 +39,14 @@ WEEK_TWO = _bar(date(2026, 4, 2), "10", "14", "10", "12.5", 800)
 
 
 def test_a_week_is_made_from_its_days_and_given_only_once_it_has_closed() -> None:
-    """A full week on its Friday, a Good Friday week only once a later day is seen, and the
-    running week never; every prefix of the days gives a prefix of the weeks, so later days,
-    however wild, change no week already given."""
+    """A full week on its Friday, with its figures by hand, and the running week never."""
     assert tuple(block_weekly.weeks(FULL[:4])) == ()
     assert tuple(block_weekly.weeks(FULL)) == (WEEK_ONE,)
+
+
+def test_weeks_are_made_from_daily_bars_only_once_closed_a_holiday_week_whole() -> None:
+    """A Good Friday week whole, given only once a later day is seen; every prefix of the days
+    gives a prefix of the weeks, so later days, however wild, change no week already given."""
     assert tuple(block_weekly.weeks(FULL + SHORT)) == (WEEK_ONE,)
     assert tuple(block_weekly.weeks(FULL + SHORT + OPEN[:1])) == (WEEK_ONE, WEEK_TWO)
     assert tuple(block_weekly.weeks(FULL + SHORT + OPEN)) == (WEEK_ONE, WEEK_TWO)
