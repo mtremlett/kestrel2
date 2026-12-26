@@ -4,30 +4,35 @@ desk's own step against one scripted broker built on the paper tests' gateway fa
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from typing import BinaryIO
 
 import pytest
 from test_paper import ACCOUNTS, ENDS, FLAT, HELLO, NEXT, _but, _order, _wire
-from test_reports import END, LISTED, SOLD
+from test_reports import AAPL, END, LISTED, SOLD
 from test_running import DIP, ID, MON, _desk
 
 from desk import book, clearance, listing, paper, rehearse
 
 
-def scripted(patch: pytest.MonkeyPatch, accepts: str, fills: bool, unbooked: int = 0) -> None:
+def scripted(
+    patch: pytest.MonkeyPatch, accepts: str, fills: bool, orphan: tuple[str, int] = ("", 0)
+) -> None:
     """The one scripted broker of every stall scene, on the paper tests' own gateway fake: told
     which order it accepts and whether it fills it, it answers every conversation alike. With
-    unbooked, an order test's buy of that many AAPL shares is held, with no stop, and told as
-    fills under the order test's own client (the 15 Dec timed-out buy)."""
+    orphan, an order test's buy of that many shares of that symbol is held, with no
+    stop, and told as fills under the order test's own client (the 15 Dec timed-out buy)."""
     assert not fills, "only the broker that never fills is told yet"
     held, status = _order("41", "BUY MKT", accepts, "Submitted")
     stop = _order("42", "SELL STP 3240.0", f"{accepts}-stop", "PreSubmitted")
     cancelled = [_order(number, "BUY MKT", accepts, "Cancelled", 0)[1] for number in ("41", "42")]
-    line = _but(FLAT, 14, str(unbooked)) if unbooked else FLAT
-    bought = _but(_but(_but(_but(SOLD, 18, "BOT"), 19, str(unbooked)), 22, "232"), 26, "conf-AAPL")
-    told = [bought, END] if unbooked else [END]
+    name, count = orphan
+    line = _but(_but(FLAT, 4, name), 14, str(count)) if count else FLAT
+    sold = _but(_but(_but(SOLD, 4, name), 18, "BOT"), 19, str(count))
+    bought = _but(_but(sold, 22, "232"), 26, f"conf-{name}")
+    told = [bought, END] if count else [END]
     account = [line, ENDS[0], held, status, *stop, ENDS[1]]
 
     def dial(talk: Callable[[BinaryIO, paper.Send], object], **_: float | None) -> object:
@@ -36,7 +41,10 @@ def scripted(patch: pytest.MonkeyPatch, accepts: str, fills: bool, unbooked: int
         said = [("102",)] if "finished" in asked else cancelled if "cancel" in asked else said
         return talk(_wire(HELLO, ACCOUNTS, NEXT, *said), lambda _: None)
 
-    patch.setattr(listing, "read", lambda _, _door: LISTED)  # the listing is its own fake
+    there = LISTED | (
+        {name: replace(LISTED["AAPL"], line=replace(AAPL, symbol=name))} if count else {}
+    )
+    patch.setattr(listing, "read", lambda _, _door, _within=0: there)  # its own fake
     patch.setattr(paper, "dial", dial)
 
 
@@ -60,8 +68,23 @@ def test_the_order_tests_timed_out_buy_is_booked_to_its_own_book_and_the_desk_st
     root.mkdir()
     beside.mkdir()
     desk, _ = _desk(root, IITU=DIP, AAPL=DIP, SMGB=DIP)
-    scripted(monkeypatch, accepts=ID, fills=False, unbooked=486)
+    scripted(monkeypatch, accepts=ID, fills=False, orphan=("AAPL", 486))
     lived = rehearse.lived(desk, MON, MON + timedelta(minutes=5))
     assert lived.faults == ()
     assert book.positions(beside) == {"AAPL": 486}
     assert "AAPL" not in lived.booked
+
+
+def test_shares_a_timed_out_order_test_left_unbooked_go_to_its_own_book_never_the_desks(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """15 Dec: a US order test bought 486 NVDA and timed out before its book was written; no
+    stop covers them and no book holds them, and the broker tells that test's own fills."""
+    (tmp_path / clearance.BESIDE).mkdir()
+    desk, _ = _desk(tmp_path / "desk", IITU=DIP, AAPL=DIP, SMGB=DIP)
+    scripted(monkeypatch, accepts=ID, fills=False, orphan=("NVDA", 486))
+    lived = rehearse.lived(desk, MON, MON + timedelta(minutes=5))
+    assert lived.faults == ()
+    assert "NVDA" not in lived.booked
+    assert book.positions(tmp_path / clearance.BESIDE) == {"NVDA": 486}
+    assert any("NVDA" in words and "486" in words for words in lived.told), lived.told
