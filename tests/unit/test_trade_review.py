@@ -4,7 +4,15 @@ from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
-from desk.trade_review import ClosedTrade, ReviewLine, review, told, week_counts
+from desk.trade_review import (
+    ClosedTrade,
+    ReviewLine,
+    WeekCounts,
+    review,
+    told,
+    week_counts,
+    week_told,
+)
 
 KEPT = ClosedTrade(
     symbol="VUAG",
@@ -85,3 +93,11 @@ def test_a_review_is_told_as_one_plain_line_kept_or_broken_with_its_causes() -> 
     assert told(review(KEPT)) == "VUAG: rules kept"
     late = replace(KEPT, symbol="AAPL", entered=date(2026, 12, 2), shares=11, profit=Decimal("5"))
     assert told(review(late)) == "AAPL: broken - entered late, wrong size"
+
+
+def test_a_weeks_counts_are_told_as_one_plain_sentence() -> None:
+    told_week = week_told(WeekCounts(3, 1, "entered late"))
+    assert "\n" not in told_week
+    assert "3 kept" in told_week and "1 broke" in told_week and "entered late" in told_week
+    assert "no closed trade" in week_told(WeekCounts(0, 0, None)).lower()
+    assert "most often" not in week_told(WeekCounts(2, 0, None))

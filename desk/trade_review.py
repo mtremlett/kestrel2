@@ -74,3 +74,15 @@ def told(line: ReviewLine) -> str:
     if not line.broken:
         return f"{line.symbol}: rules kept"
     return f"{line.symbol}: broken - " + ", ".join(line.causes)
+
+
+def week_told(counts: WeekCounts) -> str:
+    """The week as one plain sentence: kept, broken and the first cause, or that none closed."""
+    if counts.kept + counts.broken == 0:
+        return "No closed trade this week."
+    cause = (
+        f"; the cause that most often came first: {counts.first_cause}"
+        if counts.first_cause
+        else ""
+    )
+    return f"This week {counts.kept} kept their rules and {counts.broken} broke them{cause}."
