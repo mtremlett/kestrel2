@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 
 from lab import judge_told
 from lab.judge_book import Book
@@ -19,7 +20,7 @@ def _book(gain: float) -> Book:
     )
 
 
-def _traded(volume: int) -> np.ndarray:
+def _traded(volume: int) -> NDArray[np.int64]:
     """Every day's volume of the line; the cash fund's left unrecorded."""
     return np.array([[volume, 0]] * DAYS, dtype=np.int64)
 
