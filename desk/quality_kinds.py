@@ -29,6 +29,7 @@ class Kind(Enum):
     BROKER_DOWN = "broker down"
     BROKER_RESTART = "broker in its own restart"
     EMPTIED = "answered empty today"
+    NO_TRADE = "every source answered empty"
 
 
 class Treat(NamedTuple):
@@ -51,6 +52,7 @@ TREAT = {
     Kind.BROKER_DOWN: Treat(False, False, "unknown"),
     Kind.BROKER_RESTART: Treat(False, True, "unknown"),
     Kind.EMPTIED: Treat(False, False, "unknown"),
+    Kind.NO_TRADE: Treat(False, False, "none", True),
 }
 
 
