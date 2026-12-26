@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from test_store import DAY, LONG, POUND, US, _bars, _scaled
 
-from desk import store
+from desk import store, store_parts
 from desk.lines import Line
 from desk.store import Bar, Refused
 
@@ -220,3 +220,22 @@ def test_a_lines_first_days_in_dollars_are_the_days_named_never_the_pound_days_a
     named = {f.day for f in faults if store.ASTRAY in f.what}
     assert named == {b.day for b in bars[:2]}, f"{len(named)} days named, from {min(named)}"
     assert tuple(kept) == risen[2:]
+
+
+def test_every_day_a_pound_fund_moves_by_the_pounds_rate_is_named_and_a_real_move_is_not() -> None:
+    """IUSU, March 2017: a close a fifth up by the pound's 1.24 and back; a real 5% move is not."""
+    start = date(2017, 3, 20)
+    closes = ["30.00", "30.30", "37.60", "30.40", "31.90", "31.50"]
+    kept = [
+        Bar(start + timedelta(n), Decimal(c), Decimal(c), Decimal(c), Decimal(c), 100)
+        for n, c in enumerate(closes)
+    ]
+    rates = {date(2017, 3, 1) + timedelta(n): Decimal("1.24") for n in range(60)}
+    pound = Line("IUSU", "LSE", "GBP", 1)
+    jump, back = start + timedelta(2), start + timedelta(3)
+    assert store_parts.pound_days(pound, kept, rates) == (jump, back)
+    recorded = replace(pound, real_moves=frozenset({(jump, Decimal("37.60"))}))
+    assert store_parts.pound_days(recorded, kept, rates) == (back,)
+    assert store_parts.pound_days(Line("SPY", "US", "USD", 1), kept, rates) == ()
+    assert store_parts.pound_days(Line("3LGO", "LSE", "GBP", 3), kept, rates) == ()
+    assert store_parts.pound_days(pound, kept, {}) == ()
