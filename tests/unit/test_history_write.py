@@ -231,8 +231,7 @@ def test_two_and_ten_minute_bars_are_rolled_from_whole_one_minute_runs(tmp_path:
     keep(LINE, "1m", ones)
     roll(live, LINE, open_ + timedelta(days=1))
     assert bars.sources(live, LINE, "2m") == {bars.Source.ROLLUP_1M: 4}
-    with pytest.raises(LookupError):  # no ten built: nothing written, so none ever held
-        bars.sources(live, LINE, "10m")
+    assert not bars.sources(live, LINE, "10m")
 
 
 def test_five_minute_bars_are_rolled_from_whole_one_minute_runs_and_a_held_one_stays(
