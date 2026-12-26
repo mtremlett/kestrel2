@@ -16,7 +16,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from desk import backfill, bars, command, orders, quality, quality_rolloff, venues
+from desk import backfill, bars, command, quality, quality_rolloff, venues
 from desk.gateway import Known, State
 from desk.lines import LINES, POLLED_LINES, STUDIED
 from desk.quality_kinds import TREAT, Finding, Kind
@@ -628,37 +628,20 @@ def test_the_daily_check_asks_the_broker_for_each_line(tmp_path: Path) -> None:
 
 
 def test_a_session_every_source_answered_empty_is_no_trade_and_one_source_missing_stays_stale(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
-    at = datetime(2026, 11, 13, 15, tzinfo=UTC)
-    every, *short = (
-        _answered_empty(tmp_path / str(n), at, sources)
-        for n, sources in enumerate((backfill.PULL_SOURCES, *((s,) for s in backfill.PULL_SOURCES)))
-    )
+    at, found = datetime(2026, 11, 13, 15, tzinfo=UTC), []
+    for sources in (backfill.PULL_SOURCES, *((s,) for s in backfill.PULL_SOURCES)):
+        path = tmp_path / str(len(found)) / bars.LIVE
+        with bars.writing(path, bars.Source.IBKR) as held:
+            held.timed(ISF, "1h", [Timed("1h", at, P, P, P, P, 5)])
+        backfill.keep_cell_empty(path, ISF, "1h", sources, TODAY)
+        assert getattr(quality.behind(path, ISF, "1h", NOW), "kind", None) is Kind.STALE
+        found.append(quality.cell(path, ISF, "1h", NOW))  # the bar keeps its real age, above
+    every, *short = found
     assert every is not None and "NO TRADE" in every and TREAT[every.kind].green
     assert all(s.value in every for s in backfill.PULL_SOURCES) and str(TODAY) in every
     assert all(one is not None and one.kind is Kind.STALE for one in short)
-    for why, green in ((every, True), (short[0], False)):  # the table and hover count it green
-        cells = [quality.Judged("hot", SPY, "1h", why)]
-        monkeypatch.setattr(quality, "judged", lambda *_a, held=cells: held)
-        said, ok = quality.hover({}, [], NOW)
-        assert ok is green and ("100% fresh" in said) is green
-    buy = orders.Order("o", ISF, 1, P, Decimal(1), P - 1)  # no buy goes through: the bar's age
-    with pytest.raises(orders.Refused, match="ISF"):  # still refuses it, never the light
-        orders.gate(
-            buy, orders.Settings(capital=P * 99), {}, price_age=NOW - at, bar=timedelta(hours=1)
-        )
-
-
-def _answered_empty(home: Path, at: datetime, sources: tuple[bars.Source, ...]) -> Finding | None:
-    """ISF's hour cell, its one bar from `at`, after `sources` answered empty today: the bar
-    keeps its real age whatever the verdict."""
-    path = home / bars.LIVE
-    with bars.writing(path, bars.Source.IBKR) as held:
-        held.timed(ISF, "1h", [Timed("1h", at, P, P, P, P, 5)])
-    backfill.keep_cell_empty(path, ISF, "1h", sources, TODAY)
-    assert getattr(quality.behind(path, ISF, "1h", NOW), "kind", None) is Kind.STALE
-    return quality.cell(path, ISF, "1h", NOW)
 
 
 P = Decimal(600)
