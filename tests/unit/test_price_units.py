@@ -352,3 +352,26 @@ def test_a_pound_funds_day_moved_by_the_pounds_rate_is_refused_by_the_writer_and
             if not kept:
                 told = held.astray[0]
                 assert line.symbol in told and str(day) in told and "archive" in told
+
+
+def test_a_pound_funds_daily_close_given_in_dollars_is_refused_on_entry_and_a_real_move_kept(
+    tmp_path: Path,
+) -> None:
+    day = date(2026, 12, 8)  # a Tuesday, both venues open, one day held before it only
+    before = day - timedelta(1)
+
+    def bar(on: date, price: str) -> Bar:
+        return Bar(on, *(Decimal(price),) * 4, 1000)
+
+    cases = ((POUNDS, "125", 0), (POUNDS, "80", 0), (POUNDS, "110", 1), (DOLLARS, "125", 1))
+    for n, (line, close, kept) in enumerate(cases):
+        store = tmp_path / str(n) / bars.LIVE
+        store.parent.mkdir()
+        with bars.writing(store, bars.Source.IBKR) as held:
+            held.days(POUND, [bar(before, "1.25"), bar(day, "1.25")])
+            held.days(line, [bar(before, "100")])
+        with bars.writing(store, bars.Source.ARCHIVE) as held:
+            assert held.days(line, [bar(day, close)]) == kept, (line.symbol, close)
+            assert bool(held.astray) == (not kept), (line.symbol, close)
+            if not kept:
+                assert line.symbol in held.astray[0] and str(day) in held.astray[0]
