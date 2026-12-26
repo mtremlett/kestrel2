@@ -16,7 +16,7 @@ from pathlib import Path
 
 from desk.lines import Line
 from desk.store import Bar
-from lab import grid_search, history_bars, universe
+from lab import grid_search, history_bars, ticker_page, universe
 from lab.presets import STOP_BLOCKS
 
 
@@ -40,7 +40,7 @@ def run(
         file = folder / f"{family}-{line.venue}-{line.symbol}.jsonl"
         if most - tried_now <= 0 and not file.is_file():
             continue
-        before = _kept(file, tried_now, most, family, settings, bars_of(line))
+        before = _kept(file, tried_now, most, family, line, settings, bars_of(line))
         tried_now += before[0]
         tried += before[1]
         done += before[1] == len(settings)
@@ -58,6 +58,7 @@ def _kept(
     spent: int,
     most: int,
     family: str,
+    line: Line,
     settings: Sequence[tuple[int, ...]],
     bars: Sequence[Bar],
 ) -> tuple[int, int]:
@@ -65,6 +66,8 @@ def _kept(
     held = _held(file, family, bars)
     room = max(most - spent, 0)
     found = grid_search.search(family, bars, settings, file, room)
+    words = ticker_page.page(family, line.symbol, ticker_page.best(found, bars, 3))
+    file.with_suffix(".txt").write_text(words + "\n", encoding="utf-8")
     kept = found.tried // len(STOP_BLOCKS)
     return kept - held, kept
 
