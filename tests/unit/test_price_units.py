@@ -18,7 +18,7 @@ import pytest
 
 from desk import archive, bars, collector, history, keeper_live, listing, live, paper, reports
 from desk.bars import Five
-from desk.lines import LINES, POLLED_LINES, Line
+from desk.lines import LINES, POLLED_LINES, POUND, Line
 from desk.store import Bar
 from desk.t212_track import fills as his_fills
 
@@ -322,3 +322,33 @@ def test_a_price_is_turned_once_on_entry_and_a_later_change_of_unit_leaves_it(
     kept.unlink()
     (one,), _ = collector.prices(tmp_path, day)
     assert (one.told, one.unit, one.close) == ("5534", 100, Decimal("55.34"))
+
+
+def test_a_pound_funds_day_moved_by_the_pounds_rate_is_refused_by_the_writer_and_named(
+    tmp_path: Path,
+) -> None:
+    day = datetime(2026, 12, 8, 15, 0, tzinfo=UTC).date()
+
+    def bar(close: str, on: int = 0) -> Bar:
+        return Bar(day + timedelta(on), *(Decimal(close),) * 4, 1000)
+
+    cases = (
+        (POUNDS, "150", True, 0),
+        (POUNDS, "66.67", True, 0),
+        (POUNDS, "105", True, 1),
+        (DOLLARS, "150", True, 1),
+        (POUNDS, "150", False, 1),
+    )
+    for n, (line, close, rated, kept) in enumerate(cases):
+        store = tmp_path / str(n) / bars.LIVE
+        store.parent.mkdir()
+        with bars.writing(store, bars.Source.IBKR) as held:
+            held.days(line, [bar("100", -1), bar("100", 1)])
+            if rated:
+                held.days(POUND, [bar("1.5", on) for on in (-1, 0, 1)])
+        with bars.writing(store, bars.Source.ARCHIVE) as held:
+            assert held.days(line, [bar(close)]) == kept, (line.symbol, close, rated)
+            assert bool(held.astray) == (not kept), (line.symbol, close, rated)
+            if not kept:
+                told = held.astray[0]
+                assert line.symbol in told and str(day) in told and "archive" in told
