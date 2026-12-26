@@ -14,6 +14,7 @@ from collections.abc import Generator
 from pathlib import Path
 
 import pytest
+from _pytest.terminal import TerminalReporter
 
 CEILING = float(
     json.loads((Path(__file__).resolve().parents[2] / "BUDGET.json").read_text(encoding="utf-8"))[
@@ -47,7 +48,7 @@ def pytest_runtest_makereport() -> Generator[None, pytest.TestReport, None]:
     judged(outcome.get_result())
 
 
-def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
+def pytest_terminal_summary(terminalreporter: TerminalReporter) -> None:
     """Off GitHub, each passing test over the ceiling is told: its seconds, and red on GitHub."""
     for report in terminalreporter.getreports("passed"):
         if report.nodeid.startswith("tests/unit/") and (said := over(report)):
