@@ -3,20 +3,25 @@
 from __future__ import annotations
 
 import json
+import linecache
 import sqlite3
+import types
+from collections.abc import Iterator
 from contextlib import closing
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from desk import audit, bars, collector, lines, listing, store_parts
+from desk import audit, bars, bars_parts, collector, lines, listing, store_parts
+from desk import store as store_module
 from desk.bars_parts import StoreWait
 from desk.lines import LINES, POLLED_LINES, Line
 from desk.snapshot import DATABASES
+from desk.spans import Timed
 from desk.store import Bar
 from desk.store import _clean as store_clean
 
@@ -201,6 +206,87 @@ def test_an_edit_beside_the_bars_rules_keeps_every_lines_audit_and_a_lines_own_f
     assert len(read) == 4, read
 
 
+def test_an_edit_in_the_store_files_outside_the_code_that_judges_a_bar_keeps_every_lines_audit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Seven merges to the store's files since 17 Dec each threw away every kept answer, so no
+    audit finished (RB-877): an edit that judges no bar keeps each line's answer; a change to
+    the code that judges a bar still judges every line again."""
+    day, ten = DAY, Decimal(10)
+    held = tmp_path / "bars.db"
+    days = [Bar(day - timedelta(n), ten, ten + 1, ten - 1, ten, 5) for n in range(4)]
+    with bars.writing(held) as round_:
+        for line in LINES[:3]:
+            round_.daily(line, days)
+    first, read = audit.audit(held), []
+
+    def spy(path: Path, line: Line) -> tuple[Bar, ...]:
+        read.append(line)
+        return bars.daily(path, line)
+
+    def edited(module: Any) -> None:
+        copy = tmp_path / f"edited_{Path(str(module.__file__)).name}"
+        source = Path(str(module.__file__)).read_text(encoding="utf-8")
+        copy.write_text(source + "\n# an edit that judges no bar\n", encoding="utf-8")
+        monkeypatch.setattr(module, "__file__", str(copy))
+
+    monkeypatch.setattr("desk.audit.daily", spy)
+    for module in (bars, store_module):
+        edited(module)
+    assert audit.audit(held) == first
+    assert read == [], read
+
+    def stricter(line: Line, *rest: Any) -> Any:
+        return store_clean(line, *rest)
+
+    monkeypatch.setattr(store_module, "_clean", stricter)
+    monkeypatch.setattr("desk.audit.cleaned", stricter)
+    assert audit.audit(held) == first
+    assert len(read) == 3, read
+    for name, value in (("_once", lambda *a: a[0]), ("STRETCH", Decimal("0.5"))):
+        monkeypatch.setattr(store_module, name, value)
+        audit.audit(held)
+        assert len(read) == 3 * (2 + (name == "STRETCH")), read
+    monkeypatch.setattr(bars_parts, "_near", lambda *_: True)
+    audit.audit(held)
+    assert len(read) == 12, read
+    for name, value in (("LEAP", Decimal(2)), ("_leap", lambda *_: True)):
+        monkeypatch.setattr(bars, name, value)
+        audit.audit(held)
+        assert len(read) == 12 + 3 * (1 + (name == "_leap")), read
+
+
+def test_the_judging_key_moves_on_a_helper_body_or_number_edit_and_not_on_set_order() -> None:
+    """A helper's changed body or a changed upper-case number moves the key; a set constant
+    gives the same text however it was built (hash order differs between processes)."""
+
+    class Ordered(frozenset[str]):
+        """A set whose text and iteration follow the order given, as another process's would."""
+
+        order: tuple[str, ...] = ()
+
+        def __iter__(self) -> Iterator[str]:
+            return iter(self.order)
+
+        def __repr__(self) -> str:
+            return "Ordered" + repr(self.order)
+
+    def key(body: str, number: int, names: tuple[str, ...]) -> str:
+        module = types.ModuleType("judge")
+        module.__dict__["Ordered"] = Ordered
+        source = f"LIMIT = {number}\nNAMES = Ordered({names!r})\ndef _near(x):\n    {body}\n"
+        Ordered.order = names
+        exec(compile(source, "judge.py", "exec"), module.__dict__)  # noqa: S102 - a tiny fixture
+        module.__dict__["_near"].__module__ = "judge"
+        linecache.cache["judge.py"] = (len(source), None, source.splitlines(True), "judge.py")
+        return audit._judging_code(module)
+
+    base = key("return x", 1, ("a", "b"))
+    assert key("return not x", 1, ("a", "b")) != base
+    assert key("return x", 2, ("a", "b")) != base
+    assert key("return x", 1, ("b", "a")) == base
+
+
 def test_a_studied_leveraged_line_is_audited_on_its_own_facts_never_as_a_plain_one(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -277,3 +363,29 @@ def test_a_daily_line_that_moves_over_a_quarter_on_the_day_its_price_source_chan
         for held in (real, replace(spliced, leverage=3)):
             patch.setattr(audit, "line_of", lambda *_, held=held: held)
             assert audit._audited(store, "LSE", "ZZSP", bars.DAILY) == (8, []), held
+
+
+def test_a_lines_daily_bars_are_judged_once_and_its_intraday_spans_never_counted_as_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A line holding daily, hourly and one-minute bars: its daily bars are read and judged
+    once, never again under each other span it holds, and the report names the two other spans
+    as not audited, counting only the four daily bars it judged."""
+    store, ten, line = tmp_path / "bars.db", Decimal(10), LINES[0]
+    days = [Bar(DAY - timedelta(n), ten, ten + 1, ten - 1, ten, 5) for n in range(4)]
+    hour = datetime(2026, 12, 8, 15, tzinfo=UTC)
+    with bars.writing(store) as round_:
+        round_.daily(line, days)
+        round_.timed(line, "1h", [Timed("1h", hour, ten, ten + 1, ten - 1, ten, 5)])
+        round_.timed(line, "1m", [Timed("1m", hour, ten, ten + 1, ten - 1, ten, 5)])
+    read: list[Line] = []
+
+    def spy(path: Path, held: Line) -> tuple[Bar, ...]:
+        read.append(held)
+        return bars.daily(path, held)
+
+    monkeypatch.setattr("desk.audit.daily", spy)
+    told = audit.audit(store)
+    assert read == [line]
+    assert told.startswith("bars audit: 3 lines, 4 bars")
+    assert "2 lines not audited" in told

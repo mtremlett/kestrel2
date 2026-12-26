@@ -44,6 +44,7 @@ from desk.store import Bar
 from desk.strategy import ARITHMETIC, STRATEGIES, Action, Rule, _run
 from lab import grid, rulebook
 from lab.intraday_names import INTRADAY_NAMES
+from lab.presets import STOP_BLOCKS, Overlay
 from lab.spec import Holding, Reads, SpecRule
 
 ROOT = Path(__file__).parents[1]
@@ -331,6 +332,38 @@ def _held(cell: Cell, bars: Sequence[Bar], fed: bool = False, prices: Priced = N
             was = held[-1] if held else False
             held.append({Action.BUY: True, Action.SELL: False}.get(decision.action, was))
     return held
+
+
+#: The families the fast engine answers for many settings at once, searched by `grid_search`.
+FAMILIES = {"ema_cross": grid.ema_cross}
+Decided = (
+    list[tuple[int, int | None]] | str
+)  #: the bars each buy and sale was decided on, or why not
+
+
+def _stopped(rule: tuple[grid.Bools, grid.Bools], p: grid.Prices, stop: Overlay) -> Decided:
+    """One setting's trades under one of his stops, or why floating point could not call them."""
+    try:
+        return grid.trades(grid.overlaid(rule, p, stop))
+    except grid.TooClose as fault:
+        return str(fault)
+
+
+def family(
+    name: str, bars: Sequence[Bar], settings: Sequence[tuple[int, ...]]
+) -> list[dict[Overlay, Decided]]:
+    """Each setting's trades under each of his stops, from the fast engine, the one reader of its
+    arrays (canon B2); a batch floating point cannot call is tried one by one."""
+    p = grid.prices(bars)
+    try:
+        enter, stay = FAMILIES[name](p, settings)
+    except grid.TooClose as fault:
+        if len(settings) > 1:
+            return [row for one in settings for row in family(name, bars, [one])]
+        return [dict.fromkeys(STOP_BLOCKS, str(fault))]
+    return [
+        {s: _stopped((enter[n], stay[n]), p, s) for s in STOP_BLOCKS} for n in range(len(settings))
+    ]
 
 
 def _nights(cell: Cell, bars: Sequence[Bar]) -> tuple[Trade, ...]:

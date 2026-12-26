@@ -580,10 +580,14 @@ def _leave(side: Side, run: Plan) -> str:
             raise TimeoutError(f"{silent}; shares {BARE}: {bare}") from silent  #: no stop is left
     if strange:
         raise ValueError(f"the account is not as found: {'; '.join(strange)}")
+    unsold = tuple(side.broker.cancel())  #: a halted line leaves its sale working: pulled
     found, here = side.check(), _here(side.root, run.second.line.venue)
     held = {s: n for s, n in here.items() if s not in side.out}
-    if found or held:
-        raise ValueError(f"the account is not as found: the book holds {held}; the check: {found}")
+    if found or held or unsold:
+        raise ValueError(
+            f"the account is not as found: the book holds {held}; the check: {found}; "
+            f"left working and cancelled: {unsold}"
+        )
     return "; ".join(did) or PUT_BACK
 
 
