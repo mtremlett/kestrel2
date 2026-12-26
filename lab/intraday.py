@@ -206,6 +206,7 @@ RULES: dict[str, type[OpeningRangeBreakout] | type[IntradayMeanReversion]] = {
     "opening_range_breakout": OpeningRangeBreakout,
     "intraday_mean_reversion": IntradayMeanReversion,
 }
+UNSET_RULES = {"morning_mend": MorningMend}  #: rules written, refused by name, in no set yet
 WORDS = {  #: each span's word in a trial's name, the span the store holds it as, its own name
     Span.ONE_MINUTE: ("one-minute", "1m", "1m"),
     Span.FIVE_MINUTES: ("five-minute", store.FIVE, store.FIVE),
