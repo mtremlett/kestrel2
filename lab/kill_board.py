@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import statistics
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import date
+from pathlib import Path
+from typing import Any, TypeVar
+
+import numpy as np
 
 LINE_TIMES = 1.5
 
@@ -211,3 +216,100 @@ def ticket_refused(file: DeathFile | None, strategy: str, day: date) -> str:
     if file.written >= day:
         return f"death file for {strategy} written {file.written}, not before {day}: no ticket"
     return ""
+
+
+_Line = TypeVar("_Line", Deaths, CostLine, TurnoverLine, IndexLine)
+DEATH_LINES_FILE = "death_lines.json"
+
+
+@dataclass(frozen=True)
+class Board:
+    """A strategy's four death lines, each carrying the day it was written."""
+
+    fall: Deaths
+    cost: CostLine
+    turnover: TurnoverLine
+    index: IndexLine
+
+
+def _stored(board: Board) -> dict[str, dict[str, object]]:
+    """The board as plain data, each day as text."""
+    out: dict[str, dict[str, object]] = {}
+    for name, line in asdict(board).items():
+        out[name] = {**line, "written": line["written"].isoformat()}
+    return out
+
+
+def _read(path: Path) -> dict[str, dict[str, dict[str, object]]]:
+    """The file's strategies, empty when none was ever kept."""
+    if not path.exists():
+        return {}
+    with path.open(encoding="utf-8") as handle:
+        found: dict[str, dict[str, dict[str, object]]] = json.load(handle)
+    return found
+
+
+def _line(kind: type[_Line], data: dict[str, Any]) -> _Line:
+    """One line rebuilt from its stored data."""
+    day = date.fromisoformat(str(data["written"]))
+    return kind(**{**data, "written": day})
+
+
+def kept(folder: Path, strategy: str) -> Board | None:
+    """The strategy's kept lines, or None when it has none."""
+    data = _read(folder / DEATH_LINES_FILE).get(strategy)
+    if data is None:
+        return None
+    return Board(
+        _line(Deaths, data["fall"]),
+        _line(CostLine, data["cost"]),
+        _line(TurnoverLine, data["turnover"]),
+        _line(IndexLine, data["index"]),
+    )
+
+
+def keep(folder: Path, strategy: str, board: Board) -> None:
+    """Keep the lines once; the same again changes nothing, a different set is refused."""
+    existing = kept(folder, strategy)
+    if existing is not None:
+        if existing != board:
+            raise ValueError(f"{strategy}: lines already kept differ; a fresh judgement is needed")
+        return
+    path = folder / DEATH_LINES_FILE
+    everything = _read(path)
+    everything[strategy] = _stored(board)
+    path.write_text(json.dumps(everything, indent=1, sort_keys=True), encoding="utf-8")
+
+
+BACKTEST_DAYS = 2520
+NEXT_YEAR_DAYS = 252
+DAILY_VOL = 0.01
+CLAIMED_SHARPE = 1.0  # every backtest shows this edge; the planted Sharpe is the next year's
+_YEAR_ROOT = 252**0.5
+
+
+def _closes(gains: Sequence[float]) -> list[float]:
+    """An account's closes, starting from one, after each daily gain."""
+    account = 1.0
+    closes: list[float] = []
+    for gain in gains:
+        account *= 1 + gain
+        closes.append(account)
+    return closes
+
+
+def false_stops(seed: int, strategies: int, sharpe: float) -> float:
+    """Share of planted strategies of a true Sharpe whose next year falls past their own line."""
+    if strategies < 1:
+        raise ValueError(f"strategies must be at least one, got {strategies}")
+    rng = np.random.default_rng(seed)
+    mean = sharpe * DAILY_VOL / _YEAR_ROOT
+    claimed = CLAIMED_SHARPE * DAILY_VOL / _YEAR_ROOT
+    stopped = 0
+    for _ in range(strategies):
+        backtest = rng.normal(claimed, DAILY_VOL, BACKTEST_DAYS).tolist()
+        year = rng.normal(mean, DAILY_VOL, NEXT_YEAR_DAYS).tolist()
+        line = written(_closes(backtest), date(2026, 12, 26))
+        if deepest_fall(_closes(year)) > line.fall:
+            stopped += 1
+    return stopped / strategies

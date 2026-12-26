@@ -47,23 +47,41 @@ def test_a_line_whose_newest_bar_ended_ten_minutes_ago_is_never_parked_as_late(
 def test_a_traded_line_whose_five_minute_feed_runs_twelve_minutes_late_is_named_late_never_green(
     tmp_path: Path,
 ) -> None:
-    """22 Dec from 08:43: London's five-minute bars came 10 to 14 minutes late in every round,
-    and the keeper's run read as well as on a timely day, since it parks a line only past 15
-    minutes (root-blocker row 614: LATE, MISSING and BLIND are three names; green under 7)."""
-    at = [_bar(m, 100) for m in (5, 10, 15, 20, 25, 30)]
-    hot, (timely, slow, later, none) = tmp_path / keeper.HOT, LINES
+    """22 Dec: bars came 10 to 14 minutes late and read as well; green under 7 (row 614)."""
+    hot, (_, slow, *_) = tmp_path / keeper.HOT, LINES
     with bars.writing(hot, Source.IBKR) as kept:
-        kept.five(timely, [at[1], at[0]])  # the newest ended at NOW
-        kept.five(slow, [at[3], at[2]])  # the newest ended 10 minutes before NOW
-        kept.five(later, [at[5], at[4]])  # the newest ended 20 minutes before NOW
-    told = keeper.watch(hot, [timely, slow, later, none], NOW + timedelta(minutes=2))
-    assert told["A"].startswith("green") and "2 minutes" in told["A"], told
-    assert told["B"].startswith("LATE") and "12 minutes" in told["B"], told
-    assert told["C"].startswith("LATE") and "22 minutes" in told["C"], told
-    assert told["D"].startswith("MISSING") and "minutes" not in told["D"], told
+        kept.five(slow, [_bar(15, 100)])  # ends 10 minutes before NOW
     six = keeper.watch(hot, [slow], NOW - timedelta(minutes=4))  # 6 minutes behind: green
     assert six["B"].startswith("green") and "6 minutes" in six["B"], six
     assert keeper.watch(hot, [slow], NOW - timedelta(minutes=115)) == {}  # London just opened
+
+
+def test_a_line_three_five_minute_bars_behind_is_named_blind_and_a_slower_one_late(
+    tmp_path: Path,
+) -> None:
+    """RB-887: LATE, MISSING and BLIND are three names; a feed three bars behind is BLIND."""
+    hot, (timely, slow, stopped, none) = tmp_path / keeper.HOT, LINES
+    with bars.writing(hot, Source.IBKR) as kept:
+        kept.five(timely, [_bar(5, 100)])  # ends at NOW
+        kept.five(slow, [_bar(15, 100)])  # ends 10 minutes before NOW
+        kept.five(stopped, [_bar(25, 100)])  # ends 20 minutes before NOW
+    told = keeper.watch(hot, [timely, slow, stopped, none], NOW + timedelta(minutes=2))
+    assert told["A"].startswith("green") and "2 minutes" in told["A"], told
+    assert told["B"].startswith("LATE") and "12 minutes" in told["B"], told
+    assert told["C"].startswith("BLIND") and "22 minutes" in told["C"], told
+    assert told["D"].startswith("MISSING") and "minutes" not in told["D"], told
+    edge = keeper.watch(hot, [slow], NOW + timedelta(minutes=4))
+    assert edge["B"].startswith("LATE") and "14 minutes" in edge["B"], edge
+    past = keeper.watch(hot, [slow], NOW + timedelta(minutes=5))
+    assert past["B"].startswith("BLIND") and "15 minutes" in past["B"], past
+    venue = keeper.watch(hot, [slow, stopped], NOW + timedelta(minutes=2))
+    assert "login" in venue["LSE"], venue
+    said = [
+        words
+        for minute in range(1, 31)
+        for words in keeper.alarms(hot, [slow], NOW + timedelta(minutes=minute))
+    ]
+    assert len(said) == 1 and "B" in said[0], said
 
 
 def test_a_venue_whose_every_line_runs_late_is_named_once_with_the_market_data_login_first(

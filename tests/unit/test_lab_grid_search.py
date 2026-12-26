@@ -10,7 +10,16 @@ import pytest
 from test_strategy import _walk
 
 from desk.store import Bar
-from lab import cell, grid, grid_ichimoku, grid_roc, grid_sar, grid_search, history_bars
+from lab import (
+    cell,
+    grid,
+    grid_ichimoku,
+    grid_roc,
+    grid_sar,
+    grid_search,
+    grid_volume,
+    history_bars,
+)
 from lab.presets import Overlay
 
 #: (fast, slow): a tiny list of the EMA cross, the family searched first.
@@ -131,3 +140,48 @@ def test_rate_of_change_ichimoku_and_sar_are_searched_under_his_stops_and_a_trai
                 assert held[bought - 1 : end].all(), f"{name} {row.setting} {row.stop} held out"
                 made += 1
         assert made, f"{name} made no trade"
+
+
+def test_on_balance_volume_is_searched_under_his_stops_and_untrusted_volume_refused(
+    tmp_path: Path,
+) -> None:
+    """`search` takes "obv" (length): a buy only where on-balance volume first stands above its
+    average, held only while it stays above, under each of his three stops; a bar whose volume
+    is below nothing refuses the line rather than guessing it."""
+    assert "obv" in cell.FAMILIES, "the search knows no family named obv"
+    walk = _walk(3, 800)
+    settings = ((10,), (30,))
+    close = np.array([float(b.close) for b in walk])
+    volume = np.array([float(b.volume) for b in walk])
+    found = grid_search.search("obv", walk, settings, tmp_path / "obv")
+    assert found.tried == len(settings) * 3
+    made = 0
+    for row in found.rows:
+        held = grid_volume.obv_held("XYZ", close, volume, [row.setting[0]])[0]
+        for bought, sold, _, _ in row.trades:
+            end = len(walk) if sold is None else sold - 1
+            assert held[bought - 1 : end].all(), f"obv {row.setting} {row.stop} held out"
+            made += 1
+    assert made, "obv made no trade"
+    bad = (*walk[:400], replace(walk[400], volume=-1), *walk[401:])
+    with pytest.raises(ValueError, match="volume"):
+        grid_search.search("obv", bad, settings, tmp_path / "bad")
+
+
+def test_the_list_names_every_family_the_engine_answers_and_each_is_searched(
+    tmp_path: Path,
+) -> None:
+    """`WHOLE_RANGES` names every family `cell.FAMILIES` answers and no other, none over
+    100,000 settings; two families are each searched on one line under his three stops."""
+    left_out = sorted(set(cell.FAMILIES) - set(grid_search.WHOLE_RANGES))
+    assert not left_out, f"families the engine answers with no range in the list: {left_out}"
+    unknown = sorted(set(grid_search.WHOLE_RANGES) - set(cell.FAMILIES))
+    assert not unknown, f"listed families the engine does not answer: {unknown}"
+    large = [n for n, r in grid_search.WHOLE_RANGES.items() if len(r) > 100_000]
+    assert not large, f"listed whole though over 100,000 settings, not spaced: {large}"
+    bars = _walk(3, 800)
+    for name in ("ema_cross", "roc"):
+        settings = grid_search.WHOLE_RANGES[name][:2]
+        found = grid_search.search(name, bars, settings, tmp_path / name)
+        assert found.tried == len(found.rows) == 2 * 3, f"{name} not searched under his stops"
+        assert {row.setting for row in found.rows} == {tuple(s) for s in settings}

@@ -312,3 +312,26 @@ def test_each_rule_is_tried_at_every_span_and_every_try_is_counted(
     assert "Each is judged against 5 trials." in table  # the rows' lines added up
     assert "| intraday_mean_reversion 30m | ISF (LSE) | no room |" in table  # named, no FAULT
     assert table.count("| all lines pooled |") == 5
+
+
+def _mend(closes: dict[int, float]) -> dict[int, Action]:
+    day = date(2026, 11, 16)
+    t = venues.hours("LSE", day).open
+    c = [Decimal(str(closes.get(n, 100))) for n in range(102)]
+    bars_ = [Candle(t + timedelta(minutes=5 * n), x, x, x, x, 1, "x") for n, x in enumerate(c)]
+    got = intraday.run("morning_mend", lab_intraday.MorningMend(), "LSE", "3NVD", bars_)
+    return {n: d.action for n, d in enumerate(got) if d.action is not Action.HOLD}
+
+
+def test_morning_mend_buys_a_falling_morning_at_eleven_and_sells_at_half_past_one_or_its_stop() -> (
+    None
+):  # noqa: E501 - the card's check names this test
+    """The bar ending 11:00 is the 36th of an LSE day from 08:00, the bar ending 13:30 the 66th."""
+    falling = dict.fromkeys(range(1, 102), 99.0)
+    assert _mend(falling) == {35: Action.BUY, 65: Action.SELL}
+    assert _mend(dict.fromkeys(range(1, 102), 101.0)) == {}  # a rising morning buys nothing
+    stopped = {**falling, **dict.fromkeys(range(40, 102), 97.9)}  # past 1% under 99
+    assert _mend(stopped) == {35: Action.BUY, 40: Action.SELL}
+    late = {**dict.fromkeys(range(1, 36), 101.0), **dict.fromkeys(range(36, 102), 95.0)}
+    assert _mend(late) == {}  # a fall after 11:00 buys nothing
+    assert lab_intraday.MorningMend.picked_from == 34_335
