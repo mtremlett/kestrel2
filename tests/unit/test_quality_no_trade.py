@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from desk import bars, orders, quality
+from desk import backfill, bars, orders, quality
 from desk.lines import LINES
 from desk.quality_kinds import Finding, Kind
 from desk.spans import Timed
@@ -17,7 +17,7 @@ NOW = datetime.combine(TODAY, time(), UTC)
 P = Decimal(600)
 
 
-def test_a_weekly_bar_is_fresh_for_the_last_complete_week_and_stale_after_a_fortnight(
+def test_a_weekly_bar_is_fresh_for_the_last_complete_week_and_stale_after_a_fortnight_never_no_trade(
     tmp_path: Path,
 ) -> None:
     mondays = (date(2026, 11, 2), date(2026, 11, 9), date(2026, 11, 16))
@@ -28,7 +28,10 @@ def test_a_weekly_bar_is_fresh_for_the_last_complete_week_and_stale_after_a_fort
         at = datetime.combine(monday, time(), UTC)
         with bars.writing(path, bars.Source.IBKR) as held:
             held.timed(SPY, "1wk", [Timed("1wk", at, P, P, P, P, 5)])
-        assert quality.cell(path, SPY, "1wk", NOW) == why
+        for line, span in ((SPY, "1wk"), (ISF, "1h")):  # a week, and a cell holding no bar,
+            backfill.keep_cell_empty(path, line, span, backfill.PULL_SOURCES, TODAY)  # never
+        assert quality.cell(path, SPY, "1wk", NOW) == why  # NO TRADE, every source empty
+        assert getattr(quality.cell(path, ISF, "1h", NOW), "kind", None) is Kind.GAP
 
 
 def test_a_no_trade_cell_counts_green_in_the_table_and_hover_and_its_buy_is_refused_by_age(
