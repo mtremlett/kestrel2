@@ -265,6 +265,12 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Seen failing: job-greenkeeper, 25 Dec 2026, three runs with no end after 3,300 seconds, the last stack waiting in a thread wait with no limit.
   Done when: the test plants a fetch that never returns while the clock runs past the batch's time, and the batch comes back within ten seconds saying a fetch was cut at its time. Measured on main: the batch never returns (no end in 10 seconds) at 8425bf6f8.
   {id: data-store-batch-gives-up-a-stuck-fetch; outcome: fl; goal: FL; files: desk/store_fill.py, tests/unit/test_store_fill.py; evidence: job-greenkeeper; check: tests/unit/test_store_fill.py::test_a_fetch_that_never_returns_is_given_up_at_the_batchs_time}
+- [ ] **The greenkeeper's pass opens a write on the databases only for bars it lands, never an empty commit for each timeframe of each line** Its row RB-866: a lane build over the greenkeeper waits on tests that spend most of their time on empty database commits, because every pass opens a write round for each of a line's timeframes even when nothing is rolled. Card the cause of the day-phases record once: the build phase is a median 42.95 minutes of a 10-minute card, and a DATA build reruns the greenkeeper's tests on every try.
+  Must be true: a greenkeeper pass opens a write round on the databases only when it has bars to land, so a line with nothing new to roll costs no commit, and the pass (and every test of it) is not slowed by empty writes.
+  Seen failing: 26 Dec 2026, timed here: the two slowest greenkeeper tests take 30 and 20 seconds, 11 of the 13 seconds profiled spent opening and committing 990 write rounds for 55 lines, 18 a line, nearly all landing no bar; with the empty rounds skipped the same tests take 8 seconds each.
+  Done when: the test rolls two lines that each have one week of daily prices and sees two bars land from exactly two write rounds, not sixteen.
+  Measured on main: 30.3 seconds for the slowest greenkeeper test at 8c6132079.
+  {id: data-greenkeeper-pass-writes-only-what-it-lands; outcome: fl; goal: enabler; files: desk/history_write.py, tests/unit/test_history_write.py; evidence: records-day-phases, his-2026-12-17; check: tests/unit/test_history_write.py::test_a_greenkeeper_pass_opens_a_write_round_only_for_bars_it_lands}
 
 ## Phase 2 — the money path, in simulation
 
