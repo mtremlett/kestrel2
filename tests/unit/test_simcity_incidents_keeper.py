@@ -3,6 +3,7 @@ lived as a scenario: green when a round beside a held long database ends, red wh
 
 from __future__ import annotations
 
+import contextlib
 import sqlite3
 from collections.abc import Sequence
 from datetime import datetime, timedelta
@@ -11,7 +12,7 @@ from pathlib import Path
 import pytest
 from test_simcity import NOW, RATES, ROOM, SHORT
 
-from desk import keeper_live, simcity, simcity_incidents
+from desk import bars, keeper_live, simcity, simcity_incidents
 from desk.keeper_live import Ask
 from desk.lines import Line
 
@@ -41,3 +42,18 @@ def test_a_keeper_round_beside_a_held_long_database_ends_and_rolling_in_it_is_re
     monkeypatch.setattr(keeper_live, "rounds", rolled)
     with pytest.raises(sqlite3.OperationalError, match="locked"):  #: job:keeper, 1 December
         simcity.run(tmp_path / "rolled", SHORT, ROOM, RATES, NOW, (1,))
+
+
+def test_a_keeper_round_behind_a_held_live_write_is_refused_by_name_and_without_that_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """14 December, job:keeper-live: the door names the wait; without it the bare lock ends it."""
+    event = ((simcity_incidents.LIVE_WAIT, simcity_incidents.keeper_live_wait),)
+    monkeypatch.setattr(simcity, "MORNINGS", event)
+    monkeypatch.setattr(simcity, "eventful", lambda rng, *_: rng.randrange(10**9) < 0)
+    result = simcity.run(tmp_path / "kept", SHORT, ROOM, RATES, NOW, (1,))
+    assert simcity_incidents.LIVE_WAIT not in str(result.broken)
+    assert simcity_incidents.LIVE_WAIT in result.census["day.run"]
+    monkeypatch.setattr(bars, "named", lambda _file, _seconds: contextlib.nullcontext())
+    with pytest.raises(sqlite3.OperationalError, match="locked"):
+        simcity.run(tmp_path / "bare", SHORT, ROOM, RATES, NOW, (1,))
