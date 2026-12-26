@@ -143,6 +143,36 @@ def link_lost(life: _Life, on: date) -> None:
     life.live(on)
 
 
+ROUND_LINK = "a link lost and restored as a round starts is a conformance ledger row naming it"
+_1102 = "the gateway says 1102: Connectivity between IBKR and Trader Workstation has been restored."
+
+
+def round_link(life: _Life, on: date) -> None:
+    """The gateway's 2110 and then its 1102 reach a conformance round before it sends anything
+    (10 December, conformance-london, Disconnected): the soak must keep its row, naming the
+    link, and let the error stand; nothing is sent."""
+    sent = len(life.pretend.submitted())
+
+    def round_(_root: Path, _market: str, _clock: Callable[[], datetime]) -> tuple[bool, str]:
+        try:
+            raise Disconnected(_2110)
+        except Disconnected as lost:
+            raise Disconnected(_1102) from lost
+
+    home = life.desk / f"round-link-{on}"
+    try:
+        conformance_tape.soak(home, "london", lambda: datetime.combine(on, time(), UTC), round_)
+    except Disconnected:  #: the error stands: the job fails, loudly, as it must
+        ledger = home / conformance_tape.LEDGER
+        kept = ledger.open(encoding="utf-8") if ledger.is_file() else None
+        row = " ".join(kept) if kept else ""  #: streamed: the ledger grows
+    else:
+        row = ""
+    told = "Disconnected" in row and "1102" in row and "london" in row
+    life.promise(ROUND_LINK, told and len(life.pretend.submitted()) == sent)
+    life.live(on)
+
+
 SLOW_REASON = (
     "a slow answer to the read of a cancelled order's reason never ends the conformance round"
 )
