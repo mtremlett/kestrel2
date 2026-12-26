@@ -43,7 +43,7 @@ def _gains(
         out[name] = []
         for setting, stops in zip(settings, cell.family(family, bars, settings), strict=True):
             for stop, decided in stops.items():
-                key = f"{setting} {STOP_BLOCKS[stop][0]}"
+                key = f"{setting} {stop.value}"
                 if isinstance(decided, str):
                     out[name].append((key, None))
                     continue
