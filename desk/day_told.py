@@ -57,6 +57,21 @@ def _currency(
 RISK_FREE = Decimal("0.04")
 
 
+BANK_RATE = "bank-rate.txt"
+
+
+def bank_rate(root: Path, day: date) -> tuple[date, Decimal] | None:
+    """RB-521: the newest Bank Rate kept on or before the day, as (its date, the yearly rate),
+    from lines of a date then the rate in per cent; None when none is kept."""
+    path, kept = root / BANK_RATE, list[tuple[date, Decimal]]()
+    if path.exists():
+        with path.open(encoding="utf-8") as lines:
+            kept = [
+                (date.fromisoformat(w[0]), Decimal(w[1]) / 100) for r in lines if (w := r.split())
+            ]
+    return max((k for k in kept if k[0] <= day), default=None)
+
+
 def _interest(
     root: Path,
     archive: Mapping[Line, Sequence[Bar]],
@@ -64,17 +79,24 @@ def _interest(
     settings: Settings,
     tell: book.Tell | None,
 ) -> None:
-    """BIC-03: what the capital's idle cash earned at RISK_FREE from the first fill to this day,
-    told once a day beside the profit, not in it: the day's profit must equal the ledger's and
-    the broker's (day_parts reconcile), which interest is in neither. Only when positive."""
-    if tell is None:
-        return  #: nobody to tell: the sum (a read of every fill's day) is not made
+    """BIC-03: what the capital's idle cash earned at the kept Bank Rate from the first fill to
+    this day, told once a day beside the profit, not in it (day_parts reconcile: neither the
+    ledger nor the broker holds it). With no Bank Rate kept, no pounds are told, only that."""
+    if tell is None or not (fills := book.fills(root)):
+        return  #: nobody to tell, or nothing has traded: the sum is not made
+    first, rate = min(f.day for f in fills), bank_rate(root, day)
+    if rate is None:
+        tell(f"interest {day}", f"INTEREST: no Bank Rate is kept, so none is told since {first}.")
+        return
     earned = day_money.idle_interest(
-        root, archive, day, book.pounds_per(root), settings.capital, RISK_FREE
+        root, archive, day, book.pounds_per(root), settings.capital, rate[1]
     )
     if earned is not None and earned > 0:
-        first = min(f.day for f in book.fills(root))
-        tell(f"interest {day}", f"INTEREST: £{earned:.2f} earned on idle cash since {first}.")
+        tell(
+            f"interest {day}",
+            f"INTEREST: £{earned:.2f} earned on idle cash since {first}, at the Bank Rate "
+            f"{rate[1] * 100:.2f}% read {rate[0]}.",
+        )
 
 
 def _blocked_week(

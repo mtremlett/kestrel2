@@ -238,7 +238,11 @@ def test_the_currency_apart_from_trading_is_told_once_a_trade_has_closed(tmp_pat
     assert [n for n, _ in told] == ["currency 2025-11-11"] and "£-25" in told[0][1]
 
 
-def test_the_interest_on_idle_cash_is_told_once_a_fill_has_begun_it(tmp_path: Path) -> None:
+def test_the_interest_on_idle_cash_is_worked_at_the_kept_bank_rate_and_none_kept_is_said(
+    tmp_path: Path,
+) -> None:
+    """RB-521: idle cash earns the Bank Rate kept with its date, never a typed 4%; at 2% the
+    interest is half the 4% figure (2.18 there), and with no reading kept no pounds are told."""
     told, broker = list[tuple[str, str]](), Pretend(BARS, {})
     day._interest(tmp_path, BARS, TUE, ROOM, lambda n, w: told.append((n, w)))
     assert told == []
@@ -246,7 +250,14 @@ def test_the_interest_on_idle_cash_is_told_once_a_fill_has_begun_it(tmp_path: Pa
     book.record_rates(tmp_path, MON, {"GBP": Decimal(1)})
     book.send(tmp_path, broker, Order("o-4", A, 1, *map(Decimal, (50, 1, 45))), ROOM)
     day._interest(tmp_path, BARS, TUE, ROOM, lambda n, w: told.append((n, w)))
-    assert [n for n, _ in told] == ["interest 2025-11-11"] and "£2.18" in told[0][1]
+    assert [n for n, _ in told] == ["interest 2025-11-11"]
+    assert "£" not in told[0][1] and "Bank Rate" in told[0][1]
+    told.clear()
+    (tmp_path / "bank-rate.txt").write_text("2025-11-03 2.00\n2025-11-12 9.00\n", encoding="utf-8")
+    day._interest(tmp_path, BARS, TUE, ROOM, lambda n, w: told.append((n, w)))
+    assert [n for n, _ in told] == ["interest 2025-11-11"]
+    words = told[0][1]
+    assert "£1.09" in words and "Bank Rate" in words and "2025-11-03" in words
 
 
 def test_a_desk_side_that_could_not_open_never_reads_as_no_loss(tmp_path: Path) -> None:
