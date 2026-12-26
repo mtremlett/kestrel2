@@ -568,6 +568,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
   Deletes: the old weekend break test of the same case, which this one replaces
   Measured on main: 100 desk days, 156 s, at ec563c397
   {id: money-weekend-break-test-in-two-dozen-days; outcome: fl; goal: enabler; files: tests/unit/test_simcity_gaps.py, desk/simcity.py; evidence: his-2026-12-26; check: tests/unit/test_simcity_gaps.py::test_a_weekend_break_of_the_books_agreement_turns_red_in_two_lives_of_two_dozen_days}
+- [ ] **Each sale of a judged strategy's paper line keeps why it was sold, so a lost trade can be explained** Part of RB-950. Must be true: whenever the desk sells a line a judged strategy held, it keeps one row naming that sale, the strategy and the reason in plain words: its ticket no longer names the line, the board's newest verdict refused it, the tickets file is gone, or the file lapsed. Seen failing: the audit of 26 Dec found the desk keeps why each ticket was bought but nothing on why one was sold, so a lost trade cannot be explained. Done when: the test sells the held gold line each of those four ways and finds exactly one kept sale row each time, naming the sale, the strategy and that reason.
+  {id: money-ticket-sale-keeps-its-reason; outcome: fl; goal: FL; files: desk/tickets.py, tests/unit/test_tickets.py; evidence: records-audit-217; check: tests/unit/test_tickets.py::test_every_sale_of_a_ticket_keeps_its_reason_once}
 
 ## Phase 3 — the money path, on paper
 
