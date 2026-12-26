@@ -145,9 +145,30 @@ class _Life:
         named = odd and held == stopped == mine
         self.promise("no line is named on a day the book is the broker's", not named)
         faults = sorted(f.name for f, n in self.pretend.met.items() if f and n > met[f])
-        self.caused.append(", ".join(faults) or scenario or "")
+        cause = ", ".join(faults) or scenario or ""
+        if not faults and self._held_over(record, held, mine, on):
+            cause = self.caused[-1]
+        self.caused.append(cause)
         self.records.append(record)
         return record
+
+    def _held_over(
+        self, record: day.Record, held: dict[str, int], mine: dict[str, int], on: date
+    ) -> bool:
+        """Whether the day carries the day before's cause: it has none of its own and every line
+        apart was apart before, stray shares unsold, as many in the book as at the broker, shut."""
+        from desk.simcity import DAY
+
+        if (self.census.scenario or DAY) != DAY or not self.caused:
+            return False
+        apart = {m.partition(":")[0] for m in record.mismatches}
+        if not apart:
+            return False
+        before = self.records[-1].mismatches if self.records else ()
+        priced = {x.symbol for x, bars in self.market.items() if any(b.day == on for b in bars)}
+        strays = bool(apart) and apart <= {m.partition(":")[0] for m in before}
+        same = all(held.get(s) == mine.get(s) for s in apart) and not apart & priced
+        return strays and same
 
     def _run(self, saved: Archive, on: date) -> day.Record:
         try:
