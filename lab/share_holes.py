@@ -45,3 +45,29 @@ def holes(named: tuple[str, ...], held: tuple[str, ...]) -> Holes:
         raise ValueError(f"held companies not on the strategy's list: {', '.join(off)}")
     have = set(held)
     return Holes(missing=tuple(n for n in named if n not in have), of=len(named))
+
+
+@dataclass(frozen=True)
+class Year:
+    """One year of an answer: its gain, its names with and without prices, the priced trades."""
+
+    gain: float
+    priced: int
+    missing: int
+    trades: int
+
+
+def bound(years: list[Year], risk: float) -> float:
+    """The gain less a full stop on each trade a missing name would make at the priced rate."""
+    blind = [y for y in years if y.priced <= 0]
+    if blind:
+        raise ValueError(f"a year with no priced names cannot be bounded: {blind[0]}")
+    return sum(y.gain - y.missing * y.trades / y.priced * risk for y in years)
+
+
+def sentence(missing: int, named: int, gain: float, bound: float) -> str:
+    """The words beside every single-share figure: the holes, the figure and its harsh bound."""
+    return (
+        f"Judged on shares that still trade today: {missing} of {named} named companies have"
+        f" no prices; gain {gain:.1%}, {bound:.1%} if each lost its full stop every time."
+    )
