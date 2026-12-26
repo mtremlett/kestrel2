@@ -24,8 +24,8 @@
 # year was not opened.
 # A JUDGED RUN STANDS BEHIND EVERY ROW, by the dates in the desk's kept record, no figure of it
 # read: beside each mark is the day the board judged it, and by how many ladders that day. The next
-# run is another try, not a first look, so each row's `tried` now names its judged run, as it names
-# the trial run of 22 Dec, and luck's mark counts it. That line is the only change to the rows, and
+# run is another try, not a first look, so each row's `tried` now names its judged run (the 33 name
+# their trial run of 22 Dec too), and luck's mark counts it. That line alone changed in the rows, and
 # it moves no holding.
 # A row whose holdings ever differ is not marked again: it leaves [rows], named here with the first
 # session that differs and the commit, and is refused as not frozen; put back, it is a new try.
