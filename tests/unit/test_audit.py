@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 
 from desk import audit, bars, collector, lines, listing, store_parts
+from desk import store as store_module
 from desk.bars_parts import StoreWait
 from desk.lines import LINES, POLLED_LINES, Line
 from desk.snapshot import DATABASES
@@ -200,6 +201,45 @@ def test_an_edit_beside_the_bars_rules_keeps_every_lines_audit_and_a_lines_own_f
     edited(store_parts)
     audit.audit(store)
     assert len(read) == 4, read
+
+
+def test_an_edit_in_the_store_files_outside_the_code_that_judges_a_bar_keeps_every_lines_audit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Seven merges to the store's files since 17 Dec each threw away every kept answer, so no
+    audit finished (RB-877): an edit that judges no bar keeps each line's answer; a change to
+    the code that judges a bar still judges every line again."""
+    day, ten = DAY, Decimal(10)
+    held = tmp_path / "bars.db"
+    days = [Bar(day - timedelta(n), ten, ten + 1, ten - 1, ten, 5) for n in range(4)]
+    with bars.writing(held) as round_:
+        for line in LINES[:3]:
+            round_.daily(line, days)
+    first, read = audit.audit(held), []
+
+    def spy(path: Path, line: Line) -> tuple[Bar, ...]:
+        read.append(line)
+        return bars.daily(path, line)
+
+    def edited(module: Any) -> None:
+        copy = tmp_path / f"edited_{Path(str(module.__file__)).name}"
+        source = Path(str(module.__file__)).read_text(encoding="utf-8")
+        copy.write_text(source + "\n# an edit that judges no bar\n", encoding="utf-8")
+        monkeypatch.setattr(module, "__file__", str(copy))
+
+    monkeypatch.setattr("desk.audit.daily", spy)
+    for module in (bars, store_module):
+        edited(module)
+    assert audit.audit(held) == first
+    assert read == [], read
+
+    def stricter(line: Line, *rest: Any) -> Any:
+        return store_clean(line, *rest)
+
+    monkeypatch.setattr(store_module, "_clean", stricter)
+    monkeypatch.setattr("desk.audit.cleaned", stricter)
+    assert audit.audit(held) == first
+    assert len(read) == 3, read
 
 
 def test_a_studied_leveraged_line_is_audited_on_its_own_facts_never_as_a_plain_one(

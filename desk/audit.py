@@ -87,8 +87,10 @@ _SAVE_EVERY = 250  #: lines re-judged between saves, so a run cut short keeps it
 
 def _rules() -> str:
     """The code that judges a bar as one key; an edit beside it keeps each line (`_fingerprint`)."""
-    digest = hashlib.sha256(inspect.getsource(_audited).encode())
-    for module in (store, store_parts, store_scope, venues, bars):
+    judging = (_audited, _spliced, cleaned, checked, bars.by_day)
+    digest = hashlib.sha256("".join(inspect.getsource(f) for f in judging).encode())
+    digest.update(f"{AGREE}{SPLICE}".encode())
+    for module in (store_parts, store_scope, venues):
         with Path(str(module.__file__)).open("rb") as source:
             digest.update(hashlib.file_digest(source, "sha256").digest())
     return digest.hexdigest()
