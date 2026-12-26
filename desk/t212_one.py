@@ -488,6 +488,16 @@ def _troubles(s: Seen, now: Mind) -> dict[str, str]:
     return out
 
 
+def _tight(s: Seen, now: Mind) -> dict[str, str]:
+    """His stop nearer the price than one normal dip of the fund: a fact, never an order."""
+    if not now.near or now.own is None or s.doubt:
+        return {}
+    return {
+        "tight": f"TOO TIGHT: your stop {shown(now.own, s.held.unit)} is nearer the price than one"
+        f" normal dip of this fund ({now.dip or ZERO:.1%}); a dip that size would hit it"
+    }
+
+
 def decide(s: Seen, was: Mind | None) -> One:
     """THE ONE INSTRUCTION for a holding at a look, whether he is to be told, and what the next look
     must know. The same answer fills his table: nothing else decides what he is told to do."""
@@ -514,6 +524,7 @@ def decide(s: Seen, was: Mind | None) -> One:
         least = max((now.stop or ZERO) * (1 + PER_CENT), s.price * (1 - (now.dip or 1)))
         near = own is not None and now.dip is not None and least < own < s.price
         now, news = replace(now, own=own, near=near), news or near
+    troubles |= _tight(s, now)
     news = news or now.stop != stop or bool(events) or bool(set(troubles) - set(before))
     if now.stop != stop:
         now = replace(now, since=s.at, to=s.at)

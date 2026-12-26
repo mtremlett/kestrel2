@@ -552,3 +552,10 @@ def test_a_stop_rises_only_to_a_level_one_per_cent_under_the_price() -> None:
     assert t.look("107", gap=GAP, dip=D("0.1")).mind.stop == D(99)
     near = t.look("112", gap=replace(GAP, high=D(112)), dip=D("0.005"))  #: would be 111.44
     assert near.mind.stop == D(99)
+
+
+def test_a_stop_of_his_nearer_the_price_than_one_normal_dip_is_told_too_tight() -> None:
+    tight = Told((("99.5", 10),)).look("100", dip=D("0.05"))
+    assert tight.troubles.get("tight", "").startswith("TOO TIGHT")
+    calm = Told((("97", 10),)).look("100", dip=D("0.02"))
+    assert "tight" not in calm.troubles
