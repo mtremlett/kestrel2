@@ -328,3 +328,13 @@ def test_the_old_row_replacer_counts_lines_left_and_ends_red_only_for_a_half_rep
     said, code = headstart_days.old_run(path, lines, whole, 3)
     assert code == 0 and "BBB" in said and "FAULT" not in said, said
     assert bars.by_day(path, lines[0])[first] is not Source.ARCHIVE, "the lacking day stands"
+
+
+def test_an_old_row_far_in_time_from_an_archive_row_is_not_half_replaced(tmp_path: Path) -> None:
+    path, line = tmp_path / bars.LIVE, Line("AAA", "US", "USD", 1)
+    early, late = date(2011, 2, 1), date(2013, 2, 1)
+    with bars.writing(path, Source.DATABASE) as old:
+        old.days(line, [_flat(early, "10"), _flat(late, "30"), _flat(date(2013, 2, 4), "30")])
+    said, code = headstart_days.old_run(path, [line], lambda _: [_flat(late, "30.1")], 1)
+    assert bars.by_day(path, line)[late] is Source.ARCHIVE, said
+    assert code == 0 and "FAULT" not in said, said  # doubled in two years: no fault

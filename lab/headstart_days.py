@@ -38,6 +38,7 @@ from lab import headstart, universe
 ROWS = "SELECT ts, open, high, low, close, volume FROM ohlcv WHERE ticker = ? AND timeframe = '1d'"
 YARDSTICKS = ("SPY", "QQQ", "ISF", "VUAG")
 PENCE = Decimal("0.01")
+BESIDE = 7  #: days apart that an old row and an archive row still stand beside each other
 QUARTER_APART = Decimal(
     "0.25"
 )  #: a replaced line's old and archive closes may not be further apart
@@ -271,12 +272,17 @@ def _pending(path: Path, lines: list[Line]) -> list[Line]:
 
 
 def _half_replaced(path: Path, line: Line) -> bool:
-    """The line holds an old row and an archive row whose closes are over a quarter apart."""
+    """An old row and an archive row within BESIDE days, next held days, over a quarter apart."""
     kinds = bars.by_day(path, line)
     closes = {bar.day: bar.close for bar in bars.daily(path, line)}
-    old = [closes[d] for d, s in kinds.items() if s in backfill.OLD_KINDS]
-    new = [closes[d] for d, s in kinds.items() if s is Source.ARCHIVE]
-    return any(abs(n / o - 1) > QUARTER_APART for o in old for n in new)
+    days = sorted(kinds)
+    return any(
+        (kinds[a] in backfill.OLD_KINDS) != (kinds[b] in backfill.OLD_KINDS)
+        and Source.ARCHIVE in (kinds[a], kinds[b])
+        and (b - a).days <= BESIDE
+        and abs(closes[b] / closes[a] - 1) > QUARTER_APART
+        for a, b in zip(days, days[1:], strict=False)
+    )
 
 
 def old_run(
