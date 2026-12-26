@@ -9,7 +9,7 @@ import random
 import re
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -45,12 +45,7 @@ FIRST, SALE = "a market buy at the open, its stop resting", "a sale, the stop ca
 ZOO, MOVED = "a zoo buy under its stop", "its stop moved, then the share sold"
 UNFILLED_LIMIT = "a limit that cannot fill, cancelled and seen gone"  #: a seed's own step
 RESTORED = "a stop gone missing, put back by the desk's own recovery"
-NEEDS = {
-    RESTORED: FIRST,
-    SALE: FIRST,
-    MOVED: ZOO,
-    TRIGGER: BOUGHT,
-}  #: each step, and the buy whose fill it needs
+NEEDS = {RESTORED: FIRST, SALE: FIRST, MOVED: ZOO, TRIGGER: BOUGHT}  #: step: the buy it needs
 ROOM = Settings(CAPITAL)  #: the desk's one capital sizes the orders, as on its own day
 NOT_SIZED = (Decimal(1), Decimal(1))  #: the gate refuses before a price is used
 Fall = Callable[[Order], str | None]  #: the market made to reach a buy's stop: what it found
@@ -78,6 +73,7 @@ class Plan:
     draw: tuple[int, ...] = DEFAULT_DRAW  #: the chain each slot takes its next step from
     moves: int = 1  #: how many times the zoo buy's stop is moved before its share is sold
     rest: Order | None = None  #: a seed's one-share limit buy priced to never fill, then cancelled
+    fx: Mapping[str, Decimal] = field(default_factory=dict)  #: today's pounds per unit, kept first
 
 
 @dataclass(frozen=True)
@@ -461,7 +457,7 @@ def plan(
     second = replace(sized("conf3"), quantity=1)
     never = (found[line][1] / 2).quantize(Decimal("0.01"))  #: half the market: it cannot fill
     rest = replace(sized("conf6"), quantity=1, limit=never) if 4 in draw else None
-    return Plan(today, refusal, first, sale, second, stamp, zoo, zoo_sale, draw, moves, rest)
+    return Plan(today, refusal, first, sale, second, stamp, zoo, zoo_sale, draw, moves, rest, fx)
 
 
 def _send(side: Side, order: Order | Sale) -> str:
@@ -658,6 +654,7 @@ def live(
     the broker left unfilled (or, at the pretend, one given as unfilled) is a named no-fill, and
     the step that needs its fill is not tried: no fill is the broker's, never a failure."""
     steps, failed, empty, skipped = _steps(run), list[str](), set(unfilled), list[str]()
+    book.record_rates(side.root, run.today, run.fx)  #: a stop judged on its buy's day finds them
     buys = {FIRST: run.first, ZOO: run.zoo, BOUGHT: run.second}
     ids = {**buys, RESTORED: run.first, SALE: run.sale, MOVED: run.zoo_sale, TRIGGER: run.second}
     for name, act in steps:
