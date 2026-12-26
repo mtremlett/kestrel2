@@ -107,7 +107,7 @@ class Kind(Enum):
 #: here is a fault named in IBKR's words (2157, that it cannot look lines up, is LINK_BACK: no
 #: order's news, but what it did with an order sent just before is unknown).
 ANSWERS = {
-    **dict.fromkeys(("2103", "2104", "2105", "2106", "2107", "2108", "2119", "2158"), Kind.FEED),
+    **dict.fromkeys(map(str, range(2100, 2170)), Kind.FEED),  # IBKR's published warning run
     **dict.fromkeys(("1100", "2110"), Kind.LINK_DOWN),
     **dict.fromkeys(("1101", "1102", "2157"), Kind.LINK_BACK),
     "202": Kind.CANCELLED,
@@ -115,6 +115,7 @@ ANSWERS = {
     **dict.fromkeys(("162", "10197"), Kind.NO_DATA),
     **dict.fromkeys(("201", "10147"), Kind.REFUSED),
 }
+FEED_UNTOLD = frozenset(("2103", "2104", "2105", "2106", "2107", "2108", "2119", "2158"))
 CANCELLED = "202"  #: its notice that an order was cancelled
 #: The codes that are news of the link (read by the fault plays of SimCity, never a second list).
 LINK = frozenset(c for c, k in ANSWERS.items() if k in (Kind.LINK_DOWN, Kind.LINK_BACK))
@@ -260,12 +261,10 @@ def _news(fields: list[str], sent: bool) -> None:
     """The gateway's news by its table: passed over, Disconnected, or a fault in its words."""
     code, words = fields[3], fields[4]
     meant = ANSWERS.get(code)
-    if meant is None and (
-        (code.isdigit() and 2100 <= int(code) <= 2169)
-        or (code == "399" and words.lower().startswith("warning"))
-    ):
+    if meant is None and code == "399" and words.lower().startswith("warning"):
+        meant = Kind.FEED  # IBKR's own order warning, told by its words
+    if meant is Kind.FEED and code not in FEED_UNTOLD:
         sys.stderr.write(f"the gateway warns {code}: {words}; read past\n")
-        meant = Kind.FEED  # IBKR's own warnings: told by code, however many it adds
     if meant in (Kind.FEED, Kind.CANCELLED):
         return
     if meant is Kind.LINK_BACK and not sent:
