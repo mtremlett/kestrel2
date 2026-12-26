@@ -400,3 +400,13 @@ def test_no_strategy_is_handed_over_until_its_own_death_lines_were_kept_before_t
     assert [(t.strategy, t.tier, t.symbols) for t in given] == [
         (BLEND, "paper trial", ("VUSA", "XMWX"))
     ]
+
+
+def test_a_halt_is_kept_in_the_file_though_every_strategy_lacks_death_lines(home: Path) -> None:
+    """Leaving a strategy out for want of death lines never lifts the halt the file records."""
+    _answer(home, Verdict.PAPER_TRIAL, ("luck",), 3.2)
+    (home / ROOT / kill_board.DEATH_LINES_FILE).unlink()
+    halt.call(home / ROOT, AFTER, "stopped")
+    judge_handoff.hand(home, _door, AFTER)
+    given = tickets.handed(home / ROOT)
+    assert given.tickets == () and "a halt is in force" in given.no_buys

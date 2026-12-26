@@ -82,9 +82,9 @@ def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], list
     for tier, names in zip(tickets.TIERS, tiers, strict=True):
         real = (n for n in names if n not in cards and not judge_catalogue.machinery_test(n))
         tier_of |= {name: tier for name in real if name not in tier_of}
+    no_buys = next((why for name in tier_of if (why := judge_ticket._stopped(root, name))), "")
     out = {n: why for n in tier_of if (why := _unkept(root, n, day))}
     tier_of = {n: t for n, t in tier_of.items() if n not in out}
-    no_buys = next((why for name in tier_of if (why := judge_ticket._stopped(root, name))), "")
     rows, whole = [], judge_trial.seen_whole(data, judge_trial.last_years(data))
     for name, tier in tier_of.items():
         if no_buys:
