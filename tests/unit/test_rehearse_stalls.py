@@ -25,12 +25,14 @@ def scripted(
     orphan: tuple[str, int] = ("", 0),
     rejects: str = "",
     then: str = "",
+    silent: bool = False,
 ) -> None:
     """The one scripted broker of every stall scene, on the paper tests' own gateway fake: told
     which order it accepts and whether it fills it, it answers every conversation alike. With
     orphan, an order test's buy of that many shares of that symbol is held, with no
     stop, and told as fills under the order test's own client (the 15 Dec timed-out buy). With
-    then, the buy is sent and every later conversation is cut: the link dropped, as dial tells."""
+    then, the buy is sent and every later conversation is cut: the link dropped, as dial tells;
+    with silent too, the broker answers nothing at all (a timeout) instead."""
     assert not fills, "only the broker that never fills is told yet"
     held, status = _order("41", "BUY MKT", accepts, "Submitted")
     stop = _order("42", "SELL STP 3240.0", f"{accepts}-stop", "PreSubmitted")
@@ -52,10 +54,13 @@ def scripted(
         talk: Callable[[BinaryIO, paper.Send], object], *_: float | None, **__: float | None
     ) -> object:
         asked = talk.__code__.co_names  # a conversation is known by the one it opens
-        if then and (
-            sent or "finished" in asked
+        knock = silent and talk.__module__ == "desk.gateway"  # a silent broker still greets
+        if (
+            then and not knock and (sent or "finished" in asked)
         ):  # once the order is asked after, every talk is cut
             sent.append(1)
+            if silent:
+                raise TimeoutError(f"no answer from the broker: {then}")
             raise Disconnected(f"the link dropped mid-conversation: {then}")
         said = account if talk.__module__ != "desk.reports" else told
         said = refusal if rejects and "_place" in asked else said
@@ -134,3 +139,16 @@ def test_an_order_whose_link_drops_after_it_went_books_nothing_and_tells_him_the
     assert any(f"{ID}, 0 shares done (the link dropped" in w for w in lived.told), "\n".join(
         lived.told
     )
+
+
+def test_an_order_the_broker_then_goes_silent_about_books_nothing_and_tells_him_once(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    desk, _ = _desk(tmp_path, IITU=DIP, AAPL=DIP, SMGB=DIP)
+    scripted(monkeypatch, accepts=ID, fills=False, then="the broker goes silent", silent=True)
+    lived = rehearse.lived(desk, MON, MON + timedelta(minutes=15))
+    assert ID in lived.sent and lived.steps == 3
+    assert [kind.split(":")[0] for _, kind in lived.faults] == ["TimeoutError"] * 3
+    assert book.fills(tmp_path) == () and not any(lived.booked.values())
+    failed = [w for w in lived.told if w.startswith("A step of the desk failed")]
+    assert len(failed) == 1 and "TimeoutError" in failed[0], lived.told
