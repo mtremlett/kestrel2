@@ -43,10 +43,12 @@ class _Counted(Pretend):
         self._seed, self.met, self.buys = seed, Counter[Fault | None](), 0  #: buys reached the door
         self._nth = Counter[tuple[str, date | None]]()  #: each line's orders so far, by day
         self.bought = Counter[str]()  #: and of which line each was
+        self.sold = Counter[str]()  #: the sales that reached the door, by line
 
     def place(self, order: Order | Sale) -> Report:
         self.buys += isinstance(order, Order)
         self.bought[order.line.symbol] += isinstance(order, Order)
+        self.sold[order.line.symbol] += isinstance(order, Sale)
         self._nth[at := (order.line.symbol, self._day)] += 1  #: a fault: seed, day, line, count
         deal = int.from_bytes(sha256(f"{self._seed}/{at}/{self._nth[at]}".encode()).digest())
         if deal % FAULTY == 0:
@@ -118,6 +120,7 @@ class _Life:
     def live(self, on: date) -> day.Record:
         """One day whole, and its record."""
         scenario, buys = self.census.scenario, self.pretend.bought.copy()
+        sales = self.pretend.sold.copy()
         met = self.pretend.met.copy()
         record = self.attempt(on)
         end = datetime.combine(on, time.max, UTC)  #: the day lived, its operator lifts a gap halt
@@ -145,7 +148,11 @@ class _Life:
         named = odd and held == stopped == mine
         self.promise("no line is named on a day the book is the broker's", not named)
         faults = sorted(f.name for f, n in self.pretend.met.items() if f and n > met[f])
-        self.caused.append(", ".join(faults) or scenario or "")
+        tried = {s for s, n in net.items() if n > 0 and self.pretend.sold[s] > sales[s]}
+        priced = {x.symbol for x, bars in self.market.items() if any(b.day == on for b in bars)}
+        before = (self.records[-1], self.caused[-1]) if self.records else (record, "")
+        why = carried(*before, record, tried, held, mine, priced)
+        self.caused.append(", ".join(faults) or scenario or why)
         self.records.append(record)
         return record
 
@@ -156,6 +163,23 @@ class _Life:
             self.deaths += 1
             self.census.now(RESTART)
             return self._run(saved, on)
+
+
+def carried(
+    before: day.Record,
+    why: str,
+    today: day.Record,
+    strays: Collection[str],
+    held: Mapping[str, int],
+    theirs: Mapping[str, int],
+    priced: Collection[str],
+) -> str:
+    """A DAY WITH NO CAUSE OF ITS OWN keeps yesterday's only when every line apart today was apart
+    yesterday, is a stray the desk tried to sell today, is held alike in book and broker, and had
+    no bar today (its market shut, the sale could not fill); else it has none, and stays red."""
+    lines = set(today.mismatches)
+    kept = lines <= set(before.mismatches) & set(strays) - set(priced)
+    return why if lines and kept and all(held.get(s) == theirs.get(s) for s in lines) else ""
 
 
 class _Wire:
