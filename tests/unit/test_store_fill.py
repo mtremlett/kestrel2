@@ -864,3 +864,12 @@ def test_kept_holes_survive_a_pass_with_the_earlier_day_and_a_filled_one_is_drop
     assert (
         notes["holes"]["day"] == "2026-11-04"
     )  # before the oldest hole owed: a later gap is found
+
+
+def test_a_runaway_read_of_both_stores_stops_by_name(tmp_path: Path, monkeypatch: Any) -> None:
+    for name in (bars.LIVE, bars.HISTORY):
+        sqlite3.connect(tmp_path / name).close()
+    monkeypatch.setattr(store_fill, "READ_SECONDS", 1.0)
+    endless = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT max(i) FROM n"
+    with pytest.raises(TimeoutError, match=bars.LIVE):
+        store_fill._both(tmp_path, endless)

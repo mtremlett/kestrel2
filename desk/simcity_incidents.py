@@ -708,3 +708,33 @@ def keeper_live_wait(life: _Life, on: date) -> None:
         bars.WAIT = wait
     life.promise(LIVE_WAIT, named)
     life.live(on)
+
+
+ROLL_WAIT = (
+    "the nightly roll behind a held write to the long database is refused by name, never bare"
+)
+
+
+def keeper_roll_wait(life: _Life, on: date) -> None:
+    """15 December, job:keeper-roll: StoreWait, pid (keeper.py) waited 5.0 seconds for
+    market_history.db, held by another. The roll, opening the long database behind a held write,
+    ends inside its limit in the named StoreWait: its pid and the long database."""
+    hot = life.desk / f"roll-wait-{on}" / keeper.HOT
+    with bars.writing(hot) as made:  # both databases made
+        made.five(YARDSTICK, ())
+    long = bars.files(hot)[bars.DAILY]
+    with closing(sqlite3.connect(long)) as old:
+        old.execute("DROP TABLE withdrawn")  #: the roll's opener must now write the table
+    named, wait = False, bars.WAIT
+    bars.WAIT = 0.05  #: the world will not wait the five seconds a real night does
+    try:
+        with closing(sqlite3.connect(long, timeout=0)) as other:
+            other.execute("BEGIN IMMEDIATE")
+            try:
+                keeper_live.roll(hot)
+            except bars.StoreWait as busy:
+                named = f"pid {os.getpid()}" in str(busy) and long.name in str(busy)
+    finally:
+        bars.WAIT = wait
+    life.promise(ROLL_WAIT, named)
+    life.live(on)

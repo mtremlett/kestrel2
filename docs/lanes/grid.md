@@ -716,3 +716,21 @@ Asked: restart the grid week job on a clone of current main and re-date grid-wee
 - 25 Dec, grid-relative-volume-breakout-at-every-setting: `lab/grid_relvol.py` stands alone (it
   imports nothing of `lab.grid`, so the one-engine guard holds). A volume of nought is read as
   missing and refused by the line's name. Options: refuse, or skip the bar; refused, as the card says.
+
+## 26 Dec — grid-week restart and re-dating, again (his "always go with recommended")
+Options: restart the grid week job on a clone of current main and re-date grid-week's wait in
+docs/PLAN.md to the restart plus seven days, or leave it. Recommended: restart and re-date. Not
+done by this lane: the job is the runner's and docs/PLAN.md is never a lane's file, so a lane can
+neither restart it nor move the wait; left to runner ops, as on 11 Dec. His words: "please always
+go with recommended to avoid waiting for me to attend".
+
+## 26 Dec — the family search's costs and its unknowns (grid-search-runs-a-whole-family-and-carries-on)
+- Costs: each leg pays the desk's pound-line table (`judge_book.Costs`) on the paper desk's capital,
+  so the floor is met and a pound's gain is what the desk's own stake would make. Options: the
+  floor on a pound (every trade dear beyond sense), or no floor. Chosen the desk's capital.
+- A trade open at the last bar is listed, never counted: what it fetches is not known. A buy
+  decided on the last bar is not made: there is no next open. A setting floating point cannot call
+  is a row `refused` with its reason and no figures; a Sharpe of days that never varied is None.
+- The one-engine guard (`test_lab_blocks`) lets only the cell read the fast engine's arrays, and
+  #7349 went red reading them from the search. Options: loosen the guard (his alone, refused), or
+  read them through the cell. Chosen: `cell.family` gives each setting's decided trades a stop.

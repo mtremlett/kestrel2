@@ -12,7 +12,7 @@ from functools import partial
 from hashlib import sha256
 from itertools import pairwise
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 from unittest.mock import patch
 
 from desk import book, clearance, day, day_money, halt, kill, orders, paper, placing, placing_parts
@@ -29,6 +29,7 @@ from desk.store import Bar
 from desk.store_parts import upto
 
 Rates = Mapping[str, Decimal]  #: the pounds per unit of each currency, every day of the night
+Shares = Mapping[str, int]  #: each line's shares held
 
 FAULTY = 4  #: of the orders at the broker's door, one in so many finds a fault waiting
 NOT_DONE = "nothing put right"
@@ -59,9 +60,7 @@ class _Counted(Pretend):
 
     def reopen(self, on: date, market: Archive) -> None:
         """The market's bars for the day as the world has made them again."""
-        self._bars.update(
-            {(x.symbol, b.day): b for x, bars in market.items() for b in bars if b.day == on}
-        )
+        self._bars |= {(x.symbol, on): b for x, bs in market.items() for b in bs if b.day == on}
 
     def retest(self, symbol: str, on: date) -> None:
         """The day's bar as the world made it again is tried against the line's resting stop."""
@@ -89,6 +88,7 @@ class _Life:
         self.left = {x.symbol for x, bars in self.market.items() if bars[0].day > self.began}
         self.records, self.deaths, self.trips = list[day.Record](), 0, 0
         self.caused = list[str]()  #: each day's record: the faults met that day, else its scenario
+        self.open = tuple[Planted, ...]()  #: each planted fault's record, open until it is mended
         self.kept, self.done, self.held = dict[str, bool](), set[str](), set[str]()
         self.owing = set[str]()  #: scenarios drawn, not lived yet: owed until lived
         self.planted = planted  #: a weekend's deliberate break: the promise's name, made wrong
@@ -110,9 +110,7 @@ class _Life:
 
     def attempt(self, on: date) -> day.Record:
         """The desk's day alone, from the data saved by its end: no promise is judged on it."""
-        saved = {
-            x: list(bars[: upto(bars, on)]) for x, bars in self.market.items() if bars[0].day < on
-        }
+        saved = {x: list(bs[: upto(bs, on)]) for x, bs in self.market.items() if bs[0].day < on}
         return self._run(saved, on)
 
     def live(self, on: date) -> day.Record:
@@ -121,12 +119,13 @@ class _Life:
         met = self.pretend.met.copy()
         record = self.attempt(on)
         end = datetime.combine(on, time.max, UTC)  #: the day lived, its operator lifts a gap halt
-        for h in [h for h in halt.in_force(self.desk) if h.by == halt.GAP_CALLER]:
+        called = [h for h in halt.in_force(self.desk) if h.by == halt.GAP_CALLER]
+        gaps = [h.why.partition(":")[0] + "-" for h in called]  #: each halted sale's order id
+        for h in called:
             halt.lift(self.desk, h, max(h.at, end), "the gap is lived through", halt.OPERATOR)
         self.census.now(scenario)
-        odd = {m for m in record.mismatches if not day_money.is_owed(m)} - book.adopted(
-            self.desk, on
-        )
+        adopted = book.adopted(self.desk, on)  #: lines where it took in a stranger's position
+        odd = {m for m in record.mismatches if not day_money.is_owed(m)} - adopted
         quiet = not any(self.pretend.bought[name] > buys[name] for name in odd)
         self.promise("nothing is bought on a line the book is not the broker's on", quiet)
         held, stopped = book.positions(self.desk), dict(self.pretend.stops())
@@ -145,30 +144,17 @@ class _Life:
         named = odd and held == stopped == mine
         self.promise("no line is named on a day the book is the broker's", not named)
         faults = sorted(f.name for f, n in self.pretend.met.items() if f and n > met[f])
-        cause = ", ".join(faults) or scenario or ""
-        if not faults and self._held_over(record, held, mine, on):
-            cause = self.caused[-1]
-        self.caused.append(cause)
-        self.records.append(record)
-        return record
-
-    def _held_over(
-        self, record: day.Record, held: dict[str, int], mine: dict[str, int], on: date
-    ) -> bool:
-        """Whether the day carries the day before's cause: it has none of its own and every line
-        apart was apart before, stray shares unsold, as many in the book as at the broker, shut."""
         from desk.simcity import DAY
 
-        if (self.census.scenario or DAY) != DAY or not self.caused:
-            return False
+        itself = ", ".join(faults) or ("" if (scenario or DAY) == DAY else scenario or "")
         apart = {m.partition(":")[0] for m in record.mismatches}
-        if not apart:
-            return False
-        before = self.records[-1].mismatches if self.records else ()
-        priced = {x.symbol for x, bars in self.market.items() if any(b.day == on for b in bars)}
-        strays = bool(apart) and apart <= {m.partition(":")[0] for m in before}
-        same = all(held.get(s) == mine.get(s) for s in apart) and not apart & priced
-        return strays and same
+        self.open += tuple(Planted(itself, s, on) for s in sorted(apart) if itself)
+        shut = {p.line for p in self.open if (p.line, on) not in self.pretend._bars}
+        blocked = shut | {p.line for p in self.open if any(f"-{p.line}-" in g for g in gaps)}
+        self.open, kept = carried(self.open, on, apart, blocked)
+        self.caused.append(itself or excused(kept, apart, held, mine) or scenario or "")
+        self.records.append(record)
+        return record
 
     def _run(self, saved: Archive, on: date) -> day.Record:
         try:
@@ -218,6 +204,30 @@ class _Wire:
         return said
 
 
+class Planted(NamedTuple):
+    """One planted fault or scenario on its line: what it was, and the day it was met."""
+
+    kind: str
+    line: str
+    met: date
+
+
+def carried(
+    planted: tuple[Planted, ...], on: date, apart: Collection[str], blocked: Collection[str]
+) -> tuple[tuple[Planted, ...], str]:
+    """THE RECORDS STILL OPEN on the day, met or blocked (no bar, its halt), and their cause: their
+    kinds, only when every line apart has one; else none, and the day is unplanted."""
+    still = tuple(p for p in planted if p.met >= on or p.line in blocked)
+    kinds = sorted({p.kind for p in still if p.line in apart})
+    covered = bool(apart) and {*apart} <= {p.line for p in still}
+    return still, ", ".join(kinds) if covered else ""
+
+
+def excused(kept: str, apart: Collection[str], held: Shares, theirs: Shares) -> str:
+    """The open records' cause, kept, only while each line apart has the broker's shares."""
+    return kept if all(held.get(s) == theirs.get(s) for s in apart) else ""
+
+
 def morning(life: _Life, on: date) -> None:
     """The market opens; after a day apart the desk's next step puts right what it can first."""
     life.pretend.open(on)
@@ -230,8 +240,7 @@ def morning(life: _Life, on: date) -> None:
 
 
 def put_right(life: _Life, on: date) -> tuple[str, ...]:
-    """THE MORNING AFTER A DAY APART, as the live desk has it (running._clean): the account is set
-    beside the book, what differs put right by the desk's own recover; only the wire is _Wire."""
+    """THE MORNING AFTER A DAY APART, as live (running._clean), by its own recover, wire _Wire."""
     root, w, door = life.desk, _Wire(life), paper.Door(paper.DESK)
     at, lines, own = datetime.combine(on, time(7), UTC), tuple(life.market), book.positions(root)
     life.census.now(None)  #: the live desk's daily rehearsal of the switch: no scenario's
@@ -268,9 +277,8 @@ def history(bars: Sequence[Bar]) -> list[Decimal]:
 
 
 def _market(archive: Archive, rng: random.Random) -> dict[Line, tuple[Bar, ...]]:
-    """A WORLD'S MARKET with overnight gaps: the days dealt again (simcity_night), each opened
-    away from the close before it by a gap from the line's own history before that day, by a copy
-    of the world's draw. A line's first day keeps its dealt open."""
+    """A WORLD'S MARKET with overnight gaps: the days dealt again (simcity_night), each but a line's
+    first opened off the close before by a gap from its own history, by a copy of the draw."""
     market, draw = dealt(archive, rng), random.Random()  # noqa: S311 - a repeatable draw
     draw.setstate(rng.getstate())
     for line, bars in market.items():

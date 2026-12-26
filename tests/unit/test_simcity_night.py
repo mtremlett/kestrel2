@@ -269,6 +269,24 @@ def test_an_alarm_raised_beside_another_dealing_falls_once_every_apart_day_is_ex
     assert list(simcity_night.standing(unexplained, red, [old])) == [rose], "a day unexplained"
 
 
+def test_an_alarm_on_a_marked_night_falls_beside_plain_seeded_nights_dealt_another_way() -> None:
+    """RB-898: the red night's seeds carry its lines' mark, the earlier nights' do not; the same
+    range still counts for what the alarm was dealt beside: it falls when every day is explained.
+    """
+    kind = "book not the broker's, PARTIAL"
+    rose = f"NEW: {kind} (3, first world 62)"
+    seeds, by = "range(40, 80) #bae7ad8b", {kind: {62: 3}}
+    red = simcity_night.Past("2026-12-25", 40, "RED", {kind: 3}, seeds, (kind,), by, (rose,), "b")
+    old = simcity_night.Past("2026-12-24", 40, "GREEN", {}, "range(40, 80)", (), {}, (), dealt="a")
+    tonight = _made({kind: simcity_night.Finding(3, 62, {62: 3})})
+    assert list(simcity_night.standing(tonight, red, [old])) == [], "another dealing, explained"
+    same = replace(old, dealt="b")
+    assert list(simcity_night.standing(tonight, red, [same])) == [rose], "one dealing: it stands"
+    stray = simcity_night.Finding(1, 62, {62: 1})
+    unexplained = _made({kind: simcity_night.Finding(3, 62, {62: 3}), simcity.NO_FAULT: stray})
+    assert list(simcity_night.standing(unexplained, red, [old])) == [rose], "a day unexplained"
+
+
 def test_worlds_whose_first_night_was_red_beside_others_are_red_again_when_lived_again(
     tmp_path: Path,
 ) -> None:
@@ -655,3 +673,40 @@ def test_a_book_apart_the_session_after_its_fault_with_none_of_its_own_is_red_by
     assert said, broken
     assert all("world 3" in words and "VOD.L" in words for words in said), said
     assert not [words for words in broken if "world 4" in words], broken
+
+
+def test_a_planted_fault_keeps_its_cause_until_the_desk_can_put_it_right_and_a_day_with_none_open_is_unplanted() -> (  # noqa: E501 - the card names this test
+    None
+):
+    """Root-blocker row 871: a planted fault stays open till the desk can act on its line."""
+    met, shut, opened = date(2020, 4, 9), date(2020, 4, 13), date(2020, 4, 14)
+    for kind in ("a stray holding", "a lost stop", "a gap halt"):
+        record = simcity_world.Planted(kind, "VOD.L", met)
+        still, cause = simcity_world.carried((record,), shut, {"VOD.L"}, {"VOD.L"})
+        assert cause == kind, (kind, cause)
+        assert still == (record,), still
+        closed, after = simcity_world.carried(still, opened, {"VOD.L"}, set())
+        assert (closed, after) == ((), ""), (kind, closed, after)
+        same_day, _ = simcity_world.carried((record,), met, {"VOD.L"}, set())
+        assert same_day == (record,), "a record never closes on the day it is met"
+    stray = simcity_world.Planted("a stray holding", "VOD.L", met)
+    _, both = simcity_world.carried((stray,), shut, {"VOD.L", "AAPL"}, {"VOD.L", "AAPL"})
+    assert both == "", "a second line apart with no record of its own leaves the day unexplained"
+    none_open, unplanted = simcity_world.carried((), shut, {"VOD.L"}, {"VOD.L"})
+    assert (none_open, unplanted) == ((), "")
+
+
+def test_a_stray_left_over_a_shut_market_carries_yesterdays_cause_and_one_with_a_bar_or_unequal_shares_does_not() -> (  # noqa: E501 - the card names this test
+    None
+):
+    """A stray kept over a shut market keeps its cause; a bar or shares moved end it."""
+    stray, shut = (
+        simcity_world.Planted("a stray holding", "ERNS", date(2020, 4, 9)),
+        date(2020, 4, 13),
+    )
+    _, kept = simcity_world.carried((stray,), shut, {"ERNS"}, {"ERNS"})
+    assert kept == "a stray holding"
+    assert simcity_world.carried((stray,), shut, {"ERNS"}, set()) == ((), ""), "a bar today"
+    even, uneven = {"ERNS": 21}, {"ERNS": 20}
+    assert simcity_world.excused(kept, {"ERNS"}, even, even) == kept
+    assert simcity_world.excused(kept, {"ERNS"}, even, uneven) == "", "shares moved"
