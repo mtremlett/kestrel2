@@ -178,7 +178,7 @@ def test_the_commonest_life_is_one_message_a_change_and_silence_while_nothing_ch
         "T212 TST £100.00: SET STOP TO £97.00 on all 9 shares",
         "Price 2 min old.",
         "Held: 9 shares at £100.00.",
-        "Its stop: £97.00, the agreed one.",
+        "Its stop: £97.00, the agreed one, losing £27.00 from the price if it sold all held.",
         "Your own stop: none pending.",
     ]
     assert look(3, 9, 101, 97) == []  #: he has set it
