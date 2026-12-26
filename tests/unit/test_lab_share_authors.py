@@ -20,6 +20,6 @@ def test_an_author_row_names_its_eight_points_and_a_named_rule_that_differs_is_r
     with pytest.raises(ValueError, match="stop"):
         Row("Luk breakout", "Luk", {p: v for p, v in same.items() if p != "stop"})
     with pytest.raises(ValueError, match="bars"):
-        Row("Luk breakout", "Luk", same | {"bars": "different"})  # type: ignore[dict-item]
+        Row("Luk breakout", "Luk", same | {"bars": "different"})  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="colour"):
         Row("Luk breakout", "Luk", same | {"colour": Point.SAME})
