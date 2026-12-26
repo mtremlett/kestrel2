@@ -3,6 +3,7 @@
 [modules]
 "lab/ablation.py" = "the ladder's ablation: each condition of a passing rule dropped in turn on the same days, and one whose days kept in earn no more than those it turned away, by two errors, named idle"
 "lab/share_holes.py" = "an answer judged on shares that still trade today: the companies of its list the store lacks, named and counted, its gain bounded by a full stop lost on each of their trades, and no paper trial while any is missing"
+"lab/share_quiet.py" = "a single share's quiet spell on a day from its bars to then: the fall below the look-back's high, its recent range against the look-back's and its recent volume against fifty sessions"
 "lab/rung.py" = "the ladder's first rung: a cell's trades priced at the desk's fills and the broker's costs, and judged against chance"
 "lab/ladder_map.py" = "the ladder's rung map: every rung numbered to its module and its test, and the count of those the ladder judges by, so a new rung adds a row here and never edits lab/ladder.py"
 "lab/rung_costs.py" = "the ladder's costs rung: the first rung's priced trades read for how much of the edge the broker's costs took, and passed only if it survives them doubled"
@@ -132,6 +133,6 @@
 "lab/halting_replay.py" = "every pre-flight check that can halt buying, asked read-only of the store's last 20 held sessions as the next morning would ask it: each answer printed, kept in lab/halting_replays.json with the reason for each RED, and refused while one is missing"
 "lab/kill_board.py" = "the kill board's fall line: one and a half times the deepest fall from a high in a strategy's own backtest, dated the day written; a paper record falling past it is named broken, and a backtest that never fell is refused"
 "lab/judge_leans.py" = "how a result reads beside its answer without its best fund and without its best year, told and never a vote: no pass mark, rung or door moves"
-"lab/share_rank.py" = "single shares ranked by their gain over a chosen span of sessions on a day, from that day's prices alone, ties by name, a share too new left out"
+"lab/share_rank.py" = "single shares ranked by their gain over a chosen span of sessions on a day, from that day's prices alone, ties by name, a share not yet listed or gone by that day left out"
 "lab/share_exits.py" = "a single share's buy on a price reached and its stop filled inside the day from one bar: a gap under the stop sold at the open, a dip at the stop, a day touching both taken at the stop, and a stop wider than the author's widest share skipped"
 "lab/block_weekly.py" = "weekly bars made from a line's daily ones: each week its first open, last close, highest high, lowest low and summed volume, dated its last day, given on its Friday, or once a later week's day is seen"

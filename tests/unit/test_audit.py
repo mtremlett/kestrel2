@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import linecache
 import sqlite3
+import sys
 import types
 from collections.abc import Iterator
 from contextlib import closing
@@ -16,7 +17,17 @@ from typing import Any
 
 import pytest
 
-from desk import audit, bars, bars_parts, collector, lines, listing, store_parts
+from desk import (
+    audit,
+    bars,
+    bars_parts,
+    collector,
+    lines,
+    listing,
+    store_parts,
+    store_scope,
+    venues,
+)
 from desk import store as store_module
 from desk.bars_parts import StoreWait
 from desk.lines import LINES, POLLED_LINES, Line
@@ -201,9 +212,6 @@ def test_an_edit_beside_the_bars_rules_keeps_every_lines_audit_and_a_lines_own_f
     monkeypatch.setattr(lines, "held", held)
     audit.audit(store)
     assert [one.symbol for one in read] == [moved.symbol], read
-    edited(store_parts)
-    audit.audit(store)
-    assert len(read) == 4, read
 
 
 def test_an_edit_in_the_store_files_outside_the_code_that_judges_a_bar_keeps_every_lines_audit(
@@ -224,39 +232,78 @@ def test_an_edit_in_the_store_files_outside_the_code_that_judges_a_bar_keeps_eve
         read.append(line)
         return bars.daily(path, line)
 
-    def edited(module: Any) -> None:
-        copy = tmp_path / f"edited_{Path(str(module.__file__)).name}"
-        source = Path(str(module.__file__)).read_text(encoding="utf-8")
-        copy.write_text(source + "\n# an edit that judges no bar\n", encoding="utf-8")
-        monkeypatch.setattr(module, "__file__", str(copy))
+    def rewritten(module: Any, name: str) -> None:
+        """Another body under the name, still the module's own: a real edit of that function."""
+
+        def other(*args: Any) -> Any:
+            return args[0] if args else None
+
+        other.__module__, other.__qualname__ = module.__name__, name
+        monkeypatch.setattr(module, name, other)
 
     monkeypatch.setattr("desk.audit.daily", spy)
-    for module in (bars, store_module):
-        edited(module)
+    for module, unreached in ((bars, "writing"), (store_module, "judge")):
+        rewritten(module, unreached)
     assert audit.audit(held) == first
     assert read == [], read
 
-    def stricter(line: Line, *rest: Any) -> Any:
-        return store_clean(line, *rest)
-
-    monkeypatch.setattr(store_module, "_clean", stricter)
-    monkeypatch.setattr("desk.audit.cleaned", stricter)
-    assert audit.audit(held) == first
-    assert len(read) == 3, read
-    for name, value in (("_once", lambda *a: a[0]), ("STRETCH", Decimal("0.5"))):
-        monkeypatch.setattr(store_module, name, value)
-        audit.audit(held)
-        assert len(read) == 3 * (2 + (name == "STRETCH")), read
-    monkeypatch.setattr(bars_parts, "_near", lambda *_: True)
+    monkeypatch.setattr(store_module, "STRETCH", Decimal("0.5"))
     audit.audit(held)
-    assert len(read) == 12, read
-    for name, value in (("LEAP", Decimal(2)), ("_leap", lambda *_: True)):
-        monkeypatch.setattr(bars, name, value)
+    assert len(read) == 3, read
+    for module, name in ((store_module, "_once"), (bars_parts, "_near")):
+        rewritten(module, name)
         audit.audit(held)
-        assert len(read) == 12 + 3 * (1 + (name == "_leap")), read
+        assert len(read) == 3 * (2 + (name == "_near")), read
 
 
-def test_the_judging_key_moves_on_a_helper_body_or_number_edit_and_not_on_set_order() -> None:
+def test_an_edit_to_store_code_the_audit_never_calls_keeps_every_lines_answer_and_a_changed_rule_judges_all_again(  # noqa: E501 - the box's named check
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The audit's key was the whole text of five store modules, edited seven times from 17 Dec,
+    so no nightly audit finished (root-blocker row 877). An edit the audit's judging never reaches
+    keeps every line's answer; a changed rule it calls judges every line again."""
+    held, ten = tmp_path / "bars.db", Decimal(10)
+    days = [Bar(DAY - timedelta(n), ten, ten + 1, ten - 1, ten, 5) for n in range(4)]
+    with bars.writing(held) as round_:
+        for line in LINES[:3]:
+            round_.daily(line, days)
+    first, rules, read = audit.audit(held), audit._rules(), []
+
+    def spy(path: Path, line: Line) -> tuple[Bar, ...]:
+        read.append(line)
+        return bars.daily(path, line)
+
+    monkeypatch.setattr("desk.audit.daily", spy)
+    for module, unreached in (
+        (store_module, "judge"),
+        (store_parts, "upto"),
+        (store_scope, "window_start"),
+        (venues, "events"),
+        (bars, "writing"),
+    ):
+        monkeypatch.setattr(module, unreached, lambda *_: 1)
+    assert audit._rules() == rules
+    assert audit.audit(held) == first
+    assert read == [], read
+
+    def stricter(line: Line, every: list[Bar], end: date, now: date) -> object:
+        kept, faults = store_clean(line, every, end, now)
+        return kept, faults
+
+    monkeypatch.setattr(audit, "cleaned", stricter)
+    assert audit._rules() != rules
+    monkeypatch.undo()
+    assert "0x" not in audit._judging_code(audit._JUDGED, (audit._audited,)), "an address"
+    monkeypatch.setattr(venues, "_easter", lambda *_: date(2026, 4, 6))
+    assert audit._rules() != rules, "a holiday rule must move the key"
+    monkeypatch.setattr("desk.audit.daily", spy)
+    audit.audit(held)
+    assert len(read) == 3, read
+
+
+def test_the_judging_key_moves_on_a_helper_body_or_number_edit_and_not_on_set_order(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A helper's changed body or a changed upper-case number moves the key; a set constant
     gives the same text however it was built (hash order differs between processes)."""
 
@@ -271,20 +318,27 @@ def test_the_judging_key_moves_on_a_helper_body_or_number_edit_and_not_on_set_or
         def __repr__(self) -> str:
             return "Ordered" + repr(self.order)
 
-    def key(body: str, number: int, names: tuple[str, ...]) -> str:
+    def key(body: str, number: int, names: tuple[str, ...], deep: str = "return x") -> str:
         module = types.ModuleType("judge")
         module.__dict__["Ordered"] = Ordered
-        source = f"LIMIT = {number}\nNAMES = Ordered({names!r})\ndef _near(x):\n    {body}\n"
+        source = (
+            f"LIMIT = {number}\nNAMES = Ordered({names!r})\n"
+            f"def _deep(x):\n    {deep}\n"
+            "class Holder:\n    @staticmethod\n    def _far(x):\n        return _deep(x)\n"
+            f"def _near(x):\n    {body} and LIMIT and NAMES and Holder._far(x)\n"
+        )
         Ordered.order = names
+        module.__dict__["__name__"], module.__file__ = "judge", "judge.py"
         exec(compile(source, "judge.py", "exec"), module.__dict__)  # noqa: S102 - a tiny fixture
-        module.__dict__["_near"].__module__ = "judge"
+        monkeypatch.setitem(sys.modules, "judge", module)
         linecache.cache["judge.py"] = (len(source), None, source.splitlines(True), "judge.py")
-        return audit._judging_code(module)
+        return audit._judging_code((module,), (module.__dict__["_near"],))
 
     base = key("return x", 1, ("a", "b"))
     assert key("return not x", 1, ("a", "b")) != base
     assert key("return x", 2, ("a", "b")) != base
     assert key("return x", 1, ("b", "a")) == base
+    assert key("return x", 1, ("a", "b"), "return not x") != base
 
 
 def test_a_studied_leveraged_line_is_audited_on_its_own_facts_never_as_a_plain_one(
@@ -389,3 +443,29 @@ def test_a_lines_daily_bars_are_judged_once_and_its_intraday_spans_never_counted
     assert read == [line]
     assert told.startswith("bars audit: 3 lines, 4 bars")
     assert "2 lines not audited" in told
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "def _near(x, tol=LIMIT):\n    return x\n",
+        "def _near(x, *, tol=LIMIT):\n    return x\n",
+        "class Holder:\n    CAP = LIMIT\n\n    def go(self):\n        return 1\n"
+        "def _near(x):\n    return Holder().go()\n",
+    ],
+)
+def test_a_number_held_only_as_a_default_or_class_attribute_moves_the_key(
+    source: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A constant reached through a default argument or a class body is in the key."""
+
+    def key(number: int) -> str:
+        module = types.ModuleType("judge2")
+        module.__dict__["__name__"], module.__file__ = "judge2", "judge2.py"
+        text = f"LIMIT = {number}\n{source}"
+        exec(compile(text, "judge2.py", "exec"), module.__dict__)  # noqa: S102 - a tiny fixture
+        monkeypatch.setitem(sys.modules, "judge2", module)
+        linecache.cache["judge2.py"] = (len(text), None, text.splitlines(True), "judge2.py")
+        return audit._judging_code((module,), (module.__dict__["_near"],))
+
+    assert key(1) != key(2)
