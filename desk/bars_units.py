@@ -30,7 +30,7 @@ def refusal(held: sqlite3.Connection, line: Line, key: tuple[str, ...], at: int,
         held.execute(NEIGHBOUR.format(*side), (*key, at, *key)).fetchone()
         for side in (("<", "DESC"), (">", "ASC"))
     ]
-    near = [(Decimal(close), source) for close, source in filter(None, rows)]
+    near: list[tuple[Decimal, str]] = [(Decimal(row[0]), row[1]) for row in rows if row]
     if near and all(not close / LEAP <= bar.close <= close * LEAP for close, _ in near):
         return "in another unit from the days held either side"
     if not near or line.currency != "GBP" or line.leverage != 1:
