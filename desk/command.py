@@ -257,10 +257,10 @@ def _code(root: Path, now: datetime) -> str:
 
 
 NOT_BUILT = "not built"  #: an item no one has built yet: named, never a reason to stop
-UNBUILT = (
-    "one SimCity world",
-    "the rungs' known answers",
-)
+UNBUILT = ("one SimCity world",)
+RUNG_ANSWERS = "the rungs' known answers"  #: read from the ladder's kept record of its last run
+ANSWERS_KEPT = Path("judge", "known_answers.jsonl")  #: that record, under the data home
+ANSWERS_FRESH = timedelta(hours=24)  #: an older run is named as not run
 CANARY = "a canary bar across two sources"  #: the last session's closes beside a second source
 SUMS = "the lines' checksums"  #: every price database checked whole: broken a NO-GO, busy NOT READY
 JOB_RECORDS = (("the last deep run", "deep.record"), ("the quality record", "quality.record"))
@@ -368,6 +368,21 @@ def _fresh(root: Path, file: str, now: datetime) -> str:
     return last
 
 
+def _rungs(root: Path, now: datetime) -> str:
+    """The rungs' known answers, from the ladder's last kept run: `Stale` (not ready, never a
+    halt) if none, older than a day, or it found a planted answer wrong."""
+    kept = _record(root.parent / ANSWERS_KEPT.parent, ANSWERS_KEPT.name)
+    if kept == "not run":
+        raise Stale("not run: no kept run of the known answers")
+    last = json.loads(kept)
+    ran = datetime.fromisoformat(last["ran"])
+    if not timedelta(0) <= now - ran < ANSWERS_FRESH:
+        raise Stale(f"not run in the last day, last {ran:%Y-%m-%d %H:%M} UTC")
+    if last["faults"]:
+        raise Stale(f"a planted answer is wrong: {'; '.join(last['faults'])}")
+    return f"run {ran:%Y-%m-%d %H:%M} UTC, every planted answer right"
+
+
 def _last(today: date) -> date:
     """The last session any venue traded before today."""
     before = today - timedelta(days=1)
@@ -428,6 +443,7 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
         (SUMS, lambda: audit.whole(root.parent)),
         (CANARY, lambda: audit.canary(root.parent, _last(today))),
         *((name, lambda: NOT_BUILT) for name in UNBUILT),
+        (RUNG_ANSWERS, lambda: _rungs(root, now)),
     )
     ready, wrong = list[str](), list[str]()
     red = any([_asked(name, probe, ready, wrong) for name, probe in probes])
