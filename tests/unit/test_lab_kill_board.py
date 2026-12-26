@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -127,3 +128,27 @@ def test_the_fall_line_tells_its_false_stops_a_year_on_planted_true_and_dead_str
     assert kill_board.false_stops(seed=7, strategies=400, sharpe=10.0) == 0.0
     with pytest.raises(ValueError, match="strateg"):
         kill_board.false_stops(seed=7, strategies=0, sharpe=1.0)
+
+
+def test_a_strategys_four_death_lines_are_kept_once_dated_and_read_back_and_a_different_set_is_refused(  # noqa: E501 - the box's named check
+    tmp_path: Path,
+) -> None:
+    """RB-788: the four lines are written into one file before the first ticket, read back the same,
+    never rewritten with other numbers; a strategy with no file reads None."""
+    on = date(2026, 12, 26)
+    board = kill_board.Board(
+        kill_board.written([100.0, 80.0, 120.0], on),
+        kill_board.cost_written([0.002, 0.004], on),
+        kill_board.turnover_written(3.0, on),
+        kill_board.index_written([0.01, -0.02, 0.03, 0.0], [0.02, -0.01, 0.01, 0.01], on),
+    )
+    kill_board.keep(tmp_path, "dual momentum", board)
+    kill_board.keep(tmp_path, "dual momentum", board)
+    assert kill_board.kept(tmp_path, "dual momentum") == board
+    assert kill_board.kept(tmp_path, "trend blend") is None
+    other = kill_board.Board(
+        board.fall, board.cost, kill_board.turnover_written(5.0, on), board.index
+    )
+    with pytest.raises(ValueError, match="dual momentum"):
+        kill_board.keep(tmp_path, "dual momentum", other)
+    assert kill_board.kept(tmp_path, "dual momentum") == board
