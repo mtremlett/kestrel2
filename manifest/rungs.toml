@@ -5,6 +5,7 @@
 "lab/share_holes.py" = "an answer judged on shares that still trade today: the companies of its list the store lacks, named and counted, its gain bounded by a full stop lost on each of their trades, and no paper trial while any is missing"
 "lab/share_quiet.py" = "a single share's quiet spell on a day from its bars to then: the fall below the look-back's high, its recent range against the look-back's and its recent volume against fifty sessions"
 "lab/share_triggers.py" = "a single share's breakout days from its own bars: each day whose close tops the highest high of the look-back's sessions before it, none without a full look-back"
+"lab/share_authors.py" = "each single-share author's rule point by point, same, different or open, and his name refused on a rule that differs from him unless it says after him"
 "lab/rung.py" = "the ladder's first rung: a cell's trades priced at the desk's fills and the broker's costs, and judged against chance"
 "lab/ladder_map.py" = "the ladder's rung map: every rung numbered to its module and its test, and the count of those the ladder judges by, so a new rung adds a row here and never edits lab/ladder.py"
 "lab/rung_costs.py" = "the ladder's costs rung: the first rung's priced trades read for how much of the edge the broker's costs took, and passed only if it survives them doubled"
