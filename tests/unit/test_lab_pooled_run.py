@@ -2,6 +2,7 @@
 
 import math
 import random
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -12,6 +13,7 @@ import numpy as np
 import pytest
 from test_strategy import _walk
 
+from desk.lines import Line
 from desk.store import Bar
 from lab import grid_search, history_bars, pooled_run, pooled_sets, universe
 from lab.presets import STOP_BLOCKS
@@ -108,3 +110,38 @@ def test_the_pooled_run_reads_each_lines_prices_leaves_out_an_unlike_line_by_nam
     sealed[lines[2]] = (*sealed[lines[2]], replace(last, day=history_bars.SEALED_TO + timedelta(1)))
     with pytest.raises(ValueError, match=lines[2].symbol):
         pooled_run.over("ema_cross", lines, sealed.__getitem__, split)
+
+
+def test_one_command_runs_a_familys_pooled_search_over_a_lists_held_lines_and_says_its_line(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The command reads a list's held lines, sealed, and prints the pooled search's one line."""
+    split = START + timedelta(SPLIT_AT)
+    lines = universe.LISTS["funds"][:4]
+    walks = {line: _line(n, 0.001) for n, line in enumerate(lines)}
+    asked: dict[str, object] = {}
+
+    def held(home: Path, among: Sequence[Line] = universe.UNIVERSE) -> tuple[Line, ...]:
+        asked["home"], asked["among"] = home, tuple(among)
+        return tuple(lines)
+
+    class Door:
+        def __init__(self, path: Path, sealed: bool = False) -> None:
+            asked["sealed"], asked["path"] = sealed, path
+
+        def __call__(self, line: Line) -> Sequence[Bar]:
+            return walks[line]
+
+    monkeypatch.setattr(history_bars, "lines", held)
+    monkeypatch.setattr(history_bars, "Daily", Door)
+    code = pooled_run.main(
+        ["ema_cross", "funds", split.isoformat()], {"KESTREL2_DATA": str(tmp_path)}
+    )
+    told = capsys.readouterr().out.strip()
+    assert code == 0
+    assert told == pooled_run.over("ema_cross", lines, walks.__getitem__, split)
+    assert told.startswith("ema_cross: pooled over 4 of 4 lines"), told
+    assert asked["home"] == tmp_path
+    assert asked["among"] == tuple(universe.LISTS["funds"])
+    assert asked["sealed"] is True
+    assert asked["path"] == history_bars.database(tmp_path)
