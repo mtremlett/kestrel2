@@ -304,14 +304,14 @@ def test_a_definition_only_its_own_test_calls_is_unused() -> None:
     """RB-963: next_send_moment, lab/grid_queue.py and lab/pooled_run.py passed this guard with
     no caller but their tests. Planted: one name only a test writes, one a program writes, and
     one a folder walk loads."""
-    product = {
+    planted = {
         "desk/a.py": "def only_tested() -> None: ...\n\n\ndef called() -> None: ...\n",
         "desk/b.py": "from desk.a import called\n\ncalled()\n",
         "lab/block_x.py": "def walked() -> None: ...\n",
         "lab/judge_rung_9.py": "def walked_too() -> None: ...\n",
     }
     tests = {"tests/unit/test_a.py": "only_tested()\ncalled()\nwalked()\nwalked_too()\n"}
-    assert _unused_in(product, product | tests) == ["desk/a.py:only_tested"]
+    assert _unused_in(planted, planted | tests) == ["desk/a.py:only_tested"]
 
 
 def test_unused_definitions_never_rise() -> None:
