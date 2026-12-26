@@ -138,3 +138,4 @@
 "lab/share_rank.py" = "single shares ranked by their gain over a chosen span of sessions on a day, from that day's prices alone, ties by name, a share not yet listed or gone by that day left out"
 "lab/share_exits.py" = "a single share's buy on a price reached and its stop filled inside the day from one bar: a gap under the stop sold at the open, a dip at the stop, a day touching both taken at the stop, and a stop wider than the author's widest share skipped"
 "lab/block_weekly.py" = "weekly bars made from a line's daily ones: each week its first open, last close, highest high, lowest low and summed volume, dated its last day, given on its Friday, or once a later week's day is seen"
+"lab/researched_states.py" = "every researched strategy page counted in exactly one state, the furthest it has reached, the counts adding to the total, a page in no state named, and the block the most waiting pages need named next"
