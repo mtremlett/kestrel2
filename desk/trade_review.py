@@ -67,3 +67,10 @@ def review(trade: ClosedTrade) -> ReviewLine:
         *(f"past the {limit} limit" for limit in trade.limits_broken),
     )
     return ReviewLine(trade.symbol, bool(causes), causes)
+
+
+def told(line: ReviewLine) -> str:
+    """The review as one plain line to send him: kept, or broken with each cause in order."""
+    if not line.broken:
+        return f"{line.symbol}: rules kept"
+    return f"{line.symbol}: broken - " + ", ".join(line.causes)
