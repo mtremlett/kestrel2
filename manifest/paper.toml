@@ -31,3 +31,4 @@
 "desk/conformance_tape.py" = "what the conformance run needs of the desk beside it: a desk round's hours, the desk's own share of the account read before a run, and a holding of the desk's found moved after it"
 "desk/ended.py" = "the day's cancelled orders at the paper broker and its own words of why each ended, read-only over an open connection"
 "desk/rsi_alarm.py" = "the operator's RSI alarm: a zoo line's fourteen-bar RSI on finished fifteen-minute bars, one alarm as it enters over 70 or under 40 and none until it is back between, a line short of bars or stale named and unread; sends no order"
+"desk/trade_review.py" = "one line of review for each closed paper trade, by code: entered and left on its ruled days, at its ruled size, its cost against the model, a winner that broke a rule called broken"
