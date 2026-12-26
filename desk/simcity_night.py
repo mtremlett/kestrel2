@@ -147,15 +147,15 @@ def _own_nights(f: Finding, nights: Sequence[Past]) -> dict[int, Mapping[str, in
 
 
 def standing(night: Night, last: Past, before: Sequence[Past]) -> Iterator[str]:
-    """The alarms the last night kept that still stand (RB-666): each row as far above what it was
-    before it rose, so no repeat and no age clears one. A red night of before nights kept theirs is
-    judged again beside those before it; one raised only beside another dealing falls (RB-865)."""
+    """The alarms the last night kept that stand till a row is as before it rose (RB-666)."""
     from desk.simcity import NO_FAULT  # noqa: PLC0415 - simcity gives this module out: a load cycle
 
     then = {k: Finding(n, None, (last.by_world or {}).get(k, {})) for k, n in last.rows.items()}
     own = [n for n in before if n.seeds == last.seeds] if last.seeds else before  #: RB-755 (B)
     kept = alarms(then, last.worlds, own, last.seeds) if last.risen is None else last.risen
-    dealt = {n.dealt for n in own if n.verdict is not None}  #: what its alarms were set beside
+    span = last.seeds.partition(LINES_AFTER)[0]  #: its range, whatever lines it marks (RB-898)
+    ran = [n for n in before if n.seeds.partition(LINES_AFTER)[0] == span] if span else before
+    dealt = {n.dealt for n in ran if n.verdict is not None}  #: what it was set beside (RB-865)
     kept = () if dealt and last.dealt not in dealt and NO_FAULT not in night.rows else kept
     for head, key, was, tail, whole, world in (RISEN.findall(said)[0] for said in kept):  #: or dies
         f = night.rows.get(key, Finding(0, None))
