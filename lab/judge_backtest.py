@@ -11,6 +11,7 @@ kept by the judge is read."""
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
 import os
@@ -61,15 +62,54 @@ def library() -> tuple[str, ...]:
     )
 
 
+#: files the judging loads by name at listing time, one prefix each
+BY_NAME = ("rung_", "judge_rung_", "search_rule_", "block_")
+
+
+def _imports(path: Path, root: Path) -> set[Path]:
+    """The research and desk files one Python file imports, at its top or inside a function."""
+    found: set[Path] = set()
+    for node in ast.walk(ast.parse(path.read_bytes())):  # bounded: one source file
+        if isinstance(node, ast.Import):
+            names = [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            names = [node.module, *(f"{node.module}.{a.name}" for a in node.names)]
+        else:
+            continue
+        for name in names:
+            base = root.joinpath(*name.split("."))
+            found |= {f for f in (base.with_suffix(".py"), base / "__init__.py") if f.is_file()}
+    return found
+
+
+def _judged(root: Path) -> list[Path]:
+    """Every research and desk file the judging reads: the modules it loads, those they import in
+    turn, and each file of the two folders that is not Python."""
+    folders = [root / "lab", root / "desk"]
+    every = sorted(p for d in folders for p in d.glob("**/*") if p.is_file())
+    every = [p for p in every if "__pycache__" not in p.parts]
+    todo = (
+        [Path(__file__).resolve()]
+        + [p for p in every if p.parent == root / "lab" and p.name.startswith(BY_NAME)]
+        + [p for p in every if p.parent == root / "desk" and p.name.startswith("eponymous_")]
+    )
+    loaded: set[Path] = set()
+    while todo:
+        path = todo.pop()
+        if path not in loaded:
+            loaded.add(path)
+            todo += _imports(path, root)
+    return [p for p in every if p.suffix != ".py" or p in loaded]
+
+
 def code_mark() -> str:
-    """A digest of every file of `lab` and `desk`, the number library and the book's settings."""
-    root = Path(__file__).parent.parent
+    """A digest of the files the judging reads, the number library and the book's settings."""
+    root = Path(__file__).resolve().parent.parent
     made = f"{platform.python_version()} {np.__version__} {judge.CAPITAL} {judge_book.Costs()}"
     told = hashlib.sha256(made.encode())
-    for path in sorted((*root.glob("lab/**/*"), *root.glob("desk/**/*"))):
-        if path.is_file() and "__pycache__" not in path.parts:
-            name = path.relative_to(root).as_posix().encode()
-            told.update(name + b"\0" + path.read_bytes())  # bounded: source files
+    for path in _judged(root):
+        name = path.relative_to(root).as_posix().encode()
+        told.update(name + b"\0" + path.read_bytes())  # bounded: source files
     return told.hexdigest()
 
 

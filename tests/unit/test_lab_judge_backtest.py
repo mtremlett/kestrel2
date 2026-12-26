@@ -228,3 +228,24 @@ def test_a_kept_cards_result_is_run_again_when_its_row_changes(
     _write(tmp_path, "g2", fund="SPY", fill="next_close")  #: the same bars, another fill
     changed = judge_backtest.run(["g2"], lambda: store, out)["g2"]
     assert ran == ["g2"] and changed["equity"] != kept["equity"]
+
+
+def test_a_change_to_a_module_no_judging_loads_keeps_every_account(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """RB-904 step 2: the code mark moves for code the judging reads, never for a file it never
+    loads (the kill board), so a kept account outlives an unrelated pull request."""
+    before = judge_backtest.code_mark()
+    real = Path.read_bytes
+
+    def edited(target: str) -> Callable[[Path], bytes]:
+        def read(self: Path) -> bytes:
+            extra = b"\n# a line added\n" if self.as_posix().endswith(target) else b""
+            return real(self) + extra
+
+        return read
+
+    monkeypatch.setattr(Path, "read_bytes", edited("lab/kill_board.py"))
+    assert judge_backtest.code_mark() == before, "a file no judging loads moved the code mark"
+    monkeypatch.setattr(Path, "read_bytes", edited("lab/judge_book.py"))
+    assert judge_backtest.code_mark() != before, "the book every account is priced by did not"
