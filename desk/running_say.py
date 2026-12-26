@@ -110,8 +110,8 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
         told.insert(0, partial(messenger.send, root, now, gate, known.words, post))
     if gateway.WAKES <= local.time() < messenger.SLEEPS:
         told.append(partial(messenger.remind, root, now, post))
-    told += did
     told.append(partial(_closed_review, desk, now, post))
+    told += did
     for tell in (t for t in told if sum(map(_shut, faults)) < 2):
         try:  #: a door shut twice is knocked on no more
             tell()
@@ -133,7 +133,6 @@ def _closed_review(desk: Desk, now: datetime, post: messenger.Post) -> None:
     under its own name (the sale's id), so once; read as a tell, so a fault is the step's, not
     the others' lost."""
     today = venues.uk_time(now).date()
-    lines = {line.symbol: (line, series) for line, series in desk.held(today)[0].items()}
     shares, opened = dict[str, int](), dict[str, date]()
     for fill in book.fills(desk.root):
         before = shares.get(fill.symbol, 0)
@@ -142,6 +141,7 @@ def _closed_review(desk: Desk, now: datetime, post: messenger.Post) -> None:
         shares[fill.symbol] = before + fill.quantity
         if not (before > 0 >= shares[fill.symbol] and fill.day == today):
             continue
+        lines = {k.symbol: (k, v) for k, v in desk.held(today)[0].items()}
         if fill.symbol not in lines:
             continue  #: no saved bars for it: nothing to review from, so nothing is told
         line, series = lines[fill.symbol]
