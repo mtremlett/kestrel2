@@ -291,6 +291,53 @@ STRATEGIES: Mapping[str, type[Rule]] = {
 WIRING: Mapping[str, type[Rule]] = {"ema_9_21": _EmaCross}
 
 
+@dataclass(frozen=True)
+class Credit:
+    """Whose rule a traded strategy is, where it was published, and what its author signalled."""
+
+    author: str
+    source: str
+    signal: str
+
+    def said(self) -> str:
+        """One plain line: the author's signal first, then the stop the desk adds apart from it."""
+        return f"{self.author}'s signal ({self.source}: {self.signal}); the desk's own stop"
+
+
+_CREDITS: Mapping[str, Credit] = {
+    "rsi2_pullback": Credit(
+        "Connors",
+        "Short Term Trading Strategies That Work, 2008",
+        "buy a 2-day RSI under 5 above the 200-day average, sell over the 5-day average",
+    ),
+    "bollinger_pullback": Credit(
+        "Bollinger",
+        "Bollinger on Bollinger Bands, 2001",
+        "buy a close under the lower 20-day, 2-deviation band, sell over the middle",
+    ),
+    "breakout_20_10": Credit(
+        "Faith",
+        "Way of the Turtle, 2007",
+        "buy over the 20-day high, sell under the 10-day low",
+    ),
+    "trend_50_200": Credit(
+        "the 50/200-day cross",
+        "a long-standing market convention, no single author",
+        "buy when the 50-day average crosses over the 200-day, sell when it no longer is",
+    ),
+    "supertrend_10_3": Credit(
+        "Seban",
+        "the Supertrend indicator, as KivancOzbilgic's TradingView script carries it",
+        "buy over yesterday's upper band, sell under yesterday's lower band",
+    ),
+}
+
+
+def credit(name: str) -> Credit:
+    """The credit of one of the five; the wiring rule is no author's, so it raises KeyError."""
+    return _CREDITS[name]
+
+
 #: The settings the grid may try, each rule's published one at the centre, its neighbours beside.
 SWEEPS: Mapping[str, Mapping[str, tuple[int | Decimal, ...]]] = {
     "rsi2_pullback": {
