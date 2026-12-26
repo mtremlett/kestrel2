@@ -14,11 +14,13 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from contextlib import closing, suppress
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple
 
 from desk import archive, backfill, bars, history_write, listing, quality, store_depth, venues
 from desk import store_turns as turns
+from desk.bars_read import READ_SECONDS
 from desk.history import Got
 from desk.lines import Line
 from desk.spans import DAILY, EPOCH, FIVE, SPANS, Timed
@@ -65,11 +67,23 @@ class Given:
     tick: Callable[[], float] = clocks.monotonic
 
 
+def _late(end: float) -> bool:
+    return clocks.monotonic() > end
+
+
 def _both(home: Path, sql: str, *args: Any) -> list[Any]:
     rows: list[Any] = []
-    for uri in ((home / name).as_uri() for name in (bars.LIVE, bars.HISTORY)):
+    for name in (bars.LIVE, bars.HISTORY):
+        uri = (home / name).as_uri()
         with closing(sqlite3.connect(f"{uri}?mode=ro", uri=True, timeout=bars.WAIT)) as db:
-            rows += db.execute(sql, args).fetchall()
+            end = clocks.monotonic() + READ_SECONDS
+            db.set_progress_handler(partial(_late, end), 100000)
+            try:
+                rows += db.execute(sql, args).fetchall()
+            except sqlite3.OperationalError as stopped:
+                if clocks.monotonic() <= end:
+                    raise
+                raise TimeoutError(f"read of {name} ran past {READ_SECONDS} seconds") from stopped
     return rows
 
 
