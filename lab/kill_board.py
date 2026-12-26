@@ -124,8 +124,13 @@ class IndexLine:
 
 
 def _correlation(own: Sequence[float], index: Sequence[float]) -> float | None:
-    """Correlation of paired daily moves; None when either side is flat or the pairs differ."""
-    if len(own) != len(index) or len(own) < 2:
+    """Correlation of paired daily moves; None when too short or either side is flat.
+
+    Raises ValueError when the two series differ in length: misaligned days are a data fault.
+    """
+    if len(own) != len(index):
+        raise ValueError(f"series of different length: {len(own)} days against {len(index)}")
+    if len(own) < 2:
         return None
     if len(set(own)) < 2 or len(set(index)) < 2:
         return None
