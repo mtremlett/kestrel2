@@ -25,6 +25,7 @@ from lab.rung_cpcv import EMBARGO, HELD_OUT, STRETCHES, _split
 from lab.worlds import YEAR
 
 Grid = NDArray[np.int64]
+IMPACT = 1.0  #: the square-root law's one constant: cost = IMPACT * sqrt(share) of notional
 
 
 class Told(NamedTuple):
@@ -33,12 +34,14 @@ class Told(NamedTuple):
     worst_fold: float | None  #: a year's gain beyond cash, as a part of the account
     capacity: float | None  #: pounds of account, the strategy at its full size
     faults: tuple[str, ...]
+    edge_gone: float | None = None  #: pounds of account at which costs take all of its gain
 
     def words(self) -> str:
         """The figures as the board's row says them, each fault named."""
         fold = "unread" if self.worst_fold is None else f"{self.worst_fold:+.2%} a year"
         pounds = "unread" if self.capacity is None else f"about {self.capacity:,.0f} pounds"
-        return f"; told: worst fold {fold}, capacity {pounds}" + "".join(
+        gone = "unread" if self.edge_gone is None else f"about {self.edge_gone:,.0f} pounds"
+        return f"; told: worst fold {fold}, capacity {pounds}, edge gone at {gone}" + "".join(
             f" ({fault})" for fault in self.faults
         )
 
@@ -67,7 +70,8 @@ def told(h: Holdings, traded: Grid | None) -> Told:
     faults = ["folds: too few days held"] if worst is None else []
     if capacity is None:
         faults.append("capacity: no volume read")
-    return Told(worst, capacity, tuple(faults))
+    edge = None if traded is None else cost_capacity(book, np.array(h.closes), traded)
+    return Told(worst, capacity, tuple(faults), edge)
 
 
 def _worst_fold(book: Book) -> float | None:
@@ -97,3 +101,23 @@ def _capacity(book: Book, traded: Grid) -> float | None:
     pounds = np.array(book.equity)[day] / 100
     most = float((pounds * float(LIQUIDITY) * traded[day, line] / legs[day, line]).min())
     return most if isfinite(most) else None
+
+
+def cost_capacity(book: Book, closes: Grid, traded: Grid) -> float | None:
+    """The account at which trades whose cost is their share of the day's volume's square root
+    (`IMPACT` of the notional) take all of the mean daily gain after costs: nothing for a book
+    with no gain. The cost grows as the root of the account, so the size goes as gain squared
+    over volume. None where no trade has a volume recorded."""
+    legs = np.abs(np.diff(np.array(book.held), axis=0, prepend=0))
+    day, line = np.nonzero((legs > 0) & (traded > 0))
+    if not len(day):
+        return None
+    pounds = np.array(book.equity)[day] / 100
+    shares = legs[day, line]
+    part = shares * closes[day, line] / 100 / pounds
+    root = np.sqrt(shares / traded[day, line] / pounds)
+    unit = float((part * IMPACT * root).sum()) / len(book.equity)
+    gain = float(np.mean(book.returns))
+    if not (isfinite(unit) and isfinite(gain)):
+        return None
+    return 0.0 if gain <= 0 else (gain / unit) ** 2
