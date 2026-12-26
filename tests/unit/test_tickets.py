@@ -287,6 +287,34 @@ def test_it_is_sold_when_the_strategy_loses_its_standing(home: Home, how: str) -
     _sound(home)
 
 
+@pytest.mark.parametrize(
+    ("how", "why"),
+    [
+        ("dropped", "no longer names SGLN"),
+        ("refused", "refused"),
+        ("file gone", "no tickets file"),
+        ("lapsed", "lapsed"),
+    ],
+)
+def test_every_sale_of_a_ticket_keeps_its_reason_once(home: Home, how: str, why: str) -> None:
+    home.round(DAYS[1])
+    if how == "dropped":
+        home.hand(DAYS[1], (ANSWER, "passed", ["ISF"]))
+    elif how == "refused":
+        home.answer(ANSWER | {"verdict": "refused"})
+    elif how == "file gone":
+        (home.root / tickets.TICKETS_ON).unlink()
+    else:
+        home.hand(DAYS[0] - timedelta(14), (ANSWER, "passed", ["SGLN"]))
+    sold, *_ = _next(home, DAYS[2])
+    assert sold.filled == 1
+    rows = (home.root / tickets.SOLD_ON).read_text(encoding="utf-8").splitlines()
+    assert rows[0] == "order,strategy,why"
+    (row,) = rows[1:]
+    assert row.startswith(f"{sold.order_id},dual momentum,")
+    assert why in row
+
+
 def test_a_file_a_day_or_two_old_or_answered_again_alike_sells_nothing(home: Home) -> None:
     home.round(DAYS[1])
     home.answer(ANSWER | {"judged": "later"})

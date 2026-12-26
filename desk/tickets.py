@@ -34,6 +34,8 @@ BOARD_KEPT = Path("judge", "rungs.jsonl")  #: the board's kept answers, beside t
 FRONT = f"{book.INC}board "  #: the front of a judged strategy's name on every order of its own
 SENT_ON = "tickets_sent.csv"  #: each ticket's order that went to the send, and how it was judged
 SENT_HEADER = ("order", "strategy", "tier", "judged")
+SOLD_ON = "tickets_sold.csv"  #: each ticket line's sale, and why it was sold
+SOLD_HEADER = ("order", "strategy", "why")
 DOLLARS = "judged in dollars only"  #: said on a ticket until its London pound figure is asked
 TIERS = ("passed", "paper trial", "top five")
 JUDGED_AT = "US"  #: the board decides on its United States funds' closes
@@ -264,3 +266,18 @@ def _sell(
         answer = _send(root, broker, sale, incubation.SMALL, told[1], None, round_=sent)
         book.chain(root, made, answer)
         sent.append(_answer(root, told[0], answer))
+        kept = root / SOLD_ON
+        rows = kept.read_text(encoding="utf-8") if kept.exists() else ""  # bounded: a row a sale
+        if f"\n{own}," not in rows:
+            add(kept, SOLD_HEADER, [(own, name, _why_sold(given, name, symbol, told[0]))])
+
+
+def _why_sold(given: Handed, name: str, symbol: str, day: date) -> str:
+    """In plain words why a line is no longer wanted, the first of _wants' four ways it fails."""
+    if given.day is None:
+        return "no tickets file"
+    if given.day < _closes(day)[-LAPSE]:
+        return f"the tickets file lapsed, decided on {given.day}"
+    if not any(t.strategy == name and symbol in t.symbols for t in given.tickets):
+        return f"its ticket no longer names {symbol}"
+    return "the board's newest verdict refused it"

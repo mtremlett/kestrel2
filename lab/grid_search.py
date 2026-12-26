@@ -29,8 +29,24 @@ from lab import cell, history_bars, judge_book, universe
 from lab.presets import STOP_BLOCKS
 from lab.worlds import YEAR
 
-#: Each family's whole range: EMA_CROSS's fast and slow from 5 to 201, fast below slow (19,306).
-WHOLE_RANGES = {"ema_cross": tuple((f, s) for f in range(5, 202) for s in range(f + 1, 202))}
+#: Each family the fast engine answers (`cell.FAMILIES`), its whole range, none over 100,000:
+#: ema_cross fast and slow 5 to 201, fast below slow (19,306); roc length 1 to 250 by level 0 to 20
+#: per cent (5,250); ichimoku short 3 to 30 by 3, middle 10 to 100 by 6 and long 20 to 200 by 10,
+#: each above the one before (spaced: every span would pass 100,000); parabolic_sar step 1 to 20
+#: and ceiling 10 to 50 hundredths, ceiling not below step (820); obv average length 2 to 250.
+WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
+    "ema_cross": tuple((f, s) for f in range(5, 202) for s in range(f + 1, 202)),
+    "roc": tuple((n, level) for n in range(1, 251) for level in range(21)),
+    "ichimoku": tuple(
+        (a, b, c)
+        for a in range(3, 31, 3)
+        for b in range(10, 101, 6)
+        for c in range(20, 201, 10)
+        if a < b < c
+    ),
+    "parabolic_sar": tuple((s, c) for s in range(1, 21) for c in range(10, 51) if c >= s),
+    "obv": tuple((n,) for n in range(2, 251)),
+}
 STAKE = int(command.CAPITAL * 100)  #: the pence each leg trades, so the table's floor is met
 LEG = judge_book.Costs().of(STAKE) / STAKE  #: a leg's every cost, a part of what it trades
 TOGETHER = 200  #: settings whose averages are worked out together
