@@ -38,3 +38,23 @@ def test_a_book_that_passes_costs_and_falls_under_holding_is_saved_with_both_fig
     assert (door["sharpe"], door["holding"]) == (0.03, 0.05)
     assert "holding" in door["why"] and "0.02" in door["why"]
     assert "costs" in rows["paid"]["door"]["why"]
+
+
+def test_a_find_its_own_tries_explain_is_refused_and_a_row_with_no_search_is_judged_as_now() -> (
+    None
+):
+    """RB-882: the best of a thousand settings must clear the mark for a thousand; one setting,
+    or no count told, is judged as now; no mark moves down."""
+    weak = {
+        "costs": Said(True, 0.06, 0.05),
+        "luck": Said(False, 2.5, 3.16),
+        "market": Said(True),
+        "survival": Said(True, size=0.25),
+    }
+    now = final(NAMES, weak)
+    assert now.verdict is Verdict.PASSED
+    assert final(NAMES, weak, searched=1) == now
+    got = final(NAMES, weak, searched=1000)
+    assert got.verdict is Verdict.REFUSED and "luck" in got.refused
+    strong = weak | {"luck": Said(True, 4.2, 3.16)}
+    assert final(NAMES, strong, searched=1000).verdict is Verdict.PASSED

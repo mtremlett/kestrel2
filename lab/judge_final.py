@@ -103,8 +103,9 @@ class Final(NamedTuple):
     size: float | None
 
 
-def final(standing: Iterable[str], said: Mapping[str, Said]) -> Final:
-    """Join the answers of every rung that stands; one with no answer raises `Silent`."""
+def final(standing: Iterable[str], said: Mapping[str, Said], searched: int = 1) -> Final:
+    """Join the answers of every rung that stands; one with no answer raises `Silent`. A find
+    picked from `searched` settings (over one) is refused, luck named, under that count's mark."""
     names = tuple(standing)
     silent = [n for n in names if n not in said]
     if silent:
@@ -116,6 +117,7 @@ def final(standing: Iterable[str], said: Mapping[str, Said]) -> Final:
         luck.figure is None
         or not math.isfinite(luck.figure)  #: no number is no reading
         or (not luck.passed and not luck.figure < (luck.mark or 0.0))  #: nor a mark that is none
+        or (searched > 1 and luck.figure < judge_tries.mark(searched))  #: its tries explain it
     )
     refused = tuple(
         n
@@ -126,7 +128,8 @@ def final(standing: Iterable[str], said: Mapping[str, Said]) -> Final:
     )
     if not refused:
         return Final(Verdict.PASSED, (), size)
-    return Final(Verdict.PAPER_TRIAL if _gains(said) else Verdict.REFUSED, refused, size)
+    door = _gains(said) and not (luck is not None and unread and searched > 1)
+    return Final(Verdict.PAPER_TRIAL if door else Verdict.REFUSED, refused, size)
 
 
 def costs_said(

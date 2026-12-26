@@ -395,9 +395,9 @@ def test_fabers_figure_is_on_file_word_for_word_and_a_planted_month_line_meets_i
     assert near == list(FABERS_NUMBERS)
     assert all(said in TESTED["faber_tactical"].numbers for _, said, _ in near)
     #: planted: ten months at 100, 400 up 1.1% a month, one month's fall, 390 down 0.1% out of
-    #: the market earning 4% a year, up again to the last month's 15% fall, sold: 10.24% a year,
-    #: 70.09% invested, the fall the drawdown: 42.24% met, 45.23% just in, 45.25% a hair out
-    for fall, met in (("0.5776", True), ("0.5477", True), ("0.5475", False)):
+    #: the market earning 4% a year, up again to the last month's 15% fall, sold: 10.09% a year,
+    #: 70.09% invested, the fall the drawdown: 50.29% met, 53.28% just in, 53.30% a hair out
+    for fall, met in (("0.4971", True), ("0.4672", True), ("0.4670", False)):
         steps = (*["1"] * 9, *["1.011"] * 400, fall, *["0.999"] * 390, *["1.011"] * 542, "0.85")
         closes = accumulate(map(Decimal, steps), operator.mul, initial=Decimal(100))
         bars = Case("", tuple(closes), ()).bars()
@@ -405,14 +405,26 @@ def test_fabers_figure_is_on_file_word_for_word_and_a_planted_month_line_meets_i
         rates = tuple(replace(bar, close=Decimal(4)) for bar in months)
         made = reproduce.reproduce(faber, months, cash=rates)
         assert made.reproduced is met, (fall, [f.measured for f in made.found])
-    out = [Decimal(n) for n in "10.18 45.25 70.09".split()]  #: the hair out, its numbers named
+    out = [Decimal(n) for n in "10.03 53.30 70.09".split()]  #: the hair out, its numbers named
     assert [round(f.measured, 2) for f in made.found] == out
+
+
+def test_fabers_fall_is_the_one_his_own_table_prints() -> None:
+    """Figure 7 of the February 2013 update prints timing's MaxDD as -50.29%; the 42.24% of a
+    sentence a page on is not that table's. The nearness stays the 3 fixed before any run."""
+    (faber,) = (kept for kept in reproduce.FIGURES if kept.strategy == "faber_tactical")
+    (fall,) = (s for s in faber.stated if s.measure is Measure.DRAWDOWN)
+    assert (fall.value, fall.within) == (Decimal("50.29"), Decimal(3))
+    assert "-50.29%" in TESTED["faber_tactical"].numbers
+    #: a fall inside three of his table's is his, one a hair outside is not, on either side
+    for made, same in (("50.44", True), ("47.29", True), ("47.28", False), ("53.30", False)):
+        assert Found(fall, Decimal(made)).same is same, made
 
 
 DAYS_1901_2012 = (date(1901, 1, 1), date(2012, 12, 1))
 FABERS_NUMBERS = (  #: each as printed, with how near is the same, fixed before any run
     (Measure.CAGR, "10.18%", Decimal("0.5")),
-    (Measure.DRAWDOWN, "42.24%", Decimal(3)),
+    (Measure.DRAWDOWN, "50.29%", Decimal(3)),
     (Measure.INVESTED, "70%", Decimal(5)),
 )
 
