@@ -395,3 +395,19 @@ def bets(gains: dict[str, NDArray[np.float64]]) -> int:
             if np.corrcoef(gains[one], gains[other])[0, 1] > ONE_BET_OVER:
                 root[find(one)] = find(other)
     return len({find(name) for name in names})
+
+
+def nearest_bet(
+    gains: dict[str, NDArray[np.float64]],
+) -> dict[str, tuple[str, float] | None]:
+    """For each strategy, the other whose daily gains move most nearly with its own, and how
+    nearly (-1 to 1); None for one that never moves or has no moving other. Refused as `bets`."""
+    _refuse_unequal_or_blank(gains)
+    moving = [n for n in gains if np.ptp(gains[n]) > 0]
+    near: dict[str, tuple[str, float] | None] = dict.fromkeys(gains)
+    for one in moving:
+        rivals = [(float(np.corrcoef(gains[one], gains[o])[0, 1]), o) for o in moving if o != one]
+        if rivals:
+            best = max(rivals)
+            near[one] = (best[1], best[0])
+    return near

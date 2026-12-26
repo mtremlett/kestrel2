@@ -356,3 +356,19 @@ def test_a_kind_whose_price_stood_still_most_of_the_year_is_refused_by_name_neve
     stale[100:, 2] = 10_001
     with pytest.raises(ValueError, match=r"risk balanced: kind 2 .*unchanged"):
         js.risk_balanced(stale.astype(np.int64))
+
+
+def test_each_strategy_names_the_one_its_days_move_most_nearly_with() -> None:
+    """RB-790: each candidate names its nearest twin and how nearly they move; a still book none."""
+    rng = np.random.default_rng(7)
+    a = rng.normal(0.0, 0.01, 500)
+    twin = a + rng.normal(0.0, 0.002, 500)  # moves with a at 0.98
+    other = rng.normal(0.0, 0.01, 500)
+    near = js.nearest_bet({"a": a, "twin": twin, "other": other, "still": np.zeros(500)})
+    assert near["a"] is not None and near["a"][0] == "twin"
+    assert near["twin"] is not None and near["twin"][0] == "a"
+    assert near["a"][1] == pytest.approx(0.98, abs=0.01)
+    assert near["other"] is not None and abs(near["other"][1]) < 0.2
+    assert near["still"] is None
+    with pytest.raises(ValueError, match="b"):
+        js.nearest_bet({"a": a, "b": a[:-1]})
