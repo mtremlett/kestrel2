@@ -469,3 +469,37 @@ def test_a_number_held_only_as_a_default_or_class_attribute_moves_the_key(
         return audit._judging_code((module,), (module.__dict__["_near"],))
 
     assert key(1) != key(2)
+
+
+def test_an_audit_stopped_short_keeps_its_answers_names_the_lines_unanswered_and_the_next_run_finishes_it(  # noqa: E501 - the box's named check
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """26 Dec: 17 audits since 17 Dec killed at their three hours with no report (RB-877). A run
+    out of time stops itself, keeps what it judged and names the lines left; the next run judges
+    only those, and the two give the report one whole run gives."""
+    ten = Decimal(10)
+    days = [Bar(DAY - timedelta(n), ten, ten + 1, ten - 1, ten, 5) for n in range(4)]
+    stores = []
+    for name in ("cut", "whole"):
+        (tmp_path / name).mkdir()
+        store = tmp_path / name / "bars.db"
+        with bars.writing(store) as round_:
+            for line in LINES[:3]:
+                round_.daily(line, days)
+        stores.append(store)
+    cut, whole = stores
+    whole_report = audit.audit(whole)
+    assert "not yet answered" not in whole_report
+    read: list[Line] = []
+
+    def spy(path: Path, line: Line) -> tuple[Bar, ...]:
+        read.append(line)
+        return bars.daily(path, line)
+
+    monkeypatch.setattr("desk.audit.daily", spy)
+    first = audit.audit(cut, stop=lambda: len(read) >= 2)
+    assert len(read) == 2
+    assert "1 lines not yet answered" in first, first
+    assert first != whole_report
+    assert audit.audit(cut) == whole_report
+    assert sorted(line.symbol for line in read) == sorted(line.symbol for line in LINES[:3])
