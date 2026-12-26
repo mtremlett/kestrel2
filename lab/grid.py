@@ -111,15 +111,20 @@ def _wilder(values: Floats, size: int) -> Floats:
     return np.array(out)
 
 
-def _rsi2(p: Prices) -> tuple[Bools, Bools]:
-    close, total = p.close, len(p.close)
-    long, short = _windows(close, 200).sum(axis=1), _windows(close, 5).sum(axis=1)
-    above = _sure(p, 200 * close[199:] - long, 200 * close[199:] + long) > 0
-    stay = _sure(p, short - 5 * close[4:], short + 5 * close[4:]) >= 0
-    gain, loss = (_wilder(np.maximum(sign * np.diff(close), 0), 2)[197:] for sign in (1, -1))
+def _rsi2(
+    p: Prices, length: int = 2, trend: int = 200, exit_length: int = 5, below: Decimal = Decimal(5)
+) -> tuple[Bools, Bools]:
+    close, total, cap = p.close, len(p.close), float(below)
+    long, short = _windows(close, trend).sum(axis=1), _windows(close, exit_length).sum(axis=1)
+    above = _sure(p, trend * close[trend - 1 :] - long, trend * close[trend - 1 :] + long) > 0
+    last = exit_length * close[exit_length - 1 :]
+    stay = _sure(p, short - last, short + last) >= 0
+    first = trend - 1 - length  #: the Wilder values start at bar `length`
+    gain, loss = (_wilder(np.maximum(sign * np.diff(close), 0), length)[first:] for sign in (1, -1))
     low = loss > 0
-    low[low] = _sure(p, (loss - 19 * gain)[low], p.largest[199:][low], np.inf) > 0
-    return _late(199, above & low, total), _late(4, stay, total)
+    gap = cap * loss - (100 - cap) * gain  #: positive when the RSI is under `below`
+    low[low] = _sure(p, gap[low], cap * p.largest[trend - 1 :][low], np.inf) > 0
+    return _late(trend - 1, above & low, total), _late(exit_length - 1, stay, total)
 
 
 def _bollinger(p: Prices, length: int = 20, width: Decimal = Decimal(2)) -> tuple[Bools, Bools]:
@@ -178,6 +183,7 @@ def _supertrend(p: Prices, length: int = 10, multiple: Decimal = Decimal(3)) -> 
 
 #: The rules whose sweeps the fast engine answers at any listed setting, by the desk's name.
 _SWEPT: Mapping[str, Callable[..., tuple[Bools, Bools]]] = {
+    "rsi2_pullback": _rsi2,
     "bollinger_pullback": _bollinger,
     "breakout_20_10": _breakout,
     "trend_50_200": _trend,
