@@ -19,13 +19,12 @@ import pytest
 from desk import backfill, bars, command, quality, quality_rolloff, venues
 from desk.gateway import Known, State
 from desk.lines import LINES, POLLED_LINES, STUDIED
-from desk.quality_kinds import TREAT, Finding, Kind
+from desk.quality_kinds import Finding, Kind
 from desk.spans import FIVE, Five, Timed
 from desk.store import Bar, Refused
 from desk.store_parts import ASTRAY
 
 SPY = next(line for line in LINES if line.symbol == "SPY")
-ISF = next(line for line in LINES if line.symbol == "ISF")
 TODAY = date(2026, 11, 17)
 NOW = datetime.combine(TODAY, time(), UTC)
 STAMP = "2026-11-17T00:00Z"
@@ -625,23 +624,6 @@ def test_the_daily_check_asks_the_broker_for_each_line(tmp_path: Path) -> None:
     if day in held:
         assert quality.check_records(path, [SPY], lambda _l, _d: [held[day]], NOW) == []
     assert "gave no bar" in quality.check_records(path, [SPY], lambda _l, _d: [], NOW)[0]
-
-
-def test_a_session_every_source_answered_empty_is_no_trade_and_one_source_missing_stays_stale(
-    tmp_path: Path,
-) -> None:
-    at, found = datetime(2026, 11, 13, 15, tzinfo=UTC), list[Finding | None]()
-    for sources in (backfill.PULL_SOURCES, *((s,) for s in backfill.PULL_SOURCES)):
-        path = tmp_path / str(len(found)) / bars.LIVE
-        with bars.writing(path, bars.Source.IBKR) as held:
-            held.timed(ISF, "1h", [Timed("1h", at, P, P, P, P, 5)])
-        backfill.keep_cell_empty(path, ISF, "1h", sources, TODAY)
-        assert getattr(quality.behind(path, ISF, "1h", NOW), "kind", None) is Kind.STALE
-        found.append(quality.cell(path, ISF, "1h", NOW))  # the bar keeps its real age, above
-    every, *short = found
-    assert every is not None and "NO TRADE" in every and TREAT[every.kind].green
-    assert all(s.value in every for s in backfill.PULL_SOURCES) and str(TODAY) in every
-    assert all(one is not None and one.kind is Kind.STALE for one in short)
 
 
 P = Decimal(600)
