@@ -187,7 +187,7 @@ def test_the_morning_message_says_whether_anything_stops_the_desk_today(tmp_path
         f"check clean · kill switch off, drilled\n{OFF}\n📒 Held: nothing\n📅 Last day on "
         f"record Fri 13 Nov\n⚪ Book made £0.00 after £1,002.00 costs\n🔴 Holding the market "
         "lost £0.50\n🎯 £100.00 short of £100 a day; £1,000.00 short of £1,000"
-        "\n🔎 Largest cause: costs £1,002.00\n"
+        "\n🔎 Largest cause: costs of £1,002.00\n"
         "🏁 Verdict: does not count · "
         "0 of 10 clean days in a row, since 2026-11-13 did not count."
     )
@@ -327,7 +327,7 @@ def test_the_evening_message_tells_the_fills_the_holdings_and_last_record(tmp_pa
         "📅 Last day on record Thu 12 Nov (withheld days "
         f"before it)\n🔴 Book lost £1,234.50 after £1,002.00 costs\n🟢 Holding the market "
         "made £8.00\n🎯 £1,334.50 short of £100 a day; £2,234.50 short of £1,000"
-        "\n🔎 Largest cause: costs £1,002.00\n"
+        "\n🔎 Largest cause: the trades lost £232.50 before costs\n"
         "🏁 Verdict: does not count · "
         "0 of 10 clean days in a row, since 2026-11-12 did not count.\n"
         "❌ Why Thu 12 Nov did not count: no order was sent"
