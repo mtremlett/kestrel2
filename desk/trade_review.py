@@ -19,6 +19,7 @@ class ClosedTrade:
     cost: Decimal
     modelled_cost: Decimal
     profit: Decimal
+    limits_broken: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -43,5 +44,6 @@ def review(trade: ClosedTrade) -> ReviewLine:
         *_day_cause("left", trade.ruled_exit, trade.exited),
         *(("wrong size",) if trade.shares != trade.ruled_shares else ()),
         *(("cost over model",) if trade.cost > trade.modelled_cost else ()),
+        *(f"past the {limit} limit" for limit in trade.limits_broken),
     )
     return ReviewLine(trade.symbol, bool(causes), causes)
