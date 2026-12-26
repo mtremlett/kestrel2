@@ -305,15 +305,23 @@ def main(
     try:
         red, said = _lived(argv, env, root, now, found)
     except Exception as died:
+        late = isinstance(died, OutOfTime)
         if argv:
             why = f"SIMCITY DIED{' RED' * bool(found)}, {now:%Y-%m-%d %H:%M} UTC: "
             why += f"BROKEN BEFORE IT DIED: {'; '.join(found)}. " * bool(found)
-            why += f"{type(died).__name__}: {died}"
+            why += f"{'TimeoutError' if late else type(died).__name__}: {died}"
             _keep(root, red=True, said=why)
+        if late:
+            sys.stdout.write(f"{died}\n")
+            return 1
         raise
     if argv:
         _keep(root, red=red, said=said)
     return int(red)
+
+
+class OutOfTime(TimeoutError):
+    """The worlds outlasted the night's limit: no verdict, and how many of them finished."""
 
 
 def _more(env: Mapping[str, str], now: datetime) -> int:
@@ -360,9 +368,12 @@ def _lived(
             "the worlds",
             lambda: simcity.run(root, saved, room, rates, now, worlds, "", cores, lives),
         )
-    except Exception:
+    except Exception as died:
         found[:] = ["its finished worlds were not read"]  #: stands only if the next line dies
         found[:] = simcity.breaks(root, list(lives), worlds, saved)
+        if isinstance(died, TimeoutError):
+            told = f"NO VERDICT: {len(lives)} of {len(worlds)} worlds finished in the time limit."
+            raise OutOfTime(told) from died
         raise
     block = f" Soak: seeds {worlds[0]}-{worlds[-1]}." if argv == ["--soak"] else ""
     if argv == ["--full"]:

@@ -202,3 +202,33 @@ def test_a_break_found_in_the_world_that_dies_is_kept(
     read = lived(None)
     assert not isinstance(read, command.Stale) and PROMISE in str(read), read
     assert "the gap is owed" not in str(read), read
+
+
+@pytest.mark.parametrize("broken", [False, True])
+def test_a_night_out_of_time_says_no_verdict_and_how_many_worlds_it_finished(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    broken: bool,
+) -> None:
+    """RB-840: worlds 0 and 1 finish, world 2 outlasts the night's limit of a second."""
+
+    def world(_folder: Path, *args: Any) -> simcity.Account:
+        if args[3] == 2:
+            time.sleep(3)
+        return simcity.Account(args[3], kept={PROMISE: not broken})
+
+    monkeypatch.setattr(simcity, "WORLDS", range(3))
+    monkeypatch.setattr(simcity, "live_world", world)
+    monkeypatch.setattr(simcitycmd, "PER_WORLD", 1 / 3)
+    _stand_in(monkeypatch, 1)
+    code = simcitycmd.main(["--full"], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW)
+    told = [x for x in capsys.readouterr().out.splitlines() if x.startswith("NO VERDICT")]
+    assert code != 0, "a night with no verdict ended green"
+    assert len(told) == 1 and "2 of 3 worlds" in told[0], told
+    assert "SIMCITY DIED" not in told[0], told
+    with pytest.raises(ValueError, match="NO VERDICT") as read:
+        command._record(tmp_path / command.ROOT, simcitycmd.DEEP_RECORD)
+    assert "2 of 3 worlds" in str(read.value), read.value
+    assert isinstance(read.value, command.Stale) is not broken, read.value
+    assert (PROMISE in str(read.value)) is broken, read.value
