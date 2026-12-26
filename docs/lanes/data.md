@@ -798,3 +798,15 @@ and column (his size and value files share columns). Fractions: values past his 
 (chosen), not a largest move under a tenth (a quiet file passes). His words: "please always go
 with recommended to avoid waiting for me to attend". data-quality-broker-silence: as above. Check:
 `test_french_daily_portfolios_are_kept_once_checked_on_entry_and_never_traded`.
+
+### 2026-12-26 — a NO TRADE cell keeps its buy refused (data-no-trade-when-every-source-answered-empty)
+The blind review's BLOCK: a green NO TRADE cell on a traded line (ISF) lets trading on. Options:
+green only for untraded lines (rejected: the box asks a London fund's cell counted green), keep a
+traded line red (rejected: the 37 red cells of 26 Dec stay), green with the buy gate's own age
+check (chosen: `orders.gate` refuses a buy whose price is over two bars old, read from the bar,
+never the light; the test now proves ISF's buy refused). Each lone pull source stays stale.
+data-quality-broker-silence: its claim gap names docs/FAILURE_PATTERNS.md, no lane's; the
+coordinator writes the pattern-15 twin line naming `desk/backfill.py` on main, then its files
+become desk/backfill.py and tests/unit/test_backfill.py, reopened from 1b68873b. His words:
+"please always go with recommended to avoid waiting for me to attend". Check:
+`test_a_session_every_source_answered_empty_is_no_trade_and_one_source_missing_stays_stale`.
