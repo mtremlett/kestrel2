@@ -19,12 +19,13 @@ import pytest
 from desk import backfill, bars, command, quality, quality_rolloff, venues
 from desk.gateway import Known, State
 from desk.lines import LINES, POLLED_LINES, STUDIED
-from desk.quality_kinds import Finding, Kind
+from desk.quality_kinds import TREAT, Finding, Kind
 from desk.spans import FIVE, Five, Timed
 from desk.store import Bar, Refused
 from desk.store_parts import ASTRAY
 
 SPY = next(line for line in LINES if line.symbol == "SPY")
+ISF = next(line for line in LINES if line.symbol == "ISF")
 TODAY = date(2026, 11, 17)
 NOW = datetime.combine(TODAY, time(), UTC)
 STAMP = "2026-11-17T00:00Z"
@@ -684,20 +685,29 @@ def test_an_intraday_cell_no_source_holds_rests_until_a_new_bar_is_due_while_a_l
     _rested(tmp_path, Refused("Holds: the archive gave no answer", holds_none=True))
 
 
-def test_a_stale_hourly_span_is_filled_then_judged_fresh(tmp_path: Path) -> None:
-    path, one = seeded(tmp_path, set()), Decimal(600)
-    isf = next(line for line in LINES if line.symbol == "ISF")
-    old, new = datetime(2026, 11, 10, 15, tzinfo=UTC), datetime(2026, 11, 16, 15, tzinfo=UTC)
-    with bars.writing(path, bars.Source.IBKR) as held:
-        held.timed(isf, "1h", [Timed("1h", old, one, one, one, one, 5)])
-    assert "newest 2026-11-10" in str(quality.cell(path, isf, "1h", NOW))
-
-    def pull(_line: object, _span: str) -> list[Timed]:
-        return [Timed("1h", new, one, one, one, one, 5)]
-
-    wrote = quality.fill_cells(path, [isf], ((bars.Source.IBKR, pull),), NOW)
-    assert any(w.startswith("ISF/1h:") for w in wrote)
-    assert quality.cell(path, isf, "1h", NOW) is None
+def test_a_session_every_source_answered_empty_is_no_trade_and_one_source_missing_stays_stale(
+    tmp_path: Path,
+) -> None:
+    at, found = datetime(2026, 11, 13, 15, tzinfo=UTC), list[Finding | None]()
+    vusa, fresh = next(line for line in LINES if line.symbol == "VUSA"), at + timedelta(3)
+    every_source = (backfill.PULL_SOURCES, True)
+    for sources, sibling in (
+        every_source,
+        *(((s,), True) for s in backfill.PULL_SOURCES),
+        (backfill.PULL_SOURCES, False),
+    ):  # no sibling fresh: an outage
+        path = tmp_path / str(len(found)) / bars.LIVE
+        with bars.writing(path, bars.Source.IBKR) as held:
+            held.timed(ISF, "1h", [Timed("1h", at, P, P, P, P, 5)])
+            held.timed(vusa, "1h", [Timed("1h", fresh if sibling else at, P, P, P, P, 5)])
+        backfill.keep_cell_empty(path, ISF, "1h", sources, TODAY)
+        assert getattr(quality.behind(path, ISF, "1h", NOW), "kind", None) is Kind.STALE
+        found.append(quality.cell(path, ISF, "1h", NOW))  # the bar keeps its real age, above
+    every, *short = found
+    assert every is not None and "NO TRADE" in every and TREAT[every.kind].green
+    assert all(s.value in every for s in backfill.PULL_SOURCES) and str(TODAY) in every
+    assert "VUSA fresh" in every and len(short) == 3
+    assert all(one is not None and one.kind is Kind.STALE for one in short)
 
 
 def test_a_us_hour_cell_is_rolled_from_its_five_minute_bars_never_asked_of_the_archive(
