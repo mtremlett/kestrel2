@@ -23,6 +23,7 @@ the ladder (`lab/variants.py`), never chosen here by eye (BT-15).
 from __future__ import annotations
 
 import enum
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -32,6 +33,7 @@ from desk.store import Bar
 from lab.published_case import FIRST, Case, Published, Trades, known
 
 _D = Decimal
+_BOOK = re.compile(r"\(\d{4}\), chapter \d+, page \d+$")  #: a printed book: year, chapter, page
 Spec = Sequence[tuple[str, str, str, int]]  #: a bar a day: high, low, close, volume
 
 
@@ -387,7 +389,8 @@ class Printed:
         told = [part.strip() for part in (self.market, self.period, self.numbers)]
         if self.found is Search.NONE and any(told):
             raise ValueError(f"{self.page}: numbers found are not none found")
-        if self.found is not Search.NONE and not (self.page.startswith("https://") and all(told)):
+        printed = self.page.startswith("https://") or _BOOK.search(self.page)
+        if self.found is not Search.NONE and not (printed and all(told)):
             raise ValueError(f"{self.page}: a test with no address, market, period or numbers")
 
     @property
@@ -446,7 +449,13 @@ TESTED: Mapping[str, Printed] = {
     "connors_percent_b": Printed(
         Search.NONE, _QS + "larry-connors-b-strategy-bollinger-eb7 (rules and numbers paywalled)"
     ),
-    "connors_double_7": Printed(Search.NONE, "not searched yet: the book is not on hand"),
+    "connors_double_7": Printed(
+        Search.AUTHOR,
+        "Connors and Alvarez, Short Term Trading Strategies That Work (2008), chapter 10, page 70",
+        "SPY, long only, filled at the close",
+        "from 29 January 1993 (the chapter prints no end)",
+        "153 trades; 0.85% a trade; 80.4% right; 122.36 points",
+    ),
     "connors_three_day_high_low": Printed(
         Search.NONE, _QS + "larry-connors-3-day-highlow-method-4f3 (rules and numbers paywalled)"
     ),
