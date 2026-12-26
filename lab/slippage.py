@@ -34,6 +34,7 @@ from desk.lines import TRADED, Line
 G2_COST_LIMIT = Decimal(
     "1.25"
 )  #: the A-GATE's most a strategy's fills may cost, in times the model
+LEAST_FILLS = 5  #: measured fills a strategy needs before its cost is judged
 Prices = Callable[[Line, datetime], Decimal | None]  #: the market's price at a moment, if held
 
 
@@ -196,8 +197,11 @@ def main(env: Mapping[str, str]) -> int:
         sys.exit("slippage: KESTREL2_DATA names no data folder, so there are no fills to read")
     home = Path(env["KESTREL2_DATA"])
     root = home / "desk"
-    measured = measure(book.fills(root), order_times.first_fills(root), stored(home))
-    sys.stdout.write(report(*measured) + "\n")
+    fills, moments, prices = book.fills(root), order_times.first_fills(root), stored(home)
+    sys.stdout.write(report(*measure(fills, moments, prices)) + "\n")
+    sent_by = {f.order_id: orders.strategy_of(f.order_id) for f in fills}
+    for said in by_strategy(fills, moments, prices, sent_by, LEAST_FILLS).values():
+        sys.stdout.write(said + "\n")
     return 0
 
 

@@ -549,6 +549,22 @@ def test_a_greenkeeper_pass_walks_each_polled_lines_minutes_back_from_its_oldest
     assert "nothing older, done" in morrow[0] and len(asked) > before + 2  # asked again next day
 
 
+def test_a_greenkeeper_pass_asks_every_line_a_page_when_the_broker_answers_at_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The deep pass is bounded by the broker's pacing and its own time, not a page count."""
+    lines, asked = list(POLLED_LINES[:6]), list[str]()
+
+    def page(line: Line, *_: Any) -> Any:
+        asked.append(line.symbol)
+        return ()
+
+    monkeypatch.setattr(history, "page", page)
+    units = {x.symbol: 1 for x in lines}
+    deep_pass(tmp_path / bars.LIVE, lines, units, ("5m",), SAT, lambda _: None)
+    assert sorted(asked) == sorted(x.symbol for x in lines)
+
+
 @pytest.fixture(autouse=True)
 def _no_deep_page(monkeypatch: pytest.MonkeyPatch) -> None:
     """The pass's deep pages dial no gateway here: the broker answers every page empty."""
