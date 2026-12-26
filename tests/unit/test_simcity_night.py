@@ -676,6 +676,19 @@ def test_a_planted_fault_keeps_its_cause_until_the_desk_can_put_it_right_and_a_d
     assert both == "", "a second line apart with no record of its own leaves the day unexplained"
     none_open, unplanted = simcity_world.carried((), shut, {"VOD.L"}, {"VOD.L"})
     assert (none_open, unplanted) == ((), "")
-    even, uneven = {"VOD.L": 21}, {"VOD.L": 20}
-    assert simcity_world.excused("a stray holding", {"VOD.L"}, even, even) == "a stray holding"
-    assert simcity_world.excused("a stray holding", {"VOD.L"}, even, uneven) == "", "shares moved"
+
+
+def test_a_stray_left_over_a_shut_market_carries_yesterdays_cause_and_one_with_a_bar_or_unequal_shares_does_not() -> (  # noqa: E501 - the card names this test
+    None
+):
+    """A stray kept over a shut market keeps its cause; a bar or shares moved end it."""
+    stray, shut = (
+        simcity_world.Planted("a stray holding", "ERNS", date(2020, 4, 9)),
+        date(2020, 4, 13),
+    )
+    _, kept = simcity_world.carried((stray,), shut, {"ERNS"}, {"ERNS"})
+    assert kept == "a stray holding"
+    assert simcity_world.carried((stray,), shut, {"ERNS"}, set()) == ((), ""), "a bar today"
+    even, uneven = {"ERNS": 21}, {"ERNS": 20}
+    assert simcity_world.excused(kept, {"ERNS"}, even, even) == kept
+    assert simcity_world.excused(kept, {"ERNS"}, even, uneven) == "", "shares moved"
