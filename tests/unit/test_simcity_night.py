@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pickle
+import random
 import re
 from collections.abc import Callable, Mapping
 from contextlib import suppress
@@ -17,11 +18,11 @@ import pytest
 from test_simcity import NOW, RATES, ROOM, SHORT
 from test_simcity_load_drill import load_drill
 
-from desk import book, intraday, kill, orders, simcity, simcity_night, simcity_world
+from desk import book, intraday, kill, orders, simcity, simcity_night, simcity_world, venues
 from desk.broker import RANDOM_FAULTS, Fill, Pretend, Report
 from desk.day_parts import Clause, Record
 from desk.halt import Stopped
-from desk.lines import YARDSTICK
+from desk.lines import LINES, YARDSTICK
 from desk.orders import Charges, Order, Sale, Settings
 from desk.simcity_census import Census
 from desk.store import Bar
@@ -767,3 +768,25 @@ def test_seeds_with_no_night_are_set_beside_their_own_baseline_on_the_same_bars_
     own = [*others, replace(lived, at="2026-12-26", rows={"apart": 4})]
     (rise,) = red(16, bars, nights=own)[0]
     assert rise.startswith("DOUBLED: apart (was 4, now 16"), "a night of its own comes first"
+
+
+def test_a_later_day_of_prices_deals_the_same_seed_the_same_world() -> None:
+    """RB-921: a world shuffled the whole history, so one new day of prices dealt it again and no
+    two nights a trading day apart were ever the same worlds."""
+    line = next(x for x in LINES if x.venue == "US")
+    days = venues.sessions(line.venue, date(2025, 1, 2), date(2026, 12, 24))
+    kept = tuple(
+        Bar(d, *(Decimal(100 + n % 7), Decimal(110), Decimal(90), Decimal(100 + n % 5)), 1)
+        for n, d in enumerate(days)
+    )
+    later = Bar(date(2026, 12, 28), Decimal(101), Decimal(111), Decimal(91), Decimal(104), 1)
+    for seed in (0, 62):
+        now = simcity_night._market({line: kept}, random.Random(seed))  # noqa: S311
+        after = simcity_night._market({line: (*kept, later)}, random.Random(seed))  # noqa: S311
+        assert after == now, f"seed {seed} is another world after one more day"
+        assert now[line][-1].day == date(2026, 12, 24)  # the whole kept history, none left out
+    #: and a baseline kept before that day still stands on it (RB-899): its fingerprint is of the
+    #: bars the worlds are dealt from, while a bar moved inside them is another fingerprint.
+    prints = simcity_night._prints
+    assert prints({"X": (*kept, later)}) == prints({"X": kept}), "a later day sets a baseline aside"
+    assert prints({"X": (*kept[:-1], later)}) != prints({"X": kept}), "a bar gone goes unseen"
