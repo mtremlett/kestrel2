@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import socket
 import sqlite3
-from collections.abc import Iterable
-from contextlib import closing
+from collections.abc import Iterable, Iterator
+from contextlib import closing, contextmanager
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -614,3 +614,26 @@ def test_a_london_price_is_turned_by_the_listing_the_history_job_kept(
         [collector.Price("SGLN", "eodhd", day, "5534", 100, Decimal("55.34"))],
         [],
     )
+
+
+def test_a_greenkeeper_pass_opens_a_write_round_only_for_bars_it_lands(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A pass over 55 lines opened 990 write rounds, 18 a line, nearly all landing nothing:
+    each round commits both databases, so most of a pass's time was empty commits."""
+    live = tmp_path / bars.LIVE
+    lines = [line for line in LINES if line.symbol in ("VUAG", "ISF")]
+    days = tuple(Bar(date(2026, 11, d), PRICE, PRICE, PRICE, PRICE, 5) for d in range(16, 21))
+    for line in lines:
+        keeper(live, {line.symbol: 1})(line, "1d", days)
+    opened, writing = list[bars.Source](), bars.writing
+
+    @contextmanager
+    def counted(path: Path, source: bars.Source = bars.Source.ARCHIVE) -> Iterator[Any]:
+        opened.append(source)
+        with writing(path, source) as round_:
+            yield round_
+
+    monkeypatch.setattr(bars, "writing", counted)
+    assert green(live, lines, datetime(2026, 11, 20, 18, tzinfo=UTC)) == (2, [])
+    assert opened == [bars.Source.ROLLUP_1D] * 2
