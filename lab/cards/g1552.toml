@@ -1,6 +1,7 @@
 card = "allocation/g1552-spy-or-tlt-by-last-quarter.md"
-card_sha256 = "d9cca63d061d93ac20ca363fb74d9abb56a96a1c54574a67c4d9f7a13534bf35"
-variant = "SPY or TLT by the last quarter's return"
+card_sha256 = "afe82a36444d97eecc406f8311d8f3515be8e7cba190fb8f5401aefad4b8c8d7"
+variant = "SPY or TLT by the last quarter's return; a missing close or open refuses the row, where the page holds or waits"
+judged_from = "2011-09-01" # the card's KILL IT IF
 lines = ["SPY", "TLT"]
 when = "quarter_end"
 score = { months = 3 }
