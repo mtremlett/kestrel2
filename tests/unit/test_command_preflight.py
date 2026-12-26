@@ -3,6 +3,7 @@ clear-up, before it reads the paper account, and names each order it cleared."""
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -66,3 +67,34 @@ def test_a_nightly_record_not_on_file_lifts_no_halt_and_is_named_not_ready(
     assert "NOT READY, BUT NO BUY GOES" in wrong and f"{names[0]}: " in wrong, line
     assert f"{names[1]}: ok at 2026-11-17T07:00Z" in ready, line
     assert halt.in_force(desk) == (own,), "a red deep run halt lifted once its record went"
+
+
+def _kept(data: Path, faults: list[str], ago: timedelta) -> None:
+    """The ladder's own kept record of its last known-answer run, as its one writer keeps it."""
+    path = data / "judge" / "known_answers.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ran = (tc.MON - ago).isoformat()
+    path.write_text(json.dumps({"ladder": "m1", "faults": faults, "ran": ran}) + "\n", "utf-8")
+
+
+def test_the_preflight_names_the_rungs_known_answers_from_their_last_kept_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A planted answer found wrong last night is named and not ready, never a halt; a clean
+    run of the last day is read as ready; a run three days old is named not ready."""
+    tc._world(monkeypatch)
+    name = "the rungs' known answers: "
+    _kept(tmp_path, ["cost: the planted loser passed"], timedelta(hours=2))
+    assert tc._run(tmp_path, tc.MON, "--preflight", **tc.KEYS) == 1, "a wrong answer: READY"
+    line = capsys.readouterr().out
+    wrong = line.partition(" Ready: ")[0]
+    assert "NOT READY" in wrong and "NO-GO" not in line, line
+    assert name in wrong and "the planted loser passed" in wrong, line
+    assert not halt.in_force(tmp_path / "desk"), "a ladder fault is no reason to halt buying"
+    _kept(tmp_path, [], timedelta(hours=2))
+    assert tc._run(tmp_path, tc.MON, "--preflight", **tc.KEYS) == 0
+    line = capsys.readouterr().out
+    assert name in line and f"{name}not built" not in line, line
+    _kept(tmp_path, [], timedelta(days=3))
+    assert tc._run(tmp_path, tc.MON, "--preflight", **tc.KEYS) == 1, "a run 3 days old: READY"
+    assert name in capsys.readouterr().out.partition(" Ready: ")[0]
