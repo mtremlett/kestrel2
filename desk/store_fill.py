@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 import time as clocks
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
@@ -27,6 +28,7 @@ SEEN = ("1m", "2m", FIVE, "10m", "15m", "30m", "1h", "4h", "1wk", DAILY)
 _ROWS = "with_bars empty refused silent bars archived unvouched rolled slowest_page slowest_roll"
 ROW_KEYS = _ROWS.split()
 FULL_SECONDS, GENTLE_SECONDS, GENTLE_MOST = 20 * 60, 5 * 60, 5  #: a batch's time; small: asks open
+CUT_GRACE = 60  #: seconds past a batch's time a fetch may take to wind down before it is cut
 PAGES_PER_MINUTE = 60  #: answered with every ask open: 52 to 83, measured 9 to 13 Dec
 SLOW, QUIET_DAYS, SLACK, BLIND = 2.0, 7, 120, 3  #: write seconds; rest days; pages unanswered
 FILL_ROOT = "store-fill"  #: under the desk's root: one folder of kept listings for each venue
@@ -435,6 +437,47 @@ class Batch:
                 _note(self.notes, "quiet", name, f"its roll held the writer {took:.1f} s", self.now)
 
 
+class _Asker(threading.Thread):
+    """The asker run on its own thread, its error kept to be raised on the batch's thread."""
+
+    def __init__(self, b: Batch, asks: list[Page], open_: int) -> None:
+        super().__init__(daemon=True)
+        self.lock, self.cut, self.finished = threading.Lock(), False, False
+        self.error: Exception | None = None
+        self.b, self.asks, self.open_ = b, asks, open_
+
+    def answer(self, page: Page, got: Got) -> None:
+        """An answer is written unless the fetch was given up."""
+        with self.lock:
+            if not self.cut:
+                self.b.answer(page, got)
+
+    def run(self) -> None:
+        try:
+            self.b.given.fetch(self.asks, self.answer, self.open_, self.b.late)
+            self.finished = True
+        except (OSError, RuntimeError, ValueError, LookupError, sqlite3.Error) as broke:
+            self.error = broke
+
+
+def _fetch(b: Batch, asks: list[Page], open_: int) -> None:
+    """A fetch still running when the batch's time is out is given up, named, and its later
+    answers dropped (25 Dec: a fetch held the job an hour)."""
+    asker = _Asker(b, asks, open_)
+    asker.start()
+    while asker.is_alive():
+        asker.join(0.05)
+        if asker.is_alive() and b.given.tick() > b.until + CUT_GRACE:
+            with asker.lock:
+                asker.cut = True
+            b.ended.append("a fetch cut at its time")
+            return
+    if asker.error:
+        raise asker.error
+    if not asker.finished:
+        raise RuntimeError("the fetch thread died of an error its traceback names")
+
+
 def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) -> str:
     """One store batch, its words said after the pass's own: what the store owes in order, as many
     pages as its time holds, asked, written, rolled. `simcity`: it is on; `room`: seconds left."""
@@ -466,7 +509,7 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     b = Batch(given, home, now, notes, row, units, last, until, wants)
     b.sent.update(a.cell for a in asks)
     try:
-        given.fetch(asks, b.answer, open_, b.late)
+        _fetch(b, asks, open_)
         b.roll(wants)
     finally:  # what was asked is kept whatever broke
         given.notes.write_text(json.dumps(notes), "utf-8")
