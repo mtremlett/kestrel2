@@ -45,6 +45,7 @@ from desk.lines import LINES
 
 Ask = Callable[[str], bytes]
 PRICE, MACRO, EARNINGS, NEWS = "price", "macro", "earnings", "news"
+LISTED = "listed"  #: a symbol the exchange listed on a day, from its free files, no key
 FIRST_PRINT = "first"  #: a macro figure as first published, kept with its release day
 FIRST_SERIES = "CPIAUCSL"  #: the all-items consumer price index
 SCHEMA = (
@@ -261,6 +262,25 @@ def _news(name: str, at: str, rows: str, title: str = "title") -> Callable[..., 
     )
 
 
+_LISTINGS = "https://www.nasdaqtrader.com/dynamic/symdir/"
+
+
+def _listed_asks(_key: str, _day: date) -> Iterator[tuple[str, str]]:
+    for name in ("nasdaqlisted", "otherlisted"):
+        yield name, f"{_LISTINGS}{name}.txt"
+
+
+def _listed_read(_: str, answer: Any, day: date) -> Iterator[Fact]:
+    for row in answer:  # the last line is the file's creation time, not a symbol
+        symbol = row.get("Symbol") or row["ACT Symbol"]
+        if not symbol.startswith("File Creation Time") and row["Test Issue"] == "N":
+            yield Fact(LISTED, symbol, str(day), "")
+
+
+def _pipes(body: bytes) -> list[dict[str, str]]:
+    return list(csv.DictReader(io.StringIO(body.decode("utf-8")), delimiter="|"))
+
+
 _REPORTS = "https://www.alphavantage.co/query?function=EARNINGS_CALENDAR&horizon=3month&apikey="
 _reports = _page("calendar", _REPORTS)
 _finnhub = _page("general", "https://finnhub.io/api/v1/news?category=general&token=")
@@ -282,8 +302,12 @@ SOURCES = (
     Source("finnhub-news", "FINNHUB", NEWS, _finnhub, _news("finnhub", "datetime", "", "headline")),
     Source("marketaux", "MARKETAUX", NEWS, _market, _news("marketaux", "published_at", "data")),
     Source("gnews", "GNEWS", NEWS, _gnews, _news("gnews", "publishedAt", "articles")),
+    Source("nasdaqtrader", "", LISTED, _listed_asks, _listed_read, _pipes),
 )
-NAMES = tuple(dict.fromkeys(source.key for source in SOURCES))
+NAMES = tuple(dict.fromkeys(source.key for source in SOURCES if source.key))
+
+
+KEYED = tuple(source for source in SOURCES if source.key)
 
 
 def _ended(venue: str, now: datetime) -> tuple[date, date]:
@@ -424,12 +448,12 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
             for table in SCHEMA:
                 store.execute(table)
         for source in SOURCES:
-            key = env.get(f"{source.key}_API_KEY")
-            if not key:
+            key = env.get(f"{source.key}_API_KEY", "")
+            if source.key and not key:
                 skipped.append(f"no {source.key}_API_KEY: {source.name} skipped")
                 continue
             got, said = _collect(store, file, source, key, now, ask)
-            kept += got
+            kept += got and bool(source.key)  # the free files alone are no collection
             failed += said
         for day in sorted({day for venue in ("LSE", "US") for day in _ended(venue, now)}):
             try:
@@ -442,7 +466,7 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
                 failed.append(f"prices not entered: {fault}")
     failed.extend(_disagreements(root, now))
     sys.stderr.write("".join(f"{line}\n" for line in skipped + failed))
-    return int(not kept and (bool(failed) or len(skipped) == len(SOURCES)))
+    return int(not kept and (bool(failed) or len(skipped) == len(KEYED)))
 
 
 def evening(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> int:
@@ -486,6 +510,14 @@ def known(root: Path, symbol: str, moment: datetime) -> tuple[date, ...]:
     """The line's earnings dates as the collector knew them at a moment (BIC-06)."""
     told = {f.at for _, _, f in _answers(root, EARNINGS, moment) if f.subject == symbol}
     return tuple(sorted(date.fromisoformat(at) for at in told))
+
+
+def listed(root: Path, moment: datetime) -> tuple[str, ...]:
+    """The symbols the exchange listed, test issues left out, as the collector knew them at a
+    moment: from the files fetched at or before it, the newest day's; none before the first."""
+    facts = [(f.at, f.subject) for _, _, f in _answers(root, LISTED, moment)]
+    newest = max((at for at, _ in facts), default="")
+    return tuple(sorted({symbol for at, symbol in facts if at == newest}))
 
 
 def macro(root: Path, series: str, moment: datetime) -> tuple[tuple[date, Decimal], ...]:

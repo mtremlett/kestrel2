@@ -49,6 +49,8 @@ ANSWERS = {
 
 
 def _ask(address: str) -> bytes:
+    if "nasdaqtrader.com" in address:  # the free files: no key, and nothing for these tests to read
+        return b"Symbol|Test Issue\nFile Creation Time: 1116202622:00|"
     assert HIDDEN in address
     if "EARNINGS_CALENDAR" in address:
         rows = (
@@ -450,6 +452,8 @@ def test_us_inflation_is_kept_as_first_printed_with_its_release_day_and_never_se
     asked: list[str] = []
 
     def ask(address: str) -> bytes:
+        if "nasdaqtrader.com" in address:
+            return _ask(address)
         assert HIDDEN in address
         asked.append(address)
         rows = first if "output_type=4" in address else revised
@@ -463,3 +467,26 @@ def test_us_inflation_is_kept_as_first_printed_with_its_release_day_and_never_se
     assert collector.first_prints(tmp_path, "CPIAUCSL", date(2026, 11, 12)) == (september,)
     assert collector.first_prints(tmp_path, "CPIAUCSL", date(2026, 11, 13)) == (september, october)
     assert collector.macro(tmp_path, "CPIAUCSL", now)[-1] == (date(2026, 10, 1), Decimal("325.0"))
+
+
+def test_the_days_listed_us_symbols_are_kept_each_evening_without_a_key_and_read_as_known(
+    tmp_path: Path,
+) -> None:
+    files = {
+        "nasdaqlisted.txt": "Symbol|Security Name|Market Category|Test Issue|Financial Status"
+        "|Round Lot Size|ETF|NextShares\nAAPL|Apple Inc.|Q|N|N|100|N|N\n"
+        "ZXZZT|Test Issue|Q|Y|N|100|N|N\nFile Creation Time: 1116202622:00|||||||",
+        "otherlisted.txt": "ACT Symbol|Security Name|Exchange|CQS Symbol|ETF|Round Lot Size"
+        "|Test Issue|NASDAQ Symbol\nSPY|SPDR S&P 500 ETF|P|SPY|Y|100|N|SPY\n"
+        "File Creation Time: 1116202622:00|||||||",
+    }
+    asked: list[str] = []
+
+    def ask(address: str) -> bytes:
+        asked.append(address)
+        return next(body for name, body in files.items() if address.endswith(name)).encode()
+
+    assert collector.run(tmp_path, {}, NOW, ask) == 1  # no keyed source: still a miss
+    assert len(asked) == 2 and all("nasdaqtrader.com" in a for a in asked)
+    assert sorted(collector.listed(tmp_path, NOW + timedelta(minutes=1))) == ["AAPL", "SPY"]
+    assert collector.listed(tmp_path, NOW - timedelta(seconds=1)) == ()
