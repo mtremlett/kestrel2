@@ -10,9 +10,12 @@ with later days unlike the other lines', is refused by its name."""
 
 from __future__ import annotations
 
+import os
+import sys
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date
+from pathlib import Path
 from typing import cast
 
 import numpy as np
@@ -20,7 +23,16 @@ from numpy.typing import NDArray
 
 from desk.lines import Line
 from desk.store import Bar
-from lab import cell, grid_search, judge_luck, judge_tries, pooled_search, pooled_sets
+from lab import (
+    cell,
+    grid_search,
+    history_bars,
+    judge_luck,
+    judge_tries,
+    pooled_search,
+    pooled_sets,
+    universe,
+)
 from lab.presets import STOP_BLOCKS
 
 
@@ -106,3 +118,20 @@ def run(family: str, lines: Mapping[str, Sequence[Bar]], first: date) -> pooled_
     days = {k: rows.mean(axis=0) for k, rows in scored.items()}
     finds = tuple(k for k, d in days.items() if d.std() > 0 and judge_luck.stand(d) >= mark)
     return pooled_search.Pooled(finds, count, mark)
+
+
+def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
+    """`python -m lab.pooled_run ema_cross funds 2018-01-02`: the family pooled over the held
+    lines of the named list, the sealed last year shut, its one line told."""
+    family, name, first = argv
+    if name not in universe.LISTS:
+        raise ValueError(f"{name!r} is no research list: one of {', '.join(universe.LISTS)}")
+    home = Path(env["KESTREL2_DATA"])
+    held = history_bars.lines(home, universe.LISTS[name])
+    door = history_bars.Daily(history_bars.database(home), sealed=True)
+    sys.stdout.write(over(family, held, door, date.fromisoformat(first)) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:], os.environ))
