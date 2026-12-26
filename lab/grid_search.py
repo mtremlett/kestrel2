@@ -33,7 +33,9 @@ from lab.worlds import YEAR
 #: ema_cross fast and slow 5 to 201, fast below slow (19,306); roc length 1 to 250 by level 0 to 20
 #: per cent (5,250); ichimoku short 3 to 30 by 3, middle 10 to 100 by 6 and long 20 to 200 by 10,
 #: each above the one before (spaced: every span would pass 100,000); parabolic_sar step 1 to 20
-#: and ceiling 10 to 50 hundredths, ceiling not below step (820); obv average length 2 to 250.
+#: and ceiling 10 to 50 hundredths, ceiling not below step (820); obv average length 2 to 250;
+#: the four mean reversions of their own files (z-score tenths, RSI range,
+#: stochastic RSI, money flow) at his whole ranges.
 WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
     "ema_cross": tuple((f, s) for f in range(5, 202) for s in range(f + 1, 202)),
     "roc": tuple((n, level) for n in range(1, 251) for level in range(21)),
@@ -81,6 +83,18 @@ WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
     "ema_distance_revert": tuple((n, pct) for n in range(5, 202) for pct in range(5, 21, 5)),
     "williams_r": tuple(
         (n, low, high) for n in range(5, 31) for low in range(5, 16) for high in range(5, 16)
+    ),
+    "z_score_mean_revert": tuple(
+        (n, z_in, z_out) for n in range(20, 121) for z_in in range(5, 26) for z_out in (0, 5)
+    ),
+    "rsi_range_grid": tuple(
+        (n, under, over) for n in range(5, 56) for under in range(1, 41) for over in range(60, 91)
+    ),
+    "stoch_rsi_mean_revert": tuple(
+        (n, buy, sell) for n in range(7, 22) for buy in (10, 20, 30) for sell in (70, 80, 90)
+    ),
+    "mfi_mean_revert": tuple(
+        (n, buy, sell) for n in range(7, 22) for buy in (20, 30, 40) for sell in (60, 70, 80)
     ),
 }
 STAKE = int(command.CAPITAL * 100)  #: the pence each leg trades, so the table's floor is met

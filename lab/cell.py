@@ -45,7 +45,18 @@ from desk.lines import Line
 from desk.spans import DAILY, SPANS
 from desk.store import Bar
 from desk.strategy import ARITHMETIC, STRATEGIES, Action, Rule, _run
-from lab import grid, grid_ichimoku, grid_roc, grid_sar, grid_volume, rulebook
+from lab import (
+    grid,
+    grid_ichimoku,
+    grid_money_flow,
+    grid_roc,
+    grid_rsi_range,
+    grid_sar,
+    grid_stoch_rsi,
+    grid_volume,
+    grid_zscore,
+    rulebook,
+)
 from lab.intraday_names import INTRADAY_NAMES
 from lab.presets import STOP_BLOCKS, Overlay
 from lab.spec import Holding, Reads, SpecRule
@@ -368,6 +379,42 @@ def _obv(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bool
 Family = Callable[[grid.Prices, Any], tuple[grid.Bools, grid.Bools]]
 
 
+def _called(answer: tuple[grid.Bools, grid.Bools, grid.Bools]) -> tuple[grid.Bools, grid.Bools]:
+    """A file's buy, stay and doubt: a bar floating point cannot call goes to the desk's engine."""
+    enter, stay, unsure = answer
+    if unsure.any():
+        raise grid.TooClose("a bar floating point cannot call")
+    return enter, stay
+
+
+def _z_score(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bools, grid.Bools]:
+    """Z-score: (length, entry, exit), both deviations in tenths."""
+    tenths = [(n, Decimal(i).scaleb(-1), Decimal(o).scaleb(-1)) for n, i, o in settings]
+    return _called(grid_zscore.family(p.close, tenths))
+
+
+def _rsi_range(
+    p: grid.Prices, settings: Sequence[tuple[int, ...]]
+) -> tuple[grid.Bools, grid.Bools]:
+    """RSI range: (length, oversold, overbought)."""
+    return _called(grid_rsi_range.family(p.close, [(n, a, b) for n, a, b in settings]))
+
+
+def _stoch_rsi(
+    p: grid.Prices, settings: Sequence[tuple[int, ...]]
+) -> tuple[grid.Bools, grid.Bools]:
+    """Stochastic RSI: (length, buy, sell)."""
+    return _called(grid_stoch_rsi.family(p.close, [(n, a, b) for n, a, b in settings]))
+
+
+def _money_flow(
+    p: grid.Prices, settings: Sequence[tuple[int, ...]]
+) -> tuple[grid.Bools, grid.Bools]:
+    """Money flow: (length, buy, sell). Volume missing or below nothing is refused."""
+    spans = [(n, a, b) for n, a, b in settings]
+    return _called(grid_money_flow.family(p.high, p.low, p.close, p.volume, spans, line="line"))
+
+
 def _tenths(rule: Family, at: int) -> Family:
     """A family whose setting number `at` is a decimal: the search lists it in tenths."""
 
@@ -394,6 +441,10 @@ FAMILIES: dict[str, Family] = {
     "roc": _roc,
     "ichimoku": _ichimoku,
     "parabolic_sar": _sar,
+    "z_score_mean_revert": _z_score,
+    "rsi_range_grid": _rsi_range,
+    "stoch_rsi_mean_revert": _stoch_rsi,
+    "mfi_mean_revert": _money_flow,
 }
 Decided = (
     list[tuple[int, int | None]] | str
