@@ -1,0 +1,27 @@
+card = "allocation/g1552-spy-or-tlt-by-last-quarter.md"
+card_sha256 = "d9cca63d061d93ac20ca363fb74d9abb56a96a1c54574a67c4d9f7a13534bf35"
+variant = "SPY or TLT by the last quarter's return"
+lines = ["SPY", "TLT"]
+when = "quarter_end"
+score = { months = 3 }
+pick = { top = 1 }
+fill = "next_open"
+prices = "with_dividends"
+
+[[cases]] # the card's cases 1 and 3 (SPY at 80 inside the second quarter changes nothing); the other closes between quarters are ours
+first = "2019-12"
+closes.SPY = [100, 90, 120, 104, 80, 104, 103, 103, 103, 106, 106, 106, 107, 95, 120, 110]
+closes.TLT = [100, 100, 100, 102, 102, 102, 105, 105, 105, 109, 109, 109, 113, 113, 113, 115]
+wants = ["SPY", "SPY", "SPY", "TLT", "TLT", "TLT", "TLT", "TLT", "TLT", "TLT", "TLT", "TLT", "SPY"]
+
+[[cases]] # the card's case 2: into SPY on a tie with none held, then TLT, and a tie keeps TLT
+first = "2019-12"
+closes.SPY = [100, 100, 100, 105, 105, 105, 102.9, 102.9, 102.9, 102.9]
+closes.TLT = [100, 100, 100, 105, 105, 105, 110, 110, 110, 110]
+wants = ["SPY", "SPY", "SPY", "TLT", "TLT", "TLT", "TLT"]
+
+[[cases]] # the card's case 4, closes with the dividend in: TLT +4.08% over SPY +3.00%
+first = "2019-12"
+closes.SPY = [100, 100, 100, 103]
+closes.TLT = [98, 98, 98, 102]
+wants = ["TLT"]
