@@ -6,14 +6,16 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
 from test_store_fill import DAY_TIME, NIGHT, OLD, Rig, line
 
-from desk import bars
+from desk import bars, store_fill
 
 
 def test_the_same_symbol_on_both_venues_is_never_in_one_batch_and_each_line_has_its_own_unit(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(store_fill, "firsts", lambda _home: {})  # held depth: its own test
     rig = Rig(tmp_path)
     uk, us = line("BA", "LSE"), line("BA", "US")
     rig.lines, rig.units = {("LSE", "BA"): uk, ("US", "BA"): us}, {"lse": 100, "us": 1}
