@@ -45,6 +45,8 @@ from desk.lines import LINES
 
 Ask = Callable[[str], bytes]
 PRICE, MACRO, EARNINGS, NEWS = "price", "macro", "earnings", "news"
+FIRST_PRINT = "first"  #: a macro figure as first published, kept with its release day
+FIRST_SERIES = "CPIAUCSL"  #: the all-items consumer price index
 SCHEMA = (
     "CREATE TABLE IF NOT EXISTS raw (source TEXT NOT NULL, subject TEXT NOT NULL,"
     " fetched TEXT NOT NULL, body BLOB NOT NULL)",
@@ -176,6 +178,21 @@ def _fred_read(series: str, answer: Any, _: date) -> Iterator[Fact]:
             yield Fact(MACRO, series, row["date"], row["value"])
 
 
+def _fred_first(key: str, _: date) -> Iterator[tuple[str, str]]:
+    """The all-items price index as first released (FRED's output type 4), from January 1994."""
+    address = "https://api.stlouisfed.org/fred/series/observations?file_type=json&output_type=4"
+    yield (
+        FIRST_SERIES,
+        f"{address}&observation_start=1994-01-01&series_id={FIRST_SERIES}&api_key={key}",
+    )
+
+
+def _first_read(series: str, answer: Any, _: date) -> Iterator[Fact]:
+    for row in answer["observations"]:
+        if row["value"] != ".":
+            yield Fact(FIRST_PRINT, series, row["date"], f"{row['value']} {row['realtime_start']}")
+
+
 def _bls(key: str, _: date) -> Iterator[tuple[str, str]]:
     for series in BLS_SERIES:
         address = "https://api.bls.gov/publicAPI/v2/timeseries/data/"
@@ -256,6 +273,7 @@ SOURCES = (
     Source("eodhd", "EODHD", PRICE, _eodhd, _tiingo_read, venue="LSE"),
     Source("alphavantage", "ALPHAVANTAGE", PRICE, _alpha, _alpha_read, venue="LSE"),
     Source("fred", "FRED", MACRO, _fred, _fred_read),
+    Source("fred-first", "FRED", FIRST_PRINT, _fred_first, _first_read),
     Source("bls", "BLS", MACRO, _bls, _bls_read),
     Source("eia", "EIA", MACRO, _eia, _eia_read),
     Source("bea", "BEA", MACRO, _bea, _bea_read),
@@ -481,6 +499,21 @@ def macro(root: Path, series: str, moment: datetime) -> tuple[tuple[date, Decima
             (date.fromisoformat(f"{at}-01" if len(at) == 7 else at), v) for at, v in held.items()
         )
     )
+
+
+def first_prints(root: Path, series: str, day: date) -> tuple[tuple[date, Decimal, date], ...]:
+    """A series' months as first published and seen on a day: (month, figure, release day),
+    only those released on or before it, oldest month first."""
+    forever = datetime(9999, 12, 31, tzinfo=UTC)
+    held = {
+        f.at: f.value.split()
+        for _, _, f in _answers(root, FIRST_PRINT, forever)
+        if f.subject == series
+    }
+    seen = [
+        (date.fromisoformat(at), Decimal(v), date.fromisoformat(r)) for at, (v, r) in held.items()
+    ]
+    return tuple(sorted(row for row in seen if row[2] <= day))
 
 
 if __name__ == "__main__":
