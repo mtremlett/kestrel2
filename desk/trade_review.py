@@ -4,6 +4,9 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
+from desk.book_fills import RoundTrip
+from desk.orders import Order, Sale
+
 
 @dataclass(frozen=True)
 class ClosedTrade:
@@ -86,3 +89,26 @@ def week_told(counts: WeekCounts) -> str:
         else ""
     )
     return f"This week {counts.kept} kept their rules and {counts.broken} broke them{cause}."
+
+
+def of_trip(
+    trip: RoundTrip, bought: Order, sold: Sale, modelled_cost: Decimal, risk_limit: Decimal
+) -> ClosedTrade:
+    """A closed round trip beside the buy and the sale it came from, as one trade to review."""
+    if bought.session is None or sold.session is None:
+        raise ValueError(f"trip {bought.order_id}: an order has no session day to review against")
+    shares = trip.buy.quantity
+    return ClosedTrade(
+        symbol=trip.buy.symbol,
+        ruled_entry=bought.session,
+        entered=trip.buy.day,
+        ruled_exit=sold.session,
+        exited=trip.sell.day,
+        ruled_shares=bought.quantity,
+        shares=shares,
+        cost=trip.costs.total,
+        modelled_cost=modelled_cost,
+        profit=trip.profit,
+        risked=(bought.price - bought.stop) * shares * bought.fx,
+        risk_limit=risk_limit,
+    )
