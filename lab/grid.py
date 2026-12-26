@@ -265,16 +265,21 @@ def _ratcheted(rule: tuple[Bools, Bools], p: Prices, cfg: Mapping[str, int | Dec
 def stopped(name: str, p: Prices, overlay: Overlay) -> Bools:
     """`held` under his stop, from its one home: out at a close at or under its level (the buying
     close, or the lowest low of his bars before, raised as it rises, less his per cent)."""
+    return overlaid(_rule(name, p), p, overlay)
+
+
+def overlaid(rule: tuple[Bools, Bools], p: Prices, overlay: Overlay) -> Bools:
+    """Whether one setting's enter and stay hold it in the market after each bar under his stop."""
     kind, settings = STOP_BLOCKS[overlay]
     if kind == "atr_ratchet":
-        return _ratcheted(_rule(name, p), p, settings)
+        return _ratcheted(rule, p, settings)
     if kind not in ("fixed_stop", "support_trail"):
         raise TooClose(f"{kind} is walked only by the desk's own engine")
     top, base = (1 - Decimal(settings["pct"]) / 100).as_integer_ratio()
     trail, size = kind == "support_trail", int(settings.get("n", 1))
     floors = np.zeros(len(p.low))
     floors[size:] = _windows(p.low, size)[:-1].min(axis=1)  #: the lowest low of the bars before
-    (enter, stay), out, holding, level, sides = _rule(name, p), [], False, 0.0, []
+    (enter, stay), out, holding, level, sides = rule, [], False, 0.0, []
     for n, close in enumerate(p.close.tolist()):
         if not holding:
             holding, level = bool(enter[n]), 0.0 if trail else close
