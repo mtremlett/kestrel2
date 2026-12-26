@@ -6,6 +6,7 @@ import importlib
 import json
 import re
 import sqlite3
+import threading
 from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass, replace
@@ -384,21 +385,21 @@ def test_each_page_is_counted_and_what_the_broker_refuses_or_leaves_empty_is_kep
     assert rig.notes()["quiet"]["LSE/III/15m"]["on"] == "2026-11-25"
 
 
-def test_a_page_the_broker_never_answered_is_ignored_and_not_kept_as_refused(rig: Rig) -> None:
+def test_a_silent_page_is_not_kept_and_an_unlisted_line_is_noted_not_asked(rig: Rig) -> None:
     rig.refuse = {"AOS": "no answer in 120 s"}
-    rig.run()
+    said = rig.run()
     assert rig.rows[-1]["silent"] == 1 and "US/AOS/30m" not in rig.notes()["refused"]
     assert "US/AOS/30m" not in rig.notes()["asked"]
-
-
-def test_a_line_the_broker_will_not_list_is_noted_with_the_reason_and_not_asked(rig: Rig) -> None:
-    said = rig.run()
     assert "no security definition" in rig.notes()["quiet"]["US/ABBV"]["why"]
     assert "ABBV" not in {s for s, _ in rig.asked} and "pages asked" in said
 
 
-def test_the_next_batch_asks_nothing_again_and_says_no_store_work_is_left(rig: Rig) -> None:
+def test_notes_cut_short_by_a_kill_are_begun_again_and_the_next_batch_asks_nothing(
+    rig: Rig,
+) -> None:
+    (rig.home / "greenkeeper-store.json").write_text('{"asked": {"LSE', "utf-8")
     rig.run()
+    assert rig.asked and rig.notes()["asked"]
     said = rig.run(NIGHT + timedelta(minutes=1))
     assert not rig.asked and not rig.reads and "store work left: none" in said
 
@@ -582,12 +583,6 @@ def test_a_weekly_is_rolled_once_the_next_weeks_friday_is_held(newest: int, roll
     assert bool(store_fill._owes(held)) is rolls
 
 
-def test_notes_cut_short_by_a_kill_are_begun_again(rig: Rig) -> None:
-    (rig.home / "greenkeeper-store.json").write_text('{"asked": {"LSE', "utf-8")
-    rig.run()
-    assert rig.asked and rig.notes()["asked"]
-
-
 def test_a_line_with_stale_one_two_five_and_ten_minute_bars_is_owed_each_of_them() -> None:
     for span in ("1m", "2m", "five-minute", "10m"):  # each alone, as a stale 15m is
         assert store_fill._owes({span: (date(2026, 12, 10), False)}), span
@@ -658,6 +653,8 @@ def test_a_small_batch_is_out_of_time_after_300_seconds_and_a_full_one_after_120
         seen.clear()
         store_fill.fill(rig.home, now, replace(rig.given(), fetch=stop), simcity, 3000)
         assert seen == ([False, True, True] if now == DAY_TIME else [False, False, True])
+    rig.asked.clear()
+    assert "the pass left no time" in rig.run(room=150) and not rig.asked  # no batch at all
 
 
 def test_an_empty_page_of_a_line_that_also_gave_bars_is_kept_and_the_line_does_not_rest(
@@ -669,11 +666,6 @@ def test_an_empty_page_of_a_line_that_also_gave_bars_is_kept_and_the_line_does_n
     rig.run()
     assert rig.notes()["refused"]["LSE/IITU/30m"]["why"] == store_fill.NONE_GIVEN
     assert "LSE/IITU/30m" not in rig.notes()["quiet"] and "LSE/IITU/30m" in rig.notes()["asked"]
-
-
-def test_a_pass_that_leaves_no_time_makes_no_batch(rig: Rig) -> None:
-    said = rig.run(room=150)
-    assert not rig.asked and "the pass left no time" in said
 
 
 def test_a_span_the_broker_cannot_give_is_filled_from_the_archive_under_its_own_source_and_never_over_a_held_moment(  # noqa: E501
@@ -867,3 +859,17 @@ def test_a_line_asked_for_its_newest_bars_by_a_small_batch_is_asked_back_to_its_
     }  # planned, asked
     rig.run(NIGHT + timedelta(minutes=2))
     assert not rig.asked  # each of the two asked once for the session, no more
+
+
+def test_a_fetch_that_never_returns_is_given_up_at_the_batchs_time(rig: Rig) -> None:
+    def stuck(*_: Any) -> None:
+        rig.clock[0] += 100_000
+        threading.Event().wait()
+
+    rig.fetch = stuck  # type: ignore[method-assign,assignment]
+    said: list[str] = []
+    worker = threading.Thread(target=lambda: said.append(rig.run()), daemon=True)
+    worker.start()
+    worker.join(10)
+    assert not worker.is_alive(), "the batch never returned"
+    assert "a fetch cut at its time" in said[0] and "asked" in rig.notes()
