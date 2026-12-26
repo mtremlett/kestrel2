@@ -81,3 +81,36 @@ def test_the_grind_walks_every_family_given_one_after_another(tmp_path: Path) ->
     assert said[0].startswith("ema_cross: 1 of 2 lines done, 3 settings tried"), said
     assert said[1].startswith("roc: 0 of 2 lines done, 0 settings tried"), said
     assert not list(short.glob("roc-*.jsonl"))
+
+
+def test_every_line_gets_its_wide_pass_before_any_line_gets_a_close_one(tmp_path: Path) -> None:
+    """RB-962 (1): `walk(..., wide=n)` first tries n settings of each family spread from the first
+    to the last of its range on every line, before any line gets another; a short call leaves no
+    line past its wide share, and a later call goes on to the rest. The day says the wide pass."""
+    from lab import grid_search, grind
+
+    lines, walk = grind.order(universe.UNIVERSE[:4])[:3], _walk(3, 400)
+    ranges = {
+        "ema_cross": ((5, 21), (9, 21), (12, 50), (20, 100)),
+        "roc": ((10, 0), (20, 0), (30, 0), (40, 0)),
+    }
+
+    def held(folder: Path, family: str, line: object) -> set[tuple[int, ...]]:
+        file = folder / f"{family}-{line.venue}-{line.symbol}.jsonl"  # type: ignore[attr-defined]
+        if not file.is_file():
+            return set()
+        return {row.setting for row in grid_search.search(family, walk, (), file, 0).rows}
+
+    said = grind.walk(ranges, lines, lambda _: walk, tmp_path, 12, wide=2)
+    for family, settings in ranges.items():
+        for line in lines:
+            assert held(tmp_path, family, line) == {settings[0], settings[-1]}, (family, line)
+    assert "wide pass: 2 families, 3 of 3 lines" in said, said
+    short = tmp_path / "short"
+    short.mkdir()
+    grind.walk(ranges, lines, lambda _: walk, short, 5, wide=2)
+    assert all(len(held(short, f, ln)) <= 2 for f in ranges for ln in lines)
+    grind.walk(ranges, lines, lambda _: walk, tmp_path, 100, wide=2)
+    for family, settings in ranges.items():
+        for line in lines:
+            assert held(tmp_path, family, line) == set(settings), (family, line)
