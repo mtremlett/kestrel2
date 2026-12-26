@@ -676,3 +676,6 @@ def test_a_planted_fault_keeps_its_cause_until_the_desk_can_put_it_right_and_a_d
     assert both == "", "a second line apart with no record of its own leaves the day unexplained"
     none_open, unplanted = simcity_world.carried((), shut, {"VOD.L"}, {"VOD.L"})
     assert (none_open, unplanted) == ((), "")
+    even, uneven = {"VOD.L": 21}, {"VOD.L": 20}
+    assert simcity_world.excused("a stray holding", {"VOD.L"}, even, even) == "a stray holding"
+    assert simcity_world.excused("a stray holding", {"VOD.L"}, even, uneven) == "", "shares moved"

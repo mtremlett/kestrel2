@@ -161,7 +161,7 @@ class _Life:
         halted = {s for s in lines if any(f"-{s}-" in g for g in gaps)}
         blocked = halted | {s for s in lines if not self.pretend.priced(s, on)}
         self.open, kept = carried(self.open, on, apart, blocked)
-        cause = itself or kept or scenario or ""
+        cause = itself or excused(kept, apart, held, mine) or scenario or ""
         self.caused.append(cause)
         self.records.append(record)
         return record
@@ -234,6 +234,14 @@ def carried(
     kinds = sorted({p.kind for p in still if p.line in apart})
     covered = bool(apart) and {*apart} <= {p.line for p in still}
     return still, ", ".join(kinds) if covered else ""
+
+
+def excused(
+    kept: str, apart: Collection[str], held: Mapping[str, int], theirs: Mapping[str, int]
+) -> str:
+    """The open records' cause, kept, only while every line apart holds as many shares in the
+    book as at the broker: a line whose shares moved where the desk could not act is its own."""
+    return kept if all(held.get(s) == theirs.get(s) for s in apart) else ""
 
 
 def morning(life: _Life, on: date) -> None:
