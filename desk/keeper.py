@@ -264,7 +264,7 @@ def parked_live(hot: Path, lines: Sequence[Line], now: datetime) -> dict[str, st
 
 def watch(hot: Path, lines: Sequence[Line], now: datetime) -> dict[str, str]:
     """THE FIVE-MINUTE WATCH: each line in its venue's hours, open for LATE, named green under
-    TIMELY behind, LATE with its minutes from TIMELY, MISSING with no ended bar this session."""
+    TIMELY behind, LATE from TIMELY, BLIND from LATE (parked), MISSING with no ended bar."""
     told = {}
     for line in lines:
         session = venues.open_at(line.venue, now)
@@ -279,11 +279,11 @@ def watch(hot: Path, lines: Sequence[Line], now: datetime) -> dict[str, str]:
             told[line.symbol] = "MISSING: no five-minute bar this session"
             continue
         behind = now - max(ends)
-        name = "green" if behind < TIMELY else "LATE"
+        name = "green" if behind < TIMELY else "LATE" if behind < LATE else "BLIND"
         told[line.symbol] = f"{name}: newest bar ended {behind.seconds // 60} minutes ago"
     for venue in {line.venue for line in lines if line.symbol in told}:
         mine = [told[line.symbol] for line in lines if line.venue == venue and line.symbol in told]
-        if len(mine) > 1 and all(said.startswith("LATE") for said in mine):
+        if len(mine) > 1 and all(said.startswith(("LATE", "BLIND")) for said in mine):
             told[venue] = (
                 f"LATE: the whole {venue} feed is delayed; first check the login the paper "
                 "account's shared market data is set to, and the broker's error 162"
