@@ -4,7 +4,7 @@ from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
-from desk.trade_review import ClosedTrade, review
+from desk.trade_review import ClosedTrade, ReviewLine, review, week_counts
 
 KEPT = ClosedTrade(
     symbol="VUAG",
@@ -55,3 +55,17 @@ def test_a_winner_entered_late_is_marked_broken_and_a_kept_trade_kept() -> None:
     late = review(replace(KEPT, entered=date(2026, 12, 2), profit=Decimal("42")))
     assert late.broken and late.causes == ("entered late",)
     assert not review(KEPT).broken
+
+
+def test_a_weeks_reviews_are_counted_kept_broken_and_the_commonest_first_cause() -> None:
+    lines = (
+        ReviewLine("VUAG", False, ()),
+        ReviewLine("VUAG", True, ("entered late", "wrong size")),
+        ReviewLine("IDTL", True, ("entered late",)),
+        ReviewLine("AAPL", True, ("cost over model",)),
+    )
+    counts = week_counts(lines)
+    assert (counts.kept, counts.broken, counts.first_cause) == (1, 3, "entered late")
+    quiet = week_counts((ReviewLine("VUAG", False, ()),))
+    assert (quiet.kept, quiet.broken, quiet.first_cause) == (1, 0, None)
+    assert week_counts(()).first_cause is None
