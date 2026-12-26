@@ -706,3 +706,13 @@ Asked: restart the grid week job on a clone of current main and re-date grid-wee
 - 25 Dec, grid-ema-distance-at-every-setting: the card names `lab/grid_distance.py`, but a lab module
   reading `lab.grid` is red on `test_no_module_of_the_lab_is_a_second_engine_for_the_spec_rows` (seen).
   Options: widen the guard (his alone), or fold into `lab/grid.py`; folded, as #7120 was.
+- 25 Dec, grid-channel-families-at-every-setting (#7141, restored): `grid` answers the Donchian,
+  Keltner and squeeze rows for a block of settings, folded into `lab/grid.py` by the one-engine
+  guard as #7120 was. A close on an average, a band or a tied squeeze width is refused with
+  `TooClose` (options: refuse, or work the averages exactly); refused: the desk's engine decides.
+- 26 Dec, grid-week restart ruling an eighth time (his words: "please always go with recommended
+  to avoid waiting for me to attend"). Options: restart and re-date here, or leave to runner ops.
+  Taken: runner ops: the job is in the runner's folder and the wait in docs/PLAN.md, both barred.
+- 25 Dec, grid-relative-volume-breakout-at-every-setting: `lab/grid_relvol.py` stands alone (it
+  imports nothing of `lab.grid`, so the one-engine guard holds). A volume of nought is read as
+  missing and refused by the line's name. Options: refuse, or skip the bar; refused, as the card says.

@@ -1,0 +1,22 @@
+card = "calendar/g3039-seven-days-around-month-end-payment-cycle.md"
+card_sha256 = "65ba6045ab40c4defbc627a231bc469e385e15bd2029deba1fb71f1c4b89fee8"
+variant = "seven sessions around the month end on SPY"
+lines = ["SPY"]
+when = { window = { anchor = "month_end", from = -5, to = 3 } }
+fill = "same_close"
+prices = "with_dividends"
+
+[[cases]] # the card's first case
+from = "2013-01-14"
+to = "2013-02-08"
+trades = ["2013-01-25", "2013-02-05"]
+
+[[cases]] # the card's second
+from = "2013-02-11"
+to = "2013-03-08"
+trades = ["2013-02-22", "2013-03-05"]
+
+[[cases]] # the card's holiday case
+from = "2012-12-10"
+to = "2013-01-09"
+trades = ["2012-12-24", "2013-01-04"]

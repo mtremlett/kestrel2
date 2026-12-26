@@ -234,7 +234,6 @@ def _midnight(day: date) -> datetime:
 
 ENDED = (bars.Source.IBKR,)  #: the source a finished deep walk is kept under
 _SPAN = "deep-{}"  #: the cell's span for a frame's deep walk, resting the day it ended
-DEEP_PASS_PAGES = 4  #: deep pages the greenkeeper's pass asks, one a line a frame
 
 
 def _ended(path: Path, line: Line, frame: str, day: date) -> None:
@@ -307,14 +306,14 @@ def deep(
 
 def deep_pass(
     path: Path, lines: Sequence[Line], units: Mapping[str, int], frames: Sequence[str],
-    now: datetime, wait: history.Wait, pages: int = DEEP_PASS_PAGES,
+    now: datetime, wait: history.Wait, pages: int | None = None,
 ) -> list[str]:  # fmt: skip
-    """THE GREENKEEPER'S DEEP PAGES: at most `pages` asked in all, one a line a frame, each from
-    the line's oldest broker bar (a walked line costs none): each line goes back a page a pass."""
+    """THE GREENKEEPER'S DEEP PAGES: one a line a frame, each from the line's oldest broker bar
+    (a walked line costs none), asked until the broker's pacing (Busy) or `pages`, if given."""
     told: list[str] = []
     for frame in frames:
         for line in lines:
-            if pages <= 0:
+            if pages is not None and pages <= 0:
                 return told
             try:
                 ended, used = _walk(
@@ -324,7 +323,7 @@ def deep_pass(
             except history.Busy as busy:
                 return [*told, str(busy)]
             told.append(ended)
-            pages -= used
+            pages = None if pages is None else pages - used
     return told
 
 
