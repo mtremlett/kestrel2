@@ -700,11 +700,11 @@ def _told(
         if keep is not None and one.final is not None:
             at = datetime.combine(judged, datetime.min.time())
             sha = cell.code_version(module="lab.judge_board")
-            figures = beside[name]._asdict()
-            judge_final.record(keep, name, one.final, one.said, at, sha, ladder.ladder, figures)
-            rungs = judge_results.figures(Holdings(name, closes, days), up, one.said)
-            verdict = one.final.verdict.value
-            judge_results.keep(keep, name, verdict, rungs, judged, ladder.ladder)
+            more = beside[name]._asdict()
+            judge_final.record(keep, name, one.final, one.said, at, sha, ladder.ladder, more)
+            hold, verdict = Holdings(name, closes, days), one.final.verdict.value
+            rungs, gain = judge_results.figures(hold, up, one.said), judge_results.told(hold)
+            judge_results.keep(keep, name, verdict, rungs, judged, ladder.ladder, gain)
     label = judge_catalogue.label  #: a machinery test's own words, or none
     return {
         name: label(name)
