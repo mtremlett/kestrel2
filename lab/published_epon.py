@@ -529,6 +529,17 @@ class Replication:
             raise ValueError(f"{self.page}: a replication that prints no number")
 
 
+RSI2_TO_2009 = Replication(
+    _EMPIRICA,
+    "Empirica Lab, 11 October 2026, its split at 1 January 2009; read 25 December 2026",
+    "as its whole period's: RSI(2) under 10 above the 200-day average, out above the 5-day",
+    "SPY, dividend-adjusted Yahoo daily bars, fully in SPY or in cash, 2 bps per side",
+    "29 January 1993 to 31 December 2008, filled at the close of the signal day",
+    {"TRADES": _D(116), "WINNERS": _D(81), "MEAN_GAIN": _D("0.79"), "DRAWDOWN": _D("7.0")},
+)
+"""The page's part before 2009, the one that needs no day of the sealed last year."""
+
+
 SECONDARY: Mapping[str, tuple[Replication, ...]] = {
     "connors_rsi2": (
         Replication(
@@ -546,6 +557,7 @@ SECONDARY: Mapping[str, tuple[Replication, ...]] = {
                 "INVESTED": _D(11),
             },
         ),
+        RSI2_TO_2009,
     ),
 }
 """The best replications found free of each rule as coded; the only home for secondary figures.
