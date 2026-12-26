@@ -15,7 +15,7 @@ from typing import Any
 
 from desk import bars, history, paper
 from desk.bars_form import HOLDING, same
-from desk.lines import POLLED_LINES, POUND, Line
+from desk.lines import CURRENCY, POUND, Line, held
 from desk.store import Bar, Refused
 
 
@@ -178,16 +178,17 @@ def _broker(home: Path, now: datetime) -> Ask:
 
 def main(store: Path, argv: Sequence[str], ask: Ask) -> int:
     """`SYMBOL FIRST LAST [WRITE]`: the stretch asked of the source and each day it would change
-    printed with its old and new close; written only when told WRITE. 1 on an unknown line (before
-    anything is asked), an empty answer or a refusal, the store unchanged."""
+    printed with its old and new close; written only when told WRITE. 1 on a symbol the store
+    holds in no venue or two (before anything is asked), an empty
+    answer or a refusal, the store unchanged."""
     if len(argv) not in (3, 4) or (len(argv) == 4 and argv[3] != "WRITE"):
         sys.stderr.write("USAGE: SYMBOL FIRST LAST [WRITE]\n")
         return 1
-    lines = {line.symbol: line for line in POLLED_LINES}
-    if argv[0] not in lines:
-        sys.stderr.write(f"UNKNOWN SYMBOL: {argv[0]} is not a line the keeper polls\n")
+    homes = [held(venue, argv[0]) for venue in CURRENCY if _closes(store, held(venue, argv[0]))]
+    if len(homes) != 1:
+        sys.stderr.write(f"UNKNOWN SYMBOL: {argv[0]} is held in {len(homes)} venues, not one\n")
         return 1
-    line, first, last = lines[argv[0]], date.fromisoformat(argv[1]), date.fromisoformat(argv[2])
+    line, first, last = homes[0], date.fromisoformat(argv[1]), date.fromisoformat(argv[2])
     try:
         answers = list(ask(line, first, last))
         if not answers:
