@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import importlib
 import inspect
 import tomllib
+from collections.abc import Mapping
 from functools import partial
 from pathlib import Path
 
@@ -61,12 +63,27 @@ def digest(*paths: Path) -> str:
     return hashlib.sha256("\0".join(texts).encode()).hexdigest()
 
 
-def _home(name: str) -> Path:
-    """The file a block of the book is written in, a block made by a partial its maker's."""
-    make = BLOCKS[name].make
+def _tabled() -> dict[int, Path]:
+    """Each spot a block file's own table holds, by identity, with that file."""
+    found: dict[int, Path] = {}
+    for path in sorted(LAB.glob("block_*.py")):
+        tables = vars(importlib.import_module(f"lab.{path.stem}")).values()
+        maps = (table for table in tables if isinstance(table, Mapping))
+        found |= {id(spot): path for table in maps for spot in table.values()}
+    return found
+
+
+TABLED = _tabled()  #: a spot no block file's table holds is written in the book, `lab/blocks.py`
+
+
+def _homes(name: str) -> tuple[Path, Path]:
+    """The file a block's class is written in, a partial's its maker's, and the file its spot and
+    parameters are written in."""
+    spot = BLOCKS[name]
+    make = spot.make
     while isinstance(make, partial):
         make = make.func
-    return Path(inspect.getfile(make))
+    return Path(inspect.getfile(make)), TABLED.get(id(spot), LAB / "blocks.py")
 
 
 def held(name: str) -> tuple[Path, ...]:
@@ -75,7 +92,7 @@ def held(name: str) -> tuple[Path, ...]:
     row = CARDS / f"{name}.toml"
     raw = tomllib.loads(row.read_text(encoding="utf-8"))  # bounded: one row
     named = [raw[place] for place in PLACES if place in raw] + list(raw.get("filters", ()))
-    blocks = _with_sums(tuple(sorted({_home(block) for block in named})))
+    blocks = _with_sums(tuple(sorted({path for block in named for path in _homes(block)})))
     code = dict.fromkeys((*ENGINE, *blocks))
     return (row, *code, *sorted(DATE_LISTS.glob("*.toml")))
 

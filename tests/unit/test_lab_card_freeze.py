@@ -103,10 +103,25 @@ def test_a_rows_mark_holds_the_blocks_it_names_and_no_other() -> None:
     averages = {path.name for path in held("g72")}
     assert {"g72.toml", "block_cards.py", "block_base.py", "strategy.py", "spec.py"} <= averages
     assert not averages & {"block_pnf.py", "block_weekly.py"}
+    assert {n for n in averages if n.startswith("block")} == {
+        *(f"block_{part}.py" for part in ("base", "oscillators", "vwap", "cards")),
+        "blocks.py",
+    }
     for name in ("g2344", "g72"):
         files = held(name)
         assert files[0] == card_rows.CARDS / f"{name}.toml"
         assert card_freeze.mark(name) == card_freeze.digest(*files)
+
+
+def test_a_block_set_up_in_the_book_holds_the_book_with_its_own_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its parameters are written where its spot is: `lab/blocks.py`, though its class is not."""
+    (tmp_path / "g1.toml").write_text('entry = "percent_b_under_run"\n', encoding="utf-8")
+    monkeypatch.setattr(card_freeze, "CARDS", tmp_path)
+    names = {path.name for path in card_freeze.held("g1")}
+    assert {"block_bands.py", "blocks.py"} <= names
+    assert not names & {"block_cards.py", "block_pnf.py"}
 
 
 #: imported by the engine and no part of a rule: prices, the calendar, the ladder's own (its mark
