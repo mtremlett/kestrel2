@@ -319,7 +319,7 @@ def _state(root: Path, today: date | None = None) -> str:
 
 def _goal(last: day.Record) -> str:
     """How far the day's profit was from 100 and 1,000 pounds, and when under 100 its largest
-    cause: the day's costs or the market's own fall, whichever is larger in pounds."""
+    cause: the costs when the trades made 100 or more before them, else the trades."""
     profit = last.profit or Decimal(0)
 
     def gap(goal: int) -> str:
@@ -327,11 +327,14 @@ def _goal(last: day.Record) -> str:
         return f"£{abs(far):,.2f} {'short of' if far > 0 else 'over'} £{goal:,}"
 
     told = f"🎯 {gap(100)} a day; {gap(1000)}"
-    fall = -last.market
-    if profit >= 100 or max(last.costs.total, fall) <= 0:
+    if profit >= 100:
         return told
-    cause = f"costs £{last.costs.total:,.2f}" if last.costs.total >= fall else None
-    return f"{told}\n🔎 Largest cause: {cause or f'the market fell £{fall:,.2f}'}"
+    before = profit + last.costs.total
+    if before >= 100:
+        cause = f"costs of £{last.costs.total:,.2f}"
+    else:
+        cause = f"the trades {'made' if before >= 0 else 'lost'} £{abs(before):,.2f} before costs"
+    return f"{told}\n🔎 Largest cause: {cause}"
 
 
 def _gate(root: Path) -> str:
