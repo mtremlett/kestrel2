@@ -123,7 +123,7 @@ def test_between_bars_only_fresh_refused_alarms_go_again_and_all_of_them(tmp_pat
 
     now = datetime(2026, 12, 22, 8, 5, tzinfo=UTC)
     assert rsi_alarm.tell(tmp_path, tmp_path, now, post) is not None
-    assert len(sent) == 2, "B and C go again; A, a night old, is not told as if current"
+    assert len(sent) == 1, "B and C go again as one; A, a night old, is not told as if current"
 
 
 def test_an_alarm_refused_again_keeps_its_bars_age_and_one_told_in_a_bundle_is_not_resent(
@@ -138,3 +138,25 @@ def test_an_alarm_refused_again_keeps_its_bars_age_and_one_told_in_a_bundle_is_n
     bundle = rsi_alarm.RSI_NAME + "X@202612211000 Y@202612211015"
     messenger.send(tmp_path, bar + timedelta(minutes=30), bundle, "xy", lambda _w: 2)
     assert rsi_alarm.tell(tmp_path, tmp_path, bar + timedelta(minutes=35), lambda _w: 3) is None
+
+
+def test_alarms_his_phone_missed_go_again_as_one_message(tmp_path: Path) -> None:
+    first = datetime(2026, 12, 22, 8, 0, tzinfo=UTC)
+    for at, key, words in (
+        (first, "B@202612220800", "B overbought RSI 71.2 at 08:00 London"),
+        (first + timedelta(minutes=15), "C@202612220815", "C oversold RSI 38.5 at 08:15 London"),
+    ):
+        with pytest.raises(messenger.Undelivered):
+            messenger.send(tmp_path, at, rsi_alarm.RSI_NAME + key, words, _refuse)
+    sent: list[str] = []
+
+    def post(words: str) -> int:
+        sent.append(words)
+        return len(sent) + 10
+
+    now = first + timedelta(minutes=20)
+    assert rsi_alarm.tell(tmp_path, tmp_path, now, post) is not None
+    assert len(sent) == 1, sent
+    assert "B overbought" in sent[0] and "C oversold" in sent[0], sent
+    assert rsi_alarm.tell(tmp_path, tmp_path, now + timedelta(minutes=5), post) is None
+    assert len(sent) == 1, sent
