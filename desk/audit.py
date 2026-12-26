@@ -97,7 +97,7 @@ def _rules() -> str:
     """The code that judges a bar as one key; an edit beside it keeps each line (`_fingerprint`)."""
     judging = (_audited, _spliced, cleaned, checked, bars.by_day)
     digest = hashlib.sha256("".join(inspect.getsource(f) for f in judging).encode())
-    digest.update((_judging_code(store) + _judging_code(bars_parts)).encode())
+    digest.update((_judging_code(store) + _judging_code(bars_parts) + _judging_code(bars)).encode())
     digest.update(f"{AGREE}{SPLICE}".encode())
     for module in (store_parts, store_scope, venues):
         with Path(str(module.__file__)).open("rb") as source:

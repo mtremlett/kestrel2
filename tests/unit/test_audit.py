@@ -247,6 +247,10 @@ def test_an_edit_in_the_store_files_outside_the_code_that_judges_a_bar_keeps_eve
     monkeypatch.setattr(bars_parts, "_near", lambda *_: True)
     audit.audit(held)
     assert len(read) == 12, read
+    for name, value in (("LEAP", Decimal(2)), ("_leap", lambda *_: True)):
+        monkeypatch.setattr(bars, name, value)
+        audit.audit(held)
+        assert len(read) == 12 + 3 * (1 + (name == "_leap")), read
 
 
 def test_a_studied_leveraged_line_is_audited_on_its_own_facts_never_as_a_plain_one(
