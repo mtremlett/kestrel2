@@ -847,4 +847,18 @@ def test_a_second_store_pass_searches_for_holes_only_after_the_day_the_first_che
     monkeypatch.setattr(store_fill, "holes", counted)
     rig.run()
     rig.run(NIGHT + timedelta(days=1))
-    assert told[0] is None and told[-1] == NIGHT.date()
+    assert told[0] is None and told[-1] == NIGHT.date() - timedelta(1)
+
+
+def test_kept_holes_survive_a_pass_with_the_earlier_day_and_a_filled_one_is_dropped(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig.put(rig.long, "30m", C, OLD)  # a bar on 2 Nov: that hole is filled
+    notes: dict[str, Any] = {"holes": {"day": "2026-11-20", "found": [
+        ["US", "ABBV", "30m", "2026-11-10"], ["US", "ABBV", "15m", "2026-11-12"],
+        [C.venue, C.symbol, "30m", "2026-11-02"]]}}  # fmt: skip
+    new = {("US", "ABBV"): {"30m": date(2026, 11, 5)}}
+    monkeypatch.setattr(store_fill, "holes", lambda *_: new)
+    got = store_fill._holes_kept(rig.home, notes, NIGHT)
+    assert got == {("US", "ABBV"): {"30m": date(2026, 11, 5), "15m": date(2026, 11, 12)}}
+    assert notes["holes"]["day"] == "2026-11-24"
