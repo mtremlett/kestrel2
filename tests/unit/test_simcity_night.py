@@ -765,7 +765,8 @@ def test_seeds_with_no_night_are_set_beside_their_own_baseline_on_the_same_bars_
     other = simcity_night.mark(range(1, 41), ("VUSA", "CSPX"))
     assert red(16, bars, asked=other)[0] == alone, "one seed apart: not used"
 
-    own = [*others, replace(lived, at="2026-12-26", rows={"apart": 4})]
+    print_ = simcity_night.fingerprint(bars)
+    own = [*others, replace(lived, at="2026-12-26", rows={"apart": 4}, bars=print_)]
     (rise,) = red(16, bars, nights=own)[0]
     assert rise.startswith("DOUBLED: apart (was 4, now 16"), "a night of its own comes first"
 
@@ -790,3 +791,41 @@ def test_a_later_day_of_prices_deals_the_same_seed_the_same_world() -> None:
     prints = simcity_night._prints
     assert prints({"X": (*kept, later)}) == prints({"X": kept}), "a later day sets a baseline aside"
     assert prints({"X": (*kept[:-1], later)}) != prints({"X": kept}), "a bar gone goes unseen"
+
+
+def test_a_night_of_the_same_seeds_on_other_prices_gives_way_to_their_baseline(
+    tmp_path: Path,
+) -> None:
+    """Seeds 40 to 79 have a red night of 25 Dec, lived before SGLN's prices were mended: the same
+    seeds, other worlds. It must not keep their approved baseline out, or Monday's night is red on
+    13 counts of nothing. A night ended on the same bars comes first, as before."""
+
+    def bar(close: str) -> Bar:
+        price = Decimal(close)
+        return Bar(date(2026, 12, 23), price, price, price, price, 100)
+
+    bars = {"VUSA": (bar("90"),), "SGLN": (bar("70"),)}
+    seeds, dealt = simcity_night.mark(range(40, 80), bars), "one way"
+    friday = simcity_night.Past("2026-12-25", 40, "RED", {"apart": 5}, seeds, dealt=dealt)
+    lived = replace(friday, at="2026-12-21", verdict="GREEN", rows={"apart": 16})
+    simcity_night.keep_baseline(tmp_path, lived, "f1611aa8e plus 77484cb1f", (), bars)
+
+    def judged(count: int, nights: list[simcity_night.Past]) -> tuple[tuple[str, ...], str]:
+        rows = {"apart": simcity_night.Finding(count, 41)}
+        beside, said = simcity_night.with_baseline(tmp_path, nights, seeds, dealt, bars)
+        return simcity_night.alarms(rows, 40, beside, seeds, dealt), " ".join(said)
+
+    alarms, said = judged(16, [friday])
+    assert alarms == (), "beside its baseline, not beside Friday's other worlds"
+    assert "2026-12-25" in said, "it says which night it left out"
+    assert judged(32, [friday])[0] == ("DOUBLED: apart (was 16, now 32, first world 41)",)
+
+    none, day = Decimal(0), datetime(2026, 12, 28, 23, tzinfo=UTC)
+    made = simcity_night.Night(
+        day, 40, 1, {}, 0, 0, 0, none, none, (), {}, (), (), {},
+        {"apart": simcity_night.Finding(12, 41)},
+    )  # fmt: skip
+    simcity_night.ended(tmp_path, day, [friday], made, seeds, dealt, bars)
+    kept = simcity_night.past(tmp_path)
+    (rise,) = judged(24, kept)[0]
+    assert rise.startswith("DOUBLED: apart (was 12, now 24"), "a night on the same bars comes first"
