@@ -9,7 +9,7 @@ import random
 import re
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -78,6 +78,7 @@ class Plan:
     draw: tuple[int, ...] = DEFAULT_DRAW  #: the chain each slot takes its next step from
     moves: int = 1  #: how many times the zoo buy's stop is moved before its share is sold
     rest: Order | None = None  #: a seed's one-share limit buy priced to never fill, then cancelled
+    rates: Mapping[str, Decimal] = field(default_factory=dict)  #: pounds per unit it was sized with
 
 
 @dataclass(frozen=True)
@@ -125,10 +126,9 @@ def _died_buying(rows: list[dict[str, str]], symbol: str, today: date) -> list[F
 
 
 def _kept_fills(root: Path, symbol: str, today: date) -> list[Fill]:
-    """The fills of a conformance buy of the line that the run's own saved record (order_times.csv)
-    holds, as fills at an unknown price (0), for a run that died before its book was written. An
-    order the run's book has a fill of explains nothing more: its stop's sale is never in the
-    trail, so a clean run's buy would pass for a stray share of the desk's."""
+    """The fills of a conformance buy of the line in the run's saved record (order_times.csv), at
+    an unknown price (0), for a run that died before its book was written. An order the book has
+    a fill of explains nothing more: its stop's sale is never in the trail."""
     path = root / order_times.TIMES
     if not path.exists():
         return []
@@ -461,7 +461,7 @@ def plan(
     second = replace(sized("conf3"), quantity=1)
     never = (found[line][1] / 2).quantize(Decimal("0.01"))  #: half the market: it cannot fill
     rest = replace(sized("conf6"), quantity=1, limit=never) if 4 in draw else None
-    return Plan(today, refusal, first, sale, second, stamp, zoo, zoo_sale, draw, moves, rest)
+    return Plan(today, refusal, first, sale, second, stamp, zoo, zoo_sale, draw, moves, rest, fx)
 
 
 def _send(side: Side, order: Order | Sale) -> str:
@@ -484,9 +484,8 @@ def _gate(side: Side, run: Plan) -> str:
 
 
 def _restop(side: Side, run: Plan) -> str:
-    """THE ZOO BUY'S STOP MOVED, on whichever side it rests (the zoo's own, or the desk's as at
-    IDTL), down a hundredth of its level: the same side still rests a stop on the line after
-    the move, else an error; then the share is sold."""
+    """THE ZOO BUY'S STOP MOVED, on whichever side rests it (the zoo's, or the desk's as at IDTL),
+    down a hundredth: the same side still rests a stop after the move, else an error; then sold."""
     symbol, broker = run.zoo.line.symbol, cast(Restopping, side.broker)
 
     def resting() -> list[int]:  # the sides (0 the desk's, 1 the zoo's) that rest a stop on it
@@ -598,8 +597,7 @@ def _leave(side: Side, run: Plan) -> str:
 
 
 def _unstop(side: Side, venue: Collection[str]) -> list[str]:
-    """A stop left resting over a line the account no longer holds is cancelled, either side's
-    (a desk sale of the zoo's share leaves the zoo's stop): it could sell a share not held."""
+    """A stop over a line no longer held is cancelled, either side's: it could sell nothing held."""
     broker, held = cast(Restopping, side.broker), dict(side.broker.holdings())
     bare = [
         (s, zoo)
@@ -658,6 +656,7 @@ def live(
     the broker left unfilled (or, at the pretend, one given as unfilled) is a named no-fill, and
     the step that needs its fill is not tried: no fill is the broker's, never a failure."""
     steps, failed, empty, skipped = _steps(run), list[str](), set(unfilled), list[str]()
+    book.record_rates(side.root, run.today, run.rates)  #: the day's rates, before any order
     buys = {FIRST: run.first, ZOO: run.zoo, BOUGHT: run.second}
     ids = {**buys, RESTORED: run.first, SALE: run.sale, MOVED: run.zoo_sale, TRIGGER: run.second}
     for name, act in steps:

@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from test_conformance import _market, _plan
+from test_conformance import LAST, _market, _plan
 
-from desk import conformance
-from desk.broker import Fault, Report
+from desk import book, conformance
+from desk.broker import Fault, Pretend, Report
+from desk.conformance_parts import FIRST
 from desk.lines import LINES
 from desk.orders import Order, Sale
+from desk.store import Bar
 
 VUAG = next(x for x in LINES if x.symbol == "VUAG")
 
@@ -58,3 +61,23 @@ def test_a_part_filled_sale_leaves_no_stop_resting_over_no_share(
     assert (broker.working(), broker.holdings(), broker.stops()) == ((), (), ()), told
     assert "cancelled the zoo's stop over no VUAG share" in told
     assert not told.startswith(conformance.FAILED), told
+
+
+def test_a_stop_sold_on_its_buys_day_finds_the_runs_own_rates(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    run, said = _plan(monkeypatch), dict[str, str]()
+    at = Decimal(LAST["VUAG"][0])
+    broker = Pretend(
+        {VUAG: (Bar(run.today, at, at, at / 2, at, 0),)}, {}
+    )  #: falls through the stop
+    broker.open(run.today)
+    side = conformance.Side(tmp_path, broker, lambda: (), lambda _: None)
+    conformance.live(side, run, said.__setitem__)
+    bought = said[FIRST]
+    assert not bought.startswith(conformance.FAILED), bought
+    assert "rate kept" not in bought, bought
+    assert (broker.working(), broker.holdings(), broker.stops()) == ((), (), ())
+    assert not {s: n for s, n in book.positions(tmp_path).items() if n}
+    left = said["the account left as found"]
+    assert not left.startswith(conformance.FAILED), left
