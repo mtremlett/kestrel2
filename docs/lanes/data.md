@@ -777,12 +777,13 @@ the coordinator writes pattern 15's twin naming `desk/backfill.py`, then the box
 "please always go with recommended to avoid waiting for me to attend". Check:
 `test_a_pound_funds_daily_close_given_in_dollars_is_refused_on_entry_and_a_real_move_kept`.
 
-### 2026-12-26 — a NO TRADE cell keeps its buy refused (data-no-trade-when-every-source-answered-empty)
-The blind review's BLOCK: a green NO TRADE cell on a traded line (ISF) lets trading on. Options:
-green only for untraded lines (rejected: the box asks a London fund's cell counted green), keep a
-traded line red (rejected: the 37 red cells of 26 Dec stay), green with the buy gate's own age
-check (chosen: `orders.gate` refuses a buy whose price is over two bars old, read from the bar,
-never the light; the test now proves ISF's buy refused). Each lone pull source stays stale.
+### 2026-12-26 — a NO TRADE cell counted green (data-no-trade-when-every-source-answered-empty)
+Blind BLOCKs: a green NO TRADE cell on a traded line (ISF) lets trading on, and the gate test proved
+no age refusal. Options: green only for untraded lines (rejected: the box counts a London fund's
+cell green), keep it red (rejected: the 37 red cells of 26 Dec stay), green (chosen). Measured: the
+light gates no order (no send path reads hover, table or green); the gate's two-bar age check
+(RB-888) is never fed by `book._cleared` (no `price_age=` in desk/). The age test was dropped as no
+proof. Found, not fixed (MONEY's): the send path feeds the bar's age to `orders.gate`.
 data-quality-broker-silence: its claim gap names docs/FAILURE_PATTERNS.md, no lane's; the
 coordinator writes the pattern-15 twin line naming `desk/backfill.py` on main, then its files
 become desk/backfill.py and tests/unit/test_backfill.py, reopened from 1b68873b. His words:
