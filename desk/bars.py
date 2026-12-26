@@ -44,7 +44,7 @@ from desk.bars_schema import SCHEMA as SCHEMA
 from desk.bars_schema import Source as Source
 from desk.compare import AGREE as AGREE
 from desk.compare import Verdict, judge
-from desk.lines import Line
+from desk.lines import POUND, Line
 from desk.spans import DAILY as DAILY
 from desk.spans import EPOCH as EPOCH
 from desk.spans import FIVE as FIVE
@@ -60,6 +60,15 @@ LEAP = Decimal(3)
 def _leap(bar: Bar, close: Decimal) -> bool:
     """The bar's close stands over three times, or under a third, of a neighbouring close."""
     return not close / LEAP <= bar.close <= close * LEAP
+
+
+#: How near, as a share, a close must stand to a neighbour's by the pound's rate to be refused.
+RATE_NEAR = Decimal("0.02")
+
+
+def _by_rate(bar: Bar, close: Decimal, rate: Decimal) -> bool:
+    """The bar's close stands from a neighbouring close by the rate, or one over it."""
+    return any(abs(bar.close - want) <= want * RATE_NEAR for want in (close * rate, close / rate))
 
 
 #: The seconds anyone waits for the file: a writer for the one before it, or SQLite's own log.
@@ -222,15 +231,34 @@ class Round:
             sides = (NEXT.format("<", "DESC"), NEXT.format(">", "ASC"))
             rows = [held.execute(side, (*key, at, *key)).fetchone() for side in sides]
             near = [Decimal(row[0]) for row in rows if row]
-            if bar.day not in known and near and all(_leap(bar, close) for close in near):
-                self._turned.add((tuple(key), at))
-                self.astray.append(
-                    f"{line.symbol} on {line.venue}: {bar.day} from {self._source.value} is in "
-                    f"another unit from the days held either side: not kept"
-                )
+            if bar.day in known or not near:
+                kept.append((at, bar))
                 continue
-            kept.append((at, bar))
+            rate = self._pound(held, line, at)
+            if all(_leap(bar, close) for close in near):
+                why = "in another unit from the days held either side"
+            elif rate and all(_by_rate(bar, close, rate) for close in near):
+                why = "the days held beside it moved by the pound's own rate"
+            else:
+                kept.append((at, bar))
+                continue
+            self._turned.add((tuple(key), at))
+            self.astray.append(
+                f"{line.symbol} on {line.venue}: {bar.day} from {self._source.value} is {why}: "
+                f"not kept"
+            )
         return kept
+
+    @staticmethod
+    def _pound(held: sqlite3.Connection, line: Line, at: int) -> Decimal | None:
+        """The pound's held rate in dollars on a day, for a plain pound line; else None."""
+        if line.currency != "GBP" or line.leverage != 1:
+            return None
+        row = held.execute(
+            "SELECT close FROM bar WHERE venue = ? AND symbol = ? AND span = ? AND at = ?",
+            (POUND.venue, POUND.symbol, DAILY, at),
+        ).fetchone()
+        return Decimal(row[0]) if row else None
 
     @staticmethod
     def _landed(
