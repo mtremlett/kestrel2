@@ -581,14 +581,35 @@ def _leave(side: Side, run: Plan) -> str:
     if strange:
         raise ValueError(f"the account is not as found: {'; '.join(strange)}")
     unsold = tuple(side.broker.cancel())  #: a halted line leaves its sale working: pulled
+    did += _unstop(side, {s for s, x in lines.items() if x.venue == run.second.line.venue})
     found, here = side.check(), _here(side.root, run.second.line.venue)
     held = {s: n for s, n in here.items() if s not in side.out}
-    if found or held or unsold:
+    resting = {  #: a stop left over a share the desk no longer holds could sell one it lacks
+        s: n
+        for s, n in side.broker.stops()
+        if s in lines and lines[s].venue == run.second.line.venue and s not in side.out
+    }
+    if found or held or unsold or resting:
         raise ValueError(
             f"the account is not as found: the book holds {held}; the check: {found}; "
-            f"left working and cancelled: {unsold}"
+            f"left working and cancelled: {unsold}; stops still resting: {resting}"
         )
     return "; ".join(did) or PUT_BACK
+
+
+def _unstop(side: Side, venue: Collection[str]) -> list[str]:
+    """A stop left resting over a line the account no longer holds is cancelled, either side's
+    (a desk sale of the zoo's share leaves the zoo's stop): it could sell a share not held."""
+    broker, held = cast(Restopping, side.broker), dict(side.broker.holdings())
+    bare = [
+        (s, zoo)
+        for zoo, stops in zip((False, True), broker.sides(), strict=True)
+        for s, _ in stops
+        if s in venue and s not in side.out and not held.get(s)
+    ]
+    for s, zoo in bare:
+        broker.cancel_stop(s, zoo)
+    return [f"cancelled the {'zoo' if zoo else 'desk'}'s stop over no {s} share" for s, zoo in bare]
 
 
 def _steps(run: Plan) -> tuple[tuple[str, Callable[[Side], str | None]], ...]:

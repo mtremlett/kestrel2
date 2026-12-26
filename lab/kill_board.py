@@ -154,3 +154,60 @@ def index_broken(line: IndexLine, paper: Sequence[float], index: Sequence[float]
         f"broken: paper moved {found:.2f} with the index, past the line {line.correlation:.2f} "
         f"written {line.written} (backtest's {line.backtest_correlation:.2f})"
     )
+
+
+@dataclass(frozen=True)
+class DeathFile:
+    """A strategy's four death lines as one file, named for it and dated the day written."""
+
+    strategy: str
+    written: date
+    fall: Deaths
+    cost: CostLine
+    turnover: TurnoverLine
+    index: IndexLine
+
+
+@dataclass(frozen=True)
+class Record:
+    """A strategy's series: closes, each trade's cost, yearly turnover, daily moves, index moves."""
+
+    closes: Sequence[float]
+    costs: Sequence[float]
+    yearly_turnover: float
+    moves: Sequence[float]
+    index_moves: Sequence[float]
+
+
+def death_file(strategy: str, backtest: Record, on: date) -> DeathFile:
+    """Write the four lines from a strategy's own backtest, all dated the one day."""
+    return DeathFile(
+        strategy,
+        on,
+        written(backtest.closes, on),
+        cost_written(backtest.costs, on),
+        turnover_written(backtest.yearly_turnover, on),
+        index_written(backtest.moves, backtest.index_moves, on),
+    )
+
+
+def lines_broken(file: DeathFile, paper: Record) -> tuple[str, ...]:
+    """One line of words per broken line, each opening with its name and the strategy's."""
+    named = (
+        ("fall", broken(file.fall, paper.closes)),
+        ("cost", cost_broken(file.cost, paper.costs)),
+        ("turnover", turnover_broken(file.turnover, paper.yearly_turnover)),
+        ("index", index_broken(file.index, paper.moves, paper.index_moves)),
+    )
+    return tuple(f"{name} line, {file.strategy}: {words}" for name, words in named if words)
+
+
+def ticket_refused(file: DeathFile | None, strategy: str, day: date) -> str:
+    """Empty when the strategy's own file was written before the day, else why it is refused."""
+    if file is None:
+        return f"no death file for {strategy}: no ticket"
+    if file.strategy != strategy:
+        return f"death file is {file.strategy}'s, not {strategy}'s: no ticket"
+    if file.written >= day:
+        return f"death file for {strategy} written {file.written}, not before {day}: no ticket"
+    return ""
