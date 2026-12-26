@@ -1,4 +1,4 @@
-"""A single share's quiet spell before a buy: depth, narrowing and dry volume, from one day back."""
+"""A single share's quiet spell before a buy: depth, narrowing and dry volume, from that day and earlier."""
 
 from __future__ import annotations
 
@@ -29,8 +29,10 @@ def spell(
     recent: int,
 ) -> Spell:
     """The spell on `day` from that day's bars and earlier; too few sessions is refused."""
-    if not 1 <= recent <= back:
-        raise ValueError(f"recent span {recent} must be from one to the look-back {back}")
+    if not 1 <= recent <= min(back, VOLUME_SPAN):
+        raise ValueError(
+            f"recent span {recent} must be from one to {min(back, VOLUME_SPAN)} sessions"
+        )
     need = max(back, VOLUME_SPAN)
     have = day + 1
     if have < need:

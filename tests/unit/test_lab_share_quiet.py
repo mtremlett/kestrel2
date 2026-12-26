@@ -28,3 +28,5 @@ def test_a_bases_depth_narrowing_and_dry_volume_are_known_and_no_later_bar_moves
     assert later == got
     with pytest.raises(ValueError, match="40 sessions"):
         spell(high[:40], low[:40], close[:40], volume[:40], day=39, back=20, recent=5)
+    with pytest.raises(ValueError, match="recent span 51"):
+        spell(high * 2, low * 2, close * 2, volume * 2, day=119, back=100, recent=51)
