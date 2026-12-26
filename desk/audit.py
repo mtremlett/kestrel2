@@ -11,9 +11,10 @@ import os
 import re
 import sqlite3
 import sys
+import types
 from collections import Counter
 from contextlib import closing
-from dataclasses import asdict
+from dataclasses import asdict, fields, is_dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -85,28 +86,99 @@ _PRINT = (
 _SAVE_EVERY = 250  #: lines re-judged between saves, so a run cut short keeps its work
 
 
-def _judging_code(module: Any) -> str:
-    """Every function's source and every upper-case number the module defines: its callees and
-    thresholds too, so a change to any helper of the judging code moves the key."""
-    own = {n: v for n, v in vars(module).items() if inspect.isfunction(v) or inspect.isclass(v)}
-    code = [inspect.getsource(v) for n, v in sorted(own.items()) if v.__module__ == module.__name__]
-    shown = [
-        (n, sorted(map(str, v)) if isinstance(v, frozenset | set) else str(v))
-        for n, v in vars(module).items()
-        if n.isupper()
-    ]
-    return "".join(code) + repr(sorted(shown, key=lambda pair: pair[0]))
+_JUDGED = (
+    store,
+    store_parts,
+    store_scope,
+    venues,
+    bars,
+    bars_parts,
+)  #: the modules judging reaches
+
+
+def _names(code: types.CodeType) -> set[str]:
+    """Every name a piece of code uses, its nested functions' too."""
+    found = set(code.co_names)
+    for const in code.co_consts:
+        if isinstance(const, types.CodeType):
+            found |= _names(const)
+    return found
+
+
+def _plain(value: Any) -> Any:
+    """The function under a static or class method or a cache wrapper, else the value as given."""
+    value = value.__func__ if isinstance(value, staticmethod | classmethod) else value
+    while hasattr(value, "__wrapped__"):
+        value = value.__wrapped__
+    return value
+
+
+def _members(cls: type) -> list[Any]:
+    """Every function a class holds, a static or class method's and a property's too."""
+    found = []
+    for value in vars(cls).values():
+        found += (
+            [f for f in (value.fget, value.fset, value.fdel) if f]
+            if isinstance(value, property)
+            else [_plain(value)]
+        )
+    return [f for f in found if inspect.isfunction(f)]
+
+
+def _shown(value: Any, todo: list[Any]) -> str:
+    """A constant as stable text: a set sorted, a function inside it queued and shown by name,
+    never an object's address."""
+    value = _plain(value)
+    if inspect.isfunction(value):
+        todo.append(value)
+        return f"{value.__module__}.{value.__qualname__}"
+    if is_dataclass(value) and not isinstance(value, type):
+        return type(value).__name__ + _shown([getattr(value, f.name) for f in fields(value)], todo)
+    if isinstance(value, dict):
+        return (
+            "{" + ",".join(f"{_shown(k, todo)}:{_shown(v, todo)}" for k, v in value.items()) + "}"
+        )
+    if isinstance(value, frozenset | set):
+        return "{" + ",".join(sorted(_shown(v, todo) for v in value)) + "}"
+    if isinstance(value, list | tuple):
+        return "(" + ",".join(_shown(v, todo) for v in value) + ")"
+    return str(value)
+
+
+def _judging_code(modules: tuple[Any, ...], roots: tuple[Any, ...]) -> str:
+    """The source of the roots and of every function or class of the modules they reach name by
+    name, and every upper-case number those name: an edit beside that code moves no key."""
+    seen: dict[str, str] = {}
+    numbers: dict[str, str] = {}
+    todo = list(roots)
+    while todo:
+        item = _plain(todo.pop())
+        if (key := f"{item.__module__}.{item.__qualname__}") in seen:
+            continue
+        own = [item] if inspect.isfunction(item) else _members(item)
+        held = [*(vars(item).items() if inspect.isclass(item) else ())]
+        held = [
+            (n, v)
+            for n, v in held
+            if not n.startswith("__") and not callable(_plain(v)) and type(v) is not property
+        ]
+        given = [(f.__defaults__, f.__kwdefaults__) for f in own] + held
+        seen[key] = inspect.getsource(item) + _shown(given, todo)
+        for name in set().union(*(_names(v.__code__) for v in own)):
+            for module in modules:
+                value = _plain(vars(module).get(name))
+                if inspect.isfunction(value) or inspect.isclass(value):
+                    todo += [value] if value.__module__ == module.__name__ else []
+                elif name.isupper() and value is not None:
+                    numbers[f"{module.__name__}.{name}"] = _shown(value, todo)
+    return "".join(seen[k] for k in sorted(seen)) + repr(sorted(numbers.items()))
 
 
 def _rules() -> str:
     """The code that judges a bar as one key; an edit beside it keeps each line (`_fingerprint`)."""
     judging = (_audited, _spliced, cleaned, checked, bars.by_day)
-    digest = hashlib.sha256("".join(inspect.getsource(f) for f in judging).encode())
-    digest.update((_judging_code(store) + _judging_code(bars_parts) + _judging_code(bars)).encode())
+    digest = hashlib.sha256(_judging_code(_JUDGED, judging).encode())
     digest.update(f"{AGREE}{SPLICE}".encode())
-    for module in (store_parts, store_scope, venues):
-        with Path(str(module.__file__)).open("rb") as source:
-            digest.update(hashlib.file_digest(source, "sha256").digest())
     return digest.hexdigest()
 
 
