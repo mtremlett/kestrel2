@@ -16,7 +16,17 @@ from typing import Any
 
 import pytest
 
-from desk import audit, bars, bars_parts, collector, lines, listing, store_parts
+from desk import (
+    audit,
+    bars,
+    bars_parts,
+    collector,
+    lines,
+    listing,
+    store_parts,
+    store_scope,
+    venues,
+)
 from desk import store as store_module
 from desk.bars_parts import StoreWait
 from desk.lines import LINES, POLLED_LINES, Line
@@ -201,9 +211,6 @@ def test_an_edit_beside_the_bars_rules_keeps_every_lines_audit_and_a_lines_own_f
     monkeypatch.setattr(lines, "held", held)
     audit.audit(store)
     assert [one.symbol for one in read] == [moved.symbol], read
-    edited(store_parts)
-    audit.audit(store)
-    assert len(read) == 4, read
 
 
 def test_an_edit_in_the_store_files_outside_the_code_that_judges_a_bar_keeps_every_lines_audit(
@@ -236,24 +243,50 @@ def test_an_edit_in_the_store_files_outside_the_code_that_judges_a_bar_keeps_eve
     assert audit.audit(held) == first
     assert read == [], read
 
-    def stricter(line: Line, *rest: Any) -> Any:
-        return store_clean(line, *rest)
-
-    monkeypatch.setattr(store_module, "_clean", stricter)
-    monkeypatch.setattr("desk.audit.cleaned", stricter)
-    assert audit.audit(held) == first
-    assert len(read) == 3, read
     for name, value in (("_once", lambda *a: a[0]), ("STRETCH", Decimal("0.5"))):
         monkeypatch.setattr(store_module, name, value)
         audit.audit(held)
-        assert len(read) == 3 * (2 + (name == "STRETCH")), read
+        assert len(read) == 3 * (1 + (name == "STRETCH")), read
     monkeypatch.setattr(bars_parts, "_near", lambda *_: True)
     audit.audit(held)
-    assert len(read) == 12, read
-    for name, value in (("LEAP", Decimal(2)), ("_leap", lambda *_: True)):
-        monkeypatch.setattr(bars, name, value)
-        audit.audit(held)
-        assert len(read) == 12 + 3 * (1 + (name == "_leap")), read
+    assert len(read) == 9, read
+
+
+def test_an_edit_to_store_code_the_audit_never_calls_keeps_every_lines_answer_and_a_changed_rule_judges_all_again(  # noqa: E501 - the box's named check
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The audit's key was the whole text of five store modules, edited seven times from 17 Dec,
+    so no nightly audit finished (root-blocker row 877). An edit the audit's judging never reaches
+    keeps every line's answer; a changed rule it calls judges every line again."""
+    held, ten = tmp_path / "bars.db", Decimal(10)
+    days = [Bar(DAY - timedelta(n), ten, ten + 1, ten - 1, ten, 5) for n in range(4)]
+    with bars.writing(held) as round_:
+        for line in LINES[:3]:
+            round_.daily(line, days)
+    first, rules, read = audit.audit(held), audit._rules(), []
+
+    def spy(path: Path, line: Line) -> tuple[Bar, ...]:
+        read.append(line)
+        return bars.daily(path, line)
+
+    monkeypatch.setattr("desk.audit.daily", spy)
+    for module in (store_module, store_parts, store_scope, venues, bars):
+        copy = tmp_path / f"edited_{Path(str(module.__file__)).name}"
+        source = Path(str(module.__file__)).read_text(encoding="utf-8")
+        copy.write_text(source + "\n\ndef an_unrelated_reader() -> int:\n    return 1\n", "utf-8")
+        monkeypatch.setattr(module, "__file__", str(copy))
+    assert audit._rules() == rules
+    assert audit.audit(held) == first
+    assert read == [], read
+
+    def stricter(line: Line, every: list[Bar], end: date, now: date) -> object:
+        kept, faults = store_clean(line, every, end, now)
+        return kept, faults
+
+    monkeypatch.setattr(audit, "cleaned", stricter)
+    assert audit._rules() != rules
+    audit.audit(held)
+    assert len(read) == 3, read
 
 
 def test_the_judging_key_moves_on_a_helper_body_or_number_edit_and_not_on_set_order() -> None:
@@ -274,12 +307,14 @@ def test_the_judging_key_moves_on_a_helper_body_or_number_edit_and_not_on_set_or
     def key(body: str, number: int, names: tuple[str, ...]) -> str:
         module = types.ModuleType("judge")
         module.__dict__["Ordered"] = Ordered
-        source = f"LIMIT = {number}\nNAMES = Ordered({names!r})\ndef _near(x):\n    {body}\n"
+        source = (
+            f"LIMIT = {number}\nNAMES = Ordered({names!r})\ndef _near(x):\n    {body} and LIMIT\n"
+        )
         Ordered.order = names
         exec(compile(source, "judge.py", "exec"), module.__dict__)  # noqa: S102 - a tiny fixture
         module.__dict__["_near"].__module__ = "judge"
         linecache.cache["judge.py"] = (len(source), None, source.splitlines(True), "judge.py")
-        return audit._judging_code(module)
+        return audit._judging_code((module,), (module.__dict__["_near"],))
 
     base = key("return x", 1, ("a", "b"))
     assert key("return not x", 1, ("a", "b")) != base
