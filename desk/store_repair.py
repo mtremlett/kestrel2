@@ -90,6 +90,28 @@ def dollar_days(store: Path, line: Line) -> tuple[date, ...]:
     )
 
 
+def dollar_stretches(store: Path, line: Line) -> tuple[tuple[date, date], ...]:
+    """Each stretch of days a pound line was kept in dollars, first day to last: from its first
+    held day when its first pound move is a fall, else from a rise by the day's pound rate to the
+    day before the fall back. A stretch never closed by a fall is not named. Nothing is changed."""
+    closes, rates = _closes(store, line), _closes(store, POUND)
+    days = sorted(closes)
+    moves = dollar_days(store, line)
+    found: list[tuple[date, date]] = []
+    start: date | None = None
+    for n, day in enumerate(moves):
+        previous = days[days.index(day) - 1]
+        falls = closes[previous] > closes[day]
+        if falls and start is None and n == 0:
+            start = days[0]
+        if falls and start is not None:
+            found.append((start, previous))
+            start = None
+        elif not falls and rates[day] > 0:
+            start = day
+    return tuple(found)
+
+
 class _Trial(Exception):
     """The end of a trial: raised so the round lands nothing."""
 
