@@ -22,3 +22,5 @@ def _fired(closes: list[int]) -> list[int]:
 def test_a_double_top_breakout_fires_on_the_close_that_tops_the_last_rising_column_and_never_without_a_reversal() -> None:  # noqa: E501  # fmt: skip
     assert _fired([10, 11, 12, 13, 14, 15, 14, 13, 12, 13, 14, 15, 16, 17]) == [16]
     assert _fired([10, 11, 12, 13, 14, 15, 14, 13, 14, 15, 16]) == []
+    assert _fired([10, 11, 12, 13, 14, 15, 14, 13, 12, 17, 18]) == [17]
+    assert _fired([10, 11, 12, 13, 14, 15, 14, 13, 12, 13, 14, 15]) == []

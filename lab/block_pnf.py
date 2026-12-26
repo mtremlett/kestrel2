@@ -37,8 +37,7 @@ class DoubleTopBreakout(Block):
             return False
         if self._rising:
             return self._rise(at)
-        self._fall(at)
-        return False
+        return self._fall(at)
 
     def _rise(self, at: int) -> bool:
         """Takes a close into a rising column: whether it breaks the last column's top."""
@@ -51,12 +50,15 @@ class DoubleTopBreakout(Block):
             self._last_top, self._rising, self._end = self._end, False, at
         return False
 
-    def _fall(self, at: int) -> None:
-        """Takes a close into a falling column: lower goes on, a reversal starts a rising one."""
+    def _fall(self, at: int) -> bool:
+        """Takes a close into a falling column: lower goes on, a reversal starts a rising one
+        (whose first close may itself break the last top)."""
         if at < self._end:
             self._end = at
         elif at >= self._end + self._reversal:
-            self._rising, self._end, self._fired = True, at, False
+            self._rising, self._fired = True, False
+            return self._rise(at)
+        return False
 
 
 SPOTS = {
