@@ -31,6 +31,23 @@ class ReviewLine:
     causes: tuple[str, ...]
 
 
+@dataclass(frozen=True)
+class WeekCounts:
+    """A week of review lines as three counts; no first cause when nothing broke."""
+
+    kept: int
+    broken: int
+    first_cause: str | None
+
+
+def week_counts(lines: tuple[ReviewLine, ...]) -> WeekCounts:
+    """Count kept and broken trades and the cause that most often came first (ties: earliest)."""
+    firsts = [line.causes[0] for line in lines if line.broken and line.causes]
+    top = max(firsts, key=firsts.count) if firsts else None
+    broken = sum(1 for line in lines if line.broken)
+    return WeekCounts(len(lines) - broken, broken, top)
+
+
 def _day_cause(verb: str, ruled: date, actual: date) -> tuple[str, ...]:
     if actual > ruled:
         return (f"{verb} late",)
