@@ -439,3 +439,49 @@ def run(
     return Record(
         _keyed(cell, bars, feed, read, rates), inside, _trades(cell, read, feed is not None, made)
     )
+
+
+def _own(setting: tuple[int, ...], bars: Sequence[Bar]) -> list[bool]:
+    """In the market after each bar by the lab's own EMA cross rule, a bar at a time."""
+    spec = rulebook.specs()["ema_cross"]
+    pair: dict[str, int | Decimal] = {"n": setting[0], "slow": setting[1]}
+    rule = SpecRule(replace(spec, params={**spec.params, "entry": pair, "exit": pair}))
+    holding, out = False, []
+    for bar in bars:
+        holding = rule.step(bar, holding)
+        out.append(holding)
+    return out
+
+
+def _turned(bars: Sequence[Bar], held: Sequence[bool]) -> tuple[Trade, ...]:
+    """The trades of a position after each bar: bought and sold on the bars it turned."""
+    before = [False, *held[:-1]]
+    turns = [bar.day for bar, now, was in zip(bars, held, before, strict=True) if now != was]
+    return tuple(Trade(a, b) for a, b in zip(turns[::2], [*turns[1::2], None], strict=False))
+
+
+def family(
+    name: str, bars: Sequence[Bar], settings: Sequence[tuple[int, ...]]
+) -> dict[tuple[int, ...], tuple[Trade, ...]]:
+    """Every setting of a family tried over one line in one call: the fast engine answers them
+    all at once, and the lab's own rule decides each one it refuses. A bar inside the sealed
+    last year is refused by name."""
+    from lab import history_bars  #: late: that module reaches this one
+
+    if name != "ema_cross":
+        raise KeyError(f"{name}: no family the search answers yet")
+    if late := [bar.day for bar in bars if bar.day > history_bars.SEALED_TO]:
+        sealed = history_bars.SEALED_TO
+        raise ValueError(f"{late[0]} is inside the sealed last year, after {sealed}")
+    found: dict[tuple[int, ...], tuple[Trade, ...]] = {}
+    with suppress(grid.TooClose):  #: one close pair refuses the call: each setting is then tried
+        enter, stay = grid.ema_cross(grid.prices(bars), settings)
+        for setting, going, staying in zip(settings, enter, stay, strict=True):
+            holding, held = False, []
+            for go, keep in zip(going.tolist(), staying.tolist(), strict=True):
+                holding = keep if holding else go
+                held.append(holding)
+            found[setting] = _turned(bars, held)
+    for setting in settings:
+        found.setdefault(setting, _turned(bars, _own(setting, bars)))
+    return found

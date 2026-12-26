@@ -14,13 +14,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from test_lab_grid_averages import _places, _slow
 from test_strategy import GOLDEN, _jumpy, _walk
 
 from desk import strategy
 from desk.lines import LINES, STAMP_DUTY, Line
 from desk.store import Bar
 from desk.strategy import Action
-from lab import cell, grid, rulebook, spec
+from lab import cell, grid, history_bars, rulebook, spec
 from lab.cell import Cell, Trade, key
 
 START = date(2020, 1, 1)
@@ -484,3 +485,22 @@ def test_a_ratio_row_decides_on_its_ratio_and_trades_the_line() -> None:
     #: a feed is given to a ratio row only
     with pytest.raises(ValueError, match="a feed is given to a ratio row only"):
         cell.run(_cell(0, 24), _bars(SHAPE), steady)
+
+
+def test_one_call_tries_his_whole_ema_cross_family_over_one_line() -> None:
+    """His EMA cross family, many settings in one call (RB-823): each setting's trades are the
+    lab's own rule's, the fast engine's refusals decided by that rule, the sealed year refused."""
+    bars = _walk(7, 1200)
+    settings = [(f, s) for f in range(5, 60, 6) for s in range(f + 1, 202, 25)]
+    found = cell.family("ema_cross", bars, settings)
+    assert list(found) == settings
+    for setting in settings[::7]:
+        held = _slow("ema_cross", bars, _places("ema_cross", *setting))
+        before = [False, *held[:-1]]
+        turns = [b.day for b, now, was in zip(bars, held, before, strict=True) if now != was]
+        pairs = zip(turns[::2], [*turns[1::2], None], strict=False)
+        assert found[setting] == tuple(cell.Trade(a, b) for a, b in pairs), setting
+    assert any(found.values())
+    late = replace(bars[-1], day=history_bars.SEALED_TO + timedelta(1))
+    with pytest.raises(ValueError, match="sealed"):
+        cell.family("ema_cross", (*bars, late), settings[:1])
