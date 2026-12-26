@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from functools import partial
@@ -43,12 +43,10 @@ class _Counted(Pretend):
         self._seed, self.met, self.buys = seed, Counter[Fault | None](), 0  #: buys reached the door
         self._nth = Counter[tuple[str, date | None]]()  #: each line's orders so far, by day
         self.bought = Counter[str]()  #: and of which line each was
-        self.sold = Counter[str]()  #: the sales that reached the door, by line
 
     def place(self, order: Order | Sale) -> Report:
         self.buys += isinstance(order, Order)
         self.bought[order.line.symbol] += isinstance(order, Order)
-        self.sold[order.line.symbol] += isinstance(order, Sale)
         self._nth[at := (order.line.symbol, self._day)] += 1  #: a fault: seed, day, line, count
         deal = int.from_bytes(sha256(f"{self._seed}/{at}/{self._nth[at]}".encode()).digest())
         if deal % FAULTY == 0:
@@ -64,6 +62,10 @@ class _Counted(Pretend):
         self._bars.update(
             {(x.symbol, b.day): b for x, bars in market.items() for b in bars if b.day == on}
         )
+
+    def priced(self, symbol: str, on: date) -> bool:
+        """Whether the line has a bar on the day: its market open, the desk able to deal it."""
+        return (symbol, on) in self._bars
 
     def retest(self, symbol: str, on: date) -> None:
         """The day's bar as the world made it again is tried against the line's resting stop."""
@@ -91,6 +93,7 @@ class _Life:
         self.left = {x.symbol for x, bars in self.market.items() if bars[0].day > self.began}
         self.records, self.deaths, self.trips = list[day.Record](), 0, 0
         self.caused = list[str]()  #: each day's record: the faults met that day, else its scenario
+        self.open = tuple[Planted, ...]()  #: each planted fault's record, open until it is mended
         self.kept, self.done, self.held = dict[str, bool](), set[str](), set[str]()
         self.owing = set[str]()  #: scenarios drawn, not lived yet: owed until lived
         self.planted = planted  #: a weekend's deliberate break: the promise's name, made wrong
@@ -120,11 +123,12 @@ class _Life:
     def live(self, on: date) -> day.Record:
         """One day whole, and its record."""
         scenario, buys = self.census.scenario, self.pretend.bought.copy()
-        sales = self.pretend.sold.copy()
         met = self.pretend.met.copy()
         record = self.attempt(on)
         end = datetime.combine(on, time.max, UTC)  #: the day lived, its operator lifts a gap halt
-        for h in [h for h in halt.in_force(self.desk) if h.by == halt.GAP_CALLER]:
+        called = [h for h in halt.in_force(self.desk) if h.by == halt.GAP_CALLER]
+        gaps = [h.why.partition(":")[0] + "-" for h in called]  #: each halted sale's order id
+        for h in called:
             halt.lift(self.desk, h, max(h.at, end), "the gap is lived through", halt.OPERATOR)
         self.census.now(scenario)
         odd = {m for m in record.mismatches if not day_money.is_owed(m)} - book.adopted(
@@ -148,14 +152,16 @@ class _Life:
         named = odd and held == stopped == mine
         self.promise("no line is named on a day the book is the broker's", not named)
         faults = sorted(f.name for f, n in self.pretend.met.items() if f and n > met[f])
-        cause = ", ".join(faults) or scenario or ""
         from desk.simcity import DAY
 
-        if not faults and (scenario or DAY) == DAY and self.records and record.mismatches:
-            tried = {n for n, k in self.pretend.sold.items() if k > sales[n]}
-            priced = {x.symbol for x, bars in self.market.items() if any(b.day == on for b in bars)}
-            before = self.records[-1]
-            cause = carried(before, self.caused[-1], record, tried, held, mine, priced) or cause
+        itself = ", ".join(faults) or ("" if (scenario or DAY) == DAY else scenario or "")
+        apart = {m.partition(":")[0] for m in record.mismatches}
+        self.open += tuple(Planted(itself, s, on) for s in sorted(apart) if itself)
+        lines = {p.line for p in self.open}
+        halted = {s for s in lines if any(f"-{s}-" in g for g in gaps)}
+        blocked = halted | {s for s in lines if not self.pretend.priced(s, on)}
+        self.open, kept = carried(self.open, on, apart, blocked)
+        cause = itself or kept or scenario or ""
         self.caused.append(cause)
         self.records.append(record)
         return record
@@ -208,22 +214,26 @@ class _Wire:
         return said
 
 
+@dataclass(frozen=True)
+class Planted:
+    """One planted fault or scenario on its line: what it was, and the day it was met."""
+
+    kind: str
+    line: str
+    met: date
+
+
 def carried(
-    before: day.Record,
-    why: str,
-    today: day.Record,
-    tried: Collection[str],
-    held: Mapping[str, int],
-    theirs: Mapping[str, int],
-    priced: Collection[str],
-) -> str:
-    """The day before's cause, why, when a day of no fault nor scenario of its own is apart only
-    on lines apart the day before, each a stray the desk tried to sell today, as many shares in
-    the book as at the broker, and no bar today: its market shut. Else none."""
-    apart = {m.partition(":")[0] for m in today.mismatches}
-    was = {m.partition(":")[0] for m in before.mismatches}
-    shut = all(held.get(s) == theirs.get(s) for s in apart) and not apart & {*priced}
-    return why if apart and apart <= was & {*tried} and shut else ""
+    planted: tuple[Planted, ...], on: date, apart: Collection[str], blocked: Collection[str]
+) -> tuple[tuple[Planted, ...], str]:
+    """THE RECORDS STILL OPEN on the day, and the cause they give it. A record stays open on the
+    day it is met and each later day the desk cannot act on its line (blocked: no bar, or the
+    fault's own halt in force), and closes on the first it can. The cause is the open records'
+    kinds only when every line apart is covered by one; else none, and the day is unplanted."""
+    still = tuple(p for p in planted if p.met >= on or p.line in blocked)
+    kinds = sorted({p.kind for p in still if p.line in apart})
+    covered = bool(apart) and {*apart} <= {p.line for p in still}
+    return still, ", ".join(kinds) if covered else ""
 
 
 def morning(life: _Life, on: date) -> None:
