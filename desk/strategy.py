@@ -291,6 +291,32 @@ STRATEGIES: Mapping[str, type[Rule]] = {
 WIRING: Mapping[str, type[Rule]] = {"ema_9_21": _EmaCross}
 
 
+@dataclass(frozen=True)
+class Credit:
+    """Whose rule a traded strategy is and where it was published."""
+
+    author: str
+    source: str
+
+    def said(self) -> str:
+        """One plain line: the author's signal, then the stop the desk adds itself."""
+        return f"{self.author}'s signal ({self.source}); the desk's own stop"
+
+
+_CREDITS: Mapping[str, Credit] = {
+    "rsi2_pullback": Credit("Larry Connors", "Connors and Alvarez, Short Term Trading Strategies"),
+    "bollinger_pullback": Credit("John Bollinger", "Bollinger on Bollinger Bands, 2001"),
+    "breakout_20_10": Credit("Richard Dennis", "the Turtle rules, Faith, Way of the Turtle, 2007"),
+    "trend_50_200": Credit("Wall Street convention", "the 50/200-day golden cross"),
+    "supertrend_10_3": Credit("Olivier Seban", "the Supertrend indicator, 2009"),
+}
+
+
+def credit(name: str) -> Credit:
+    """The credit of one of the five; the wiring rule is no author's, so it raises KeyError."""
+    return _CREDITS[name]
+
+
 #: The settings the grid may try, each rule's published one at the centre, its neighbours beside.
 SWEEPS: Mapping[str, Mapping[str, tuple[int | Decimal, ...]]] = {
     "rsi2_pullback": {
