@@ -248,6 +248,27 @@ def test_every_alarm_a_night_can_raise_stands_on_its_repeat_and_one_not_understo
             list(simcity_night.standing(tonight, unread, []))
 
 
+def test_an_alarm_raised_beside_another_dealing_falls_once_every_apart_day_is_explained_and_its_opposites_stand() -> (  # noqa: E501 - the card names this test
+    None
+):
+    """RB-865: an alarm made beside nights dealt another way measured the dealing, not the desk;
+    it falls once every apart day is explained; it stands under one dealing or an unexplained day.
+    """
+    seeds, kind = "range(40, 80)", "book not the broker's, PARTIAL"
+    rose = f"NEW: {kind} (3, first world 62)"
+    red = simcity_night.Past(
+        "2026-12-25", 40, "RED", {kind: 3}, seeds, (kind,), {kind: {62: 3}}, (rose,), dealt="b"
+    )
+    old = simcity_night.Past("2026-12-24", 40, "GREEN", {}, seeds, (), {}, (), dealt="a")
+    tonight = _made({kind: simcity_night.Finding(3, 62, {62: 3})})
+    assert list(simcity_night.standing(tonight, red, [old])) == [], "another dealing, explained"
+    same = replace(old, dealt="b")
+    assert list(simcity_night.standing(tonight, red, [same])) == [rose], "one dealing: it stands"
+    stray = simcity_night.Finding(1, 62, {62: 1})
+    unexplained = _made({kind: simcity_night.Finding(3, 62, {62: 3}), simcity.NO_FAULT: stray})
+    assert list(simcity_night.standing(unexplained, red, [old])) == [rose], "a day unexplained"
+
+
 def test_worlds_whose_first_night_was_red_beside_others_are_red_again_when_lived_again(
     tmp_path: Path,
 ) -> None:
