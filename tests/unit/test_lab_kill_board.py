@@ -152,3 +152,15 @@ def test_a_strategys_four_death_lines_are_kept_once_dated_and_read_back_and_a_di
     with pytest.raises(ValueError, match="dual momentum"):
         kill_board.keep(tmp_path, "dual momentum", other)
     assert kill_board.kept(tmp_path, "dual momentum") == board
+
+
+def test_the_index_line_tells_how_often_it_stops_a_strategy_still_its_own_and_one_become_the_index() -> (  # noqa: E501 - the box's named check
+    None
+):
+    """Planted strategies against their own index line, the next year's correlation known."""
+    own = kill_board.index_stops(seed=7, strategies=200, correlation=0.2)
+    assert 0.0 <= own < 0.1
+    assert kill_board.index_stops(seed=7, strategies=200, correlation=0.2) == own
+    assert kill_board.index_stops(seed=7, strategies=200, correlation=0.95) > 0.9
+    with pytest.raises(ValueError, match="strateg"):
+        kill_board.index_stops(seed=7, strategies=0, correlation=0.2)

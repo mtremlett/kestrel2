@@ -313,3 +313,28 @@ def false_stops(seed: int, strategies: int, sharpe: float) -> float:
         if deepest_fall(_closes(year)) > line.fall:
             stopped += 1
     return stopped / strategies
+
+
+BACKTEST_CORRELATION = 0.2  # every planted backtest moves this little with the index
+
+
+def _moving_with(rng: np.random.Generator, index: np.ndarray, correlation: float) -> list[float]:
+    """Daily moves whose true correlation with the index is the one given."""
+    own = correlation * index + (1 - correlation**2) ** 0.5 * rng.normal(0, DAILY_VOL, len(index))
+    return own.tolist()
+
+
+def index_stops(seed: int, strategies: int, correlation: float) -> float:
+    """Share of planted strategies whose next year, truly at this correlation, breaks the line."""
+    if strategies < 1:
+        raise ValueError(f"strategies must be at least one, got {strategies}")
+    rng = np.random.default_rng(seed)
+    stopped = 0
+    for _ in range(strategies):
+        past = rng.normal(0, DAILY_VOL, BACKTEST_DAYS)
+        year = rng.normal(0, DAILY_VOL, NEXT_YEAR_DAYS)
+        own = _moving_with(rng, past, BACKTEST_CORRELATION)
+        line = index_written(own, past.tolist(), date(2026, 12, 26))
+        if index_broken(line, _moving_with(rng, year, correlation), year.tolist()):
+            stopped += 1
+    return stopped / strategies
