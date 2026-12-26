@@ -28,10 +28,10 @@ def _evening(root: Path, profit: str, costs: str, market: str) -> str:
 def test_a_day_under_100_says_how_far_and_its_largest_cause(tmp_path: Path) -> None:
     costly = _evening(tmp_path / "costly", "40", "25", "-10")
     assert "£60.00 short of £100 a day; £960.00 short of £1,000" in costly
-    assert "Largest cause: costs £25.00" in costly
+    assert "Largest cause: the trades made £65.00 before costs" in costly
     fallen = _evening(tmp_path / "fallen", "30", "5", "-50")
     assert "£70.00 short of £100 a day; £970.00 short of £1,000" in fallen
-    assert "Largest cause: the market fell £50.00" in fallen
+    assert "Largest cause: the trades made £35.00 before costs" in fallen
     good = _evening(tmp_path / "good", "120", "5", "-50")
     assert "£20.00 over £100 a day; £880.00 short of £1,000" in good
     assert "Largest cause" not in good

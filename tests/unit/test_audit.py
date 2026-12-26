@@ -30,7 +30,7 @@ from desk import (
 )
 from desk import store as store_module
 from desk.bars_parts import StoreWait
-from desk.lines import LINES, POLLED_LINES, Line
+from desk.lines import LINES, POLLED_LINES, POUND, Line
 from desk.snapshot import DATABASES
 from desk.spans import Timed
 from desk.store import Bar
@@ -503,3 +503,30 @@ def test_an_audit_stopped_short_keeps_its_answers_names_the_lines_unanswered_and
     assert first != whole_report
     assert audit.audit(cut) == whole_report
     assert sorted(line.symbol for line in read) == sorted(line.symbol for line in LINES[:3])
+
+
+def test_the_audit_names_a_pound_lines_day_that_moves_by_the_days_pound_rate(
+    tmp_path: Path,
+) -> None:
+    """IITU, 24 Nov 2015: a pound fund's close falls by the day's pound rate, 1.51, a day kept
+    in dollars (RB-919). The whole-store audit names that day; a pound fund's real fall of a
+    fifth is not named a dollar day."""
+    days = [d for d in (date(2015, 11, 16) + timedelta(n) for n in range(14)) if d.weekday() < 5]
+    tick = Decimal("0.001")
+
+    def bar(day: date, close: str) -> store_module.Bar:
+        price = Decimal(close)
+        return store_module.Bar(day, price, price + tick, price - tick, price, 1000)
+
+    dollars, fifth = Line("ZZDL", "LSE", "GBP", 1), Line("ZZFF", "LSE", "GBP", 1)
+    store = tmp_path / "bars.db"
+    with bars.writing(store, bars.Source.ARCHIVE) as round_:
+        round_.days(POUND, [bar(d, "1.5100") for d in days])
+    with bars.writing(store, bars.Source.STOOQ_DAILY) as round_:
+        round_.days(dollars, [bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+        round_.days(fifth, [bar(d, "5.00" if n < 4 else "4.00") for n, d in enumerate(days)])
+    _, found = audit._audited(store, "LSE", "ZZDL", bars.DAILY)
+    named = [w for w in found if days[4].isoformat() in w and "pound" in w.lower()]
+    assert len(named) == 1, found
+    _, real = audit._audited(store, "LSE", "ZZFF", bars.DAILY)
+    assert not [w for w in real if "pound" in w.lower()], real

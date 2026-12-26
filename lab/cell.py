@@ -44,7 +44,7 @@ from desk.lines import Line
 from desk.spans import DAILY, SPANS
 from desk.store import Bar
 from desk.strategy import ARITHMETIC, STRATEGIES, Action, Rule, _run
-from lab import grid, grid_ichimoku, grid_roc, grid_sar, rulebook
+from lab import grid, grid_ichimoku, grid_roc, grid_sar, grid_volume, rulebook
 from lab.intraday_names import INTRADAY_NAMES
 from lab.presets import STOP_BLOCKS, Overlay
 from lab.spec import Holding, Reads, SpecRule
@@ -359,7 +359,13 @@ def _sar(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bool
     return _turned(grid_sar.parabolic_long(p.high, p.low, p.close, step, ceiling).T)
 
 
+def _obv(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bools, grid.Bools]:
+    """On-balance volume: (average length). Volume missing or below nothing is refused."""
+    return _turned(grid_volume.obv_held("line", p.close, p.volume, [n for (n,) in settings]))
+
+
 FAMILIES = {
+    "obv": _obv,
     "ema_cross": grid.ema_cross,
     "roc": _roc,
     "ichimoku": _ichimoku,

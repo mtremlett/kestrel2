@@ -116,3 +116,14 @@ def test_the_four_death_lines_are_one_file_written_before_the_first_ticket_and_a
     assert kill_board.ticket_refused(file, "g81", date(2026, 12, 27)) != ""
     assert kill_board.ticket_refused(file, "g1403", on) != ""
     assert kill_board.ticket_refused(file, "g1403", date(2026, 12, 27)) == ""
+
+
+def test_the_fall_line_tells_its_false_stops_a_year_on_planted_true_and_dead_strategies() -> None:
+    """Planted strategies of a known Sharpe, each against its own fall line, next year read."""
+    true = kill_board.false_stops(seed=7, strategies=400, sharpe=1.0)
+    assert 0.0 < true < 1.0
+    assert kill_board.false_stops(seed=7, strategies=400, sharpe=1.0) == true
+    assert kill_board.false_stops(seed=7, strategies=400, sharpe=0.0) > true
+    assert kill_board.false_stops(seed=7, strategies=400, sharpe=10.0) == 0.0
+    with pytest.raises(ValueError, match="strateg"):
+        kill_board.false_stops(seed=7, strategies=0, sharpe=1.0)
