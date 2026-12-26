@@ -111,15 +111,20 @@ def _wilder(values: Floats, size: int) -> Floats:
     return np.array(out)
 
 
-def _rsi2(p: Prices) -> tuple[Bools, Bools]:
-    close, total = p.close, len(p.close)
-    long, short = _windows(close, 200).sum(axis=1), _windows(close, 5).sum(axis=1)
-    above = _sure(p, 200 * close[199:] - long, 200 * close[199:] + long) > 0
-    stay = _sure(p, short - 5 * close[4:], short + 5 * close[4:]) >= 0
-    gain, loss = (_wilder(np.maximum(sign * np.diff(close), 0), 2)[197:] for sign in (1, -1))
+def _rsi2(
+    p: Prices, length: int = 2, trend: int = 200, exit_length: int = 5, below: Decimal = Decimal(5)
+) -> tuple[Bools, Bools]:
+    close, total, cap = p.close, len(p.close), float(below)
+    long, short = _windows(close, trend).sum(axis=1), _windows(close, exit_length).sum(axis=1)
+    above = _sure(p, trend * close[trend - 1 :] - long, trend * close[trend - 1 :] + long) > 0
+    last = exit_length * close[exit_length - 1 :]
+    stay = _sure(p, short - last, short + last) >= 0
+    first = trend - 1 - length  #: the Wilder values start at bar `length`
+    gain, loss = (_wilder(np.maximum(sign * np.diff(close), 0), length)[first:] for sign in (1, -1))
     low = loss > 0
-    low[low] = _sure(p, (loss - 19 * gain)[low], p.largest[199:][low], np.inf) > 0
-    return _late(199, above & low, total), _late(4, stay, total)
+    gap = cap * loss - (100 - cap) * gain  #: positive when the RSI is under `below`
+    low[low] = _sure(p, gap[low], cap * p.largest[trend - 1 :][low], np.inf) > 0
+    return _late(trend - 1, above & low, total), _late(exit_length - 1, stay, total)
 
 
 def _bollinger(p: Prices, length: int = 20, width: Decimal = Decimal(2)) -> tuple[Bools, Bools]:
@@ -178,6 +183,7 @@ def _supertrend(p: Prices, length: int = 10, multiple: Decimal = Decimal(3)) -> 
 
 #: The rules whose sweeps the fast engine answers at any listed setting, by the desk's name.
 _SWEPT: Mapping[str, Callable[..., tuple[Bools, Bools]]] = {
+    "rsi2_pullback": _rsi2,
     "bollinger_pullback": _bollinger,
     "breakout_20_10": _breakout,
     "trend_50_200": _trend,
@@ -259,16 +265,21 @@ def _ratcheted(rule: tuple[Bools, Bools], p: Prices, cfg: Mapping[str, int | Dec
 def stopped(name: str, p: Prices, overlay: Overlay) -> Bools:
     """`held` under his stop, from its one home: out at a close at or under its level (the buying
     close, or the lowest low of his bars before, raised as it rises, less his per cent)."""
+    return overlaid(_rule(name, p), p, overlay)
+
+
+def overlaid(rule: tuple[Bools, Bools], p: Prices, overlay: Overlay) -> Bools:
+    """Whether one setting's enter and stay hold it in the market after each bar under his stop."""
     kind, settings = STOP_BLOCKS[overlay]
     if kind == "atr_ratchet":
-        return _ratcheted(_rule(name, p), p, settings)
+        return _ratcheted(rule, p, settings)
     if kind not in ("fixed_stop", "support_trail"):
         raise TooClose(f"{kind} is walked only by the desk's own engine")
     top, base = (1 - Decimal(settings["pct"]) / 100).as_integer_ratio()
     trail, size = kind == "support_trail", int(settings.get("n", 1))
     floors = np.zeros(len(p.low))
     floors[size:] = _windows(p.low, size)[:-1].min(axis=1)  #: the lowest low of the bars before
-    (enter, stay), out, holding, level, sides = _rule(name, p), [], False, 0.0, []
+    (enter, stay), out, holding, level, sides = rule, [], False, 0.0, []
     for n, close in enumerate(p.close.tolist()):
         if not holding:
             holding, level = bool(enter[n]), 0.0 if trail else close

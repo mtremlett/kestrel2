@@ -7,17 +7,20 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 import time as clocks
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
 from contextlib import closing, suppress
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple
 
 from desk import archive, backfill, bars, history_write, listing, quality, store_depth, venues
 from desk import store_turns as turns
+from desk.bars_read import READ_SECONDS
 from desk.history import Got
 from desk.lines import Line
 from desk.spans import DAILY, EPOCH, FIVE, SPANS, Timed
@@ -27,6 +30,7 @@ SEEN = ("1m", "2m", FIVE, "10m", "15m", "30m", "1h", "4h", "1wk", DAILY)
 _ROWS = "with_bars empty refused silent bars archived unvouched rolled slowest_page slowest_roll"
 ROW_KEYS = _ROWS.split()
 FULL_SECONDS, GENTLE_SECONDS, GENTLE_MOST = 20 * 60, 5 * 60, 5  #: a batch's time; small: asks open
+CUT_GRACE = 60  #: seconds past a batch's time a fetch may take to wind down before it is cut
 PAGES_PER_MINUTE = 60  #: answered with every ask open: 52 to 83, measured 9 to 13 Dec
 SLOW, QUIET_DAYS, SLACK, BLIND = 2.0, 7, 120, 3  #: write seconds; rest days; pages unanswered
 FILL_ROOT = "store-fill"  #: under the desk's root: one folder of kept listings for each venue
@@ -63,11 +67,23 @@ class Given:
     tick: Callable[[], float] = clocks.monotonic
 
 
+def _late(end: float) -> bool:
+    return clocks.monotonic() > end
+
+
 def _both(home: Path, sql: str, *args: Any) -> list[Any]:
     rows: list[Any] = []
-    for uri in ((home / name).as_uri() for name in (bars.LIVE, bars.HISTORY)):
+    for name in (bars.LIVE, bars.HISTORY):
+        uri = (home / name).as_uri()
         with closing(sqlite3.connect(f"{uri}?mode=ro", uri=True, timeout=bars.WAIT)) as db:
-            rows += db.execute(sql, args).fetchall()
+            end = clocks.monotonic() + READ_SECONDS
+            db.set_progress_handler(partial(_late, end), 100000)
+            try:
+                rows += db.execute(sql, args).fetchall()
+            except sqlite3.OperationalError as stopped:
+                if clocks.monotonic() <= end:
+                    raise
+                raise TimeoutError(f"read of {name} ran past {READ_SECONDS} seconds") from stopped
     return rows
 
 
@@ -435,6 +451,69 @@ class Batch:
                 _note(self.notes, "quiet", name, f"its roll held the writer {took:.1f} s", self.now)
 
 
+class _Asker(threading.Thread):
+    """The asker run on its own thread, its error kept to be raised on the batch's thread."""
+
+    def __init__(self, b: Batch, asks: list[Page], open_: int) -> None:
+        super().__init__(daemon=True)
+        self.lock, self.cut, self.finished = threading.Lock(), False, False
+        self.error: Exception | None = None
+        self.b, self.asks, self.open_ = b, asks, open_
+
+    def answer(self, page: Page, got: Got) -> None:
+        """An answer is written unless the fetch was given up."""
+        with self.lock:
+            if not self.cut:
+                self.b.answer(page, got)
+
+    def run(self) -> None:
+        try:
+            self.b.given.fetch(self.asks, self.answer, self.open_, self.b.late)
+            self.finished = True
+        except (OSError, RuntimeError, ValueError, LookupError, sqlite3.Error) as broke:
+            self.error = broke
+
+
+def _fetch(b: Batch, asks: list[Page], open_: int) -> None:
+    """A fetch still running when the batch's time is out is given up, named, and its later
+    answers dropped (25 Dec: a fetch held the job an hour)."""
+    asker = _Asker(b, asks, open_)
+    asker.start()
+    while asker.is_alive():
+        asker.join(0.05)
+        if asker.is_alive() and b.given.tick() > b.until + CUT_GRACE:
+            with asker.lock:
+                asker.cut = True
+            b.ended.append("a fetch cut at its time")
+            return
+    if asker.error:
+        raise asker.error
+    if not asker.finished:
+        raise RuntimeError("the fetch thread died of an error its traceback names")
+
+
+def _holes_kept(home: Path, notes: dict[str, Any], now: datetime) -> dict[Key, dict[str, date]]:
+    """The holes owed: the earlier passes' kept in the notes, plus those found after the day before
+    the last pass's; that day is kept, so no pass re-walks the whole history."""
+    kept = notes.get("holes") or {"day": None, "found": []}
+    since = date.fromisoformat(kept["day"]) if kept["day"] else None
+    out: dict[Key, dict[str, date]] = {}
+    sql = "SELECT 1 FROM bar WHERE venue = ? AND symbol = ? AND span = ? AND at >= ? AND at < ?"
+    for venue, symbol, span, day in kept["found"]:
+        low = (date.fromisoformat(day).toordinal() - 719163) * 86400
+        if not _both(home, sql, venue, symbol, span, low, low + 86400):  # else it was filled
+            out.setdefault((venue, symbol), {})[span] = date.fromisoformat(day)
+    for key, spans in holes(home, since).items():
+        for span, day in spans.items():
+            out.setdefault(key, {})[span] = min(day, out.get(key, {}).get(span, day))
+    found = [[*k, s, d.isoformat()] for k, spans in out.items() for s, d in spans.items()]
+    cursor = min(
+        [now.date() - timedelta(1)] + [d - timedelta(1) for v in out.values() for d in v.values()]
+    )
+    notes["holes"] = {"day": cursor.isoformat(), "found": found}
+    return out
+
+
 def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) -> str:
     """One store batch, its words said after the pass's own: what the store owes in order, as many
     pages as its time holds, asked, written, rolled. `simcity`: it is on; `room`: seconds left."""
@@ -448,7 +527,7 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     until, brought = given.tick() + budget, 0
     if budget >= 60 and (brought := dailies(home, seen, due, given, notes, now, until)):
         seen = scan(home, due)
-    first, gaps = firsts(home), holes(home)
+    first, gaps = firsts(home), _holes_kept(home, notes, now)
     todo = owed(seen, due, given, notes, now.date(), first, gaps)
     open_ = GENTLE_MOST if small else most
     size = max(1, int(budget / 60 * PAGES_PER_MINUTE * open_ / most))
@@ -466,7 +545,7 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     b = Batch(given, home, now, notes, row, units, last, until, wants)
     b.sent.update(a.cell for a in asks)
     try:
-        given.fetch(asks, b.answer, open_, b.late)
+        _fetch(b, asks, open_)
         b.roll(wants)
     finally:  # what was asked is kept whatever broke
         given.notes.write_text(json.dumps(notes), "utf-8")

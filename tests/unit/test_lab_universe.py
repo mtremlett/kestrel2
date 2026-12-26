@@ -481,6 +481,21 @@ def test_the_funds_cards_read_with_dividends_are_each_asked_for_their_dividend_t
     assert not unasked, f"never asked with dividends: {unasked}"
 
 
+def test_the_sector_funds_and_the_oil_fund_cards_wait_for_are_asked_for_their_dividend_twin(
+    tmp_path: Path,
+) -> None:
+    """Part of RB-857: drafts g81 (the nine sector funds) and g2318 (USO) read prices with
+    dividends added back; every fetch refused, each fund's twin is still named as asked."""
+
+    def refuse(line: Line, *_: object, **__: object) -> tuple[Bar, ...]:
+        raise TimeoutError(f"the archive did not answer for {line.symbol}")
+
+    said = universe.keep_scored_adjusted(tmp_path, date(2026, 11, 13), refuse)
+    wanted = "USO XLB XLE XLF XLI XLK XLP XLU XLV XLY".split()
+    unasked = [s for s in wanted if f"{s}-ADJUSTED" not in said]
+    assert not unasked, f"never asked with dividends: {unasked}"
+
+
 def _disagreements(research: Iterable[Line], master: Iterable[Line]) -> tuple[str, ...]:
     """Each fact (venue, currency, leverage) a ticker held by both lists has differently."""
     held = {line.symbol: line for line in master}

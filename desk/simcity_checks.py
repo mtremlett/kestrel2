@@ -119,7 +119,11 @@ def _stops(life: _Life) -> None:
 def _apart(life: _Life, trips: tuple[book.RoundTrip, ...]) -> bool:
     """BIC-04: the trips' gross is their trading at the buy's rate plus the currency's move."""
     money = {line.symbol: line.currency for line in life.market}
-    rate: book.Rate = lambda currency, _day: life.rates[currency]  # noqa: E731 - the night's own pound
+
+    def rate(currency: str, _day: date) -> Decimal:
+        """The night's own pound, the same every day."""
+        return life.rates[currency]
+
     traded = sum(
         (
             -t.sell.quantity * (t.sell.price - t.buy.price) * rate(money[t.buy.symbol], t.buy.day)

@@ -5,7 +5,10 @@ Told beside an answer, never a vote: no pass mark, rung or door moves.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import date, timedelta
+from typing import Generic, TypeVar, cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -48,3 +51,54 @@ def leans(gains: dict[str, NDArray[np.float64]], years: NDArray[np.float64]) -> 
         best_fund=best_fund,
         best_year=best_year,
     )
+
+
+@dataclass(frozen=True)
+class Printed:
+    """A yearly gain over the year before the printed day and over the year from it on."""
+
+    before: float
+    after: float
+
+
+def printed(gains: NDArray[np.float64], days: list[date], printed_day: date) -> Printed:
+    """Split daily gains at the printed day; a side with no days is refused."""
+    if len(days) != gains.size:
+        raise ValueError(f"printed needs one day per gain, got {len(days)} and {gains.size}")
+    year = timedelta(days=365)
+    before = [g for g, d in zip(gains, days, strict=False) if printed_day - year <= d < printed_day]
+    after = [g for g, d in zip(gains, days, strict=False) if printed_day <= d < printed_day + year]
+    if not before or not after:
+        raise ValueError(f"printed day {printed_day} has no days on one side of it")
+    return Printed(
+        before=float(np.mean(before)) * DAYS_A_YEAR, after=float(np.mean(after)) * DAYS_A_YEAR
+    )
+
+
+Key = TypeVar("Key", bound=tuple[float, ...])
+
+
+@dataclass(frozen=True)
+class Neighbours(Generic[Key]):
+    """The figure at each setting one step from the chosen one, and the lowest of them."""
+
+    figures: dict[Key, float]
+    worst: float
+
+
+def neighbours(grid: Mapping[Key, float], chosen: Key) -> Neighbours[Key]:
+    """One step along each setting, inward only at an edge; an untried choice is refused."""
+    if chosen not in grid:
+        raise ValueError(f"setting {chosen} was never tried")
+    figures: dict[Key, float] = {}
+    for axis, here in enumerate(chosen):
+        tried = sorted({key[axis] for key in grid})
+        at = tried.index(here)
+        for step in (at - 1, at + 1):
+            if 0 <= step < len(tried):
+                other = cast(Key, (*chosen[:axis], tried[step], *chosen[axis + 1 :]))
+                if other in grid:
+                    figures[other] = grid[other]
+    if not figures:
+        raise ValueError(f"setting {chosen} has no neighbouring setting tried")
+    return Neighbours(figures=figures, worst=min(figures.values()))

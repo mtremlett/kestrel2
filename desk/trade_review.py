@@ -19,6 +19,9 @@ class ClosedTrade:
     cost: Decimal
     modelled_cost: Decimal
     profit: Decimal
+    risked: Decimal
+    risk_limit: Decimal
+    limits_broken: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -28,6 +31,23 @@ class ReviewLine:
     symbol: str
     broken: bool
     causes: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class WeekCounts:
+    """A week of review lines as three counts; no first cause when nothing broke."""
+
+    kept: int
+    broken: int
+    first_cause: str | None
+
+
+def week_counts(lines: tuple[ReviewLine, ...]) -> WeekCounts:
+    """Count kept and broken trades and the cause that most often came first (ties: earliest)."""
+    firsts = [line.causes[0] for line in lines if line.broken and line.causes]
+    top = max(firsts, key=firsts.count) if firsts else None
+    broken = sum(1 for line in lines if line.broken)
+    return WeekCounts(len(lines) - broken, broken, top)
 
 
 def _day_cause(verb: str, ruled: date, actual: date) -> tuple[str, ...]:
@@ -43,5 +63,7 @@ def review(trade: ClosedTrade) -> ReviewLine:
         *_day_cause("left", trade.ruled_exit, trade.exited),
         *(("wrong size",) if trade.shares != trade.ruled_shares else ()),
         *(("cost over model",) if trade.cost > trade.modelled_cost else ()),
+        *(("over its risk limit",) if trade.risked > trade.risk_limit else ()),
+        *(f"past the {limit} limit" for limit in trade.limits_broken),
     )
     return ReviewLine(trade.symbol, bool(causes), causes)

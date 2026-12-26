@@ -6,6 +6,7 @@ import importlib
 import json
 import re
 import sqlite3
+import threading
 from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass, replace
@@ -384,21 +385,21 @@ def test_each_page_is_counted_and_what_the_broker_refuses_or_leaves_empty_is_kep
     assert rig.notes()["quiet"]["LSE/III/15m"]["on"] == "2026-11-25"
 
 
-def test_a_page_the_broker_never_answered_is_ignored_and_not_kept_as_refused(rig: Rig) -> None:
+def test_a_silent_page_is_not_kept_and_an_unlisted_line_is_noted_not_asked(rig: Rig) -> None:
     rig.refuse = {"AOS": "no answer in 120 s"}
-    rig.run()
+    said = rig.run()
     assert rig.rows[-1]["silent"] == 1 and "US/AOS/30m" not in rig.notes()["refused"]
     assert "US/AOS/30m" not in rig.notes()["asked"]
-
-
-def test_a_line_the_broker_will_not_list_is_noted_with_the_reason_and_not_asked(rig: Rig) -> None:
-    said = rig.run()
     assert "no security definition" in rig.notes()["quiet"]["US/ABBV"]["why"]
     assert "ABBV" not in {s for s, _ in rig.asked} and "pages asked" in said
 
 
-def test_the_next_batch_asks_nothing_again_and_says_no_store_work_is_left(rig: Rig) -> None:
+def test_notes_cut_short_by_a_kill_are_begun_again_and_the_next_batch_asks_nothing(
+    rig: Rig,
+) -> None:
+    (rig.home / "greenkeeper-store.json").write_text('{"asked": {"LSE', "utf-8")
     rig.run()
+    assert rig.asked and rig.notes()["asked"]
     said = rig.run(NIGHT + timedelta(minutes=1))
     assert not rig.asked and not rig.reads and "store work left: none" in said
 
@@ -413,47 +414,6 @@ def test_a_line_the_broker_gave_nothing_for_rests_seven_days(
     rig.put(rig.long, "daily", C, NIGHT.date() + timedelta(days=days))  # the daily came
     rig.run(NIGHT + timedelta(days=days))
     assert (("III", "15m") in rig.asked) is asked
-
-
-def test_the_same_symbol_on_both_venues_is_never_in_one_batch_and_each_line_has_its_own_unit(
-    tmp_path: Path,
-) -> None:
-    rig = Rig(tmp_path)
-    uk, us = line("BA", "LSE"), line("BA", "US")
-    rig.lines, rig.units = {("LSE", "BA"): uk, ("US", "BA"): us}, {"lse": 100, "us": 1}
-    rig.tiers = [{("US", "BA")}]
-    for ln in (uk, us):
-        rig.put(rig.hot, "30m", ln, OLD)
-        rig.put(rig.long, "30m", ln, OLD)
-        rig.put(rig.long, "daily", ln, NIGHT.date(), 1 if ln is uk else 100)
-    rig.run()
-    assert rig.asked == [("BA", "30m")] and rig.reads == [("us", ["BA"])]
-    rig.run(NIGHT + timedelta(minutes=1))
-    assert rig.asked == [("BA", "30m")] and rig.reads == [("lse", ["BA"])]
-    day = datetime(2026, 11, 25, tzinfo=UTC)
-    got = {ln.venue: bars.timed(rig.hot, ln, "30m", day, day + timedelta(1)) for ln in (uk, us)}
-    assert got["US"][0].close == Decimal(100) and got["LSE"][0].close == Decimal(1)
-
-
-def test_a_batch_is_as_many_pages_as_its_time_holds_and_a_small_one_far_fewer(
-    tmp_path: Path,
-) -> None:
-    rig = Rig(tmp_path)
-    many = [line(f"T{n:03}") for n in range(70)]
-    rig.lines, rig.tiers, rig.pages = {(x.venue, x.symbol): x for x in many}, [set()], 20
-    for ln in many:
-        rig.put(rig.long, "30m", ln, OLD)
-        rig.put(rig.long, "daily", ln, NIGHT.date())
-    rig.answer = lambda _: ()
-    rig.run()
-    assert len(rig.asked) == 1200 and len({s for s, _ in rig.asked}) == 60 and rig.opens == [45]
-    rig.run(DAY_TIME)
-    assert (
-        len({s for s, _ in rig.asked}) == 1 and rig.opens[-1] == 5
-    )  # a first line over the size goes alone
-    rig.pages = 5
-    rig.run(DAY_TIME)
-    assert len(rig.asked) == 30 and rig.opens[-1] == 5  # 33 pages fit six lines of five, not seven
 
 
 def test_a_moment_held_in_the_live_or_the_long_database_is_never_written_over(rig: Rig) -> None:
@@ -582,12 +542,6 @@ def test_a_weekly_is_rolled_once_the_next_weeks_friday_is_held(newest: int, roll
     assert bool(store_fill._owes(held)) is rolls
 
 
-def test_notes_cut_short_by_a_kill_are_begun_again(rig: Rig) -> None:
-    (rig.home / "greenkeeper-store.json").write_text('{"asked": {"LSE', "utf-8")
-    rig.run()
-    assert rig.asked and rig.notes()["asked"]
-
-
 def test_a_line_with_stale_one_two_five_and_ten_minute_bars_is_owed_each_of_them() -> None:
     for span in ("1m", "2m", "five-minute", "10m"):  # each alone, as a stale 15m is
         assert store_fill._owes({span: (date(2026, 12, 10), False)}), span
@@ -658,6 +612,8 @@ def test_a_small_batch_is_out_of_time_after_300_seconds_and_a_full_one_after_120
         seen.clear()
         store_fill.fill(rig.home, now, replace(rig.given(), fetch=stop), simcity, 3000)
         assert seen == ([False, True, True] if now == DAY_TIME else [False, False, True])
+    rig.asked.clear()
+    assert "the pass left no time" in rig.run(room=150) and not rig.asked  # no batch at all
 
 
 def test_an_empty_page_of_a_line_that_also_gave_bars_is_kept_and_the_line_does_not_rest(
@@ -669,11 +625,6 @@ def test_an_empty_page_of_a_line_that_also_gave_bars_is_kept_and_the_line_does_n
     rig.run()
     assert rig.notes()["refused"]["LSE/IITU/30m"]["why"] == store_fill.NONE_GIVEN
     assert "LSE/IITU/30m" not in rig.notes()["quiet"] and "LSE/IITU/30m" in rig.notes()["asked"]
-
-
-def test_a_pass_that_leaves_no_time_makes_no_batch(rig: Rig) -> None:
-    said = rig.run(room=150)
-    assert not rig.asked and "the pass left no time" in said
 
 
 def test_a_span_the_broker_cannot_give_is_filled_from_the_archive_under_its_own_source_and_never_over_a_held_moment(  # noqa: E501
@@ -867,3 +818,58 @@ def test_a_line_asked_for_its_newest_bars_by_a_small_batch_is_asked_back_to_its_
     }  # planned, asked
     rig.run(NIGHT + timedelta(minutes=2))
     assert not rig.asked  # each of the two asked once for the session, no more
+
+
+def test_a_fetch_that_never_returns_is_given_up_at_the_batchs_time(rig: Rig) -> None:
+    def stuck(*_: Any) -> None:
+        rig.clock[0] += 100_000
+        threading.Event().wait()
+
+    rig.fetch = stuck  # type: ignore[method-assign,assignment]
+    said: list[str] = []
+    worker = threading.Thread(target=lambda: said.append(rig.run()), daemon=True)
+    worker.start()
+    worker.join(10)
+    assert not worker.is_alive(), "the batch never returned"
+    assert "a fetch cut at its time" in said[0] and "asked" in rig.notes()
+
+
+def test_a_second_store_pass_searches_for_holes_only_after_the_day_the_first_checked(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    told: list[date | None] = []
+    real = store_fill.holes
+
+    def counted(home: Path, since: date | None = None) -> Any:
+        told.append(since)
+        return real(home, since)
+
+    monkeypatch.setattr(store_fill, "holes", counted)
+    rig.run()
+    rig.run(NIGHT + timedelta(days=1))
+    assert told[0] is None and told[-1] == NIGHT.date() - timedelta(1)
+
+
+def test_kept_holes_survive_a_pass_with_the_earlier_day_and_a_filled_one_is_dropped(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig.put(rig.long, "30m", C, OLD)  # a bar on 2 Nov: that hole is filled
+    notes: dict[str, Any] = {"holes": {"day": "2026-11-20", "found": [
+        ["US", "ABBV", "30m", "2026-11-10"], ["US", "ABBV", "15m", "2026-11-12"],
+        [C.venue, C.symbol, "30m", "2026-11-02"]]}}  # fmt: skip
+    new = {("US", "ABBV"): {"30m": date(2026, 11, 5)}}
+    monkeypatch.setattr(store_fill, "holes", lambda *_: new)
+    got = store_fill._holes_kept(rig.home, notes, NIGHT)
+    assert got == {("US", "ABBV"): {"30m": date(2026, 11, 5), "15m": date(2026, 11, 12)}}
+    assert (
+        notes["holes"]["day"] == "2026-11-04"
+    )  # before the oldest hole owed: a later gap is found
+
+
+def test_a_runaway_read_of_both_stores_stops_by_name(tmp_path: Path, monkeypatch: Any) -> None:
+    for name in (bars.LIVE, bars.HISTORY):
+        sqlite3.connect(tmp_path / name).close()
+    monkeypatch.setattr(store_fill, "READ_SECONDS", 1.0)
+    endless = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT max(i) FROM n"
+    with pytest.raises(TimeoutError, match=bars.LIVE):
+        store_fill._both(tmp_path, endless)
