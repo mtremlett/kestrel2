@@ -24,6 +24,7 @@ FAR = 100 / JUMP  #: a price this many times, or this fraction of, its neighbour
 #: among pounds if the step lasts (IITU x0.662); a leveraged line's real crashes sit as near
 #: (5QQQ x0.770), so only its stray bar is tested, within FX_FAR.
 FX_STEP, FX_FAR = Decimal("0.05"), Decimal("0.10")
+POUND_DAY = Decimal("0.02")  #: a day's close is the pound's rate on the day before's, within this
 RATE_AGE = timedelta(days=7)  #: the newest pound in dollars a day is judged on is at most this old
 Rates = Mapping[date, Decimal]  #: the pound's close in dollars, by day
 NO_RATES: Rates = MappingProxyType({})
@@ -97,6 +98,21 @@ def moves(line: Line, bars: Sequence[Bar], rates: Rates = NO_RATES) -> tuple[dat
     was dropped, the bars either side of it are neighbours here."""
     links = [_agree(line, bars[n], bars[n + 1 :], rates) for n in range(len(bars) - 1)]
     return tuple(bar.day for bar, ok in zip(bars[1:], links, strict=True) if not ok)
+
+
+def pound_days(line: Line, bars: Sequence[Bar], rates: Rates) -> tuple[date, ...]:
+    """The days a one-for-one pound line's close stands from the day before by the pound's rate, or
+    one over it, within POUND_DAY, that the line does not record as a move or a change of quote:
+    dollar days among pounds, kept in the bars. A dollar or leveraged line, or no rate: none."""
+    if line.currency != "GBP" or line.leverage != 1:
+        return ()
+    recorded = {day for day, _ in line.real_moves} | line.requoted
+    return tuple(
+        after.day
+        for before, after in zip(bars, bars[1:], strict=False)
+        if after.day not in recorded
+        and same_as_pound(after.close / before.close, pound_on(rates, after.day), POUND_DAY)
+    )
 
 
 def _hundredfold(price: Decimal, close: Decimal) -> bool:
