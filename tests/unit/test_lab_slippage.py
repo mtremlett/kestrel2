@@ -7,6 +7,7 @@ import re
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -223,7 +224,7 @@ def test_the_kept_fill_costs_carry_the_whole_pot_judged_against_the_a_gates_limi
         Fill(f"b{n}", f"o-donchian-{n}", line.symbol, 10, Decimal("100.30"), day) for n in range(5)
     ]
 
-    def night(planted: list[Fill], home: Path) -> tuple[dict[str, dict[str, object]], dict]:
+    def night(planted: list[Fill], home: Path) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
         monkeypatch.setattr(book, "fills", lambda _root: planted)
         moments = {f.order_id: at for f in planted}
         monkeypatch.setattr(order_times, "first_fills", lambda _root: moments)
@@ -239,8 +240,8 @@ def test_the_kept_fill_costs_carry_the_whole_pot_judged_against_the_a_gates_limi
     assert set(by) == {"rsi2", "donchian"} and by["rsi2"]["fills"] == 5
     assert pot["fills"] == 10
     each = [(Decimal(by[s]["measured_pct"]), Decimal(by[s]["model_pct"])) for s in by]
-    measured = sum(m for m, _ in each) / 2
-    model = sum(m for _, m in each) / 2
+    measured = Decimal(sum(m for m, _ in each) / 2)
+    model = Decimal(sum(m for _, m in each) / 2)
     assert Decimal(pot["measured_pct"]) == measured
     assert Decimal(pot["model_pct"]) == model
     want = "within" if measured <= slippage.G2_COST_LIMIT * model else "over"
