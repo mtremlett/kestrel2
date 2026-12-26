@@ -235,7 +235,10 @@ def test_ship_refuses_a_path_outside_the_claim_and_a_red_fast_check() -> None:
     assert did == []  # refused: nothing committed, pushed or opened
 
 
-def test_a_unit_test_over_the_ceiling_fails_and_the_ceiling_only_falls() -> None:
+def test_a_unit_test_over_the_ceiling_fails_and_the_ceiling_only_falls(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("CI", "true")  # judged on GitHub, told on the PC (O655)
     spec = importlib.util.spec_from_file_location("unit_conftest", ROOT / "tests/unit/conftest.py")
     assert spec is not None and spec.loader is not None
     conftest = importlib.util.module_from_spec(spec)
