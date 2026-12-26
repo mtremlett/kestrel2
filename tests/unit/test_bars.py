@@ -422,12 +422,34 @@ def test_a_store_read_past_its_deadline_raises_storewait_naming_the_line(
     store, days = tmp_path / bars.LIVE, _days(3)
     with bars.writing(store) as round_:
         round_.daily(US, days)
-    monkeypatch.setattr(bars_read, "READ_SECONDS", 0.2)
-    began = timeit.default_timer()
-    with pytest.raises(bars.StoreWait, match=rf"daily bars for {US.symbol} on {US.venue}"):
-        bars.daily(store, US, what=ENDLESS)
-    assert timeit.default_timer() - began < 0.4
+    with monkeypatch.context() as planted:  # the tiny deadline is for the stuck read alone
+        planted.setattr(bars_read, "READ_SECONDS", 0.2)
+        began = timeit.default_timer()
+        with pytest.raises(bars.StoreWait, match=rf"daily bars for {US.symbol} on {US.venue}"):
+            bars.daily(store, US, what=ENDLESS)
+        assert timeit.default_timer() - began < 0.4
     assert bars.daily(store, US) == days  # a quick read returns its rows unchanged
+
+
+def test_the_deadline_test_passes_with_its_quick_read_slowed_by_a_second(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = bars_read.within
+
+    def slowed(seconds: float, told: str, work: Callable[[list[sqlite3.Connection]], Any]) -> Any:
+        def late(held: list[sqlite3.Connection]) -> Any:
+            answer = work(held)  # a stuck read never gets here and is interrupted as before
+            threading.Event().wait(1.0)  # a slow machine: the answer comes a second late
+            return answer
+
+        return real(seconds, told, late)
+
+    monkeypatch.setattr(bars_read, "within", slowed)
+    try:
+        test_a_store_read_past_its_deadline_raises_storewait_naming_the_line(tmp_path, monkeypatch)
+    except bars.StoreWait as held:
+        told = f"the quick read was held to the stuck read's planted deadline: {held}"
+        raise AssertionError(told) from None
 
 
 def test_a_read_blocked_before_its_first_step_ends_within_its_limit_and_names_its_line(
