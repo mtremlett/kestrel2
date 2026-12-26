@@ -31,14 +31,18 @@ def test_a_weekly_bar_is_fresh_for_the_last_complete_week_and_stale_after_a_fort
         assert quality.cell(path, SPY, "1wk", NOW) == why
 
 
-def test_a_no_trade_cell_counts_green_in_the_hover_and_its_buy_is_still_refused_by_its_age(
+def test_a_no_trade_cell_counts_green_in_the_table_and_hover_and_its_buy_is_refused_by_age(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    for name, rows in (("_units", ""), ("_leaps", ""), ("register", ("", []))):  # the store's
+        monkeypatch.setattr(quality, name, lambda *_a, held=rows: held)  # own rows, not judged
     for kind, green in ((Kind.NO_TRADE, True), (Kind.STALE, False)):
         cells = [quality.Judged("hot", SPY, "1h", Finding("newest 2026-11-13", kind))]
         monkeypatch.setattr(quality, "judged", lambda *_a, held=cells: held)
         said, ok = quality.hover({}, [], NOW)
         assert ok is green and ("100% fresh" in said) is green
+        shown = quality.table({"hot": Path()}, [], NOW)
+        assert ("hot/1h: 100% fresh" in shown and "hot golden: green" in shown) is green
     buy, hour = orders.Order("o", ISF, 1, P, Decimal(1), P - 1), timedelta(hours=1)
     with pytest.raises(orders.Refused, match="ISF"):  # the bar's own age refuses, never the light
         orders.gate(buy, orders.Settings(capital=P * 99), {}, price_age=hour * 81, bar=hour)

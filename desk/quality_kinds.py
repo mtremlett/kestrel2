@@ -115,7 +115,7 @@ def silent_lines(cells: Iterable[Cell], due: Callable[[Line], date]) -> dict[str
         if line not in STUDIED or line in TRADED or line in WATCHED or line.symbol in GOLDEN:
             continue
         behind = venues.sessions(line.venue, why.first + timedelta(1), due(line))
-        if len(behind) >= UNPRICED_SESSIONS and all(faulty(o.why) for o in held if o.line == line):
+        if len(behind) >= UNPRICED_SESSIONS and all(o.why for o in held if o.line == line):
             out[line.symbol] = why.first
     return out
 

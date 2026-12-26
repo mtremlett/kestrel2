@@ -630,7 +630,7 @@ def test_the_daily_check_asks_the_broker_for_each_line(tmp_path: Path) -> None:
 def test_a_session_every_source_answered_empty_is_no_trade_and_one_source_missing_stays_stale(
     tmp_path: Path,
 ) -> None:
-    at, found = datetime(2026, 11, 13, 15, tzinfo=UTC), []
+    at, found = datetime(2026, 11, 13, 15, tzinfo=UTC), list[Finding | None]()
     for sources in (backfill.PULL_SOURCES, *((s,) for s in backfill.PULL_SOURCES)):
         path = tmp_path / str(len(found)) / bars.LIVE
         with bars.writing(path, bars.Source.IBKR) as held:
