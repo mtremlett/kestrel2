@@ -110,6 +110,29 @@ def over(
     return out
 
 
+def every(
+    lines: Sequence[Line],
+    bars_of: Callable[[Line], Sequence[Bar]],
+    first: date,
+    families: Sequence[str] = tuple(pooled_sets.POOLED_MARKS),
+) -> str:
+    """Pool each written family the engine answers, name the rest, and total the tries."""
+    for family in families:
+        pooled_sets.chosen(family)
+    rows, done, total = [], 0, 0
+    for family in families:
+        if family in cell.FAMILIES:
+            rows.append(over(family, lines, bars_of, first))
+            done, total = done + 1, total + tries(family)
+        else:
+            rows.append(f"{family}: not answered, the engine cannot yet run it, not run")
+    rows.append(
+        f"pooled {done} of {len(families)} written families over {len(lines)} lines, "
+        f"{total} tries in all"
+    )
+    return "\n".join(rows)
+
+
 def run(family: str, lines: Mapping[str, Sequence[Bar]], first: date) -> pooled_search.Pooled:
     """Score every book against the luck mark the count of tries sets; the tries told are all."""
     scored = books(family, lines, first)
@@ -124,12 +147,15 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     """`python -m lab.pooled_run ema_cross funds 2018-01-02`: the family pooled over the held
     lines of the named list, the sealed last year shut, its one line told."""
     family, name, first = argv
+    every_one = family == "all"
     if name not in universe.LISTS:
         raise ValueError(f"{name!r} is no research list: one of {', '.join(universe.LISTS)}")
     home = Path(env["KESTREL2_DATA"])
     held = history_bars.lines(home, universe.LISTS[name])
     door = history_bars.Daily(history_bars.database(home), sealed=True)
-    sys.stdout.write(over(family, held, door, date.fromisoformat(first)) + "\n")
+    start = date.fromisoformat(first)
+    told = every(held, door, start) if every_one else over(family, held, door, start)
+    sys.stdout.write(told + "\n")
     return 0
 
 
