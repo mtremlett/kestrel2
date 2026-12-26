@@ -18,6 +18,8 @@ from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
+from unittest.mock import patch
+from urllib.error import URLError
 
 from desk import (
     bars,
@@ -34,11 +36,13 @@ from desk import (
     keeper_live,
     listing,
     live,
+    messenger,
     paper,
     placing,
     placing_parts,
     pnl,
     running,
+    running_notes,
     store,
     store_parts,
     venues,
@@ -674,4 +678,35 @@ def round_beside_lock(life: _Life, on: date) -> None:
     finally:
         bars.WAIT = wait
     life.promise(ROUND_LOCK, not missed and bool(bars.five(hot, YARDSTICK, bar.start, now)))
+    life.live(on)
+
+
+NO_ANSWER = "a phone the network cuts off is a message that waits, named; the key is never shown"
+_KEY = "123456:SECRETpart_of-the-key"
+_RESET = ConnectionResetError(
+    10054, "An existing connection was forcibly closed by the remote host"
+)
+
+
+def phone_cut_off(life: _Life, on: date) -> None:
+    """22 December, desk-day, Undelivered: api.telegram.org's connection was forcibly closed
+    (WinError 10054) as the day's messages went. His phone not taking one is a wait, noted by
+    name, never an error: the step ends, the message stays asked and the key is never shown."""
+    root, env = life.desk / f"cut-off-{on}", {"TELEGRAM_BOT_TOKEN": _KEY, "TELEGRAM_CHAT_ID": "7"}
+    desk = running_notes.Desk(
+        root, life.room, messenger.telegram(env), lambda _on: life.rates,
+        root / "hot.db", lambda _on: ({}, set()), paper.Door(paper.DESK),
+    )  # fmt: skip
+    sent = len(life.pretend.submitted())
+    at = datetime.combine(on, time(6), UTC)
+    try:
+        with patch.object(messenger, "urlopen", side_effect=URLError(_RESET)):
+            running._say(desk, at, running.UNASKED)
+    except messenger.Undelivered:  #: the fault the desk must not raise at a phone's cut line
+        kept = False
+    else:
+        asked = messenger.waiting(root)
+        words = " ".join(n.words for n in running_notes.notes(root))
+        kept = bool(asked) and "10054" in words and _KEY.partition(":")[2] not in words
+    life.promise(NO_ANSWER, kept and len(life.pretend.submitted()) == sent)
     life.live(on)

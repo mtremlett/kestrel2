@@ -117,6 +117,7 @@ MORNINGS = (
     (simcity_incidents.SIZED_STOP, simcity_incidents.sized_stop),
     (simcity_incidents.ROUND_LOCK, simcity_incidents.round_beside_lock),
     (simcity_incidents.ROUND_LINK, simcity_incidents.round_link),
+    (simcity_incidents.NO_ANSWER, simcity_incidents.phone_cut_off),
 )
 
 
