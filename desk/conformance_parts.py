@@ -583,10 +583,15 @@ def _leave(side: Side, run: Plan) -> str:
     unsold = tuple(side.broker.cancel())  #: a halted line leaves its sale working: pulled
     found, here = side.check(), _here(side.root, run.second.line.venue)
     held = {s: n for s, n in here.items() if s not in side.out}
-    if found or held or unsold:
+    resting = {  #: a stop left over a share the desk no longer holds could sell one it lacks
+        s: n
+        for s, n in side.broker.stops()
+        if s in lines and lines[s].venue == run.second.line.venue and s not in side.out
+    }
+    if found or held or unsold or resting:
         raise ValueError(
             f"the account is not as found: the book holds {held}; the check: {found}; "
-            f"left working and cancelled: {unsold}"
+            f"left working and cancelled: {unsold}; stops still resting: {resting}"
         )
     return "; ".join(did) or PUT_BACK
 

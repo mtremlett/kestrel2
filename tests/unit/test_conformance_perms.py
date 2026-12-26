@@ -8,7 +8,7 @@ import pytest
 from test_conformance import _market, _plan
 
 from desk import conformance
-from desk.broker import Report
+from desk.broker import Fault, Report
 from desk.lines import LINES
 from desk.orders import Order, Sale
 
@@ -33,3 +33,23 @@ def test_a_line_halted_mid_run_leaves_no_order_of_the_runs_working(
     assert broker.working() == ()
     assert (broker.holdings(), broker.stops()) == ((("VUAG", 1),), (("VUAG", 1),))
     assert said["the account left as found"].startswith(conformance.FAILED)
+
+
+def test_a_part_filled_sale_leaves_no_stop_resting_over_no_share(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    run, said = _plan(monkeypatch), dict[str, str]()
+    broker = _market(run, VUAG)
+    place = broker.place
+
+    def partly(order: Order | Sale) -> Report:  #: the zoo's sale fills only part of its shares
+        if isinstance(order, Sale) and "zoo_" in order.order_id:
+            monkeypatch.setitem(broker._faults, "VUAG", Fault.PARTIAL)
+        return place(order)
+
+    monkeypatch.setattr(broker, "place", partly)
+    side = conformance.Side(tmp_path, broker, lambda: (), lambda _: None)
+    conformance.live(side, run, said.__setitem__)
+    left = (broker.working(), broker.holdings(), broker.stops())
+    failed = said["the account left as found"].startswith(conformance.FAILED)
+    assert left == ((), (), ()) or failed, f"left {left}; told {said['the account left as found']}"
