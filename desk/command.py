@@ -29,6 +29,7 @@ no check named the account, nothing was left working or filled, and the account 
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from collections.abc import Callable, Mapping, Sequence
@@ -453,7 +454,22 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
     line = " ".join(line.splitlines())  #: an error's own line breaks never split the row
     with (root / PREFLIGHTS).open("a", encoding="utf-8") as kept:
         kept.write(f"{line}\n")
+    _keep_verdict(root, now, ready, wrong)
     return not wrong, line
+
+
+def _keep_verdict(root: Path, now: datetime, ready: list[str], wrong: list[str]) -> None:
+    """Keep the pre-flight's verdict whole beside its line: each check's name, ready or not, and
+    its reason in full, built whole before one write."""
+    checks = [
+        {"name": name, "ready": good, "reason": reason.strip()}
+        for good, said in [(True, r) for r in ready] + [(False, w) for w in wrong]
+        for name, sep, reason in [said.partition(": ")]
+        if sep
+    ]
+    kept = {"day": f"{now.date():%Y-%m-%d}", "at": now.isoformat(), "ready": not wrong}
+    whole = json.dumps({**kept, "checks": checks})  #: built first: a failure leaves the old file
+    (root / "preflight.json").write_text(whole, encoding="utf-8")
 
 
 def _moments(on: date) -> list[datetime]:
