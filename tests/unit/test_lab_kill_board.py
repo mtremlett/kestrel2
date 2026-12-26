@@ -57,3 +57,31 @@ def test_a_paper_cost_a_trade_past_one_and_a_quarter_times_its_backtests_is_name
         kill_board.cost_written([0.0, 0.0], on)
     with pytest.raises(ValueError, match="cost"):
         kill_board.cost_written([], on)
+
+
+def test_a_paper_record_moving_with_the_index_past_its_backtests_line_is_named_broken() -> None:
+    """The fourth death: a strategy that has become the market under another name."""
+    index = [0.01, -0.02, 0.015, -0.005, 0.02, -0.01, 0.005, -0.015]
+    own = [0.01, 0.01, -0.01, 0.02, -0.02, 0.0, 0.01, -0.01]
+    backtest = [i / 2 + o for i, o in zip(index, own, strict=True)]
+    line = kill_board.index_written(backtest, index, date(2026, 12, 26))
+    assert 0.0 < line.correlation < 1.0
+    assert line.written == date(2026, 12, 26)
+    words = kill_board.index_broken(line, index, index)
+    assert "broken" in words and "2026-12-26" in words
+    assert kill_board.index_broken(line, [-i for i in index], index) == ""
+    assert kill_board.index_broken(line, [], []) == ""
+    assert kill_board.index_broken(line, index[:4], index[:4]) == ""
+    with pytest.raises(ValueError, match="flat"):
+        kill_board.index_written([0.0] * len(index), index, date(2026, 12, 26))
+
+
+def test_an_index_record_of_another_length_is_refused_not_called_unbroken() -> None:
+    """Misaligned days are a data fault: raised, never read as 'within the line'."""
+    index = [0.01, -0.02, 0.015, -0.005, 0.02, -0.01, 0.005, -0.015]
+    own = [i + 0.01 * k for k, i in enumerate(index)]
+    line = kill_board.index_written(own, index, date(2026, 12, 26))
+    with pytest.raises(ValueError, match="length"):
+        kill_board.index_broken(line, index, index[:-1])
+    with pytest.raises(ValueError, match="length"):
+        kill_board.index_written(index, index[:-1], date(2026, 12, 26))

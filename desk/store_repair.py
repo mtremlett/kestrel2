@@ -62,6 +62,34 @@ def spliced(store: Path, line: Line) -> tuple[tuple[date, date], ...]:
     )
 
 
+def _closes(store: Path, line: Line) -> dict[date, Decimal]:
+    """Every held daily close of a line, by day."""
+    key = (line.venue, line.symbol, bars.DAILY, 0, date.max.toordinal())
+    with closing(bars.opened(bars.files(store)[bars.DAILY], reader=True)) as one:
+        held = sorted(one.execute(HOLDING, key))
+    return {date.fromordinal(row[0]): Decimal(row[4]) for row in held}
+
+
+def dollar_days(store: Path, line: Line) -> tuple[date, ...]:
+    """Each day of a pound line whose close moves from the held day before by that day's stored
+    pound rate, up or down, within 2 in 100: a day kept in dollars. None for any other line or a
+    day with no rate. Nothing is changed by asking."""
+    if line.currency != "GBP":
+        return ()
+    rates, closes = _closes(store, POUND), _closes(store, line)
+    days = sorted(closes)
+    return tuple(
+        day
+        for before, day in zip(days, days[1:], strict=False)
+        if day in rates
+        and closes[day] > 0
+        and any(
+            abs(ratio - rates[day]) <= Decimal("0.02") * rates[day]
+            for ratio in (closes[before] / closes[day], closes[day] / closes[before])
+        )
+    )
+
+
 class _Trial(Exception):
     """The end of a trial: raised so the round lands nothing."""
 

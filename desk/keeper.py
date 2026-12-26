@@ -44,6 +44,7 @@ from desk.lines import ADJUSTED, LINES, POLLED_LINES, POUND, REFERENCE, TRADED, 
 from desk.store import Bar, Refused
 
 DAILY, HOT = "daily", bars.LIVE
+FEED_SAID = "feed_said.txt"  #: beside the live database: the lines whose stale feed was said
 CLASHES_SAID = "clashes_said.txt"  #: beside the live database: each roll-up clash, as said once
 RULES = hashlib.sha256(  #: a hash of every desk/store*.py: a record of another is cleaned again
     b"\0".join(
@@ -290,6 +291,29 @@ def watch(hot: Path, lines: Sequence[Line], now: datetime) -> dict[str, str]:
     return told
 
 
+def alarms(hot: Path, lines: Sequence[Line], now: datetime) -> list[str]:
+    """THE FEED ALARM: a line is said stale once when it turns LATE or MISSING, and well once when
+    it turns back; a line outside its venue's hours says nothing and keeps what was said."""
+    said = hot.with_name(FEED_SAID)
+    kept = said.read_text("utf-8") if said.is_file() else ""  # bounded: one symbol per line
+    held = set(kept.split())
+    told, seen = [], set(held)
+    mine = {line.symbol for line in lines}
+    for symbol, words in watch(hot, lines, now).items():
+        if symbol not in mine:
+            continue  # a whole-venue finding is the same news as its lines
+        down = not words.startswith("green")
+        if down and symbol not in held:
+            told.append(f"{symbol} feed has gone stale: {words}")
+            seen.add(symbol)
+        elif not down and symbol in held:
+            told.append(f"{symbol} feed is well again: {words}")
+            seen.discard(symbol)
+    if seen != held:
+        said.write_text("".join(f"{s}\n" for s in sorted(seen)), "utf-8")
+    return told
+
+
 def stale(hot: Path, lines: Sequence[Line], now: datetime) -> list[str]:
     """EACH LINE STALER THAN ONE SESSION: its newest daily bar precedes its venue's last session."""
     told = []
@@ -428,7 +452,8 @@ def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | N
         if stopped := parked_live(home / HOT, TRADED, now):
             done.append(f"parked live, not traded: {stopped}")
         if fed := watch(home / HOT, TRADED, now):
-            done.append(f"five-minute feed, by line: {fed}")
+            told = "".join(f"; {words}" for words in alarms(home / HOT, TRADED, now))
+            done.append(f"five-minute feed, by line: {fed}{told}")
         studied = [line for line in POLLED_LINES if line not in TRADED]
         missed += [f"stale: {words}" for words in stale(home / HOT, TRADED, now)]
         done += [f"stale, not traded: {words}" for words in stale(home / HOT, studied, now)]

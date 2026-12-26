@@ -185,3 +185,31 @@ def test_every_london_line_late_together_names_the_whole_feed_delayed_and_its_lo
     with bars.writing(hot, Source.IBKR) as kept:
         kept.five(first, [bar(5)])
     assert "LSE" not in keeper.watch(hot, [first, second], now), "one line on time is no delay"
+
+
+def test_a_feed_stopped_ten_minutes_is_one_stale_alarm_and_one_well_and_a_shut_market_none(
+    tmp_path: Path,
+) -> None:
+    """RB-887: a planted feed that stops for ten minutes gives one alarm, not ten; one message
+    when it is well again; a shut market gives none."""
+    hot, line = tmp_path / keeper.HOT, Line("FEEDX", "LSE", "GBP", 1)
+    with bars.writing(hot, Source.IBKR) as kept:
+        kept.five(line, [_bar(10, 100), _bar(5, 100)])  # the newest ends at NOW
+    said = [
+        told
+        for minute in range(1, 18)
+        for told in keeper.alarms(hot, [line], NOW + timedelta(minutes=minute))
+    ]
+    assert len(said) == 1 and "FEEDX" in said[0], said
+    with bars.writing(hot, Source.IBKR) as kept:
+        kept.five(line, [_bar(-15, 100)])  # ends at NOW + 20 minutes
+    well = keeper.alarms(hot, [line], NOW + timedelta(minutes=21))
+    assert len(well) == 1 and "FEEDX" in well[0] and well != said, well
+    assert keeper.alarms(hot, [line], NOW + timedelta(minutes=22)) == []
+    saturday = datetime(2026, 11, 14, 10, tzinfo=UTC)
+    shut = [
+        told
+        for minute in range(20)
+        for told in keeper.alarms(hot, [line], saturday + timedelta(minutes=minute))
+    ]
+    assert shut == []
