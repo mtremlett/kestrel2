@@ -288,6 +288,12 @@ def _sessions(life: _Life) -> Iterable[tuple[int, date]]:
     return zip(range(len(days), 0, -1), days, strict=True)
 
 
+def _owed(life: _Life) -> list[Event]:
+    """The plain mornings still owed; none on day two of the weekend's break, a plain day."""
+    weekend = life.planted == NO_FAULT and len(life.records) == 1
+    return [] if weekend else [e for e in MORNINGS if e[0] not in life.done]
+
+
 def _live(life: _Life) -> None:
     """The life, day by day, and its reckoning; on one in EVENTFUL mornings, a thing is done."""
     census, pretend, todo = life.census, life.pretend, list[Event]()
@@ -308,7 +314,7 @@ def _live(life: _Life) -> None:
             ran = happen(life, on) is not False  #: False: it could not run today, still owed
             todo += [] if ran else [(scenario, happen)]
             life.settle(scenario, ran)
-        elif owed := [e for e in MORNINGS if e[0] not in life.done]:  #: once each, plain morning
+        elif owed := _owed(life):  #: once each, plain morning
             census.now(owed[0][0])
             ran = owed[0][1](life, on) is not False  #: False: not set up today, still owed
             life.done |= {owed[0][0]} if ran else set()

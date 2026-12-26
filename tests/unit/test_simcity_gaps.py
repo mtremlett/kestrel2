@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from test_simcity import BRIEF, MARKET, NOW, RATES, ROOM, SHORT, busy
+from test_simcity import BRIEF, MARKET, NOW, RATES, ROOM, SESSIONS, busy
 
 from desk import book, day, halt, orders, simcity, simcity_checks, simcity_night
 from desk.broker import Fill
@@ -181,14 +181,25 @@ def test_each_gap_promise_turns_red_under_its_own_planted_break(
     assert lived <= 120, f"the planted gap breaks lived {lived} days, over 120"
 
 
+def test_a_weekend_break_of_the_books_agreement_turns_red_in_two_lives_of_two_dozen_days(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-891: the weekend break planted and not, on a world of twelve sessions, both lives
+    together 24 desk days or fewer (100 on main, 26 Dec)."""
+    monkeypatch.setattr(simcity, "EVENTS", ((THROUGH, _through),))
+    promise = simcity.NO_FAULT
+    weeks = {x: [b for b in bars if b.day <= SESSIONS[11]] for x, bars in MARKET.items()}
+    plain = simcity.run(tmp_path / "plain", weeks, ROOM, RATES, NOW, (0,))
+    assert not [b for b in plain.broken if promise in b], "a kept world was red"
+    night = simcity.run(tmp_path / "broken", weeks, ROOM, RATES, NOW, (0,), planted=promise)
+    assert [b for b in night.broken if promise in b], "the planted break turned nothing red"
+    assert plain.days + night.days <= 24, f"the two lives lived {plain.days + night.days} days"
+
+
 def test_a_weekend_break_of_the_books_agreement_turns_its_promise_red(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A book apart from the broker's on a day no fault was planted is seen red when a weekend
-    plants it, and the same world unplanted is not red for it."""
-    monkeypatch.setattr(simcity, "EVENTS", ((THROUGH, _through),))
-    promise = simcity.NO_FAULT
-    plain = simcity.run(tmp_path / "plain", SHORT, ROOM, RATES, NOW, (0,))
-    assert not [b for b in plain.broken if promise in b], "a kept world was red"
-    night = simcity.run(tmp_path / "broken", SHORT, ROOM, RATES, NOW, (0,), planted=promise)
-    assert [b for b in night.broken if promise in b], "the planted break turned nothing red"
+    """The same case, kept under its first name: lived in two dozen desk days."""
+    test_a_weekend_break_of_the_books_agreement_turns_red_in_two_lives_of_two_dozen_days(
+        tmp_path, monkeypatch
+    )
