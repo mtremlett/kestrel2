@@ -17,7 +17,7 @@ from typing import Any
 
 import pytest
 
-from desk import archive, backfill, bars, history_write, listing, store_fill
+from desk import archive, backfill, bars, history_write, listing, store_depth, store_fill
 from desk.lines import NO_TAX, Line
 from desk.rollup import Candle
 from desk.spans import Timed
@@ -244,11 +244,11 @@ def test_inside_a_tier_the_hour_goes_first_and_15m_has_its_turn_before_30m_has_a
 
 
 def test_a_session_is_asked_for_only_once_its_daily_bar_is_held_and_then_it_lands(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The night of 14 Dec: 3,500 lines were asked for a day whose dailies came six hours later, so
     every bar was left out and the line was not asked again."""
-    rig = Rig(tmp_path)
+    rig, _ = Rig(tmp_path), monkeypatch.setattr(store_fill, "firsts", lambda _home: {})
     late, before = line("ZZZ"), NIGHT.date() - timedelta(days=1)
     rig.lines, rig.tiers = {("US", "ZZZ"): late}, [set()]
     rig.put(rig.long, "daily", late, before)
@@ -265,7 +265,7 @@ def test_a_session_is_asked_for_only_once_its_daily_bar_is_held_and_then_it_land
 def test_a_missing_daily_bar_is_brought_first_and_the_short_bars_land_in_the_same_pass(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    rig = Rig(tmp_path)
+    rig, _ = Rig(tmp_path), monkeypatch.setattr(store_fill, "firsts", lambda _home: {})
     late, before = line("ZZZ"), NIGHT.date() - timedelta(days=1)
     rig.lines, rig.tiers = {("US", "ZZZ"): late}, [set()]
     rig.put(rig.long, "daily", late, before)
@@ -756,12 +756,12 @@ def test_two_and_ten_minute_bars_held_only_as_deep_as_the_one_minute_are_asked_b
 ) -> None:
     """The one-minute source holds 30 days, the 2m and 10m sources 60: a roll never reaches them."""
     today, key, due = date(2026, 12, 21), ("US", "MMM"), date(2026, 12, 18)
-    month, furthest = today - timedelta(30), today - timedelta(60)
+    month, furthest, deep = today - timedelta(30), today - timedelta(60), store_depth.BROKER_FROM
     rig = Rig(tmp_path)
     seen = {key: {span: (due, True) for span in ("1m", "2m", "five-minute", "10m", "daily")}}
 
     def asked(two_and_ten: date) -> dict[str, date | None]:
-        first = {"1m": month, "2m": two_and_ten, "five-minute": furthest, "10m": two_and_ten}
+        first = {"1m": month, "2m": two_and_ten, "five-minute": deep, "10m": two_and_ten}
         notes: dict[str, dict[str, str]] = {"quiet": {}, "asked": {}}
         wants = store_fill.owed(seen, {"US": due}, rig.given(), notes, today, {key: first})
         return {want.frame: want.since for want in wants if want.frame != "roll"}
