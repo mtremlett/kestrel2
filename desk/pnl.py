@@ -102,6 +102,17 @@ def _gain(
     return held, gain
 
 
+def _notice(held: Mapping[str, int], moves: Mapping[str, Decimal | None], since: str) -> list[str]:
+    """One line naming each held line (and the market) with no fresh price, or none."""
+    unpriced = [s for s, shares in sorted(held.items()) if shares and moves.get(s) is None]
+    if moves[YARDSTICK.symbol] is None:
+        unpriced.append("the market")
+    if not unpriced:
+        return []
+    who = ", ".join(unpriced)
+    return [f"⚠️ No fresh price for {who}: the day's figure holds them at the {since[6:]}"]
+
+
 def report(
     now: datetime,
     closed: date,
@@ -138,15 +149,13 @@ def report(
         if shares
     ]
     move = moves[YARDSTICK.symbol]
-    worth = (
-        f"{_pounds(pennies(capital * move))} ({_percent(move, since)})"
-        if move
-        else _percent(move, since)
-    )
+    pounds = f"{_pounds(pennies(capital * move))} (" if move else ""
+    worth = f"{pounds}{_percent(move, since)}{')' if move else ''}"
     return "\n".join(
         [
             f"📊 Desk {venues.uk_time(now):%H:%M} UK",
             f"{icon(day)} Day {_pounds(day)} since {base or closed:%a} close, after costs",
+            *_notice(held, moves, since),
             *rows,
             f"{icon(move)} Holding the market: {worth}",
             mood.value,
