@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import date, timedelta
 from decimal import Decimal
 
+import pytest
+
 from desk.store import Bar
 from lab.share_rank import ranked
 
@@ -40,4 +42,12 @@ def test_shares_are_ranked_by_gain_among_those_trading_that_day_ties_by_name_and
         for name, line in bars.items()
     }
     assert ranked(later, day, 20) == ("BBB", "AAA", "CCC", "DDD")
+
+
+def test_five_shares_rank_by_gain_ties_by_name_and_later_prices_change_nothing() -> None:
+    """Too few sessions before the day leaves every share out; a span under one is refused."""
+    bars = {name: _line(0, 29, 0.1 * n) for n, name in enumerate("ABCDE")}
     assert ranked(bars, START + timedelta(19), 20) == ()
+    assert ranked(bars, START + timedelta(20), 20) == ("E", "D", "C", "B", "A")
+    with pytest.raises(ValueError, match="at least one"):
+        ranked(bars, START + timedelta(20), 0)
