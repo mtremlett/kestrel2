@@ -85,6 +85,26 @@ def sale_due(standing: Standing, capital: Decimal) -> str | None:
     return None
 
 
+#: trading days buying stays off after a whole-book sale (his 22 Dec ruling)
+RESTART_WAIT_DAYS = 20
+
+
+def restart_refused(
+    days_since_sale: int, index_close: Decimal, index_average: Decimal, *, cause_written: bool
+) -> str | None:
+    """Why buying may not restart after a whole-book sale, in words naming every condition
+    not met, or None when twenty trading days passed, the S&P 500 closed above its 200-day
+    average and the cause of the fall is written down."""
+    unmet = []
+    if days_since_sale < RESTART_WAIT_DAYS:
+        unmet.append(f"only {days_since_sale} of {RESTART_WAIT_DAYS} trading days have passed")
+    if index_close <= index_average:
+        unmet.append(f"the S&P 500 close {index_close} is not above its 200-day average")
+    if not cause_written:
+        unmet.append("the cause of the fall is not written down")
+    return "restart refused: " + "; ".join(unmet) if unmet else None
+
+
 ORDERS_PER_MINUTE = 10
 
 
