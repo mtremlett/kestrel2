@@ -85,3 +85,34 @@ def test_an_index_record_of_another_length_is_refused_not_called_unbroken() -> N
         kill_board.index_broken(line, index, index[:-1])
     with pytest.raises(ValueError, match="length"):
         kill_board.index_written(index, index[:-1], date(2026, 12, 26))
+
+
+def test_the_four_death_lines_are_one_file_written_before_the_first_ticket_and_a_break_names_its_line() -> (  # noqa: E501 - the box's named check
+    None
+):
+    """One dated file of four lines; no file or a late one refuses a ticket; a break names it."""
+    on = date(2026, 12, 26)
+    index = [0.01, -0.02, 0.015, -0.005, 0.02, -0.01, 0.005, -0.015]
+    own = [0.01, 0.01, -0.01, 0.02, -0.02, 0.0, 0.01, -0.01]
+    moves = [i / 2 + o for i, o in zip(index, own, strict=True)]
+    file = kill_board.death_file(
+        "g1403",
+        kill_board.Record(
+            [10_000, 12_000, 9_000, 13_000, 11_700], [0.001, 0.003], 3.0, moves, index
+        ),
+        on,
+    )
+    assert file.strategy == "g1403" and file.written == on
+    calm = kill_board.lines_broken(
+        file, kill_board.Record([10_000, 11_000, 10_500], [0.002], 4.0, moves, index)
+    )
+    assert calm == ()
+    said = kill_board.lines_broken(
+        file, kill_board.Record([10_000, 11_000, 6_820], [0.002], 4.0, [-i for i in index], index)
+    )
+    assert len(said) == 1, said
+    assert said[0].startswith("fall") and "g1403" in said[0] and "37.5%" in said[0]
+    assert "no death file" in kill_board.ticket_refused(None, "g1403", date(2026, 12, 27))
+    assert kill_board.ticket_refused(file, "g81", date(2026, 12, 27)) != ""
+    assert kill_board.ticket_refused(file, "g1403", on) != ""
+    assert kill_board.ticket_refused(file, "g1403", date(2026, 12, 27)) == ""
