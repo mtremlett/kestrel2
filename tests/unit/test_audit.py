@@ -530,3 +530,39 @@ def test_the_audit_names_a_pound_lines_day_that_moves_by_the_days_pound_rate(
     assert len(named) == 1, found
     _, real = audit._audited(store, "LSE", "ZZFF", bars.DAILY)
     assert not [w for w in real if "pound" in w.lower()], real
+
+
+def test_the_audit_names_dollar_days_by_the_stores_one_rule_and_its_number_moves_the_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-919: the audit's dollar days are the store's own (store_parts.pound_days and its
+    POUND_DAY), so a day the line records as a change of quote is not named, and a change to
+    that one number moves the key that keeps each line's answer."""
+    days = [d for d in (date(2015, 11, 16) + timedelta(n) for n in range(14)) if d.weekday() < 5]
+    tick = Decimal("0.001")
+
+    def bar(day: date, close: str) -> store_module.Bar:
+        price = Decimal(close)
+        return store_module.Bar(day, price, price + tick, price - tick, price, 1000)
+
+    plain = Line("ZZDL", "LSE", "GBP", 1)
+    store = tmp_path / "bars.db"
+    with bars.writing(store, bars.Source.ARCHIVE) as round_:
+        round_.days(POUND, [bar(d, "1.5100") for d in days])
+    with bars.writing(store, bars.Source.STOOQ_DAILY) as round_:
+        round_.days(plain, [bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+    on_day = days[4].isoformat()
+
+    monkeypatch.setattr(audit, "line_of", lambda *_: plain)
+    _, found = audit._audited(store, "LSE", "ZZDL", bars.DAILY)
+    assert len([w for w in found if on_day in w and "dollar" in w.lower()]) == 1, found
+
+    requoted = Line("ZZDL", "LSE", "GBP", 1, requoted=frozenset({days[4]}))
+    monkeypatch.setattr(audit, "line_of", lambda *_: requoted)
+    _, found = audit._audited(store, "LSE", "ZZDL", bars.DAILY)
+    assert not [w for w in found if on_day in w and "dollar" in w.lower()], found
+
+    assert not hasattr(audit, "DOLLAR_DAY"), "one home for the dollar-day number"
+    before = audit._rules()
+    monkeypatch.setattr(store_parts, "POUND_DAY", Decimal("0.05"))
+    assert audit._rules() != before
