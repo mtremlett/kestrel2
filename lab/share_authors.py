@@ -37,6 +37,9 @@ class Row:
         unknown = sorted(set(self.points) - set(POINTS))
         if unknown:
             raise ValueError(f"{self.rule}: unknown point(s) {', '.join(unknown)}")
+        unmarked = [p for p in POINTS if not isinstance(self.points[p], Point)]
+        if unmarked:
+            raise ValueError(f"{self.rule}: point(s) {', '.join(unmarked)} not marked as a Point")
         differs = [p for p in POINTS if self.points[p] is Point.DIFFERENT]
         named = self.author.lower() in self.rule.lower()
         after = f"after {self.author}".lower() in self.rule.lower()
