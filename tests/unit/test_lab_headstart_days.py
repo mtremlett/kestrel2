@@ -3,6 +3,7 @@ a disagreement is said, and a second run adds nothing."""
 
 from __future__ import annotations
 
+import re
 import shutil
 import sqlite3
 import zipfile
@@ -284,3 +285,46 @@ def test_the_funds_the_ladder_judges_have_their_old_rows_replaced_before_the_res
     assert {line.symbol for line in judged} >= {"EWU", "DBC"}
     assert ranked[: len(judged)] == judged, [line.symbol for line in ranked[: len(judged)]]
     assert len(ranked) == len(set(ranked)), "each line is asked once"
+
+
+def _flat(day: date, close: str) -> Bar:
+    c = Decimal(close)
+    return Bar(day, c, c + 1, c - 1, c, 5)
+
+
+def test_the_old_row_replacer_counts_lines_left_and_ends_red_only_for_a_half_replaced_line(
+    tmp_path: Path,
+) -> None:
+    first, second = date(2011, 2, 1), date(2011, 2, 2)
+    answers = {
+        "AAA": [_flat(first, "10.2"), _flat(second, "10.3")],  # wholly replaced
+        "BBB": [_flat(second, "10.5")],  # the archive lacks a day, close to the old row
+        "CCC": [_flat(second, "14")],  # half replaced, 40 in 100 from the old row beside it
+        "DDD": [_flat(first, "10.1"), _flat(second, "10.1")],
+    }
+
+    def whole(line: Line) -> Refused | list[Bar]:
+        return answers[line.symbol]
+
+    def planted(home: Path, names: tuple[str, ...]) -> tuple[Path, list[Line]]:
+        home.mkdir()
+        path = home / bars.LIVE
+        lines = [Line(n, "US", "USD", 1) for n in names]
+        with bars.writing(path, Source.DATABASE) as old:
+            for line in lines:
+                old.days(line, [_flat(first, "10"), _flat(second, "10")])
+        return path, lines
+
+    path, lines = planted(tmp_path / "a", ("AAA", "BBB", "CCC", "DDD"))
+    said, code = headstart_days.old_run(path, lines, whole, 3)
+    last = said.splitlines()[-1]
+    counted = re.search(r"(\d+) lines? still hold old-desk days.*?(\d+) taken this run", last)
+    assert counted and counted.groups() == ("1", "3"), last
+    assert code == 1 and re.search(r"FAULT\b.*\bCCC\b", said), said
+    assert "BBB" in said and not re.search(r"FAULT\b.*\bBBB\b", said), said
+    assert bars.by_day(path, lines[0])[first] is Source.ARCHIVE, "which rows are replaced is kept"
+
+    path, lines = planted(tmp_path / "b", ("BBB",))
+    said, code = headstart_days.old_run(path, lines, whole, 3)
+    assert code == 0 and "BBB" in said and "FAULT" not in said, said
+    assert bars.by_day(path, lines[0])[first] is not Source.ARCHIVE, "the lacking day stands"
