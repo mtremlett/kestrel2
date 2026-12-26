@@ -80,17 +80,17 @@ def page(
     return "\n".join(lines)
 
 
-def write(
+def family_page(
     family: str,
     symbol: str,
     bars: Sequence[Bar],
     settings: Sequence[tuple[int, ...]],
     folder: Path,
     first: date,
-) -> Path:
-    """Search the bars before `first` alone, keeping its rows in `folder`, and write the page
-    there; each top three setting is tried again over the bars from `first` on, which never chose
-    it. A second call reads the kept rows and runs no setting again."""
+) -> str:
+    """Search the bars before `first` alone, keeping its rows in `folder`, and give the family's
+    page words; each top three setting is tried again over the bars from `first` on, which never
+    chose it. A second call reads the kept rows and runs no setting again."""
     early = [b for b in bars if b.day < first]
     later = [b for b in bars if b.day >= first]
     if not early:
@@ -104,20 +104,53 @@ def write(
         file = folder / f"{stem}-later.jsonl"
         tried = grid_search.search(family, later, [b.setting for b in top], file)
         unseen = {(r.setting, r.stop): r.yearly for r in tried.rows}
+    return page(family, symbol, top, unseen)
+
+
+def write(
+    family: str,
+    symbol: str,
+    bars: Sequence[Bar],
+    settings: Sequence[tuple[int, ...]],
+    folder: Path,
+    first: date,
+) -> Path:
+    """Write one family's page in `folder` (see `family_page`) and give its path."""
     out = folder / f"{family}-{symbol}.txt"
-    out.write_text(page(family, symbol, top, unseen) + "\n", encoding="utf-8")
+    out.write_text(family_page(family, symbol, bars, settings, folder, first) + "\n", "utf-8")
+    return out
+
+
+def write_every(
+    symbol: str,
+    bars: Sequence[Bar],
+    families: Mapping[str, Sequence[tuple[int, ...]]],
+    folder: Path,
+    first: date,
+) -> Path:
+    """Write ONE page in `folder` holding each family's own page, word for word, one after
+    another, and give its path."""
+    pages = [family_page(f, symbol, bars, s, folder, first) for f, s in families.items()]
+    out = folder / f"{symbol}-every-family.txt"
+    out.write_text("\n\n".join(pages) + "\n", encoding="utf-8")
     return out
 
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
-    """`python -m lab.ticker_page ema_cross VUSA`: the line's sealed daily bars, the earlier
-    two thirds choosing and the last third unused, the page in the data folder."""
-    family, symbol = argv
+    """`python -m lab.ticker_page [ema_cross] VUSA`: the line's sealed daily bars, the earlier
+    two thirds choosing and the last third unused, the page in the data folder; a ticker alone
+    gives one page of every family the search knows."""
+    *named, symbol = argv
     home = Path(env["KESTREL2_DATA"])
     line = {each.symbol: each for each in universe.UNIVERSE}[symbol]
     bars = history_bars.Daily(history_bars.database(home), sealed=True)(line)
     first = bars[len(bars) * 2 // 3].day
-    where = write(family, symbol, bars, grid_search.WHOLE_RANGES[family], home / "pages", first)
+    ranges = grid_search.WHOLE_RANGES
+    folder = home / "pages"
+    if named:
+        where = write(named[0], symbol, bars, ranges[named[0]], folder, first)
+    else:
+        where = write_every(symbol, bars, ranges, folder, first)
     sys.stdout.write(f"{where}\n")
     return 0
 

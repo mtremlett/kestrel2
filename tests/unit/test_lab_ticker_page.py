@@ -100,3 +100,22 @@ def test_a_different_split_never_reads_the_kept_rows_of_another(
     said = [ln for ln in capsys.readouterr().out.splitlines() if "settings tried" in ln]
     assert said
     assert not any("ema_cross: 0 settings tried" in ln for ln in said)
+
+
+def test_one_page_holds_every_searched_familys_own_top_three_for_a_ticker(tmp_path: Path) -> None:
+    """`write_every(symbol, bars, families, folder, first)` writes one page in `folder` that holds,
+    for each family, exactly the page `write` gives for it alone: its own top three by yearly
+    return after costs, with later unused years beside and the chosen-on-its-own-days label."""
+    families = {"ema_cross": SETTINGS, "roc": ((10, 0), (20, 5), (50, 10), (100, 2))}
+    bars = _walk(3, 1000)
+    first = bars[800].day
+    folder = tmp_path / "pages"
+    written = ticker_page.write_every("XYZ", bars, families, folder, first)
+    assert written.is_file()
+    assert written.parent == folder
+    text = written.read_text(encoding="utf-8")
+    for family, settings in families.items():
+        alone = ticker_page.write(family, "XYZ", bars, settings, tmp_path / family, first)
+        own = alone.read_text(encoding="utf-8").strip()
+        assert own.count("\n") >= 3, f"{family}: fewer than three settings on its own page"
+        assert own in text, f"{family}: its own top three are not on the ticker's page"
