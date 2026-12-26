@@ -6,7 +6,7 @@ import json
 import sqlite3
 from contextlib import closing
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -17,6 +17,7 @@ from desk import audit, bars, collector, lines, listing, store_parts
 from desk.bars_parts import StoreWait
 from desk.lines import LINES, POLLED_LINES, Line
 from desk.snapshot import DATABASES
+from desk.spans import Timed
 from desk.store import Bar
 from desk.store import _clean as store_clean
 
@@ -277,3 +278,29 @@ def test_a_daily_line_that_moves_over_a_quarter_on_the_day_its_price_source_chan
         for held in (real, replace(spliced, leverage=3)):
             patch.setattr(audit, "line_of", lambda *_, held=held: held)
             assert audit._audited(store, "LSE", "ZZSP", bars.DAILY) == (8, []), held
+
+
+def test_a_lines_daily_bars_are_judged_once_and_its_intraday_spans_never_counted_as_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A line holding daily, hourly and one-minute bars: its daily bars are read and judged
+    once, never again under each other span it holds, and the report names the two other spans
+    as not audited, counting only the four daily bars it judged."""
+    store, ten, line = tmp_path / "bars.db", Decimal(10), LINES[0]
+    days = [Bar(DAY - timedelta(n), ten, ten + 1, ten - 1, ten, 5) for n in range(4)]
+    hour = datetime(2026, 12, 8, 15, tzinfo=UTC)
+    with bars.writing(store) as round_:
+        round_.daily(line, days)
+        round_.timed(line, "1h", [Timed("1h", hour, ten, ten + 1, ten - 1, ten, 5)])
+        round_.timed(line, "1m", [Timed("1m", hour, ten, ten + 1, ten - 1, ten, 5)])
+    read: list[Line] = []
+
+    def spy(path: Path, held: Line) -> tuple[Bar, ...]:
+        read.append(held)
+        return bars.daily(path, held)
+
+    monkeypatch.setattr("desk.audit.daily", spy)
+    told = audit.audit(store)
+    assert read == [line]
+    assert told.startswith("bars audit: 3 lines, 4 bars")
+    assert "2 lines not audited" in told
