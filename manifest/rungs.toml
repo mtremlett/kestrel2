@@ -92,6 +92,7 @@
 "lab/blocks_parts.py" = "the spec book's blocks over a run of day-to-day moves: the big-move stop and Clenow's rising score with its rolling log-slope, imported by lab/blocks.py"
 "lab/block_bands.py" = "the spec book's Bollinger-band blocks: where the close sits in the bands (%b), an entry on a run of low days and an exit on a high one, over the desk's own window and lower band"
 "lab/block_box.py" = "the spec book's blocks for Darvas's box: an entry on a close over a standing box's top and a stop on a close under the stop the boxes raised, one reading of the boxes shared by both"
+"lab/block_pnf.py" = "the spec book's block for point-and-figure's double top breakout: the rising and falling columns kept from the closes, an entry on the close that first takes a rising column over the last one's top"
 "lab/block_stops.py" = "his three stops as blocks, walked with the position: a fixed per cent under the buying close, a trail under the n-bar low, and an ATR stop ratcheted up in steps"
 "lab/block_swing.py" = "the spec book's blocks for Raschke's Turtle Soup: an entry on a failed breakdown of the n-day low, and a stop under the buying day's low"
 "lab/block_breadth.py" = "the spec book's block for Zweig's breadth thrust: an entry when the 10-day average of the day's advancing share climbs from under 0.40 to over 0.615 inside 10 sessions, read on ratio bars the caller builds"
@@ -131,3 +132,5 @@
 "lab/halting_replay.py" = "every pre-flight check that can halt buying, asked read-only of the store's last 20 held sessions as the next morning would ask it: each answer printed, kept in lab/halting_replays.json with the reason for each RED, and refused while one is missing"
 "lab/kill_board.py" = "the kill board's fall line: one and a half times the deepest fall from a high in a strategy's own backtest, dated the day written; a paper record falling past it is named broken, and a backtest that never fell is refused"
 "lab/judge_leans.py" = "how a result reads beside its answer without its best fund and without its best year, told and never a vote: no pass mark, rung or door moves"
+"lab/share_rank.py" = "single shares ranked by their gain over a chosen span of sessions on a day, from that day's prices alone, ties by name, a share too new left out"
+"lab/share_exits.py" = "a single share's buy on a price reached and its stop filled inside the day from one bar: a gap under the stop sold at the open, a dip at the stop, a day touching both taken at the stop, and a stop wider than the author's widest share skipped"
