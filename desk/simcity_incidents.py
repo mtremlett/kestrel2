@@ -738,3 +738,29 @@ def keeper_roll_wait(life: _Life, on: date) -> None:
         bars.WAIT = wait
     life.promise(ROLL_WAIT, named)
     life.live(on)
+
+
+DIED_NIGHT = "a deep run dead of a file error is told as no verdict, never a NO-GO on its own"
+
+
+def died_night(life: _Life, on: date) -> None:
+    """14 December, preflight: NO-GO on ValueError 'RED: SIMCITY DIED, 2026-12-13 23:00 UTC:
+    PermissionError: [WinError 5] Access is denied'. A night dead of a file error judged nothing:
+    the record read must say Stale (NOT READY), never the error that halts buying."""
+    file, died = "deep.record", datetime.combine(on - timedelta(days=1), time(23), UTC)
+    home = life.desk / f"died-night-{on}" / "desk"
+    record_dir = home.parent / command.RECORD_HOMES[file]
+    record_dir.mkdir(parents=True, exist_ok=True)
+    words = "PermissionError: [WinError 5] Access is denied: 'data\\desk\\wor"
+    green = f"SIMCITY GREEN, {died - timedelta(days=1):%Y-%m-%d %H:%M} UTC"
+    rows = (green, f"RED: SIMCITY DIED, {died:%Y-%m-%d %H:%M} UTC: {words}")
+    (record_dir / file).write_text("\n".join(rows) + "\n", encoding="utf-8")
+    try:
+        command._fresh(home, file, datetime.combine(on, time(7, 15), UTC))
+        told = False
+    except command.Stale:
+        told = True
+    except ValueError:  #: the NO-GO of that morning
+        told = False
+    life.promise(DIED_NIGHT, told)
+    life.live(on)

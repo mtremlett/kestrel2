@@ -4,15 +4,17 @@ lived as a scenario: green when a round beside a held long database ends, red wh
 from __future__ import annotations
 
 import contextlib
+import re
 import sqlite3
 from collections.abc import Sequence
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from test_simcity import NOW, RATES, ROOM, SHORT
 
-from desk import bars, keeper_live, simcity, simcity_incidents
+from desk import bars, command, keeper_live, simcity, simcity_incidents
 from desk.keeper_live import Ask
 from desk.lines import Line
 
@@ -72,3 +74,20 @@ def test_a_nightly_roll_behind_a_held_long_write_is_refused_by_name_and_without_
     monkeypatch.setattr(bars, "named", lambda _file, _seconds: contextlib.nullcontext())
     with pytest.raises(sqlite3.OperationalError, match="locked"):
         simcity.run(tmp_path / "bare", SHORT, ROOM, RATES, NOW, (1,))
+
+
+def test_a_deep_run_dead_of_a_file_error_is_told_and_without_that_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """14 December, preflight NO-GO on a PermissionError night; with no 'no verdict' it is RED."""
+    event = ((simcity_incidents.DIED_NIGHT, simcity_incidents.died_night),)
+    monkeypatch.setattr(simcity, "MORNINGS", event)
+    monkeypatch.setattr(simcity, "eventful", lambda rng, *_: rng.randrange(10**9) < 0)
+    result = simcity.run(tmp_path / "told", SHORT, ROOM, RATES, NOW, (1,))
+    assert simcity_incidents.DIED_NIGHT not in str(result.broken)
+    assert simcity_incidents.DIED_NIGHT in result.census["day.run"]
+    monkeypatch.setattr(command, "NO_VERDICT", re.compile("never matches"))
+    kept: list[bool] = []
+    life = SimpleNamespace(desk=tmp_path, promise=lambda _said, ok: kept.append(ok), live=print)
+    simcity_incidents.died_night(life, date(2026, 12, 14))  # type: ignore[arg-type]
+    assert kept == [False]  #: judged a NO-GO, the promise is broken: the world is RED
