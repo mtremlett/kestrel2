@@ -47,6 +47,12 @@ g72 = "3d04cfd8cf58adced473ae385cbf034c2aaafa118e2e79fdc4878aea6357c667"
 g724 = "6845c1bae2d115c8b0ff8d9c0e8918659558a0bf8dac029e6aaf4613dc087963"
 g74 = "0951d3a12292ee7d61640fd635a7ebb122b2a2f7236ef65c3c371753b9c62878"
 
+# THE THIRD SET, frozen 26 Dec 2026 before either is run on prices, on his word of 25 Dec that the
+# researched strategies be built and fed to the ladder (O787). g1403 waits: its page never resets a
+# holding, and the one book does.
+g1552 = "da15c0391abde1fb8d2a08441cc44a66192caea49fe50a05f2f466b40bfa10a2"
+g3039 = "588b906e28bcf87ae95cd22fa515c14d8b422bb26d48b5a2713cf925c4c17376"
+
 # THE CONFIRMED CARDS: each whose rule the strict second reading of 22 Dec 2026 found RIGHT against
 # its source, by the sha256 of the card's text as it then stood. A card changed is read again. The
 # older, easier readings confirm nothing here.
@@ -86,3 +92,7 @@ g2346 = "af3862af851399b86fe647c72771643be0ba030aae566c6f182b6e0460f5e1f5"
 g3053 = "256286e857cc362ebf83ff4e4675743d39696d22a8d143a40c860ecaf21444ff"
 g2706 = "9df83f85e29dc8c3bd18342dc79b8f96fdf119b2d288b543dc33fb09a31e93de"
 g3473b = "c1878361a6a4e54386e17cbbe420b48319cd334b1671d0b1bdc101cd3ec97819"
+
+# THE THIRD SET, read strictly on 26 Dec 2026 against its sources, mended and read again.
+g1552 = "afe82a36444d97eecc406f8311d8f3515be8e7cba190fb8f5401aefad4b8c8d7"
+g3039 = "fe7b054268afdc4df319af9075b220875640feaa6c2e9fb0408a17b58b8f2417"
