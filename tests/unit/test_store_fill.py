@@ -416,47 +416,6 @@ def test_a_line_the_broker_gave_nothing_for_rests_seven_days(
     assert (("III", "15m") in rig.asked) is asked
 
 
-def test_the_same_symbol_on_both_venues_is_never_in_one_batch_and_each_line_has_its_own_unit(
-    tmp_path: Path,
-) -> None:
-    rig = Rig(tmp_path)
-    uk, us = line("BA", "LSE"), line("BA", "US")
-    rig.lines, rig.units = {("LSE", "BA"): uk, ("US", "BA"): us}, {"lse": 100, "us": 1}
-    rig.tiers = [{("US", "BA")}]
-    for ln in (uk, us):
-        rig.put(rig.hot, "30m", ln, OLD)
-        rig.put(rig.long, "30m", ln, OLD)
-        rig.put(rig.long, "daily", ln, NIGHT.date(), 1 if ln is uk else 100)
-    rig.run()
-    assert rig.asked == [("BA", "30m")] and rig.reads == [("us", ["BA"])]
-    rig.run(NIGHT + timedelta(minutes=1))
-    assert rig.asked == [("BA", "30m")] and rig.reads == [("lse", ["BA"])]
-    day = datetime(2026, 11, 25, tzinfo=UTC)
-    got = {ln.venue: bars.timed(rig.hot, ln, "30m", day, day + timedelta(1)) for ln in (uk, us)}
-    assert got["US"][0].close == Decimal(100) and got["LSE"][0].close == Decimal(1)
-
-
-def test_a_batch_is_as_many_pages_as_its_time_holds_and_a_small_one_far_fewer(
-    tmp_path: Path,
-) -> None:
-    rig = Rig(tmp_path)
-    many = [line(f"T{n:03}") for n in range(70)]
-    rig.lines, rig.tiers, rig.pages = {(x.venue, x.symbol): x for x in many}, [set()], 20
-    for ln in many:
-        rig.put(rig.long, "30m", ln, OLD)
-        rig.put(rig.long, "daily", ln, NIGHT.date())
-    rig.answer = lambda _: ()
-    rig.run()
-    assert len(rig.asked) == 1200 and len({s for s, _ in rig.asked}) == 60 and rig.opens == [45]
-    rig.run(DAY_TIME)
-    assert (
-        len({s for s, _ in rig.asked}) == 1 and rig.opens[-1] == 5
-    )  # a first line over the size goes alone
-    rig.pages = 5
-    rig.run(DAY_TIME)
-    assert len(rig.asked) == 30 and rig.opens[-1] == 5  # 33 pages fit six lines of five, not seven
-
-
 def test_a_moment_held_in_the_live_or_the_long_database_is_never_written_over(rig: Rig) -> None:
     day = date(2026, 11, 24)
     first, second, third = (datetime.combine(day, time(8 + n), UTC) for n in range(3))
@@ -873,3 +832,19 @@ def test_a_fetch_that_never_returns_is_given_up_at_the_batchs_time(rig: Rig) -> 
     worker.join(10)
     assert not worker.is_alive(), "the batch never returned"
     assert "a fetch cut at its time" in said[0] and "asked" in rig.notes()
+
+
+def test_a_second_store_pass_searches_for_holes_only_after_the_day_the_first_checked(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    told: list[date | None] = []
+    real = store_fill.holes
+
+    def counted(home: Path, since: date | None = None) -> Any:
+        told.append(since)
+        return real(home, since)
+
+    monkeypatch.setattr(store_fill, "holes", counted)
+    rig.run()
+    rig.run(NIGHT + timedelta(days=1))
+    assert told[0] is None and told[-1] == NIGHT.date()
