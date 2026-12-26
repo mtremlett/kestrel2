@@ -57,6 +57,21 @@ def _currency(
 RISK_FREE = Decimal("0.04")
 
 
+BANK_RATE = "bank-rate.txt"
+
+
+def bank_rates(root: Path, day: date) -> list[tuple[date, Decimal]]:
+    """RB-521: the Bank Rates kept on or before the day, oldest first, as (its date, the yearly
+    rate), from lines of a date then the rate in per cent; empty when none is kept."""
+    path, kept = root / BANK_RATE, list[tuple[date, Decimal]]()
+    if path.exists():
+        with path.open(encoding="utf-8") as lines:
+            kept = [
+                (date.fromisoformat(w[0]), Decimal(w[1]) / 100) for r in lines if (w := r.split())
+            ]
+    return sorted(k for k in kept if k[0] <= day)
+
+
 def _interest(
     root: Path,
     archive: Mapping[Line, Sequence[Bar]],
@@ -64,17 +79,35 @@ def _interest(
     settings: Settings,
     tell: book.Tell | None,
 ) -> None:
-    """BIC-03: what the capital's idle cash earned at RISK_FREE from the first fill to this day,
-    told once a day beside the profit, not in it: the day's profit must equal the ledger's and
-    the broker's (day_parts reconcile), which interest is in neither. Only when positive."""
-    if tell is None:
-        return  #: nobody to tell: the sum (a read of every fill's day) is not made
-    earned = day_money.idle_interest(
-        root, archive, day, book.pounds_per(root), settings.capital, RISK_FREE
+    """BIC-03: what the capital's idle cash earned from the first fill to this day, each stretch
+    at the Bank Rate in force then, told once a day beside the profit, not in it (day_parts
+    reconcile: neither the ledger nor the broker holds it). Days before the first kept rate earn
+    none told; with no Bank Rate kept, no pounds are told, only that."""
+    if tell is None or not (fills := book.fills(root)):
+        return  #: nobody to tell, or nothing has traded: the sum is not made
+    first, kept = min(f.day for f in fills), bank_rates(root, day)
+    if not kept:
+        tell(f"interest {day}", f"INTEREST: no Bank Rate is kept, so none is told since {first}.")
+        return
+    rate, lines = book.pounds_per(root), tuple(archive)
+    if day_money.idle_interest(root, archive, day, rate, settings.capital, Decimal(0)) is None:
+        return  #: a fill's day has no rate: not known, so no pounds are told
+    start = max(first, kept[0][0])
+    ends = [k[0] - timedelta(days=1) for k in kept[1:]] + [day]
+    earned = sum(
+        (
+            book.interest(root, lines, settings.capital, r, max(start, d), end)
+            for (d, r), end in zip(kept, ends, strict=True)
+            if end >= max(start, d)
+        ),
+        Decimal(0),
     )
-    if earned is not None and earned > 0:
-        first = min(f.day for f in book.fills(root))
-        tell(f"interest {day}", f"INTEREST: £{earned:.2f} earned on idle cash since {first}.")
+    if earned > 0:
+        tell(
+            f"interest {day}",
+            f"INTEREST: £{earned:.2f} earned on idle cash since {start}, at the Bank Rate "
+            f"{kept[-1][1] * 100:.2f}% read {kept[-1][0]}.",
+        )
 
 
 def _blocked_week(
