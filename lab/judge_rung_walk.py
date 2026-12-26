@@ -5,6 +5,9 @@ own markets of settings; a strategy's holdings are walked at its one setting, wh
 
 from __future__ import annotations
 
+import hashlib
+import inspect
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -12,6 +15,7 @@ import numpy as np
 
 from lab import judge_book, judge_luck, judge_tries, judge_walk, rulebook
 from lab.judge_holdings import Holdings
+from lab.judge_kept import Store
 from lab.judge_rung import BOOK_PENCE, Answer, Placed, Rung
 from lab.judge_rung_luck import TOO_GOOD, too_good
 from lab.worlds import SETTINGS, SWING, YEAR, SettingsMarket, World, settings_market
@@ -20,6 +24,7 @@ MONTH, MONTHS = 21, 12  #: sessions a bar (a month's close: the days' mean and e
 OWN_YEARS = 5  #: the first five years are only ever chosen on; the rest are the walk's windows
 SET = tuple(range(1, SETTINGS + 1))  #: setting n holds line n-1 whole
 NO_SETTINGS = {"planted strategy", "known answer"}  #: the books our own counts plant
+PLANTED_YEARS, PLANTED_WORLDS = 25, 200  #: the planted count's years a market and markets an edge
 WALK_MARKS = (("mark", 3.16),)  #: the luck rung's own, over the years not chosen on
 
 
@@ -63,6 +68,33 @@ def fitted(
     r = got.joined.returns
     wild = float(r.std()) > 0 and float(r.mean() / r.std()) * MONTHS**0.5 > TOO_GOOD
     return isinstance(read, judge_luck.Read) and read.figure >= mark and not wild
+
+
+def planted_market(seed: int, edge: float) -> SettingsMarket:
+    """Ten settings over 25 years; settings 4 to 6 each pay a yearly Sharpe of `edge`."""
+    mean = np.zeros((SETTINGS, PLANTED_YEARS * YEAR))
+    mean[3:6] = edge
+    noise = np.random.default_rng(seed).standard_normal(mean.shape)
+    return SettingsMarket(SWING * (noise + mean / np.sqrt(YEAR)), (), (), None)
+
+
+def planted_passes(store: Store, edge: float) -> int:
+    """How many of the planted markets of one `edge` pass the rung, lived once for the code that
+    made the count (this rung's and what it walks with) and the markets, and read back after."""
+    code = "".join(inspect.getsource(m) for m in (sys.modules[__name__], judge_walk, judge_luck))
+    parts = {
+        "kind": "walk-planted",
+        "edge": repr(edge),
+        "worlds": str(PLANTED_WORLDS),
+        "code": hashlib.sha256(code.encode()).hexdigest(),
+    }
+    marks = dict(WALK_MARKS)
+
+    def live() -> bytes:
+        passed = sum(fitted(planted_market(s, edge), marks) for s in range(PLANTED_WORLDS))
+        return str(passed).encode()
+
+    return int(store.keep(parts, live).data)
 
 
 def told(settings: tuple[int, ...]) -> str:

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 
-import numpy as np
 import pytest
 
 from lab import (
@@ -17,36 +17,42 @@ from lab import (
     rulebook,
     variants,
 )
+from lab.judge_kept import Store
 from lab.judge_planted import planted_market
-from lab.worlds import SETTINGS, SWING, YEAR, SettingsMarket
 
-YEARS, WORLDS = 25, 200
-
-
-def market(seed: int, edge: float) -> SettingsMarket:
-    """Ten settings over 25 years; settings 4 to 6 each pay a yearly Sharpe of `edge`."""
-    mean = np.zeros((SETTINGS, YEARS * YEAR))
-    mean[3:6] = edge
-    noise = np.random.default_rng(seed).standard_normal(mean.shape)
-    return SettingsMarket(SWING * (noise + mean / np.sqrt(YEAR)), (), (), None)
+market = judge_rung_walk.planted_market
 
 
-@pytest.fixture
-def marks() -> dict[str, float]:
-    """The walk rung's frozen mark."""
-    return dict(judge_rung_walk.WALK_MARKS)
-
-
-@pytest.mark.parametrize(("edge", "least", "most"), [(1.0, 165, WORLDS), (0.0, 0, 2)])
+@pytest.mark.parametrize(("edge", "least", "most"), [(1.0, 165, 200), (0.0, 0, 2)])
 def test_the_walk_mark_lets_a_true_edge_through_at_the_frozen_rate_and_no_edge_no_more_than_luck(
-    marks: dict[str, float], edge: float, least: int, most: int
+    request: pytest.FixtureRequest, edge: float, least: int, most: int
 ) -> None:
     """Over 25 years (20 not chosen on) a true 1.0 passes in 165 of 200 or more and no edge in 2 of
     200 at most (the luck rung's own false passes), at the luck rung's own mark, never lowered:
     the walk is shown every year after the fifth, so a true edge's figure grows with them."""
-    assert marks["mark"] == 3.16 and judge_rung_walk.OWN_YEARS == 5
-    passed = sum(judge_rung_walk.fitted(market(s, edge), marks) for s in range(WORLDS))
+    assert dict(judge_rung_walk.WALK_MARKS)["mark"] == 3.16 and judge_rung_walk.OWN_YEARS == 5
+    kept = Path(str(request.config.cache.mkdir("walk_planted")))  # type: ignore[union-attr]
+    passed = judge_rung_walk.planted_passes(Store(kept), edge)
     assert least <= passed <= most, (edge, passed)
+
+
+def test_the_walk_rungs_planted_count_is_lived_once_for_its_code_and_read_back_after(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """RB-931: the walk's planted count is kept under what made it; asked again it is read back."""
+    lived: list[int] = []
+
+    def fitted(*_: object) -> bool:
+        lived.append(1)
+        return True
+
+    monkeypatch.setattr(judge_rung_walk, "fitted", fitted)
+    first = judge_rung_walk.planted_passes(Store(tmp_path), 1.0)
+    second = judge_rung_walk.planted_passes(Store(tmp_path), 1.0)
+    assert first == second == judge_rung_walk.PLANTED_WORLDS == 200
+    assert len(lived) == 200, f"the markets were lived {len(lived)} times"
+    judge_rung_walk.planted_passes(Store(tmp_path), 0.0)
+    assert len(lived) == 400, "an edge of its own is counted on its own"
 
 
 def test_the_walk_refuses_no_rule_of_one_setting_but_one_too_good_unread_or_decided_on_later_days(
