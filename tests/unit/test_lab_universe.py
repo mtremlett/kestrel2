@@ -462,7 +462,7 @@ def test_the_ten_scored_funds_are_kept_with_dividends_beside_their_prices_as_tra
     assert twins["GLD-ADJUSTED"][0].close == traded[universe.FUNDS_SCORED[6]][0].close * Decimal(
         "0.9"
     )
-    assert sum(len(h) > 0 for h in twins.values()) == 40 and said.count("ADJUSTED") == 1
+    assert sum(len(h) > 0 for h in twins.values()) == 71 and said.count("ADJUSTED") == 1
     night = universe.nightly(tmp_path, DAY, (MMM,), _ask, whole=adjusted(Decimal("0.7"), "TLT"))
     assert "refused: TLT-ADJUSTED" in night and "VTI" not in night
 
@@ -565,6 +565,22 @@ def test_the_held_us_funds_researched_strategies_wait_for_are_each_asked_with_di
     read = {ln.symbol: ln for ln in universe.FUNDS_READ}
     absent = [s for s in wanted if s not in read or read[s].venue != "US" or read[s].leverage != 1]
     assert not absent, f"not on the dividend fetch list as plain US funds: {absent}"
+    twins = [ln.symbol for ln in universe.FUNDS_ADJUSTED]
+    assert {s + TAG for s in wanted} <= set(twins)
+    assert len(twins) == len(set(twins))
+
+
+def test_the_other_held_plain_us_funds_with_ten_years_are_each_asked_with_dividends() -> None:
+    """RB-893: the held, unleveraged US funds with ten years of daily bars, each on the list."""
+    wanted = """DBA DBB DBE DBP FXF FXY FXE UUP FEZ PALL UGA EWA EWD EWH EWK EWL EWM EWN EWO EWP
+EWQ EWS EWW EZA EPI EIS ECH TUR THD BWX RPV""".split()
+    read = {ln.symbol: ln for ln in universe.FUNDS_READ}
+    absent = [s for s in wanted if s not in read]
+    assert not absent, f"not on the dividend fetch list: {' '.join(absent)}"
+    plain = {s: (read[s].venue, read[s].leverage, read[s].currency) for s in wanted}
+    assert {s: v for s, v in plain.items() if v != ("US", 1, "USD")} == {}
+    assert not [ln.symbol for ln in universe.FUNDS_READ if ln.leverage != 1]
+    assert not {"SH", "PSQ", "TBF", "SPXU", "SQQQ"} & set(read)
     twins = [ln.symbol for ln in universe.FUNDS_ADJUSTED]
     assert {s + TAG for s in wanted} <= set(twins)
     assert len(twins) == len(set(twins))
