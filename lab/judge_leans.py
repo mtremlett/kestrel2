@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import date, timedelta
 from typing import Generic, TypeVar, cast
 
 import numpy as np
@@ -49,6 +50,28 @@ def leans(gains: dict[str, NDArray[np.float64]], years: NDArray[np.float64]) -> 
         without_best_year=_yearly(total[years != best_year]),
         best_fund=best_fund,
         best_year=best_year,
+    )
+
+
+@dataclass(frozen=True)
+class Printed:
+    """A yearly gain over the year before the printed day and over the year from it on."""
+
+    before: float
+    after: float
+
+
+def printed(gains: NDArray[np.float64], days: list[date], printed_day: date) -> Printed:
+    """Split daily gains at the printed day; a side with no days is refused."""
+    if len(days) != gains.size:
+        raise ValueError(f"printed needs one day per gain, got {len(days)} and {gains.size}")
+    year = timedelta(days=365)
+    before = [g for g, d in zip(gains, days, strict=False) if printed_day - year <= d < printed_day]
+    after = [g for g, d in zip(gains, days, strict=False) if printed_day <= d < printed_day + year]
+    if not before or not after:
+        raise ValueError(f"printed day {printed_day} has no days on one side of it")
+    return Printed(
+        before=float(np.mean(before)) * DAYS_A_YEAR, after=float(np.mean(after)) * DAYS_A_YEAR
     )
 
 

@@ -17,7 +17,17 @@ KEPT = ClosedTrade(
     cost=Decimal("3.00"),
     modelled_cost=Decimal("3.00"),
     profit=Decimal("-20"),
+    risked=Decimal("100"),
+    risk_limit=Decimal("100"),
 )
+
+
+def test_a_winner_over_its_risk_limit_is_reviewed_broken() -> None:
+    won = replace(KEPT, profit=Decimal("50"))
+    over = review(replace(won, risked=Decimal("200")))
+    assert over.broken and over.causes == ("over its risk limit",)
+    assert not review(won).broken
+    assert not review(replace(won, risked=Decimal("99.99"))).broken
 
 
 def test_a_winner_that_broke_its_rule_is_reviewed_broken() -> None:

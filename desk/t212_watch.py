@@ -26,6 +26,7 @@ from typing import Any
 from desk import bars, messenger, t212
 from desk.book_parts import keep
 from desk.lines import POLLED_LINES, Line
+from desk.paper import Live
 from desk.spans import FIVE, SPANS, Five, Timed
 from desk.store import Bar
 from desk.strategy_parts import ZERO, _Wilder, rsi
@@ -134,6 +135,21 @@ def crossings(h: Holding, price: Decimal, line: Line, read: Reader, at: datetime
                 f" price {shown(price, h.unit)}"
             )
     return out
+
+
+def quoted(
+    line: Line, ask: Callable[[Line], Live], fallback: Decimal, at: datetime
+) -> tuple[Decimal, str]:
+    """A held line's price from the paper broker's read-only live quote, with its age in seconds
+    and its source; the price it had, and words saying no live quote came, when none does."""
+    try:
+        got = ask(line)
+    except (ValueError, OSError) as err:  # reason: told in the words; the price it had stands
+        return fallback, f"{line.symbol}: no live quote came ({err}); the price it had is used"
+    if got.last is None:
+        return fallback, f"{line.symbol}: no live quote came (no last price); the price it had"
+    seconds = max(int((at - got.received).total_seconds()), 0)
+    return got.last, f"{line.symbol}: live quote {seconds} seconds old, {got.source}"
 
 
 def account(why: str, was: Mapping[str, str]) -> dict[str, str]:
