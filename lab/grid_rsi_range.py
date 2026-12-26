@@ -15,7 +15,7 @@ from numpy.typing import NDArray
 
 Bools = NDArray[np.bool_]
 Setting = tuple[int, int, int]  #: RSI length, oversold level, overbought level
-_DOUBT = 16 * np.finfo(np.float64).eps  #: rounding doubt of one close, times a margin
+_CLOSE_DOUBT = 16 * np.finfo(np.float64).eps  #: rounding doubt of one close, times a margin
 
 
 def _averages(close: NDArray[np.float64], length: int) -> tuple[NDArray[np.float64], ...]:
@@ -51,7 +51,7 @@ def family(close: NDArray[np.float64], settings: Sequence[Setting]) -> tuple[Boo
         if length < 1 or not 0 < under < 100 or not 0 < over < 100:
             raise ValueError(f"RSI range setting {(length, under, over)} is out of range")
         gain, loss = _averages(close, length)
-        doubt = _DOUBT * (length + 4) * biggest
+        doubt = _CLOSE_DOUBT * (length + 4) * biggest
         low, low_doubt = _gap(gain, loss, under, doubt)
         high, high_doubt = _gap(gain, loss, over, doubt)
         live, lost = np.arange(len(close)) >= length, loss != 0.0
