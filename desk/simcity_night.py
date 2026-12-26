@@ -63,6 +63,7 @@ class Past:
     by_world: Mapping[str, Mapping[int, int]] | None = None  #: each row's count per world
     risen: Sequence[str] | None = None  #: its alarms, which stand till cleared; None: not kept
     dealt: str = ""  #: how its worlds' faults were dealt (RB-765): "" before it was kept
+    bars: str = ""  #: the `fingerprint` of the bars its worlds were dealt from: "" not kept
 
     def ran(self, world: int) -> bool:
         """Whether this night lived that world, by the range its seeds name."""
@@ -88,6 +89,11 @@ def _prints(bars: Mapping[str, Sequence[Bar]]) -> dict[str, str]:
     return {line: sha256(repr(_dealt(held)).encode()).hexdigest() for line, held in bars.items()}
 
 
+def fingerprint(bars: Mapping[str, Sequence[Bar]]) -> str:
+    """One fingerprint of every line's dealt bars: a night on another is other worlds (RB-957)."""
+    return sha256(json.dumps(_prints(bars), sort_keys=True).encode()).hexdigest()
+
+
 def _dealt(bars: Sequence[Bar]) -> tuple[Bar, ...]:
     """The bars a world is dealt from: none after WORLDS_TO, so a later day deals no world again."""
     return tuple(bar for bar in bars if bar.day <= WORLDS_TO)
@@ -107,10 +113,12 @@ def with_baseline(
     root: Path, nights: Sequence[Past], seeds: str, dealt: str, bars: Mapping[str, Sequence[Bar]]
 ) -> tuple[list[Past], tuple[str, ...]]:
     """The nights a night is judged beside, the baseline first among them only where its seeds
-    have no night of their own and it was lived on the same seeds, dealing and bars; and what was
-    said of it: the lines whose bars moved, if any did, and it is set aside (RB-899)."""
-    path, mine = root / BASELINE, [n for n in nights if n.verdict is not None and n.dealt == dealt]
-    if not path.exists() or any(n.seeds == seeds for n in mine):
+    have no night of their own on tonight's bars and it was lived on the same seeds, dealing and
+    bars, in place of their nights on other bars (RB-957); and what was said of it: the lines whose
+    bars moved, if any did, and it is set aside (RB-899), or the nights it left out."""
+    path, here = root / BASELINE, fingerprint(bars)
+    mine = [n for n in nights if n.verdict is not None and (n.dealt, n.seeds) == (dealt, seeds)]
+    if not path.exists() or any(n.bars == here for n in mine):
         return list(nights), ()
     text = path.read_text("utf-8")  # bounded: one night, its lines' fingerprints
     kept = json.loads(text, object_hook=_numbered)
@@ -119,8 +127,9 @@ def with_baseline(
         return list(nights), ()
     if moved := sorted(k for k in now.keys() | kept["bars"] if now.get(k) != kept["bars"].get(k)):
         return list(nights), (f"baseline of {commit} set aside, bars moved: {', '.join(moved)}",)
-    later = ", ".join(kept["later"]) or "none"
-    return [base, *nights], (f"set beside the baseline of {commit}, files from later: {later}",)
+    later, rest = ", ".join(kept["later"]) or "none", [n for n in nights if n not in mine]
+    gone = f"; left out, on other bars: {', '.join(n.at for n in mine)}" if mine else ""
+    return [base, *rest], (f"set beside the baseline of {commit}, files from later: {later}{gone}",)
 
 
 def keep(root: Path, nights: Sequence[Past]) -> None:
@@ -229,6 +238,7 @@ def ended(
     their baseline lived on the same bars, else the last good one too) or still stands; any other
     row a red night left is said until gone, whatever the baseline."""
     base, words = with_baseline(root, nights, seeds, dealt, bars or {})
+    print_ = fingerprint(bars or {})
     last = beside(night.worlds, nights, seeds)
     own = any(n.seeds == seeds for n in last)
     kept = [n for n in nights if n.risen is not None or n.verdict == "RED"]  #: no old green repeat
@@ -248,7 +258,7 @@ def ended(
     night = replace(night, alarms=rose, again=again, died=died)
     verdict, left = "GREEN" if night.green else "RED", [*again, *risen]
     by_world = {k: dict(f.by_world) for k, f in night.rows.items()}
-    told = (night.worlds, verdict, night.counts(), seeds, left, by_world, rose, dealt)
+    told = (night.worlds, verdict, night.counts(), seeds, left, by_world, rose, dealt, print_)
     keep(root, [*nights, Past(at.isoformat(), *told)])
     return night
 
