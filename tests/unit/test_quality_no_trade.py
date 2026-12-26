@@ -17,7 +17,7 @@ NOW = datetime.combine(TODAY, time(), UTC)
 P = Decimal(600)
 
 
-def test_a_weekly_bar_is_fresh_for_the_last_complete_week_and_stale_after_a_fortnight_never_no_trade(
+def test_a_weekly_bar_is_fresh_for_the_last_full_week_and_stale_after_a_fortnight_never_no_trade(
     tmp_path: Path,
 ) -> None:
     mondays = (date(2026, 11, 2), date(2026, 11, 9), date(2026, 11, 16))
