@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from lab import judge_book, judge_luck, judge_tries, judge_walk, rulebook
+from lab import judge_book, judge_luck, judge_rung_luck, judge_tries, judge_walk, rulebook, worlds
 from lab.judge_holdings import Holdings
 from lab.judge_kept import Store
 from lab.judge_rung import BOOK_PENCE, Answer, Placed, Rung
@@ -81,7 +81,9 @@ def planted_market(seed: int, edge: float) -> SettingsMarket:
 def planted_passes(store: Store, edge: float) -> int:
     """How many of the planted markets of one `edge` pass the rung, lived once for the code that
     made the count (this rung's and what it walks with) and the markets, and read back after."""
-    code = "".join(inspect.getsource(m) for m in (sys.modules[__name__], judge_walk, judge_luck))
+    reached = (sys.modules[__name__], judge_walk, judge_luck, judge_rung_luck, judge_book)
+    reached += (judge_tries, worlds)
+    code = np.__version__ + "".join(inspect.getsource(m) for m in reached)
     parts = {
         "kind": "walk-planted",
         "edge": repr(edge),

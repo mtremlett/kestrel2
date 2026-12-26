@@ -106,3 +106,24 @@ def test_real_and_planted_rules_of_one_setting_take_one_route_and_a_chosen_one_i
             for name in names:
                 h = cast("Any", SimpleNamespace(name=name))
                 assert judge_rung_walk.holdings(h, mark) is passes, (name, figure)
+
+
+def test_the_walk_rungs_kept_count_is_made_again_when_code_it_reaches_changes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """RB-931 review: the too-good guard and the markets' maker are in the count's key."""
+    lived: list[int] = []
+    monkeypatch.setattr(judge_rung_walk, "fitted", lambda *_: lived.append(1) or True)
+    judge_rung_walk.planted_passes(Store(tmp_path), 1.0)
+    for module in (judge_rung_walk.judge_rung_luck, judge_rung_walk.worlds):
+        real = judge_rung_walk.inspect.getsource
+        monkeypatch.setattr(
+            judge_rung_walk.inspect,
+            "getsource",
+            lambda m, r=real, c=module: r(m) + ("#" if m is c else ""),
+        )
+        before = len(lived)
+        judge_rung_walk.planted_passes(Store(tmp_path), 1.0)
+        assert len(lived) == before + 200, module.__name__
+        monkeypatch.undo()
+        monkeypatch.setattr(judge_rung_walk, "fitted", lambda *_: lived.append(1) or True)
