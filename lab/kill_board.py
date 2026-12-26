@@ -46,3 +46,32 @@ def broken(deaths: Deaths, paper: Sequence[float]) -> str:
         f"broken: paper fell {fall:.1%}, past the line {deaths.fall:.1%} written "
         f"{deaths.written} (backtest's deepest {deaths.backtest_fall:.1%})"
     )
+
+
+TURNOVER_TIMES = 2.0
+
+
+@dataclass(frozen=True)
+class TurnoverLine:
+    """The turnover line written: a year's trading that kills, the backtest's own, the day."""
+
+    turnover: float
+    backtest_turnover: float
+    written: date
+
+
+def turnover_written(backtest_turnover: float, on: date) -> TurnoverLine:
+    """The turnover line from a backtest's yearly share of account traded; zero is refused."""
+    if backtest_turnover <= 0:
+        raise ValueError("backtest never traded: a line of nothing would stop every strategy")
+    return TurnoverLine(TURNOVER_TIMES * backtest_turnover, backtest_turnover, on)
+
+
+def turnover_broken(line: TurnoverLine, paper_turnover: float) -> str:
+    """Empty while paper trades within the line a year, else the words naming it broken."""
+    if paper_turnover <= line.turnover:
+        return ""
+    return (
+        f"broken: paper traded {paper_turnover:.1f} times its account a year, past the line "
+        f"{line.turnover:.1f} written {line.written} (backtest's {line.backtest_turnover:.1f})"
+    )

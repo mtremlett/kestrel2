@@ -1,0 +1,41 @@
+"""The review line of a closed paper trade, judged against its own rule."""
+
+from dataclasses import replace
+from datetime import date
+from decimal import Decimal
+
+from desk.trade_review import ClosedTrade, review
+
+KEPT = ClosedTrade(
+    symbol="VUAG",
+    ruled_entry=date(2026, 12, 1),
+    entered=date(2026, 12, 1),
+    ruled_exit=date(2026, 12, 10),
+    exited=date(2026, 12, 10),
+    ruled_shares=10,
+    shares=10,
+    cost=Decimal("3.00"),
+    modelled_cost=Decimal("3.00"),
+    profit=Decimal("-20"),
+)
+
+
+def test_a_winner_that_broke_its_rule_is_reviewed_broken() -> None:
+    late = replace(KEPT, entered=date(2026, 12, 2), profit=Decimal("50"))
+    late_line, kept_line = review(late), review(KEPT)
+    assert late_line.broken and late_line.causes[0] == "entered late"
+    assert not kept_line.broken and kept_line.causes == ()
+
+
+def test_each_rule_is_judged_both_ways_and_the_causes_come_in_order() -> None:
+    early = review(replace(KEPT, entered=date(2026, 11, 30)))
+    assert early.causes == ("entered early",)
+    worst = replace(
+        KEPT,
+        exited=date(2026, 12, 11),
+        shares=11,
+        cost=Decimal("3.01"),
+    )
+    assert review(worst).causes == ("left late", "wrong size", "cost over model")
+    sooner = replace(KEPT, exited=date(2026, 12, 9), cost=Decimal("2.00"))
+    assert review(sooner).causes == ("left early",)

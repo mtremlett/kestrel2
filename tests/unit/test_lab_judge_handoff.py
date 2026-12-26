@@ -25,6 +25,7 @@ from desk.lines import LINES, TAG, Line
 from desk.orders import Settings
 from desk.store import Bar
 from lab import (
+    card_board,
     history_bars,
     judge_board,
     judge_catalogue,
@@ -36,6 +37,7 @@ from lab import (
     judge_trial,
 )
 from lab.judge_final import Verdict
+from lab.judge_holdings import AT_MONTH_ENDS_TAIL
 
 DAY = _door(judge_board.funds()[0])[-1].day  #: the planted funds' last close
 
@@ -319,3 +321,29 @@ def test_a_paper_trial_of_an_older_ladder_is_asked_again_and_its_new_answer_alon
     asked.clear()
     judge_handoff.hand(home, _door, AFTER)
     assert asked == [broken]
+
+
+def test_every_kind_of_paper_answer_of_an_older_ladder_is_asked_again_or_named_with_why(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-853: a named strategy, a month-end form and a card's row, each on paper trial under an
+    older ladder, each ends asked again or named with its reason; none is passed over in silence."""
+    kinds = (BLEND, "ten-month average" + AT_MONTH_ENDS_TAIL, sorted(card_board.names())[0])
+    for name in kinds:
+        _answer(home, Verdict.PAPER_TRIAL, ("luck",), 3.2, name, ladder="an older ladder")
+    asked: list[str] = []
+
+    def ask(*_: object, only: str | None = None, **__: object) -> tuple[str, ...]:
+        asked.append(str(only))
+        if only == BLEND:  #: answered again under today's ladder; the others keep nothing
+            _answer(home, Verdict.PAPER_TRIAL, ("luck",), 3.2)
+        return (f"{only}: not yet held",)
+
+    monkeypatch.setattr(judge_board, "command", ask)
+    told = judge_handoff.ask_again(home, _door, AFTER)
+    for name in kinds:
+        named = [
+            line for line in told if line.startswith(f"{name}: ") and len(line) > len(name) + 2
+        ]
+        assert name in asked or named, f"{name} neither asked again nor named: {told}"
+    assert sorted(line.split(":")[0] for line in told) == sorted(kinds[1:]), told

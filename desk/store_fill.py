@@ -103,24 +103,38 @@ def firsts(home: Path, also: tuple[str, ...] = ()) -> dict[Key, dict[str, date]]
     return out
 
 
-def holes(home: Path) -> dict[Key, dict[str, date]]:
+def holes(home: Path, since: date | None = None) -> dict[Key, dict[str, date]]:
     """Each line's first session in a short span's held days with a daily bar and none of the
-    span's, in either database; a day with no daily bar is one the line never traded."""
+    span's, in either database; a day with no daily bar is one the line never traded.
+    Told the last day checked, it walks only later days and finds only holes after that day."""
     spans = store_depth.HELD_BACK.keys() - store_depth.FROM_1M
-    sql = f"WITH RECURSIVE h AS ({_NEXT}) at FROM held h WHERE span IN "
+    after = datetime.combine((since or date.fromordinal(719163)) + timedelta(1), time(), UTC)
+    start = 0 if since is None else int(after.timestamp())
+    sql = f"WITH RECURSIVE h AS ({_NEXT} AND at >= ?) at FROM held h WHERE span IN "
     sql += f"({','.join('?' * len(spans))}) UNION ALL {_NEXT} AND at >= (h.at / 86400 + 1) * 86400)"
     sql += " FROM h WHERE h.at NOT NULL) SELECT * FROM h WHERE at NOT NULL"
     held: dict[tuple[str, ...], set[int]] = {}
-    for *line, at in _both(home, sql, *spans):
+    for *line, at in _both(home, sql, start, *spans):
         held.setdefault(tuple(line), set()).add(at // 86400 + 719163)
+    floor = since.toordinal() if since else min(map(min, held.values()), default=0)
     sql = "SELECT h.venue, h.symbol, h.span, b.at FROM held h CROSS JOIN bar b USING (venue, "
     sql += "symbol, span) WHERE h.span = ? AND b.at > ?"
-    for *line, day in _both(home, sql, DAILY, min(map(min, held.values()), default=0)):
+    for *line, day in _both(home, sql, DAILY, floor):
         held.setdefault(tuple(line), set()).add(day)
+    sql = f"{_NEXT}) n FROM held h WHERE n >= ?"
+    new: dict[tuple[str, ...], int] = {}
+    for v, y, p, n in _both(home, sql, start):
+        if p in spans:
+            new[v, y, p] = min(n // 86400 + 719163, new.get((v, y, p), n))
+    sql = "SELECT venue, symbol, span, NULL FROM held h WHERE EXISTS (SELECT 1 FROM bar WHERE "
+    sql += "venue = h.venue AND symbol = h.symbol AND span = h.span AND at < ?)"
+    older = {tuple(r[:3]) for r in _both(home, sql, start)}  # a bar held before: not a new line
+    new = {k: day for k, day in new.items() if k not in older}
     out: dict[Key, dict[str, date]] = {}
     for (venue, symbol, span), days in held.items():
         traded = held.get((venue, symbol, DAILY), set()) - days
-        if span != DAILY and (gap := [d for d in traded if min(days) < d < max(days)]):
+        low = max(since.toordinal(), new.get((venue, symbol, span), 0)) if since else min(days)
+        if span != DAILY and (gap := [d for d in traded if low < d < max(days)]):
             out.setdefault((venue, symbol), {})[span] = date.fromordinal(min(gap))
     return out
 

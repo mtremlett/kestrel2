@@ -701,9 +701,13 @@ Asked: restart the grid week job on a clone of current main and re-date grid-wee
   the lab's block is; the RSI over 50 as its smoothed gain less loss over nothing (100 with no loss),
   an exact tie trusted only on whole prices, any other near tie refused with `TooClose`.
 - 25 Dec, grid-week restart ruling a seventh time (his words: "please always go with recommended
-  to avoid waiting for me to attend"). Options: restart the job and re-date its wait here, or leave
-  both to runner ops. Taken: runner ops: the job is the runner's folder and the wait is in
-  docs/PLAN.md, both barred to a lane session; nothing was restarted or re-dated here.
+  to avoid waiting for me to attend"). Options: restart and re-date here, or leave to runner ops.
+  Taken: runner ops: the job is in the runner's folder and the wait in docs/PLAN.md, both barred.
+- 25 Dec, grid-ema-distance-at-every-setting: the card names `lab/grid_distance.py`, but a lab module
+  reading `lab.grid` is red on `test_no_module_of_the_lab_is_a_second_engine_for_the_spec_rows` (seen).
+  Options: widen the guard (his alone), or fold into `lab/grid.py`; folded, as #7120 was.
 - 25 Dec, grid-relative-volume-breakout-at-every-setting: `lab/grid_relvol.py` stands alone (it
   imports nothing of `lab.grid`, so the one-engine guard holds). A volume of nought is read as
   missing and refused by the line's name. Options: refuse, or skip the bar; refused, as the card says.
+- 26 Dec, grid-week restart ruling an eighth time (his words: "please always go with recommended
+  to avoid waiting for me to attend"). Taken as before: runner ops; nothing restarted or re-dated.
