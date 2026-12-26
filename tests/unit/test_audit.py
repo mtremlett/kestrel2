@@ -240,6 +240,10 @@ def test_an_edit_in_the_store_files_outside_the_code_that_judges_a_bar_keeps_eve
     monkeypatch.setattr("desk.audit.cleaned", stricter)
     assert audit.audit(held) == first
     assert len(read) == 3, read
+    for name, value in (("_once", lambda *a: a[0]), ("STRETCH", Decimal("0.5"))):
+        monkeypatch.setattr(store_module, name, value)
+        audit.audit(held)
+        assert len(read) == 3 * (2 + (name == "STRETCH")), read
 
 
 def test_a_studied_leveraged_line_is_audited_on_its_own_facts_never_as_a_plain_one(

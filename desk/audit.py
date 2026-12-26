@@ -85,10 +85,19 @@ _PRINT = (
 _SAVE_EVERY = 250  #: lines re-judged between saves, so a run cut short keeps its work
 
 
+def _judging_code(module: Any) -> str:
+    """Every function's source and every upper-case number the module defines: its callees and
+    thresholds too, so a change to any helper of the judging code moves the key."""
+    own = {n: v for n, v in vars(module).items() if inspect.isfunction(v)}
+    code = [inspect.getsource(v) for n, v in sorted(own.items()) if v.__module__ == module.__name__]
+    return "".join(code) + repr(sorted((n, str(v)) for n, v in vars(module).items() if n.isupper()))
+
+
 def _rules() -> str:
     """The code that judges a bar as one key; an edit beside it keeps each line (`_fingerprint`)."""
     judging = (_audited, _spliced, cleaned, checked, bars.by_day)
     digest = hashlib.sha256("".join(inspect.getsource(f) for f in judging).encode())
+    digest.update(_judging_code(store).encode())
     digest.update(f"{AGREE}{SPLICE}".encode())
     for module in (store_parts, store_scope, venues):
         with Path(str(module.__file__)).open("rb") as source:
