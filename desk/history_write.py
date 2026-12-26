@@ -140,12 +140,14 @@ def _rolled(path: Path, line: Line, made: Mapping[str, list[Candle]]) -> int:
         (bars.Source.ROLLUP_1D, ("1wk",)),
     ):
         for f in frames:
+            if not any(made[g] for g in frames):
+                continue  # no bar of the group: no round at all
             for at in range(0, max(len(made[f]), 1), BATCH):  # a batch a round, never the history
                 with bars.writing(path, source) as round_:
                     landed += round_.timed(
                         line, f, (_timed(f, c) for c in made[f][at : at + BATCH])
                     )
-    for at in range(0, max(len(made["5m"]), 1), BATCH):
+    for at in range(0, len(made["5m"]), BATCH):
         with bars.writing(path, bars.Source.ROLLUP_1M) as round_:
             landed += round_.five(line, (Five(c.start, c.open, c.high, c.low, c.close, c.volume)
                                          for c in made["5m"][at : at + BATCH]))  # fmt: skip
