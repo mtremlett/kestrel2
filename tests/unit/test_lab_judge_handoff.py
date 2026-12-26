@@ -382,13 +382,10 @@ def test_no_strategy_is_handed_over_until_its_own_death_lines_were_kept_before_t
     leave the strategy out and say why; its own dated the day before hands it over as before."""
     folder, before = home / ROOT, DAY - timedelta(days=1)
     _answer(home, Verdict.PAPER_TRIAL, ("luck",), 3.2)
-    cases = [
-        lambda: (folder / kill_board.DEATH_LINES_FILE).unlink(missing_ok=True),
-        lambda: _keep(folder, "someone-else", before),
-        lambda: _keep(folder, BLEND, DAY),
-    ]
-    for case in cases:
-        case()
+    (folder / kill_board.DEATH_LINES_FILE).unlink(missing_ok=True)
+    for name, on in [(None, DAY), ("someone-else", before), (BLEND, DAY)]:
+        if name is not None:
+            _keep(folder, name, on)
         capsys.readouterr()
         assert judge_handoff.main(home, _door, AFTER) == 0
         said = capsys.readouterr().out
