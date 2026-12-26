@@ -35,7 +35,7 @@ def run(
     most: int,
 ) -> str:
     """Search line after line, `most` settings at the most this call, and say the day in a line."""
-    return _day(family, settings, lines, bars_of, folder, most)[1]
+    return _day(family, settings, lines, bars_of, folder, most)[2]
 
 
 def walk(
@@ -44,14 +44,35 @@ def walk(
     bars_of: Callable[[Line], Sequence[Bar]],
     folder: Path,
     most: int,
+    wide: int = 0,
 ) -> str:
-    """Walk each family in the order given over every line, sharing `most`; one day line each."""
+    """Walk each family in the order given over every line, sharing `most`; one day line each.
+
+    RB-962 (1): with `wide` above 0, every line first gets `wide` settings spread from the first
+    to the last of each family's range, and only then the rest, line after line."""
     said: list[str] = []
+    if wide > 0:
+        reached = len(lines)
+        for family, settings in ranges.items():
+            spent, done, _ = _day(family, _spread(settings, wide), lines, bars_of, folder, most)
+            reached = min(reached, done)
+            most -= spent
+        said.append(f"wide pass: {len(ranges)} families, {reached} of {len(lines)} lines")
     for family, settings in ranges.items():
-        spent, text = _day(family, settings, lines, bars_of, folder, most)
+        spent, _, text = _day(family, settings, lines, bars_of, folder, most)
         said.append(text)
         most -= spent
     return "\n".join(said)
+
+
+def _spread(settings: Sequence[tuple[int, ...]], count: int) -> Sequence[tuple[int, ...]]:
+    """`count` settings spaced across the range, its first and its last among them."""
+    if count >= len(settings):
+        return settings
+    if count == 1:
+        return settings[:1]
+    last = len(settings) - 1
+    return tuple(settings[round(i * last / (count - 1))] for i in range(count))
 
 
 def _day(
@@ -61,8 +82,8 @@ def _day(
     bars_of: Callable[[Line], Sequence[Bar]],
     folder: Path,
     most: int,
-) -> tuple[int, str]:
-    """(settings tried now, the day line) of one family."""
+) -> tuple[int, int, str]:
+    """(settings tried now, lines done, the day line) of one family."""
     tried_now, tried, done = 0, 0, 0
     passed: list[str] = []
     started = time.monotonic()
@@ -81,9 +102,13 @@ def _day(
     left = (len(lines) - len(passed)) * len(settings) - tried
     seconds = max(time.monotonic() - started, 1e-9)
     hours = f"{left * seconds / tried_now / 3600:.1f}" if tried_now else "not known"
-    return tried_now, (
-        f"{family}: {done} of {len(lines)} lines done, {tried} settings tried, {left} left, "
-        f"{hours} hours left at this speed{''.join(passed)}"
+    return (
+        tried_now,
+        done,
+        (
+            f"{family}: {done} of {len(lines)} lines done, {tried} settings tried, {left} left, "
+            f"{hours} hours left at this speed{''.join(passed)}"
+        ),
     )
 
 
@@ -122,7 +147,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     folder.mkdir(exist_ok=True)
     lines = order(universe.UNIVERSE)
     ranges = {f: grid_search.WHOLE_RANGES[f] for f in named or grid_search.WHOLE_RANGES}
-    sys.stdout.write(walk(ranges, lines, daily, folder, most) + "\n")
+    sys.stdout.write(walk(ranges, lines, daily, folder, most, wide=3) + "\n")
     return 0
 
 
