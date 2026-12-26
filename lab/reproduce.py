@@ -220,6 +220,21 @@ FIGURES: tuple[Figure, ...] = (
         monthly=True,
         cash=bills.RATE_LINE,  #: out of the market, his cash earned bills
     ),
+    Figure(
+        "connors_rsi2",
+        "Empirica Lab, RSI-2 on SPY, its split before 2009, " + published_epon.RSI2_TO_2009.page,
+        market.line_for("SPY"),
+        date(1993, 1, 29),
+        date(2008, 12, 31),  #: the page's split: none of the sealed last year (it takes 2 bps)
+        Fill.CLOSE,
+        tuple(  #: each nearness the one on file for its measure: Double 7's, and Faber's fall
+            Stated(Measure[name], value, Decimal(near))
+            for (name, value), near in zip(
+                published_epon.RSI2_TO_2009.figures.items(), ("5", "1.5", "0.05", "3"), strict=True
+            )
+        ),
+        Hand.SECOND,
+    ),
 )
 
 

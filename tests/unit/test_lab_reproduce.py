@@ -421,6 +421,24 @@ def test_fabers_fall_is_the_one_his_own_table_prints() -> None:
         assert Found(fall, Decimal(made)).same is same, made
 
 
+def test_connors_rsi2_is_held_to_its_replications_printed_split_before_2009() -> None:
+    """Empirica Lab's own split of its RSI-2 test on SPY, 29 January 1993 to the end of 2008: the
+    part of its period that needs no day of the sealed last year. Each nearness is the one already
+    on file for the same measure: Double 7's for the trades, Faber's for the fall."""
+    (rsi2,) = (kept for kept in reproduce.FIGURES if kept.strategy == "connors_rsi2")
+    assert rsi2.hand is Hand.SECOND and TESTED["connors_rsi2"].page in rsi2.source
+    told = (rsi2.line.symbol, rsi2.start, rsi2.end, rsi2.fill, rsi2.traded, rsi2.warm)
+    assert told == ("SPY", date(1993, 1, 29), date(2008, 12, 31), Fill.CLOSE, False, None)
+    assert [(s.measure, str(s.value)) for s in rsi2.stated] == [
+        (Measure.TRADES, "116"),
+        (Measure.WINNERS, "81"),
+        (Measure.MEAN_GAIN, "0.79"),
+        (Measure.DRAWDOWN, "7.0"),
+    ]
+    filed = {s.measure: s.within for f in reproduce.FIGURES if f is not rsi2 for s in f.stated}
+    assert all(s.within == filed[s.measure] for s in rsi2.stated)
+
+
 DAYS_1901_2012 = (date(1901, 1, 1), date(2012, 12, 1))
 FABERS_NUMBERS = (  #: each as printed, with how near is the same, fixed before any run
     (Measure.CAGR, "10.18%", Decimal("0.5")),
