@@ -23,6 +23,9 @@ CEILING = float(
 )
 
 
+ON_GITHUB = bool(os.environ.get("CI"))  #: read once: a test that unsets CI escapes nothing
+
+
 def over(report: pytest.TestReport, ceiling: float = CEILING) -> str:
     """What is said of a passing call that took longer than the ceiling, else nothing."""
     if report.when != "call" or not report.passed or report.duration <= ceiling:
@@ -35,7 +38,7 @@ def over(report: pytest.TestReport, ceiling: float = CEILING) -> str:
 
 def judged(report: pytest.TestReport, ceiling: float = CEILING) -> pytest.TestReport:
     """The report, failed on GitHub when its passing call took longer than the ceiling."""
-    if os.environ.get("CI") and (said := over(report, ceiling)):
+    if ON_GITHUB and (said := over(report, ceiling)):
         report.outcome = "failed"
         report.longrepr = said
     return report

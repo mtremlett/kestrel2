@@ -436,6 +436,8 @@ PLANTED = (
     "import time\n\n\ndef test_slow() -> None:\n    time.sleep(0.3)\n\n\n"
     "def test_slow_and_wrong() -> None:\n    time.sleep(0.3)\n    assert 1 == 2\n\n\n"
     "def test_quick() -> None:\n    pass\n"
+    "\n\ndef test_unsets(monkeypatch: object) -> None:\n    time.sleep(0.3)\n"
+    "    monkeypatch.delenv('CI', raising=False)\n"
 )
 
 
@@ -464,10 +466,11 @@ def test_a_test_over_the_ceiling_is_red_on_github_and_only_told_on_the_pc(
         )
         return done.returncode, done.stdout
 
-    over = r"test_planted\.py::test_slow took 0\.\d s, over the unit test ceiling of 0\.2 s"
+    over = r"test_planted\.py::test_slow took [\d.]+ s, over the unit test ceiling of 0\.2 s"
     code, out = ran("-k", "not wrong")
     assert code == (1 if ci else 0), out
     assert len(re.findall(over, out)) == 1, out
+    assert ran("-k", "unsets")[0] == (1 if ci else 0)  # a test that unsets CI escapes nothing
     code, out = ran("-k", "wrong")
     assert code == 1 and "assert 1 == 2" in out, out
 
