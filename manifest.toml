@@ -33,6 +33,8 @@ rungs = [
     "tests/unit/last_year.py",
     "tests/unit/test_lab_last_year_required.py",
     "tests/unit/test_progress.py",
+    "lab/cards/*.toml",  # RB-869: a strategy row is a new file here; one frozen or confirmed on main is refused
+    "tests/unit/test_lab_row_*.py",  # each new row's own worked examples, a file a row
 ]
 runner = []  # its boxes change the runner's repository only (design item 8)
 
