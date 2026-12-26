@@ -4,7 +4,8 @@ RB-829. The one search command (`grid_search.search`) runs one family on one lin
 lines in his order (`universe.WATCHLIST`, then the list's others, no line twice), each line kept
 in its own file, and called again carries on from the first setting not yet tried. It reads no
 model and spends no token. Each call ends with one line: the family, the lines done of those
-asked, the settings tried, the settings left and the hours left at the speed it just ran."""
+asked, the settings tried, the settings left and the hours left at the speed it just ran, and
+each line passed over because it has no prices before the sealed year (RB-946)."""
 
 from __future__ import annotations
 
@@ -34,22 +35,55 @@ def run(
     most: int,
 ) -> str:
     """Search line after line, `most` settings at the most this call, and say the day in a line."""
+    return _day(family, settings, lines, bars_of, folder, most)[1]
+
+
+def walk(
+    ranges: Mapping[str, Sequence[tuple[int, ...]]],
+    lines: Sequence[Line],
+    bars_of: Callable[[Line], Sequence[Bar]],
+    folder: Path,
+    most: int,
+) -> str:
+    """Walk each family in the order given over every line, sharing `most`; one day line each."""
+    said: list[str] = []
+    for family, settings in ranges.items():
+        spent, text = _day(family, settings, lines, bars_of, folder, most)
+        said.append(text)
+        most -= spent
+    return "\n".join(said)
+
+
+def _day(
+    family: str,
+    settings: Sequence[tuple[int, ...]],
+    lines: Sequence[Line],
+    bars_of: Callable[[Line], Sequence[Bar]],
+    folder: Path,
+    most: int,
+) -> tuple[int, str]:
+    """(settings tried now, the day line) of one family."""
     tried_now, tried, done = 0, 0, 0
+    passed: list[str] = []
     started = time.monotonic()
     for line in lines:
         file = folder / f"{family}-{line.venue}-{line.symbol}.jsonl"
         if most - tried_now <= 0 and not file.is_file():
             continue
-        before = _kept(file, tried_now, most, family, line, settings, bars_of(line))
+        bars = bars_of(line)
+        if not bars:
+            passed.append(f"; passed over {line.symbol}: no prices before the seal")
+            continue
+        before = _kept(file, tried_now, most, family, line, settings, bars)
         tried_now += before[0]
         tried += before[1]
         done += before[1] == len(settings)
-    left = len(lines) * len(settings) - tried
+    left = (len(lines) - len(passed)) * len(settings) - tried
     seconds = max(time.monotonic() - started, 1e-9)
     hours = f"{left * seconds / tried_now / 3600:.1f}" if tried_now else "not known"
-    return (
+    return tried_now, (
         f"{family}: {done} of {len(lines)} lines done, {tried} settings tried, {left} left, "
-        f"{hours} hours left at this speed"
+        f"{hours} hours left at this speed{''.join(passed)}"
     )
 
 
@@ -80,16 +114,15 @@ def _held(file: Path, family: str, bars: Sequence[Bar]) -> int:
 
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
-    """`python -m lab.grind ema_cross 500`: the family's whole range, 500 settings this call."""
-    family, most = argv[0], int(argv[1])
+    """`python -m lab.grind 500 [family ...]`: whole ranges, 500 settings this call in all."""
+    most, named = int(argv[0]), argv[1:]
     home = Path(env["KESTREL2_DATA"])
     daily = history_bars.Daily(history_bars.database(home), sealed=True)
     folder = home / "grind"
     folder.mkdir(exist_ok=True)
     lines = order(universe.UNIVERSE)
-    sys.stdout.write(
-        run(family, grid_search.WHOLE_RANGES[family], lines, daily, folder, most) + "\n"
-    )
+    ranges = {f: grid_search.WHOLE_RANGES[f] for f in named or grid_search.WHOLE_RANGES}
+    sys.stdout.write(walk(ranges, lines, daily, folder, most) + "\n")
     return 0
 
 

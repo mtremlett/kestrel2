@@ -47,3 +47,37 @@ def test_the_grind_writes_each_searched_lines_page_of_its_best_three(tmp_path: P
             words = ticker_page.page("ema_cross", line.symbol, ticker_page.best(found, walk, 3))
             assert page.read_text(encoding="utf-8").rstrip("\n") == words
     assert len(list(tmp_path.glob("*.jsonl"))) == 2, "one file of kept rows a searched line"
+
+
+def test_the_grind_passes_over_a_line_with_no_prices_by_name_and_walks_on(tmp_path: Path) -> None:
+    """RB-946 (1): a line with no bar before the seal is passed over by name; the walk goes on."""
+    from lab import grind
+
+    lines, walk = grind.order(universe.UNIVERSE[:4])[:3], _walk(3, 400)
+    empty = lines[1]
+    said = grind.run(
+        "ema_cross", SETTINGS[:2], lines, lambda ln: () if ln == empty else walk, tmp_path, 10
+    )
+    assert said.startswith("ema_cross: 2 of 3 lines done, 4 settings tried, 0 left"), said
+    assert f"passed over {empty.symbol}: no prices before the seal" in said, said
+    kept = {p.name for p in tmp_path.glob("*.jsonl")}
+    assert kept == {f"ema_cross-{ln.venue}-{ln.symbol}.jsonl" for ln in (lines[0], lines[2])}
+
+
+def test_the_grind_walks_every_family_given_one_after_another(tmp_path: Path) -> None:
+    """RB-946 (2): several families are walked in turn, each over every line, one day line each."""
+    from lab import grind
+
+    lines, walk = grind.order(universe.UNIVERSE[:4])[:2], _walk(3, 400)
+    ranges = {"ema_cross": ((5, 21), (9, 21)), "roc": ((10, 0), (20, 0))}
+    said = grind.walk(ranges, lines, lambda _: walk, tmp_path, 100).splitlines()
+    assert len(said) == 2, said
+    assert said[0].startswith("ema_cross: 2 of 2 lines done, 4 settings tried"), said
+    assert said[1].startswith("roc: 2 of 2 lines done, 4 settings tried"), said
+    assert len(list(tmp_path.glob("*.jsonl"))) == 4
+    short = tmp_path / "short"
+    short.mkdir()
+    said = grind.walk(ranges, lines, lambda _: walk, short, 3).splitlines()
+    assert said[0].startswith("ema_cross: 1 of 2 lines done, 3 settings tried"), said
+    assert said[1].startswith("roc: 0 of 2 lines done, 0 settings tried"), said
+    assert not list(short.glob("roc-*.jsonl"))

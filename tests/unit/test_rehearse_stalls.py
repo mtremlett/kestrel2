@@ -18,7 +18,11 @@ from desk import book, clearance, listing, paper, rehearse
 
 
 def scripted(
-    patch: pytest.MonkeyPatch, accepts: str, fills: bool, orphan: tuple[str, int] = ("", 0)
+    patch: pytest.MonkeyPatch,
+    accepts: str,
+    fills: bool,
+    orphan: tuple[str, int] = ("", 0),
+    rejects: str = "",
 ) -> None:
     """The one scripted broker of every stall scene, on the paper tests' own gateway fake: told
     which order it accepts and whether it fills it, it answers every conversation alike. With
@@ -34,10 +38,17 @@ def scripted(
     bought = _but(_but(sold, 22, "232"), 26, f"conf-{name}")
     told = [bought, END] if count else [END]
     account = [line, ENDS[0], held, status, *stop, ENDS[1]]
+    news = ("4", "2", "41", "201", rejects, "")  # the buy's refusal, then it is cancelled
+    refusal = [news, cancelled[0]]
+    if rejects:  # nothing of the order stands in the account
+        account = [line, ENDS[0], ENDS[1]]
 
-    def dial(talk: Callable[[BinaryIO, paper.Send], object], **_: float | None) -> object:
+    def dial(
+        talk: Callable[[BinaryIO, paper.Send], object], *_: float | None, **__: float | None
+    ) -> object:
         asked = talk.__code__.co_names  # a conversation is known by the one it opens
         said = account if talk.__module__ != "desk.reports" else told
+        said = refusal if rejects and "_place" in asked else said
         said = [("102",)] if "finished" in asked else cancelled if "cancel" in asked else said
         return talk(_wire(HELLO, ACCOUNTS, NEXT, *said), lambda _: None)
 
@@ -58,6 +69,18 @@ def test_an_order_the_broker_accepts_and_never_fills_books_nothing_and_is_told(
     assert book.fills(tmp_path) == ()
     told = [call.args[0] for call in post.call_args_list]
     assert any(f"{ID}, 0 shares done" in words for words in told), told
+
+
+def test_an_order_the_broker_rejects_books_nothing_and_tells_him_the_brokers_reason(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    desk, _ = _desk(tmp_path, IITU=DIP, AAPL=DIP, SMGB=DIP)
+    scripted(monkeypatch, accepts=ID, fills=False, rejects="Order rejected - reason:margin")
+    lived = rehearse.lived(desk, MON, MON + timedelta(minutes=5))
+    assert lived.faults == () and ID in lived.sent
+    assert book.fills(tmp_path) == ()
+    told = [w for w in lived.told if f"{ID}, 0 shares done" in w]
+    assert any("margin" in w for w in told), lived.told
 
 
 def test_the_order_tests_timed_out_buy_is_booked_to_its_own_book_and_the_desk_step_has_no_fault(

@@ -4,6 +4,7 @@ and never takes it for a night that found nothing (blind review of RB-735)."""
 from __future__ import annotations
 
 import os
+import threading
 import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -212,10 +213,11 @@ def test_a_night_out_of_time_says_no_verdict_and_how_many_worlds_it_finished(
     broken: bool,
 ) -> None:
     """RB-840: worlds 0 and 1 finish, world 2 outlasts the night's limit of a second."""
+    over = threading.Event()
 
     def world(_folder: Path, *args: Any) -> simcity.Account:
         if args[3] == 2:
-            time.sleep(3)
+            over.wait()  #: until the night is told, however late a full machine gives the limit
         return simcity.Account(args[3], kept={PROMISE: not broken})
 
     monkeypatch.setattr(simcity, "WORLDS", range(3))
@@ -223,6 +225,7 @@ def test_a_night_out_of_time_says_no_verdict_and_how_many_worlds_it_finished(
     monkeypatch.setattr(simcitycmd, "PER_WORLD", 1 / 3)
     _stand_in(monkeypatch, 1)
     code = simcitycmd.main(["--full"], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW)
+    over.set()
     told = [x for x in capsys.readouterr().out.splitlines() if x.startswith("NO VERDICT")]
     assert code != 0, "a night with no verdict ended green"
     assert len(told) == 1 and "2 of 3 worlds" in told[0], told
