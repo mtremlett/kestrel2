@@ -93,12 +93,35 @@ def test_a_card_no_second_reader_confirmed_or_changed_since_they_did_is_never_ju
     assert "changed since" in (card_freeze.refusal("g2344") or "")
 
 
-def test_the_mark_covers_everything_a_daily_row_is_run_by() -> None:
-    """A block or the spec book changed after the freeze would be another rule under one mark."""
-    names = {path.name for path in card_freeze.ENGINE}
-    assert names >= {"card_rows.py", "blocks.py", "block_cards.py", "block_stops.py", "spec.py"}
-    assert names >= {"strategy.py", "card_board.py", "block_base.py", "search_sums.py"}
-    assert all(path.exists() for path in card_freeze.ENGINE)
+def test_a_rows_mark_holds_the_blocks_it_names_and_no_other() -> None:
+    """A new block no row names moves no mark; a block a row names, and what it reads, moves its."""
+    held = getattr(card_freeze, "held", None)
+    assert held is not None, "card_freeze has no held(name): every mark still holds every block"
+    gold = {path.name for path in held("g2344")}
+    assert {"g2344.toml", "card_rows.py", "spec.py", "search_sums.py", "card_dates.py"} <= gold
+    assert not gold & {"block_pnf.py", "block_weekly.py", "block_cards.py"}
+    averages = {path.name for path in held("g72")}
+    assert {"g72.toml", "block_cards.py", "block_base.py", "strategy.py", "spec.py"} <= averages
+    assert not averages & {"block_pnf.py", "block_weekly.py"}
+    assert {n for n in averages if n.startswith("block")} == {
+        *(f"block_{part}.py" for part in ("base", "oscillators", "vwap", "cards")),
+        "blocks.py",
+    }
+    for name in ("g2344", "g72"):
+        files = held(name)
+        assert files[0] == card_rows.CARDS / f"{name}.toml"
+        assert card_freeze.mark(name) == card_freeze.digest(*files)
+
+
+def test_a_block_set_up_in_the_book_holds_the_book_with_its_own_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its parameters are written where its spot is: `lab/blocks.py`, though its class is not."""
+    (tmp_path / "g1.toml").write_text('entry = "percent_b_under_run"\n', encoding="utf-8")
+    monkeypatch.setattr(card_freeze, "CARDS", tmp_path)
+    names = {path.name for path in card_freeze.held("g1")}
+    assert {"block_bands.py", "blocks.py"} <= names
+    assert not names & {"block_cards.py", "block_pnf.py"}
 
 
 #: imported by the engine and no part of a rule: prices, the calendar, the ladder's own (its mark
@@ -107,16 +130,19 @@ NO_RULE = {"lines", "store", "store_parts", "venues", "judge_book", "judge_strat
 NO_RULE |= {"universe", "universe_parts", "bills", "card_freeze"}
 
 
-def test_no_module_the_engine_imports_is_left_out_of_the_mark() -> None:
-    """Read off the engine's own imports, so sums moved to another file are still under the mark."""
-    named: set[str] = set()
-    for path in card_freeze.ENGINE:
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.ImportFrom) and node.module in ("desk", "lab"):
-                named |= {alias.name for alias in node.names}
-            elif isinstance(node, ast.ImportFrom) and str(node.module).startswith(
-                ("desk.", "lab.")
-            ):
-                named.add(str(node.module).split(".")[1])
-    assert named > {"strategy_parts", "block_cards"}
-    assert named - NO_RULE <= {path.stem for path in card_freeze.ENGINE}
+def test_no_module_a_row_is_run_by_is_left_out_of_its_mark() -> None:
+    """Read off every row's own files' imports, so sums moved to another file stay under the mark;
+    the block book's (`lab.blocks`) are its other blocks, held only by the rows that name them."""
+    for name in card_rows.rows():
+        files = card_freeze.held(name)
+        named: set[str] = set()
+        for path in (path for path in files if path.suffix == ".py" and path.name != "blocks.py"):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.ImportFrom) and node.module in ("desk", "lab"):
+                    named |= {alias.name for alias in node.names}
+                elif isinstance(node, ast.ImportFrom) and str(node.module).startswith(
+                    ("desk.", "lab.")
+                ):
+                    named.add(str(node.module).split(".")[1])
+        assert named - NO_RULE - {"blocks"} <= {path.stem for path in files}, name
+        assert all(path.exists() for path in files)

@@ -1,20 +1,28 @@
 """card_freeze - A BATCH OF CARD ROWS FIXED BEFORE ANY RESULT IS SEEN.
 
-`lab/cards_frozen.toml` holds a mark for each row of the batch: a digest of the row's file and of
-the engine that reads it, its blocks and the road to the board with it. A row carries its card's own
-digest, so a change to any of the three since the freeze is seen. Its `[confirmed]` holds each card
-a second reader found FAITHFUL to its author, by the digest of the card as read: no other card's
-row may be judged. A row that may not be judged is refused with the reason."""
+`lab/cards_frozen.toml` holds a mark for each row of the batch: a digest of the row's file, of
+the engine that reads it and the road to the board with it, and of the blocks the row names and
+what they read, never a block it does not name, so a new block leaves every mark alone. A row
+carries its card's own digest, so a change to any of them since the freeze is seen. Its
+`[confirmed]` holds each card a second reader found FAITHFUL to its author, by the digest of the
+card as read: no other card's row may be judged. A row that may not be judged is refused, with
+the reason."""
 
 from __future__ import annotations
 
 import ast
 import hashlib
+import importlib
+import inspect
 import tomllib
+from collections.abc import Mapping
+from functools import partial
 from pathlib import Path
 
+from lab.blocks import BLOCKS
 from lab.card_anchors import DATE_LISTS
 from lab.card_rows import CARDS
+from lab.spec import PLACES
 
 LAB = Path(__file__).parent
 
@@ -37,13 +45,14 @@ def _with_sums(files: tuple[Path, ...]) -> tuple[Path, ...]:
     return tuple(found)
 
 
-#: what turns a row into holdings, the calendar and the ladder's own files aside
+#: what turns any row into holdings, the calendar and the ladder's own files aside: the spec book
+#: and the block files it reads itself, never the blocks a row may name (`held` adds those)
 ENGINE = _with_sums(
     (
         *(LAB / f"card_{part}.py" for part in ("rows", "dates", "anchors", "pairs", "board")),
         LAB / "search_sums.py",
         LAB / "spec.py",
-        *sorted(LAB.glob("block*.py")),
+        *(LAB / f"block_{part}.py" for part in ("base", "oscillators", "vwap")),
     )
 )
 
@@ -54,9 +63,43 @@ def digest(*paths: Path) -> str:
     return hashlib.sha256("\0".join(texts).encode()).hexdigest()
 
 
+def _tabled() -> dict[int, Path]:
+    """Each spot a block file's own table holds, by identity, with that file."""
+    found: dict[int, Path] = {}
+    for path in sorted(LAB.glob("block_*.py")):
+        tables = vars(importlib.import_module(f"lab.{path.stem}")).values()
+        maps = (table for table in tables if isinstance(table, Mapping))
+        found |= {id(spot): path for table in maps for spot in table.values()}
+    return found
+
+
+TABLED = _tabled()  #: a spot no block file's table holds is written in the book, `lab/blocks.py`
+
+
+def _homes(name: str) -> tuple[Path, Path]:
+    """The file a block's class is written in, a partial's its maker's, and the file its spot and
+    parameters are written in."""
+    spot = BLOCKS[name]
+    make = spot.make
+    while isinstance(make, partial):
+        make = make.func
+    return Path(inspect.getfile(make)), TABLED.get(id(spot), LAB / "blocks.py")
+
+
+def held(name: str) -> tuple[Path, ...]:
+    """What a row is frozen under: itself, the engine, the blocks it names and the desk's sums they
+    read, and the lists of dates it may read."""
+    row = CARDS / f"{name}.toml"
+    raw = tomllib.loads(row.read_text(encoding="utf-8"))  # bounded: one row
+    named = [raw[place] for place in PLACES if place in raw] + list(raw.get("filters", ()))
+    blocks = _with_sums(tuple(sorted({path for block in named for path in _homes(block)})))
+    code = dict.fromkeys((*ENGINE, *blocks))
+    return (row, *code, *sorted(DATE_LISTS.glob("*.toml")))
+
+
 def mark(name: str) -> str:
-    """What a row is frozen under: itself, the engine and the lists of dates it may read."""
-    return digest(CARDS / f"{name}.toml", *ENGINE, *sorted(DATE_LISTS.glob("*.toml")))
+    """The digest of every file the row is frozen under."""
+    return digest(*held(name))
 
 
 def unconfirmed(name: str) -> str | None:
