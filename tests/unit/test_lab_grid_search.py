@@ -166,3 +166,22 @@ def test_on_balance_volume_is_searched_under_his_stops_and_untrusted_volume_refu
     bad = (*walk[:400], replace(walk[400], volume=-1), *walk[401:])
     with pytest.raises(ValueError, match="volume"):
         grid_search.search("obv", bad, settings, tmp_path / "bad")
+
+
+def test_the_list_names_every_family_the_engine_answers_and_each_is_searched(
+    tmp_path: Path,
+) -> None:
+    """`WHOLE_RANGES` names every family `cell.FAMILIES` answers and no other, none over
+    100,000 settings; two families are each searched on one line under his three stops."""
+    left_out = sorted(set(cell.FAMILIES) - set(grid_search.WHOLE_RANGES))
+    assert not left_out, f"families the engine answers with no range in the list: {left_out}"
+    unknown = sorted(set(grid_search.WHOLE_RANGES) - set(cell.FAMILIES))
+    assert not unknown, f"listed families the engine does not answer: {unknown}"
+    large = [n for n, r in grid_search.WHOLE_RANGES.items() if len(r) > 100_000]
+    assert not large, f"listed whole though over 100,000 settings, not spaced: {large}"
+    bars = _walk(3, 800)
+    for name in ("ema_cross", "roc"):
+        settings = grid_search.WHOLE_RANGES[name][:2]
+        found = grid_search.search(name, bars, settings, tmp_path / name)
+        assert found.tried == len(found.rows) == 2 * 3, f"{name} not searched under his stops"
+        assert {row.setting for row in found.rows} == {tuple(s) for s in settings}
