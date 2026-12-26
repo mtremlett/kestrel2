@@ -478,6 +478,28 @@ def _fetch(b: Batch, asks: list[Page], open_: int) -> None:
         raise RuntimeError("the fetch thread died of an error its traceback names")
 
 
+def _holes_kept(home: Path, notes: dict[str, Any], now: datetime) -> dict[Key, dict[str, date]]:
+    """The holes owed: the earlier passes' kept in the notes, plus those found after the day before
+    the last pass's; that day is kept, so no pass re-walks the whole history."""
+    kept = notes.get("holes") or {"day": None, "found": []}
+    since = date.fromisoformat(kept["day"]) if kept["day"] else None
+    out: dict[Key, dict[str, date]] = {}
+    sql = "SELECT 1 FROM bar WHERE venue = ? AND symbol = ? AND span = ? AND at >= ? AND at < ?"
+    for venue, symbol, span, day in kept["found"]:
+        low = (date.fromisoformat(day).toordinal() - 719163) * 86400
+        if not _both(home, sql, venue, symbol, span, low, low + 86400):  # else it was filled
+            out.setdefault((venue, symbol), {})[span] = date.fromisoformat(day)
+    for key, spans in holes(home, since).items():
+        for span, day in spans.items():
+            out.setdefault(key, {})[span] = min(day, out.get(key, {}).get(span, day))
+    found = [[*k, s, d.isoformat()] for k, spans in out.items() for s, d in spans.items()]
+    cursor = min(
+        [now.date() - timedelta(1)] + [d - timedelta(1) for v in out.values() for d in v.values()]
+    )
+    notes["holes"] = {"day": cursor.isoformat(), "found": found}
+    return out
+
+
 def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) -> str:
     """One store batch, its words said after the pass's own: what the store owes in order, as many
     pages as its time holds, asked, written, rolled. `simcity`: it is on; `room`: seconds left."""
@@ -491,7 +513,7 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     until, brought = given.tick() + budget, 0
     if budget >= 60 and (brought := dailies(home, seen, due, given, notes, now, until)):
         seen = scan(home, due)
-    first, gaps = firsts(home), holes(home)
+    first, gaps = firsts(home), _holes_kept(home, notes, now)
     todo = owed(seen, due, given, notes, now.date(), first, gaps)
     open_ = GENTLE_MOST if small else most
     size = max(1, int(budget / 60 * PAGES_PER_MINUTE * open_ / most))
