@@ -443,3 +443,29 @@ def test_a_lines_daily_bars_are_judged_once_and_its_intraday_spans_never_counted
     assert read == [line]
     assert told.startswith("bars audit: 3 lines, 4 bars")
     assert "2 lines not audited" in told
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "def _near(x, tol=LIMIT):\n    return x\n",
+        "def _near(x, *, tol=LIMIT):\n    return x\n",
+        "class Holder:\n    CAP = LIMIT\n\n    def go(self):\n        return 1\n"
+        "def _near(x):\n    return Holder().go()\n",
+    ],
+)
+def test_a_number_held_only_as_a_default_or_class_attribute_moves_the_key(
+    source: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A constant reached through a default argument or a class body is in the key."""
+
+    def key(number: int) -> str:
+        module = types.ModuleType("judge2")
+        module.__dict__["__name__"], module.__file__ = "judge2", "judge2.py"
+        text = f"LIMIT = {number}\n{source}"
+        exec(compile(text, "judge2.py", "exec"), module.__dict__)  # noqa: S102 - a tiny fixture
+        monkeypatch.setitem(sys.modules, "judge2", module)
+        linecache.cache["judge2.py"] = (len(text), None, text.splitlines(True), "judge2.py")
+        return audit._judging_code((module,), (module.__dict__["_near"],))
+
+    assert key(1) != key(2)

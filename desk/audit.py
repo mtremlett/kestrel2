@@ -155,8 +155,15 @@ def _judging_code(modules: tuple[Any, ...], roots: tuple[Any, ...]) -> str:
         item = _plain(todo.pop())
         if (key := f"{item.__module__}.{item.__qualname__}") in seen:
             continue
-        seen[key] = inspect.getsource(item)
         own = [item] if inspect.isfunction(item) else _members(item)
+        held = [*(vars(item).items() if inspect.isclass(item) else ())]
+        held = [
+            (n, v)
+            for n, v in held
+            if not n.startswith("__") and not callable(_plain(v)) and type(v) is not property
+        ]
+        given = [(f.__defaults__, f.__kwdefaults__) for f in own] + held
+        seen[key] = inspect.getsource(item) + _shown(given, todo)
         for name in set().union(*(_names(v.__code__) for v in own)):
             for module in modules:
                 value = _plain(vars(module).get(name))
