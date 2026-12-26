@@ -82,7 +82,9 @@ def test_the_preflight_names_the_rungs_known_answers_from_their_last_kept_run(
 ) -> None:
     """A planted answer found wrong last night is named and not ready, never a halt; a clean
     run of the last day is read as ready; a run three days old is named not ready."""
+    real = command._rungs
     tc._world(monkeypatch)
+    monkeypatch.setattr(command, "_rungs", real)
     name = "the rungs' known answers: "
     _kept(tmp_path, ["cost: the planted loser passed"], timedelta(hours=2))
     assert tc._run(tmp_path, tc.MON, "--preflight", **tc.KEYS) == 1, "a wrong answer: READY"
