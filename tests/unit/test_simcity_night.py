@@ -655,3 +655,30 @@ def test_a_book_apart_the_session_after_its_fault_with_none_of_its_own_is_red_by
     assert said, broken
     assert all("world 3" in words and "VOD.L" in words for words in said), said
     assert not [words for words in broken if "world 4" in words], broken
+
+
+def test_a_stray_left_over_a_shut_market_carries_yesterdays_cause_and_one_with_a_bar_or_unequal_shares_does_not() -> (  # noqa: E501 - the card names this test
+    None
+):
+    costs, nil = Charges(*(Decimal(0),) * 5), Decimal(0)
+
+    def apart(on: date, *lines: str) -> Record:
+        return Record(on, None if lines else nil, costs, nil, lines, nil, 0, (), 0)
+
+    thursday, today = apart(date(2020, 4, 9), "ERNS"), apart(date(2020, 4, 13), "ERNS")
+    cause = "shares behind its back"
+
+    def ask(before: Record, why: str, strays: set[str], broker: int, priced: set[str]) -> str:
+        book, theirs = {"ERNS": 21}, {"ERNS": broker}
+        return simcity_world.carried(before, why, today, strays, book, theirs, priced)
+
+    assert ask(thursday, cause, {"ERNS"}, 21, set()) == cause
+    assert ask(thursday, cause, {"ERNS"}, 21, {"ERNS"}) == ""
+    assert ask(thursday, cause, {"ERNS"}, 20, set()) == ""
+    assert ask(thursday, cause, set(), 21, set()) == ""
+    assert ask(apart(date(2020, 4, 9)), cause, {"ERNS"}, 21, set()) == ""
+    assert ask(thursday, "", {"ERNS"}, 21, set()) == ""
+    quiet = apart(date(2020, 4, 13))
+    assert (
+        simcity_world.carried(thursday, cause, quiet, {"ERNS"}, {}, {}, ()) == ""
+    ), "no line apart"
