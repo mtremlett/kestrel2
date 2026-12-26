@@ -8,7 +8,7 @@ import ast
 import re
 from collections.abc import Mapping
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -548,3 +548,20 @@ def test_the_gate_refuses_a_five_times_buy_while_its_market_swings_fifteen_per_c
     orders.gate(buy3, settings, {}, moves={"F3": wild})
     orders.gate(buy5, settings, {}, moves={"F5": calm})
     orders.gate(orders.Sale("s", five, 1), settings, {"F5": 1}, moves={"F5": wild})
+
+
+def test_a_buy_on_a_price_older_than_two_bars_is_refused_by_name_and_a_sale_is_told_never_stopped() -> (  # noqa: E501
+    None
+):
+    five, stale = timedelta(minutes=5), timedelta(minutes=11)
+    buy = replace(
+        orders.Order("o", PLAIN, 10, Decimal(100), Decimal(1), Decimal(90)), market=Decimal(100)
+    )
+    with pytest.raises(orders.Refused, match=r"P.*11 min.*5 min"):
+        orders.gate(buy, TEN_K, {}, price_age=stale, bar=five)
+    for fresh in (timedelta(minutes=4), 2 * five):
+        assert not orders.gate(buy, TEN_K, {}, price_age=fresh, bar=five)
+    told = orders.gate(orders.Sale("s", PLAIN, 10), TEN_K, {"P": 10}, price_age=stale, bar=five)
+    assert told and "P" in told and "11 min" in told
+    assert not orders.gate(orders.Sale("s", PLAIN, 10), TEN_K, {"P": 10}, price_age=fresh, bar=five)
+    assert not orders.gate(buy, TEN_K, {})
