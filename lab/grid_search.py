@@ -1,12 +1,12 @@
 """grid_search - ONE COMMAND SEARCHES A WHOLE FAMILY OF SETTINGS OVER ONE LINE, AND CARRIES ON.
 
 RB-823 (his search list of 22, 23 and 25 Dec 2026 had no command that ran it). Every setting of a
-family's range is tried by the fast engine (`lab.grid`) under each of his three stops
-(`presets.STOP_BLOCKS`): bought at the open of the bar after the one that decided it, sold alike,
-each leg paying the desk's cost table for a pound line (`judge_book.Costs`) on the paper desk's
-capital. A setting's rows are one line of the file, written as it ends, so a stopped search called
-again carries on from the first setting the file lacks and ends with an unbroken one's rows. A bar
-of the sealed last year (`history_bars.SEALED_TO`) is refused, and no bar of it is read."""
+family's range is tried by the fast engine, read through the cell (`cell.family`), under each of his
+three stops (`presets.STOP_BLOCKS`): bought at the open of the bar after the one that decided it,
+sold alike, each leg paying the desk's cost table for a pound line (`judge_book.Costs`) on the paper
+desk's capital. A setting's rows are one line of the file, written as it ends, so a stopped search
+called again carries on from the first setting the file lacks and ends with an unbroken one's rows.
+A bar of the sealed last year (`history_bars.SEALED_TO`) is refused, and no bar of it is read."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ import json
 import os
 import sys
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from pathlib import Path
 from typing import NamedTuple
@@ -24,12 +24,10 @@ import numpy as np
 
 from desk import command
 from desk.store import Bar
-from lab import grid, history_bars, judge_book, universe
-from lab.presets import STOP_BLOCKS, Overlay
+from lab import cell, history_bars, judge_book, universe
+from lab.presets import STOP_BLOCKS
 from lab.worlds import YEAR
 
-Family = Callable[[grid.Prices, Sequence[tuple[int, ...]]], tuple[grid.Bools, grid.Bools]]
-FAMILIES: Mapping[str, Family] = {"ema_cross": grid.ema_cross}
 #: Each family's whole range: EMA_CROSS's fast and slow from 5 to 201, fast below slow (19,306).
 WHOLE_RANGES = {"ema_cross": tuple((f, s) for f in range(5, 202) for s in range(f + 1, 202))}
 STAKE = int(command.CAPITAL * 100)  #: the pence each leg trades, so the table's floor is met
@@ -60,19 +58,21 @@ class Searched(NamedTuple):
     tried: int
 
 
-def _trades(held: grid.Bools, opens: Sequence[Decimal]) -> tuple[Trade, ...]:
+def _trades(decided: list[tuple[int, int | None]], opens: Sequence[Decimal]) -> tuple[Trade, ...]:
     """Each trade at the open after its deciding bar; one decided on the last bar is not made."""
     last, out = len(opens) - 1, []
-    for b, s in grid.trades(held):
+    for b, s in decided:
         if b < last:
             sold = None if s is None or s == last else s + 1
             out.append((b + 1, sold, opens[b + 1], None if sold is None else opens[sold]))
     return tuple(out)
 
 
-def _row(setting: tuple[int, ...], stop: Overlay, held: grid.Bools, bars: Sequence[Bar]) -> Row:
-    """The row of one setting's position after every bar, its days marked at each close."""
-    trades = _trades(held, [bar.open for bar in bars])
+def _row(setting: tuple[int, ...], stop: str, decided: cell.Decided, bars: Sequence[Bar]) -> Row:
+    """The row of one setting's trades under one stop, its days marked at each close."""
+    if isinstance(decided, str):
+        return Row(setting, stop, (), None, None, None, None, decided)
+    trades = _trades(decided, [bar.open for bar in bars])
     opens, closes = (np.array([float(getattr(b, k)) for b in bars]) for k in ("open", "close"))
     grows = np.ones(len(bars))
     for bought, sold, _, _ in trades:
@@ -85,7 +85,7 @@ def _row(setting: tuple[int, ...], stop: Overlay, held: grid.Bools, bars: Sequen
     spread = float(days.std())
     return Row(
         setting,
-        stop.value,
+        stop,
         trades,
         gain,
         (1 + gain) ** (YEAR / len(bars)) - 1,
@@ -95,27 +95,12 @@ def _row(setting: tuple[int, ...], stop: Overlay, held: grid.Bools, bars: Sequen
 
 
 def _rows(family: str, bars: Sequence[Bar], settings: Sequence[tuple[int, ...]]) -> list[Row]:
-    """Each setting's rows, a stop each; a batch floating point cannot call is tried one by one."""
-    p = grid.prices(bars)
-    try:
-        enter, stay = FAMILIES[family](p, settings)
-    except grid.TooClose as fault:
-        if len(settings) > 1:
-            return [row for one in settings for row in _rows(family, bars, [one])]
-        return [
-            Row(tuple(settings[0]), s.value, (), None, None, None, None, str(fault))
-            for s in STOP_BLOCKS
-        ]
-    out = []
-    for n, setting in enumerate(settings):
-        for stop in STOP_BLOCKS:
-            try:
-                held = grid.overlaid((enter[n], stay[n]), p, stop)
-            except grid.TooClose as fault:
-                out.append(Row(tuple(setting), stop.value, (), None, None, None, None, str(fault)))
-                continue
-            out.append(_row(tuple(setting), stop, held, bars))
-    return out
+    """Each setting's rows, a stop each, in the order of his stops."""
+    return [
+        _row(tuple(setting), stop.value, decided, bars)
+        for setting, stops in zip(settings, cell.family(family, bars, settings), strict=True)
+        for stop, decided in stops.items()
+    ]
 
 
 def _read(file: Path, key: str) -> list[Row]:

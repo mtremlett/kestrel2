@@ -731,3 +731,6 @@ go with recommended to avoid waiting for me to attend".
 - A trade open at the last bar is listed, never counted: what it fetches is not known. A buy
   decided on the last bar is not made: there is no next open. A setting floating point cannot call
   is a row `refused` with its reason and no figures; a Sharpe of days that never varied is None.
+- The one-engine guard (`test_lab_blocks`) lets only the cell read the fast engine's arrays, and
+  #7349 went red reading them from the search. Options: loosen the guard (his alone, refused), or
+  read them through the cell. Chosen: `cell.family` gives each setting's decided trades a stop.
