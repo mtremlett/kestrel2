@@ -134,3 +134,4 @@
 "lab/judge_leans.py" = "how a result reads beside its answer without its best fund and without its best year, told and never a vote: no pass mark, rung or door moves"
 "lab/share_rank.py" = "single shares ranked by their gain over a chosen span of sessions on a day, from that day's prices alone, ties by name, a share too new left out"
 "lab/share_exits.py" = "a single share's buy on a price reached and its stop filled inside the day from one bar: a gap under the stop sold at the open, a dip at the stop, a day touching both taken at the stop, and a stop wider than the author's widest share skipped"
+"lab/block_weekly.py" = "weekly bars made from a line's daily ones: each week its first open, last close, highest high, lowest low and summed volume, dated its last day, given only once a later week's day is seen"
