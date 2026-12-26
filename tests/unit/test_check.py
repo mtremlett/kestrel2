@@ -619,18 +619,20 @@ def test_a_heavy_test_file_the_change_touches_still_runs_its_new_test(
     assert left == ["tests/unit/test_store_heavy.py"]
 
 
-def test_a_ship_runs_the_types_and_the_scenes_its_change_reaches(
+def test_a_ship_runs_the_guards_and_its_own_tests_and_leaves_the_rest_to_github(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """RB-549: #6667 was red on GitHub's types and #6698 on its scenes, neither run here."""
+    """RB-926: --ship took 45 of 121 builder hours on 26 Dec, on steps GitHub runs again."""
     _small_desk(tmp_path, monkeypatch)
-
-    def names(paths: list[str]) -> list[str]:
-        return [name for name, _ in check.ship_steps(paths)]
-
-    assert names(["desk/store_parts.py"]) == ["format", "lint", "guards", "types", "unit", "scenes"]
-    assert names(["desk/apart.py"]) == ["format", "lint", "guards", "types", "unit"]
-    assert names(["manifest/money.toml"]) == ["format", "lint", "guards"]
+    own = "tests/unit/test_apart.py"
+    assert check.ship_steps(["desk/store_parts.py", "desk/apart.py", own], None) == [
+        *check.FAST,
+        ("unit", [*check.CHANGED_UNIT, own]),
+    ]
+    for path in ("desk/store_parts.py", "manifest/money.toml", "docs/lanes/money.md"):
+        assert check.ship_steps([path]) == check.FAST, f"{path} brings a step GitHub runs"
+    lane = dict(check.changed_steps(["desk/store_parts.py"]))["unit"]  # --changed is as it was
+    assert "tests/unit/test_store_shelf.py" in lane
 
 
 def _said(seen: list[str]) -> int:

@@ -8,8 +8,9 @@
                               unit tests of the modules changed against origin/main, ended at
                               the first red: a lane's inner loop, in seconds
     python check.py --ship "<title>" --claim <path or glob> ...
-                              --changed, then commit the changed paths, push and open the
-                              pull request, Claim, title, Ticks (--ticks <id>, or
+                              the changed files put in format, the fast check, the change's
+                              own test files, then commit the changed paths, push and open
+                              the pull request, Claim, title, Ticks (--ticks <id>, or
                               KESTREL2_TICKS; --body <file> for a fuller text): one command
     python check.py --only unit --shard 2/3
                               one step of the full check (GitHub runs the steps side by
@@ -344,15 +345,13 @@ def changed_steps(paths: list[str], kept: dict[str, str] | None = None) -> list[
 
 
 def ship_steps(paths: list[str], kept: dict[str, str] | None = None) -> list[Step]:
-    """--ship: --changed, then GitHub's types step for a change of any Python file, and the scenes
-    for one of a module they reach: each of the two was red on GitHub for a head approved on
-    22 Dec (#6667, #6698), and neither was run here."""
-    steps, code = changed_steps(paths, kept), [p for p in paths if p.endswith(".py")]
-    if code:
-        steps.insert(len(FAST), next(s for s in FULL if s[0] == "types"))
-    if any(f.startswith("tests/scenes/") for f in {*code, *readers(set(code))}):
-        steps.append(next(s for s in FULL if s[0] == "scenes"))
-    return steps
+    """--ship: the fast check, then the change's own new or changed unit test files (RB-926).
+    The types, the scenes and the unit tests of every module reached are GitHub's, whose job
+    "check" must be green on the pull request before it merges. Types and scenes joined --ship on
+    22 Dec, when two approved heads were red there on one of them (#6667, #6698). The trade is
+    now the other way: a red on GitHub costs one card one short round, and the wait cost every
+    session: --ship took 45 of 121 builder hours in the day to 26 Dec, up to 18 in one line."""
+    return changed_steps([p for p in paths if p.startswith(f"{UNIT_DIR}/test_")], kept)
 
 
 def outside(paths: list[str], claim: list[str]) -> list[str]:
@@ -371,8 +370,8 @@ def ship(
     proof: Callable[[str, list[str]], list[str]] = lambda *_: [],
 ) -> int:
     """ONE COMMAND TO SHIP: refused, with nothing done, when a changed path is outside the Claim,
-    the session's text has no `Ticks:` line (a landing could tick nothing), or the --changed
-    check is red; else the changed paths alone are committed, pushed with their errors shown,
+    the session's text has no `Ticks:` line (a landing could tick nothing), or the check of
+    ship_steps is red; else the changed paths alone are committed, pushed with their errors shown,
     and the pull request opened with its Claim line first, then the session's own text (Ticks,
     Status, Scoreboard, Decisions). `proof` runs last before the commit: a fix or feature
     whose new tests all pass on main's code is refused there (seen_failing). No label: the
@@ -496,7 +495,7 @@ def _proof(title: str, paths: list[str]) -> list[str]:
 
 
 def _check(steps: list[Step]) -> int:
-    """The --changed check; red only on the unit step's time ceiling, each case is timed alone,
+    """The shipping check; red only on the unit step's time ceiling, each case is timed alone,
     and once they pass, the steps that stood after it are run: none is shipped unrun."""
     results: list[tuple[str, int, float]] = []
     _until_red(steps, results)
@@ -861,7 +860,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--changed", action="store_true", help="fast check + the changed modules' unit tests"
     )
-    parser.add_argument("--ship", metavar="TITLE", help="--changed, then commit, push and open")
+    parser.add_argument("--ship", metavar="TITLE", help="fast check + own tests, then the PR")
     parser.add_argument("--claim", nargs="+", default=[], help="with --ship: the card's files")
     parser.add_argument("--ticks", default="", help="with --ship: the box id, else $KESTREL2_TICKS")
     parser.add_argument(
