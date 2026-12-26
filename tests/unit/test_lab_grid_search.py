@@ -14,10 +14,14 @@ from lab import (
     cell,
     grid,
     grid_ichimoku,
+    grid_money_flow,
     grid_roc,
+    grid_rsi_range,
     grid_sar,
     grid_search,
+    grid_stoch_rsi,
     grid_volume,
+    grid_zscore,
     history_bars,
 )
 from lab.presets import Overlay
@@ -185,3 +189,50 @@ def test_the_list_names_every_family_the_engine_answers_and_each_is_searched(
         found = grid_search.search(name, bars, settings, tmp_path / name)
         assert found.tried == len(found.rows) == 2 * 3, f"{name} not searched under his stops"
         assert {row.setting for row in found.rows} == {tuple(s) for s in settings}
+
+
+def test_four_mean_reversion_families_in_their_own_files_are_answered_ranged_and_searched(
+    tmp_path: Path,
+) -> None:
+    """His z-score, RSI range, stochastic RSI and money flow mean reversions, each in its own
+    file, are answered by the cell with his whole range listed; the cell's buy and stay equal
+    the file's own (a bar it cannot call goes to the desk's engine), and each is searched."""
+    whole = {
+        "z_score_mean_revert": 101 * 21 * 2,
+        "rsi_range_grid": 51 * 40 * 31,
+        "stoch_rsi_mean_revert": 15 * 3 * 3,
+        "mfi_mean_revert": 15 * 3 * 3,
+    }
+    for name, size in whole.items():
+        assert name in cell.FAMILIES, f"{name}: the cell does not answer it"
+        listed = len(grid_search.WHOLE_RANGES.get(name, ()))
+        assert listed == size, f"{name}: {listed} settings listed, his range is {size}"
+    bars = _walk(3, 800)
+    p = grid.prices(bars)
+    own = {
+        "z_score_mean_revert": (
+            (20, 15, 0),
+            grid_zscore.family(p.close, [(20, Decimal("1.5"), Decimal(0))]),
+        ),
+        "rsi_range_grid": ((14, 30, 70), grid_rsi_range.family(p.close, [(14, 30, 70)])),
+        "stoch_rsi_mean_revert": (
+            (14, 20, 80),
+            grid_stoch_rsi.family(p.close, [(14, 20, 80)]),
+        ),
+        "mfi_mean_revert": (
+            (14, 20, 80),
+            grid_money_flow.family(p.high, p.low, p.close, p.volume, [(14, 20, 80)], line="XYZ"),
+        ),
+    }
+    for name, (setting, (enter, stay, unsure)) in own.items():
+        if unsure.any():
+            with pytest.raises(grid.TooClose):
+                cell.FAMILIES[name](p, [setting])
+            continue
+        got_enter, got_stay = cell.FAMILIES[name](p, [setting])
+        assert np.array_equal(got_enter, enter), f"{name}: the cell buys where its file does not"
+        assert np.array_equal(got_stay, stay), f"{name}: the cell stays where its file does not"
+    for name in whole:
+        settings = grid_search.WHOLE_RANGES[name][:2]
+        found = grid_search.search(name, bars, settings, tmp_path / name)
+        assert found.tried == len(found.rows) == 2 * 3, f"{name} not searched under his stops"
