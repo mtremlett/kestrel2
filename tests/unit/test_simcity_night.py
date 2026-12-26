@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pickle
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import fields, replace
 from datetime import UTC, date, datetime, time, timedelta
@@ -736,7 +736,7 @@ def test_seeds_with_no_night_are_set_beside_their_own_baseline_on_the_same_bars_
     lived = replace(others[0], at="2026-12-21", verdict="RED", rows={"apart": 16}, seeds=seeds)
     simcity_night.keep_baseline(tmp_path, lived, "f1611aa8e", ("desk/lines.py",), bars)
 
-    def red(count: int, held: dict[str, tuple[Bar, ...]], asked: str = seeds, how: str = dealt,
+    def red(count: int, held: Mapping[str, tuple[Bar, ...]], asked: str = seeds, how: str = dealt,
             nights: list[simcity_night.Past] = others) -> tuple[tuple[str, ...], str]:  # fmt: skip
         rows = {"apart": simcity_night.Finding(count, 19)}
         beside, said = simcity_night.with_baseline(tmp_path, nights, asked, how, held)

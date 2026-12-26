@@ -222,7 +222,7 @@ def ended(
     """The night, red for what rose tonight (worlds with no night of their own are set beside
     their baseline lived on the same bars, else the last good one too) or still stands; any other
     row a red night left is said until gone, whatever the baseline."""
-    base, told = with_baseline(root, nights, seeds, dealt, bars or {})
+    base, words = with_baseline(root, nights, seeds, dealt, bars or {})
     last = beside(night.worlds, nights, seeds)
     own = any(n.seeds == seeds for n in last)
     kept = [n for n in nights if n.risen is not None or n.verdict == "RED"]  #: no old green repeat
@@ -238,7 +238,7 @@ def ended(
         left = [k for k in last[-1].rows if last[-1].verdict == "RED" and "left out: " not in k]
     again = tuple(k for k in night.rows if k in left and k not in risen)
     died = tuple(f"night {n.at} ended with no verdict" for n in nights[-1:] if n.verdict is None)
-    died += told
+    died += words
     night = replace(night, alarms=rose, again=again, died=died)
     verdict, left = "GREEN" if night.green else "RED", [*again, *risen]
     by_world = {k: dict(f.by_world) for k, f in night.rows.items()}
