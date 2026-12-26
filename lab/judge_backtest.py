@@ -72,7 +72,9 @@ def _imports(path: Path, root: Path) -> set[Path]:
     for node in ast.walk(ast.parse(path.read_bytes())):  # bounded: one source file
         if isinstance(node, ast.Import):
             names = [a.name for a in node.names]
-        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+        elif isinstance(node, ast.ImportFrom) and node.level:
+            raise ValueError(f"{path.name}: a relative import hides a file from the code mark")
+        elif isinstance(node, ast.ImportFrom) and node.module:
             names = [node.module, *(f"{node.module}.{a.name}" for a in node.names)]
         else:
             continue

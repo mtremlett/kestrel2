@@ -249,3 +249,22 @@ def test_a_change_to_a_module_no_judging_loads_keeps_every_account(
     assert judge_backtest.code_mark() == before, "a file no judging loads moved the code mark"
     monkeypatch.setattr(Path, "read_bytes", edited("lab/judge_book.py"))
     assert judge_backtest.code_mark() != before, "the book every account is priced by did not"
+
+
+def test_every_module_a_listing_loads_is_in_the_code_mark() -> None:
+    """A module the judging loads by name or inside a function is never missing from the mark."""
+    import subprocess
+    import sys
+
+    root = Path(judge_backtest.__file__).resolve().parent.parent
+    assert (root / "lab/kill_board.py").is_file()
+    code = "import sys;from lab import judge_backtest as j;j.library();print(*sys.modules)"
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=root)  # noqa: S603 - our own interpreter and code
+    loaded = {n for n in out.stdout.split() if n.split(".")[0] in ("lab", "desk")}
+    marked = {
+        p.relative_to(root).with_suffix("").as_posix().replace("/", ".")
+        for p in judge_backtest._judged(root)
+        if p.suffix == ".py"
+    }
+    marked |= {m.removesuffix(".__init__") for m in marked}
+    assert loaded and loaded <= marked, sorted(loaded - marked)
