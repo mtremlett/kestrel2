@@ -1,7 +1,7 @@
 card = "calendar/g2706-payday-15th-spy.md"
 card_sha256 = "9df83f85e29dc8c3bd18342dc79b8f96fdf119b2d288b543dc33fb09a31e93de"
 variant = "our form of payday: a shut 15th is the session before; no trade in September 2001, when that one was shut without warning, which helps it: the next session, the 17th, fell about 5%; idle money is read against SHY, where the card pays none"
-tried = ["its trial run of 22 Dec", "the turn of the month alone", "the Fed's meetings alone", "option expiry week alone", "all four", "all four over the 200-day average"] # what the same page shows beside it
+tried = ["its trial run of 22 Dec", "its judged run of 23 Dec", "the turn of the month alone", "the Fed's meetings alone", "option expiry week alone", "all four", "all four over the 200-day average"] # what the same page shows beside it
 lines = ["SPY"]
 when = { window = { anchor = "after_the_15th", from = -1, to = 1 } }
 fill = "same_close"
