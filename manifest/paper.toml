@@ -32,3 +32,4 @@
 "desk/ended.py" = "the day's cancelled orders at the paper broker and its own words of why each ended, read-only over an open connection"
 "desk/rsi_alarm.py" = "the operator's RSI alarm: a zoo line's fourteen-bar RSI on finished fifteen-minute bars, one alarm as it enters over 70 or under 40 and none until it is back between, a line short of bars or stale named and unread; sends no order"
 "desk/trade_review.py" = "one line of review for each closed paper trade, by code: entered and left on its ruled days, at its ruled size, its cost against the model, a winner that broke a rule called broken"
+"desk/shadow_day.py" = "the shadow desk living a day on its own book in a folder of its own, through the shadow door that never dials: the kill drill on its book and the account's refusal kept as the day's record"
