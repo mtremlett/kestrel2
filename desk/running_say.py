@@ -111,7 +111,7 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
     if gateway.WAKES <= local.time() < messenger.SLEEPS:
         told.append(partial(messenger.remind, root, now, post))
     told += did
-    told += _closed_review(desk, now, post)
+    told.append(partial(_closed_review, desk, now, post))
     for tell in (t for t in told if sum(map(_shut, faults)) < 2):
         try:  #: a door shut twice is knocked on no more
             tell()
@@ -126,30 +126,35 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
     _raise_or_note(root, now, faults)
 
 
-def _closed_review(desk: Desk, now: datetime, post: messenger.Post) -> list[Tell]:
+def _closed_review(desk: Desk, now: datetime, post: messenger.Post) -> None:
     """One message for each trade closed today: the lowest and highest price it stood at from the
-    day it was bought to the day it was sold, read from the daily bars. A symbol with no bar in
-    those days is told so in words, never as a price; each goes under its own name, so once."""
-    today, tells = venues.uk_time(now).date(), list[Tell]()
-    bars = {line.symbol: series for line, series in desk.held(today)[0].items()}
+    day it was bought to the day it was sold, read from the daily bars once its venue has shut, so
+    the day's bar is whole. No bar in those days is told in words, never as a price. Each goes
+    under its own name (the sale's id), so once; read as a tell, so a fault is the step's, not
+    the others' lost."""
+    today = venues.uk_time(now).date()
+    lines = {line.symbol: (line, series) for line, series in desk.held(today)[0].items()}
     shares, opened = dict[str, int](), dict[str, date]()
     for fill in book.fills(desk.root):
-        if shares.get(fill.symbol, 0) <= 0:
+        before = shares.get(fill.symbol, 0)
+        if before <= 0:
             opened[fill.symbol] = fill.day
-        shares[fill.symbol] = shares.get(fill.symbol, 0) + fill.quantity
-        if shares[fill.symbol] > 0 or fill.quantity > 0 or fill.day != today:
+        shares[fill.symbol] = before + fill.quantity
+        line, series = lines.get(fill.symbol, (None, ()))
+        if not (before > 0 >= shares[fill.symbol] and fill.day == today):
             continue
+        if line is not None and venues.open_at(line.venue, now):
+            continue  #: today's bar is not whole until its venue shuts
         start = opened[fill.symbol]
-        seen = [b for b in bars.get(fill.symbol, ()) if start <= b.day <= today]
+        seen = [b for b in series if start <= b.day <= today]
         words = (
             f"lowest {min(b.low for b in seen)}, highest {max(b.high for b in seen)}"
             if seen
             else "no daily bar for those days"
         )
         text = f"🔎 {fill.symbol} closed, bought {start:%d %b}, sold {today:%d %b}: {words}"
-        name = f"review {fill.symbol} {start}"
-        tells.append(partial(messenger.send, desk.root, now, name, text, post))
-    return tells
+        name = f"review {fill.symbol} {book._revision(fill.execution_id)[0]}"
+        messenger.send(desk.root, now, name, text, post)
 
 
 def _mail_summary(root: Path, now: datetime, mail: Mail, faults: list[Exception]) -> None:

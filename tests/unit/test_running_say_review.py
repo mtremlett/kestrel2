@@ -40,3 +40,17 @@ def test_a_trade_closed_today_is_told_once_with_its_worst_and_best_while_held(
     said = [str(c.args[0]) for c in post.call_args_list]
     review = [s for s in said if "IITU" in s and "36.10" in s and "38.90" in s]
     assert len(review) == 1, f"no single review line of the closed IITU trade among {said}"
+
+
+def test_a_trade_is_not_reviewed_while_its_market_is_open_nor_when_still_held(
+    tmp_path: Path,
+) -> None:
+    root, ready = tmp_path / "desk", gateway.Known(gateway.State.READY, "ready")
+    desk, post = _desk(root, IITU=[])
+    now, today = MON.replace(hour=10), MON.date()
+    book.record_rates(root, today, {"GBP": Decimal(1)})
+    buy = Fill("b.02", "x-rsi2-IITU", "IITU", 26, Decimal("37.55"), today - timedelta(days=3))
+    sale = Fill("s.02", "y-rsi2-IITU", "IITU", -10, Decimal("38.40"), today)
+    book._record(root, [buy, sale])
+    running._say(desk, now, ready)  # a part sale, and IITU's market open
+    assert not [c for c in post.call_args_list if "closed" in str(c.args[0])]
