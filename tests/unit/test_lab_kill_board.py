@@ -21,3 +21,19 @@ def test_a_paper_fall_past_one_and_a_half_times_its_backtests_deepest_is_named_a
     assert "38.0%" in said and "37.5%" in said and "25.0%" in said
     with pytest.raises(ValueError, match="never fell"):
         kill_board.written([10_000, 10_500, 11_000], on)
+
+
+def test_a_paper_turnover_past_twice_its_backtests_is_named_broken_and_one_short_of_it_is_not() -> (
+    None
+):  # noqa: E501 - the box's named check
+    """A backtest trading three times its account a year writes a turnover line at six."""
+    on = date(2026, 12, 25)
+    line = kill_board.turnover_written(3.0, on)
+    assert line.turnover == pytest.approx(6.0)
+    assert line.backtest_turnover == pytest.approx(3.0)
+    assert line.written == on
+    assert kill_board.turnover_broken(line, 5.9) == ""
+    said = kill_board.turnover_broken(line, 6.5)
+    assert "6.5" in said and "6.0" in said and "3.0" in said
+    with pytest.raises(ValueError, match="never traded"):
+        kill_board.turnover_written(0.0, on)
