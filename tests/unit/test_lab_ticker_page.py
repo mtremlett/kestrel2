@@ -39,3 +39,50 @@ def test_a_tickers_page_ranks_the_searchs_own_rows_by_yearly_return_with_what_he
     for b in best:
         assert f"{b.yearly:.1%}" in text
         assert f"{b.fall:.1%}" in text
+
+
+def test_one_call_writes_a_tickers_page_whose_top_three_are_the_searchs_own_with_later_years_beside(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`write(family, symbol, bars, settings, folder, first)` searches the bars before `first`
+    alone, writes the page to a file in `folder` and gives its path; each top setting's line
+    carries its yearly return on the bars from `first` on, which never chose it."""
+    bars = _walk(3, 1000)
+    first = bars[800].day
+    early, later = bars[:800], bars[800:]
+    folder = tmp_path / "pages"
+    written = ticker_page.write("ema_cross", "XYZ", bars, SETTINGS, folder, first)
+    assert written.is_file()
+    assert written.parent == folder
+    text = written.read_text(encoding="utf-8")
+    own = grid_search.search("ema_cross", early, SETTINGS, tmp_path / "own.jsonl")
+    top = ticker_page.best(own, early, 3)
+    assert len(top) == 3
+    unseen = grid_search.search(
+        "ema_cross", later, [b.setting for b in top], tmp_path / "later.jsonl"
+    )
+    for i, b in enumerate(top, 1):
+        line = next(ln for ln in text.splitlines() if ln.startswith(f"{i}. "))
+        assert line.startswith(f"{i}. {b.setting} stop {b.stop}: {b.yearly:.1%} a year")
+        row = next(r for r in unseen.rows if (r.setting, r.stop) == (b.setting, b.stop))
+        words = "not figured" if row.yearly is None else f"{row.yearly:.1%} a year"
+        assert f"on later unused years {words}" in line
+    assert "chosen on its own days" in text
+    capsys.readouterr()
+    again = ticker_page.write("ema_cross", "XYZ", bars, SETTINGS, folder, first)
+    assert again == written
+    assert again.read_text(encoding="utf-8") == text
+    said = [ln for ln in capsys.readouterr().out.splitlines() if "settings tried" in ln]
+    assert said
+    assert all("ema_cross: 0 settings tried" in ln for ln in said)
+
+
+def test_no_later_bars_say_not_figured_and_no_earlier_bars_are_refused(tmp_path: Path) -> None:
+    """A first day past the last bar leaves every later figure "not figured"; one before the
+    first bar leaves nothing to choose on and is refused by name."""
+    bars = _walk(3, 400)
+    past = bars[-1].day.replace(year=bars[-1].day.year + 1)
+    text = ticker_page.write("ema_cross", "XYZ", bars, SETTINGS, tmp_path, past).read_text("utf-8")
+    assert "on later unused years not figured" in text
+    with pytest.raises(ValueError, match="XYZ"):
+        ticker_page.write("ema_cross", "XYZ", bars, SETTINGS, tmp_path, bars[0].day)
