@@ -36,7 +36,7 @@ from desk import (
 from desk.bars import Source
 from desk.bars_read import one_pass
 from desk.gateway import Known
-from desk.lines import LINES, POLLED_LINES, Line
+from desk.lines import LINES, POLLED_LINES, TRADED, Line
 from desk.quality_kinds import GOLDEN, TREAT, Emptied, Finding, Kind, silent_lines, silent_words
 from desk.quality_kinds import emptied as emptied
 from desk.quality_kinds import kind as kind
@@ -500,12 +500,32 @@ def behind(path: Path, line: Line, span: str, now: datetime) -> Finding | None:
     return None
 
 
+def _no_trade(path: Path, line: Line, span: str, now: datetime) -> Finding | None:
+    """NO TRADE for a stale short-span cell of a line the desk does not trade, when every pull
+    source answered the span empty today and another line of its venue holds the due session's
+    bar: the line did not trade, the feed did not stop. Else None, and the cell stays stale."""
+    name = FIVE if span == "5m" else span
+    if (
+        name not in SHORT
+        or line in TRADED
+        or (line.symbol, name) not in backfill.cells_empty(path, backfill.PULL_SOURCES, now.date())
+    ):
+        return None
+    due = _due(line, name, now)
+    if not any(
+        _held_on(path, o, name, due) for o in POLLED_LINES if o.venue == line.venue and o != line
+    ):
+        return None
+    said = " / ".join(s.value for s in backfill.PULL_SOURCES)
+    return Finding(f"no trade on {due}: asked {now.date()} of {said}", Kind.NO_TRADE, due)
+
+
 def cell(path: Path, line: Line, span: str, now: datetime) -> Finding | None:
     """None when the line's newest bar of one span is of its venue's last ended session (a
     week's: of that week or the one before); else why: `behind`, a feed outage, a day moved off
     IBKR or a golden line's hole."""
     if (short := behind(path, line, span, now)) is not None:
-        return short
+        return _no_trade(path, line, span, now) or short
     name = FIVE if span == "5m" else span
     due = _due(line, name, now)
     if name not in ("daily", "1wk") and (gone := _outage(path, line, name, due)):
