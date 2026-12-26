@@ -35,6 +35,7 @@ from lab import (
     judge_ticket,
     judge_top,
     judge_trial,
+    kill_board,
 )
 from lab.judge_final import Verdict
 from lab.judge_holdings import AT_MONTH_ENDS_TAIL
@@ -42,10 +43,29 @@ from lab.judge_holdings import AT_MONTH_ENDS_TAIL
 DAY = _door(judge_board.funds()[0])[-1].day  #: the planted funds' last close
 
 
+INDEX = [0.01, -0.02, 0.015, -0.005, 0.02, -0.01, 0.005, -0.015]
+OWN = [0.01, 0.01, -0.01, 0.02, -0.02, 0.0, 0.01, -0.01]
+RECORD = kill_board.Record(
+    [10_000, 12_000, 9_000, 13_000],
+    [0.001, 0.003],
+    3.0,
+    [i / 2 + o for i, o in zip(INDEX, OWN, strict=True)],
+    INDEX,
+)
+
+
+def _keep(folder: Path, name: str, on: date) -> None:
+    """Keep the strategy's four death lines, written on `on`, as the only ones in the folder."""
+    (folder / kill_board.DEATH_LINES_FILE).unlink(missing_ok=True)
+    file = kill_board.death_file(name, RECORD, on)
+    kill_board.keep(folder, name, kill_board.Board(file.fall, file.cost, file.turnover, file.index))
+
+
 @pytest.fixture
 def home(tmp_path: Path) -> Path:
     _count(tmp_path)
     (tmp_path / ROOT).mkdir()
+    _keep(tmp_path / ROOT, BLEND, DAY - timedelta(days=1))
     rates = {"GBP": Decimal(1), "USD": Decimal("0.8")}
     book.record_rates(tmp_path / ROOT, DAY, rates)
     return tmp_path
@@ -247,6 +267,12 @@ def test_one_of_the_weathers_best_five_is_handed_over_after_the_passes(
     _answer(home, Verdict.PASSED)
     _answer(home, Verdict.REFUSED, ("luck",), 2.0, name="dual momentum")
     answered(home, BLEND)
+    file = kill_board.death_file("dual momentum", RECORD, DAY - timedelta(days=1))
+    kill_board.keep(
+        home / ROOT,
+        file.strategy,
+        kill_board.Board(file.fall, file.cost, file.turnover, file.index),
+    )
     monkeypatch.setattr(judge_top, "on_trial", lambda *_: (BLEND, "dual momentum"))
     judge_handoff.hand(home, _door, AFTER)
     got = [(t.strategy, t.tier) for t in tickets.handed(home / ROOT).tickets]
@@ -347,3 +373,30 @@ def test_every_kind_of_paper_answer_of_an_older_ladder_is_asked_again_or_named_w
         ]
         assert name in asked or named, f"{name} neither asked again nor named: {told}"
     assert sorted(line.split(":")[0] for line in told) == sorted(kinds[1:]), told
+
+
+def test_no_strategy_is_handed_over_until_its_own_death_lines_were_kept_before_the_day(
+    home: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """No file, no ticket (his 25 Dec): none kept, another's, or its own dated on the day each
+    leave the strategy out and say why; its own dated the day before hands it over as before."""
+    folder, before = home / ROOT, DAY - timedelta(days=1)
+    _answer(home, Verdict.PAPER_TRIAL, ("luck",), 3.2)
+    cases = [
+        lambda: (folder / kill_board.DEATH_LINES_FILE).unlink(missing_ok=True),
+        lambda: _keep(folder, "someone-else", before),
+        lambda: _keep(folder, BLEND, DAY),
+    ]
+    for case in cases:
+        case()
+        capsys.readouterr()
+        assert judge_handoff.main(home, _door, AFTER) == 0
+        said = capsys.readouterr().out
+        assert [t.strategy for t in tickets.handed(folder).tickets] == [], said
+        assert BLEND in said and "death" in said, said
+    _keep(folder, BLEND, before)
+    assert judge_handoff.main(home, _door, AFTER) == 0
+    given = tickets.handed(folder).tickets
+    assert [(t.strategy, t.tier, t.symbols) for t in given] == [
+        (BLEND, "paper trial", ("VUSA", "XMWX"))
+    ]

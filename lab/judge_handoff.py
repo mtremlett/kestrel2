@@ -16,7 +16,7 @@ import json
 import os
 import sys
 from collections.abc import Callable, Collection, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from desk import tickets
@@ -35,6 +35,7 @@ from lab import (
     judge_ticket,
     judge_top,
     judge_trial,
+    kill_board,
 )
 from lab.judge_final import Verdict
 from lab.judge_kept import Store
@@ -52,7 +53,19 @@ def _judged(name: str, whole: Collection[str]) -> str:
     return tickets.DOLLARS + ("" if name in whole else "; last year not seen")
 
 
-def made(data: Path, door: Door, now: datetime) -> dict[str, object]:
+def _unkept(root: Path, name: str, day: date) -> str:
+    """Why the strategy's own four death lines do not yet clear it for a ticket on `day`: none
+    kept for it (another's do not count), or any of its lines written on or after the day."""
+    board = kill_board.kept(root, name)
+    if board is None:
+        return "no death lines kept for it"
+    lines = (board.fall, board.cost, board.turnover, board.index)
+    if (last := max(line.written for line in lines)) >= day:
+        return f"death lines written {last}, not before {day}"
+    return ""
+
+
+def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], list[str]]:
     """The file's words: the last finished session, and a row for each strategy in standing at it,
     a pass first, then a trial, then the weather's best, each once and each its own ticket's lines
     (`judge_ticket.make`, sized at the dollar the desk last kept). A HALT NEVER DELAYS A SALE
@@ -69,6 +82,8 @@ def made(data: Path, door: Door, now: datetime) -> dict[str, object]:
     for tier, names in zip(tickets.TIERS, tiers, strict=True):
         real = (n for n in names if n not in cards and not judge_catalogue.machinery_test(n))
         tier_of |= {name: tier for name in real if name not in tier_of}
+    out = {n: why for n in tier_of if (why := _unkept(root, n, day))}
+    tier_of = {n: t for n, t in tier_of.items() if n not in out}
     no_buys = next((why for name in tier_of if (why := judge_ticket._stopped(root, name))), "")
     rows, whole = [], judge_trial.seen_whole(data, judge_trial.last_years(data))
     for name, tier in tier_of.items():
@@ -81,7 +96,9 @@ def made(data: Path, door: Door, now: datetime) -> dict[str, object]:
         lines = [TWIN[line.symbol] for line in wanted]
         row = {"strategy": name, "tier": tier, "symbols": lines, "answer": sound[name]}
         rows.append(row | {"judged": _judged(name, whole)})
-    return {"day": day.isoformat(), "no_buys": no_buys, "tickets": rows}
+    return {"day": day.isoformat(), "no_buys": no_buys, "tickets": rows}, [
+        f"{name}: no ticket, {why}" for name, why in out.items()
+    ]
 
 
 def ask_again(data: Path, door: Door, now: datetime) -> list[str]:
@@ -119,8 +136,9 @@ def hand(data: Path, door: Door, now: datetime) -> list[str]:
     """Ask again the strategies of an older ladder, then write the file into the desk's root, whole
     and swapped in, so the desk never reads half. What could not be asked again is returned."""
     failed = ask_again(data, door, now)
-    _keep(data / ROOT / tickets.TICKETS_ON, json.dumps(made(data, door, now)))
-    return failed
+    file, left_out = made(data, door, now)
+    _keep(data / ROOT / tickets.TICKETS_ON, json.dumps(file))
+    return failed + left_out
 
 
 def main(data: Path, door: Door, now: datetime) -> int:
