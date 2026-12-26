@@ -7,6 +7,7 @@
 "lab/block_cards.py" = "the spec book's pattern parts the faithful one-fund cards need: outside days in a row, a first low after a quiet stretch, a low that turns up, a new low closing at a new high, a down day after a rise; each reads the last few bars alone"
 "lab/batch.py" = "the ladder's batch service: runs many cells, records a bad one and carries on, and takes up where a stopped run left off"
 "lab/grid.py" = "the fast grid engine: each strategy's position after every bar, on whole arrays; it matches the desk's own decisions or refuses"
+"lab/grid_search.py" = "one command searching a whole family of settings over one line under his three stops, after costs, kept setting by setting in a file so a stopped search carries on; the sealed last year refused"
 "lab/grid_relvol.py" = "his relative-volume breakout for many settings at once in whole numbers: a bar's volume over a multiple of the mean before it on a new high, a missing volume refused by the line's name"
 "lab/grid_zscore.py" = "the fast engine's z-score mean reversion in its own file, reading nothing of the engine: a block of length, entry and exit levels answered at once on whole arrays, whether it buys if out and stays if in as the lab's blocks do, a bar floating point cannot call marked unsure, reading no later bar"
 "lab/grid_roc.py" = "the fast engine's rate-of-change momentum: a block of length and level settings answered at once on whole arrays, in the market when the close has risen over the length by more than the level, reading no later bar"
