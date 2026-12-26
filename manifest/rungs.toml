@@ -91,6 +91,7 @@
 "lab/verdict_parts.py" = "the ladder's table: whether a cell goes forward, its table line, and the set's results file and table, given to its callers by lab/verdict.py"
 "lab/blocks.py" = "the spec book's building blocks: entries, exits, stops, filters, each written once as a small stateful class over the desk's own proven indicators, and the one list of each by name with their parameters' ranges"
 "lab/blocks_parts.py" = "the spec book's blocks over a run of day-to-day moves: the big-move stop and Clenow's rising score with its rolling log-slope, imported by lab/blocks.py"
+"lab/block_weights.py" = "the spec book's calm weights: each fund weighed one over the swing of its daily moves over a stated window alone, summing to at most one so nothing is borrowed, a fund too short refused by name"
 "lab/block_bands.py" = "the spec book's Bollinger-band blocks: where the close sits in the bands (%b), an entry on a run of low days and an exit on a high one, over the desk's own window and lower band"
 "lab/block_box.py" = "the spec book's blocks for Darvas's box: an entry on a close over a standing box's top and a stop on a close under the stop the boxes raised, one reading of the boxes shared by both"
 "lab/block_pnf.py" = "the spec book's block for point-and-figure's double top breakout: the rising and falling columns kept from the closes, an entry on the close that first takes a rising column over the last one's top"
