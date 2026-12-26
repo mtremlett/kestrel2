@@ -42,6 +42,7 @@ class _Counted(Pretend):
     def __init__(self, archive: Archive, seed: int) -> None:
         super().__init__(archive, {})
         self._seed, self.met, self.buys = seed, Counter[Fault | None](), 0  #: buys reached the door
+        self.quiet = False  #: True: no random fault, only the ones a scenario sets
         self._nth = Counter[tuple[str, date | None]]()  #: each line's orders so far, by day
         self.bought = Counter[str]()  #: and of which line each was
 
@@ -50,7 +51,7 @@ class _Counted(Pretend):
         self.bought[order.line.symbol] += isinstance(order, Order)
         self._nth[at := (order.line.symbol, self._day)] += 1  #: a fault: seed, day, line, count
         deal = int.from_bytes(sha256(f"{self._seed}/{at}/{self._nth[at]}".encode()).digest())
-        if deal % FAULTY == 0:
+        if deal % FAULTY == 0 and not self.quiet:
             self._faults[order.line.symbol] = RANDOM_FAULTS[deal // FAULTY % len(RANDOM_FAULTS)]
         waiting = self._faults.get(order.line.symbol)
         try:
