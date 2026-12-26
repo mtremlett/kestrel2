@@ -1,4 +1,4 @@
-"""A single share's quiet spell before a buy: depth, narrowing and dry volume, from that day and earlier."""
+"""A share's quiet spell depth, narrowing and dry volume, from that day and earlier."""
 
 from __future__ import annotations
 
