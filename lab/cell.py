@@ -37,6 +37,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal, localcontext
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -364,9 +365,32 @@ def _obv(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bool
     return _turned(grid_volume.obv_held("line", p.close, p.volume, [n for (n,) in settings]))
 
 
-FAMILIES = {
+Family = Callable[[grid.Prices, Any], tuple[grid.Bools, grid.Bools]]
+
+
+def _tenths(rule: Family, at: int) -> Family:
+    """A family whose setting number `at` is a decimal: the search lists it in tenths."""
+
+    def run(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bools, grid.Bools]:
+        return rule(p, [(*s[:at], Decimal(s[at]).scaleb(-1), *s[at + 1 :]) for s in settings])
+
+    return run
+
+
+FAMILIES: dict[str, Family] = {
     "obv": _obv,
     "ema_cross": grid.ema_cross,
+    "triple_ema_stack": grid.triple_ema_stack,
+    "price_vs_ema_vs_time": grid.price_vs_ema_vs_time,
+    "donchian_breakout": grid.donchian_breakout,
+    "keltner_breakout": _tenths(grid.keltner_breakout, 2),
+    "bb_squeeze_breakout": _tenths(grid.bb_squeeze_breakout, 2),
+    "macd_zero_cross": grid.macd_zero_cross,
+    "cci_trend": grid.cci_trend,
+    "cci_mean_revert": grid.cci_mean_revert,
+    "rsi_trend_50": grid.rsi_trend_50,
+    "ema_distance_revert": _tenths(grid.ema_distance_revert, 1),
+    "williams_r": grid.williams_r,
     "roc": _roc,
     "ichimoku": _ichimoku,
     "parabolic_sar": _sar,
