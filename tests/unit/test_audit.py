@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import linecache
 import sqlite3
+import types
 from contextlib import closing
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
@@ -251,6 +253,24 @@ def test_an_edit_in_the_store_files_outside_the_code_that_judges_a_bar_keeps_eve
         monkeypatch.setattr(bars, name, value)
         audit.audit(held)
         assert len(read) == 12 + 3 * (1 + (name == "_leap")), read
+
+
+def test_the_judging_key_moves_on_a_helper_body_or_number_edit_and_not_on_set_order() -> None:
+    """A helper's changed body or a changed upper-case number moves the key; a set constant
+    gives the same text however it was built (hash order differs between processes)."""
+
+    def key(body: str, number: int, names: tuple[str, ...]) -> str:
+        module = types.ModuleType("judge")
+        source = f"LIMIT = {number}\nNAMES = frozenset({names!r})\ndef _near(x):\n    {body}\n"
+        exec(compile(source, "judge.py", "exec"), module.__dict__)  # noqa: S102 - a tiny fixture
+        module.__dict__["_near"].__module__ = "judge"
+        linecache.cache["judge.py"] = (len(source), None, source.splitlines(True), "judge.py")
+        return audit._judging_code(module)
+
+    base = key("return x", 1, ("a", "b"))
+    assert key("return not x", 1, ("a", "b")) != base
+    assert key("return x", 2, ("a", "b")) != base
+    assert key("return x", 1, ("b", "a")) == base
 
 
 def test_a_studied_leveraged_line_is_audited_on_its_own_facts_never_as_a_plain_one(

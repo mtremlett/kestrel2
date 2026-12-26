@@ -90,7 +90,12 @@ def _judging_code(module: Any) -> str:
     thresholds too, so a change to any helper of the judging code moves the key."""
     own = {n: v for n, v in vars(module).items() if inspect.isfunction(v) or inspect.isclass(v)}
     code = [inspect.getsource(v) for n, v in sorted(own.items()) if v.__module__ == module.__name__]
-    return "".join(code) + repr(sorted((n, str(v)) for n, v in vars(module).items() if n.isupper()))
+    shown = [
+        (n, sorted(map(str, v)) if isinstance(v, frozenset | set) else str(v))
+        for n, v in vars(module).items()
+        if n.isupper()
+    ]
+    return "".join(code) + repr(sorted(shown, key=lambda pair: pair[0]))
 
 
 def _rules() -> str:
