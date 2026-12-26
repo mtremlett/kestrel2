@@ -42,15 +42,18 @@ def test_a_trade_closed_today_is_told_once_with_its_worst_and_best_while_held(
     assert len(review) == 1, f"no single review line of the closed IITU trade among {said}"
 
 
-def test_a_trade_is_not_reviewed_while_its_market_is_open_nor_when_still_held(
-    tmp_path: Path,
-) -> None:
+def test_a_closed_trade_waits_for_its_market_to_shut_and_its_days_bar(tmp_path: Path) -> None:
     root, ready = tmp_path / "desk", gateway.Known(gateway.State.READY, "ready")
-    desk, post = _desk(root, IITU=[])
-    now, today = MON.replace(hour=10), MON.date()
+    today = MON.date()
+    old = Bar(today - timedelta(days=3), Decimal(37), Decimal(38), Decimal(36), Decimal(37), 9)
+    new = Bar(today, Decimal(37), Decimal(39), Decimal(36), Decimal(38), 9)
+    desk, post = _desk(root, IITU=[old])
     book.record_rates(root, today, {"GBP": Decimal(1)})
-    buy = Fill("b.02", "x-rsi2-IITU", "IITU", 26, Decimal("37.55"), today - timedelta(days=3))
-    sale = Fill("s.02", "y-rsi2-IITU", "IITU", -10, Decimal("38.40"), today)
-    book._record(root, [buy, sale])
-    running._say(desk, now, ready)  # a part sale, and IITU's market open
+    buy = Fill("b.02", "x-rsi2-IITU", "IITU", 26, Decimal("37.55"), old.day)
+    book._record(root, [buy, Fill("s.02", "y-rsi2-IITU", "IITU", -26, Decimal(38), today)])
+    for hour in (10, 19):  # market open; then shut but today's bar not yet in
+        running._say(desk, MON.replace(hour=hour), ready)
+    assert not [c for c in post.call_args_list if "closed" in str(c.args[0])]
+    desk, post = _desk(root, IITU=[old, new])
+    running._say(desk, MON.replace(hour=10), ready)  # the bar is in, the market still open
     assert not [c for c in post.call_args_list if "closed" in str(c.args[0])]
