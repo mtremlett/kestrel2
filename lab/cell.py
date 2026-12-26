@@ -38,11 +38,13 @@ from datetime import date
 from decimal import Decimal, localcontext
 from pathlib import Path
 
+import numpy as np
+
 from desk.lines import Line
 from desk.spans import DAILY, SPANS
 from desk.store import Bar
 from desk.strategy import ARITHMETIC, STRATEGIES, Action, Rule, _run
-from lab import grid, rulebook
+from lab import grid, grid_ichimoku, grid_roc, grid_sar, rulebook
 from lab.intraday_names import INTRADAY_NAMES
 from lab.presets import STOP_BLOCKS, Overlay
 from lab.spec import Holding, Reads, SpecRule
@@ -335,7 +337,34 @@ def _held(cell: Cell, bars: Sequence[Bar], fed: bool = False, prices: Priced = N
 
 
 #: The families the fast engine answers for many settings at once, searched by `grid_search`.
-FAMILIES = {"ema_cross": grid.ema_cross}
+def _turned(held: grid.Bools) -> tuple[grid.Bools, grid.Bools]:
+    """Enter on the bar a rule first turns in; stay while it stays in."""
+    return held & ~np.c_[np.zeros(len(held), dtype=np.bool_), held[:, :-1]], held
+
+
+def _roc(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bools, grid.Bools]:
+    """Rate of change: (length, level)."""
+    return _turned(grid_roc.held(p.close, [(n, level) for n, level in settings]))
+
+
+def _ichimoku(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bools, grid.Bools]:
+    """Ichimoku: (short, middle, long)."""
+    spans = [(a, b, c) for a, b, c in settings]
+    return _turned(grid_ichimoku.held(p.high, p.low, p.close, spans))
+
+
+def _sar(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bools, grid.Bools]:
+    """Parabolic SAR: (step, ceiling), each in hundredths."""
+    step, ceiling = (np.array([s[k] / 100 for s in settings]) for k in (0, 1))
+    return _turned(grid_sar.parabolic_long(p.high, p.low, p.close, step, ceiling).T)
+
+
+FAMILIES = {
+    "ema_cross": grid.ema_cross,
+    "roc": _roc,
+    "ichimoku": _ichimoku,
+    "parabolic_sar": _sar,
+}
 Decided = (
     list[tuple[int, int | None]] | str
 )  #: the bars each buy and sale was decided on, or why not

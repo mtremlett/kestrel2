@@ -1,13 +1,17 @@
 """One command searches a whole family of settings over one line and carries on where stopped."""
 
 from dataclasses import replace
-from datetime import timedelta
+from datetime import date, timedelta
+from decimal import Decimal
 from pathlib import Path
 
+import numpy as np
 import pytest
 from test_strategy import _walk
 
-from lab import grid_search, history_bars
+from desk.store import Bar
+from lab import cell, grid, grid_ichimoku, grid_roc, grid_sar, grid_search, history_bars
+from lab.presets import Overlay
 
 #: (fast, slow): a tiny list of the EMA cross, the family searched first.
 SETTINGS = ((5, 21), (9, 21), (12, 50), (20, 100))
@@ -66,3 +70,64 @@ def test_a_row_buys_at_the_next_open_on_what_was_known_and_pays_its_costs(tmp_pa
         cut = grid_search.search("ema_cross", until, SETTINGS[:1], tmp_path / f"cut{close}").rows
         assert [x[0] for x in cut[0].trades] == [x[0] for x in rows[0].trades[:2]]
         assert float(cut[0].trades[1][2]) == float(last.open)
+
+
+def _held(name: str, bars: tuple[Bar, ...], setting: tuple[int, ...]) -> grid.Bools:
+    """The family's own rule, bare, after every bar, read from its own file."""
+    p = grid.prices(bars)
+    held: grid.Bools
+    if name == "roc":
+        held = grid_roc.held(p.close, [(setting[0], setting[1])])[0]
+    elif name == "ichimoku":
+        spans = [(setting[0], setting[1], setting[2])]
+        held = grid_ichimoku.held(p.high, p.low, p.close, spans)[0]
+    else:
+        step, ceiling = (np.array([v / 100]) for v in setting)
+        held = grid_sar.parabolic_long(p.high, p.low, p.close, step, ceiling)[:, 0]
+    return held
+
+
+def test_rate_of_change_ichimoku_and_sar_are_searched_under_his_stops_and_a_trail_sells_first(
+    tmp_path: Path,
+) -> None:
+    """`search` takes "roc" (length, level), "ichimoku" (short, middle, long) and
+    "parabolic_sar" (step and ceiling in hundredths): a buy only where the rule first turns in,
+    held only while it stays in, under each of his three stops."""
+    families = {"roc": ((20, 0), (10, 2)), "ichimoku": ((9, 26, 52),), "parabolic_sar": ((2, 20),)}
+    missing = [name for name in families if name not in cell.FAMILIES]
+    assert not missing, f"the search knows no family named {missing}"
+
+    closes = [100 + n for n in range(60)] + [156 - 3 * n for n in range(40)] + [39] * 40
+    half = Decimal("0.5")
+    ridge = tuple(
+        Bar(
+            date(2015, 1, 5) + timedelta(n),
+            Decimal(c),
+            Decimal(c) + half,
+            Decimal(c) - half,
+            Decimal(c),
+            1000,
+        )
+        for n, c in enumerate(closes)
+    )
+    bare = _held("roc", ridge, (20, 0))
+    first_in = int(np.argmax(bare))
+    bare_out = first_in + int(np.argmin(bare[first_in:]))
+    rows = grid_search.search("roc", ridge, ((20, 0),), tmp_path / "ridge").rows
+    trail = next(r for r in rows if r.stop == Overlay.SUPPORT_TRAIL.value)
+    assert not trail.refused and trail.trades, "the trailing stop row made no trade"
+    assert trail.trades[0][1] is not None and trail.trades[0][1] - 1 < bare_out, "no earlier sale"
+    assert len(trail.trades) == 1, "it bought again while the bare rule merely stayed in"
+
+    walk = _walk(3, 800)
+    for name, settings in families.items():
+        found = grid_search.search(name, walk, settings, tmp_path / name)
+        assert found.tried == len(settings) * 3
+        made = 0
+        for row in found.rows:
+            held = _held(name, walk, row.setting)
+            for bought, sold, _, _ in row.trades:
+                end = len(walk) if sold is None else sold - 1
+                assert held[bought - 1 : end].all(), f"{name} {row.setting} {row.stop} held out"
+                made += 1
+        assert made, f"{name} made no trade"
