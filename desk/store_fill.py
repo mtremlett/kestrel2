@@ -493,8 +493,8 @@ def _fetch(b: Batch, asks: list[Page], open_: int) -> None:
 
 
 def _holes_kept(home: Path, notes: dict[str, Any], now: datetime) -> dict[Key, dict[str, date]]:
-    """The holes owed: the earlier passes' kept in the notes, plus those found after the day before
-    the last pass's; that day is kept, so no pass re-walks the whole history."""
+    """The holes owed: the earlier passes' kept in the notes (each checked again), plus those found
+    after the last pass's day; the next search starts from yesterday, whatever is still owed."""
     kept = notes.get("holes") or {"day": None, "found": []}
     since = date.fromisoformat(kept["day"]) if kept["day"] else None
     out: dict[Key, dict[str, date]] = {}
@@ -503,14 +503,14 @@ def _holes_kept(home: Path, notes: dict[str, Any], now: datetime) -> dict[Key, d
         low = (date.fromisoformat(day).toordinal() - 719163) * 86400
         if not _both(home, sql, venue, symbol, span, low, low + 86400):  # else it was filled
             out.setdefault((venue, symbol), {})[span] = date.fromisoformat(day)
+        else:  # filled: the line's later holes are searched for from that day
+            back = date.fromisoformat(day) - timedelta(1)
+            since = None if kept["day"] is None else min(since or back, back)
     for key, spans in holes(home, since).items():
         for span, day in spans.items():
             out.setdefault(key, {})[span] = min(day, out.get(key, {}).get(span, day))
     found = [[*k, s, d.isoformat()] for k, spans in out.items() for s, d in spans.items()]
-    cursor = min(
-        [now.date() - timedelta(1)] + [d - timedelta(1) for v in out.values() for d in v.values()]
-    )
-    notes["holes"] = {"day": cursor.isoformat(), "found": found}
+    notes["holes"] = {"day": (now.date() - timedelta(1)).isoformat(), "found": found}
     return out
 
 

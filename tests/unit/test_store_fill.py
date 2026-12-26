@@ -850,20 +850,21 @@ def test_a_second_store_pass_searches_for_holes_only_after_the_day_the_first_che
     assert told[0] is None and told[-1] == NIGHT.date() - timedelta(1)
 
 
-def test_kept_holes_survive_a_pass_with_the_earlier_day_and_a_filled_one_is_dropped(
-    rig: Rig, monkeypatch: pytest.MonkeyPatch
+def test_a_kept_hole_no_source_fills_never_holds_the_hole_search_back_and_a_later_hole_is_still_found(  # noqa: E501 - the check is named by the card
+    tmp_path: Path,
 ) -> None:
-    rig.put(rig.long, "30m", C, OLD)  # a bar on 2 Nov: that hole is filled
-    notes: dict[str, Any] = {"holes": {"day": "2026-11-20", "found": [
-        ["US", "ABBV", "30m", "2026-11-10"], ["US", "ABBV", "15m", "2026-11-12"],
-        [C.venue, C.symbol, "30m", "2026-11-02"]]}}  # fmt: skip
-    new = {("US", "ABBV"): {"30m": date(2026, 11, 5)}}
-    monkeypatch.setattr(store_fill, "holes", lambda *_: new)
-    got = store_fill._holes_kept(rig.home, notes, NIGHT)
-    assert got == {("US", "ABBV"): {"30m": date(2026, 11, 5), "15m": date(2026, 11, 12)}}
-    assert (
-        notes["holes"]["day"] == "2026-11-04"
-    )  # before the oldest hole owed: a later gap is found
+    rig, quarter = Rig(tmp_path), time(14, 30)  # 26 Dec: a kept hole held every search back
+    for day in [date(2026, 11, d) for d in (16, 17, 18, 19, 20, 23, 24, 25)]:
+        rig.put(rig.long, "daily", W, day)
+        if day.day not in (18, 23):  # two holes in the quarter hours: the 18th and the 23rd
+            rig.put(rig.long, "15m", W, datetime.combine(day, quarter, UTC))
+    notes = {"holes": dict(day="2026-11-17", found=[["US", "ABT", "15m", "2026-11-18"]])}
+    owed = {("US", "ABT"): {"15m": date(2026, 11, 18)}}
+    assert store_fill._holes_kept(rig.home, notes, NIGHT) == owed  # still owed
+    assert notes["holes"]["day"] == "2026-11-24", "a kept hole held the next search back"
+    rig.put(rig.long, "15m", W, datetime.combine(date(2026, 11, 18), quarter, UTC))  # filled
+    later = {("US", "ABT"): {"15m": date(2026, 11, 23)}}
+    assert store_fill._holes_kept(rig.home, notes, NIGHT) == later  # the later hole is found
 
 
 def test_a_runaway_read_of_both_stores_stops_by_name(tmp_path: Path, monkeypatch: Any) -> None:
