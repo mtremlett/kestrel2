@@ -22,15 +22,17 @@ def test_a_day_the_judge_later_drops_is_withdrawn_not_deleted_and_no_line_shrink
     pretend, hot = tk.Archive(), tmp_path / keeper.HOT
     pretend.keep(tmp_path, tk._at(6))
     before = {line: bars.daily(hot, line) for line in tk.LINES}
-    nine = Decimal(9)
     still = [
-        replace(b, open=nine, high=nine, low=nine, close=nine, volume=0) for b in before[tk.UK][-6:]
+        replace(b, open=b.close + 1, high=b.close + 1, low=b.close + 1, close=b.close + 1, volume=0)
+        for b in before[tk.UK][-6:-5]
     ]
     monkeypatch.setattr(keeper, "RULES", "an older set of rules")
     monkeypatch.setattr(
         pretend,
         "daily",
-        lambda line, _day: (*before[line][:-6], *still) if line == tk.UK else before[line],
+        lambda line, _day: (*before[line][:-6], *still, *before[line][-5:])
+        if line == tk.UK
+        else before[line],
     )
     pretend.keep(tmp_path, tk._at(6, 10))
     now = bars.daily(hot, tk.UK)
