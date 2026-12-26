@@ -176,6 +176,8 @@ def test_file_replaces_never_rise() -> None:
 DUPLICATE_NODES = 25
 #: where a name defined in desk/ or lab/ may be used
 USED_IN = ("desk", "lab", "tests", "check.py")
+WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*").findall
+WALKED = ("lab/block_", "lab/judge_rung_", "desk/incidents/")  #: loaded by a folder walk
 
 
 @functools.cache
@@ -250,18 +252,21 @@ def _top_names(source: str) -> list[str]:
 
 
 def _unused(ref: str | None) -> list[str]:
-    """Each top-level name in desk/ and lab/ written nowhere but its own definition, in
-    desk/, lab/, tests/ or check.py: code that nothing runs, as path:name."""
-    product = _sources(ref)
-    text = "\n".join(_sources(ref, USED_IN).values())
-    words: dict[str, int] = {}
-    for word in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text):
-        words[word] = words.get(word, 0) + 1
+    return _unused_in(_sources(ref), _sources(ref, USED_IN))
+
+
+def _unused_in(product: dict[str, str], written: dict[str, str]) -> list[str]:
+    """Each top-level name of product written nowhere but its own definition, in desk/, lab/ or
+    check.py: code that nothing runs, as path:name. A test is no use (RB-963): a part only its
+    test calls runs in no program. A module a folder walk loads has no caller to name, so
+    there a test's word counts."""
+    inside = Counter(w for p, s in written.items() if not p.startswith("tests/") for w in WORD(s))
+    tested = {w for p, s in written.items() if p.startswith("tests/") for w in WORD(s)}
     return [
         f"{p}:{n}"
         for p, s in sorted(product.items())
         for n in _top_names(s)
-        if words.get(n, 0) <= 1
+        if inside[n] <= 1 and not (n in tested and p.startswith(WALKED))
     ]
 
 
@@ -293,6 +298,20 @@ def test_duplicate_function_bodies_never_rise() -> None:
         _duplicates(_sources(None)),
         "Call the one that exists instead of writing it again.",
     )
+
+
+def test_a_definition_only_its_own_test_calls_is_unused() -> None:
+    """RB-963: next_send_moment, lab/grid_queue.py and lab/pooled_run.py passed this guard with
+    no caller but their tests. Planted: one name only a test writes, one a program writes, and
+    one a folder walk loads."""
+    planted = {
+        "desk/a.py": "def only_tested() -> None: ...\n\n\ndef called() -> None: ...\n",
+        "desk/b.py": "from desk.a import called\n\ncalled()\n",
+        "lab/block_x.py": "def walked() -> None: ...\n",
+        "lab/judge_rung_9.py": "def walked_too() -> None: ...\n",
+    }
+    tests = {"tests/unit/test_a.py": "only_tested()\ncalled()\nwalked()\nwalked_too()\n"}
+    assert _unused_in(planted, planted | tests) == ["desk/a.py:only_tested"]
 
 
 def test_unused_definitions_never_rise() -> None:
