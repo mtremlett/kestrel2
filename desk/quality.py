@@ -15,6 +15,7 @@ import sys
 import time as clocks
 from collections.abc import Callable, Container, Iterable, Iterator, Sequence
 from datetime import UTC, date, datetime, time, timedelta
+from decimal import Decimal
 from functools import partial
 from pathlib import Path
 from typing import NamedTuple, TypeVar, cast
@@ -567,6 +568,22 @@ def _units(db: str, path: Path, lines: list[Line], now: datetime) -> str:
     return f"{db} wrong units: {len(odd)}{first}"
 
 
+def _leaps(db: str, path: Path, lines: list[Line]) -> str:
+    """One table row: held days standing over three times or under a third of both neighbours'
+    close, where the line records no split on that day; goal none."""
+    odd = []
+    for line in lines:
+        held = sorted(backfill._held(path, line), key=lambda b: b.day)
+        split_days = {day for day, _ in line.splits}
+        for before, bar, after in zip(held, held[1:], held[2:], strict=False):
+            ratios = (bar.close / before.close, bar.close / after.close)
+            wild = all(r > 3 for r in ratios) or all(r < Decimal(1) / 3 for r in ratios)
+            if wild and bar.day not in split_days:
+                odd.append((line.symbol, bar.day))
+    first = f", the first {odd[0][0]} {odd[0][1]}" if odd else ""
+    return f"{db} moves over three times: {len(odd)}{first}"
+
+
 def table(paths: dict[str, Path], lines: Iterable[Line], now: datetime) -> str:
     """The hourly table: per database and span, the share fresh, the faults and the gaps, its golden
     lines (green, or each red cell with why), then its register of sources (each newest daily
@@ -589,6 +606,7 @@ def table(paths: dict[str, Path], lines: Iterable[Line], now: datetime) -> str:
         ]
         rows.append(f"{db} golden: {', '.join(red) or 'green'}")
         rows.append(_units(db, path, held, now))
+        rows.append(_leaps(db, path, held))
         counts, replaced = register(path, held)
         rows.append(f"{db} sources: {counts}; replaced: {', '.join(replaced) or 'none'}")
     return "\n".join(rows)

@@ -71,6 +71,24 @@ def test_the_hourly_table_counts_each_databases_wrong_unit_days_and_names_the_fi
     assert "live wrong units: 0" in quality.table({"live": clean}, [SPY], NOW)
 
 
+def test_the_hourly_table_counts_each_databases_unexplained_three_times_days_and_names_the_first(
+    tmp_path: Path,
+) -> None:
+    """RB-854: NVDA 4.8 times and MSTR 9 times in a day, no split, unseen by the table."""
+    clean = seeded(tmp_path / "clean", set())
+    jumped = seeded(tmp_path / "jumped", {DAYS[2]})
+    with closing(sqlite3.connect(jumped.with_name(bars.HISTORY))) as held, held:
+        row = held.execute("SELECT * FROM bar WHERE at = ?", (DAYS[1].toordinal(),)).fetchone()
+        over = [str(Decimal(p) * Decimal("4.8")) for p in row[4:8]]
+        held.execute(
+            "INSERT INTO bar VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (*row[:3], DAYS[2].toordinal(), *over, *row[8:]),
+        )
+    shown = quality.table({"live": jumped}, [SPY], NOW)
+    assert "live moves over three times: 1, the first SPY 2026-11-11" in shown, shown
+    assert "live moves over three times: 0" in quality.table({"live": clean}, [SPY], NOW)
+
+
 def test_planted_gaps_are_backfilled_and_the_line_is_green(tmp_path: Path) -> None:
     path = seeded(tmp_path, {DAYS[1], DAYS[3]})
     said = quality.monitor(path, [SPY], lambda _l, d: [bar(d)], lambda _l, _d: Refused("no"), NOW)
