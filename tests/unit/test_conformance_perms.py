@@ -52,4 +52,6 @@ def test_a_part_filled_sale_leaves_no_stop_resting_over_no_share(
     conformance.live(side, run, said.__setitem__)
     left = (broker.working(), broker.holdings(), broker.stops())
     failed = said["the account left as found"].startswith(conformance.FAILED)
-    assert left == ((), (), ()) or failed, f"left {left}; told {said['the account left as found']}"
+    told = said["the account left as found"]
+    assert left == ((), (), ()) or failed, f"left {left}; told {told}"
+    assert not failed or "stops still resting" in told or left[1], told
