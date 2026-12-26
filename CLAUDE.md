@@ -44,7 +44,7 @@ rulings, written with its options and reason in its lane's part of `docs/DECISIO
     python check.py              everything (the gate for a merge, run by GitHub)
     python check.py --fast       format, lint and guards on every core (about 25 s), before every push
     python check.py --scenes     the scenes alone, in plain English
-    python check.py --ship       the inner loop (--changed), then commit, push, open the PR
+    python check.py --ship       --fast and the change's own tests, then commit, push, open the PR
 
 ## How code reaches main
 
