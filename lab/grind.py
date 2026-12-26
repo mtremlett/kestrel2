@@ -59,7 +59,7 @@ def walk(
             most -= spent
         said.append(f"wide pass: {len(ranges)} families, {reached} of {len(lines)} lines")
     for family, settings in ranges.items():
-        spent, _, text = _day(family, settings, lines, bars_of, folder, most)
+        spent, _, text = _day(family, settings, lines, bars_of, folder, most, wide)
         said.append(text)
         most -= spent
     return "\n".join(said)
@@ -75,6 +75,31 @@ def _spread(settings: Sequence[tuple[int, ...]], count: int) -> Sequence[tuple[i
     return tuple(settings[round(i * last / (count - 1))] for i in range(count))
 
 
+def close(
+    settings: Sequence[tuple[int, ...]], count: int, rows: Sequence[grid_search.Row]
+) -> tuple[tuple[int, ...], ...]:
+    """The closer look after a spaced one of `count`: the unlooked settings lying between two
+    neighbouring spaced settings that both earned above nothing after costs under some stop."""
+    spaced = _spread(settings, count)
+    earned = {r.setting for r in rows if r.yearly is not None and r.yearly > 0}
+    at = {s: i for i, s in enumerate(settings)}
+    chosen: set[tuple[int, ...]] = set()
+    for low, high in zip(spaced, spaced[1:], strict=False):
+        if low in earned and high in earned:
+            chosen.update(settings[at[low] + 1 : at[high]])
+    return tuple(s for s in settings if s in chosen)
+
+
+def _todo(
+    settings: Sequence[tuple[int, ...]], wide: int, file: Path, family: str, bars: Sequence[Bar]
+) -> Sequence[tuple[int, ...]]:
+    """What a line looks at: all of `settings`, or the spaced ones and the close ones."""
+    if wide <= 0:
+        return settings
+    rows = grid_search.search(family, bars, (), file, 0).rows if file.is_file() else ()
+    return (*_spread(settings, wide), *close(settings, wide, rows))
+
+
 def _day(
     family: str,
     settings: Sequence[tuple[int, ...]],
@@ -82,24 +107,28 @@ def _day(
     bars_of: Callable[[Line], Sequence[Bar]],
     folder: Path,
     most: int,
+    close_of: int = 0,
 ) -> tuple[int, int, str]:
     """(settings tried now, lines done, the day line) of one family."""
-    tried_now, tried, done = 0, 0, 0
+    tried_now, tried, done, total = 0, 0, 0, 0
     passed: list[str] = []
     started = time.monotonic()
     for line in lines:
         file = folder / f"{family}-{line.venue}-{line.symbol}.jsonl"
         if most - tried_now <= 0 and not file.is_file():
+            total += len(settings)
             continue
         bars = bars_of(line)
         if not bars:
             passed.append(f"; passed over {line.symbol}: no prices before the seal")
             continue
-        before = _kept(file, tried_now, most, family, line, settings, bars)
+        todo = _todo(settings, close_of, file, family, bars)
+        before = _kept(file, tried_now, most, family, line, todo, bars)
         tried_now += before[0]
         tried += before[1]
-        done += before[1] == len(settings)
-    left = (len(lines) - len(passed)) * len(settings) - tried
+        total += len(todo)
+        done += before[1] == len(todo)
+    left = total - tried
     seconds = max(time.monotonic() - started, 1e-9)
     hours = f"{left * seconds / tried_now / 3600:.1f}" if tried_now else "not known"
     return (

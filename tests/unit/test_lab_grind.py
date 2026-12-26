@@ -113,4 +113,33 @@ def test_every_line_gets_its_wide_pass_before_any_line_gets_a_close_one(tmp_path
     grind.walk(ranges, lines, lambda _: walk, tmp_path, 100, wide=2)
     for family, settings in ranges.items():
         for line in lines:
-            assert held(tmp_path, family, line) == set(settings), (family, line)
+            file = tmp_path / f"{family}-{line.venue}-{line.symbol}.jsonl"
+            rows = grid_search.search(family, walk, (), file, 0).rows
+            close = set(grind.close(settings, 2, rows))
+            assert held(tmp_path, family, line) == {settings[0], settings[-1]} | close
+
+
+def test_the_close_look_tries_only_between_two_neighbouring_spaced_settings_that_both_earned() -> (
+    None
+):
+    """RB-962 (2): `grind.close(settings, count, rows)` is the closer look after a spaced one of
+    `count` settings: only the settings between two neighbouring spaced settings that both earned
+    a yearly return above nothing after costs under at least one stop; never the spaced ones."""
+    from lab import grid_search, grind
+
+    settings = tuple((n,) for n in range(2, 12))
+    spaced = ((2,), (5,), (8,), (11,))
+
+    def rows(earned: set[tuple[int, ...]]) -> list[grid_search.Row]:
+        out = []
+        for s in spaced:
+            out.append(grid_search.Row(s, "fixed", (), None, -0.02, None, None))
+            yearly = 0.05 if s in earned else None
+            out.append(grid_search.Row(s, "trail", (), None, yearly, None, None))
+        return out
+
+    assert tuple(grind.close(settings, 4, rows({(2,), (5,), (11,)}))) == ((3,), (4,))
+    assert tuple(grind.close(settings, 4, rows({(11,)}))) == ()
+    assert tuple(grind.close(settings, 4, rows({(2,), (8,)}))) == ()
+    every = tuple(s for s in settings if s not in spaced)
+    assert tuple(grind.close(settings, 4, rows(set(spaced)))) == every
