@@ -657,28 +657,38 @@ def test_a_book_apart_the_session_after_its_fault_with_none_of_its_own_is_red_by
     assert not [words for words in broken if "world 4" in words], broken
 
 
+def test_a_planted_fault_keeps_its_cause_until_the_desk_can_put_it_right_and_a_day_with_none_open_is_unplanted() -> (  # noqa: E501 - the card names this test
+    None
+):
+    """Root-blocker row 871: a planted fault stays open till the desk can act on its line."""
+    met, shut, opened = date(2020, 4, 9), date(2020, 4, 13), date(2020, 4, 14)
+    for kind in ("a stray holding", "a lost stop", "a gap halt"):
+        record = simcity_world.Planted(kind, "VOD.L", met)
+        still, cause = simcity_world.carried((record,), shut, {"VOD.L"}, {"VOD.L"})
+        assert cause == kind, (kind, cause)
+        assert still == (record,), still
+        closed, after = simcity_world.carried(still, opened, {"VOD.L"}, set())
+        assert (closed, after) == ((), ""), (kind, closed, after)
+        same_day, _ = simcity_world.carried((record,), met, {"VOD.L"}, set())
+        assert same_day == (record,), "a record never closes on the day it is met"
+    stray = simcity_world.Planted("a stray holding", "VOD.L", met)
+    _, both = simcity_world.carried((stray,), shut, {"VOD.L", "AAPL"}, {"VOD.L", "AAPL"})
+    assert both == "", "a second line apart with no record of its own leaves the day unexplained"
+    none_open, unplanted = simcity_world.carried((), shut, {"VOD.L"}, {"VOD.L"})
+    assert (none_open, unplanted) == ((), "")
+
+
 def test_a_stray_left_over_a_shut_market_carries_yesterdays_cause_and_one_with_a_bar_or_unequal_shares_does_not() -> (  # noqa: E501 - the card names this test
     None
 ):
-    costs, nil = Charges(*(Decimal(0),) * 5), Decimal(0)
-
-    def apart(on: date, *lines: str) -> Record:
-        return Record(on, None if lines else nil, costs, nil, lines, nil, 0, (), 0)
-
-    thursday, today = apart(date(2020, 4, 9), "ERNS"), apart(date(2020, 4, 13), "ERNS")
-    cause = "shares behind its back"
-
-    def ask(before: Record, why: str, strays: set[str], broker: int, priced: set[str]) -> str:
-        book, theirs = {"ERNS": 21}, {"ERNS": broker}
-        return simcity_world.carried(before, why, today, strays, book, theirs, priced)
-
-    assert ask(thursday, cause, {"ERNS"}, 21, set()) == cause
-    assert ask(thursday, cause, {"ERNS"}, 21, {"ERNS"}) == ""
-    assert ask(thursday, cause, {"ERNS"}, 20, set()) == ""
-    assert ask(thursday, cause, set(), 21, set()) == ""
-    assert ask(apart(date(2020, 4, 9)), cause, {"ERNS"}, 21, set()) == ""
-    assert ask(thursday, "", {"ERNS"}, 21, set()) == ""
-    quiet = apart(date(2020, 4, 13))
-    assert (
-        simcity_world.carried(thursday, cause, quiet, {"ERNS"}, {}, {}, ()) == ""
-    ), "no line apart"
+    """A stray kept over a shut market keeps its cause; a bar or shares moved end it."""
+    stray, shut = (
+        simcity_world.Planted("a stray holding", "ERNS", date(2020, 4, 9)),
+        date(2020, 4, 13),
+    )
+    _, kept = simcity_world.carried((stray,), shut, {"ERNS"}, {"ERNS"})
+    assert kept == "a stray holding"
+    assert simcity_world.carried((stray,), shut, {"ERNS"}, set()) == ((), ""), "a bar today"
+    even, uneven = {"ERNS": 21}, {"ERNS": 20}
+    assert simcity_world.excused(kept, {"ERNS"}, even, even) == kept
+    assert simcity_world.excused(kept, {"ERNS"}, even, uneven) == "", "shares moved"
