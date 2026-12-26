@@ -80,6 +80,23 @@ def test_the_batch_on_file_names_only_rows_that_are_written() -> None:
     assert set(frozen) <= set(card_rows.rows())
 
 
+def test_no_row_of_the_batch_on_file_is_refused_as_the_code_stands() -> None:
+    """RB-941: all 35 stood refused on 26 Dec, some since 25 Dec, and nothing said so."""
+    frozen = tomllib.loads(card_freeze.FROZEN_ROWS.read_text(encoding="utf-8"))["rows"]
+    assert frozen, "no row is frozen: nothing can be judged"
+    whys = {name: card_freeze.refusal(name) for name in frozen}
+    refused = [f"{n}: {why.removeprefix(f'{n}: ')}" for n, why in whys.items() if why]
+    assert not refused, (
+        f"{len(refused)} of {len(frozen)} frozen rows can no longer be judged:\n"
+        + "\n".join(refused)
+        + "\nLooking at no result, compare each row's holdings (lab.card_board.read, its `decided`)"
+        " on the same bars, by the code it was frozen on and by this. The same: write its new"
+        " lab.card_freeze.mark in lab/cards_frozen.toml with a dated note. Different: take it out"
+        " of [rows] and name it in the note with its first differing session and the commit; put"
+        " back later, it is a new try."
+    )
+
+
 def test_a_card_no_second_reader_confirmed_or_changed_since_they_did_is_never_judged(
     batch: Path,
 ) -> None:
