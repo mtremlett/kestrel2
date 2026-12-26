@@ -5,11 +5,15 @@ import random
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
+from typing import cast
 
+import numpy as np
 import pytest
+from test_strategy import _walk
 
 from desk.store import Bar
-from lab import history_bars, pooled_run, pooled_sets
+from lab import grid_search, history_bars, pooled_run, pooled_sets
 from lab.presets import STOP_BLOCKS
 
 START = date(2010, 1, 4)
@@ -56,3 +60,27 @@ def test_a_familys_written_settings_run_pooled_over_every_line_on_the_later_year
     short = {**rising, "UP5": rising["UP5"][:-10]}
     with pytest.raises(ValueError, match="UP5"):
         pooled_run.run("ema_cross", short, split)
+
+
+def test_a_pooled_run_scores_each_written_setting_and_stop_over_every_line_as_the_one_line_search_does(  # noqa: E501 - the box's named check
+    tmp_path: Path,
+) -> None:
+    """Over the whole bars, each book's row for a line, keyed as the one-line search keys its
+    rows, compounds to the gain that search reports for that setting and stop on that line."""
+    lines = {f"W{seed}": _walk(seed, 800) for seed in (3, 4, 5)}
+    written = [cast("tuple[int, ...]", s) for s in pooled_sets.chosen("ema_cross")]
+    books = pooled_run.books("ema_cross", lines, START)
+    per_line = [
+        grid_search.search("ema_cross", bars, written, tmp_path / name).rows
+        for name, bars in lines.items()
+    ]
+    called = set.intersection(
+        *({f"{r.setting} {r.stop}" for r in rows if not r.refused} for rows in per_line)
+    )
+    assert called and set(books) == called
+    for n, rows in enumerate(per_line):
+        for row in (r for r in rows if not r.refused):
+            days = books[f"{row.setting} {row.stop}"]
+            assert days.shape == (len(lines), 800)
+            assert float(np.prod(1 + days[n]) - 1) == pytest.approx(row.gain, rel=1e-9)
+    assert pooled_run.run("ema_cross", lines, START).tries == len(written) * len(STOP_BLOCKS)
