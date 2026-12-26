@@ -195,3 +195,24 @@ def test_a_pound_lines_day_that_moves_by_the_days_pound_rate_is_named_a_dollar_d
     assert store_repair.dollar_days(store, dollars) == (days[4],)
     assert store_repair.dollar_days(store, fifth) == ()
     assert store_repair.dollar_days(store, usd) == ()
+
+
+def test_a_line_held_only_in_the_history_store_is_repaired_by_the_command(tmp_path: Path) -> None:
+    """RB-748: EWU is held, not polled; the command reads its stretch again from the broker."""
+    ewu = Line("EWU", "US", "USD", 1)
+    assert "EWU" not in {line.symbol for line in POLLED_LINES}
+    days = [date(2005, 2, d) for d in (21, 22, 23, 24, 25, 28)]
+    store = tmp_path / "bars.db"
+    with bars.writing(store, Source.STOOQ_DAILY) as round_:
+        round_.days(ewu, [_bar(d, "20") for d in days])
+    asked: list[Line] = []
+
+    def ask(line: Line, first: date, last: date) -> Sequence[Bar]:
+        asked.append(line)
+        return [_bar(d, "30") for d in days if first <= d <= last]
+
+    span = [str(days[0]), str(days[-1])]
+    assert store_repair.main(store, ["QQZZ", *span], ask) == 1 and asked == []
+    assert store_repair.main(store, ["EWU", *span, "WRITE"], ask) == 0
+    assert asked == [ewu]
+    assert [b.close for b in bars.daily(store, ewu)] == [Decimal("30.0000")] * len(days)
