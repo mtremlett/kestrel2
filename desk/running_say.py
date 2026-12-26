@@ -9,11 +9,11 @@ from __future__ import annotations
 import csv
 import sqlite3
 from collections.abc import Callable, Mapping, Sequence
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from functools import partial
 from pathlib import Path
 
-from desk import gateway, messenger, rsi_alarm, venues
+from desk import book, gateway, messenger, rsi_alarm, venues
 from desk.gateway import Known, State
 from desk.messenger_parts import DOOR_SECONDS, SUMMARY_SECONDS, Mail, Patience, Unsure
 from desk.running_notes import DAY, RECOVERED, TROUBLE, UNCLEAN, ZOO_NOTE, Desk, Note, _note, notes
@@ -111,6 +111,7 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
     if gateway.WAKES <= local.time() < messenger.SLEEPS:
         told.append(partial(messenger.remind, root, now, post))
     told += did
+    told += _closed_review(desk, now, post)
     for tell in (t for t in told if sum(map(_shut, faults)) < 2):
         try:  #: a door shut twice is knocked on no more
             tell()
@@ -123,6 +124,32 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
     if desk.mail:
         _mail_summary(root, now, desk.mail, faults)
     _raise_or_note(root, now, faults)
+
+
+def _closed_review(desk: Desk, now: datetime, post: messenger.Post) -> list[Tell]:
+    """One message for each trade closed today: the lowest and highest price it stood at from the
+    day it was bought to the day it was sold, read from the daily bars. A symbol with no bar in
+    those days is told so in words, never as a price; each goes under its own name, so once."""
+    today, tells = venues.uk_time(now).date(), list[Tell]()
+    bars = {line.symbol: series for line, series in desk.held(today)[0].items()}
+    shares, opened = dict[str, int](), dict[str, date]()
+    for fill in book.fills(desk.root):
+        if shares.get(fill.symbol, 0) <= 0:
+            opened[fill.symbol] = fill.day
+        shares[fill.symbol] = shares.get(fill.symbol, 0) + fill.quantity
+        if shares[fill.symbol] > 0 or fill.quantity > 0 or fill.day != today:
+            continue
+        start = opened[fill.symbol]
+        seen = [b for b in bars.get(fill.symbol, ()) if start <= b.day <= today]
+        words = (
+            f"lowest {min(b.low for b in seen)}, highest {max(b.high for b in seen)}"
+            if seen
+            else "no daily bar for those days"
+        )
+        text = f"🔎 {fill.symbol} closed, bought {start:%d %b}, sold {today:%d %b}: {words}"
+        name = f"review {fill.symbol} {start}"
+        tells.append(partial(messenger.send, desk.root, now, name, text, post))
+    return tells
 
 
 def _mail_summary(root: Path, now: datetime, mail: Mail, faults: list[Exception]) -> None:
