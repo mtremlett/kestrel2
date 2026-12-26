@@ -75,10 +75,8 @@ def past(root: Path) -> list[Past]:
         return {int(k): v for k, v in row.items()} if all(map(str.isdigit, row)) else row
 
     path = root / FINDINGS
-    if not path.exists():
-        return []
-    kept = json.loads(path.read_text("utf-8"), object_hook=numbered)  # bounded: NIGHTS_KEPT nights
-    return [Past(**night) for night in kept]
+    text = path.read_text("utf-8") if path.exists() else "[]"  # bounded: NIGHTS_KEPT nights
+    return [Past(**night) for night in json.loads(text, object_hook=numbered)]
 
 
 def keep(root: Path, nights: Sequence[Past]) -> None:
@@ -92,9 +90,8 @@ def mark(worlds: Sequence[int], lines: Iterable[str]) -> str:
     """How a night's worlds were dealt: its seeds and the set of lines it may trade, whatever their
     order; one line more or fewer re-deals every world, so is a new mark (root-blocker row 769)."""
     kinds = ",".join(sorted(set(lines)))
-    return (
-        f"{worlds}{LINES_AFTER}{sha256(kinds.encode()).hexdigest()[:8]}" if kinds else str(worlds)
-    )
+    tag = sha256(kinds.encode()).hexdigest()[:8]
+    return f"{worlds}{LINES_AFTER}{tag}" if kinds else str(worlds)
 
 
 def _lines(seeds: str) -> str:
@@ -105,11 +102,8 @@ def _lines(seeds: str) -> str:
 def beside(worlds: int, nights: Sequence[Past], seeds: str) -> list[Past]:
     """The nights a night is set beside, the last of them: of the SAME worlds by number, or, where
     none of those has a verdict, of as many, so no red turns green for want of a night."""
-    size = [
-        n
-        for n in nights
-        if n.worlds == worlds and n.verdict is not None and _lines(n.seeds) == _lines(seeds)
-    ]
+    size = [n for n in nights if n.worlds == worlds and n.verdict is not None]
+    size = [n for n in size if _lines(n.seeds) == _lines(seeds)]
     return [n for n in size if seeds and n.seeds == seeds] or size
 
 
@@ -155,10 +149,14 @@ def _own_nights(f: Finding, nights: Sequence[Past]) -> dict[int, Mapping[str, in
 def standing(night: Night, last: Past, before: Sequence[Past]) -> Iterator[str]:
     """The alarms the last night kept that still stand (RB-666): each row as far above what it was
     before it rose, so no repeat and no age clears one. A red night of before nights kept theirs is
-    judged again beside those before it."""
+    judged again beside those before it; one raised only beside another dealing falls (RB-865)."""
+    from desk.simcity import NO_FAULT  # noqa: PLC0415 - simcity gives this module out: a load cycle
+
     then = {k: Finding(n, None, (last.by_world or {}).get(k, {})) for k, n in last.rows.items()}
     own = [n for n in before if n.seeds == last.seeds] if last.seeds else before  #: RB-755 (B)
     kept = alarms(then, last.worlds, own, last.seeds) if last.risen is None else last.risen
+    dealt = {n.dealt for n in own if n.verdict is not None}  #: what its alarms were set beside
+    kept = () if dealt and last.dealt not in dealt and NO_FAULT not in night.rows else kept
     for head, key, was, tail, whole, world in (RISEN.findall(said)[0] for said in kept):  #: or dies
         f = night.rows.get(key, Finding(0, None))
         now = f.count if whole else f.by_world.get(int(world), 0)
