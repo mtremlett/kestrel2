@@ -239,6 +239,30 @@ def test_a_daily_price_in_pence_among_pounds_never_reaches_the_store_from_any_so
         assert held.days(PENCE, [_bar("55.34")]) == 1
 
 
+def test_a_daily_move_over_three_times_that_no_split_explains_is_refused_and_named(
+    tmp_path: Path,
+) -> None:
+    day = NOON.date()
+    split = replace(DOLLARS, splits=frozenset({(day, Decimal("0.2"))}))
+    cases = (
+        (DOLLARS, "585", 0),
+        (split, "20", 1),
+        (DOLLARS, "40", 1),
+        (DOLLARS, "30", 0),
+        (DOLLARS, "300", 1),
+    )
+    for n, (line, close, kept) in enumerate(cases):
+        store = tmp_path / str(n) / bars.LIVE
+        store.parent.mkdir()
+        with bars.writing(store, bars.Source.IBKR) as held:
+            held.days(line, [replace(_bar("100"), day=day - timedelta(1))])
+        with bars.writing(store, bars.Source.ARCHIVE) as held:
+            assert held.days(line, [_bar(close)]) == kept, close
+            assert bool(held.astray) == (not kept), close
+            if not kept:
+                assert line.symbol in held.astray[0] and str(day) in held.astray[0]
+
+
 def test_a_price_whose_unit_is_not_known_is_refused_by_name_and_its_answer_kept(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
