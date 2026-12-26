@@ -236,12 +236,20 @@ def test_a_macro_series_held_nowhere_is_asked_for_its_whole_history_once_then_on
     env = {"FRED_API_KEY": HIDDEN}
     assert collector.run(tmp_path, env, NOW, _fred) == 0
     assert len(collector.macro(tmp_path, "CPIAUCSL", NOW)) == 40
-    first = [address for address in asked if "series_id=CPIAUCSL" in address]
+    first = [
+        address
+        for address in asked
+        if "series_id=CPIAUCSL" in address and "output_type" not in address
+    ]
     assert len(first) == 1 and "limit=" not in first[0], first
     asked.clear()
     later = NOW + timedelta(days=1)
     assert collector.run(tmp_path, env, later, _fred) == 0
-    again = [address for address in asked if "series_id=CPIAUCSL" in address]
+    again = [
+        address
+        for address in asked
+        if "series_id=CPIAUCSL" in address and "output_type" not in address
+    ]
     assert len(again) == 1 and "limit=" in again[0], again
     assert len(collector.macro(tmp_path, "CPIAUCSL", later)) == 40
 
@@ -296,7 +304,9 @@ def test_a_locked_history_store_is_named_with_its_wait_and_the_other_vendors_sti
     err = capsys.readouterr().err
     waiter = f"pid {os.getpid()} ({Path(sys.argv[0]).name or 'python'})"  # the collector waits
     assert f"fred: {waiter} waited 0.01 seconds for {file}, held by another (holder unknown)" in err
-    assert err.count("StoreWait") + err.count(" waited ") == 1 and HIDDEN not in err  # told once
+    assert (
+        err.count("StoreWait") + err.count(" waited ") == 2 and HIDDEN not in err
+    )  # once a source
     assert ("news", "gnews") in _held(tmp_path) and ("macro", "DGS10") not in _held(tmp_path)
 
 
@@ -414,9 +424,42 @@ def test_each_named_economic_series_held_only_in_part_is_asked_whole_once_then_n
     assert collector.run(tmp_path, env, now, _fred) == 0
     names = collector.SERIES
     assert len(names) == 23
-    first = {s: [a for a in asked if f"series_id={s}&" in a + "&"] for s in names}
+    first = {
+        s: [a for a in asked if f"series_id={s}&" in a + "&" and "output_type" not in a]
+        for s in names
+    }
     assert [s for s, got in first.items() if len(got) != 1 or "limit=" in got[0]] == []
     asked.clear()
     assert collector.run(tmp_path, env, now + timedelta(days=1), _fred) == 0
-    later = {s: [a for a in asked if f"series_id={s}&" in a + "&"] for s in names}
+    later = {
+        s: [a for a in asked if f"series_id={s}&" in a + "&" and "output_type" not in a]
+        for s in names
+    }
     assert [s for s, got in later.items() if len(got) != 1 or "limit=" not in got[0]] == []
+
+
+def test_us_inflation_is_kept_as_first_printed_with_its_release_day_and_never_seen_before_it(
+    tmp_path: Path,
+) -> None:
+    now = datetime(2026, 11, 16, 22, 15, tzinfo=UTC)
+    first = [
+        {"date": "2026-09-01", "value": "323.9", "realtime_start": "2026-10-24"},
+        {"date": "2026-10-01", "value": "324.8", "realtime_start": "2026-11-13"},
+    ]
+    revised = [{"date": "2026-09-01", "value": "324.2"}, {"date": "2026-10-01", "value": "325.0"}]
+    asked: list[str] = []
+
+    def ask(address: str) -> bytes:
+        assert HIDDEN in address
+        asked.append(address)
+        rows = first if "output_type=4" in address else revised
+        return json.dumps({"observations": rows}).encode()
+
+    assert collector.run(tmp_path, {"FRED_API_KEY": HIDDEN}, now, ask) == 0
+    prints = [a for a in asked if "output_type=4" in a]
+    assert prints and all("series_id=CPIAUCSL" in a and "1994-01-01" in a for a in prints)
+    september = (date(2026, 9, 1), Decimal("323.9"), date(2026, 10, 24))
+    october = (date(2026, 10, 1), Decimal("324.8"), date(2026, 11, 13))
+    assert collector.first_prints(tmp_path, "CPIAUCSL", date(2026, 11, 12)) == (september,)
+    assert collector.first_prints(tmp_path, "CPIAUCSL", date(2026, 11, 13)) == (september, october)
+    assert collector.macro(tmp_path, "CPIAUCSL", now)[-1] == (date(2026, 10, 1), Decimal("325.0"))
