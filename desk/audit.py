@@ -55,30 +55,20 @@ def _audited(path: Path, venue: str, symbol: str, span: str) -> tuple[int, list[
     return len(every_day), told
 
 
-DOLLAR_DAY = Decimal("0.02")  #: how near the day's pound rate a pound line's move says dollars
-
-
 def _dollar_days(path: Path, line: Line, kept: list[store.Bar]) -> list[str]:
-    """Each day a one-for-one pound line's close moved from the day before by that day's
-    pound rate, up or down, within 2 in 100: a day kept in dollars. Nothing is changed."""
-    if line.leverage != 1 or line.currency != "GBP":
-        return []
+    """Each day the store's own judge (`store_parts.pound_days`) names a pound line's dollar day:
+    a move by that day's pound rate that the line does not record. Nothing is changed."""
     try:
-        rate = {b.day: b.close for b in bars.daily(path, lines.POUND)}
+        rates = {b.day: b.close for b in bars.daily(path, lines.POUND)}
     except LookupError:  # a store that never held the pound rate has no day to judge by
         return []
-    told = []
-    for before, after in zip(kept, kept[1:], strict=False):
-        pound = rate.get(after.day)
-        if pound is None or before.close == 0 or after.close == 0:
-            continue
-        ratio = after.close / before.close
-        if min(abs(ratio * pound - 1), abs(ratio / pound - 1)) <= DOLLAR_DAY:
-            told.append(
-                f"{after.day}: close moved {ratio - 1:.0%} from {before.day}, by that day's "
-                f"pound rate {pound}: a day kept in dollars, not a pound price"
-            )
-    return told
+    named = set(store_parts.pound_days(line, kept, rates))
+    return [
+        f"{after.day}: close moved {after.close / before.close - 1:.0%} from {before.day}, by "
+        f"that day's pound rate {rates[after.day]}: a day kept in dollars, not a pound price"
+        for before, after in zip(kept, kept[1:], strict=False)
+        if after.day in named
+    ]
 
 
 SPLICE = Decimal("0.25")  #: a plain line's one-day move past this where its source changes
@@ -206,9 +196,17 @@ def _judging_code(modules: tuple[Any, ...], roots: tuple[Any, ...]) -> str:
 
 def _rules() -> str:
     """The code that judges a bar as one key; an edit beside it keeps each line (`_fingerprint`)."""
-    judging = (_audited, _spliced, cleaned, checked, bars.by_day)
+    judging = (
+        _audited,
+        _spliced,
+        _dollar_days,
+        store_parts.pound_days,
+        cleaned,
+        checked,
+        bars.by_day,
+    )
     digest = hashlib.sha256(_judging_code(_JUDGED, judging).encode())
-    digest.update(f"{AGREE}{SPLICE}".encode())
+    digest.update(f"{AGREE}{SPLICE}{store_parts.POUND_DAY}".encode())
     return digest.hexdigest()
 
 
