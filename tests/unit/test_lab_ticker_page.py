@@ -1,5 +1,6 @@
 """A ticker's page: the best settings of a family by yearly return after costs (RB-912)."""
 
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -81,8 +82,21 @@ def test_no_later_bars_say_not_figured_and_no_earlier_bars_are_refused(tmp_path:
     """A first day past the last bar leaves every later figure "not figured"; one before the
     first bar leaves nothing to choose on and is refused by name."""
     bars = _walk(3, 400)
-    past = bars[-1].day.replace(year=bars[-1].day.year + 1)
+    past = bars[-1].day + timedelta(days=366)
     text = ticker_page.write("ema_cross", "XYZ", bars, SETTINGS, tmp_path, past).read_text("utf-8")
     assert "on later unused years not figured" in text
     with pytest.raises(ValueError, match="XYZ"):
         ticker_page.write("ema_cross", "XYZ", bars, SETTINGS, tmp_path, bars[0].day)
+
+
+def test_a_different_split_never_reads_the_kept_rows_of_another(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Rows kept for one split are not reused for another: a later `first` searches again."""
+    bars = _walk(3, 1000)
+    ticker_page.write("ema_cross", "XYZ", bars, SETTINGS, tmp_path, bars[700].day)
+    capsys.readouterr()
+    ticker_page.write("ema_cross", "XYZ", bars, SETTINGS, tmp_path, bars[800].day)
+    said = [ln for ln in capsys.readouterr().out.splitlines() if "settings tried" in ln]
+    assert said
+    assert not any("ema_cross: 0 settings tried" in ln for ln in said)

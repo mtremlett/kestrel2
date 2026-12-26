@@ -96,11 +96,12 @@ def write(
     if not early:
         raise ValueError(f"{symbol}: no bars before {first} to choose settings on")
     folder.mkdir(parents=True, exist_ok=True)
-    found = grid_search.search(family, early, settings, folder / f"{family}-{symbol}-early.jsonl")
+    stem = f"{family}-{symbol}-{first}-to-{bars[-1].day}"  # kept rows belong to this split alone
+    found = grid_search.search(family, early, settings, folder / f"{stem}-early.jsonl")
     top = best(found, early, 3)
     unseen: dict[tuple[tuple[int, ...], str], float | None] = {}
     if later and top:
-        file = folder / f"{family}-{symbol}-later.jsonl"
+        file = folder / f"{stem}-later.jsonl"
         tried = grid_search.search(family, later, [b.setting for b in top], file)
         unseen = {(r.setting, r.stop): r.yearly for r in tried.rows}
     out = folder / f"{family}-{symbol}.txt"
