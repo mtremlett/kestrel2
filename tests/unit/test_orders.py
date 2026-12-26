@@ -531,3 +531,20 @@ def test_the_gate_refuses_a_fourth_buy_of_a_line_in_one_day() -> None:
     with pytest.raises(orders.Refused, match="P.*3"):
         orders.gate(order, settings, {"P": 3}, fills=three)
     orders.gate(orders.Sale("s", line, 1), settings, {"P": 3}, fills=three)
+
+
+def test_the_gate_refuses_a_five_times_buy_while_its_market_swings_fifteen_per_cent_a_year() -> (
+    None
+):
+    settings = orders.Settings(capital=Decimal(10_000))
+    five = Line("F5", "LSE", "GBP", 5)
+    three = Line("F3", "LSE", "GBP", 3)
+    wild = tuple(0.08 if n % 2 else -0.08 for n in range(20))
+    calm = tuple(0.003 if n % 2 else -0.003 for n in range(20))
+    buy5 = orders.Order("b5", five, 1, Decimal(10), Decimal(1), Decimal("0.01"))
+    buy3 = orders.Order("b3", three, 1, Decimal(10), Decimal(1), Decimal("0.01"))
+    with pytest.raises(orders.Refused, match="five-times"):
+        orders.gate(buy5, settings, {}, moves={"F5": wild})
+    orders.gate(buy3, settings, {}, moves={"F3": wild})
+    orders.gate(buy5, settings, {}, moves={"F5": calm})
+    orders.gate(orders.Sale("s", five, 1), settings, {"F5": 1}, moves={"F5": wild})

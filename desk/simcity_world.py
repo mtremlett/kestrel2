@@ -43,10 +43,12 @@ class _Counted(Pretend):
         self._seed, self.met, self.buys = seed, Counter[Fault | None](), 0  #: buys reached the door
         self._nth = Counter[tuple[str, date | None]]()  #: each line's orders so far, by day
         self.bought = Counter[str]()  #: and of which line each was
+        self.sold = Counter[str]()  #: the sales that reached the door, by line
 
     def place(self, order: Order | Sale) -> Report:
         self.buys += isinstance(order, Order)
         self.bought[order.line.symbol] += isinstance(order, Order)
+        self.sold[order.line.symbol] += isinstance(order, Sale)
         self._nth[at := (order.line.symbol, self._day)] += 1  #: a fault: seed, day, line, count
         deal = int.from_bytes(sha256(f"{self._seed}/{at}/{self._nth[at]}".encode()).digest())
         if deal % FAULTY == 0:
@@ -118,6 +120,7 @@ class _Life:
     def live(self, on: date) -> day.Record:
         """One day whole, and its record."""
         scenario, buys = self.census.scenario, self.pretend.bought.copy()
+        sales = self.pretend.sold.copy()
         met = self.pretend.met.copy()
         record = self.attempt(on)
         end = datetime.combine(on, time.max, UTC)  #: the day lived, its operator lifts a gap halt
@@ -146,29 +149,16 @@ class _Life:
         self.promise("no line is named on a day the book is the broker's", not named)
         faults = sorted(f.name for f, n in self.pretend.met.items() if f and n > met[f])
         cause = ", ".join(faults) or scenario or ""
-        if not faults and self._held_over(record, held, mine, on):
-            cause = self.caused[-1]
+        from desk.simcity import DAY
+
+        if not faults and (scenario or DAY) == DAY and self.records and record.mismatches:
+            tried = {n for n, k in self.pretend.sold.items() if k > sales[n]}
+            priced = {x.symbol for x, bars in self.market.items() if any(b.day == on for b in bars)}
+            before = self.records[-1]
+            cause = carried(before, self.caused[-1], record, tried, held, mine, priced) or cause
         self.caused.append(cause)
         self.records.append(record)
         return record
-
-    def _held_over(
-        self, record: day.Record, held: dict[str, int], mine: dict[str, int], on: date
-    ) -> bool:
-        """Whether the day carries the day before's cause: it has none of its own and every line
-        apart was apart before, stray shares unsold, as many in the book as at the broker, shut."""
-        from desk.simcity import DAY
-
-        if (self.census.scenario or DAY) != DAY or not self.caused:
-            return False
-        apart = {m.partition(":")[0] for m in record.mismatches}
-        if not apart:
-            return False
-        before = self.records[-1].mismatches if self.records else ()
-        priced = {x.symbol for x, bars in self.market.items() if any(b.day == on for b in bars)}
-        strays = bool(apart) and apart <= {m.partition(":")[0] for m in before}
-        same = all(held.get(s) == mine.get(s) for s in apart) and not apart & priced
-        return strays and same
 
     def _run(self, saved: Archive, on: date) -> day.Record:
         try:
@@ -216,6 +206,24 @@ class _Wire:
             self.old.discard((x.contract, by.client))
             said[x.contract] = "Cancelled" if ended else "135: no such order"
         return said
+
+
+def carried(
+    before: day.Record,
+    why: str,
+    today: day.Record,
+    tried: Collection[str],
+    held: Mapping[str, int],
+    theirs: Mapping[str, int],
+    priced: Collection[str],
+) -> str:
+    """The day before's cause, why, when a day of no fault nor scenario of its own is apart only
+    on lines apart the day before, each a stray the desk tried to sell today, as many shares in
+    the book as at the broker, and no bar today: its market shut. Else none."""
+    apart = {m.partition(":")[0] for m in today.mismatches}
+    was = {m.partition(":")[0] for m in before.mismatches}
+    shut = all(held.get(s) == theirs.get(s) for s in apart) and not apart & {*priced}
+    return why if apart and apart <= was & {*tried} and shut else ""
 
 
 def morning(life: _Life, on: date) -> None:

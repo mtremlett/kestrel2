@@ -39,3 +39,9 @@ def test_each_rule_is_judged_both_ways_and_the_causes_come_in_order() -> None:
     assert review(worst).causes == ("left late", "wrong size", "cost over model")
     sooner = replace(KEPT, exited=date(2026, 12, 9), cost=Decimal("2.00"))
     assert review(sooner).causes == ("left early",)
+
+
+def test_a_winner_entered_late_is_marked_broken_and_a_kept_trade_kept() -> None:
+    late = review(replace(KEPT, entered=date(2026, 12, 2), profit=Decimal("42")))
+    assert late.broken and late.causes == ("entered late",)
+    assert not review(KEPT).broken

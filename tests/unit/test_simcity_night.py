@@ -248,6 +248,27 @@ def test_every_alarm_a_night_can_raise_stands_on_its_repeat_and_one_not_understo
             list(simcity_night.standing(tonight, unread, []))
 
 
+def test_an_alarm_raised_beside_another_dealing_falls_once_every_apart_day_is_explained_and_its_opposites_stand() -> (  # noqa: E501 - the card names this test
+    None
+):
+    """RB-865: an alarm made beside nights dealt another way measured the dealing, not the desk;
+    it falls once every apart day is explained; it stands under one dealing or an unexplained day.
+    """
+    seeds, kind = "range(40, 80)", "book not the broker's, PARTIAL"
+    rose = f"NEW: {kind} (3, first world 62)"
+    red = simcity_night.Past(
+        "2026-12-25", 40, "RED", {kind: 3}, seeds, (kind,), {kind: {62: 3}}, (rose,), dealt="b"
+    )
+    old = simcity_night.Past("2026-12-24", 40, "GREEN", {}, seeds, (), {}, (), dealt="a")
+    tonight = _made({kind: simcity_night.Finding(3, 62, {62: 3})})
+    assert list(simcity_night.standing(tonight, red, [old])) == [], "another dealing, explained"
+    same = replace(old, dealt="b")
+    assert list(simcity_night.standing(tonight, red, [same])) == [rose], "one dealing: it stands"
+    stray = simcity_night.Finding(1, 62, {62: 1})
+    unexplained = _made({kind: simcity_night.Finding(3, 62, {62: 3}), simcity.NO_FAULT: stray})
+    assert list(simcity_night.standing(unexplained, red, [old])) == [rose], "a day unexplained"
+
+
 def test_worlds_whose_first_night_was_red_beside_others_are_red_again_when_lived_again(
     tmp_path: Path,
 ) -> None:
@@ -634,3 +655,30 @@ def test_a_book_apart_the_session_after_its_fault_with_none_of_its_own_is_red_by
     assert said, broken
     assert all("world 3" in words and "VOD.L" in words for words in said), said
     assert not [words for words in broken if "world 4" in words], broken
+
+
+def test_a_stray_left_over_a_shut_market_carries_yesterdays_cause_and_one_with_a_bar_or_unequal_shares_does_not() -> (  # noqa: E501 - the card names this test
+    None
+):
+    costs, nil = Charges(*(Decimal(0),) * 5), Decimal(0)
+
+    def apart(on: date, *lines: str) -> Record:
+        return Record(on, None if lines else nil, costs, nil, lines, nil, 0, (), 0)
+
+    thursday, today = apart(date(2020, 4, 9), "ERNS"), apart(date(2020, 4, 13), "ERNS")
+    cause = "shares behind its back"
+
+    def ask(before: Record, why: str, strays: set[str], broker: int, priced: set[str]) -> str:
+        book, theirs = {"ERNS": 21}, {"ERNS": broker}
+        return simcity_world.carried(before, why, today, strays, book, theirs, priced)
+
+    assert ask(thursday, cause, {"ERNS"}, 21, set()) == cause
+    assert ask(thursday, cause, {"ERNS"}, 21, {"ERNS"}) == ""
+    assert ask(thursday, cause, {"ERNS"}, 20, set()) == ""
+    assert ask(thursday, cause, set(), 21, set()) == ""
+    assert ask(apart(date(2020, 4, 9)), cause, {"ERNS"}, 21, set()) == ""
+    assert ask(thursday, "", {"ERNS"}, 21, set()) == ""
+    quiet = apart(date(2020, 4, 13))
+    assert (
+        simcity_world.carried(thursday, cause, quiet, {"ERNS"}, {}, {}, ()) == ""
+    ), "no line apart"
