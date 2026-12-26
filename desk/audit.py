@@ -51,7 +51,34 @@ def _audited(path: Path, venue: str, symbol: str, span: str) -> tuple[int, list[
     every_day = daily(path, line)
     end = max((b.day for b in every_day), default=date.today()) + timedelta(1)
     kept, faults = cleaned(line, every_day, end, end)
-    return len(every_day), [f.what for f in faults] + _spliced(path, line, kept)
+    told = [f.what for f in faults] + _spliced(path, line, kept) + _dollar_days(path, line, kept)
+    return len(every_day), told
+
+
+DOLLAR_DAY = Decimal("0.02")  #: how near the day's pound rate a pound line's move says dollars
+
+
+def _dollar_days(path: Path, line: Line, kept: list[store.Bar]) -> list[str]:
+    """Each day a one-for-one pound line's close moved from the day before by that day's
+    pound rate, up or down, within 2 in 100: a day kept in dollars. Nothing is changed."""
+    if line.leverage != 1 or line.currency != "GBP":
+        return []
+    try:
+        rate = {b.day: b.close for b in bars.daily(path, lines.POUND)}
+    except LookupError:  # a store that never held the pound rate has no day to judge by
+        return []
+    told = []
+    for before, after in zip(kept, kept[1:], strict=False):
+        pound = rate.get(after.day)
+        if pound is None or before.close == 0 or after.close == 0:
+            continue
+        ratio = after.close / before.close
+        if min(abs(ratio * pound - 1), abs(ratio / pound - 1)) <= DOLLAR_DAY:
+            told.append(
+                f"{after.day}: close moved {ratio - 1:.0%} from {before.day}, by that day's "
+                f"pound rate {pound}: a day kept in dollars, not a pound price"
+            )
+    return told
 
 
 SPLICE = Decimal("0.25")  #: a plain line's one-day move past this where its source changes
