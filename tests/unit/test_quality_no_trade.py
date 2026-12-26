@@ -9,7 +9,7 @@ from desk.lines import LINES
 from desk.quality_kinds import TREAT, Kind
 from desk.spans import Timed
 
-SPY = next(line for line in LINES if line.symbol == "SPY")
+ISF = next(line for line in LINES if line.symbol == "ISF")
 TODAY = date(2026, 11, 17)
 NOW = datetime.combine(TODAY, time(), UTC)
 P = Decimal(600)
@@ -22,10 +22,10 @@ def test_a_session_every_source_answered_empty_is_no_trade_and_one_source_missin
     for sources in (backfill.PULL_SOURCES, (bars.Source.BACKFILL,)):
         path = tmp_path / str(len(sources)) / bars.LIVE
         with bars.writing(path, bars.Source.IBKR) as held:
-            held.timed(SPY, "1h", old)
-        backfill.keep_cell_empty(path, SPY, "1h", sources, TODAY)
-        assert getattr(quality.behind(path, SPY, "1h", NOW), "kind", None) is Kind.STALE
-        found.append(quality.cell(path, SPY, "1h", NOW))
+            held.timed(ISF, "1h", old)
+        backfill.keep_cell_empty(path, ISF, "1h", sources, TODAY)
+        assert getattr(quality.behind(path, ISF, "1h", NOW), "kind", None) is Kind.STALE
+        found.append(quality.cell(path, ISF, "1h", NOW))
     every, short = found
     assert every is not None and "NO TRADE" in every and TREAT[every.kind].green
     assert all(s.value in every for s in backfill.PULL_SOURCES) and str(TODAY) in every
