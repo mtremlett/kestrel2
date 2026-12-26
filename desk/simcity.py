@@ -159,7 +159,8 @@ def run(
     except Exception as died:
         died.add_note(f"SimCity's night died with world {seed} being lived (None: none yet)")
         raise
-    made = ended(root, at, nights, made, mark(worlds, symbols), DEALT)
+    held = {line.symbol: bars for line, bars in archive.items()}
+    made = ended(root, at, nights, made, mark(worlds, symbols), DEALT, held)
     book._write(path, [*rows, _row(made)])
     return made
 
