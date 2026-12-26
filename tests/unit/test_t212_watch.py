@@ -17,7 +17,8 @@ import pytest
 
 from desk import bars, messenger, t212_watch, venues
 from desk.book_parts import keep
-from desk.lines import Line
+from desk.lines import POLLED_LINES, Line
+from desk.paper import Live
 from desk.spans import Timed
 from desk.store import Bar
 from desk.t212 import KEY_FILE, Client, Refused, Side, keys
@@ -416,6 +417,26 @@ def test_a_stop_told_on_a_late_price_says_late_first(tmp_path: Path) -> None:
     (told,) = phone.look(_client(10, 90, None), time(10), late)
     assert told.startswith("LATE: T212 TST £90.00: SELL ALL")
     assert told.split("\n")[1] == "LATE: price 14 min old."
+
+
+def test_a_held_line_is_priced_from_the_paper_quote_and_says_when_it_falls_back() -> None:
+    line = next(iter(POLLED_LINES))
+    at = datetime(2026, 12, 24, 15, 0, tzinfo=UTC)
+    sent = at - timedelta(seconds=7)
+    planted = Live(Decimal("9.98"), Decimal("10.02"), Decimal("10.00"), sent, "IBKR paper broker")
+    price, words = t212_watch.quoted(line, lambda _line: planted, Decimal("8.00"), at)
+    assert price == Decimal("10.00")
+    assert "7 seconds" in words and "IBKR paper broker" in words
+
+    def refused(_line: object) -> Live:
+        raise ValueError("the paper broker gave no live price")
+
+    price, words = t212_watch.quoted(line, refused, Decimal("8.00"), at)
+    assert price == Decimal("8.00")
+    assert "no live quote" in words
+    bare = Live(Decimal("9.98"), None, None, sent, "IBKR paper broker")
+    price, words = t212_watch.quoted(line, lambda _line: bare, Decimal("8.00"), at)
+    assert price == Decimal("8.00") and "no live quote" in words
 
 
 #: Words that tell him to act. `utter`, `_part` and the names of `Kind` alone may hold them.

@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 import numpy as np
+from numpy.typing import NDArray
 
 from desk import command
 from desk.store import Bar
@@ -58,7 +59,7 @@ class Searched(NamedTuple):
     tried: int
 
 
-def _trades(decided: list[tuple[int, int | None]], opens: Sequence[Decimal]) -> tuple[Trade, ...]:
+def trades_of(decided: list[tuple[int, int | None]], opens: Sequence[Decimal]) -> tuple[Trade, ...]:
     """Each trade at the open after its deciding bar; one decided on the last bar is not made."""
     last, out = len(opens) - 1, []
     for b, s in decided:
@@ -68,11 +69,8 @@ def _trades(decided: list[tuple[int, int | None]], opens: Sequence[Decimal]) -> 
     return tuple(out)
 
 
-def _row(setting: tuple[int, ...], stop: str, decided: cell.Decided, bars: Sequence[Bar]) -> Row:
-    """The row of one setting's trades under one stop, its days marked at each close."""
-    if isinstance(decided, str):
-        return Row(setting, stop, (), None, None, None, None, decided)
-    trades = _trades(decided, [bar.open for bar in bars])
+def daily_gains(trades: Sequence[Trade], bars: Sequence[Bar]) -> NDArray[np.float64]:
+    """Each bar's gain after costs: a held day marked at its close, a trade's legs paying `LEG`."""
     opens, closes = (np.array([float(getattr(b, k)) for b in bars]) for k in ("open", "close"))
     grows = np.ones(len(bars))
     for bought, sold, _, _ in trades:
@@ -80,8 +78,18 @@ def _row(setting: tuple[int, ...], stop: str, decided: cell.Decided, bars: Seque
             grows[bought] = (1 - LEG) * closes[bought] / opens[bought]
             grows[bought + 1 : sold] = closes[bought + 1 : sold] / closes[bought : sold - 1]
             grows[sold] = (1 - LEG) * opens[sold] / closes[sold - 1]
+    return grows - 1
+
+
+def _row(setting: tuple[int, ...], stop: str, decided: cell.Decided, bars: Sequence[Bar]) -> Row:
+    """The row of one setting's trades under one stop, its days marked at each close."""
+    if isinstance(decided, str):
+        return Row(setting, stop, (), None, None, None, None, decided)
+    trades = trades_of(decided, [bar.open for bar in bars])
+    days = daily_gains(trades, bars)
+    grows = days + 1
     worth = np.cumprod(grows)
-    gain, days = float(worth[-1]) - 1, grows - 1
+    gain = float(worth[-1]) - 1
     spread = float(days.std())
     return Row(
         setting,
@@ -136,6 +144,14 @@ def _line(rows: Sequence[Row]) -> str:
     return json.dumps(kept) + "\n"
 
 
+def refuse_sealed(bars: Sequence[Bar]) -> None:
+    """A bar of the sealed last year is refused, naming its day."""
+    if sealed := [bar.day for bar in bars if bar.day > history_bars.SEALED_TO]:
+        raise ValueError(
+            f"{sealed[0]}: inside the sealed last year, after {history_bars.SEALED_TO}"
+        )
+
+
 def search(
     family: str,
     bars: Sequence[Bar],
@@ -145,10 +161,7 @@ def search(
 ) -> Searched:
     """Try each setting the file lacks, `most` of them at the most, keeping each one's rows in the
     file as it ends; give back every row the file holds. It says how many settings a second."""
-    if sealed := [bar.day for bar in bars if bar.day > history_bars.SEALED_TO]:
-        raise ValueError(
-            f"{sealed[0]}: inside the sealed last year, after {history_bars.SEALED_TO}"
-        )
+    refuse_sealed(bars)
     key = f"{family} {hashlib.sha256(repr(tuple(bars)).encode()).hexdigest()}"
     done = {row.setting for row in _read(file, key)}
     left = [s for s in settings if tuple(s) not in done][:most]
