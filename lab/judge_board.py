@@ -14,6 +14,7 @@ import pkgutil
 import sys
 import tempfile
 import threading
+import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
@@ -60,7 +61,7 @@ from lab.judge_filed import agree as agree
 from lab.judge_filed import filed as filed
 from lab.judge_filed import live as live
 from lab.judge_holdings import AT_MONTH_ENDS_TAIL, Holdings
-from lab.judge_kept import Store
+from lab.judge_kept import Came, Store
 from lab.judge_rung import BOOK_PENCE
 from lab.judge_strategies import THE_FOUR
 from lab.universe_parts import BROAD
@@ -338,7 +339,14 @@ def _proved(store: Store) -> tuple[judge.Rung, ...]:
             "owners": repr(sorted((w, judge.OWNER.get(w)) for w in rung.asked or judge.PLANTED)),
             "numpy": np.__version__,
         }
-        return store.keep(parts, lambda: b"1" if _stands(rung) else b"0").data == b"1"
+        began = time.monotonic()
+        piece = store.keep(parts, lambda: b"1" if _stands(rung) else b"0")
+        held = piece.data == b"1"
+        came = "kept" if piece.came is Came.GIVEN else "made"
+        says = "stands" if held else "does not stand"
+        sys.stderr.write(f"rung {rung.name} {says}, {came}, {time.monotonic() - began:.1f} s\n")
+        sys.stderr.flush()  # a run cut short still says how far it got
+        return held
 
     return tuple(r for r in BOARD_RUNGS if stands(r))
 
