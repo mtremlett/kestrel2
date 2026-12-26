@@ -161,9 +161,11 @@ class _Life:
 
         if (self.census.scenario or DAY) != DAY or not self.caused:
             return False
+        apart = {m.partition(":")[0] for m in record.mismatches}
+        if not apart:
+            return False
         before = self.records[-1].mismatches if self.records else ()
         priced = {x.symbol for x, bars in self.market.items() if any(b.day == on for b in bars)}
-        apart = {m.partition(":")[0] for m in record.mismatches}
         strays = bool(apart) and apart <= {m.partition(":")[0] for m in before}
         same = all(held.get(s) == mine.get(s) for s in apart) and not apart & priced
         return strays and same
