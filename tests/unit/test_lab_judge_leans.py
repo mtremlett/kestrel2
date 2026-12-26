@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 import numpy as np
 import pytest
 
@@ -41,3 +43,18 @@ def test_a_lone_peak_shows_its_neighbours_far_below_and_a_plateau_holds_at_every
     assert set(corner.figures) == {(20.0, 1.0), (10.0, 2.0)}
     with pytest.raises(ValueError, match="never tried"):
         judge_leans.neighbours(plateau, (25.0, 2.0))
+
+
+def test_a_rule_that_worked_only_before_its_author_printed_it_shows_no_gain_after() -> None:
+    days = [date(2000, 1, 3) + timedelta(n) for n in range(730)]
+    printed = date(2001, 1, 3)
+    gains = np.array([0.001 if d < printed else 0.0 for d in days])
+    split = judge_leans.printed(gains, days, printed)
+    assert split.before > 0.2
+    assert split.after == 0.0
+    steady = judge_leans.printed(np.full(730, 0.001), days, printed)
+    assert steady.before == pytest.approx(steady.after)
+    with pytest.raises(ValueError, match="printed"):
+        judge_leans.printed(gains, days, date(2003, 1, 1))
+    with pytest.raises(ValueError, match="printed"):
+        judge_leans.printed(gains, days, date(1999, 1, 1))
