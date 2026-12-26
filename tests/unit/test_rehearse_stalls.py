@@ -15,6 +15,7 @@ from test_reports import AAPL, END, LISTED, SOLD
 from test_running import DIP, ID, MON, _desk
 
 from desk import book, clearance, listing, paper, rehearse
+from desk.broker import Disconnected
 
 
 def scripted(
@@ -55,7 +56,7 @@ def scripted(
             sent or "finished" in asked
         ):  # once the order is asked after, every talk is cut
             sent.append(1)
-            raise paper.Disconnected(f"the link dropped mid-conversation: {then}")
+            raise Disconnected(f"the link dropped mid-conversation: {then}")
         said = account if talk.__module__ != "desk.reports" else told
         said = refusal if rejects and "_place" in asked else said
         said = [("102",)] if "finished" in asked else cancelled if "cancel" in asked else said
