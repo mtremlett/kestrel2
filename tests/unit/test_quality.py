@@ -640,7 +640,9 @@ def test_a_session_every_source_answered_empty_is_no_trade_and_one_source_missin
     assert all(one is not None and one.kind is Kind.STALE for one in short)
     buy = orders.Order("o", ISF, 1, P, Decimal(1), P - 1)  # the green light lets no buy through:
     with pytest.raises(orders.Refused, match="ISF"):  # the bar's real age still refuses it
-        orders.gate(buy, orders.Settings(capital=P * 100), {}, price_age=NOW - at, bar=timedelta(hours=1))
+        orders.gate(
+            buy, orders.Settings(capital=P * 100), {}, price_age=NOW - at, bar=timedelta(hours=1)
+        )
 
 
 def _answered_empty(home: Path, at: datetime, sources: tuple[bars.Source, ...]) -> Finding | None:
