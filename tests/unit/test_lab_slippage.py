@@ -208,3 +208,44 @@ def test_the_command_keeps_each_strategys_verdict_where_the_a_gate_reads_it(
     assert set(by) == {"rsi2", "donchian"}
     assert by["rsi2"]["verdict"] == "within" and by["rsi2"]["fills"] == 5
     assert by["donchian"]["verdict"] == "unjudged" and by["donchian"]["fills"] == 1
+
+
+def test_the_kept_fill_costs_carry_the_whole_pot_judged_against_the_a_gates_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-794: the A-GATE judges the pot as a whole, so the night keeps the pot's cost too."""
+    line, day, close = LINES[0], date(2026, 11, 10), Decimal(100)
+    at = datetime(2026, 11, 10, 14, 30, tzinfo=UTC)
+    fills = [
+        Fill(f"a{n}", f"o-rsi2-{n}", line.symbol, 10, Decimal("100.10"), day) for n in range(5)
+    ]
+    fills += [
+        Fill(f"b{n}", f"o-donchian-{n}", line.symbol, 10, Decimal("100.30"), day) for n in range(5)
+    ]
+
+    def night(planted: list[Fill], home: Path) -> tuple[dict[str, dict[str, object]], dict]:
+        monkeypatch.setattr(book, "fills", lambda _root: planted)
+        moments = {f.order_id: at for f in planted}
+        monkeypatch.setattr(order_times, "first_fills", lambda _root: moments)
+        monkeypatch.setattr(slippage, "stored", lambda _home: lambda _l, _m: close)
+        assert slippage.main({"KESTREL2_DATA": str(home)}) == 0
+        kept = home / "desk" / "fill_costs.jsonl"
+        rows = [json.loads(s) for s in kept.read_text("utf-8").splitlines() if s.strip()]
+        pot = home / "desk" / "fill_costs_pot.json"
+        assert pot.exists(), "no record of the whole pot's fill costs is kept"
+        return {r["strategy"]: r for r in rows}, json.loads(pot.read_text("utf-8"))
+
+    by, pot = night(fills, tmp_path / "ten")
+    assert set(by) == {"rsi2", "donchian"} and by["rsi2"]["fills"] == 5
+    assert pot["fills"] == 10
+    each = [(Decimal(by[s]["measured_pct"]), Decimal(by[s]["model_pct"])) for s in by]
+    measured = sum(m for m, _ in each) / 2
+    model = sum(m for _, m in each) / 2
+    assert Decimal(pot["measured_pct"]) == measured
+    assert Decimal(pot["model_pct"]) == model
+    want = "within" if measured <= slippage.G2_COST_LIMIT * model else "over"
+    assert pot["verdict"] == want
+    assert pot["limit_times_model"] == str(slippage.G2_COST_LIMIT)
+    _, few = night(fills[:3], tmp_path / "three")
+    assert few["fills"] == 3 and few["verdict"] == "unjudged"
+    assert few["measured_pct"] is None
