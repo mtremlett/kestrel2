@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from datetime import date
 from pathlib import Path
-from typing import TypeVar
+from typing import Any, TypeVar
 
 import numpy as np
 
@@ -249,7 +249,7 @@ def _read(path: Path) -> dict[str, dict[str, dict[str, object]]]:
     return found
 
 
-def _line(kind: type[_Line], data: dict[str, object]) -> _Line:
+def _line(kind: type[_Line], data: dict[str, Any]) -> _Line:
     """One line rebuilt from its stored data."""
     day = date.fromisoformat(str(data["written"]))
     return kind(**{**data, "written": day})
