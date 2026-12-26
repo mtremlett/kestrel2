@@ -72,3 +72,19 @@ def test_a_nightly_roll_behind_a_held_long_write_is_refused_by_name_and_without_
     monkeypatch.setattr(bars, "named", lambda _file, _seconds: contextlib.nullcontext())
     with pytest.raises(sqlite3.OperationalError, match="locked"):
         simcity.run(tmp_path / "bare", SHORT, ROOM, RATES, NOW, (1,))
+
+
+def test_a_day_of_a_part_filled_buy_and_a_stranded_one_is_put_right_the_morning_after(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """21 December: the book not the broker's on PARTIAL and STRAND days. The census counts the
+    scenario; with the morning's repair refused its promise is broken, the night red."""
+    event = ((simcity_incidents.MORNING_REPAIR, simcity_incidents.partial_and_strand),)
+    monkeypatch.setattr(simcity, "MORNINGS", event)
+    monkeypatch.setattr(simcity, "eventful", lambda rng, *_: rng.randrange(10**9) < 0)
+    result = simcity.run(tmp_path / "kept", SHORT, ROOM, RATES, NOW, (1,))
+    assert simcity_incidents.MORNING_REPAIR not in str(result.broken)
+    assert simcity_incidents.MORNING_REPAIR in result.census["day.run"]
+    monkeypatch.setattr(simcity_incidents, "put_right", lambda *_a: ("nothing put right: x",))
+    red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1,))
+    assert simcity_incidents.MORNING_REPAIR in str(red.broken)

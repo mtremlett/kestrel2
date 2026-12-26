@@ -119,6 +119,7 @@ MORNINGS = (
     (simcity_incidents.ROUND_LINK, simcity_incidents.round_link),
     (simcity_incidents.LIVE_WAIT, simcity_incidents.keeper_live_wait),
     (simcity_incidents.ROLL_WAIT, simcity_incidents.keeper_roll_wait),
+    (simcity_incidents.MORNING_REPAIR, simcity_incidents.partial_and_strand),
 )
 
 
