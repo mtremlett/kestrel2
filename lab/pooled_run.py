@@ -1,0 +1,88 @@
+"""pooled_run - A FAMILY'S WRITTEN SETTINGS RUN OVER EVERY LINE AT ONCE, SCORED POOLED (RB-858).
+
+Each setting of the family's written set (`pooled_sets.chosen`), under each of his three stops, is
+run through the one engine (`cell.family`) on each line's whole bars; the daily gains after costs
+are kept for the later years alone, a row a line. Each setting and stop is scored pooled against
+the luck mark the count of tries sets. The tries are every setting times every stop; one the
+arithmetic cannot call (never in a trade, or flat) is counted but not scored. A line with a bar
+of the sealed last year, or
+with later days unlike the other lines', is refused by its name."""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Mapping, Sequence
+from datetime import date
+from typing import cast
+
+import numpy as np
+from numpy.typing import NDArray
+
+from desk.store import Bar
+from lab import cell, grid_search, judge_luck, judge_tries, pooled_search, pooled_sets
+from lab.presets import STOP_BLOCKS
+
+
+def _later(name: str, bars: Sequence[Bar], first: date) -> tuple[date, ...]:
+    """The days of the later years, the sealed year refused."""
+    try:
+        grid_search.refuse_sealed(bars)
+    except ValueError as fault:
+        raise ValueError(f"{name}: {fault}") from fault
+    return tuple(bar.day for bar in bars if bar.day >= first)
+
+
+def _gains(
+    family: str, lines: Mapping[str, Sequence[Bar]], first: date
+) -> dict[str, list[tuple[str, NDArray[np.float64] | None]]]:
+    """Each line's later-day gains for each setting-and-stop key, None where it cannot be called."""
+    settings = [cast("tuple[int, ...]", tuple(s)) for s in pooled_sets.chosen(family)]
+    out: dict[str, list[tuple[str, NDArray[np.float64] | None]]] = {}
+    for name, bars in lines.items():
+        cut = sum(1 for bar in bars if bar.day < first)
+        out[name] = []
+        for setting, stops in zip(settings, cell.family(family, bars, settings), strict=True):
+            for stop, decided in stops.items():
+                key = f"{setting} {STOP_BLOCKS[stop][0]}"
+                if isinstance(decided, str):
+                    out[name].append((key, None))
+                    continue
+                trades = grid_search.trades_of(decided, [bar.open for bar in bars])
+                out[name].append((key, grid_search.daily_gains(trades, bars)[cut:]))
+    return out
+
+
+def tries(family: str) -> int:
+    """Every written setting times every stop."""
+    return len(pooled_sets.chosen(family)) * len(STOP_BLOCKS)
+
+
+def books(
+    family: str, lines: Mapping[str, Sequence[Bar]], first: date
+) -> dict[str, NDArray[np.float64]]:
+    """A book for each setting and stop it could call: a row a line, the later days alone."""
+    if not lines:
+        raise ValueError("a pooled run needs at least one line")
+    later = {name: _later(name, bars, first) for name, bars in lines.items()}
+    usual = Counter(later.values()).most_common(1)[0][0]
+    for name, days in later.items():
+        if days != usual:
+            raise ValueError(f"{name}: its later days differ from the other lines'")
+    gains = _gains(family, lines, first)
+    keys = [key for key, _ in next(iter(gains.values()))]
+    out: dict[str, NDArray[np.float64]] = {}
+    for n, key in enumerate(keys):
+        column = [rows[n][1] for rows in gains.values()]
+        if not any(c is None for c in column):
+            out[key] = np.vstack([c for c in column if c is not None])
+    return out
+
+
+def run(family: str, lines: Mapping[str, Sequence[Bar]], first: date) -> pooled_search.Pooled:
+    """Score every book against the luck mark the count of tries sets; the tries told are all."""
+    scored = books(family, lines, first)
+    count = tries(family)
+    mark = judge_tries.mark(count)
+    days = {k: rows.mean(axis=0) for k, rows in scored.items()}
+    finds = tuple(k for k, d in days.items() if d.std() > 0 and judge_luck.stand(d) >= mark)
+    return pooled_search.Pooled(finds, count, mark)
