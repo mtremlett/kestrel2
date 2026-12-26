@@ -24,7 +24,7 @@ from desk.broker import Broker
 from desk.day_send import _answer, _holders, _send, refusal, sold_refusal
 from desk.halt import Blocked, Blocker, note
 from desk.lines import TRADED, Line
-from desk.orders import Refused, Sale, Settings, order_id_of, traded_value
+from desk.orders import Leg, Refused, Sale, Settings, charges, order_id_of, pennies, traded_value
 from desk.risk import fall_limit, loss_limit
 from desk.store import Bar
 from desk.strategy import Action, Decision
@@ -33,7 +33,7 @@ TICKETS_ON = "TICKETS.json"  #: in the desk's root beside INCUBATE; without it n
 BOARD_KEPT = Path("judge", "rungs.jsonl")  #: the board's kept answers, beside the desk's root
 FRONT = f"{book.INC}board "  #: the front of a judged strategy's name on every order of its own
 SENT_ON = "tickets_sent.csv"  #: each ticket's order that went to the send, and how it was judged
-SENT_HEADER = ("order", "strategy", "tier", "judged")
+SENT_HEADER = ("order", "strategy", "tier", "judged", "currency")
 SOLD_ON = "tickets_sold.csv"  #: each ticket line's sale, and why it was sold
 SOLD_HEADER = ("order", "strategy", "why")
 DOLLARS = "judged in dollars only"  #: said on a ticket until its London pound figure is asked
@@ -226,7 +226,7 @@ def _buy(
 ) -> book.Sent:
     """One share, sized and refused as an incubating rule's buy is, through the one send, its gate
     told what the line trades: a line whose trade is not known is refused. Kept before it goes, once
-    an order, with what its strategy was judged in (SENT_ON)."""
+    an order, with what it was judged in and its currency cost in pounds (SENT_ON)."""
     plain = replace(own, strategy=own.strategy.removeprefix(book.INC))  #: buy puts INC before it
     try:
         order = replace(incubation.buy(root, plain, line, *price), quantity=TICKET_SHARES)
@@ -235,7 +235,8 @@ def _buy(
     kept = root / SENT_ON
     rows = kept.read_text(encoding="utf-8") if kept.exists() else ""  # bounded: a row an order
     if f"\n{order.order_id}," not in rows:
-        add(kept, SENT_HEADER, [(order.order_id, one.strategy, one.tier, one.judged)])
+        cost = pennies(charges(line, Leg.BUY, TICKET_SHARES, price[0], price[1]).currency)
+        add(kept, SENT_HEADER, [(order.order_id, one.strategy, one.tier, one.judged, cost)])
     limits = incubation.standing(root, told[0]), None, None, round_, traded_value(bars, price[1])
     return _send(root, broker, order, incubation.SMALL, told[1], *limits)
 
