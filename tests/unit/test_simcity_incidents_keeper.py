@@ -57,3 +57,18 @@ def test_a_keeper_round_behind_a_held_live_write_is_refused_by_name_and_without_
     monkeypatch.setattr(bars, "named", lambda _file, _seconds: contextlib.nullcontext())
     with pytest.raises(sqlite3.OperationalError, match="locked"):
         simcity.run(tmp_path / "bare", SHORT, ROOM, RATES, NOW, (1,))
+
+
+def test_a_nightly_roll_behind_a_held_long_write_is_refused_by_name_and_without_that_is_red(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """15 December, job:keeper-roll: the door names the wait; without it the bare lock ends it."""
+    event = ((simcity_incidents.ROLL_WAIT, simcity_incidents.keeper_roll_wait),)
+    monkeypatch.setattr(simcity, "MORNINGS", event)
+    monkeypatch.setattr(simcity, "eventful", lambda rng, *_: rng.randrange(10**9) < 0)
+    result = simcity.run(tmp_path / "kept", SHORT, ROOM, RATES, NOW, (1,))
+    assert simcity_incidents.ROLL_WAIT not in str(result.broken)
+    assert simcity_incidents.ROLL_WAIT in result.census["day.run"]
+    monkeypatch.setattr(bars, "named", lambda _file, _seconds: contextlib.nullcontext())
+    with pytest.raises(sqlite3.OperationalError, match="locked"):
+        simcity.run(tmp_path / "bare", SHORT, ROOM, RATES, NOW, (1,))
