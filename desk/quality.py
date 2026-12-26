@@ -505,6 +505,12 @@ def cell(path: Path, line: Line, span: str, now: datetime) -> Finding | None:
     week's: of that week or the one before); else why: `behind`, a feed outage, a day moved off
     IBKR or a golden line's hole."""
     if (short := behind(path, line, span, now)) is not None:
+        asked = backfill.cells_empty(path, backfill.PULL_SOURCES, now.date())
+        short_span = span not in ("daily", "1wk")
+        if short.kind is Kind.STALE and short_span and (line.symbol, span) in asked:
+            said = " / ".join(s.value for s in backfill.PULL_SOURCES)
+            words = f"NO TRADE: {said} answered empty on {now.date()}; {short}"
+            return Finding(words, Kind.NO_TRADE)
         return short
     name = FIVE if span == "5m" else span
     due = _due(line, name, now)

@@ -19,7 +19,7 @@ import pytest
 from desk import backfill, bars, command, quality, quality_rolloff, venues
 from desk.gateway import Known, State
 from desk.lines import LINES, POLLED_LINES, STUDIED
-from desk.quality_kinds import Finding, Kind
+from desk.quality_kinds import TREAT, Finding, Kind
 from desk.spans import FIVE, Five, Timed
 from desk.store import Bar, Refused
 from desk.store_parts import ASTRAY
@@ -749,20 +749,8 @@ def test_a_record_run_keeps_its_one_line_for_the_preflight(
     assert quality.record_run(tmp_path, lambda _l, _d: [off], NOW).startswith("RED: ")
     with pytest.raises(ValueError, match="RED: SPY"):
         command._record(tmp_path, "quality.record")
-
-
-def test_every_line_of_the_quality_record_ends_with_the_runs_own_time_green_or_red(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(quality, "LINES", (SPY,))
-    day = quality._last_session(SPY, NOW)
-    held = {b.day: b for b in bars.daily(seeded(tmp_path, set()), SPY)}[day]
-    off = replace(held, close=held.close + 20)
-    quality.record_run(tmp_path, lambda _l, _d: [held], NOW)
-    quality.record_run(tmp_path, lambda _l, _d: [off], NOW)
     green, red = (tmp_path / "quality.record").read_text("utf-8").splitlines()
-    assert green == "green at 2026-11-17T00:00Z"
-    assert red.startswith("RED: SPY") and red.endswith(" at 2026-11-17T00:00Z")
+    assert green == f"green at {STAMP}" and red.endswith(f" at {STAMP}")
 
 
 def test_the_monitor_watches_every_polled_line_and_the_record_only_the_traded(
@@ -869,3 +857,20 @@ def test_a_week_missing_mid_history_in_the_long_databases_one_minute_bars_reads_
     assert quality.monitor(tmp_path / bars.LIVE, [spy], none, none, now).startswith(
         "quality: green, "
     )
+
+
+def test_a_session_every_source_answered_empty_is_no_trade_and_one_source_missing_stays_stale(
+    tmp_path: Path,
+) -> None:
+    old, found = [Timed("1h", datetime(2026, 11, 13, 15, tzinfo=UTC), P, P, P, P, 5)], []
+    for sources in (backfill.PULL_SOURCES, (bars.Source.BACKFILL,)):
+        path = tmp_path / str(len(sources)) / bars.LIVE
+        with bars.writing(path, bars.Source.IBKR) as held:
+            held.timed(SPY, "1h", old)
+        backfill.keep_cell_empty(path, SPY, "1h", sources, TODAY)
+        assert getattr(quality.behind(path, SPY, "1h", NOW), "kind", None) is Kind.STALE
+        found.append(quality.cell(path, SPY, "1h", NOW))
+    every, short = found
+    assert every is not None and "NO TRADE" in every and TREAT[every.kind].green
+    assert all(s.value in every for s in backfill.PULL_SOURCES) and str(TODAY) in every
+    assert short is not None and short.kind is Kind.STALE
