@@ -716,3 +716,11 @@ Asked: restart the grid week job on a clone of current main and re-date grid-wee
 - 25 Dec, grid-relative-volume-breakout-at-every-setting: `lab/grid_relvol.py` stands alone (it
   imports nothing of `lab.grid`, so the one-engine guard holds). A volume of nought is read as
   missing and refused by the line's name. Options: refuse, or skip the bar; refused, as the card says.
+- 26 Dec, grid-week restart ruling a ninth time (his words: "please always go with recommended
+  to avoid waiting for me to attend"). Options: restart and re-date here, or leave to runner ops.
+  Taken: runner ops: the job is in the runner's folder and the wait in docs/PLAN.md, both barred.
+- 26 Dec, grid-search-runs-a-whole-family-and-carries-on: the card names `lab/grid_search.py`,
+  but only `lab/cell.py` may read `lab.grid` (`test_no_module_of_the_lab_is_a_second_engine...`).
+  Options: widen the guard (his alone), or fold `search` into `lab/grid.py`; folded, as #7120 was.
+  A setting or stop floating point cannot call is kept as refused, with why, never as a row; a
+  trade open at the line's end is listed, never counted. Costs: a plain London fund's per leg.

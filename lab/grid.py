@@ -12,17 +12,27 @@ by bars).
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
+import os
+import sys
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
+from itertools import combinations
+from pathlib import Path
+from typing import Any, NamedTuple
 
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import NDArray
 
 from desk import strategy
+from desk.orders_parts import PLAIN_RATE
+from desk.risk import TRADING_DAYS_A_YEAR
 from desk.store import Bar
 from lab.presets import STOP_BLOCKS, Overlay
 
@@ -219,7 +229,11 @@ def held(name: str, p: Prices, overlay: Overlay = Overlay.NONE) -> Bools:
     Both enter and stay, or neither, settles it; only stay leaves it; only enter turns it over."""
     if overlay is not Overlay.NONE:
         return stopped(name, p, overlay)
-    enter, stay = _rule(name, p)
+    return _position(*_rule(name, p))
+
+
+def _position(enter: Bools, stay: Bools) -> Bools:
+    """Whether a rule's enter and stay leave it in the market after each bar."""
     turns = np.cumsum(enter & ~stay)
     settled = np.maximum.accumulate(np.where(enter == stay, np.arange(len(enter)), 0))
     was: Bools = enter[settled]  #: what the last settling bar left it
@@ -265,16 +279,21 @@ def _ratcheted(rule: tuple[Bools, Bools], p: Prices, cfg: Mapping[str, int | Dec
 def stopped(name: str, p: Prices, overlay: Overlay) -> Bools:
     """`held` under his stop, from its one home: out at a close at or under its level (the buying
     close, or the lowest low of his bars before, raised as it rises, less his per cent)."""
+    return _stopped(_rule(name, p), p, overlay)
+
+
+def _stopped(rule: tuple[Bools, Bools], p: Prices, overlay: Overlay) -> Bools:
+    """A rule's enter and stay held under his stop."""
     kind, settings = STOP_BLOCKS[overlay]
     if kind == "atr_ratchet":
-        return _ratcheted(_rule(name, p), p, settings)
+        return _ratcheted(rule, p, settings)
     if kind not in ("fixed_stop", "support_trail"):
         raise TooClose(f"{kind} is walked only by the desk's own engine")
     top, base = (1 - Decimal(settings["pct"]) / 100).as_integer_ratio()
     trail, size = kind == "support_trail", int(settings.get("n", 1))
     floors = np.zeros(len(p.low))
     floors[size:] = _windows(p.low, size)[:-1].min(axis=1)  #: the lowest low of the bars before
-    (enter, stay), out, holding, level, sides = _rule(name, p), [], False, 0.0, []
+    (enter, stay), out, holding, level, sides = rule, [], False, 0.0, []
     for n, close in enumerate(p.close.tolist()):
         if not holding:
             holding, level = bool(enter[n]), 0.0 if trail else close
@@ -549,3 +568,155 @@ def williams_r(p: Prices, settings: Sequence[tuple[int, ...]]) -> tuple[Bools, B
     enter = [_near(p, ranges[n], low, from_top=False) for n, low, _ in settings]
     leave = [_near(p, ranges[n], high, from_top=True) for n, _, high in settings]
     return _rows(enter, len(p.close)), ~_rows(leave, len(p.close))
+
+
+# One command searches a whole family of settings over one line (RB-823), each setting under
+# each of his three stops, bought and sold at the next bar's open after costs, every setting's
+# rows kept in a file as it goes, so a stopped search carries on where it was.
+
+Rule = Callable[[Prices, Sequence[tuple[int, ...]]], tuple[Bools, Bools]]
+#: Each family by name: its rule and every setting of its range (EMA cross: fast below slow).
+FAMILIES: Mapping[str, tuple[Rule, tuple[tuple[int, ...], ...]]] = {
+    "ema_cross": (ema_cross, tuple(combinations(range(5, 202), 2))),
+}
+LEG = 2 * PLAIN_RATE  #: a leg's half spread and slippage, a plain London fund's (`assumed`)
+Trade = tuple[int, int | None, Decimal, Decimal | None]  #: bought, sold, paid, got: bars' opens
+
+
+@dataclass(frozen=True)
+class Row:
+    """One setting under one stop over the line: what a pound became, less one, after costs,
+    that a year, the worst fall from a high, and the yearly Sharpe (None: no day moved). A trade
+    still open at the line's end is listed, never counted: how it ends is not known."""
+
+    setting: tuple[int, ...]
+    stop: str
+    trades: tuple[Trade, ...]
+    gain: float
+    yearly: float
+    fall: float
+    sharpe: float | None
+
+
+class Searched(NamedTuple):
+    """Every row the file holds, the settings and stops the fast engine refused with why, and
+    how many were tried: both together."""
+
+    rows: tuple[Row, ...]
+    refused: tuple[tuple[tuple[int, ...], str, str], ...]
+    tried: int
+
+
+def _row(bars: Sequence[Bar], setting: tuple[int, ...], stop: Overlay, held: Bools) -> Row:
+    """The row of a position after every bar, each decision traded at the next bar's open."""
+    end, opens = len(bars) - 1, [float(b.open) for b in bars]
+    made = [(b + 1, None if s is None or s >= end else s + 1) for b, s in trades(held) if b < end]
+    closes, moves = np.array([float(b.close) for b in bars]), np.zeros(len(bars))
+    for b, s in made:
+        if s is not None:
+            moves[b] = closes[b] / opens[b] * (1 - float(LEG)) - 1
+            moves[b + 1 : s] = closes[b + 1 : s] / closes[b : s - 1] - 1
+            moves[s] = opens[s] / closes[s - 1] * (1 - float(LEG)) - 1
+    curve = np.cumprod(1 + moves)
+    spread, years = float(moves.std()), (bars[-1].day - bars[0].day).days / 365.25
+    return Row(
+        setting,
+        stop.value,
+        tuple((b, s, bars[b].open, None if s is None else bars[s].open) for b, s in made),
+        float(curve[-1] - 1),
+        float(curve[-1] ** (1 / years) - 1),
+        float((1 - curve / np.maximum.accumulate(np.r_[1.0, curve])[1:]).max()),
+        float(moves.mean() / spread * TRADING_DAYS_A_YEAR**0.5) if spread else None,
+    )
+
+
+def _tried(
+    rule: Rule, bars: Sequence[Bar], p: Prices, setting: tuple[int, ...]
+) -> tuple[list[Row], list[tuple[str, str]]]:
+    """One setting's rows under each of his stops, and the stops floating point refused."""
+    try:
+        enter, stay = rule(p, [setting])
+    except TooClose as why:
+        return [], [(stop.value, str(why)) for stop in STOP_BLOCKS]
+    rows, refused = [], []
+    for stop in STOP_BLOCKS:
+        try:
+            held = _stopped((enter[0], stay[0]), p, stop)
+        except TooClose as why:
+            refused.append((stop.value, str(why)))
+        else:
+            rows.append(_row(bars, setting, stop, held))
+    return rows, refused
+
+
+def _written(row: Row) -> dict[str, Any]:
+    """A row as a line of the file holds it, every price as its exact text."""
+    made = [(b, s, str(paid), None if got is None else str(got)) for b, s, paid, got in row.trades]
+    return {**row.__dict__, "trades": made}
+
+
+def _read(line: Mapping[str, Any]) -> Row:
+    """A row back from its line of the file, exactly as it was kept."""
+    trades = tuple(
+        (b, s, Decimal(paid), None if got is None else Decimal(got))
+        for b, s, paid, got in line["trades"]
+    )
+    return Row(**{**line, "setting": tuple(line["setting"]), "trades": trades})
+
+
+def search(
+    family: str,
+    bars: Sequence[Bar],
+    settings: Sequence[tuple[int, ...]],
+    file: Path,
+    most: int | None = None,
+) -> Searched:
+    """Every setting of `settings` not yet in `file`, at most `most` more of them, tried under
+    each of his stops and kept there a line a setting; a file of another family or other bars
+    is refused by name, and so is a bar of the sealed last year, at any timeframe."""
+    from lab import history_bars  #: it reads the cell, which reads this engine
+
+    if len(bars) < 2 or bars[-1].day <= bars[0].day:
+        raise ValueError(f"{len(bars)} bars on one day or none: no year to search over")
+    if any(bar.day > history_bars.SEALED_TO for bar in bars):
+        raise ValueError(f"a bar after {history_bars.SEALED_TO}: the last year is sealed")
+    key = {"family": family, "bars": hashlib.sha256(repr(tuple(bars)).encode()).hexdigest()}
+    if not file.is_file():
+        file.write_text(json.dumps(key) + "\n", encoding="utf-8")
+    with file.open(encoding="utf-8") as lines:
+        head, *kept = [json.loads(line) for line in lines]
+    if head != key:
+        raise ValueError(f"{file}: kept for {head['family']} on other bars, not {family} on these")
+    done, rule, p = {tuple(line["setting"]) for line in kept}, FAMILIES[family][0], prices(bars)
+    with file.open("a", encoding="utf-8") as out:
+        for setting in [s for s in settings if tuple(s) not in done][:most]:
+            made, refused = _tried(rule, bars, p, tuple(setting))
+            line = {"setting": setting, "rows": [_written(r) for r in made], "refused": refused}
+            out.write(json.dumps(line) + "\n")
+            kept.append(json.loads(json.dumps(line)))
+    rows = tuple(_read(row) for line in kept for row in line["rows"])
+    told = tuple((tuple(k["setting"]), stop, why) for k in kept for stop, why in k["refused"])
+    return Searched(rows, told, len(rows) + len(told))
+
+
+def main(argv: Sequence[str], home: Path) -> None:
+    """`python -m lab.grid <family> <symbol> <file>`: the family over one line's sealed daily
+    bars, carried on in the file a hundred settings at a time, saying settings a second."""
+    from lab import history_bars, market  #: they read the cell, which reads this engine
+
+    family, symbol, file = argv
+    bars = history_bars.reader(home, sealed=True)(market.line_for(symbol))
+    settings, began = FAMILIES[family][1], time.monotonic()
+    total, made = len(settings) * len(STOP_BLOCKS), search(family, bars, settings, Path(file), 0)
+    first = made.tried
+    while made.tried < total:
+        made = search(family, bars, settings, Path(file), 100)
+        pace = (made.tried - first) / len(STOP_BLOCKS) / (time.monotonic() - began)
+        said = (
+            f"{made.tried} of {total} ({len(made.refused)} refused), {pace:.1f} settings a second"
+        )
+        sys.stdout.write(f"{family} {symbol}: {said}\n")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:], Path(os.environ["KESTREL2_DATA"]))
