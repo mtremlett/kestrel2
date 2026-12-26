@@ -5,6 +5,7 @@ move, and only then."""
 
 from __future__ import annotations
 
+import inspect
 import os
 from collections.abc import Sequence
 from dataclasses import replace
@@ -20,7 +21,7 @@ from desk import strategy
 from desk.lines import LINES, STAMP_DUTY, Line
 from desk.store import Bar
 from desk.strategy import Action
-from lab import cell, grid, rulebook, spec
+from lab import cell, grid, grid_search, rulebook, spec
 from lab.cell import Cell, Trade, key
 
 START = date(2020, 1, 1)
@@ -484,3 +485,26 @@ def test_a_ratio_row_decides_on_its_ratio_and_trades_the_line() -> None:
     #: a feed is given to a ratio row only
     with pytest.raises(ValueError, match="a feed is given to a ratio row only"):
         cell.run(_cell(0, 24), _bars(SHAPE), steady)
+
+
+def test_every_family_the_engine_works_out_on_a_list_of_settings_is_answered_and_ranged() -> None:
+    """Each public function of the fast engine taking (p, settings), as `grid.ema_cross` does,
+    is a key of `cell.FAMILIES` with a range in `grid_search.WHOLE_RANGES`; each one's first
+    listed setting gives one answer under each of his three stops."""
+    batch = sorted(
+        name
+        for name, f in vars(grid).items()
+        if inspect.isfunction(f)
+        and f.__module__ == grid.__name__
+        and not name.startswith("_")
+        and list(inspect.signature(f).parameters) == ["p", "settings"]
+    )
+    assert len(batch) >= 12, f"the engine's list families went missing: {batch}"
+    unanswered = [name for name in batch if name not in cell.FAMILIES]
+    assert not unanswered, f"families the cell does not answer: {unanswered}"
+    unranged = [name for name in batch if name not in grid_search.WHOLE_RANGES]
+    assert not unranged, f"families with no range in the search's list: {unranged}"
+    bars = _walk(3, 400)
+    for name in batch:
+        answers = cell.family(name, bars, grid_search.WHOLE_RANGES[name][:1])
+        assert len(answers) == 1 and len(answers[0]) == 3, f"{name}: not one answer a stop"

@@ -46,6 +46,42 @@ WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
     ),
     "parabolic_sar": tuple((s, c) for s in range(1, 21) for c in range(10, 51) if c >= s),
     "obv": tuple((n,) for n in range(2, 251)),
+    "triple_ema_stack": tuple(
+        (a, b, c)
+        for a in range(5, 202, 4)
+        for b in range(a + 4, 202, 4)
+        for c in range(b + 4, 202, 4)
+    ),
+    "price_vs_ema_vs_time": tuple((n,) for n in range(5, 202)),
+    "donchian_breakout": tuple(
+        (hi, lo, n) for hi in range(10, 81, 2) for lo in range(8, 81, 2) for n in range(5, 202, 10)
+    ),
+    "keltner_breakout": tuple(
+        (n, days, mult) for n in range(5, 202) for days in range(10, 21) for mult in (15, 20, 25)
+    ),
+    "bb_squeeze_breakout": tuple(
+        (n, look, k) for n in range(10, 41) for look in range(10, 41) for k in (15, 20, 25)
+    ),
+    "macd_zero_cross": tuple(
+        (f, s, t) for f in range(5, 13) for s in range(20, 61) for t in range(5, 202)
+    ),
+    "cci_trend": tuple(
+        (n, level, avg)
+        for n in range(10, 31)
+        for level in range(50, 101, 25)
+        for avg in range(5, 202)
+    ),
+    "cci_mean_revert": tuple(
+        (n, buy, sell)
+        for n in range(10, 31)
+        for buy in range(100, 151, 25)
+        for sell in range(50, 101, 25)
+    ),
+    "rsi_trend_50": tuple((n, avg) for n in range(7, 22) for avg in range(5, 202)),
+    "ema_distance_revert": tuple((n, pct) for n in range(5, 202) for pct in range(5, 21, 5)),
+    "williams_r": tuple(
+        (n, low, high) for n in range(5, 31) for low in range(5, 16) for high in range(5, 16)
+    ),
 }
 STAKE = int(command.CAPITAL * 100)  #: the pence each leg trades, so the table's floor is met
 LEG = judge_book.Costs().of(STAKE) / STAKE  #: a leg's every cost, a part of what it trades
