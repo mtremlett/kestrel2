@@ -385,6 +385,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Seen failing: 22 Dec 2026, the library seat found the inflation-run strategy waiting because the desk keeps only the revised index, dated by its month and not by the day it was known; on 26 Dec the collector still asks no first-release figure.
   Done when: the test has the collector run against a fake archive, sees the October figure hidden on 12 November and shown with its release day of 13 November, the September figure shown on both, the ask naming the index and January 1994, and the revised figure still read from the ordinary series.
   {id: data-cpi-first-print-with-its-release-day; outcome: ag; goal: AG; files: desk/collector.py, tests/unit/test_collector.py; evidence: his-2026-12-22; check: tests/unit/test_collector.py::test_us_inflation_is_kept_as_first_printed_with_its_release_day_and_never_seen_before_it}
+- [ ] **The repair command reaches a line held only in the history store, so EWU's and DBC's spliced years can be read again from the broker** Part of RB-748. The one command built to mend spliced stretches answers that EWU and DBC are unknown, because it knows only the lines the keeper polls, so the ladder still judges on their mixed prices.
+  Must be true: the repair command takes any symbol whose daily bars the store holds, as the instrument master names it in the venue that holds it, shows its stretch first and writes only when told, exactly as for a polled line; a symbol the store holds in no venue is still refused by name before anything is asked.
+  Seen failing: 26 Dec 15:30, a dry look by seat 1075 asked the command for EWU and for DBC and was told each is not a line the keeper polls, so neither could be repaired.
+  Done when: the test holds six old-desk days of a US fund that is not polled, runs the command on them told to write, and finds the broker asked for that fund in its venue and every day read back as the broker's price, while a symbol held nowhere fails with nothing asked.
+  {id: data-repair-command-takes-a-history-only-line; outcome: ag; goal: AG; files: desk/store_repair.py, tests/unit/test_store_repair.py; evidence: his-2026-12-23; check: tests/unit/test_store_repair.py::test_a_line_held_only_in_the_history_store_is_repaired_by_the_command}
 
 ## Phase 2 — the money path, in simulation
 
