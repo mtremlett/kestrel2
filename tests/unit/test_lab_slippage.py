@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from desk import bars, keeper, orders, orders_parts
+from desk import bars, book, keeper, order_times, orders, orders_parts
 from desk.broker import Fill
 from desk.lines import LINES, WATCHED
 from desk.spans import Five
@@ -152,6 +152,22 @@ def test_the_ledgers_measured_slippage_is_set_beside_the_cost_model() -> None:
     assert f"SLIPPAGE {orders_parts.SLIPPAGE * 100:.2f}%" in now
     if gap > 0:
         assert set(re.findall(r"money-[a-z-]+", text)) - {"money-costs-calibrated"}
+
+
+def test_the_command_prints_each_strategys_verdict_beside_the_all_lines_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fills = [_fill(str(n), 10, "100.10", f"o-rsi2-{n}") for n in range(5)]
+    fills.append(_fill("x", 10, "100.30", "o-donchian-1"))
+    monkeypatch.setattr(book, "fills", lambda _root: fills)
+    monkeypatch.setattr(order_times, "first_fills", lambda _root: {f.order_id: AT for f in fills})
+    monkeypatch.setattr(slippage, "stored", lambda _home: _prices)
+    assert slippage.main({"KESTREL2_DATA": str(tmp_path)}) == 0
+    out = capsys.readouterr().out
+    assert "all lines" in out
+    (lone,) = [s for s in out.splitlines() if s.startswith("donchian:")]
+    assert "unjudged, too few fills" in lone
+    assert [s for s in out.splitlines() if s.startswith("rsi2:")]
 
 
 def test_each_strategys_slip_is_judged_against_the_a_gates_limit_of_one_and_a_quarter_times_the_model(  # noqa: E501 - the check is named by the card
