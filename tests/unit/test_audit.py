@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import inspect
 import json
 import linecache
 import sqlite3
@@ -243,15 +242,7 @@ def test_an_edit_in_the_store_files_outside_the_code_that_judges_a_bar_keeps_eve
         monkeypatch.setattr(module, name, other)
 
     monkeypatch.setattr("desk.audit.daily", spy)
-    reached = audit._judging_code(audit._JUDGED, (audit._audited, audit._spliced, audit.cleaned))
-    for module in (bars, store_module):
-        unreached = next(
-            n
-            for n, v in vars(module).items()
-            if inspect.isfunction(v)
-            and v.__module__ == module.__name__
-            and inspect.getsource(v) not in reached
-        )
+    for module, unreached in ((bars, "writing"), (store_module, "judge")):
         rewritten(module, unreached)
     assert audit.audit(held) == first
     assert read == [], read
@@ -283,15 +274,13 @@ def test_an_edit_to_store_code_the_audit_never_calls_keeps_every_lines_answer_an
         return bars.daily(path, line)
 
     monkeypatch.setattr("desk.audit.daily", spy)
-    reached = audit._judging_code(audit._JUDGED, (audit._audited, audit._spliced, audit.cleaned))
-    for module in (store_module, store_parts, store_scope, venues, bars):
-        unreached = next(
-            n
-            for n, v in vars(module).items()
-            if inspect.isfunction(v)
-            and v.__module__ == module.__name__
-            and inspect.getsource(v) not in reached
-        )
+    for module, unreached in (
+        (store_module, "judge"),
+        (store_parts, "upto"),
+        (store_scope, "window_start"),
+        (venues, "events"),
+        (bars, "writing"),
+    ):
         monkeypatch.setattr(module, unreached, lambda *_: 1)
     assert audit._rules() == rules
     assert audit.audit(held) == first
@@ -303,6 +292,11 @@ def test_an_edit_to_store_code_the_audit_never_calls_keeps_every_lines_answer_an
 
     monkeypatch.setattr(audit, "cleaned", stricter)
     assert audit._rules() != rules
+    monkeypatch.undo()
+    assert "0x" not in audit._judging_code(audit._JUDGED, (audit._audited,)), "an address"
+    monkeypatch.setattr(venues, "_easter", lambda *_: date(2026, 4, 6))
+    assert audit._rules() != rules, "a holiday rule must move the key"
+    monkeypatch.setattr("desk.audit.daily", spy)
     audit.audit(held)
     assert len(read) == 3, read
 

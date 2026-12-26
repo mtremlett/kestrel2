@@ -14,7 +14,7 @@ import sys
 import types
 from collections import Counter
 from contextlib import closing
-from dataclasses import asdict
+from dataclasses import asdict, fields, is_dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -105,16 +105,44 @@ def _names(code: types.CodeType) -> set[str]:
     return found
 
 
+def _plain(value: Any) -> Any:
+    """The function under a static or class method or a cache wrapper, else the value as given."""
+    value = value.__func__ if isinstance(value, staticmethod | classmethod) else value
+    while hasattr(value, "__wrapped__"):
+        value = value.__wrapped__
+    return value
+
+
 def _members(cls: type) -> list[Any]:
     """Every function a class holds, a static or class method's and a property's too."""
     found = []
     for value in vars(cls).values():
-        if isinstance(value, staticmethod | classmethod):
-            value = value.__func__
-        found += [value] if inspect.isfunction(value) else []
-        if isinstance(value, property):
-            found += [f for f in (value.fget, value.fset, value.fdel) if f]
-    return found
+        found += (
+            [f for f in (value.fget, value.fset, value.fdel) if f]
+            if isinstance(value, property)
+            else [_plain(value)]
+        )
+    return [f for f in found if inspect.isfunction(f)]
+
+
+def _shown(value: Any, todo: list[Any]) -> str:
+    """A constant as stable text: a set sorted, a function inside it queued and shown by name,
+    never an object's address."""
+    value = _plain(value)
+    if inspect.isfunction(value):
+        todo.append(value)
+        return f"{value.__module__}.{value.__qualname__}"
+    if is_dataclass(value) and not isinstance(value, type):
+        return type(value).__name__ + _shown([getattr(value, f.name) for f in fields(value)], todo)
+    if isinstance(value, dict):
+        return (
+            "{" + ",".join(f"{_shown(k, todo)}:{_shown(v, todo)}" for k, v in value.items()) + "}"
+        )
+    if isinstance(value, frozenset | set):
+        return "{" + ",".join(sorted(_shown(v, todo) for v in value)) + "}"
+    if isinstance(value, list | tuple):
+        return "(" + ",".join(_shown(v, todo) for v in value) + ")"
+    return str(value)
 
 
 def _judging_code(modules: tuple[Any, ...], roots: tuple[Any, ...]) -> str:
@@ -124,19 +152,18 @@ def _judging_code(modules: tuple[Any, ...], roots: tuple[Any, ...]) -> str:
     numbers: dict[str, str] = {}
     todo = list(roots)
     while todo:
-        item = todo.pop()
+        item = _plain(todo.pop())
         if (key := f"{item.__module__}.{item.__qualname__}") in seen:
             continue
         seen[key] = inspect.getsource(item)
         own = [item] if inspect.isfunction(item) else _members(item)
         for name in set().union(*(_names(v.__code__) for v in own)):
             for module in modules:
-                value = vars(module).get(name)
+                value = _plain(vars(module).get(name))
                 if inspect.isfunction(value) or inspect.isclass(value):
                     todo += [value] if value.__module__ == module.__name__ else []
                 elif name.isupper() and value is not None:
-                    shown = sorted(map(str, value)) if isinstance(value, frozenset | set) else value
-                    numbers[f"{module.__name__}.{name}"] = str(shown)
+                    numbers[f"{module.__name__}.{name}"] = _shown(value, todo)
     return "".join(seen[k] for k in sorted(seen)) + repr(sorted(numbers.items()))
 
 
