@@ -848,3 +848,22 @@ def test_shares_adopted_onto_a_held_zoo_line_stay_the_zoos(tmp_path: Path) -> No
     )
     book_parts2.adopt(tmp_path, A, 4, Decimal(50), MON)
     assert [side for _, side in book.holders(tmp_path)] == [book.Side.ZOO] * 2
+
+
+def test_a_bank_rate_change_inside_the_span_prices_each_stretch_at_its_own_rate(
+    tmp_path: Path,
+) -> None:
+    """RB-521: MON at 4% and TUE at 2% is told as the sum of the two days, not both at 2%."""
+    broker = Pretend(BARS, {})
+    broker.open(MON)
+    book.record_rates(tmp_path, MON, {"GBP": Decimal(1)})
+    book.send(tmp_path, broker, Order("o-4", A, 1, *map(Decimal, (50, 1, 45))), ROOM)
+    lines, told = tuple(BARS), list[tuple[str, str]]()
+    for text in ("2025-11-03 2.00\n", "2025-11-03 4.00\n2025-11-11 2.00\n"):
+        (tmp_path / "bank-rate.txt").write_text(text, encoding="utf-8")
+        told.clear()
+        day._interest(tmp_path, BARS, TUE, ROOM, lambda n, w: told.append((n, w)))
+        mixed = book.interest(tmp_path, lines, ROOM.capital, Decimal("0.04"), MON, MON)
+        mixed += book.interest(tmp_path, lines, ROOM.capital, Decimal("0.02"), TUE, TUE)
+        assert f"£{mixed:.2f}" in told[0][1] or text.startswith("2025-11-03 2")
+    assert f"£{mixed:.2f}" in told[0][1] and "2.00% read 2025-11-11" in told[0][1]
