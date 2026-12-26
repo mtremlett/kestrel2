@@ -713,3 +713,6 @@ Asked: restart the grid week job on a clone of current main and re-date grid-wee
 - 26 Dec, grid-week restart ruling an eighth time (his words: "please always go with recommended
   to avoid waiting for me to attend"). Options: restart and re-date here, or leave to runner ops.
   Taken: runner ops: the job is in the runner's folder and the wait in docs/PLAN.md, both barred.
+- 25 Dec, grid-relative-volume-breakout-at-every-setting: `lab/grid_relvol.py` stands alone (it
+  imports nothing of `lab.grid`, so the one-engine guard holds). A volume of nought is read as
+  missing and refused by the line's name. Options: refuse, or skip the bar; refused, as the card says.
