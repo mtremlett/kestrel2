@@ -464,7 +464,9 @@ TESTED: Mapping[str, Printed] = {
         "while timing the S&P 500 returned 11.22%. However, the compounded returns for the two "
         "are 9.32% and 10.18%, respectively; it would have reduced the drawdown from a "
         "catastrophic 83.66% to a more manageable 42.24%; Taxes, commissions, and slippage "
-        "are excluded (timing's own: compounded 10.18%, drawdown 42.24%, ~70% invested)",
+        "are excluded; Figure 7, page 23, Timing: MaxDD -50.29% (timing's own: compounded "
+        "10.18%, drawdown 50.29% as its table prints it, not the 42.24% of page 24's sentence, "
+        "which is not that table's; ~70% invested)",
     ),
     "kell_breakout": Printed(Search.NONE, _NOWHERE + " (interviews only)"),
     "keltner_channel_trend": Printed(Search.NONE, _NOWHERE + " (the 1960 rule defined only)"),
