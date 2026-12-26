@@ -9,6 +9,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 FAULT_KINDS = ("trading", "messages", "prices")  #: the faults that bar going live
+STILL_NEEDS = (  #: what line M11 asks beyond the two gates
+    "ISA allowance and transfer",
+    "legal records kept",
+    "rebuilt on a clean PC within 2 hours",
+    "a second person who can sell",
+    "a weekly cost line",
+)
 
 
 @dataclass(frozen=True)
@@ -49,14 +56,21 @@ def answer(
     a_gate: Count,
     first_light: Count,
     open_faults: Mapping[str, Sequence[str]],
+    needs_done: Mapping[str, bool],
 ) -> Answer:
-    """The answer from the two gates and the open faults named by kind.
+    """The answer from the two gates, the open faults named by kind and the M11 needs.
 
-    A kind absent from `open_faults` is a kind with no record, and reads short."""
+    A kind absent from `open_faults`, or a need absent from `needs_done`, has no record
+    and reads short; a need recorded False reads 'not done'."""
     short = _gate("A-GATE", a_gate) + _gate("FIRST-LIGHT", first_light)
     for kind in FAULT_KINDS:
         if kind not in open_faults:
             short.append(f"{kind} faults: no record")
         elif open_faults[kind]:
             short.append(f"{kind} fault open: {', '.join(open_faults[kind])}")
+    for need in STILL_NEEDS:
+        if need not in needs_done:
+            short.append(f"{need}: no record")
+        elif not needs_done[need]:
+            short.append(f"{need}: not done")
     return Answer(tuple(short))
