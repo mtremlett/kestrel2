@@ -120,7 +120,6 @@ SPREAD = (0.0, *(0.01,) * 8, 0.001)  #: cash, last, rises slowly and barely move
 JUDGED = jb.FILED + timedelta(1)  #: the board's files are dated the day before
 PLANTED_FX = Decimal("0.8")  #: the planted market's pounds a dollar
 ROW, KILL = Path("board_row.txt"), "fall: 100; losers: 5"  #: the row said; the plan's condition
-TO_COME: dict[str, str] = {}  #: the open box that builds each rung the board does not yet ask
 
 
 def plant(home: Path, fall: float = 0.0) -> None:
@@ -171,9 +170,7 @@ def final(home: Path) -> None:
         raise Broken(f"the board's row ends with no final answer: {row}", FILE_A_ROW)
     said = row.rpartition(jb.FINAL)[2]
     if said.startswith(jb.NONE_YET):
-        owed = said.removeprefix(jb.NONE_YET).split(", ")
-        boxes = ", ".join(TO_COME.get(rung, FILE_A_ROW) for rung in owed)
-        raise Broken(f"{STRATEGY} has {said}: the board asks every rung but these", boxes)
+        raise Broken(f"{STRATEGY} has {said}: the board asks every rung but these", FILE_A_ROW)
     if said != jb.PASSED:
         raise Broken(f"{STRATEGY}, planted to pass, was given: {said}", FILE_A_ROW)
 
