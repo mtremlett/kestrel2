@@ -37,7 +37,6 @@ from lab import (
     judge_trial,
 )
 from lab.judge_final import Verdict
-from lab.judge_holdings import AT_MONTH_ENDS_TAIL
 from lab.judge_kept import Store
 from lab.universe_parts import BROAD
 from lab.verdict_parts import _keep
@@ -88,7 +87,10 @@ def made(data: Path, door: Door, now: datetime) -> dict[str, object]:
 def ask_again(data: Path, door: Door, now: datetime) -> list[str]:
     """Each strategy whose newest answer is a paper trial or a pass given by an older ladder is
     asked again, alone, through the board's one door and kept by its one writer (RB-787): the new
-    answer alone decides its ticket. Those whose asking fails are named, and stop no other."""
+    answer alone decides its ticket. Every kind is asked (RB-853), a named strategy, a month-end
+    form, a faithful card's row and a machinery test alike, never passed over in silence; those
+    whose asking fails, or keeps no answer of this ladder (a card not yet held, a rule unfed), are
+    named with the board's words, and stop no other."""
     now_ladder = judge_counted.standing(data)
     if not now_ladder.proven:
         return []
@@ -96,21 +98,21 @@ def ask_again(data: Path, door: Door, now: datetime) -> list[str]:
     old = [
         name
         for name, row in judge_results.newest(data).items()
-        if row["verdict"] in ours
-        and row.get("ladder") != now_ladder.ladder
-        and not judge_catalogue.machinery_test(name)
-        and name not in card_board.names()
-        and not name.endswith(AT_MONTH_ENDS_TAIL)
+        if row["verdict"] in ours and row.get("ladder") != now_ladder.ladder
     ]
-    failed = []
+    failed, said = [], dict[str, str]()
     for name in old:
         try:
-            judge_board.command(
-                door, now.date(), store=Store(data / "judge_kept"), only=name, keep=data
+            said[name] = "; ".join(
+                judge_board.command(
+                    door, now.date(), store=Store(data / "judge_kept"), only=name, keep=data
+                )
             )
         except (judge_board.Refused, ValueError) as why:
             failed.append(f"{name}: asked again and not answered: {why}")
-    return failed
+    newest = judge_results.newest(data)
+    stale = (n for n in said if newest[n].get("ladder") != now_ladder.ladder)
+    return failed + [f"{name}: asked again, no new answer kept: {said[name]}" for name in stale]
 
 
 def hand(data: Path, door: Door, now: datetime) -> list[str]:
