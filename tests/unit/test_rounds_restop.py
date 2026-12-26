@@ -15,7 +15,7 @@ import pytest
 import test_placing as tp
 from test_paper import AAPL_STOP
 from test_reports import AAPL, CENT, IITU
-from test_running import DAY, DIP, FLAT_, ID, MON, RATES, VOLUME, WEEK, _desk
+from test_running import DAY, DIP, FLAT_, MON, RATES, VOLUME, WEEK, _desk
 
 from desk import (
     bar_rounds,
@@ -127,79 +127,6 @@ def test_an_order_is_dated_the_session_before_today_on_its_own_venues_calendar(
     ):
         with pytest.raises(Refused, match=saying):
             easter.place(order)
-
-
-@pytest.mark.parametrize(
-    ("market", "held", "told"), [(True, 6, "3 shares done"), (False, 9, "0 shares")]
-)
-def test_a_round_sells_a_third_of_a_desk_holding_at_1r_and_tells_a_refused_one(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, market: bool, held: int, told: str
-) -> None:
-    """money-take-profit-thirds: the round hands restop its venue's saved bars, the room, the
-    step's orders and the session it decided on: a holding closed at +1R (bought 40, stop 36)
-    sells a third, dated that session as placing.Paper's own rule wants; one the broker has no
-    market for is told in the round's words, and counts in the step's orders (the one cap)."""
-    monkeypatch.setattr(day, "trade", lambda *_, **__: ())
-    for module in (rounds, bar_rounds):
-        monkeypatch.setattr(module, "TRADED", (IITU,))  #: the desk's test line, its tax apart
-    flat = Decimal(45)
-    bars = (*FLAT_[:-1], Bar(FLAT_[-1].day, flat, flat, flat, flat, VOLUME))
-    monday = [Bar(MON.date(), flat, flat, flat, flat, VOLUME)] * market
-    broker, bought = Pretend({IITU: (*bars, *monday)}, {}), bars[-3].day
-    for on in (bought, MON.date()):
-        book.record_rates(tmp_path, on, {"GBP": Decimal(1)})
-    broker.open(bought)
-    buy = Order(ID, IITU, 9, Decimal(40), Decimal(1), Decimal(36), session=bought)
-    book.send(tmp_path, broker, buy, Settings(Decimal(4750)))
-    broker.open(MON.date())
-    sales: list[Sale] = []
-    place = broker.place
-
-    def placed(order: Order | Sale) -> Report:
-        sales.append(order)  # type: ignore[arg-type]
-        return place(order)
-
-    monkeypatch.setattr(broker, "place", placed)
-    step: list[book.Sent] = []
-    rounds._round(_desk(tmp_path, IITU=bars)[0], broker, "LSE", MON, step=step)  # type: ignore[arg-type]
-    assert book.positions(tmp_path)["IITU"] == held
-    words = running_notes.notes(tmp_path)[-1].words
-    assert f"{ID}-tp1-d{bars[-1].day:%Y%m%d}, {told}" in words
-    assert [s.order_id for s in step] == [s.order_id for s in sales]  #: counted in the cap
-    with pytest.raises(Refused, match="was not drilled"):  #: dated as Paper's rule wants
-        tp._paper(tmp_path, MON).place(sales[0])
-
-
-@pytest.mark.parametrize("shut", [True, False])
-def test_a_pass_after_the_close_moves_the_stop_and_sends_no_part_filled_third_again(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, shut: bool
-) -> None:
-    """RB-371: a round begun before the close can reach its stop pass after it. Two of a third of
-    three are sold: the last is sent again only while the market trades; the stop moves always."""
-    monkeypatch.setattr(bar_rounds, "TRADED", (IITU,))
-    close = venues.hours("LSE", MON.date()).close
-    bought, today = FLAT_[-3].day, FLAT_[-1].day
-    up = (*FLAT_[:-1], Bar(today, *(Decimal(45),) * 4, VOLUME))
-    fills = [
-        Fill("1", ID, "IITU", 9, Decimal(40), bought),
-        Fill("2", f"{ID}-tp1-d{today:%Y%m%d}", "IITU", -2, Decimal(45), today),
-    ]
-    keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, fills)])
-    keep(tmp_path / book.STOPS, [book.LEVELS, (f"{ID}-stop", Decimal(36))])
-    sold, moved = list[str](), list[str]()
-
-    def sent(_r: Path, _b: object, sale: Sale, *_: object, **__: object) -> book.Sent:
-        sold.append(sale.order_id)
-        return book.Sent(sale.order_id, sale.quantity, None, None)
-
-    monkeypatch.setattr(day_send, "_send", sent)
-    broker = Mock(restop=lambda symbol, *_: moved.append(symbol), report=lambda _: None)
-    broker.sides.return_value = [{"IITU": 7}, {}]
-    now = close - timedelta(seconds=10)
-    desk = replace(_desk(tmp_path, IITU=up)[0], clock=lambda: close if shut else now)
-    bar_rounds._stops(desk, broker, "LSE", now, [])
-    assert moved == ["IITU"]
-    assert len(sold) == (0 if shut else 1), sold
 
 
 AAA, BBB, CCC = (Line(s, "LSE", "GBP", 1) for s in ("AAA", "BBB", "CCC"))
@@ -582,72 +509,18 @@ def test_a_line_left_unasked_by_a_silent_broker_is_asked_first_at_the_next_step(
     assert asked[1:3] == ["B", "C"] and asked[3] == "A", f"the unasked go first: {asked}"
 
 
-@pytest.mark.parametrize(
-    "fault", [Disconnected("the gateway says 2110"), TimeoutError("timed out")]
-)
-def test_a_broker_fault_on_one_lines_profit_names_it_and_every_other_line_goes_on(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, fault: Exception
-) -> None:
-    """13 Dec: the link dropped (or the broker was silent) on the first of three lines' profit
-    question: the pass ended, the second's third was not sold, the third's refused stop not named.
-    Now the first is named with the broker's words, the second sells its third, the third's stop is
-    named and owed, and nothing is raised."""
-    bought, today, names = LEVEL[0].day, LEVEL[-1].day, "ABC"
-    lines = [Line(n, "LSE", "GBP", 1) for n in names]
-    ids = {n: f"{bought:%Y%m%d}-rsi2_pullback-{n}" for n in names}
-    rows = [Fill(f"x-{n}", ids[n], n, 9, Decimal(44 if n == "C" else 40), bought) for n in names]
-    keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, rows)])
-    keep(tmp_path / book.STOPS, [book.LEVELS, *((f"{i}-stop", Decimal(36)) for i in ids.values())])
-    closes = {
-        line: [Bar(d, *(Decimal(p),) * 4, VOLUME) for d, p in ((bought, 40), (today, 45))]
-        for line in lines
-    }
-
-    def ask(symbol: str, *_: object) -> None:
-        if symbol == "C":
-            raise Unprotected("C-stop: the broker ended the stop")
-
-    def report(order_id: str) -> None:
-        if "-A-" in order_id:
-            raise fault
-
-    sold = list[str]()
-
-    def sent(_r: Path, _b: object, sale: Sale, *_: object, **__: object) -> book.Sent:
-        sold.append(sale.order_id)
-        return book.Sent(sale.order_id, sale.quantity, None, None)
-
-    monkeypatch.setattr(day_send, "_send", sent)
-    broker = Mock(restop=ask, report=report)
-    broker.sides.return_value = [[(n, 9) for n in names], []]
-    answers = list[book.Sent]()
-    restop.move(tmp_path, broker, lines, closes, Settings(Decimal(4750)), answers, today)
-    named = {a.order_id: str(a.reason) for a in answers}
-    assert str(fault) in named[f"{ids['A']}-tp1"] and "A" in named[f"{ids['A']}-tp1"]
-    silent = isinstance(fault, TimeoutError)  #: a silent broker is asked no more in the pass
-    assert [s.rsplit("-d", 1)[0] for s in sold] == ([] if silent else [f"{ids['B']}-tp1"])
-    assert ("silent" in named.get(f"{ids['B']}-tp1", "")) is silent
-    assert "C: its stop not moved" in named[f"{ids['C']}-stop"]
-
-
-@pytest.mark.parametrize("place", ["due stops", "raise to the buy price"])
 def test_a_broker_that_refuses_its_list_of_stops_is_named_and_no_level_is_lost(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, place: str
+    tmp_path: Path,
 ) -> None:
-    """13 Dec: both asks for the broker's resting stops sat outside every guard, so one refused
-    list ended the pass unnamed. Refused at either, with two lines due: named in the broker's
-    words once a stop, the levels kept as they were, both stops owed, nothing moved, no fault."""
+    """13 Dec: the ask for the broker's resting stops sat outside every guard, so one refused
+    list ended the pass unnamed. Refused with two lines due: named in the broker's words once
+    a stop, the levels kept as they were, both stops owed, nothing moved, no fault."""
     day_, names = LEVEL[0].day, "AB"
     lines = [Line(n, "LSE", "GBP", 1) for n in names]
     ids = {n: f"{day_:%Y%m%d}-rsi2_pullback-{n}" for n in names}
     rows = [Fill(f"x-{n}", ids[n], n, 9, Decimal(40), day_) for n in names]
     keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, rows)])
-    raised = place == "raise to the buy price"
-    held = {f"{i}-stop": Decimal(36) for i in ids.values()} if raised else {}
-    held |= {f"{i}-risk": Decimal(4) for i in ids.values()} if raised else {}
-    keep(tmp_path / book.STOPS, [book.LEVELS, *held.items()])
-    if raised:
-        monkeypatch.setattr(restop, "_sold", lambda _r: {f"{i}-tp1": 3 for i in ids.values()})
+    keep(tmp_path / book.STOPS, [book.LEVELS])
     broker = Mock()
     broker.sides.side_effect = Disconnected("the gateway says 2110")
     closes = {line: [Bar(day_, *(Decimal(40),) * 4, VOLUME)] for line in lines}
@@ -656,8 +529,9 @@ def test_a_broker_that_refuses_its_list_of_stops_is_named_and_no_level_is_lost(
     said = {a.order_id: str(a.reason) for a in answers if a.order_id.endswith("-stop")}
     assert sorted(said) == sorted(f"{i}-stop" for i in ids.values()), "each stop named once"
     assert all("2110" in words for words in said.values()), said
-    assert not broker.restop.called and book.levels(tmp_path).keys() >= held.keys()
-    assert all(book.levels(tmp_path)[k] == v for k, v in held.items())
+    assert not broker.restop.called and not book.levels(tmp_path).keys() & {
+        f"{i}-stop" for i in ids.values()
+    }
     assert {f"{i}{restop.OWED_MARK}" for i in ids.values()} <= book.levels(tmp_path).keys()
 
 
@@ -678,40 +552,28 @@ def test_the_owed_record_of_a_venues_stops_is_written_and_read_by_the_stop_mover
         assert not {"stops_owed", "STOPS_OWED", "STOP_LEFT"} & set(vars(module))
 
 
-@pytest.mark.parametrize("call", ["restop", "report", "sides"])
+@pytest.mark.parametrize("call", ["restop", "sides"])
 def test_every_broker_call_the_stop_pass_makes_failing_on_one_line_names_it_and_every_other_line_goes_on(  # noqa: E501 - the named check
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, call: str
+    tmp_path: Path, call: str
 ) -> None:
     """Pattern 28, 11-13 Dec: each call the stop pass makes got its own guard once its fault was
-    met. Now one door asks them all: each of the stop's move, the sale's question and the list of
-    stops, failing on the first of three lines, names that line in the broker's words and the
-    other two go on."""
+    met. Now one door asks them all: each of the stop's move and the list of stops, failing on
+    the first of three lines, names that line in the broker's words and the other two go on."""
     bought, today, names = LEVEL[0].day, LEVEL[-1].day, "ABC"
     lines = [Line(n, "LSE", "GBP", 1) for n in names]
     ids = {n: f"{bought:%Y%m%d}-rsi2_pullback-{n}" for n in names}
     rows = [Fill(f"x-{n}", ids[n], n, 9, Decimal(40), bought) for n in names]
     keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, rows)])
-    level, held = Decimal({"report": 44}.get(call, 36)), call != "restop"  #: none else due
-    first = [(f"{i}-stop", level) for i in ids.values()] * held
-    first += [(f"{i}-risk", Decimal(4)) for i in ids.values()] * held
-    keep(tmp_path / book.STOPS, [book.LEVELS, *first])
+    keep(tmp_path / book.STOPS, [book.LEVELS])  #: no stop yet: all three are due
     closes = {
-        line: [
-            Bar(d, *(Decimal(p),) * 4, VOLUME)
-            for d, p in ((bought, 40), (today, 45 if call == "report" else 40))
-        ]
-        for line in lines
+        line: [Bar(d, *(Decimal(40),) * 4, VOLUME) for d in (bought, today)] for line in lines
     }
-    fault, moved, sold = Disconnected("the gateway says 2110"), list[str](), list[str]()
+    fault, moved = Disconnected("the gateway says 2110"), list[str]()
 
     def restop_(symbol: str, *_: object) -> None:
         if (symbol, call) == ("A", "restop"):
             raise fault
         moved.append(symbol)
-
-    def report(order_id: str) -> None:
-        if "-A-" in order_id:
-            raise fault
 
     def sides() -> list[list[tuple[str, int]]]:
         if (call, moved) == ("sides", []):
@@ -719,21 +581,49 @@ def test_every_broker_call_the_stop_pass_makes_failing_on_one_line_names_it_and_
             raise fault
         return [[(n, 9) for n in names], []]
 
-    def sent(_r: Path, _b: object, sale: Sale, *_: object, **__: object) -> book.Sent:
-        sold.append(sale.order_id.split("-d")[0])
-        return book.Sent(sale.order_id, sale.quantity, None, None)
-
-    monkeypatch.setattr(day_send, "_send", sent)
-    owned = list(ids.values())[: 3 * (call == "sides")]  #: the sides case has its first third sold
-    monkeypatch.setattr(restop, "_sold", lambda _r: {f"{i}-tp1": 3 for i in owned})
     answers = list[book.Sent]()
-    broker = Mock(restop=restop_, report=report, sides=sides)
+    broker = Mock(restop=restop_, sides=sides)
     room = None if call == "restop" else Settings(Decimal(4750))
     restop.move(tmp_path, broker, lines, closes, room, answers, today)
     named = {a.order_id: str(a.reason) for a in answers if a.reason}
-    one = f"{ids['A']}-{'tp1' if call == 'report' else 'stop'}"
-    assert list(named) == [one] and "A" in named[one] and "2110" in named[one], named
-    got: dict[str, tuple[list[str], list[str]]]
-    got = {"restop": (["B", "C"], []), "sides": (["B", "C"], [])}
-    got["report"] = ([], [f"{ids['B']}-tp1", f"{ids['C']}-tp1"])
-    assert (moved[call == "sides" :], sold) == got[call], (moved, sold)
+    every = [f"{i}-stop" for i in ids.values()]
+    #: one list of stops serves every line: its failure names all three, none moved
+    assert list(named) == (every if call == "sides" else every[:1]), named
+    assert all("2110" in words for words in named.values()), named
+    assert all(
+        f"{n}: its stop not moved" in named[f"{ids[n]}-stop"]
+        for n in "A" + "BC" * (call == "sides")
+    )
+    assert moved[call == "sides" :] == ([] if call == "sides" else ["B", "C"]), moved
+
+
+def test_a_broker_fault_on_one_lines_profit_names_it_and_every_other_line_goes_on(
+    tmp_path: Path,
+) -> None:
+    """13 Dec's fault, after the 22 Dec ruling: no profit is asked or taken, so a line well over
+    its risk is never sold; a fault moving A's stop is named and B's stop still moves."""
+    bought, today, names = LEVEL[0].day, LEVEL[-1].day, "AB"
+    lines = [Line(n, "LSE", "GBP", 1) for n in names]
+    ids = {n: f"{bought:%Y%m%d}-rsi2_pullback-{n}" for n in names}
+    rows = [Fill(f"x-{n}", ids[n], n, 9, Decimal(40), bought) for n in names]
+    keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, rows)])
+    keep(tmp_path / book.STOPS, [book.LEVELS, *((f"{i}-stop", Decimal(30)) for i in ids.values())])
+    closes = {
+        line: [Bar(d, *(Decimal(p),) * 4, VOLUME) for d, p in ((bought, 40), (today, 60))]
+        for line in lines
+    }
+    moved = list[str]()
+
+    def ask(symbol: str, *_: object) -> None:
+        if symbol == "A":
+            raise Disconnected("the gateway says 2110")
+        moved.append(symbol)
+
+    broker = Mock(restop=ask)
+    broker.sides.return_value = [[(n, 9) for n in names], []]
+    answers = list[book.Sent]()
+    restop.move(tmp_path, broker, lines, closes, Settings(Decimal(4750)), answers, today)
+    named = {a.order_id: str(a.reason) for a in answers}
+    assert "2110" in named[f"{ids['A']}-stop"] and moved == ["B"]
+    broker.sell.assert_not_called()
+    assert all(f.quantity > 0 for f in book.fills(tmp_path))
