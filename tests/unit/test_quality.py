@@ -628,7 +628,7 @@ def test_the_daily_check_asks_the_broker_for_each_line(tmp_path: Path) -> None:
 
 
 def test_a_session_every_source_answered_empty_is_no_trade_and_one_source_missing_stays_stale(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     at = datetime(2026, 11, 13, 15, tzinfo=UTC)
     every, *short = (
@@ -638,10 +638,15 @@ def test_a_session_every_source_answered_empty_is_no_trade_and_one_source_missin
     assert every is not None and "NO TRADE" in every and TREAT[every.kind].green
     assert all(s.value in every for s in backfill.PULL_SOURCES) and str(TODAY) in every
     assert all(one is not None and one.kind is Kind.STALE for one in short)
-    buy = orders.Order("o", ISF, 1, P, Decimal(1), P - 1)  # the green light lets no buy through:
-    with pytest.raises(orders.Refused, match="ISF"):  # the bar's real age still refuses it
+    for why, green in ((every, True), (short[0], False)):  # the table and hover count it green
+        cells = [quality.Judged("hot", SPY, "1h", why)]
+        monkeypatch.setattr(quality, "judged", lambda *_a, held=cells: held)
+        said, ok = quality.hover({}, [], NOW)
+        assert ok is green and ("100% fresh" in said) is green
+    buy = orders.Order("o", ISF, 1, P, Decimal(1), P - 1)  # no buy goes through: the bar's age
+    with pytest.raises(orders.Refused, match="ISF"):  # still refuses it, never the light
         orders.gate(
-            buy, orders.Settings(capital=P * 100), {}, price_age=NOW - at, bar=timedelta(hours=1)
+            buy, orders.Settings(capital=P * 99), {}, price_age=NOW - at, bar=timedelta(hours=1)
         )
 
 

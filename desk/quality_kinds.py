@@ -69,6 +69,11 @@ class Finding(str):
         return held
 
 
+def faulty(why: Finding | None) -> bool:
+    """Whether a cell's finding counts against it: one there, of a kind not green (NO TRADE)."""
+    return why is not None and not TREAT[why.kind].green
+
+
 def kind(why: Finding) -> str:
     """The kind of a red cell for the greenkeeper (`quality.kind`): its word from the table."""
     return TREAT[why.kind].label
@@ -110,7 +115,7 @@ def silent_lines(cells: Iterable[Cell], due: Callable[[Line], date]) -> dict[str
         if line not in STUDIED or line in TRADED or line in WATCHED or line.symbol in GOLDEN:
             continue
         behind = venues.sessions(line.venue, why.first + timedelta(1), due(line))
-        if len(behind) >= UNPRICED_SESSIONS and all(o.why for o in held if o.line == line):
+        if len(behind) >= UNPRICED_SESSIONS and all(faulty(o.why) for o in held if o.line == line):
             out[line.symbol] = why.first
     return out
 

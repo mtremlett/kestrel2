@@ -37,7 +37,16 @@ from desk.bars import Source
 from desk.bars_read import one_pass
 from desk.gateway import Known
 from desk.lines import LINES, POLLED_LINES, Line
-from desk.quality_kinds import GOLDEN, TREAT, Emptied, Finding, Kind, silent_lines, silent_words
+from desk.quality_kinds import (
+    GOLDEN,
+    TREAT,
+    Emptied,
+    Finding,
+    Kind,
+    faulty,
+    silent_lines,
+    silent_words,
+)
 from desk.quality_kinds import emptied as emptied
 from desk.quality_kinds import kind as kind
 from desk.spans import EPOCH, FIVE, SPANS, Five, Timed
@@ -605,13 +614,13 @@ def table(paths: dict[str, Path], lines: Iterable[Line], now: datetime) -> str:
             if not why:
                 continue
             gap = sum(w is not None and w.kind is Kind.GAP for w in why)
-            bad = sum(w is not None for w in why)
+            bad = sum(faulty(w) for w in why)
             fresh = 100 * (len(why) - bad) // max(len(why), 1)
             rows.append(f"{db}/{span}: {fresh}% fresh, {bad - gap} faults, {gap} gaps")
         red = [
             f"{c.line.symbol}/{c.span} ({c.why})"
             for c in cells
-            if c.db == db and c.why and c.line.symbol in GOLDEN
+            if c.db == db and faulty(c.why) and c.line.symbol in GOLDEN
         ]
         rows.append(f"{db} golden: {', '.join(red) or 'green'}")
         rows.append(_units(db, path, held, now))
@@ -668,7 +677,7 @@ def hover(
         for c in every
         if c.line.symbol not in apart
     ]
-    bad = [(name, line, why) for name, line, why in cells if why]
+    bad = [(name, line, why) for name, line, why in cells if faulty(why)]
     behind = sorted(
         {f"{n.split('/')[0]}/{n.split('/')[-1]}" for n, _, w in bad if w.kind is not Kind.GAP}
     )
