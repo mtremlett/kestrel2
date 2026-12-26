@@ -348,11 +348,16 @@ _US = {ln.symbol: ln for ln in UNIVERSE if ln.venue == "US"}
 FUNDS_SCORED = tuple(_US[us] for us, _ in BROAD.values())
 #: Twelve more held US funds the faithful cards read: bills, bonds, high yield, shares.
 _READ_MORE = "XLB XLE XLF XLI XLK XLP XLU XLV XLY USO ACWI AGG GSG EMB SLV ICF RWX IEV"
+#: The other plain US funds held ten years: commodity, currency, euro, country, bond, value.
+_TEN_YEARS = """DBA DBB DBE DBP FXF FXY FXE UUP FEZ PALL UGA EWA EWD EWH EWK EWL EWM EWN EWO EWP
+EWQ EWS EWW EZA EPI EIS ECH TUR THD BWX RPV"""
 #: Plus the sector, oil, world, bond, commodity, silver and property funds strategies wait for.
 FUNDS_READ = tuple(
     _US[s]
     for s in dict.fromkeys(
-        "BIL HYG JNK TIP IWM DIA VNQ LQD EWJ VGK BND VWO".split() + _READ_MORE.split()
+        "BIL HYG JNK TIP IWM DIA VNQ LQD EWJ VGK BND VWO".split()
+        + _READ_MORE.split()
+        + _TEN_YEARS.split()
     )
     if _US[s] not in FUNDS_SCORED
 )
