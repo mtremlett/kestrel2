@@ -493,7 +493,10 @@ def _holes_kept(home: Path, notes: dict[str, Any], now: datetime) -> dict[Key, d
         for span, day in spans.items():
             out.setdefault(key, {})[span] = min(day, out.get(key, {}).get(span, day))
     found = [[*k, s, d.isoformat()] for k, spans in out.items() for s, d in spans.items()]
-    notes["holes"] = {"day": (now.date() - timedelta(1)).isoformat(), "found": found}
+    cursor = min(
+        [now.date() - timedelta(1)] + [d - timedelta(1) for v in out.values() for d in v.values()]
+    )
+    notes["holes"] = {"day": cursor.isoformat(), "found": found}
     return out
 
 

@@ -861,4 +861,6 @@ def test_kept_holes_survive_a_pass_with_the_earlier_day_and_a_filled_one_is_drop
     monkeypatch.setattr(store_fill, "holes", lambda *_: new)
     got = store_fill._holes_kept(rig.home, notes, NIGHT)
     assert got == {("US", "ABBV"): {"30m": date(2026, 11, 5), "15m": date(2026, 11, 12)}}
-    assert notes["holes"]["day"] == "2026-11-24"
+    assert (
+        notes["holes"]["day"] == "2026-11-04"
+    )  # before the oldest hole owed: a later gap is found
