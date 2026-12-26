@@ -186,30 +186,11 @@ Options: add a basis column to the store (outside the claim) or derive the basis
 claim). IBKR and IBKR_DAILY form one basis, ARCHIVE and BACKFILL another, each old-desk source its own; a series mixing bases is
 a named red fault that `monitor` prints. Restating a mixed series onto IBKR's basis is not built.
 
-### 2026-11-19 — R-DATA-58 declined, the fresh pull kept (#872)
-
-Options: (a) restore the nine US lines from backup/20261117T013018Z, (b) leave the fresh pull and open a question on the volume
-basis. Chose (b): the live store already holds every backup day, the 20 differing sessions are fresh pulls with the old values
-kept in `correction`, and (a) would put stale over fresh, undone by the next archive round. His ruling, take recommended. Open
-question: which daily volume is the consolidated figure (R-DATA-59, waits: operator).
-
-### 2026-11-19 — headstart pass takes its lines as a parameter (#901, R-RUNNER-349)
-Options: (a) `whole` reads the line list itself; (b) the command passes `headstart_days.order()` in. Chose (b): the test then
-uses one line, and counts are read from the readers' own lines, not a second tally.
-
-### 2026-11-19 — desk/bars.py split along its schema (#905, R-RUNNER-381)
-Options: (a) move the readers out; (b) move the Source list and the store's table and statement constants to
-`desk/bars_schema.py`. Chose (b): the readers could not move without a circular import. `bars.py` re-exports the names, so
-no caller or test outside the claim needed an edit (398 to 349 lines).
-
-### 2026-11-19 — data-ingest: no separate persisted backfill list (#915)
-Options: (a) add a backfill list beside the park; (b) keep the park (`keeper.parked_live`), which already bounds it. Chose (b):
-keeper.py and bars.py sit at 390 and 398 of 400 lines and the unit tests have no margin. Sealing into compressed files waits
-on a benchmark showing SQLite slowing; it passes today.
-
-### 2026-11-20 — a session of today is closed once its closing auction has ended (#935, R-RUNNER-382)
-Options: (a) the session's close time (rejected, the auction still prints after it); (b) the closing auction's end
-(`venues.hours` `.auction`), the same bound `open_at` uses (chosen). `audit` and `monitor` now take the moment they run.
+### 2026-11-19 to 20 — five settled entries, folded (#872-#935; git keeps every word)
+R-DATA-58 declined, the fresh pull kept (#872; volume basis R-DATA-59 waits on him); the headstart
+pass takes its lines as a parameter (#901); bars.py split along its schema into bars_schema.py
+(#905); no separate backfill list, the park bounds it (#915); a session of today is closed once
+its closing auction ends (#935). Each took its recommended option.
 
 ### 2026-11-20 — the rollup source waits for a claim naming desk/bars_schema.py (#940, R-RUNNER-217)
 Options: (a) edit bars_schema.py anyway (the check refuses); (b) reuse an existing Source for the rollup (wrong provenance,
@@ -798,3 +779,13 @@ and column (his size and value files share columns). Fractions: values past his 
 (chosen), not a largest move under a tenth (a quiet file passes). His words: "please always go
 with recommended to avoid waiting for me to attend". data-quality-broker-silence: as above. Check:
 `test_french_daily_portfolios_are_kept_once_checked_on_entry_and_never_traded`.
+
+### 2026-12-26 — a pound fund's dollar day: met by #7536, its named check added
+(data-pound-fund-dollar-day-refused-on-entry) #7536's writer already refuses the card's 125 and 80
+and keeps 110 and the dollar fund's 125 (seen on main d7f267e70). Tolerance: keep FX_STEP's 5 in
+100 (chosen: a dollar day after a 3% market move still refused), not the card's 2 (it lets those
+in). Its check sits beside #7536's, which an open box reads. data-quality-broker-silence:
+the coordinator writes pattern 15's twin naming `desk/backfill.py`, then the box reopens from
+1b68873b on desk/backfill.py and its test; nothing of it is this lane's to write. His words:
+"please always go with recommended to avoid waiting for me to attend". Check:
+`test_a_pound_funds_daily_close_given_in_dollars_is_refused_on_entry_and_a_real_move_kept`.
