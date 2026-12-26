@@ -11,13 +11,14 @@ with later days unlike the other lines', is refused by its name."""
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 from typing import cast
 
 import numpy as np
 from numpy.typing import NDArray
 
+from desk.lines import Line
 from desk.store import Bar
 from lab import cell, grid_search, judge_luck, judge_tries, pooled_search, pooled_sets
 from lab.presets import STOP_BLOCKS
@@ -75,6 +76,25 @@ def books(
         column = [rows[n][1] for rows in gains.values()]
         if not any(c is None for c in column):
             out[key] = np.vstack([c for c in column if c is not None])
+    return out
+
+
+def over(
+    family: str, lines: Sequence[Line], bars_of: Callable[[Line], Sequence[Bar]], first: date
+) -> str:
+    """Read each line's bars, leave out one whose later days are unlike the rest's, say it all."""
+    read = {line.symbol: bars_of(line) for line in lines}
+    later = {name: _later(name, bars, first) for name, bars in read.items()}
+    usual = Counter(later.values()).most_common(1)[0][0] if later else ()
+    kept = {name: bars for name, bars in read.items() if later[name] == usual}
+    left = [name for name in read if name not in kept]
+    got = run(family, kept, first)
+    out = (
+        f"{family}: pooled over {len(kept)} of {len(read)} lines, {got.tries} tries, "
+        f"luck mark {got.mark:.2f}, {len(got.finds)} finds"
+    )
+    if left:
+        out += f"; left out (later days unlike the others'): {', '.join(left)}"
     return out
 
 
