@@ -37,3 +37,23 @@ def test_a_paper_turnover_past_twice_its_backtests_is_named_broken_and_one_short
     assert "6.5" in said and "6.0" in said and "3.0" in said
     with pytest.raises(ValueError, match="never traded"):
         kill_board.turnover_written(0.0, on)
+
+
+def test_a_paper_cost_a_trade_past_one_and_a_quarter_times_its_backtests_is_named_and_one_inside_it_is_not() -> (  # noqa: E501 - the box's named check
+    None
+):
+    """RB-788: the cost line is 1.25 times the backtest's average cost a trade."""
+    on = date(2026, 12, 26)
+    line = kill_board.cost_written([0.003, 0.005], on)
+    assert line.cost == pytest.approx(0.005)
+    assert line.backtest_cost == pytest.approx(0.004)
+    assert line.written == on
+    words = kill_board.cost_broken(line, [0.006, 0.006])
+    assert words.startswith("broken")
+    assert "0.60%" in words and "0.50%" in words and "0.40%" in words
+    assert kill_board.cost_broken(line, [0.0048, 0.0048]) == ""
+    assert kill_board.cost_broken(line, []) == ""
+    with pytest.raises(ValueError, match="cost"):
+        kill_board.cost_written([0.0, 0.0], on)
+    with pytest.raises(ValueError, match="cost"):
+        kill_board.cost_written([], on)

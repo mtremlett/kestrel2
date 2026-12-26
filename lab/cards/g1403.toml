@@ -1,0 +1,36 @@
+card = "momentum-rank/g1403-five-etf-monthly-rotation.md"
+card_sha256 = "0d3f923e01ba8238fc75c13259523eaf458df85112e410dda95830f2cbfc6006"
+variant = "the two best of five funds by three months; a row holds shares of the account, not the page's lots of 10 left untrimmed"
+lines = ["SPY", "EEM", "TLT", "GLD", "DBC"]
+when = "month_end"
+score = { months = 3 }
+pick = { top = 2, ties = "listed" }
+fill = "next_open"
+prices = "with_dividends"
+
+[[cases]] # the card's A, B and C
+first = "2019-01"
+closes.SPY = [100, 104, 107, 110, 108, 105, 108]
+closes.EEM = [100, 96, 94, 90, 91, 90, 99]
+closes.TLT = [100, 103, 107, 105, 102, 104, 104]
+closes.GLD = [100, 98, 97, 95, 100, 96.5, 94]
+closes.DBC = [100, 100, 97, 98, 97, 94, 103]
+wants = ["SPY TLT", "SPY GLD", "SPY GLD", "EEM DBC"]
+
+[[cases]] # the card's D: all five fell, the two that fell least are bought
+first = "2019-01"
+closes.SPY = [100, 100, 100, 98]
+closes.EEM = [100, 100, 100, 94]
+closes.TLT = [100, 100, 100, 97]
+closes.GLD = [100, 100, 100, 96]
+closes.DBC = [100, 100, 100, 95]
+wants = ["SPY TLT"]
+
+[[cases]] # the card's F: EEM and TLT tie, and the listed one goes first though TLT is held
+first = "2019-01"
+closes.SPY = [100, 104, 107, 110, 108]
+closes.EEM = [100, 103, 94, 90, 102]
+closes.TLT = [100, 103, 107, 105, 102]
+closes.GLD = [100, 98, 97, 95, 96]
+closes.DBC = [100, 100, 97, 98, 97]
+wants = ["SPY TLT", "SPY EEM"]
