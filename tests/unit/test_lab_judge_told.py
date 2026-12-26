@@ -37,3 +37,15 @@ def test_capacity_is_where_the_edge_after_costs_reaches_zero() -> None:
     assert judge_told.cost_capacity(_book(0.0), CLOSES, _traded(1000)) == 0.0
     assert judge_told.cost_capacity(_book(-0.001), CLOSES, _traded(1000)) == 0.0
     assert judge_told.cost_capacity(_book(0.001), CLOSES, _traded(0)) is None
+
+
+def test_cost_capacity_absolute_and_trade_without_volume() -> None:
+    """One value worked by hand: 4 trades of 100 shares at about 10 pounds in a 10,000 pound
+    account, 10% of 1000 shares, daily move 1%: (0.001 / (4*0.1*0.01*sqrt(1e-5)/40))**2; a traded
+    day with no volume
+    recorded is not priced as free."""
+    got = judge_told.cost_capacity(_book(0.001), CLOSES, _traded(1000))
+    assert got == pytest.approx(1.0e7, rel=0.02)
+    gap = _traded(1000)
+    gap[5, 0] = 0
+    assert judge_told.cost_capacity(_book(0.001), CLOSES, gap) is None

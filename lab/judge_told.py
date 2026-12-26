@@ -25,7 +25,7 @@ from lab.rung_cpcv import EMBARGO, HELD_OUT, STRETCHES, _split
 from lab.worlds import YEAR
 
 Grid = NDArray[np.int64]
-IMPACT = 1.0  #: the square-root law's one constant: cost = IMPACT * sqrt(share) of notional
+IMPACT = 1.0  #: Y of cost = Y * daily volatility * sqrt(share of volume), Y of order one
 
 
 class Told(NamedTuple):
@@ -71,6 +71,8 @@ def told(h: Holdings, traded: Grid | None) -> Told:
     if capacity is None:
         faults.append("capacity: no volume read")
     edge = None if traded is None else cost_capacity(book, np.array(h.closes), traded)
+    if edge is None and traded is not None:
+        faults.append("edge gone: a trade with no volume read")
     return Told(worst, capacity, tuple(faults), edge)
 
 
@@ -104,19 +106,25 @@ def _capacity(book: Book, traded: Grid) -> float | None:
 
 
 def cost_capacity(book: Book, closes: Grid, traded: Grid) -> float | None:
-    """The account at which trades whose cost is their share of the day's volume's square root
-    (`IMPACT` of the notional) take all of the mean daily gain after costs: nothing for a book
-    with no gain. The cost grows as the root of the account, so the size goes as gain squared
-    over volume. None where no trade has a volume recorded."""
-    legs = np.abs(np.diff(np.array(book.held), axis=0, prepend=0))
-    day, line = np.nonzero((legs > 0) & (traded > 0))
+    """The account at which trades take all the mean daily gain of `book.returns` (after the
+    book's own costs, none of them an impact model): each trade costs `IMPACT` times its line's
+    daily volatility times the root of its share of the day's volume, times its notional. Cost
+    grows as the root of the account, so the size goes as gain squared over volume. Nothing for a
+    book with no gain; None where a trade has no volume recorded. The cash fund (last) is free."""
+    legs = np.abs(np.diff(np.array(book.held), axis=0, prepend=0))[:, :-1]
+    volume = traded[:, :-1]
+    if ((legs > 0) & (volume <= 0)).any():
+        return None
+    day, line = np.nonzero(legs > 0)
     if not len(day):
         return None
+    moves = np.diff(closes[:, :-1].astype(float), axis=0) / closes[:-1, :-1]
+    sigma = moves.std(axis=0)
     pounds = np.array(book.equity)[day] / 100
     shares = legs[day, line]
     part = shares * closes[day, line] / 100 / pounds
-    root = np.sqrt(shares / traded[day, line] / pounds)
-    unit = float((part * IMPACT * root).sum()) / len(book.equity)
+    root = np.sqrt(shares / volume[day, line] / pounds)
+    unit = float((part * sigma[line] * IMPACT * root).sum()) / len(book.equity)
     gain = float(np.mean(book.returns))
     if not (isfinite(unit) and isfinite(gain)):
         return None
