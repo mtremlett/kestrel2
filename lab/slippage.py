@@ -206,21 +206,27 @@ def by_strategy(
     return {name: say(name, got, least) for name, got in judged.items()}
 
 
-def keep(path: Path, judged: Mapping[str, Verdict]) -> None:
-    """Write one JSON line per strategy to the desk record the A-GATE's cost condition reads."""
-    rows = [
-        {
-            "strategy": name,
-            "fills": got.fills,
-            "verdict": got.verdict,
-            "measured_pct": None if got.measured is None else str(got.measured),
-            "model_pct": None if got.model is None else str(got.model),
-            "limit_times_model": str(G2_COST_LIMIT),
-        }
-        for name, got in judged.items()
-    ]
+def record(name: str, got: Verdict) -> dict[str, object]:
+    """One verdict as the kept record the A-GATE's cost condition reads."""
+    return {
+        "strategy": name,
+        "fills": got.fills,
+        "verdict": got.verdict,
+        "measured_pct": None if got.measured is None else str(got.measured),
+        "model_pct": None if got.model is None else str(got.model),
+        "limit_times_model": str(G2_COST_LIMIT),
+    }
+
+
+def keep(path: Path, judged: Mapping[str, Verdict], pot: Verdict) -> None:
+    """Write one JSON line per strategy to the desk record the A-GATE's cost condition reads,
+    and beside it, in the pot's own file, the one record over every strategy's fills."""
+    rows = [record(name, got) for name, got in judged.items()]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    path.with_name("fill_costs_pot.json").write_text(
+        json.dumps(record("pot", pot)) + "\n", encoding="utf-8"
+    )
 
 
 def stored(home: Path) -> Prices:
@@ -248,7 +254,8 @@ def main(env: Mapping[str, str]) -> int:
     judged = judge(fills, moments, prices, sent_by, LEAST_FILLS)
     for name, got in judged.items():
         sys.stdout.write(say(name, got, LEAST_FILLS) + "\n")
-    keep(root / "fill_costs.jsonl", judged)
+    whole = judge(fills, moments, prices, dict.fromkeys(sent_by, "pot"), LEAST_FILLS)
+    keep(root / "fill_costs.jsonl", judged, whole.get("pot", Verdict(0, "unjudged", None, None)))
     return 0
 
 
