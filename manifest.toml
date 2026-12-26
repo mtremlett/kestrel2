@@ -24,9 +24,9 @@ allowed_third_party = ["numpy", "pyarrow"]  # his rulings, 13 and 14 November: r
 # apart from the shared documents. Changing this table is changing a guard.
 [lanes]
 money = ["tests/scenes/test_scenes.py", "tests/unit/load_drill.py"]  # SimCity's load drill, its own test's alone (#6822)
-paper = ["tests/unit/test_order_test_leftovers.py"]
+paper = ["tests/unit/test_order_test_leftovers.py", "tests/unit/rehearsal_world.py"]
 data = ["tests/scenes/rehearsal.py", "tests/unit/test_price_units.py"]
-grid = ["check.py", "tests/unit/test_check.py", ".github/workflows/check.yml", "tests/unit/test_lab_card_next_set.py"]  # O490(B), RB-209: the unit check's shards (his Fri 18 Dec "Speed-up cards")
+grid = ["check.py", "tests/unit/test_check.py", "tests/unit/test_check_line.py", ".github/workflows/check.yml", "tests/unit/test_lab_card_next_set.py"]  # O490(B), RB-209: the unit check's shards (his Fri 18 Dec "Speed-up cards")
 rungs = [
     "lab/catalogue.toml",
     "tests/unit/test_lab_catalogue.py",

@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from lab import share_holes
+from lab.share_holes import Year, bound, sentence
 
 NAMED = ("A", "B", "C", "D", "E", "F", "G", "H", "I", "J")
 
@@ -26,3 +27,17 @@ def test_an_answer_on_shares_alive_today_names_its_holes_charges_each_a_full_sto
     assert whole.bound(gain=0.12, trades_a_name=2.0, stop=0.01) == pytest.approx(0.12)
     with pytest.raises(ValueError, match="ZZ"):
         share_holes.holes(NAMED, ("A", "ZZ"))
+
+
+def test_three_of_ten_names_missing_are_told_and_each_is_charged_a_full_stop() -> None:
+    """Three missing names, two trades each at the priced names' rate, a 1% stop: six points off."""
+    years = [
+        Year(gain=0.10, priced=7, missing=3, trades=14),
+        Year(gain=0.05, priced=10, missing=0, trades=20),
+    ]
+    assert bound(years, risk=0.01) == pytest.approx(0.09)
+    said = sentence(missing=3, named=10, gain=0.15, bound=0.09)
+    assert "3 of 10" in said and "still trade today" in said
+    assert "15.0%" in said and "9.0%" in said
+    with pytest.raises(ValueError, match="no priced names"):
+        bound([Year(gain=0.0, priced=0, missing=4, trades=0)], risk=0.01)
