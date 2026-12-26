@@ -245,3 +245,18 @@ def test_a_five_times_buy_is_refused_when_its_market_swings_fifteen_per_cent_a_y
     assert risk.five_times_refusal(Decimal(5), calm) is None
     with pytest.raises(ValueError, match="20 daily returns"):
         risk.five_times_refusal(Decimal(5), wild[:5])
+
+
+def test_a_restart_after_the_whole_book_sale_waits_for_twenty_days_the_index_over_its_average_and_a_written_cause() -> (  # noqa: E501 - the check is named by the card
+    None
+):
+    above, average = Decimal("5100"), Decimal("5000")
+    early = risk.restart_refused(19, above, average, cause_written=True)
+    assert early is not None and "20 trading days" in early
+    below = risk.restart_refused(20, Decimal("4900"), average, cause_written=True)
+    assert below is not None and "200-day average" in below
+    unwritten = risk.restart_refused(20, above, average, cause_written=False)
+    assert unwritten is not None and "cause" in unwritten
+    assert risk.restart_refused(20, above, average, cause_written=True) is None
+    allbad = risk.restart_refused(0, average, average, cause_written=False)
+    assert allbad is not None and allbad.count(";") == 2
