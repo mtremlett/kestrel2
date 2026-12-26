@@ -31,6 +31,7 @@ if TYPE_CHECKING:
 
 Archive = Mapping[Line, Sequence[Bar]]
 MONTH = 20  #: sessions of a line's that stay together, in their saved order, in every world
+WORLDS_TO = date(2026, 12, 24)  #: worlds are dealt from bars to this day; a commit moves it
 
 FINDINGS = "simcity_findings.json"  #: each night's rows, kept beside simcity.csv
 RISEN = re.compile(r"^((?:NEW|DOUBLED): (.*) \((?:was (\d+), now )?)\d+(, (first )?world (\w+)\))$")
@@ -83,8 +84,13 @@ def _numbered(row: dict[str, Any]) -> dict[Any, Any]:
 
 
 def _prints(bars: Mapping[str, Sequence[Bar]]) -> dict[str, str]:
-    """A fingerprint of each line's bars: one price, day or volume moved and it is another."""
-    return {line: sha256(repr(tuple(held)).encode()).hexdigest() for line, held in bars.items()}
+    """Each line's dealt bars' fingerprint: one price, day or volume moved and it is another."""
+    return {line: sha256(repr(_dealt(held)).encode()).hexdigest() for line, held in bars.items()}
+
+
+def _dealt(bars: Sequence[Bar]) -> tuple[Bar, ...]:
+    """The bars a world is dealt from: none after WORLDS_TO, so a later day deals no world again."""
+    return tuple(bar for bar in bars if bar.day <= WORLDS_TO)
 
 
 def keep_baseline(
@@ -326,7 +332,8 @@ def _market(archive: Archive, rng: random.Random) -> dict[Line, tuple[Bar, ...]]
     """A WORLD'S MARKET: every saved line on its own days from its own first bar, each bar's shape
     kept against the close before it, to the penny; the days dealt again a MONTH at a time."""
     market = {}
-    for line, bars in sorted(archive.items(), key=lambda item: item[0].symbol):
+    for line, saved in sorted(archive.items(), key=lambda item: item[0].symbol):
+        bars = _dealt(saved)
         steps = list(pairwise(bars))
         months = [steps[at : at + MONTH] for at in range(0, len(steps), MONTH)]
         rng.shuffle(months)
