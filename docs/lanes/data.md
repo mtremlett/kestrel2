@@ -781,11 +781,7 @@ inverse ones as American lines in dollars, each once; the inverse funds carry th
 (-1 or -3) as each ProShares fund page's daily objective states it, read 25 Dec 2026, so no inverse
 fund is read as a long one. Options: plain lines for all (rejected: SPXU would size as +3); leave
 the inverse funds out (rejected: the cards read them). His words: "please always go with recommended
-to avoid waiting for me to attend". data-quality-broker-silence, handed again under the same words:
-its gap is docs/FAILURE_PATTERNS.md, which no lane may change; the coordinator writes the pattern-15
-twin line naming `desk/backfill.py` on main, then the box's files become `desk/backfill.py` and
-`tests/unit/test_backfill.py` and it is reopened from 1b68873b as its own session; nothing of it
-built here. Check: `test_the_us_funds_the_waiting_cards_name_are_held_once_as_us_lines_in_dollars`.
+to avoid waiting for me to attend". data-quality-broker-silence, handed again: as above. Check: `test_the_us_funds_the_waiting_cards_name_are_held_once_as_us_lines_in_dollars`.
 
 ### 2026-12-25 — #7159 closed: SGLN's dollar days stay turned into pounds, not withdrawn
 #7159 renamed the ticked box data-repair-mends-dollar-days-at-the-days-rate's check (#7135) and
@@ -793,7 +789,12 @@ swapped its behaviour for withdrawing the days. Options: land it (rejected: unti
 seven days of SGLN), both paths (rejected: two paths, one job), close it (chosen: the repair already
 lands, each dollar day in pounds at its rate). data-repair-names-dollar-days-by-the-pound-rate is a
 duplicate. His words: "please always go with recommended to avoid waiting for me to attend".
-data-quality-broker-silence, handed again: its gap is docs/FAILURE_PATTERNS.md, no lane's; the
-coordinator writes the pattern-15 twin line naming `desk/backfill.py`, then its files become
-`desk/backfill.py`, `tests/unit/test_backfill.py`, reopened from 1b68873b; nothing built here.
-Check: `test_a_pound_line_day_held_in_dollars_is_turned_into_pounds_at_its_rate`.
+data-quality-broker-silence, handed again: as above. Check: `test_a_pound_line_day_held_in_dollars_is_turned_into_pounds_at_its_rate`.
+
+### 2026-12-26 — French's daily portfolios as reference lines
+(data-french-daily-portfolios-held-as-reference)
+`lab/french.py` keeps a daily file's first table, a line from 100 a portfolio, named by program
+and column (his size and value files share columns). Fractions: values past his two decimals
+(chosen), not a largest move under a tenth (a quiet file passes). His words: "please always go
+with recommended to avoid waiting for me to attend". data-quality-broker-silence: as above. Check:
+`test_french_daily_portfolios_are_kept_once_checked_on_entry_and_never_traded`.
