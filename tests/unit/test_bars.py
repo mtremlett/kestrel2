@@ -795,3 +795,27 @@ def test_the_live_read_gives_the_brokers_bars_alone_and_never_an_archive_bar(
     until = start + timedelta(hours=1)
     assert bars.five(store, line, start, until) == (*broker, planted)
     assert bars.broker_five(store, line, start, until) == broker
+
+
+def test_a_daily_move_over_three_times_no_split_explains_is_refused_on_entry(
+    tmp_path: Path,
+) -> None:
+    """Part of RB-854: a day over three times, or under a third of, both held neighbours that no
+    recorded split, move or change of quote explains is named and never kept; a recorded split and
+    a leveraged fund's real worst day still land."""
+    line = next(ln for ln in LINES if ln.symbol == "AAPL")
+    tue = date(2026, 12, 8)
+
+    def bar(day: date, price: str) -> Bar:
+        return Bar(day, *(Decimal(price),) * 4, 1000)
+
+    with bars.writing(tmp_path / bars.LIVE, Source.IBKR) as held:
+        held.days(line, [bar(tue - timedelta(1), "100"), bar(tue + timedelta(1), "100")])
+    with bars.writing(tmp_path / bars.LIVE, Source.ARCHIVE) as held:
+        assert held.days(line, [bar(tue, "480")]) == 0  # NVDA's 4.8 times: no market made it
+        assert any(str(tue) in told for told in held.astray)
+        assert held.days(line, [bar(tue, "45")]) == 1  # a 3x fund's worst day, down 55%
+    split = replace(line, splits=frozenset({(tue, Decimal(10))}))
+    with bars.writing(tmp_path / "split.db", Source.IBKR) as held:
+        held.days(split, [bar(tue - timedelta(1), "1000"), bar(tue + timedelta(1), "1000")])
+        assert held.days(split, [bar(tue, "100")]) == 1  # a recorded split is not judged
