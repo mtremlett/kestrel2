@@ -114,3 +114,18 @@ def test_each_answer_tells_its_gain_beside_half_of_it_and_beside_holding_its_fun
     assert "gain a year" in words and "half" in words and "holding its funds" in words
     assert "gain not kept" in judge_results.line(row)
     assert date(2026, 12, 25).isoformat() in words
+
+
+def test_a_strategy_holding_only_cash_or_nothing_holds_the_cash_fund(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its own funds are then the cash fund: a figure, never nan."""
+    days = tuple(judge_path.FIRST + timedelta(n) for n in range(400))
+    closes = np.full((400, judge_strategies.KINDS), 10_000, dtype=np.int64)
+    closes[:, -1] = np.round(10_000 * 1.0001 ** np.arange(400))
+    for cash in (True, False):
+        held = np.zeros_like(closes)
+        held[:, -1] = 10 if cash else 0
+        monkeypatch.setattr(judge_strategies, "held", lambda *_a, held=held: held)
+        got = judge_results.told(Holdings("trend blend", closes, days))
+        assert np.isfinite(got["holding"]) and got["holding"] > 0

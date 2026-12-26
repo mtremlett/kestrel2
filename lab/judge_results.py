@@ -157,7 +157,7 @@ def told(h: Holdings) -> dict[str, float]:
     equity = h.book(BOOK_PENCE, judge_book.Costs()).equity
     gain = (equity[-1] / equity[0] - 1) / years
     own = (h.held() > 0).any(axis=0)
-    own[-1] = False if own.any() else own[-1]  #: cash alone holds the cash fund
+    own[-1] = not own[:-1].any()  #: no other fund held: its funds are the cash fund
     grown = h.closes[-1, own] / h.closes[0, own] - 1
     return {"gain": gain, "half": gain / 2, "holding": float(grown.mean()) / years}
 
