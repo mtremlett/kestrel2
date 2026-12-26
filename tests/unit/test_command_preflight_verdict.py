@@ -33,3 +33,24 @@ def test_the_preflight_keeps_a_typed_verdict_whole_however_long_a_reason(
     account = checks["the paper account"]
     assert account["ready"] is False and why in account["reason"], "the reason cut or lost"
     assert checks["the email"]["ready"] is True, checks["the email"]
+
+
+def test_each_preflight_writes_its_verdict_whole_beside_its_line(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A red deep run with a 10,000-character reason: the file says not ready, names that check
+    not ready with its whole reason, the paper account ready, and agrees with the printed line."""
+    tc._world(monkeypatch)
+    desk = tmp_path / "desk"
+    desk.mkdir(parents=True, exist_ok=True)
+    reason = "RED: BROKEN " + "x" * 10_000
+    (desk / "deep.record").write_text(f"{reason}\n", encoding="utf-8")
+    assert tc._run(tmp_path, tc.MON, "--preflight", **tc.KEYS) == 1
+    line = capsys.readouterr().out
+    verdict = json.loads((desk / "preflight.json").read_text(encoding="utf-8"))
+    assert verdict["day"] == f"{tc.MON:%Y-%m-%d}" and verdict["ready"] is False, verdict
+    checks = {check["name"]: check for check in verdict["checks"]}
+    assert checks["the last deep run"]["ready"] is False, checks["the last deep run"]
+    assert reason in checks["the last deep run"]["reason"], "the long reason was cut"
+    assert checks["the paper account"]["ready"] is True, checks["the paper account"]
+    assert ("NO-GO" in line or "NOT READY" in line) and not verdict["ready"], line
