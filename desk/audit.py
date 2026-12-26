@@ -43,6 +43,8 @@ def _audited(path: Path, venue: str, symbol: str, span: str) -> tuple[int, list[
     if span == FIVE:
         every = five(path, line, EPOCH, datetime(9999, 12, 31, tzinfo=UTC))
         return len(every), checked(line, every)[1]
+    if span != DAILY:  # an hourly, weekly or minute span: named in the report, never counted
+        return 0, []
     every_day = daily(path, line)
     end = max((b.day for b in every_day), default=date.today()) + timedelta(1)
     kept, faults = cleaned(line, every_day, end, end)
@@ -121,6 +123,7 @@ def audit(path: Path) -> str:
     memory, rules = path.with_name("audit_lines.json"), _rules()
     kept = _recalled(memory, rules)
     total, kinds, worst, judged = 0, Counter[str](), Counter[str](), 0
+    skipped = 0
     for venue, symbol, span in keys:
         name, now = f"{venue}|{symbol}|{span}", _fingerprint(path, venue, symbol, span)
         if name not in kept or kept[name][0] != now:
@@ -132,12 +135,13 @@ def audit(path: Path) -> str:
         total += count
         kinds.update(re.sub(r"\s+", " ", re.sub(r"[\d.:-]+", "", what)).strip() for what in found)
         worst[f"{symbol} on {venue} ({span})"] = len(found)
+        skipped += span not in (DAILY, FIVE)
     _keep(memory, rules, kept)
     named = ", ".join(f"{k} {n}" for k, n in worst.most_common(3) if n) or "none"
     by_kind = "; ".join(f"{n} {k}" for k, n in kinds.most_common()) or "none"
     return (
         f"bars audit: {len(keys)} lines, {total} bars, {sum(kinds.values())} faults"
-        f" ({by_kind}); worst: {named}"
+        f" ({by_kind}); worst: {named}; {skipped} lines not audited"
     )
 
 
