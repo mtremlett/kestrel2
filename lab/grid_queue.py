@@ -47,8 +47,8 @@ def add(
     entry = Entry(family, found.setting, line, timeframe, stop, tries)
     if entry in waiting(path):
         return
-    row = [family, [v if isinstance(v, int) else str(v) for v in found.setting]]
-    row += [line, timeframe, stop, tries]
+    values = [v if isinstance(v, int) else str(v) for v in found.setting]
+    row: list[object] = [family, values, line, timeframe, stop, tries]
     with path.open("a", encoding="utf-8") as kept:
         kept.write(json.dumps(row) + "\n")
 
