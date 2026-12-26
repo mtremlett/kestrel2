@@ -386,9 +386,7 @@ def ship(
     if check(ship_steps(paths, _kept())):
         print("\nSHIP REFUSED: the check is red; nothing committed")
         return 1
-    body = (
-        "\n".join([f"Claim: {', '.join(claim)}", "", *lines, *RETIMED, *proof(title, paths)]) + "\n"
-    )
+    body = "\n".join([f"Claim: {', '.join(claim)}", "", *lines, *proof(title, paths)]) + "\n"
     do(["git", "add", "--", *paths])
     do(["git", "commit", "-m", title, "--", *paths])
     do(["git", "push", "origin", f"HEAD:{branch}"])  # never -u: it rewrites the shared .git/config
@@ -495,19 +493,10 @@ def _proof(title: str, paths: list[str]) -> list[str]:
 
 
 def _check(steps: list[Step]) -> int:
-    """The shipping check; red only on the unit step's time ceiling, each case is timed alone,
-    and once they pass, the steps that stood after it are run: none is shipped unrun."""
+    """The shipping check: each step until the first red."""
     results: list[tuple[str, int, float]] = []
     _until_red(steps, results)
-    red = _report(results)
-    if red and [n for n, code, _ in results if code] == ["unit"]:
-        budget = json.loads((ROOT / "BUDGET.json").read_text(encoding="utf-8"))
-        lines = retimed(SAID.get("unit", ""), _alone, float(budget["max_seconds_per_unit_test"]))
-        RETIMED.extend(lines or [])
-        print(*(lines or ["  a ceiling case was over alone too, or another test failed"]), sep="\n")
-        after = [name for name, _ in steps].index("unit") + 1
-        return _check(steps[after:]) if lines and steps[after:] else 0 if lines else red
-    return red
+    return _report(results)
 
 
 def _git(*args: str) -> list[str]:
@@ -763,53 +752,18 @@ def _in_turn(steps: list[Step]) -> int:
 
 
 def run(name: str, command: list[str]) -> tuple[str, int, float]:
-    """One step; the unit step's output is also kept in SAID, for `retimed` to read."""
+    """One step, its exit code and its seconds."""
     started = time.monotonic()
     tool = [sys.executable, "-m", *command] if command[0] != sys.executable else command
-    shown, report = name == "unit", PASSED.with_suffix(f".{os.getpid()}.xml")
+    report = PASSED.with_suffix(f".{os.getpid()}.xml")
     remembered = command[: len(CHANGED_UNIT)] == CHANGED_UNIT
     tool = [*tool, f"--junitxml={report}"] if remembered else tool
-    result = subprocess.run(tool, cwd=ROOT, check=False, capture_output=shown, text=shown)  # noqa: S603
+    result = subprocess.run(tool, cwd=ROOT, check=False)  # noqa: S603
     part = {a.partition("::")[0] for a in command if "::" in a}
     if remembered and report.is_file():
         PASSED.write_text(json.dumps(keep(report, _kept(), part)), encoding="utf-8")
         report.unlink()
-    if shown:
-        print(result.stdout, result.stderr, sep="\n")
-        SAID[name] = result.stdout
     return name, result.returncode, time.monotonic() - started
-
-
-SAID: dict[str, str] = {}  #: the unit step's output, kept by `run`
-RETIMED: list[str] = []  #: the lines `_check` wrote of tests shipped on their time alone
-OVER = re.compile(r"^(\S+::\S+) took ([\d.]+) s, over the unit test ceiling", re.MULTILINE)
-
-
-def retimed(out: str, alone: Callable[[str], float], ceiling: float) -> list[str] | None:
-    """RB-286: a unit run red only for tests over the time ceiling on a loaded PC. Each is timed
-    again alone; the lines naming both times when every one is under the ceiling, else None. A
-    failure of any other kind re-runs nothing. GitHub's check still judges every test."""
-    failed = re.findall(r"^FAILED (\S+)", out, re.MULTILINE)
-    loaded = dict(OVER.findall(out))
-    if not failed or any(node not in loaded for node in failed):
-        return None
-    lines = []
-    for node in dict.fromkeys(failed):
-        took = alone(node)
-        if took > ceiling:
-            return None
-        lines.append(
-            f"{node}: {loaded[node]} s under load, {took:.1f} s alone (ceiling {ceiling:g} s)"
-        )
-    return lines
-
-
-def _alone(node: str) -> float:
-    """One test's seconds run on its own; a failure alone counts as endless."""
-    started = time.monotonic()
-    command = [sys.executable, "-m", "pytest", "-q", "-p", "no:xdist", node]
-    done = subprocess.run(command, cwd=ROOT, check=False)  # noqa: S603
-    return time.monotonic() - started if done.returncode == 0 else float("inf")
 
 
 def judge(report: Path) -> tuple[int, int, list[str]]:

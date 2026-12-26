@@ -13,7 +13,7 @@ import pytest
 from test_strategy import _walk
 
 from desk.store import Bar
-from lab import grid_search, history_bars, pooled_run, pooled_sets
+from lab import grid_search, history_bars, pooled_run, pooled_sets, universe
 from lab.presets import STOP_BLOCKS
 
 START = date(2010, 1, 4)
@@ -84,3 +84,27 @@ def test_a_pooled_run_scores_each_written_setting_and_stop_over_every_line_as_th
             assert days.shape == (len(lines), 800)
             assert float(np.prod(1 + days[n]) - 1) == pytest.approx(row.gain, rel=1e-9)
     assert pooled_run.run("ema_cross", lines, START).tries == len(written) * len(STOP_BLOCKS)
+
+
+def test_the_pooled_run_reads_each_lines_prices_leaves_out_an_unlike_line_by_name_and_says_its_answer_in_one_line(  # noqa: E501 - the box's named check
+) -> None:
+    """`over` reads each line's bars, leaves an unlike line out by name, scores the rest."""
+    split = START + timedelta(SPLIT_AT)
+    lines = universe.UNIVERSE[:5]
+    walks = {line: _line(n, 0.001) for n, line in enumerate(lines)}
+    short = lines[4]
+    walks[short] = walks[short][:-10]
+    told = pooled_run.over("ema_cross", lines, walks.__getitem__, split)
+    assert told.startswith("ema_cross: pooled over 4 of 5 lines"), told
+    kept = {line.symbol: walks[line] for line in lines[:4]}
+    alone = pooled_run.run("ema_cross", kept, split)
+    assert f"{alone.tries} tries" in told, told
+    assert f"{len(alone.finds)} finds" in told, told
+    assert alone.finds, "a trend shared by four rising lines was not found pooled"
+    assert "left out" in told and short.symbol in told.split("left out")[1], told
+
+    sealed = dict(walks)
+    last = sealed[lines[2]][-1]
+    sealed[lines[2]] = (*sealed[lines[2]], replace(last, day=history_bars.SEALED_TO + timedelta(1)))
+    with pytest.raises(ValueError, match=lines[2].symbol):
+        pooled_run.over("ema_cross", lines, sealed.__getitem__, split)

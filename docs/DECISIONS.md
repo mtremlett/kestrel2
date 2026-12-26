@@ -3,8 +3,6 @@
 Dated, with what was decided, why, and the evidence. Every change to a golden number and
 every new dependency appears here. A decision contradicted by the tree is a defect.
 
----
-
 ## 2026-11-13 — start again, in a new repository
 
 **Decided.** Build the desk afresh here rather than repair the predecessor in place.
@@ -24,8 +22,6 @@ there was an outside.** Hence a repository where there is no outside.
 **By.** The operator, in conversation, reversing his ruling of 8 November that nothing
 would be rebuilt elsewhere.
 
----
-
 ## 2026-11-13 — the repository is public
 
 **Decided.** Public, not private.
@@ -38,8 +34,6 @@ or make this repository public". The operator chose not to pay.
 **The cost.** Anyone can read the code, strategy logic included. No price data, position,
 account record or credential ever enters the repository, and a guard checks that on every
 change.
-
----
 
 ## 2026-11-13 — twelve guards, each proven by breaking it
 
@@ -58,14 +52,10 @@ twelve caught, the tree restored, the check green.
 **Why it is recorded.** It is the reason A7 exists in the canon. Nothing in the reasoning
 found this; driving it against a real mistake found it in ninety seconds.
 
----
-
 ## 2026-11-13 — the declared environment has one home
 
 **Decided.** `requirements.txt` is the only list of dependencies. Three to begin with:
 ruff, mypy, pytest.
-
----
 
 ## 2026-11-13 — the seven scenes are approved
 
@@ -74,8 +64,6 @@ with the operator's approval.
 
 **His words.** In chat, Friday 13 November 2026, about 11:55 UK time, answering that the
 seven scenes were waiting on his approval: "i approve all."
-
----
 
 ## 2026-11-13 — the scenes are a ratchet, not a known-failing list
 
@@ -94,8 +82,6 @@ and that list of unbuilt parts is kept by name in `docs/STATUS.md`.
 **The cost.** It trusts the error's name: a test raising NotImplementedError itself would
 count as unbuilt. Recorded in `docs/STATUS.md`. This change touches a guard
 (`check.py`), so it merges only with the operator's approval.
-
----
 
 ## 2026-11-13 — the desk's shape is set by what the scenes call
 
@@ -120,8 +106,6 @@ passing the gate, stops unchecked for size and level, profit not tied to the fil
 prices, a replay that could read back its own record — were fixed before commit. What
 it found and was not fixed is listed in `docs/STATUS.md`.
 
----
-
 ## 2026-11-13 — the size rule holds unit tests to the product, from the first line
 
 **Decided.** The guard `test_tests_never_outgrow_the_product` compares the lines of
@@ -141,8 +125,6 @@ whether to count only the everyday tests (option A), his words: "Yes, option A".
 **The evidence.** Driven in a throwaway copy: untouched, the guard passes; with 401
 lines of unit test against 303 of product, it fails with "unit tests 401 lines > product
 303 lines".
-
----
 
 ## 2026-11-13 — sessions merge their own pull requests when the check is green
 
@@ -171,8 +153,6 @@ check failed on GitHub, GitHub reported the pull request BLOCKED, and `gh pr mer
 unmerged. Not tried: whether the owner's account could force it through as an
 administrator. Trying it risks merging red, and it is the reason a second, non-admin
 account is recommended before unattended work.
-
----
 
 ## 2026-11-13 — the A-GATE test
 
@@ -210,8 +190,6 @@ chose "£1,500 (Recommended)".
 
 **Replaces.** "Ten consecutive £100 days", close to unreachable for an honest edge.
 
----
-
 ## 2026-11-13 — one Telegram line for each change that lands on main
 
 Built 13 Nov. The hourly report has since taken its place; the entry's options and reasons are in git.
@@ -245,8 +223,6 @@ asks him how they are sized.
 uk includes 3lgo.l, 2mu.l, smgb.l, iitu.l, vhyg.l, 5qqq.l , 1b1t.l . us includes: aalp,
 tsla, nvda, spcx, mstr, amd."
 
----
-
 ## 2026-11-13 — London's auction prices, and old bad days
 
 **Found.** The ten US lines came in clean from 2010. All ten London lines were parked: on up
@@ -268,8 +244,6 @@ bad days, hold back on recent ones (Recommended)". A run of up to twenty days a 
 line with the days either side (pence among pounds) is bad days, not a step; any other fall
 and recovery is kept and parks, since a leveraged line can lose 40% and win it back.
 
----
-
 ## 2026-11-13 — leveraged lines sized by what they control; phase 2 begins
 
 **Decided, first.** When the desk sizes an order in a leveraged line, the money counts
@@ -288,8 +262,6 @@ brought back along the way.
 **His words.** In chat, Friday 13 November 2026, about 14:00 UK time. Offered three ways
 to size the leveraged lines, he chose "Size by what they control (Recommended)". Offered
 phase 2 now or one more data session first, he chose "Move to phase 2 now (Recommended)".
-
----
 
 ## 2026-11-13 — the five frozen strategies: five textbook rules
 
@@ -345,8 +317,6 @@ later scenes is in `docs/STATUS.md`.
 **His words.** In chat, Friday 13 November 2026, offered five textbook rules, the old
 desk's four plus one, or his own five, he chose "Five textbook rules (Recommended)".
 
----
-
 ## 2026-11-13 — the scenes' rehearsal data is to be lengthened
 
 **Found.** On the scenes' six weeks of made-up prices, none of the five rules ever buys:
@@ -361,8 +331,6 @@ the same reasons it does today. It is done before scene 5 is attempted.
 
 **His words.** In chat, Friday 13 November 2026, offered longer rehearsal data, one dip
 in the six weeks, or deciding later, he chose "Longer rehearsal data (Recommended)".
-
----
 
 ## 2026-11-13 — auto-merge: a green pull request lands with no one present
 
@@ -389,8 +357,6 @@ merge it. It was closed unmerged and its branch deleted.
 **The cost.** An armed pull request stays armed: anything a session pushes to that branch
 afterwards merges too once it is green. Sessions push to their branch only what they mean
 to land.
-
----
 
 ## 2026-11-13 — a fifth to each holding, and a stop where its market has fallen 10%
 
@@ -442,8 +408,6 @@ capital), are each now refused and tested.
 with a 10% stop in the market's terms, a tenth each, the same 10% on every line's own
 price, or a stop set from each line's own swings, he chose "Fifth each, 10% stop
 (Recommended)".
-
----
 
 ## 2026-11-13 — the week's usage on every Telegram line
 
@@ -669,12 +633,7 @@ phase 2. `BUDGET.json` keeps its phase; only the lab's ceiling moves (below).
   the worst fold reported, and plateaus over peaks (canon B6).
 
 No two lanes share a file. `manifest.toml` gives each lane its own heading over its
-modules, and `tests/guards/test_lanes.py` refuses a lane's branch that changes another's.
-The ladder's existing modules (`lab/cell.py`, `lab/batch.py`) go to GRID; RUNGS starts
-with none. A branch naming a lane the manifest does not know fails the check, so the old
-ladder's branch name cannot slip through unguarded. As the desk's mentor, the session set
-PAPER's effort to high, like MONEY's: it is the code that speaks to a real broker. GRID,
-RUNGS and DATA run at medium.
+modules, and `tests/guards/test_lanes.py` refuses a lane's branch that changes another's. A branch naming a lane the manifest does not know fails the check.
 
 **Driven.** Fifteen cases, in a copy whose main held the change. These were refused: rungs
 editing grid's module and its test, grid registering under rungs' heading, paper editing
@@ -941,8 +900,6 @@ blocking and five major faults in the waits (live since 09:18), all fixed and dr
 loaded with the jobs by a second restart.
 Measured: CPU 100% on all 8 logical processors with six checks at once.
 
----
-
 # The lanes' own decisions
 
 Each lane's decisions are in its own file, `docs/lanes/<lane>.md` (from 14 November 2026),
@@ -1043,8 +1000,6 @@ talking to. Pull requests #36 and #37 were armed that way at about 17:30 UK.
 **His words, together.** In chat, Friday 13 November 2026, about 17:45 to 17:55 UK time,
 each chosen from options with a recommendation.
 
----
-
 ## 2026-11-13 — the weekend sprint: resets spent now, twelve sessions, and the A-GATE clock
 
 **Why.** At 18:20 UK he judged the target dates far too long and asked for ten times the
@@ -1082,8 +1037,6 @@ that is not clean is also a lost A-GATE day.
 **His words, together.** In chat, Friday 13 November 2026, about 18:25 UK time, each
 chosen from options with a recommendation.
 
----
-
 ## 2026-11-13 — deep and five-minute data, kept hot; trustworthy rungs; the eponymous strategies first
 
 **His asks, about 18:35 UK.** A database of many years for backtesting, like the old Stooq
@@ -1106,8 +1059,6 @@ each with its published figure written down so that reproduction can run.
 instead of again for every bar. The grid lane's numpy engine is that method, held to the
 desk's engine by a parity test (canon B2); its old desk equivalent had parity tests that
 were red on main.
-
----
 
 ## 2026-11-13 — hot every five minutes, a crash watch, and one fast store
 
@@ -1154,8 +1105,6 @@ the delayed kind; the data lane proves that first, read-only.
 5. **Windows updates stay paused.** "I agree": no password goes into Task Scheduler; a
    restart still stops the lanes until he logs in.
 
----
-
 ## 2026-11-14 — phase 3 begins: phase 2's scenes all pass
 
 **Found.** 08:00 Sat 14 Nov, scenes 7 of 7: phase 2's goal is met; desk near its ceiling.
@@ -1191,8 +1140,6 @@ it armed-ready and named in its STATUS section, for the next session he talks to
 **His words.** Friday 13 November 2026, about 21:05 UK, offered "1.5" (recommended) or "keep
 1": "1.5 . please always go with recommended to avoid waiting for me to attend."
 
----
-
 ## 2026-11-14 — no books bought; the old stores as a head start; the ladder in published sets
 
 **His words, about 08:30 UK on 14 November.** "why do i need to buy a book. right now i
@@ -1212,8 +1159,6 @@ where they differ; their stored indicators are only a cross-check, never copied,
 indicator kept in two places is the second-home failure. The ladder runs in sets, each
 published as it finishes, and a strategy graduates to paper only through all eleven rungs
 and the luck test, named in the plan before its first paper day.
-
----
 
 ## 2026-11-14 — Monday holds; one pre-flight and one deep night run; old data kept
 
@@ -1243,8 +1188,6 @@ delete the original stores after import.
   its own parity test, and numpy on the CPU has not yet been shown to fall short. If a full
   pass over the research universe overruns a weekend, a benchmark decides.
 
----
-
 ## 2026-11-14 — self-contained now, a cloud server later
 
 **His words, about 10:00 UK.** "as we build kestrel2, there should be no link to other
@@ -1260,8 +1203,6 @@ come from one setting, and the database is named `market.db`, without the projec
 behind the one store, so that a server database can replace it. A guard will hold this. Moving
 to a cloud server is a phase 7 step, drilled before real money, and the Windows-only parts of
 the runner sit behind one door so they can be swapped.
-
----
 
 ## 2026-11-14 — one merge train, and the check on GitHub split into parallel steps
 
@@ -1283,8 +1224,6 @@ planted breaks were each caught: a step dropped, a unit share dropped, `if: alwa
 the success test weakened, `fail-fast` dropped, `needs: step` dropped, a share that loses one
 file, and every share given the same files.
 
----
-
 ## 2026-11-14 — two databases, 1-minute hot data, and the reset kept for Monday
 
 **His rulings, about 11:45 UK, each chosen from options.**
@@ -1303,8 +1242,6 @@ long-term, and `market_hot.db`, live. Every useful store found on C: is consolid
 `market.db`, so the old areas can be removed later, each only on his yes. Keeping these two
 apart lets the minute-by-minute writes never contend with long reads of history, while the
 one store stays their only writer.
-
----
 
 ## 2026-11-14 — data for 4,000+ tickers: tiers, SQLite now, a bounded ingest
 
@@ -1333,8 +1270,6 @@ in WAL mode scores 27, Parquet with DuckDB for sealed history 27, DuckDB alone 2
   per 100 names) and a London second source (about £30 a month) are spending, asked of him
   when a strategy needs them.
 
----
-
 ## 2026-11-14 — no new data spend: IBKR's real capacity, a free collector, weather recorded first
 
 **His words, about 12:40 UK.** "derive a finite number of tickers (minus 10%) that can be
@@ -1360,8 +1295,6 @@ overwritten in place.
 - Nothing is bought. Databento's free credit needs a card, so it is his decision, not taken.
 - The data-service keys move into the desk's own secrets file, outside the repository. His
   Trading 212 keys and his email passwords are never copied.
-
----
 
 ## 2026-11-14 — the whole check runs on GitHub; a session runs the fast check
 
@@ -1499,8 +1432,6 @@ ruling's design; if it proves too heavy for the PC, the pool's universe is the q
 
 Not done, left in the lane's book: a rule with an author's figure still has its folds unrun
 (`NO_FOLDS`); `folds.pool` already takes the reproductions, and wiring them is the next step.
-
----
 
 ## MONEY
 
@@ -3024,8 +2955,6 @@ fault; a market open two rounds (the runner's every=900) with no run begun is sa
 `test_with_no_one_to_tell_a_line_found_under_its_stop_raises_and_the_switch_stays_off` (Alarm, the switch on). The
 switch pulled at 15:25 stays on until released; the code never releases it for itself.
 
----
-
 ## 2026-12-03 — conformance beside the zoo: route (c) built in the claim, BLOCKED by blind review; route (b) is the way (R-PAPER-50)
 
 **Options.** (c) as carded: the run's door sees the desk's holding as shares (a `Share` apart that subtracts the
@@ -3729,3 +3658,7 @@ Check: tests/guards/test_guards.py::test_the_tree_is_inside_this_phases_ceiling
 His words, 25 Dec 11:14 UK, to seat #1024 (O770): "yes to all", to 'share the 8 builders across all lanes, starting with 3 for data, replacing your 10 December one-builder rule?'. slots_per_lane data 1 -> 3.
 His words, 25 Dec ~14:00 UK, to seat #1045 (O778), to 'raising the limit to 4 builders in every lane': "yes. i agree. if it allows this build to progress more efficiently then raise from 4 to 5 to 6 if you think it will help." slots_per_lane 4 in money, data, paper, grid, rungs; the 8 in all stands.
 Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
+
+## 2026-12-26 - The unit test ceiling is judged on GitHub only (O655, RB-566)
+His words, 22 Dec 11:18 UK: "YES TO ALL. I trust your recommendations", to 'Test time limit judged only on GitHub: a busy PC would no longer reject good work. The limit itself stays the same'. Still 200 s: red on GitHub (CI set), told on the PC; a failing test is red on both. Re-timing alone (RB-286) goes.
+Check: tests/unit/test_check.py::test_a_test_over_the_ceiling_is_red_on_github_and_only_told_on_the_pc

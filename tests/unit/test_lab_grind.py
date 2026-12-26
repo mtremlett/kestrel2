@@ -28,4 +28,22 @@ def test_the_grind_takes_his_lines_first_carries_on_and_says_its_day(tmp_path: P
     assert "hours left" in first, first
     second = grind.run("ema_cross", SETTINGS, lines, lambda _: walk, tmp_path, most=10)
     assert second.startswith("ema_cross: 3 of 3 lines done, 9 settings tried, 0 left"), second
-    assert len(list(tmp_path.iterdir())) == 3, "one file a line"
+    assert len(list(tmp_path.glob("*.jsonl"))) == 3, "one file a line"
+
+
+def test_the_grind_writes_each_searched_lines_page_of_its_best_three(tmp_path: Path) -> None:
+    """RB-912: after the grind searches a line, that line's page of its best three settings by
+    yearly return after costs sits beside its kept rows, read from them, never run again."""
+    from lab import grid_search, grind, ticker_page
+
+    lines, walk = grind.order(universe.UNIVERSE[:4])[:3], _walk(3, 400)
+    grind.run("ema_cross", SETTINGS, lines, lambda _: walk, tmp_path, most=4)
+    for line, searched in zip(lines, (True, True, False), strict=True):
+        name = f"ema_cross-{line.venue}-{line.symbol}"
+        page = tmp_path / f"{name}.txt"
+        assert page.is_file() is searched, (line.symbol, searched)
+        if searched:
+            found = grid_search.search("ema_cross", walk, (), tmp_path / f"{name}.jsonl", 0)
+            words = ticker_page.page("ema_cross", line.symbol, ticker_page.best(found, walk, 3))
+            assert page.read_text(encoding="utf-8").rstrip("\n") == words
+    assert len(list(tmp_path.glob("*.jsonl"))) == 2, "one file of kept rows a searched line"

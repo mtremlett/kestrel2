@@ -1,5 +1,6 @@
 card = "allocation/g1552-spy-or-tlt-by-last-quarter.md"
 card_sha256 = "afe82a36444d97eecc406f8311d8f3515be8e7cba190fb8f5401aefad4b8c8d7"
+tried = ["its judged run of 26 Dec"] # lab/cards_frozen.toml tells it
 variant = "SPY or TLT by the last quarter's return; a missing close or open refuses the row, where the page holds or waits"
 judged_from = "2011-09-01" # the card's KILL IT IF
 lines = ["SPY", "TLT"]

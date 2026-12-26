@@ -7,10 +7,15 @@ over the same days gave a year after the same costs, and the tries it is the bes
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import os
+import sys
+from collections.abc import Mapping, Sequence
+from datetime import date
+from pathlib import Path
 from typing import NamedTuple
 
 from desk.store import Bar
+from lab import grid_search, history_bars, universe
 from lab.grid_search import LEG, Searched
 from lab.worlds import YEAR
 
@@ -51,14 +56,71 @@ def best(found: Searched, bars: Sequence[Bar], n: int) -> tuple[Best, ...]:
     )
 
 
-def page(family: str, symbol: str, top: Sequence[Best]) -> str:
-    """The page's words: each figure, the tries, and that it was chosen on its own days."""
+def page(
+    family: str,
+    symbol: str,
+    top: Sequence[Best],
+    later: Mapping[tuple[tuple[int, ...], str], float | None] | None = None,
+) -> str:
+    """The page's words: each figure, the tries, and that it was chosen on its own days; with
+    `later`, each setting's yearly return on the unused years, or that it was not figured."""
     lines = [f"{symbol}: best {family} settings by yearly return after costs"]
     lines.append("Each figure was chosen on its own days: none was tested on unseen years.")
     for i, b in enumerate(top, 1):
+        unseen = ""
+        if later is not None:
+            got = later.get((b.setting, b.stop))
+            words = "not figured" if got is None else f"{got:.1%} a year"
+            unseen = f", on later unused years {words}"
         lines.append(
             f"{i}. {b.setting} stop {b.stop}: {b.yearly:.1%} a year, worst fall {b.fall:.1%}, "
             f"{b.trades} trades, in the market {b.held:.0%} of days, holding the line "
-            f"{b.holding:.1%} a year, best of {b.tries} tries"
+            f"{b.holding:.1%} a year, best of {b.tries} tries{unseen}"
         )
     return "\n".join(lines)
+
+
+def write(
+    family: str,
+    symbol: str,
+    bars: Sequence[Bar],
+    settings: Sequence[tuple[int, ...]],
+    folder: Path,
+    first: date,
+) -> Path:
+    """Search the bars before `first` alone, keeping its rows in `folder`, and write the page
+    there; each top three setting is tried again over the bars from `first` on, which never chose
+    it. A second call reads the kept rows and runs no setting again."""
+    early = [b for b in bars if b.day < first]
+    later = [b for b in bars if b.day >= first]
+    if not early:
+        raise ValueError(f"{symbol}: no bars before {first} to choose settings on")
+    folder.mkdir(parents=True, exist_ok=True)
+    stem = f"{family}-{symbol}-{first}-to-{bars[-1].day}"  # kept rows belong to this split alone
+    found = grid_search.search(family, early, settings, folder / f"{stem}-early.jsonl")
+    top = best(found, early, 3)
+    unseen: dict[tuple[tuple[int, ...], str], float | None] = {}
+    if later and top:
+        file = folder / f"{stem}-later.jsonl"
+        tried = grid_search.search(family, later, [b.setting for b in top], file)
+        unseen = {(r.setting, r.stop): r.yearly for r in tried.rows}
+    out = folder / f"{family}-{symbol}.txt"
+    out.write_text(page(family, symbol, top, unseen) + "\n", encoding="utf-8")
+    return out
+
+
+def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
+    """`python -m lab.ticker_page ema_cross VUSA`: the line's sealed daily bars, the earlier
+    two thirds choosing and the last third unused, the page in the data folder."""
+    family, symbol = argv
+    home = Path(env["KESTREL2_DATA"])
+    line = {each.symbol: each for each in universe.UNIVERSE}[symbol]
+    bars = history_bars.Daily(history_bars.database(home), sealed=True)(line)
+    first = bars[len(bars) * 2 // 3].day
+    where = write(family, symbol, bars, grid_search.WHOLE_RANGES[family], home / "pages", first)
+    sys.stdout.write(f"{where}\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:], os.environ))
