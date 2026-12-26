@@ -52,7 +52,15 @@ from desk.spans import SPANS, Timed
 from desk.spans import Five as Five
 from desk.spans import _seconds as _seconds
 from desk.store import Bar, Refused
-from desk.store_parts import astray
+
+#: A day's close over this many times, or under its share, of a day held beside it is refused.
+LEAP = Decimal(3)
+
+
+def _leap(bar: Bar, close: Decimal) -> bool:
+    """The bar's close stands over three times, or under a third, of a neighbouring close."""
+    return not close / LEAP <= bar.close <= close * LEAP
+
 
 #: The seconds anyone waits for the file: a writer for the one before it, or SQLite's own log.
 WAIT = 5.0
@@ -205,7 +213,7 @@ class Round:
     def _in_unit(
         self, held: sqlite3.Connection, line: Line, key: tuple[str, ...], given: list[Any]
     ) -> list[Any]:
-        """The daily bars not a hundredfold away (the store's judgement: `astray`) from every day
+        """The daily bars whose close is not over three times, nor under a third, of every day
         held either side of them; the others are named in `astray`, never kept. A recorded split,
         move or change of quote, and a day with no neighbour held, are not judged."""
         known = {d for d, _ in line.splits} | {d for d, _ in line.real_moves} | line.requoted
@@ -214,7 +222,7 @@ class Round:
             sides = (NEXT.format("<", "DESC"), NEXT.format(">", "ASC"))
             rows = [held.execute(side, (*key, at, *key)).fetchone() for side in sides]
             near = [Decimal(row[0]) for row in rows if row]
-            if bar.day not in known and near and all(astray(bar, close) for close in near):
+            if bar.day not in known and near and all(_leap(bar, close) for close in near):
                 self._turned.add((tuple(key), at))
                 self.astray.append(
                     f"{line.symbol} on {line.venue}: {bar.day} from {self._source.value} is in "
