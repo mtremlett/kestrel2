@@ -151,7 +151,7 @@ class _Life:
         cause = ", ".join(faults) or scenario or ""
         from desk.simcity import DAY
 
-        if not faults and (scenario or DAY) == DAY and self.records:
+        if not faults and (scenario or DAY) == DAY and self.records and record.mismatches:
             tried = {n for n, k in self.pretend.sold.items() if k > sales[n]}
             priced = {x.symbol for x, bars in self.market.items() if any(b.day == on for b in bars)}
             before = self.records[-1]
