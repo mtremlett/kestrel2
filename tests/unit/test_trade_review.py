@@ -41,6 +41,16 @@ def test_each_rule_is_judged_both_ways_and_the_causes_come_in_order() -> None:
     assert review(sooner).causes == ("left early",)
 
 
+def test_a_winner_past_a_limit_is_broken_and_names_it() -> None:
+    past = replace(KEPT, shares=11, profit=Decimal("90"), limits_broken=("loss", "position"))
+    line = review(past)
+    assert line.broken
+    assert line.causes == ("wrong size", "past the loss limit", "past the position limit")
+    only = review(replace(KEPT, profit=Decimal("90"), limits_broken=("loss",)))
+    assert only.broken and only.causes == ("past the loss limit",)
+    assert review(KEPT).causes == ()
+
+
 def test_a_winner_entered_late_is_marked_broken_and_a_kept_trade_kept() -> None:
     late = review(replace(KEPT, entered=date(2026, 12, 2), profit=Decimal("42")))
     assert late.broken and late.causes == ("entered late",)
