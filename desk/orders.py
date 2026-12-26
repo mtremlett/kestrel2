@@ -40,10 +40,12 @@ from desk.orders_stop import stop_under as stop_under
 from desk.orders_stop import zoo_level as zoo_level
 from desk.risk import (
     BUYS_PER_LINE_PER_DAY,
+    SWING_DAYS,
     AtRisk,
     Exposure,
     Standing,
     fall_limit,
+    five_times_refusal,
     open_risk_limit,
 )
 from desk.store import Bar
@@ -410,6 +412,15 @@ def _within_standing(
         raise Refused(f"{order.order_id}: no buy past {fallen}")
 
 
+def _calm(order: Order, moves: Mapping[str, tuple[float, ...]]) -> None:
+    """Refuses a buy of a five-times line whose market (its last twenty returns over its
+    leverage) swings too much; a line with no returns is not asked."""
+    line = order.line
+    market = tuple(r / line.leverage for r in moves.get(line.symbol, ())[-SWING_DAYS:])
+    if market and (why := five_times_refusal(Decimal(line.leverage), market)):
+        raise Refused(f"{order.order_id}: {why}")
+
+
 def gate(
     order: Order | Sale,
     settings: Settings,
@@ -428,14 +439,13 @@ def gate(
     shares alone (_shares); a new line needs one of the five holdings free, and a line's shares,
     held and ordered, are counted together at the order's price and rate. Given the book's standing
     (risk.Standing), a buy is refused once a loss limit is reached, and a new line once the
-    day's new lines are used up; None checks neither (the send path does not yet give it). Given
-    the pounds the book controls per underlying (exposure), a buy is refused that would take
-    its underlying market over its share of the capital; None checks nothing. Given the daily
-    returns of the order's line and of the lines held, over the same days (moves, by symbol), a
-    buy is refused that moves with a held line above the settings' correlation; None checks
-    nothing, as does a line with no returns. Given the pounds the line traded (traded_value), a
-    buy is refused that takes shares, held and ordered, above LIQUIDITY of them (SIZ-10). Given the
-    pounds at risk of each line held (at_risk), one past the open-risk cap (_within_open_risk)."""
+    day's new lines are used up; None checks neither. Given the pounds the book controls per
+    underlying (exposure), a buy is refused that would take its underlying market over its
+    share of the capital; None checks nothing. Given the daily returns of the order's line and
+    of the lines held (moves, by symbol), a buy is refused that moves with a held line above the
+    settings' correlation, or of a five-times line whose market swings 15% a year (_calm);
+    None checks nothing. Given the pounds the line traded, a buy is
+    refused above LIQUIDITY of them (SIZ-10). Given at_risk, one past the open-risk cap."""
     symbol = order.line.symbol
     if _shares(order, held) or isinstance(order, Sale):
         return
@@ -449,6 +459,7 @@ def gate(
         _within_underlying(order, settings, exposure)
     if moves is not None:
         _apart(order, settings, held, moves)
+        _calm(order, moves)
     if symbol not in held and len(held) >= settings.lines:
         raise Refused(f"{order.order_id}: {len(held)} holdings already, at most {settings.lines}")
     whole = replace(order, quantity=order.quantity + held.get(symbol, 0))
