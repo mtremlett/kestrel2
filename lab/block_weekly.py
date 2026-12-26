@@ -1,6 +1,6 @@
 """block_weekly - a line's weekly bars made from its daily ones, for the researched rules that
-read weeks: a week is given only once a day of a later week is seen, so the running week is
-never read and a week cut short by a holiday is still whole."""
+read weeks: a week is given on its Friday, or, its Friday a holiday, once a day of a later week
+is seen, so the running week is never read and a week cut short by a holiday is still whole."""
 
 from __future__ import annotations
 
@@ -28,8 +28,13 @@ def _week(days: Sequence[Bar]) -> Bar:
     )
 
 
-def closed_weeks(days: Sequence[Bar]) -> tuple[Bar, ...]:
-    """Takes in a line's daily bars in day order: its closed weeks, the last, still running
-    one (no day of a later week seen) left out, so adding later days never changes one given."""
-    weeks = [_week(list(group)) for _, group in groupby(days, key=_week_of)]
-    return tuple(weeks[:-1])
+_FRIDAY = 4
+
+
+def weeks(days: Sequence[Bar]) -> tuple[Bar, ...]:
+    """Takes in a line's daily bars in day order: its closed weeks, the last left out while it
+    runs (no Friday and no day of a later week seen), so later days never change one given."""
+    made = [_week(list(group)) for _, group in groupby(days, key=_week_of)]
+    if made and made[-1].day.weekday() != _FRIDAY:
+        made.pop()
+    return tuple(made)
