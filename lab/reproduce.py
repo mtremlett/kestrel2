@@ -213,7 +213,7 @@ FIGURES: tuple[Figure, ...] = (
         Fill.CLOSE,
         (
             Stated(Measure.CAGR, Decimal("10.18"), Decimal("0.5")),
-            Stated(Measure.DRAWDOWN, Decimal("42.24"), Decimal(3)),
+            Stated(Measure.DRAWDOWN, Decimal("50.29"), Decimal(3)),  #: Figure 7, page 23
             Stated(Measure.INVESTED, Decimal(70), Decimal(5)),  #: "approximately 70%"
         ),
         Hand.AUTHOR,
