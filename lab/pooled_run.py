@@ -10,11 +10,13 @@ with later days unlike the other lines', is refused by its name."""
 
 from __future__ import annotations
 
+import ast
 import os
 import sys
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date
+from functools import partial
 from pathlib import Path
 from typing import cast
 
@@ -25,6 +27,8 @@ from desk.lines import Line
 from desk.store import Bar
 from lab import (
     cell,
+    grid_finds,
+    grid_queue,
     grid_search,
     history_bars,
     judge_luck,
@@ -91,8 +95,29 @@ def books(
     return out
 
 
+def join(path: Path, listed: str, family: str, got: pooled_search.Pooled) -> None:
+    """Put each find on the ladder's waiting list, once, with its stop, list and tries."""
+    for key in got.finds:
+        written, stop = key.rsplit(" ", 1)
+        setting = cast("tuple[int, ...]", ast.literal_eval(written))
+        found = grid_finds.Found(grid_finds.Kind.FIND, setting, f"pooled over {listed}")
+        grid_queue.add(
+            path,
+            found,
+            family=family,
+            line=f"pooled {listed}",
+            timeframe="daily",
+            stop=stop,
+            tries=got.tries,
+        )
+
+
 def over(
-    family: str, lines: Sequence[Line], bars_of: Callable[[Line], Sequence[Bar]], first: date
+    family: str,
+    lines: Sequence[Line],
+    bars_of: Callable[[Line], Sequence[Bar]],
+    first: date,
+    joined: Callable[[str, pooled_search.Pooled], None] | None = None,
 ) -> str:
     """Read each line's bars, leave out one whose later days are unlike the rest's, say it all."""
     read = {line.symbol: bars_of(line) for line in lines}
@@ -101,6 +126,8 @@ def over(
     kept = {name: bars for name, bars in read.items() if later[name] == usual}
     left = [name for name in read if name not in kept]
     got = run(family, kept, first)
+    if joined is not None:
+        joined(family, got)
     out = (
         f"{family}: pooled over {len(kept)} of {len(read)} lines, {got.tries} tries, "
         f"luck mark {got.mark:.2f}, {len(got.finds)} finds"
@@ -115,6 +142,7 @@ def every(
     bars_of: Callable[[Line], Sequence[Bar]],
     first: date,
     families: Sequence[str] = tuple(pooled_sets.POOLED_MARKS),
+    joined: Callable[[str, pooled_search.Pooled], None] | None = None,
 ) -> str:
     """Pool each written family the engine answers, name the rest, and total the tries."""
     for family in families:
@@ -122,7 +150,7 @@ def every(
     rows, done, total = [], 0, 0
     for family in families:
         if family in cell.FAMILIES:
-            rows.append(over(family, lines, bars_of, first))
+            rows.append(over(family, lines, bars_of, first, joined))
             done, total = done + 1, total + tries(family)
         else:
             rows.append(f"{family}: not answered, the engine cannot yet run it, not run")
@@ -145,7 +173,8 @@ def run(family: str, lines: Mapping[str, Sequence[Bar]], first: date) -> pooled_
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     """`python -m lab.pooled_run ema_cross funds 2018-01-02`: the family pooled over the held
-    lines of the named list, the sealed last year shut, its one line told."""
+    lines of the named list, the sealed last year shut, its one line told; each find joins the
+    ladder's waiting list in the data folder."""
     family, name, first = argv
     every_one = family == "all"
     if name not in universe.LISTS:
@@ -154,7 +183,12 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     held = history_bars.lines(home, universe.LISTS[name])
     door = history_bars.Daily(history_bars.database(home), sealed=True)
     start = date.fromisoformat(first)
-    told = every(held, door, start) if every_one else over(family, held, door, start)
+    joined = partial(join, home / grid_queue.WAITING_FILE, name)
+    told = (
+        every(held, door, start, joined=joined)
+        if every_one
+        else over(family, held, door, start, joined)
+    )
     sys.stdout.write(told + "\n")
     return 0
 
