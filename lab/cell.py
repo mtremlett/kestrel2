@@ -47,10 +47,14 @@ from desk.store import Bar
 from desk.strategy import ARITHMETIC, STRATEGIES, Action, Rule, _run
 from lab import (
     grid,
+    grid_bands_revert,
+    grid_ema_reclaim,
     grid_ichimoku,
     grid_money_flow,
     grid_roc,
+    grid_rsi_momentum,
     grid_rsi_range,
+    grid_rsi_revert,
     grid_sar,
     grid_stoch_rsi,
     grid_volume,
@@ -393,18 +397,13 @@ def _z_score(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.
     return _called(grid_zscore.family(p.close, tenths))
 
 
-def _rsi_range(
-    p: grid.Prices, settings: Sequence[tuple[int, ...]]
-) -> tuple[grid.Bools, grid.Bools]:
-    """RSI range: (length, oversold, overbought)."""
-    return _called(grid_rsi_range.family(p.close, [(n, a, b) for n, a, b in settings]))
+def _closes(own: Callable[..., tuple[grid.Bools, grid.Bools, grid.Bools]]) -> Family:
+    """A family of its own file that reads the closes alone, its settings as the file takes them."""
 
+    def run(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bools, grid.Bools]:
+        return _called(own(p.close, settings))
 
-def _stoch_rsi(
-    p: grid.Prices, settings: Sequence[tuple[int, ...]]
-) -> tuple[grid.Bools, grid.Bools]:
-    """Stochastic RSI: (length, buy, sell)."""
-    return _called(grid_stoch_rsi.family(p.close, [(n, a, b) for n, a, b in settings]))
+    return run
 
 
 def _money_flow(
@@ -442,9 +441,13 @@ FAMILIES: dict[str, Family] = {
     "ichimoku": _ichimoku,
     "parabolic_sar": _sar,
     "z_score_mean_revert": _z_score,
-    "rsi_range_grid": _rsi_range,
-    "stoch_rsi_mean_revert": _stoch_rsi,
+    "rsi_range_grid": _closes(grid_rsi_range.family),
+    "stoch_rsi_mean_revert": _closes(grid_stoch_rsi.family),
     "mfi_mean_revert": _money_flow,
+    "rsi_mean_revert": _closes(grid_rsi_revert.family),
+    "ema_pullback_reclaim": _closes(grid_ema_reclaim.family),
+    "rsi_momentum_ema": _closes(grid_rsi_momentum.family),
+    "bbands_mean_revert": _closes(grid_bands_revert.family),
 }
 Decided = (
     list[tuple[int, int | None]] | str
