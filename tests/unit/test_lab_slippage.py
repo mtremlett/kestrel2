@@ -152,3 +152,24 @@ def test_the_ledgers_measured_slippage_is_set_beside_the_cost_model() -> None:
     assert f"SLIPPAGE {orders_parts.SLIPPAGE * 100:.2f}%" in now
     if gap > 0:
         assert set(re.findall(r"money-[a-z-]+", text)) - {"money-costs-calibrated"}
+
+
+def test_each_strategys_slip_is_judged_against_the_a_gates_limit_of_one_and_a_quarter_times_the_model(  # noqa: E501 - the check is named by the card
+) -> None:
+    """A strategy costing at most 1.25 times the model is within, one over is told over."""
+    day, at, close = date(2026, 11, 10), datetime(2026, 11, 10, 14, 30, tzinfo=UTC), Decimal(100)
+    line = LINES[0]
+    fills = [
+        Fill("a", "o-a-1", line.symbol, 10, close, day),
+        Fill("b", "o-a-2", line.symbol, 10, close, day),
+        Fill("c", "o-b-1", line.symbol, 10, Decimal("101"), day),
+        Fill("d", "o-b-2", line.symbol, 10, Decimal("101"), day),
+        Fill("e", "o-c-1", line.symbol, 10, close, day),
+    ]
+    sent = {"o-a-1": "calm", "o-a-2": "calm", "o-b-1": "dear", "o-b-2": "dear", "o-c-1": "rare"}
+    said = slippage.by_strategy(
+        fills, {f.order_id: at for f in fills}, lambda _l, _m: close, sent, least=2
+    )
+    assert "within the A-GATE's 1.25 times the model" in said["calm"]
+    assert "over the A-GATE's 1.25 times the model" in said["dear"]
+    assert "unjudged" in said["rare"] and "within" not in said["rare"]

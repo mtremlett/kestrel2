@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 from lab import judge_book, judge_survival
 
 MOVED_DAYS_NEEDED = 20
+SPREAD_FLOOR = 1e-6
 
 
 class Cut(NamedTuple):
@@ -73,8 +74,12 @@ def weights(books: Sequence[judge_book.Book], insample: int) -> NDArray[np.float
                 f"under {MOVED_DAYS_NEEDED} is too few for a spread to weigh it by"
             )
     spread = days.std(axis=1, ddof=1)
-    if np.any(spread == 0):
-        raise ValueError("a book that never moves cannot be weighted by how much it moves")
+    for number, size in enumerate(spread):
+        if size < SPREAD_FLOOR:
+            raise ValueError(
+                f"book {number} barely moves (daily spread {size:.3g}, under {SPREAD_FLOOR}): "
+                "it cannot be weighted by how much it moves"
+            )
     apart = np.zeros(len(books))
     if len(books) > 1:
         link = np.corrcoef(days)

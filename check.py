@@ -35,6 +35,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from collections.abc import Callable, Collection, Iterator
 from pathlib import Path
@@ -462,7 +463,18 @@ def said_for(title: str, body: str | None, ticks: str, env_ticks: str) -> str:
     """The pull request's text: the session's own file when given, else the title and the
     `Ticks:` line of the box named by --ticks or the runner's KESTREL2_TICKS."""
     box = ticks or env_ticks
-    return body if body is not None else f"{title}\n\n" + (f"Ticks: {box}\n" if box else "")
+    if body is None:
+        return f"{title}\n\n" + (f"Ticks: {box}\n" if box else "")
+    lines = [line.strip() for line in re.findall(r"(?m)^Ticks:(.*)$", body)]
+    named = {
+        n for x in lines if not x.lower().startswith("none") for n in re.split(r"[\s,]+", x) if n
+    }
+    if env_ticks and named and env_ticks not in named:  # another card's file (RB-846)
+        raise SystemExit(
+            f"--body says Ticks: {', '.join(sorted(named))}, but this session builds {env_ticks}: "
+            "write this card's own text to a file in this work folder"
+        )
+    return f"{body.rstrip()}\n\nTicks: {env_ticks}\n" if env_ticks and not lines else body
 
 
 def _do(command: list[str]) -> None:
@@ -660,6 +672,27 @@ def _take(path: Path) -> bool:
     return True
 
 
+#: a check that waits says so in its place in the line each WAIT_SECONDS; one silent this long died
+LINE_SECONDS = 60.0
+
+
+def _older(line: Path, mine: Path, n: int) -> bool:
+    """Whether a check that came before this one waits and may have turn n. Turns went to
+    whoever looked first: on 25 December a ship 28 s younger went ahead of SimCity's."""
+    for path in line.iterdir():
+        if path.name >= mine.name:
+            continue
+        try:
+            silent = time.time() - path.stat().st_mtime
+        except OSError:
+            continue  # it took its turn this instant
+        if silent > LINE_SECONDS:
+            path.unlink(missing_ok=True)
+        elif int(path.name.rpartition("-")[2]) > n:
+            return True
+    return False
+
+
 #: the most at once on this PC: on 25 December the shipping checks alone filled it (RB-810)
 TURNS = 3
 
@@ -681,10 +714,16 @@ def turn() -> Iterator[None]:
     kept = os.environ.get("KESTREL_CHECK_TURNS_IN") or tempfile.gettempdir()
     folder = Path(kept) / "check-turns"
     folder.mkdir(parents=True, exist_ok=True)
+    line = Path(kept) / "check-line"  # first come, first served
+    line.mkdir(exist_ok=True)
+    mine = line / f"{time.time_ns():020d}-{os.getpid()}-{threading.get_ident()}-{turns}"
     started, told = time.monotonic(), False
     while True:
-        for path in (folder / f"turn-{n}" for n in range(turns)):
-            if _take(path):
+        mine.touch()
+        for n in range(turns):
+            path = folder / f"turn-{n}"
+            if not _older(line, mine, n) and _take(path):
+                mine.unlink(missing_ok=True)
                 if told:
                     print(f"  (waited {time.monotonic() - started:.0f}s for a turn)")
                 os.environ["KESTREL_CHECK_HOLDER"] = str(os.getpid())  # told to what it starts
@@ -706,8 +745,20 @@ def _share_the_pc() -> None:
         os.environ.setdefault("PYTEST_XDIST_AUTO_NUM_WORKERS", "3")
 
 
+def _quick() -> int:
+    """The rules one process answers in seconds, asked before a ship waits its turn: SimCity's
+    waited 40 minutes on 25 December with a function one line over its limit (RB-849)."""
+    steps = [*(s for s in FAST if s[0] in ("format", "lint"))]
+    steps.append(("rules", ["pytest", "tests/guards/test_guards.py", "-q"]))
+    results: list[tuple[str, int, float]] = []
+    _until_red(steps, results)
+    return _report(results) if any(code for _, code, _ in results) else 0
+
+
 def _in_turn(steps: list[Step]) -> int:
-    """The shipping check, which waits its turn like the full one."""
+    """The shipping check, which waits its turn like the full one, its quick rules asked first."""
+    if red := _quick():
+        return red
     with turn():
         return _check(steps)
 

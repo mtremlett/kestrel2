@@ -477,16 +477,15 @@ def dial(talk: Callable[[BinaryIO, Send], T], seconds: float | None = None) -> T
     if seconds is None:
         seconds = talk.seconds if isinstance(talk, Slow) else SECONDS
     limit = talk.seconds if isinstance(talk, Slow) else max(seconds, FILL_SECONDS + SECONDS)
+    if PORT == 4002 and "pytest" in sys.modules and socket.create_connection.__module__ == "socket":
+        raise RuntimeError("unit tests never dial the broker: stub socket.create_connection")
     began = time.monotonic()
     with socket.create_connection((HOST, PORT), timeout=SECONDS) as link:
         link.settimeout(seconds)
         try:
             answer = talk(cast(BinaryIO, _Deadline(link, seconds, limit)), link.sendall)
             _timed(talk, time.monotonic() - began, limit)
-            # A reset says the gateway's side is shut; a gateway silent past the wait leaves the
-            # answer (maybe a sent order's) standing, and a still-held id is named at the next
-            # connect by its 326. Either way the answer is never lost to the close.
-            with contextlib.suppress(OSError):  # reason: see above
+            with contextlib.suppress(OSError):  # reason: a reset or silence never loses the answer
                 link.shutdown(socket.SHUT_WR)
                 _drain(link)
             return answer
