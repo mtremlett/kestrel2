@@ -6,6 +6,7 @@ import json
 import linecache
 import sqlite3
 import types
+from collections.abc import Iterator
 from contextlib import closing
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
@@ -259,9 +260,22 @@ def test_the_judging_key_moves_on_a_helper_body_or_number_edit_and_not_on_set_or
     """A helper's changed body or a changed upper-case number moves the key; a set constant
     gives the same text however it was built (hash order differs between processes)."""
 
+    class Ordered(frozenset[str]):
+        """A set whose text and iteration follow the order given, as another process's would."""
+
+        order: tuple[str, ...] = ()
+
+        def __iter__(self) -> Iterator[str]:
+            return iter(self.order)
+
+        def __repr__(self) -> str:
+            return "Ordered" + repr(self.order)
+
     def key(body: str, number: int, names: tuple[str, ...]) -> str:
         module = types.ModuleType("judge")
-        source = f"LIMIT = {number}\nNAMES = frozenset({names!r})\ndef _near(x):\n    {body}\n"
+        module.__dict__["Ordered"] = Ordered
+        source = f"LIMIT = {number}\nNAMES = Ordered({names!r})\ndef _near(x):\n    {body}\n"
+        Ordered.order = names
         exec(compile(source, "judge.py", "exec"), module.__dict__)  # noqa: S102 - a tiny fixture
         module.__dict__["_near"].__module__ = "judge"
         linecache.cache["judge.py"] = (len(source), None, source.splitlines(True), "judge.py")
