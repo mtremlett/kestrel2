@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import statistics
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -107,4 +108,44 @@ def cost_broken(line: CostLine, paper: Sequence[float]) -> str:
     return (
         f"broken: paper paid {average:.2%} a trade, past the line {line.cost:.2%} written "
         f"{line.written} (backtest's {line.backtest_cost:.2%})"
+    )
+
+
+MIN_INDEX_DAYS = 5
+
+
+@dataclass(frozen=True)
+class IndexLine:
+    """The index line written: the correlation that kills, the backtest's own, the day."""
+
+    correlation: float
+    backtest_correlation: float
+    written: date
+
+
+def _correlation(own: Sequence[float], index: Sequence[float]) -> float | None:
+    """Correlation of paired daily moves; None when either side is flat or the pairs differ."""
+    if len(own) != len(index) or len(own) < 2:
+        return None
+    if len(set(own)) < 2 or len(set(index)) < 2:
+        return None
+    return statistics.correlation(own, index)
+
+
+def index_written(backtest: Sequence[float], index: Sequence[float], on: date) -> IndexLine:
+    """The index line, halfway from the backtest's correlation up to one; a flat one is refused."""
+    found = _correlation(backtest, index)
+    if found is None:
+        raise ValueError("backtest too flat to give a correlation with the index")
+    return IndexLine(found + (1 - found) / 2, found, on)
+
+
+def index_broken(line: IndexLine, paper: Sequence[float], index: Sequence[float]) -> str:
+    """Empty with too few days or a correlation within the line, else the words naming it."""
+    found = _correlation(paper, index)
+    if found is None or len(paper) < MIN_INDEX_DAYS or found <= line.correlation:
+        return ""
+    return (
+        f"broken: paper moved {found:.2f} with the index, past the line {line.correlation:.2f} "
+        f"written {line.written} (backtest's {line.backtest_correlation:.2f})"
     )
