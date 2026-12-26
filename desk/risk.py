@@ -213,6 +213,34 @@ def five_times_refusal(leverage: Decimal, returns: tuple[float, ...]) -> str | N
     return None
 
 
+SLOW_AVERAGE_DAYS = 200
+FAST_AVERAGE_DAYS = 50
+
+
+def five_times_trend_refusal(leverage: Decimal, closes: tuple[float, ...]) -> str | None:
+    """Why a buy of a five-times line is refused, in words, or None: its market's last close
+    is not over both its 50-day and 200-day averages, or its 50-day is not over its 200-day
+    (his 22 Dec 'when the trend is clear'). Other leverage is not asked. Fewer than 200
+    closes cannot tell the trend and raise, never pass."""
+    if leverage < 5:
+        return None
+    if len(closes) < SLOW_AVERAGE_DAYS:
+        raise ValueError(f"the 200-day average needs 200 closes, got {len(closes)}")
+    fast = _mean(closes[-FAST_AVERAGE_DAYS:])
+    slow = _mean(closes[-SLOW_AVERAGE_DAYS:])
+    if closes[-1] <= fast or closes[-1] <= slow:
+        return (
+            f"the five-times trend: its last close {closes[-1]:.2f} is not over both its "
+            f"50-day average {fast:.2f} and 200-day average {slow:.2f}"
+        )
+    if fast <= slow:
+        return (
+            f"the five-times trend: its 50-day average {fast:.2f} is not over its "
+            f"200-day average {slow:.2f}"
+        )
+    return None
+
+
 def correlation(a: tuple[float, ...], b: tuple[float, ...]) -> float:
     """Pearson correlation of two lines' daily returns over the same days; a flat line has none."""
     if len(a) != len(b) or len(a) < 2:
