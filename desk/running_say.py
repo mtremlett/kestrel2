@@ -133,19 +133,22 @@ def _closed_review(desk: Desk, now: datetime, post: messenger.Post) -> None:
     under its own name (the sale's id), so once; read as a tell, so a fault is the step's, not
     the others' lost."""
     today = venues.uk_time(now).date()
-    lines = {line.symbol: (line, series) for line, series in desk.held(today)[0].items()}
     shares, opened = dict[str, int](), dict[str, date]()
+    closed = []
     for fill in book.fills(desk.root):
         before = shares.get(fill.symbol, 0)
         if before <= 0:
             opened[fill.symbol] = fill.day
         shares[fill.symbol] = before + fill.quantity
-        if not (before > 0 >= shares[fill.symbol] and fill.day == today):
-            continue
+        if before > 0 >= shares[fill.symbol] and fill.day == today:
+            closed.append((fill, opened[fill.symbol]))
+    if not closed:
+        return  #: nothing closed today: the saved bars are not read at all
+    lines = {line.symbol: (line, series) for line, series in desk.held(today)[0].items()}
+    for fill, start in closed:
         if fill.symbol not in lines:
             continue  #: no saved bars for it: nothing to review from, so nothing is told
         line, series = lines[fill.symbol]
-        start = opened[fill.symbol]
         seen = [b for b in series if start <= b.day <= today]
         if venues.open_at(line.venue, now) or not any(b.day == today for b in seen):
             continue  #: waits at a later step for today's whole bar: told once, never revised

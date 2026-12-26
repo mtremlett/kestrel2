@@ -425,7 +425,7 @@ def test_a_check_that_names_what_a_dead_desk_left_is_run_again_once_it_is_put_ri
     assert _step(monkeypatch, late, SHUT, *put, tp.EMPTY, tp.EMPTY) == [*wire, ACCOUNT, ACCOUNT]
     (_, record), (note,) = day.records(late.root), running_notes.notes(late.root)
     assert record.day == MON.date() and record.profit is not None and not record.mismatches
-    assert note.what == "recovered" and _told(door)[-1] == note.words
+    assert note.what == "recovered" and note.words in _told(door)  # the closed IITU review follows
     # someone else's order is nothing the desk can put right: no order goes, he is told once
     # that day, and the account is checked again at each step while a round is owed
     other, bell = _desk(tmp_path / "other", IITU=DIP)
