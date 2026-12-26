@@ -7,7 +7,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from desk import backfill, bars, quality
-from desk.lines import POLLED_LINES, TRADED
+from desk.lines import POLLED_LINES, TRADED, Line
 from desk.quality_kinds import TREAT, Kind
 from desk.spans import Timed
 
@@ -25,7 +25,7 @@ def _hour(at: datetime) -> list[Timed]:
     return [Timed("1h", at, ONE, ONE, ONE, ONE, 5)]
 
 
-def _store(tmp: Path, line: object, other_holds: bool, sources: tuple[bars.Source, ...]) -> Path:
+def _store(tmp: Path, line: Line, other_holds: bool, sources: tuple[bars.Source, ...]) -> Path:
     path = tmp / bars.LIVE
     path.parent.mkdir(parents=True, exist_ok=True)
     with bars.writing(path, bars.Source.IBKR) as held:
@@ -52,5 +52,7 @@ def test_no_trade_needs_the_markets_other_bars_of_that_session_and_never_greens_
     ):
         path = _store(tmp_path / name, line, holds, sources)
         assert getattr(quality.cell(path, line, "1h", NOW), "kind", None) is Kind.STALE, name
-        assert quality.behind(path, line, "1h", NOW).kind is Kind.STALE  # nothing made fresh
-    assert quality.behind(proved, STUDIED, "1h", NOW).kind is Kind.STALE
+        behind = quality.behind(path, line, "1h", NOW)
+        assert behind is not None and behind.kind is Kind.STALE  # nothing made fresh
+    still = quality.behind(proved, STUDIED, "1h", NOW)
+    assert still is not None and still.kind is Kind.STALE
