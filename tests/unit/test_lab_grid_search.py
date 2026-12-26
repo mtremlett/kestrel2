@@ -10,7 +10,16 @@ import pytest
 from test_strategy import _walk
 
 from desk.store import Bar
-from lab import cell, grid, grid_ichimoku, grid_roc, grid_sar, grid_search, history_bars
+from lab import (
+    cell,
+    grid,
+    grid_ichimoku,
+    grid_roc,
+    grid_sar,
+    grid_search,
+    grid_volume,
+    history_bars,
+)
 from lab.presets import Overlay
 
 #: (fast, slow): a tiny list of the EMA cross, the family searched first.
@@ -131,3 +140,29 @@ def test_rate_of_change_ichimoku_and_sar_are_searched_under_his_stops_and_a_trai
                 assert held[bought - 1 : end].all(), f"{name} {row.setting} {row.stop} held out"
                 made += 1
         assert made, f"{name} made no trade"
+
+
+def test_on_balance_volume_is_searched_under_his_stops_and_untrusted_volume_refused(
+    tmp_path: Path,
+) -> None:
+    """`search` takes "obv" (length): a buy only where on-balance volume first stands above its
+    average, held only while it stays above, under each of his three stops; a bar whose volume
+    is below nothing refuses the line rather than guessing it."""
+    assert "obv" in cell.FAMILIES, "the search knows no family named obv"
+    walk = _walk(3, 800)
+    settings = ((10,), (30,))
+    close = np.array([float(b.close) for b in walk])
+    volume = np.array([float(b.volume) for b in walk])
+    found = grid_search.search("obv", walk, settings, tmp_path / "obv")
+    assert found.tried == len(settings) * 3
+    made = 0
+    for row in found.rows:
+        held = grid_volume.obv_held("XYZ", close, volume, [row.setting[0]])[0]
+        for bought, sold, _, _ in row.trades:
+            end = len(walk) if sold is None else sold - 1
+            assert held[bought - 1 : end].all(), f"obv {row.setting} {row.stop} held out"
+            made += 1
+    assert made, "obv made no trade"
+    bad = (*walk[:400], replace(walk[400], volume=-1), *walk[401:])
+    with pytest.raises(ValueError, match="volume"):
+        grid_search.search("obv", bad, settings, tmp_path / "bad")
