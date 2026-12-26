@@ -175,7 +175,7 @@ def test_a_rule_that_traded_on_no_line_is_a_fault_on_every_line_it_was_judged_on
     assert [row[3] for row in said] == ["THIN", "THIN", "FAULT", "why"]
 
 
-def test_the_set_runs_two_rules_on_a_deep_line_and_counts_every_trial_before_judging(
+def test_the_set_runs_three_rules_on_a_deep_line_and_counts_every_trial_before_judging(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     isf = next(x for x in LINES if x.symbol == "ISF")
@@ -191,13 +191,13 @@ def test_the_set_runs_two_rules_on_a_deep_line_and_counts_every_trial_before_jud
 
     monkeypatch.setattr(lab_intraday, "_line_trades", spy)
     said = lab_intraday.judge_set(tmp_path, {})
-    assert counted == [5] * 5  # every trial was entered before the first was judged
-    assert register.read_text(encoding="utf-8").count(" ISF LSE five-minute ") == 2
+    assert counted == [8] * 8  # every trial was entered before the first was judged
+    assert register.read_text(encoding="utf-8").count(" ISF LSE five-minute ") == 3
     table = (tmp_path / "ladder" / "sets" / "INTRADAY.md").read_text(encoding="utf-8")
     assert f"rungs built: {ladder.rungs_built()[0]} of {ladder.rungs_built()[1]}" in table
-    assert "PRE-REVIEW" in table and said.startswith("SET INTRADAY: 2 rules, 0 passed")
+    assert "PRE-REVIEW" in table and said.startswith("SET INTRADAY: 3 rules, 0 passed")
     assert "| answer | costs | luck | years | market | survival |" in table
-    assert table.count("| all lines pooled |") == 5  # the day holds no daily bars to set beside
+    assert table.count("| all lines pooled |") == 8  # the day holds no daily bars to set beside
 
 
 def test_a_missing_register_beside_an_earlier_table_is_refused_never_begun_again(
@@ -308,10 +308,10 @@ def test_each_rule_is_tried_at_every_span_and_every_try_is_counted(
     register = (tmp_path / "ladder" / "INTRADAY.trials.jsonl").read_text(encoding="utf-8")
     table = (tmp_path / "ladder" / "sets" / "INTRADAY.md").read_text(encoding="utf-8")
     words = ("five-minute", "fifteen-minute", "thirty-minute")
-    assert [register.count(f" ISF LSE {w} ") for w in words] == [2, 2, 1]  # one try per rule
-    assert "Each is judged against 5 trials." in table  # the rows' lines added up
+    assert [register.count(f" ISF LSE {w} ") for w in words] == [3, 3, 2]  # one try per rule
+    assert "Each is judged against 8 trials." in table  # the rows' lines added up
     assert "| intraday_mean_reversion 30m | ISF (LSE) | no room |" in table  # named, no FAULT
-    assert table.count("| all lines pooled |") == 5
+    assert table.count("| all lines pooled |") == 8
 
 
 def _mend(closes: dict[int, float]) -> dict[int, Action]:

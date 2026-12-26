@@ -113,6 +113,7 @@ class IntradayMeanReversion:
 MEND_ZONE = ZoneInfo("Europe/London")
 BUY_AT, SELL_AT = time(11, 0), time(13, 30)  #: London clock times a bar's end is read against
 MEND_STOP = Decimal("0.01")  #: the share under the buying close at which a close sells at once
+MEND_MINUTES = 330  #: an LSE session from its 08:00 open to the 13:30 sale
 
 
 class MorningMend:
@@ -122,6 +123,11 @@ class MorningMend:
 
     span: ClassVar[Span] = Span.FIVE_MINUTES
     picked_from: ClassVar[int] = 34_335  #: the variants the 17 Dec search picked this from
+
+    @staticmethod
+    def needs(span: Span) -> int:
+        """The bars a session must hold for the rule to trade at all: its open to the sale."""
+        return MEND_MINUTES // span.value
 
     def __init__(self, venue: str = "LSE") -> None:
         self.venue = venue
@@ -198,9 +204,10 @@ QUESTION = (
 )
 HELD = "SELECT venue, symbol FROM held WHERE span = ?"
 FAR = datetime(2100, 1, 1, tzinfo=UTC)
-RULES: dict[str, type[OpeningRangeBreakout] | type[IntradayMeanReversion]] = {
+RULES: dict[str, type[OpeningRangeBreakout] | type[IntradayMeanReversion] | type[MorningMend]] = {
     "opening_range_breakout": OpeningRangeBreakout,
     "intraday_mean_reversion": IntradayMeanReversion,
+    "morning_mend": MorningMend,
 }
 WORDS = {  #: each span's word in a trial's name, the span the store holds it as, its own name
     Span.ONE_MINUTE: ("one-minute", "1m", "1m"),
