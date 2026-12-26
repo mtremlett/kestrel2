@@ -260,3 +260,17 @@ def test_a_restart_after_the_whole_book_sale_waits_for_twenty_days_the_index_ove
     assert risk.restart_refused(20, above, average, cause_written=True) is None
     allbad = risk.restart_refused(0, average, average, cause_written=False)
     assert allbad is not None and allbad.count(";") == 2
+
+
+def test_a_five_times_buy_is_refused_unless_its_market_trends_over_both_averages() -> None:
+    """RB-577: his 22 Dec 'when the trend is clear': over the 50 and 200, the 50 over the 200."""
+    rising = tuple(100 + n * 0.1 for n in range(200))
+    assert risk.five_times_trend_refusal(Decimal(5), rising) is None
+    fallen = risk.five_times_trend_refusal(Decimal(5), (*rising[:-1], 95.0))
+    assert fallen is not None and "average" in fallen
+    crossed = (*(120 - n * 0.1 for n in range(190)), *(111.0 + n for n in range(10)))
+    under = risk.five_times_trend_refusal(Decimal(5), crossed)
+    assert under is not None and "200-day" in under
+    assert risk.five_times_trend_refusal(Decimal(3), crossed) is None
+    with pytest.raises(ValueError, match="200"):
+        risk.five_times_trend_refusal(Decimal(5), rising[:150])
