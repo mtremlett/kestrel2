@@ -1,0 +1,45 @@
+"""What the one writer asks of a daily bar against the days held beside it: is it in another
+unit, or does it stand from them by the pound's own rate (a dollar day among a pound fund's)."""
+
+from __future__ import annotations
+
+import sqlite3
+from decimal import Decimal
+
+from desk.bars_schema import Source
+from desk.lines import POUND, Line
+from desk.spans import DAILY
+from desk.store import Bar
+from desk.store_parts import FX_STEP, same_as_pound
+
+#: A day's close over this many times, or under its share, of a day held beside it is refused.
+LEAP = Decimal(3)
+#: The nearest day held, not withdrawn, before a day or after it ({}: < DESC, > ASC).
+NEIGHBOUR = (
+    "SELECT close, source FROM bar WHERE venue = ? AND symbol = ? AND span = ? AND at {} ? AND at"
+    " NOT IN (SELECT at FROM withdrawn WHERE venue = ? AND symbol = ? AND span = ?)"
+    " ORDER BY at {} LIMIT 1"
+)
+POUND_CLOSE = "SELECT close FROM bar WHERE venue = ? AND symbol = ? AND span = ? AND at = ?"
+
+
+def refusal(held: sqlite3.Connection, line: Line, key: tuple[str, ...], at: int, bar: Bar) -> str:
+    """Why a daily bar is not kept, or "" when it is. A day with no neighbour held is not judged.
+    By the pound's rate is judged only against the broker's days, on a plain pound line."""
+    rows = [
+        held.execute(NEIGHBOUR.format(*side), (*key, at, *key)).fetchone()
+        for side in (("<", "DESC"), (">", "ASC"))
+    ]
+    near: list[tuple[Decimal, str]] = [(Decimal(row[0]), row[1]) for row in rows if row]
+    if near and all(not close / LEAP <= bar.close <= close * LEAP for close, _ in near):
+        return "in another unit from the days held either side"
+    if not near or line.currency != "GBP" or line.leverage != 1:
+        return ""
+    got = held.execute(POUND_CLOSE, (POUND.venue, POUND.symbol, DAILY, at)).fetchone()
+    rate = Decimal(got[0]) if got else None
+    if rate and all(
+        source == Source.IBKR.value and same_as_pound(bar.close / close, rate, FX_STEP)
+        for close, source in near
+    ):
+        return "the days held beside it moved by the pound's own rate"
+    return ""

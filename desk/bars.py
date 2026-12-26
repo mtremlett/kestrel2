@@ -24,7 +24,7 @@ from typing import Any
 
 from desk import bars_read
 from desk.bars_form import HOLDING, barred, entered, restated
-from desk.bars_parts import CLOSES, NEXT, OTHERS, RESTORE, WITHDRAW, drifted, named
+from desk.bars_parts import CLOSES, OTHERS, RESTORE, WITHDRAW, drifted, named
 from desk.bars_parts import READ as READ
 from desk.bars_parts import StoreWait as StoreWait
 from desk.bars_parts import checked as checked
@@ -42,6 +42,7 @@ from desk.bars_schema import MADE as MADE
 from desk.bars_schema import PUT as PUT
 from desk.bars_schema import SCHEMA as SCHEMA
 from desk.bars_schema import Source as Source
+from desk.bars_units import refusal
 from desk.compare import AGREE as AGREE
 from desk.compare import Verdict, judge
 from desk.lines import Line
@@ -52,15 +53,6 @@ from desk.spans import SPANS, Timed
 from desk.spans import Five as Five
 from desk.spans import _seconds as _seconds
 from desk.store import Bar, Refused
-
-#: A day's close over this many times, or under its share, of a day held beside it is refused.
-LEAP = Decimal(3)
-
-
-def _leap(bar: Bar, close: Decimal) -> bool:
-    """The bar's close stands over three times, or under a third, of a neighbouring close."""
-    return not close / LEAP <= bar.close <= close * LEAP
-
 
 #: The seconds anyone waits for the file: a writer for the one before it, or SQLite's own log.
 WAIT = 5.0
@@ -219,17 +211,15 @@ class Round:
         known = {d for d, _ in line.splits} | {d for d, _ in line.real_moves} | line.requoted
         kept = []
         for at, bar in given:
-            sides = (NEXT.format("<", "DESC"), NEXT.format(">", "ASC"))
-            rows = [held.execute(side, (*key, at, *key)).fetchone() for side in sides]
-            near = [Decimal(row[0]) for row in rows if row]
-            if bar.day not in known and near and all(_leap(bar, close) for close in near):
-                self._turned.add((tuple(key), at))
-                self.astray.append(
-                    f"{line.symbol} on {line.venue}: {bar.day} from {self._source.value} is in "
-                    f"another unit from the days held either side: not kept"
-                )
+            why = "" if bar.day in known else refusal(held, line, key, at, bar)
+            if not why:
+                kept.append((at, bar))
                 continue
-            kept.append((at, bar))
+            self._turned.add((tuple(key), at))
+            self.astray.append(
+                f"{line.symbol} on {line.venue}: {bar.day} from {self._source.value} is {why}: "
+                f"not kept"
+            )
         return kept
 
     @staticmethod
