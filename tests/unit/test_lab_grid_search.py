@@ -1,5 +1,8 @@
 """One command searches a whole family of settings over one line and carries on where stopped."""
 
+import importlib
+import pkgutil
+import types
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -9,6 +12,7 @@ import numpy as np
 import pytest
 from test_strategy import _walk
 
+import lab
 from desk.store import Bar
 from lab import (
     cell,
@@ -235,4 +239,31 @@ def test_four_mean_reversion_families_in_their_own_files_are_answered_ranged_and
     for name in whole:
         settings = grid_search.WHOLE_RANGES[name][:2]
         found = grid_search.search(name, bars, settings, tmp_path / name)
+        assert found.tried == len(found.rows) == 2 * 3, f"{name} not searched under his stops"
+
+
+def test_every_grid_file_with_a_family_is_answered_by_the_cell_and_ranged(tmp_path: Path) -> None:
+    """Each of the lab's grid files that holds a family is read by the cell; his RSI mean
+    reversion, EMA pullback and reclaim, RSI momentum over an average and Bollinger band mean
+    reversion are answered, listed at no more than 100,000 settings, and searched."""
+    own = sorted(
+        m.name
+        for m in pkgutil.iter_modules(lab.__path__)
+        if m.name.startswith("grid_")
+        and callable(getattr(importlib.import_module(f"lab.{m.name}"), "family", None))
+    )
+    assert len(own) >= 8, f"the grid files holding a family went missing: {own}"
+    unread = [m for m in own if not isinstance(getattr(cell, m, None), types.ModuleType)]
+    assert not unread, f"grid files holding a family the cell does not answer: {unread}"
+    bars = _walk(3, 800)
+    for name in (
+        "rsi_mean_revert",
+        "ema_pullback_reclaim",
+        "rsi_momentum_ema",
+        "bbands_mean_revert",
+    ):
+        assert name in cell.FAMILIES, f"{name}: the cell does not answer it"
+        listed = grid_search.WHOLE_RANGES.get(name, ())
+        assert 0 < len(listed) <= 100_000, f"{name}: {len(listed)} settings listed"
+        found = grid_search.search(name, bars, listed[:2], tmp_path / name)
         assert found.tried == len(found.rows) == 2 * 3, f"{name} not searched under his stops"

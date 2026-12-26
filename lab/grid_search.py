@@ -35,7 +35,12 @@ from lab.worlds import YEAR
 #: each above the one before (spaced: every span would pass 100,000); parabolic_sar step 1 to 20
 #: and ceiling 10 to 50 hundredths, ceiling not below step (820); obv average length 2 to 250;
 #: the four mean reversions of their own files (z-score tenths, RSI range,
-#: stochastic RSI, money flow) at his whole ranges.
+#: stochastic RSI, money flow) at his whole ranges; his Bollinger band mean reversion whole (band
+#: 10 to 40, low 10 to 30 per cent, run 1 to 4, high 60 to 90: 80,724). Spaced, each whole range
+#: passing 100,000: RSI mean reversion (length 7 to 21, trend 5 to 201 by 2, buy 30 to 45 and sell
+#: 55 to 70 by 5: 23,760); EMA pullback and reclaim (trend over entry, both 5 to 201 by 4, RSI 7 to
+#: 21 by 7, its max 55 to 70 by 5: 14,700); RSI momentum (exit under trend, both 5 to 201 by 8, RSI
+#: 7 to 21 by 7, buy 45 to 60 by 5, sell 65 to 85 by 5: 18,000).
 WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
     "ema_cross": tuple((f, s) for f in range(5, 202) for s in range(f + 1, 202)),
     "roc": tuple((n, level) for n in range(1, 251) for level in range(21)),
@@ -95,6 +100,35 @@ WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
     ),
     "mfi_mean_revert": tuple(
         (n, buy, sell) for n in range(7, 22) for buy in (20, 30, 40) for sell in (60, 70, 80)
+    ),
+    "bbands_mean_revert": tuple(
+        (n, low, run, high)
+        for n in range(10, 41)
+        for low in range(10, 31)
+        for run in range(1, 5)
+        for high in range(60, 91)
+    ),
+    "rsi_mean_revert": tuple(
+        (n, trend, buy, sell)
+        for n in range(7, 22)
+        for trend in range(5, 202, 2)
+        for buy in range(30, 46, 5)
+        for sell in range(55, 71, 5)
+    ),
+    "ema_pullback_reclaim": tuple(
+        (trend, entry, n, most)
+        for trend in range(5, 202, 4)
+        for entry in range(5, trend, 4)
+        for n in range(7, 22, 7)
+        for most in range(55, 71, 5)
+    ),
+    "rsi_momentum_ema": tuple(
+        (trend, leave, n, buy, sell)
+        for trend in range(5, 202, 8)
+        for leave in range(5, trend, 8)
+        for n in range(7, 22, 7)
+        for buy in range(45, 61, 5)
+        for sell in range(65, 86, 5)
     ),
 }
 STAKE = int(command.CAPITAL * 100)  #: the pence each leg trades, so the table's floor is met
