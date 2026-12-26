@@ -105,6 +105,18 @@ def _names(code: types.CodeType) -> set[str]:
     return found
 
 
+def _members(cls: type) -> list[Any]:
+    """Every function a class holds, a static or class method's and a property's too."""
+    found = []
+    for value in vars(cls).values():
+        if isinstance(value, staticmethod | classmethod):
+            value = value.__func__
+        found += [value] if inspect.isfunction(value) else []
+        if isinstance(value, property):
+            found += [f for f in (value.fget, value.fset, value.fdel) if f]
+    return found
+
+
 def _judging_code(modules: tuple[Any, ...], roots: tuple[Any, ...]) -> str:
     """The source of the roots and of every function or class of the modules they reach name by
     name, and every upper-case number those name: an edit beside that code moves no key."""
@@ -116,8 +128,8 @@ def _judging_code(modules: tuple[Any, ...], roots: tuple[Any, ...]) -> str:
         if (key := f"{item.__module__}.{item.__qualname__}") in seen:
             continue
         seen[key] = inspect.getsource(item)
-        own = [item] if inspect.isfunction(item) else list(vars(item).values())
-        for name in set().union(*(_names(v.__code__) for v in own if inspect.isfunction(v))):
+        own = [item] if inspect.isfunction(item) else _members(item)
+        for name in set().union(*(_names(v.__code__) for v in own)):
             for module in modules:
                 value = vars(module).get(name)
                 if inspect.isfunction(value) or inspect.isclass(value):
