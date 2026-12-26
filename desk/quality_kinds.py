@@ -10,7 +10,7 @@ from collections.abc import Callable, Iterable
 from datetime import date, datetime, timedelta
 from enum import Enum
 from pathlib import Path
-from typing import NamedTuple, Protocol
+from typing import NamedTuple, Protocol, TypeGuard
 
 from desk import venues
 from desk.keeper_receipt import RECEIPTS
@@ -69,7 +69,7 @@ class Finding(str):
         return held
 
 
-def faulty(why: Finding | None) -> bool:
+def faulty(why: Finding | None) -> TypeGuard[Finding]:
     """Whether a cell's finding counts against it: one there, of a kind not green (NO TRADE)."""
     return why is not None and not TREAT[why.kind].green
 
