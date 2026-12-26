@@ -118,8 +118,6 @@ def _desk(root: Path, fetch: Mock | None = None, **bars: Sequence[Bar]) -> tuple
 
     saved, hot = Mock(side_effect=before), root.parent / f"{root.name}.db"
     fast_store(hot)
-    root.mkdir(parents=True, exist_ok=True)  # a Bank Rate of nil: idle cash earns, and tells, none
-    (root / "bank-rate.txt").write_text("2020-01-01 0.00\n", encoding="utf-8")
     return Desk(
         root,
         Settings(Decimal(4750)),
