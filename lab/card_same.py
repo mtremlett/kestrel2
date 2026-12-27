@@ -12,8 +12,9 @@ from dataclasses import dataclass
 from datetime import date
 
 import numpy as np
+from numpy.typing import NDArray
 
-Holdings = dict[str, tuple[tuple[date, ...], np.ndarray]]
+Holdings = dict[str, tuple[tuple[date, ...], NDArray[np.int64]]]
 
 
 @dataclass(frozen=True)

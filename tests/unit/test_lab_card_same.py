@@ -11,7 +11,7 @@ DAYS = tuple(date(2025, 11, d) for d in (3, 4, 5, 6, 7))
 SEALED = date(2025, 11, 7)  #: the sealed last year opens here: never kept, never compared
 
 
-def _holdings(moved: str = "", on: int = 0) -> dict[str, tuple[tuple[date, ...], np.ndarray]]:
+def _holdings(moved: str = "", on: int = 0) -> card_same.Holdings:
     rows = {}
     for name in ("g1", "g2", "g3"):
         decided = np.zeros((len(DAYS), 3), dtype=np.int64)
