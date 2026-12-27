@@ -352,6 +352,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Seen failing: 27 Dec 2026, on main at 91371d855 nothing reads a note again: the list of 26 Dec still has fourteen pages waiting on the VIX index, kept nightly since.
   Done when: the test plants five waiting pages and four series, finds two freed, three left as they were, and the old list unchanged.
   {id: data-old-not-held-notes-read-against-what-is-kept; outcome: ag; goal: AG; after: data-leavers-kept-told-once-a-week; files: lab/universe.py, tests/unit/test_lab_universe.py, tests/unit/test_lab_universe_landed.py; evidence: his-2026-12-25; check: tests/unit/test_lab_universe_landed.py::test_a_page_whose_series_is_now_kept_stops_waiting_and_a_half_landed_one_does_not}
+- [ ] **Every held Nasdaq 100 and MidCap 400 share is fetched each night with its dividends added back, as the S&P 500's shares already are** Part of RB-857. The strategy board reads every line with dividends in, and only the S&P 500's shares are fetched that way, so a researched single-share strategy on any other held American share waits however much of its price is held.
+  Must be true: each held American share on the Nasdaq 100 or MidCap 400 list has its dividend-added twin on the night's fetch list, once, under its own name beside the traded price, with the share's own market, currency and gearing; no share is listed twice and the S&P 500's shares stay as they are.
+  Seen failing: 27 Dec 2026, the night's dividend list holds the S&P 500's shares and the plain funds only; the 25 Dec count of researched strategies left 197 waiting on single shares, and none outside the S&P 500 can be judged on total returns.
+  Done when: the test finds every held American Nasdaq 100 and MidCap 400 share with a dividend twin on the fetch list, each twin plain and American, and no twin named twice.
+  {id: data-every-held-midcap-and-nasdaq-share-fetched-with-dividends; outcome: ag; goal: AG; files: lab/universe.py, tests/unit/test_lab_universe.py; evidence: his-2026-12-26; check: tests/unit/test_lab_universe.py::test_every_held_nasdaq_100_and_midcap_400_share_is_fetched_with_dividends_added_back}
 
 ## Phase 2 — the money path, in simulation
 
