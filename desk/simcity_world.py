@@ -58,6 +58,12 @@ class _Counted(Pretend):
         finally:  #: counted however the order ended, an error raised to the desk too
             self.met[None if order.line.symbol in self._faults else waiting] += 1
 
+    def plant(self, symbols: Collection[str], fault: Fault | None) -> None:
+        """Each line's next order meets the fault; None leaves no fault waiting on any line."""
+        self._faults.clear() if fault is None else self._faults.update(
+            dict.fromkeys(symbols, fault)
+        )
+
     def reopen(self, on: date, market: Archive) -> None:
         """The market's bars for the day as the world has made them again."""
         self._bars |= {(x.symbol, on): b for x, bs in market.items() for b in bs if b.day == on}
