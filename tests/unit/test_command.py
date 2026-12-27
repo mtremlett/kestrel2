@@ -403,7 +403,7 @@ def test_a_no_go_preflight_halts_buying_and_the_next_ready_one_lifts_its_halt(
 ) -> None:
     """A red record halts buying under the pre-flight's name; the next READY lifts it, never his."""
     _world(monkeypatch)
-    desk, record = tmp_path / "desk", tmp_path / "desk" / "deep.record"
+    desk, record = tmp_path / "desk", tmp_path / "quality.record"
     his = halt.call(desk, MON, "his word")
     assert _run(tmp_path, MON, "--preflight") == 1 and halt.in_force(desk) == (his,)  # NOT READY
     desk.mkdir(exist_ok=True)
