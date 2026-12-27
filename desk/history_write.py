@@ -151,9 +151,12 @@ def _made(path: Path, line: Line, now: datetime, since: datetime) -> dict[str, l
     halves, fives, days, ones = (
         _held(path, line, s, now, since) for s in ("30m", "5m", "1d", "1m")
     )
-    made = {f: built(line.venue, halves, f) for f in HOURLY}
-    made |= {f: rollup.rollup(line.venue, ones, f, "1m") for f in (*FROM_ONE, "5m")}
+    made = {f: rollup.rollup(line.venue, ones, f, "1m") for f in (*FROM_ONE, "5m")}
     made |= {f: rollup.rollup(line.venue, fives, f, "5m") for f in FROM_FIVE}
+    held = {c.start for c in halves}  # a half hour held stays; the ones rolled just now fill gaps
+    halves = sorted([*halves, *(c for c in made["30m"] if c.start not in held)],
+                    key=lambda c: c.start)  # fmt: skip
+    made |= {f: built(line.venue, halves, f) for f in HOURLY}
     return {**made, "1wk": rollup.weekly(line.venue, days)}
 
 
