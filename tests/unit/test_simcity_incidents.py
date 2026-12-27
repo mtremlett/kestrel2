@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from test_simcity import LATE, MARKET, NOW, RATES, SHORT, WIDE
+from test_simcity import LATE, MARKET, NOW, RATES, SHORT, WIDE, begun
 
 from desk import (
     bars,
@@ -72,11 +72,6 @@ from desk.orders import Refused
 from desk.simcity_census import Census
 from desk.spans import Five
 from desk.store import Bar
-
-DAYS = sorted({bar.day for bars_ in SHORT.values() for bar in bars_})  #: the ten weeks' sessions
-#: the price nights take turns by the date, nine in a round: a yardstick begun early enough to
-#: live each of them
-TURNS = {**SHORT, YARDSTICK: [b for b in SHORT[YARDSTICK] if b.day >= DAYS[25]]}
 
 
 def _only(patch: pytest.MonkeyPatch, words: str, incident: Callable[[Any, date], Any]) -> None:
@@ -300,9 +295,8 @@ def test_a_closed_gateway_port_is_refused_by_name_and_without_the_refusal_is_red
 def test_a_world_lives_past_a_withdrawn_day_and_meets_its_later_scenarios(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    gone = DAYS[38:48:2]  #: of the fifteen sessions the world lives
-    lived = [b for b in SHORT[YARDSTICK] if b.day >= DAYS[35] and b.day not in gone]
-    archive = {**SHORT, YARDSTICK: lived}
+    archive = begun(35)
+    archive[YARDSTICK] = archive[YARDSTICK][:3] + archive[YARDSTICK][3::2]
     _only(monkeypatch, simcity_incidents.OLD, simcity_incidents.old_records)
     result = simcity.run(tmp_path, archive, WIDE, RATES, NOW, (1, 2, 3))
     assert not [b for b in result.broken if "stops on" in b], result.broken
@@ -671,7 +665,8 @@ def test_a_fault_in_one_lines_prices_names_it_and_every_other_line_trades(
         return lived(life, on, promise, named, money)
 
     monkeypatch.setattr(one_line_prices_module, "_lived", seen)
-    run = simcity.run(tmp_path / "green", TURNS, WIDE, RATES, NOW, (1, 2, 3))
+    turns = begun(25)  #: the nights take turns by the date, nine in a round
+    run = simcity.run(tmp_path / "green", turns, WIDE, RATES, NOW, (1, 2, 3))
     odd = (ONE_LINE, NO_BAR, NO_RATE, NO_PRICE)
     assert not any(w in broken for broken in run.broken for w in odd)
     assert spoiled == {"zero", "below", "10"}  #: the night ran, each of its three prices
