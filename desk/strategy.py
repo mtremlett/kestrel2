@@ -306,17 +306,17 @@ class Credit:
 
 _CREDITS: Mapping[str, Credit] = {
     "rsi2_pullback": Credit(
-        "Connors",
+        "Connors and Alvarez",
         "Short Term Trading Strategies That Work, 2008",
         "buy a 2-day RSI under 5 above the 200-day average, sell over the 5-day average",
     ),
     "bollinger_pullback": Credit(
         "Bollinger",
         "Bollinger on Bollinger Bands, 2001",
-        "buy a close under the lower 20-day, 2-deviation band, sell over the middle",
+        "a band-reversion rule on his bands: buy under the lower, sell over the middle",
     ),
     "breakout_20_10": Credit(
-        "Faith",
+        "Faith, publishing Dennis and Eckhardt's Turtle rules",
         "Way of the Turtle, 2007",
         "buy over the 20-day high, sell under the 10-day low",
     ),
@@ -331,6 +331,12 @@ _CREDITS: Mapping[str, Credit] = {
         "buy over yesterday's upper band, sell under yesterday's lower band",
     ),
 }
+
+
+def _signed(name: str) -> bool:
+    """Whether a credited rule has its author, source and signal all written."""
+    found = _CREDITS.get(name)
+    return found is not None and all(f.strip() for f in (found.author, found.source, found.signal))
 
 
 def credit(name: str) -> Credit:
@@ -483,7 +489,7 @@ def today(
     holds nothing for may buy again after a stop or a refusal; one it holds for may sell.
     opened is each held line's fill date, from which a holding period is counted."""
     given = settings or {}
-    if unsigned := [name for name in _CREDITS if not credit(name).said().strip()]:
+    if unsigned := [name for name in _CREDITS if not _signed(name)]:
         raise ValueError(f"traded with no author named (S1): {', '.join(unsigned)}")
     with localcontext(ARITHMETIC):
         return tuple(

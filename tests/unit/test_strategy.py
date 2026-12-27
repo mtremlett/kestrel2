@@ -511,9 +511,19 @@ def test_each_of_the_five_names_its_author_and_source_apart_from_the_desks_own_s
     assert "Connors" in credits["rsi2_pullback"].author
     assert "Bollinger" in credits["bollinger_pullback"].author
     for name, credit in credits.items():
-        assert credit.author.strip() and credit.source.strip(), name
+        assert credit.author.strip() and credit.source.strip() and credit.signal.strip(), name
         said = credit.said()
         assert said.startswith(f"{credit.author}'s signal ({credit.source}"), name
         assert said.endswith("; the desk's own stop"), name
     with pytest.raises(KeyError):
         strategy.credit("ema_9_21")
+
+
+def test_a_traded_rule_with_no_credit_or_a_blank_one_is_refused_by_the_day(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """S1: today() refuses a traded name whose credit is missing or has a blank field."""
+    blank = strategy.Credit("Connors", " ", "a signal")
+    monkeypatch.setattr(strategy, "_CREDITS", {"rsi2_pullback": blank})
+    with pytest.raises(ValueError, match="S1"):
+        strategy.today({}, {})
