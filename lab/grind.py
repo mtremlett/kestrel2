@@ -153,13 +153,9 @@ def _day(
         if most - tried_now <= 0 and not file.is_file():
             total += len(settings)
             continue
-        try:
-            bars = bars_of(line)
-        except history_bars.NeverHeld:  #: nothing to search; any other fault stops the grind
-            passed.append(f"; passed over {line.symbol}: the store holds no daily bars")
-            continue
+        bars, why = _bars(bars_of, line)
         if not bars:
-            passed.append(f"; passed over {line.symbol}: no prices before the seal")
+            passed.append(f"; passed over {line.symbol}: {why}")
             continue
         asked = hashlib.sha256(repr((family, settings, close_of, tuple(bars))).encode()).hexdigest()
         if (note := _notes(file).get(asked)) is None:
@@ -186,6 +182,15 @@ def _day(
             f"{hours} hours left at this speed{kept}{''.join(passed)}"
         ),
     )
+
+
+def _bars(bars_of: Callable[[Line], Sequence[Bar]], line: Line) -> tuple[Sequence[Bar], str]:
+    """The line's bars and, where it has none to search, why. Only the store's "never held" is
+    taken (RB-1069); any other fault stops the grind."""
+    try:
+        return bars_of(line), "no prices before the seal"
+    except history_bars.NeverHeld:
+        return (), "the store holds no daily bars"
 
 
 def _kept(
