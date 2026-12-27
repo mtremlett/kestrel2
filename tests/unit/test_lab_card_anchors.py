@@ -191,5 +191,11 @@ def test_a_listed_day_added_later_never_moves_an_answer_already_given(
                 break
         answers.append(given)
     old, new = answers
-    assert len(old) >= len([d for d in days if d <= date(2024, 5, 24)])
+    assert len(old) == len([d for d in days if d <= date(2024, 6, 5)])
+    _made(monkeypatch, *BEFORE)
+    assert card_anchors.last_known("gold_holidays", -10) == date(2024, 6, 5)
+    _made(monkeypatch, date(2023, 12, 1), date(2024, 1, 3))  # a list ending just after a new year
+    assert card_anchors.last_known("gold_holidays", -10) == date(2023, 12, 25)
+    with pytest.raises(ValueError, match="not counted"):
+        card_anchors.last_known("gold_holidays", -800)
     assert old == new[: len(old)]

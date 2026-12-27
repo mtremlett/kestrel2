@@ -94,8 +94,11 @@ def last_known(anchor: str, bought: int = 0) -> date:
     end = listed(named)[-1]
     if bought >= 0:
         return end - A_WEEK
-    sessions = [day for year in (end.year, end.year + 1) for day in planned(year)]
-    soonest = sessions[bisect_left(sessions, end + A_WEEK) + bought]
+    sessions = [day for year in (end.year - 1, end.year, end.year + 1) for day in planned(year)]
+    at = bisect_left(sessions, end + A_WEEK) + bought
+    if not 0 <= at < len(sessions):
+        raise ValueError(f"{anchor}: {-bought} sessions before {end + A_WEEK} are not counted")
+    soonest = sessions[at]
     return min(end - A_WEEK, soonest - timedelta(1))
 
 
