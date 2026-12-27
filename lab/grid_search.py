@@ -53,6 +53,12 @@ WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
     ),
     "parabolic_sar": tuple((s, c) for s in range(1, 21) for c in range(10, 51) if c >= s),
     "obv": tuple((n,) for n in range(2, 251)),
+    "rel_volume_breakout": tuple(
+        (n, tenths, h)
+        for n in range(5, 51, 5)
+        for tenths in range(12, 31, 3)
+        for h in range(5, 61, 5)
+    ),
     "triple_ema_stack": tuple(
         (a, b, c)
         for a in range(5, 202, 4)
