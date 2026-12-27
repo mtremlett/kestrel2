@@ -370,6 +370,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Measured on main: deep pages unlimited in time after a 2,400 second roll-up, at ed4bc83b9.
   Done when: the test runs the deep pages over six lines, each page taking three minutes, with a deadline of under seven minutes, and sees three lines asked, no page asked after the deadline, and the other three lines named as not reached.
   {id: data-greenkeeper-deep-pages-stop-at-the-jobs-one-deadline; outcome: fl; goal: FL; files: desk/history_write.py, tests/unit/test_history_write.py; evidence: job-greenkeeper; check: tests/unit/test_history_write.py::test_the_greenkeepers_deep_pages_ask_nothing_past_the_jobs_one_deadline_and_name_the_lines_left}
+- [ ] **A London fund's day kept in dollars is refused as it enters the store whatever source its neighbouring days came from, not only beside the broker's** Part of RB-919 (its part left: on entry, for every kept line).
+  Must be true: the one writer refuses a plain pound fund's daily bar that stands from the days held either side by that day's stored pound rate, up or down within 2 in 100, whether those days came from the broker, the free archive or the old desk's stores, and names the line, the day and the source; a geared fund's real fall of that size, a plain fund's ordinary move and a dollar line are kept as today; no held price is rewritten.
+  Seen failing: 26 Dec 2026, IITU, ICDU and IESU were found opening their history kept in dollars (IITU 5.038 then 3.333, the pound's 1.51) among old-desk and archive days; read on main at a08630867 the writer judges a day by the pound's rate only when both its neighbours are the broker's, so the same dollar day entered beside archive days is kept.
+  Done when: the test enters a dollar day beside archive days and beside old-desk days and sees both refused and named, while a geared fund's fall by the same rate and a plain fund's move of a fifth are kept.
+  {id: data-writer-refuses-a-dollar-day-beside-any-sources-days; outcome: ag; goal: AG; files: desk/bars_units.py, manifest/data.toml, tests/unit/test_price_units.py; evidence: his-2026-12-23; check: tests/unit/test_price_units.py::test_a_pound_funds_dollar_day_is_refused_beside_days_of_any_source_and_a_geared_fall_is_kept}
 
 ## Phase 2 — the money path, in simulation
 
