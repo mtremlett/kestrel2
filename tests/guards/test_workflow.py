@@ -77,6 +77,7 @@ PROOF_LINES = (
     "if: matrix.step == 'unit' && github.event_name == 'push' && "
     "steps.proofs.outputs.cache-hit != 'true'\n        id: proved",
     "made=$(find /tmp/kestrel2_rung_proofs -maxdepth 1 -name '*.piece' 2>/dev/null | wc -l)",
+    'rungs=$(python -c "from lab.judge_board import BOARD_RUNGS; print(len(BOARD_RUNGS))")',
     'if [ "$made" -ge "$rungs" ]; then echo "all=true" >> "$GITHUB_OUTPUT"; fi',
     "if: steps.proved.outputs.all == 'true'\n        uses: actions/cache/save@v4",
     "key: ${{ steps.proofs.outputs.cache-primary-key }}",
@@ -108,6 +109,7 @@ def test_kept_rung_proofs_are_only_ever_of_the_same_code() -> None:
         "if: steps.proved.outputs.all == 'true'": "if: always()",
         "steps.proofs.outputs.cache-primary-key": "github.sha",
         '"$made" -ge "$rungs"': '"$made" -ge 1',
+        "print(len(BOARD_RUNGS))": "print(1)",
         "        uses: actions/cache/save@v4\n": "        uses: actions/cache@v4\n",
         "          KESTREL2_PROOFS_KEPT: ${{ steps.proofs.outputs.cache-hit }}\n": "",
     }

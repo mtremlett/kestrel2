@@ -422,6 +422,7 @@ def test_a_proof_read_back_keeps_the_weight_of_the_run_that_made_it(
     """RB-975: on kept proofs the slow test looks light, and the next change of code, which makes
     them again, would get a share already full. Only the files that prove are held so."""
     board = "test_lab_judge_board_market"
+    assert all((check.ROOT / "tests" / "unit" / name).is_file() for name in check.PROVES)
     cases = ((board, "t_proves", 2.0), (board, "t_new", 6.0), ("test_a", "t1", 3.0))
     rows = "".join(
         f'<testcase classname="tests.unit.{f}" name="{n}" time="{s}"/>' for f, n, s in cases
