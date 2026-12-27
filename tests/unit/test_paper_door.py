@@ -7,6 +7,7 @@ import io
 import itertools
 import re
 import socket
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import replace
@@ -498,6 +499,34 @@ def test_the_door_refuses_to_dial_inside_a_unit_test_and_opens_nothing(
         raise ConnectionRefusedError("planted: nothing listens")
 
     monkeypatch.setattr(socket.socket, "connect", record)
+    with pytest.raises(RuntimeError, match="unit tests never dial"):
+        paper.dial(lambda _wire, _send: None)
+    assert tried == []
+
+
+@pytest.mark.parametrize(
+    "to", [("127.0.0.1", 4002), ("127.0.0.1", 7497), ("192.0.2.1", 4002), ("192.0.2.1", 50000)]
+)
+def test_a_planted_unit_test_that_dials_is_refused(to: tuple[str, int]) -> None:
+    """RB-629. A datagram socket's connect sends nothing, so the planted dial is harmless."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as planted:
+        for dial in (planted.connect, planted.connect_ex):
+            with pytest.raises(RuntimeError, match="a unit test may not dial"):
+                dial(to)
+
+
+def test_a_child_of_a_test_that_never_imports_pytest_is_refused_the_door_too(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A process a test starts has pytest's variable and not its module; nothing is opened."""
+    tried: list[object] = []
+
+    def record(*args: object) -> None:
+        tried.append(args)
+        raise ConnectionRefusedError("planted: nothing listens")
+
+    monkeypatch.setattr(socket.socket, "connect", record)
+    monkeypatch.delitem(sys.modules, "pytest")
     with pytest.raises(RuntimeError, match="unit tests never dial"):
         paper.dial(lambda _wire, _send: None)
     assert tried == []
