@@ -17,6 +17,7 @@ import json
 import os
 import sys
 from collections.abc import Callable, Collection, Sequence
+from dataclasses import asdict
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -128,6 +129,14 @@ def _written(root: Path, name: str, door: Door, judged: date, day: date) -> str:
     return said
 
 
+def _uncounted(data: Path) -> str:
+    """Why no strategy can be judged tonight: the ladder as it is now has no count of its pass rates
+    (RB-1063), so no answer of it is proven; "" when it is counted."""
+    if (now_ladder := judge_counted.standing(data)).proven:
+        return ""
+    return f"the ladder as it is now is not counted, so no strategy was judged: {now_ladder.why}"
+
+
 def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], dict[str, str]]:
     """The file's words: the last finished session, and a row for each strategy in standing at it,
     a pass first, then a trial, then the weather's best, each once and each its own ticket's lines
@@ -135,12 +144,17 @@ def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], dict
     (RB-387): under one, or a NO-GO, no ticket is made and the file says why, its lines there only
     so the desk sells what a strategy has left. A machinery test has none, nor has a faithful
     card's row, whose own funds no ticket reads yet: it stops no other strategy's.
+    With no count for the ladder as it is now, nobody was judged: each ticket of the file before is
+    kept unchanged, so the desk sells nothing on that account, and it buys nothing (RB-1063).
     With it, each strategy its death lines do not clear, and why.
     ValueError, by name, on prices not fresh or not whole, or a store that is locked."""
     if found := judge_fresh.faults(door, now):
         raise ValueError("; ".join(found))
     root, sound, funds = data / ROOT, judge_trial.sound(data), judge_board.funds()
     day = judge_ticket._last(door, funds)[0].day
+    if uncounted := _uncounted(data):
+        kept = [asdict(one) for one in tickets.handed(root).tickets]
+        return {"day": day.isoformat(), "no_buys": uncounted, "tickets": kept}, {}
     tiers = (judge_trial.passed(data), judge_trial.on_trial(data), judge_top.on_trial(data, day))
     tier_of, cards = dict[str, str](), card_board.names()
     for tier, names in zip(tickets.TIERS, tiers, strict=True):
@@ -207,6 +221,8 @@ def hand(data: Path, door: Door, now: datetime) -> list[str]:
     root, day = data / ROOT, date.fromisoformat(str(file["day"]))
     for name, why in left_out.items():
         left_out[name] = _written(root, name, door, now.date(), day) or why
+    if uncounted := _uncounted(data):
+        failed.append(f"FAULT: every ticket kept as it was, {uncounted}")
     return failed + [f"{name}: no ticket, {why}" for name, why in left_out.items()]
 
 

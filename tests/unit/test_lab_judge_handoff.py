@@ -33,6 +33,7 @@ from lab import (
     judge_board,
     judge_book,
     judge_catalogue,
+    judge_counted,
     judge_fresh,
     judge_handoff,
     judge_results,
@@ -598,3 +599,21 @@ def test_death_lines_that_cannot_be_read_or_written_stop_no_other_strategys(
     assert "OSError: the file is held" in told[unread]
     assert "OSError: the disk is full" in told[unwritten]
     assert kept(root, unwritten) is None and kept(root, BLEND) is not None
+
+
+def test_a_file_made_with_no_count_for_the_ladders_mark_keeps_every_ticket_and_buys_nothing(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No count for the ladder's mark judges nobody: the file says so, buys nothing, and keeps
+    each ticket of the file before it, so the desk sells no holding on that account (RB-1063)."""
+    _answer(home, Verdict.PASSED)
+    answered(home, BLEND)
+    judge_handoff.hand(home, _door, AFTER)
+    before = tickets.handed(home / ROOT)
+    assert before.tickets and not before.no_buys
+    monkeypatch.setattr(judge_counted, "mark", lambda: "a mark no count was kept for")
+    said = judge_handoff.hand(home, _door, AFTER)
+    after = tickets.handed(home / ROOT)
+    assert after.tickets == before.tickets
+    assert "not counted" in after.no_buys
+    assert any("not counted" in line for line in said)
