@@ -6,7 +6,7 @@ finished bar is stale, gives no alarm and is named. Nothing here sends an order.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -128,7 +128,7 @@ def tell(root: Path, hot: Path, now: datetime, post: messenger.Post) -> Delivery
             return None
         keys = dict.fromkeys(k for a in owed for k in a.name.split()[1:])
         name = RSI_NAME + " ".join(keys)
-        return messenger.send(root, now, name, "\n".join(a.text for a in owed), post)
+        return messenger.send(root, now, name, _join(a.text for a in owed), post)
     told = {
         k for d in messenger.deliveries(root) if d.name.startswith(RSI_NAME) for k in d.name.split()
     }
@@ -144,7 +144,17 @@ def tell(root: Path, hot: Path, now: datetime, post: messenger.Post) -> Delivery
     if not fresh:
         return None
     rows = (
-        f"{a.symbol} {a.zone.value} RSI {a.index:.1f} at {venues.uk_time(a.at):%H:%M} London"
-        for a in fresh
+        f"RSI {a.zone.value} (London): {a.symbol} {a.index:.1f} at {venues.uk_time(a.at):%H:%M}"
+        for a in sorted(fresh, key=lambda a: a.zone is not Zone.OVERBOUGHT)
     )
-    return messenger.send(root, now, RSI_NAME + " ".join(map(_key, fresh)), "\n".join(rows), post)
+    return messenger.send(root, now, RSI_NAME + " ".join(map(_key, fresh)), _join(rows), post)
+
+
+def _join(texts: Iterable[str]) -> str:
+    """Rows of the form 'head: item, item' joined into one row a head, heads in first-seen order,
+    so any number of alarms, fresh or refused before, is one line a zone; none is lost."""
+    heads: dict[str, list[str]] = {}
+    for row in (r for text in texts for r in text.splitlines()):
+        head, _, items = row.partition(": ")
+        heads.setdefault(head, []).extend(i for i in items.split(", ") if i)
+    return "\n".join(f"{h}: {', '.join(i)}" if i else h for h, i in heads.items())
