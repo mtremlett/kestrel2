@@ -2597,19 +2597,6 @@ lines, never traded, as WATCHED is; chosen. `lab/universe.WATCHLIST` holds his 2
 each the master's or the list's own line, outside UNIVERSE so no study widens. Noted: BlackRock's
 UK page says one line of the Consumer Discretionary fund delists on 15 Dec 2026, not which (ICDU?).
 
-## 29 Nov - the unit tests in eight measured shares (TEST SPEED builder 1, his 13:2x "making the tests take seconds")
-**Why:** GitHub's whole check waited on its heaviest unit share: on run 46270255699 the five shares held
-124, 243, 241, 183 and 346 s of tests (each job adds ~15 s), because the 27 Nov table had gone stale (the
-pool's 459 s was 124 s, the noise kit's 340 s was 110 s). **Change:** `check.SECONDS` and the test's
-`MEASURED` re-measured from that run (draft #2668, `--durations=0`, every file at 10 s or more), and eight
-shares instead of five; runners cost no tokens. The balance test (no share over 1.25x the mean) is kept as
-it was and now judges eight shares; it was seen red on the old table (share 6 at 201 s, mean 134 s).
-**Seconds (predicted from the run):** heaviest share 346 s -> 159 s (`test_lab_ladder.py` alone; seven at
-134 s). **Measured** on this PR's run 46273234024: whole check 486 s -> 263 s wall (heaviest share
-259 s; runners vary ~1.5x on one file). The noise kit's seeds stay as they are (his order's item 3: fewer only
-if a test proves its power unchanged): at 110 s it sits under `test_lab_ladder.py`'s 159 s, so fewer seeds
-would save GitHub no time and would put its two-in-a-hundred false-pass bound at risk for nothing.
-
 ## 29 Nov - the plateau rung's variants are no trial (RUNGS builder 6, O95 I8)
 The box asked for the plateau's variants to be entered as trials before they run. Read first: all 20
 EPON rules have ranges, so each cell's plateau rung runs its row's other settings (about eight) on the
@@ -3653,3 +3640,9 @@ Check: tests/unit/test_command_preflight_died.py::test_a_red_simcity_night_is_to
 ## 2026-12-27 - A plan edit landing on main skips the unit tests that do not read it
 His words, 27 Dec: "yes", to 'May plan-only edits landing on main skip the tests that don't read the plan?' Measured from main's last green commit, so unproven code still brings every test. About 50 machine-minutes a landing become 10.
 Check: tests/unit/test_check.py::test_a_landing_of_docs_alone_since_mains_last_green_check_runs_their_readers_alone, seen failing first.
+
+## 2026-12-27 - GitHub runs only the unit tests a change can alter
+His words, 27 Dec, typed in chat: "GitHub still runs all 3,553 every time"......we must stop this functionality asap." And: "can any re-work only test the updates and not re-run the whole list of tests because most will have not changed? i.e. only test what was touched?"
+A pull request and a train's batch run the unit test files that can read what they change (`check.affected`), on as many machines as those need. Format, lint, types, guards and scenes run every time. Main still runs every test after each landing, so a wrong choice is red there and undone. What the choice does not know (a setting, the workflow, check.py, a conftest.py, a table with no reader found) brings every test. `lab/cell.py` reads all of lab/ as it loads, only to key kept results: that read alone brings no test.
+Check: tests/unit/test_check_affected.py::test_a_change_brings_every_test_that_can_read_it_and_no_other, seen failing first, and tests/guards/test_workflow.py::test_the_required_check_is_green_only_when_every_step_is.
+Room: the 29 Nov entry "the unit tests in eight measured shares" is removed: its table by hand is long gone, and test_check.py holds the shares even. Git keeps it.
