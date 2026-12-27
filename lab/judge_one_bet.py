@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 from numpy.typing import NDArray
 
-from lab.judge_strategies import ONE_BET_OVER, _refuse_unequal_or_blank
+from lab.judge_strategies import ONE_BET_OVER, _refuse_unequal_or_blank, nearest_bet
 
 
 def _moving_together(gains: dict[str, NDArray[np.float64]]) -> dict[tuple[str, str], float]:
@@ -45,9 +45,4 @@ def nearest(gains: dict[str, NDArray[np.float64]]) -> dict[str, tuple[str, float
 
     A strategy that never moves, or has no other to compare, is absent: it has no nearest.
     """
-    best: dict[str, tuple[str, float]] = {}
-    for (one, other), corr in _moving_together(gains).items():
-        for name, mate in ((one, other), (other, one)):
-            if name not in best or corr > best[name][1]:
-                best[name] = (mate, corr)
-    return best
+    return {n: found for n, found in nearest_bet(gains).items() if found is not None}
