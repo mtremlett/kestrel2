@@ -1,2 +1,2 @@
-- [x] **A SimCity night that died with no verdict is told in the morning and halts no buying; a night red for its own findings still halts**
+- [x] **A SimCity night that died with no verdict is told in the morning and halts no buying; a night red for its own findings still halted until his 27 Dec ruling**
       {id: paper-preflight-died-night-told-never-a-halt; outcome: fl; goal: FL; files: desk/command.py, tests/unit/test_command_preflight_died.py; evidence: his-2026-12-22; check: tests/unit/test_command_preflight_died.py::test_a_simcity_night_that_died_with_no_verdict_is_told_with_its_age_and_the_last_greens}

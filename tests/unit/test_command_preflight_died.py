@@ -106,6 +106,7 @@ def test_a_red_night_is_never_hidden_by_a_later_one_that_died(morning: Callable[
         ((f"RED: {WRONG}{AT}", f"RED: {UNREAD} at 2026-11-16T23:15Z"), False),
         ((f"RED: {UNREAD} at 2026-11-16T23:15Z",), False),
         (("green, no date",), False),
+        (("green at 2026-11-10T23:00Z",), False),
     ],
 )
 def test_a_price_check_with_no_verdict_keeps_no_halt_whose_cause_a_green_one_ended(
