@@ -2937,11 +2937,8 @@ switch pulled at 15:25 stays on until released; the code never releases it for i
 
 ## 2026-12-03 — conformance beside the zoo: route (c) built in the claim, BLOCKED by blind review; route (b) is the way (R-PAPER-50)
 
-**Options.** (c) as carded: the run's door sees the desk's holding as shares (a `Share` apart that subtracts the
-desk's shares and drops the desk's and zoo's orders), a held line is traded beside it, a desk or zoo order that is
-no stop bars only its own line. Built and green (the run traded VUAG beside a desk holding it; a contract test through
-`placing.on`, `paper.read` and `clearance.differences` saw only the run's 18 of 23 shares). (b) a line the zoo never takes,
-carded to its owner.
+**Options.** (c) as carded: the run's door leaves the desk's shares out and trades a held line beside them; built and
+green. (b) a line the zoo never takes.
 
 **Decided: (c) is not landed; (b) is the route** (his "always go with recommended"; blind review, Fable, of 0e4b5e0e, BLOCK):
 1. A run that fails on a held line leaves the broker at desk + run shares against the run's own book: `tape.share` names
@@ -2958,9 +2955,7 @@ So the desk's shares and stops cannot be kept untouched from inside `conformance
 `reports.py`: both sides of one line share one account, one stop sizing and one open-order rule that live in
 `placing`. Nothing landed.
 
-**Next.** Route (b): the run trades a line the zoo never takes. Card for the zoo's owner (MONEY): the zoo's lines as one
-typed list the run reads, never a hand list in conformance (pattern 8); until it exists a market whose every plain line
-the zoo holds ends the run NOTHING-DONE with that reason in words, never a failed run.
+**Next.** Settled by 2026-12-04 below: (b) is closed, and (c) waits for the zoo's return.
 
 ## 2026-12-04 - MONEY: the zoo's stops measured (money-zoo-stops, step 1)
 
@@ -3653,3 +3648,7 @@ Check: tests/unit/test_command_preflight_died.py::test_a_red_simcity_night_is_to
 ## 2026-12-27 - A plan edit landing on main skips the unit tests that do not read it
 His words, 27 Dec: "yes", to 'May plan-only edits landing on main skip the tests that don't read the plan?' Measured from main's last green commit, so unproven code still brings every test. About 50 machine-minutes a landing become 10.
 Check: tests/unit/test_check.py::test_a_landing_of_docs_alone_since_mains_last_green_check_runs_their_readers_alone, seen failing first.
+
+## 2026-12-27 - The ladder's proof leaves the landing check where a change cannot affect the rungs
+His words, 27 Dec 13:47: "There's a clear cause: one test share, unit 1 of 16, takes 6 to 7.5 minutes while the others take about 3".....remove or swap it out. A change to any file a proof can read still proves every rung before it lands; any other reads main's proofs back. No rung, mark, market or test is dropped.
+Check: tests/guards/test_workflow.py::test_kept_rung_proofs_are_only_ever_of_the_same_code, seen failing first.
