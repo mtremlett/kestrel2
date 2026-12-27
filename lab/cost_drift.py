@@ -5,11 +5,15 @@ Reads the pot's fill-cost record the nightly measure keeps (`slippage.keep`) and
 its fills reach, how many fills it holds and the drift: what the fills cost over what the table
 said, less one. A drift over a fifth reads over, a fifth or less within; too few fills read too
 few, never within. It changes no rate and writes nothing.
+    python -m lab.cost_drift          measures the night's fills, then says the month's drift
 """
 
 from __future__ import annotations
 
 import json
+import os
+import sys
+from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -41,3 +45,25 @@ def drift(pot: Path) -> Drift:
         return Drift(month, fills, "too few", None)
     got = Decimal(kept["measured_pct"]) / model - 1
     return Drift(month, fills, "over" if got > DRIFT_LIMIT else "within", got)
+
+
+def say(got: Drift) -> str:
+    """The one last line: month, verdict, fills, and the drift as a whole per cent when judged."""
+    head = "cost drift" if got.month is None else f"cost drift {got.month}"
+    if got.drift is None:
+        return f"{head}: {got.verdict}, {got.fills} fills"
+    cent = got.drift * 100
+    way = "dearer" if cent >= 0 else "cheaper"
+    return f"{head}: {got.verdict}, {got.fills} fills, {abs(cent):.0f}% {way}"
+
+
+def main(env: Mapping[str, str]) -> int:
+    """Run the fill-cost measure, which keeps the night's records, then say the drift."""
+    code = slippage.main(env)
+    pot = Path(env["KESTREL2_DATA"]) / "desk" / "fill_costs_pot.json"
+    sys.stdout.write(say(drift(pot)) + "\n")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main(os.environ))
