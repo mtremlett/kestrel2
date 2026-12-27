@@ -5,7 +5,6 @@ refused, never guessed."""
 
 from __future__ import annotations
 
-from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta, timezone
@@ -133,22 +132,10 @@ def _shut(venue: str, year: int) -> frozenset[date]:
     return frozenset(RULES[venue](year) | extra)
 
 
-@cache
-def _open(venue: str, year: int) -> tuple[date, ...]:
-    """The days the venue trades in a year, worked out once a process."""
-    shut, days = _shut(venue, year), (date(year, 1, 1) + timedelta(n) for n in range(366))
-    return tuple(d for d in days if d.year == year and d.weekday() < 5 and d not in shut)
-
-
 def sessions(venue: str, first: date, last: date) -> tuple[date, ...]:
     """Every day the venue trades from first to last, both included, oldest first."""
-    found: tuple[date, ...] = ()
-    for year in range(first.year, last.year + 1) if first <= last else ():
-        a, b = max(first, date(year, 1, 1)), min(last, date(year, 12, 31))
-        if a.weekday() < 5 or b.weekday() < 5 or (b - a).days > 1:  #: a weekend asks no calendar
-            days = _open(venue, year)
-            found += days[bisect_left(days, a) : bisect_right(days, b)]
-    return found
+    days = (first + timedelta(n) for n in range((last - first).days + 1))
+    return tuple(d for d in days if d.weekday() < 5 and d not in _shut(venue, d.year))
 
 
 @dataclass(frozen=True)

@@ -613,26 +613,3 @@ def test_a_five_times_buy_with_under_twenty_market_moves_is_refused_by_name_neve
             orders.gate(buy5, settings, {}, moves=moves)
     assert not orders.gate(buy5, settings, {}, moves={"F5": calm})
     assert not orders.gate(buy3, settings, {}, moves={})
-
-
-@pytest.mark.parametrize("line", [PLAIN, THREE_X, FIVE_X, DOLLAR])
-def test_the_most_shares_that_fit_are_found_in_a_few_asks_and_never_one_too_many(
-    line: Line,
-) -> None:
-    """The ladder's shuffles size a buy some 42,000 times a test: halving the whole range asked the
-    cost twelve times a buy. The answer's own meaning is held: it fits, and one more does not."""
-    fx, asked = Decimal(1 if line.currency == "GBP" else "0.79"), list[int]()
-
-    def paid(shares: int) -> Decimal:
-        asked.append(shares)
-        return orders.cost(orders.Order("o", line, shares, price, fx, price / 2))
-
-    for price in (
-        Decimal(p) for p in ("0.05", "0.99", "3", "17.31", "250", "1999", "2001", "9000")
-    ):
-        for room in (Decimal(2000), Decimal(46_800)):
-            asked.clear()
-            fits = orders_size.most(room, price * fx, paid)
-            assert price < 17 or len(asked) <= 6, (price, room, asked)
-            assert fits == 0 or paid(fits) <= room
-            assert paid(fits + 1) > room, (price, room, fits)

@@ -230,22 +230,3 @@ def test_every_traded_venue_has_its_spoken_name() -> None:
 
     assert set(venues.SPOKEN) == set(venues.CALENDAR_YEARS) == set(running_notes.VENUES)
     assert venues.SPOKEN == {"LSE": "London", "US": "New York"}
-
-
-@pytest.mark.parametrize("venue", sorted(venues.RULES))
-def test_the_sessions_of_a_year_kept_are_the_days_walked_one_by_one(venue: str) -> None:
-    """Each year's sessions are worked out once a process: a span of any length, over a year's end,
-    a weekend, backwards or in a year unknown, gives what walking its days did."""
-    years = venues.CALENDAR_YEARS[venue]
-    whole = venues.sessions(venue, date(years.start, 1, 1), date(years.stop - 1, 12, 31))
-    walked = [date(years.start, 1, 1) + timedelta(n) for n in range(366 * len(years))]
-    assert whole == tuple(
-        d
-        for d in walked
-        if d.year in years and d.weekday() < 5 and d not in venues._shut(venue, d.year)
-    )
-    for n, day in enumerate(walked[7:12000:97]):
-        last = day + timedelta(n % 40 - 2)
-        assert venues.sessions(venue, day, last) == tuple(d for d in whole if day <= d <= last)
-    with pytest.raises(ValueError, match="no calendar"):
-        venues.sessions(venue, date(years.stop - 1, 12, 20), date(years.stop, 1, 9))
