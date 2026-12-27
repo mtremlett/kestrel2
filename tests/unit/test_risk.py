@@ -247,6 +247,14 @@ def test_a_five_times_buy_is_refused_when_its_market_swings_fifteen_per_cent_a_y
         risk.five_times_refusal(Decimal(5), wild[:5])
 
 
+def test_a_five_times_buy_whose_moves_hold_a_not_a_number_is_refused_by_name() -> None:
+    calm = tuple(0.001 if i % 2 else -0.001 for i in range(20))
+    assert risk.five_times_refusal(Decimal(5), calm) is None
+    broken = calm[:10] + (float("nan"),) + calm[11:]
+    refused = risk.five_times_refusal(Decimal(5), broken)
+    assert refused is not None and "not a number" in refused
+
+
 def test_a_restart_after_the_whole_book_sale_waits_for_twenty_days_the_index_over_its_average_and_a_written_cause() -> (  # noqa: E501 - the check is named by the card
     None
 ):
