@@ -16,6 +16,7 @@ from pathlib import Path
 
 from desk import accounts, bars
 from desk.accounts import Figure
+from desk.bars_parts import named
 
 #: The asker: companies in, each one's file as bytes and the faults of the asking, named.
 Ask = Callable[[Sequence[int]], tuple[dict[int, bytes], tuple[str, ...]]]
@@ -34,7 +35,7 @@ def _opened(home: Path) -> sqlite3.Connection:
     """The long database, opened by the one opener, with the accounts' own two tables."""
     file = home / bars.HISTORY
     one = bars.opened(file)
-    with bars.named(file, bars.WAIT):
+    with named(file, bars.WAIT):
         for table in ACCOUNT_TABLES:
             one.execute(table)
     return one
@@ -47,7 +48,7 @@ def _keep(home: Path, company: int, figures: list[Figure], day: date) -> None:
              f.filed.isoformat(), str(f.value)) for f in figures]  # fmt: skip
     with (
         closing(_opened(home)) as one,
-        bars.named(file, bars.WAIT),
+        named(file, bars.WAIT),
         bars.holding(file, "accounts", lambda: one.execute("BEGIN IMMEDIATE")),
     ):
         try:
