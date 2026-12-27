@@ -773,3 +773,8 @@ is never a lane's file (the train sends it back), so neither step is within a la
 - 27 Dec 10:49 (the grind's kept rows, #7923 restored on types), the restart ruling again (his words:
   "please always go with recommended to avoid waiting for me to attend"): (b), left to the runner;
   the week job's clone and docs/PLAN.md lie outside this lane's claim, so neither step was taken.
+- 27 Dec 14:0x (grid-adx-filter-search-through-the-family-runner), the restart ruling again (his
+  words: "please always go with recommended to avoid waiting for me to attend"): (b), left to the
+  runner; the week job's clone is the runner's and docs/PLAN.md is never a lane's file. The ADX
+  search's range is spaced, every k-th setting, so settings by 12 filters by 3 stops stay within
+  `PHASE_CAP`; options: spacing, or the first settings only (one corner). Chosen spacing.
