@@ -12,8 +12,10 @@ import time as clocks
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
+from typing import Any
 
 from desk import backfill, bars, history, listing, paper, rollup, venues
+from desk.bars_units import LEAP
 from desk.history import Ask, Got
 from desk.lines import DEEP_LINES, POLLED_LINES, Line
 from desk.rollup import Candle
@@ -35,6 +37,37 @@ def _timed(frame: str, one: Bar | Candle) -> Timed:
     return Timed(frame, one.start, one.open, one.high, one.low, one.close, one.volume)
 
 
+def _in_unit(path: Path, line: Line, frame: str, got: tuple[Bar | Candle, ...]) -> tuple[Any, ...]:
+    """A short frame's pulled bars less those whose close is over three times, or under a third,
+    of the held bar before and of the one after it (a day's own rule, desk.bars_units): each
+    is named on stderr with its line and moment. A bar with no neighbour held is not judged."""
+    short = [b for b in got if isinstance(b, Candle)]
+    if frame == "1d" or not short:
+        return got
+    lo, hi = min(b.start for b in short) - timedelta(days=1), max(b.start for b in short)
+    hi += timedelta(days=1)
+    try:
+        read = bars.five(path, line, lo, hi) if frame == "5m" else None
+        near = read if read is not None else bars.timed(path, line, frame, lo, hi)
+    except (LookupError, FileNotFoundError):  # nothing held for the line: nothing to judge by
+        return got
+    kept: list[Any] = []
+    for one in got:
+        if not isinstance(one, Candle):
+            kept.append(one)
+            continue
+        side = [h.close for h in near if h.start < one.start][-1:]
+        side += [h.close for h in near if h.start > one.start][:1]
+        if side and all(not c / LEAP <= one.close <= c * LEAP for c in side):
+            sys.stderr.write(
+                f"{line.symbol} on {line.venue}: {one.start:%Y-%m-%d %H:%M} {frame} bar is in"
+                " another unit from the bars held beside it: not kept\n"
+            )
+            continue
+        kept.append(one)
+    return tuple(kept)
+
+
 def keeper(path: Path, units: Mapping[str, int]) -> Keep:
     """The `keep` a pull takes: each answer written to the store at path as it comes, its prices
     turned into the line's currency by the unit the broker lists the line in (units, by symbol;
@@ -45,6 +78,7 @@ def keeper(path: Path, units: Mapping[str, int]) -> Keep:
         if not isinstance(got, tuple):
             return 0
         got = tuple(history.scaled(b, units[line.symbol]) for b in got)
+        got = _in_unit(path, line, frame, got)
         with bars.writing(path, bars.Source.IBKR) as round_:
             if frame == "1d":
                 return round_.days(line, (b for b in got if isinstance(b, Bar)))

@@ -637,3 +637,30 @@ def test_a_greenkeeper_pass_opens_a_write_round_only_for_bars_it_lands(
     monkeypatch.setattr(bars, "writing", counted)
     assert green(live, lines, datetime(2026, 11, 20, 18, tzinfo=UTC)) == (2, [])
     assert opened == [bars.Source.ROLLUP_1D] * 2
+
+
+LINE = next(line for line in LINES if line.symbol == "VUAG")
+PRICE = Decimal("110.5")
+
+
+def test_a_pulled_five_or_thirty_minute_bar_in_pence_among_pounds_never_lands_and_is_named(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """26 Dec (RB-703): a pulled day in pence is refused at the writer, but the broker's five and
+    thirty minute bars land unjudged: a bar a hundredfold off the line's held bars is not kept."""
+    live, keep = tmp_path / bars.LIVE, keeper(tmp_path / bars.LIVE, {"VUAG": 1})
+    start, end = datetime(2026, 11, 12, 9, 30, tzinfo=UTC), datetime(2026, 11, 13, tzinfo=UTC)
+    big = PRICE * 100
+    for frame, step in (("5m", 5), ("30m", 30)):
+        at = [start + timedelta(minutes=step * k) for k in range(4)]
+        pounds = tuple(Candle(t, PRICE, PRICE, PRICE, PRICE, 3, "ibkr") for t in at[:3])
+        assert keep(LINE, frame, pounds) == 3
+        assert keep(LINE, frame, (Candle(at[3], big, big, big, big, 3, "ibkr"),)) == 0, frame
+        held = (
+            bars.five(live, LINE, start, end)
+            if frame == "5m"
+            else bars.timed(live, LINE, frame, start, end)
+        )
+        assert [b.close for b in held] == [PRICE] * 3, frame
+        told = capsys.readouterr().err
+        assert "VUAG" in told and f"{at[3]:%Y-%m-%d %H:%M}" in told, told
