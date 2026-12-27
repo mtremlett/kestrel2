@@ -20,7 +20,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[1]
+OWN_TREE = Path(__file__).resolve().parents[1]
 DOOR = "lab.judge"
 PASSED_ON = ("PATH", "SYSTEMROOT", "TEMP", "TMP", "TMPDIR")  #: a new process's whole environment
 FINDERS = ("pkgutil", "importlib._bootstrap_external", "_frozen_importlib_external")
@@ -84,13 +84,14 @@ def loaded(watch: Watch) -> str:
     importlib.import_module(DOOR)
     for module in list(sys.modules.values()):
         path = Path(getattr(module, "__file__", None) or os.devnull).resolve()
-        if path.is_relative_to(ROOT) and watch._ours(path):
+        if path.is_relative_to(OWN_TREE) and watch._ours(path):
             watch.read.add(path)
     whole = hashlib.sha256(f"{sys.version}\n{sys.platform}\n{libraries}\n".encode())
     for path in sorted(watch.read | {Path(__file__).resolve()}):
-        shown = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
+        shown = path.relative_to(OWN_TREE) if path.is_relative_to(OWN_TREE) else path
         whole.update(f"{shown.as_posix()}\0".encode())
-        whole.update(hashlib.sha256(path.read_bytes()).digest() if path.exists() else b"absent")
+        text = path.read_bytes() if path.exists() else b"absent"  # bounded: a file loading read
+        whole.update(hashlib.sha256(text).digest())
     for folder in sorted(watch.listed):
         there = sorted(p.name for p in folder.iterdir() if p.name != "__pycache__")
         whole.update(f"{there}\0".encode())
@@ -126,7 +127,7 @@ def main(args: list[str]) -> str:
     return f"{by} {question(judge, rung)} {int(held)}"
 
 
-def ask(*args: str, root: Path = ROOT) -> list[str]:
+def ask(*args: str, root: Path = OWN_TREE) -> list[str]:
     """What this file says, run in a new process of its own on the tree at `root`."""
     ran = subprocess.run(  # noqa: S603 - this Python, on this file
         [sys.executable, "-m", "lab.proof_alone", *args],

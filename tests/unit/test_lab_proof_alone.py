@@ -22,7 +22,7 @@ def tree(tmp_path: Path) -> Path:
     """A copy of the code a proof can load, for a test to change."""
     for part in ("lab", "desk"):
         left = shutil.ignore_patterns("__pycache__")
-        shutil.copytree(proof_alone.ROOT / part, tmp_path / part, ignore=left)
+        shutil.copytree(proof_alone.OWN_TREE / part, tmp_path / part, ignore=left)
     return tmp_path
 
 
@@ -37,8 +37,8 @@ def _said(tree: Path) -> str:
 
 def _direct() -> set[str]:
     """The modules the door and the rungs' own files import by name."""
-    files = [proof_alone.ROOT / "lab" / "judge.py"]
-    files += (proof_alone.ROOT / "lab").glob("judge_rung*.py")
+    files = [proof_alone.OWN_TREE / "lab" / "judge.py"]
+    files += (proof_alone.OWN_TREE / "lab").glob("judge_rung*.py")
     return {n for f in files for n in judge_counted._imports(f)}
 
 
@@ -117,11 +117,11 @@ def test_pythons_own_folder_inside_the_tree_is_pythons_and_not_ours() -> None:
     """The desk's Python and its libraries live in a folder of the tree (`.venv`): numpy loads a
     part of itself only when first asked, and that is no file of ours."""
     watch = proof_alone.Watch()
-    watch.python = (proof_alone.ROOT / ".venv",)
+    watch.python = (proof_alone.OWN_TREE / ".venv",)
     watch.fenced = True
-    watch("open", (str(proof_alone.ROOT / ".venv" / "numpy" / "random.py"), "r", 0))
+    watch("open", (str(proof_alone.OWN_TREE / ".venv" / "numpy" / "random.py"), "r", 0))
     with pytest.raises(proof_alone.Unnamed):
-        watch("open", (str(proof_alone.ROOT / "lab" / "rung.py"), "r", 0))
+        watch("open", (str(proof_alone.OWN_TREE / "lab" / "rung.py"), "r", 0))
 
 
 def test_a_wrong_answer_is_said(tree: Path) -> None:
@@ -150,7 +150,7 @@ def test_the_board_beside_the_ladder_changes_nothing_in_it() -> None:
         [sys.executable, "-c", state],
         capture_output=True,
         text=True,
-        cwd=proof_alone.ROOT,
+        cwd=proof_alone.OWN_TREE,
         check=False,
     )
     assert ran.returncode == 0, ran.stderr
