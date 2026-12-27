@@ -9,6 +9,7 @@ each line passed over because it has no prices before the sealed year (RB-946)."
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import time
@@ -62,27 +63,19 @@ def walk(
         spent, _, text = _day(family, settings, lines, bars_of, folder, most, wide)
         said.append(text)
         most -= spent
-    said.append(_all_told(ranges, lines, bars_of, folder))
+    said.append(f"tries counted: {tries(folder)}, every setting under each of his stops")
     return "\n".join(said)
 
 
-def _all_told(
-    ranges: Mapping[str, Sequence[tuple[int, ...]]],
-    lines: Sequence[Line],
-    bars_of: Callable[[Line], Sequence[Bar]],
-    folder: Path,
-) -> str:
-    """RB-962 (3): every try the files hold, each setting under each stop, counted once."""
-    tries = 0
-    for family in ranges:
-        for line in lines:
-            file = folder / f"{family}-{line.venue}-{line.symbol}.jsonl"
-            if file.is_file() and (bars := bars_of(line)):
-                tries += grid_search.search(family, bars, (), file, 0).tried
-    return (
-        f"all told: {tries} tries over {len(ranges)} families and {len(lines)} lines, "
-        "each stop counted"
-    )
+def tries(folder: Path) -> int:
+    """RB-827: every try the folder's files hold, each setting under each stop, on every line of
+    every family, counted once; the number the ladder's luck rung reads."""
+    total = 0
+    for file in folder.glob("*.jsonl"):
+        with file.open(encoding="utf-8") as kept:
+            next(kept, None)
+            total += sum(len(json.loads(text)) for text in kept)
+    return total
 
 
 def _spread(settings: Sequence[tuple[int, ...]], count: int) -> Sequence[tuple[int, ...]]:
