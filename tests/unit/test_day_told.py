@@ -53,3 +53,35 @@ def test_a_book_a_quarter_below_its_high_raises_go_flat_and_a_fifth_does_not(
     day_told._peak_fall(tmp_path, day_, room, lambda n, w: told.append((n, w)))
     assert (tmp_path / goflat.FLAG).exists()
     assert any("WHOLE-BOOK SALE" in w for _, w in told)
+
+
+def test_the_weeks_blocked_signals_also_say_how_they_did_and_name_a_data_fault(
+    tmp_path: Path,
+) -> None:
+    """RB-252: beside each rule's count, what the signals it stopped did since."""
+    from dataclasses import replace
+
+    from desk import halt
+
+    line = next(iter(ARCHIVE))
+    bar = ARCHIVE[line][0]
+    closes = ((date(2025, 1, 31), 100), (date(2025, 2, 7), 110))
+    series = tuple(
+        replace(bar, day=on, open=Decimal(c), high=Decimal(c), low=Decimal(c), close=Decimal(c))
+        for on, c in closes
+    )
+    halt.note(
+        tmp_path,
+        date(2025, 2, 3),
+        [
+            halt.Blocked(f"20250203-rsi2-{line.symbol}", halt.Blocker.GATE, 0, "the gate"),
+            halt.Blocked("AAPL", halt.Blocker.UNREAD, 0, "no price"),
+        ],
+    )
+    told: list[str] = []
+    day_told._blocked_week(
+        tmp_path, {line: series}, date(2025, 2, 10), lambda _n, w: told.append(w)
+    )
+    assert len(told) == 1
+    assert "GATE 1 (" in told[0] and "+10.0%" in told[0], "how the stopped signal did is not told"
+    assert "data fault: AAPL" in told[0], "the line a data fault stopped is not named"
