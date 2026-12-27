@@ -12,6 +12,8 @@ from typing import Any, TypeVar
 
 import numpy as np
 
+from lab.verdict_parts import _keep
+
 LINE_TIMES = 1.5
 
 
@@ -269,7 +271,8 @@ def kept(folder: Path, strategy: str) -> Board | None:
 
 
 def keep(folder: Path, strategy: str, board: Board) -> None:
-    """Keep the lines once; the same again changes nothing, a different set is refused."""
+    """Keep the lines once, the file swapped in whole; the same again changes nothing, a different
+    set is refused."""
     existing = kept(folder, strategy)
     if existing is not None:
         if existing != board:
@@ -278,7 +281,7 @@ def keep(folder: Path, strategy: str, board: Board) -> None:
     path = folder / DEATH_LINES_FILE
     everything = _read(path)
     everything[strategy] = _stored(board)
-    path.write_text(json.dumps(everything, indent=1, sort_keys=True), encoding="utf-8")
+    _keep(path, json.dumps(everything, indent=1, sort_keys=True))
 
 
 BACKTEST_DAYS = 2520
