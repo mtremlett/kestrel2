@@ -264,14 +264,18 @@ def fresh(root: Path, kept: Path, data: Path, limit: timedelta = LIMIT) -> dict[
     return counts
 
 
+def _git(home: Path, *words: str, check: bool) -> int:
+    """One git command in the clone at home: its exit code, or its fault raised under `check`."""
+    call = ["git", "-C", str(home), *words]
+    return subprocess.run(call, check=check).returncode  # noqa: S603 - git, with fixed words
+
+
 def behind(home: Path) -> dict[str, str] | None:
     """Brings the clone at home forward to origin's main, then None, or the error by name: a pass
     runs its own home's code, and a clone only checked went stale within the week's first hour
     (R-RUNNER-582)."""
-    git = ["git", "-C", str(home)]
-    subprocess.run([*git, "fetch", "--quiet", "origin", "main"], check=True)  # noqa: S603
-    merge = [*git, "merge", "--ff-only", "--quiet", "origin/main"]
-    if subprocess.run(merge, check=False).returncode:  # noqa: S603
+    _git(home, "fetch", "--quiet", "origin", "main", check=True)
+    if _git(home, "merge", "--ff-only", "--quiet", "origin/main", check=False):
         return {"error": f"StaleClone: {home} cannot be brought forward to origin/main: no pass"}
     return None
 

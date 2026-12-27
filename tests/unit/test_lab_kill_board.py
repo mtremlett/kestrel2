@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import inspect
 from datetime import date
 from pathlib import Path
 
 import pytest
 
-from lab import kill_board
+from lab import judge_handoff, kill_board
+from lab.judge_book import Costs
 
 
 def test_a_paper_fall_past_one_and_a_half_times_its_backtests_deepest_is_named_and_one_short_of_it_is_not(  # noqa: E501 - the box's named check
@@ -183,3 +185,18 @@ def test_the_index_line_tells_how_often_it_stops_a_strategy_still_its_own_and_on
     """RB-788: a strategy become its index is stopped near always, one still its own seldom."""
     assert kill_board.index_stops(seed=7, strategies=200, correlation=0.95) > 0.9
     assert kill_board.index_stops(seed=7, strategies=200, correlation=0.2) < 0.1
+
+
+def test_a_one_share_trade_at_the_schedules_cost_breaks_no_cost_line_and_one_at_twice_it_does() -> (  # noqa: E501 - the box's named check
+    None
+):
+    """RB-1006: the cost line and the paper trial's cost are figures of one share."""
+    costs, on = Costs(), date(2026, 12, 27)
+    hundred, fifty = 10_000, 5_000  #: one share's price, in pence
+    shares = kill_board.one_share_costs([hundred, fifty], costs)
+    assert shares == [costs.of(hundred) / hundred, costs.of(fifty) / fifty]
+    line = kill_board.cost_written(shares, on)
+    assert line.backtest_cost > 0.01  #: a one-share trade costs over one per cent, not 0.2
+    assert kill_board.cost_broken(line, shares) == ""
+    assert kill_board.cost_broken(line, [2 * share for share in shares]).startswith("broken")
+    assert "kill_board.one_share_costs(" in inspect.getsource(judge_handoff._record)

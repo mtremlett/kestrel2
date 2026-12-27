@@ -12,6 +12,7 @@ from typing import Any, TypeVar
 
 import numpy as np
 
+from lab.judge_book import Costs
 from lab.verdict_parts import _keep
 
 LINE_TIMES = 1.5
@@ -95,6 +96,11 @@ class CostLine:
     cost: float
     backtest_cost: float
     written: date
+
+
+def one_share_costs(prices: Sequence[float], costs: Costs) -> list[float]:
+    """Each trade's cost share done as one share at its price, the size a paper trial trades."""
+    return [costs.of(round(price)) / price for price in prices]
 
 
 def cost_written(backtest: Sequence[float], on: date) -> CostLine:
