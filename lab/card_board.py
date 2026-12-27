@@ -4,6 +4,8 @@ A row is judged on a grid of its own, not the ten kinds the board judges old rul
 the market every rung reads; then the row's other funds; cash last. Its gains hold dividends
 always; its signals read the prices its row names, every bar of its funds from their first; it
 trades at the price its card names, or not at all. Before SHY began cash earns the US short rate.
+A reference series (the VIX, a currency) may decide and is never held; a plain inverse fund may be
+held by a row that says it is our variant.
 
 `gate` and `read` are why a row is refused: a card no second reader has confirmed is NOT CONFIRMED,
 one whose series are not held for its years WAITS DATA, each with what is missing."""
@@ -39,6 +41,7 @@ TRADED_AT = {
     "next_open": "the next open",
     "next_close": "the next close",
 }
+INVERSE = "inverse fund"  #: the words the variant of a row that holds one must say
 A_MONTH_LONG = 31  #: days a month's own short rate stands for
 OPENS_AGREE = Decimal("0.02")  #: two sources' opens of one day differ by up to 0.015; a fund's
 #: dividends, left out of its opens, by far more
@@ -101,8 +104,7 @@ def read(name: str, door: Door) -> Fed:
     if isinstance(row.when, Window):  #: a list's dates are needed as its prices are
         known = row.when.known
         signals = {f: [bar for bar in bars if bar.day >= known] for f, bars in signals.items()}
-    if geared := [f for f in row.lines if _listed(f).leverage != 1]:
-        raise Waits(f"{WAITS}{geared[0]} is leveraged, and the market rung is not given its index")
+    _may_hold(row)
     own = [held[f] for f in (MARKET, *row.lines, *row.reads)] + list(signals.values())
     first = max(bars[0].day for bars in own)
     _enough(row, signals, first)
@@ -182,11 +184,52 @@ def _said(row: Row, days: Sequence[date]) -> str:
     """What was judged, so no answer is read for another market, price or form of the rule."""
     form = f"{row.says['variant']}; " if "variant" in row.says else ""
     prices = str(row.says["prices"]).replace("_", " ")
+    signal = f"{', '.join(row.reads)}, " if row.rule and row.reads != row.lines else ""
+    falls = "".join(f"; {f} gains as its index falls, one for one each day" for f in _inverse(row))
     return (
-        f"; {form}on {', '.join(row.lines)} from {days[0]} to {days[-1]}, decided on prices"
+        f"; {form}on {', '.join(row.lines)} from {days[0]} to {days[-1]}, decided on {signal}prices"
         f" {prices}, traded at {TRADED_AT[row.fill]}, gains with dividends"
+        + falls
         + ("; the same sum each trade" if row.says.get("sum") else "")
     )
+
+
+def _may_hold(row: Row) -> None:
+    """Refused by name: a series that is only read held, or read for a trade at a close it is not
+    known at; a leveraged fund; an inverse one in a row that does not say it is our variant."""
+    known = _published()
+    if held := [f for f in row.lines if f in known]:
+        raise Waits(f"{WAITS}{held[0]} is a reference series, read and never held")
+    if (late := [f for f in row.reads if f in known]) and row.fill == "same_close":
+        raise Waits(f"{WAITS}{late[0]} is not known at that close: it closes after the exchange")
+    if geared := [f for f in row.lines if _listed(f).leverage != 1]:
+        raise Waits(f"{WAITS}{geared[0]} is leveraged, and the market rung is not given its index")
+    if (short := _inverse(row)) and INVERSE not in row.says.get("variant", ""):
+        raise Waits(f"{UNCONFIRMED}{short[0]} is an {INVERSE}, and its variant does not say so")
+
+
+def _inverse(row: Row) -> list[str]:
+    """The funds it holds that move against their index."""
+    return [f for f in row.lines if _listed(f).inverse]
+
+
+def _published() -> dict[str, Line]:
+    """The series kept each night to be read alone: indexes, currencies, futures and yields."""
+    return {line.symbol: line for line in universe.REFERENCE_SERIES}
+
+
+def _reference(door: Door, line: Line) -> Sequence[Bar]:
+    """A reference series as published, on the exchange's sessions alone: it pays no dividend, and a
+    currency has bars on days New York is shut."""
+    try:
+        bars = door(line)
+    except ValueError as why:
+        raise Waits(f"{WAITS}{line.symbol} as published is not held: {why}") from why
+    kept = [bar for bar in bars if bar.day.year in venues.CALENDAR_YEARS["US"]]
+    open_on = set(venues.sessions("US", kept[0].day, kept[-1].day)) if kept else set()
+    if not open_on:
+        raise Waits(f"{WAITS}{line.symbol} as published is not held")
+    return [bar for bar in kept if bar.day in open_on]
 
 
 def _listed(fund: str) -> Line:
@@ -198,7 +241,9 @@ def _listed(fund: str) -> Line:
 
 
 def _bars(door: Door, fund: str, dividends: bool) -> Sequence[Bar]:
-    """One fund's bars, with its dividends in or as traded."""
+    """One fund's bars, with its dividends in or as traded; a reference series' as published."""
+    if fund in (known := _published()):
+        return _reference(door, known[fund])
     line, traded = _listed(fund), getattr(door, "traded", None)
     what = f"{fund} {'with its dividends in' if dividends else 'as traded'}"
     if not dividends and traded is None:
