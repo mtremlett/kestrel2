@@ -407,7 +407,9 @@ def main(home: Path, now: datetime, wanted: Sequence[str]) -> int:
         ]
         made = history.run(asks, keeper(path, units), now.date(), now, limit=limit) if asks else 0
         rolled, faults = green(path, lines, now, max(ends - clocks.monotonic(), 0.0))
-        deeper = deep_pass(path, lines, units, ("1m", "5m"), now, clocks.sleep, ends=ends)
+        deeper = deep_pass(
+            path, lines, units, ("1m", "5m"), now, clocks.sleep, clock=clocks.monotonic, ends=ends
+        )
     except history.Busy as busy:
         sys.stderr.write(f"{busy}\n")
         return 1
