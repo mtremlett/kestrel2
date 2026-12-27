@@ -72,7 +72,7 @@ def test_the_grind_walks_every_family_given_one_after_another(tmp_path: Path) ->
     lines, walk = grind.order(universe.UNIVERSE[:4])[:2], _walk(3, 400)
     ranges = {"ema_cross": ((5, 21), (9, 21)), "roc": ((10, 0), (20, 0))}
     said = grind.walk(ranges, lines, lambda _: walk, tmp_path, 100).splitlines()
-    assert len(said) == 2, said
+    assert len(said) == 3, said
     assert said[0].startswith("ema_cross: 2 of 2 lines done, 4 settings tried"), said
     assert said[1].startswith("roc: 2 of 2 lines done, 4 settings tried"), said
     assert len(list(tmp_path.glob("*.jsonl"))) == 4
@@ -163,3 +163,24 @@ def test_a_line_given_only_its_spaced_look_is_sampled_never_done(
         (day,) = [s for s in said if s.startswith(f"{family}: ")]
         assert day.startswith(f"{family}: 0 of 3 lines done"), day
         assert "3 lines sampled, never called full" in day, day
+
+
+def test_the_grind_says_every_try_it_has_made_in_all_counted_once(tmp_path: Path) -> None:
+    """RB-962 (3): the walk's last line says every try kept, each setting under each of his
+    stops, over every family and line; a call with nothing new to try says the same count."""
+    from lab import grid_search, grind
+    from lab.presets import STOP_BLOCKS
+
+    lines, walk = grind.order(universe.UNIVERSE[:4])[:2], _walk(3, 400)
+    ranges = {"ema_cross": ((5, 21), (9, 21)), "roc": ((10, 0), (20, 0), (30, 0))}
+    said = grind.walk(ranges, lines, lambda _: walk, tmp_path, 100).splitlines()
+    kept = sum(
+        grid_search.search(family, walk, (), path, 0).tried
+        for family in ranges
+        for path in tmp_path.glob(f"{family}-*.jsonl")
+    )
+    assert kept == (2 + 3) * 2 * len(STOP_BLOCKS), kept
+    whole = f"all told: {kept} tries over 2 families and 2 lines, each stop counted"
+    assert said[-1] == whole, said
+    again = grind.walk(ranges, lines, lambda _: walk, tmp_path, 100).splitlines()
+    assert again[-1] == whole, again
