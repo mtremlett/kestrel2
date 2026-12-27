@@ -251,12 +251,26 @@ def test_a_restart_after_the_whole_book_sale_waits_for_twenty_days_the_index_ove
     None
 ):
     above, average = Decimal("5100"), Decimal("5000")
-    early = risk.restart_refused(19, above, average, cause_written=True)
+    early = risk.restart_refused(risk.Restart(19, above, average, cause_written=True))
     assert early is not None and "20 trading days" in early
-    below = risk.restart_refused(20, Decimal("4900"), average, cause_written=True)
+    below = risk.restart_refused(risk.Restart(20, Decimal("4900"), average, cause_written=True))
     assert below is not None and "200-day average" in below
-    unwritten = risk.restart_refused(20, above, average, cause_written=False)
+    unwritten = risk.restart_refused(risk.Restart(20, above, average, cause_written=False))
     assert unwritten is not None and "cause" in unwritten
-    assert risk.restart_refused(20, above, average, cause_written=True) is None
-    allbad = risk.restart_refused(0, average, average, cause_written=False)
+    assert risk.restart_refused(risk.Restart(20, above, average, cause_written=True)) is None
+    allbad = risk.restart_refused(risk.Restart(0, average, average, cause_written=False))
     assert allbad is not None and allbad.count(";") == 2
+
+
+def test_a_book_back_inside_the_fall_limit_is_refused_a_buy_until_the_restart_rule_says_yes_and_may_always_sell() -> (  # noqa: E501 - the check is named by the card
+    None
+):
+    above, average = Decimal("5100"), Decimal("5000")
+    early = risk.Restart(19, above, average, cause_written=True)
+    waiting = replace(_standing(fall=100), restart=early)
+    with pytest.raises(Refused, match="restart refused"):
+        orders.gate(_buy("A"), TEN_K, {}, waiting)
+    orders.gate(Sale("s-A", Line("A", "LSE", "GBP", 1), 5), TEN_K, {"A": 5}, waiting)
+    ready = replace(waiting, restart=risk.Restart(20, above, average, cause_written=True))
+    orders.gate(_buy("A"), TEN_K, {}, ready)
+    orders.gate(_buy("A"), TEN_K, {}, _standing(fall=100))
