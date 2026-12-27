@@ -118,8 +118,11 @@ def test_the_shares_hold_every_unit_test_file_exactly_once() -> None:
 
 #: The whole of what gives a rung's proof back and keeps one, word for word: any other form is red.
 PROOF_LINES = (
+    "if: matrix.step == 'unit'\n        id: named\n        run: |\n"
+    "          name=$(python -m lab.proof_alone)\n"
+    '          echo "name=$name" >> "$GITHUB_OUTPUT"',
     "key: rung-proofs-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-"
-    "${{ hashFiles('lab/**', 'desk/**', 'requirements.txt') }}",
+    "${{ steps.named.outputs.name }}",
     "if: matrix.step == 'unit' && github.event_name == 'push' && "
     "steps.proofs.outputs.cache-hit != 'true'\n        id: proved",
     "made=$(find /tmp/kestrel2_rung_proofs -maxdepth 1 -name '*.piece' 2>/dev/null | wc -l)",
@@ -139,14 +142,16 @@ def _loose_proofs(job: str) -> list[str]:
 
 
 def test_kept_rung_proofs_are_only_ever_of_the_same_code() -> None:
-    """A proof is taken from an earlier run only when lab/, desk/, the libraries and Python are the
-    same, and only a green main run that made every one keeps them; each way to loosen it is
+    """A proof is taken from an earlier run only under the name the proof itself is made and fenced
+    by (`lab.proof_alone`: every file its making can read, the libraries and Python), never a list
+    typed here, and only a green main run that made every one keeps them; each way to loosen it is
     planted and named."""
     job = _job("step")
     assert _loose_proofs(job) == []
     planted = {
-        "hashFiles('lab/**', ": "hashFiles(",
-        "'desk/**', ": "",
+        "$(python -m lab.proof_alone)": "${{ hashFiles('lab/judge*.py') }}",
+        "name=$(python -m lab.proof_alone)\n": "name=$(python -m lab.proof_alone) || true\n",
+        "-${{ steps.named.outputs.name }}": "",
         "-py${{ steps.python.outputs.python-version }}": "",
         "rung-proofs-${{ runner.os }}": "rung-proofs",
         "        id: proofs\n": "        id: proofs\n        # restore-keys: rung-proofs-\n",

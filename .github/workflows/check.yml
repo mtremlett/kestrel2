@@ -103,16 +103,25 @@ jobs:
           WEIGHTS: ${{ needs.weights.outputs.seconds }}
         run: mkdir -p "$RUNNER_TEMP/measured" && printf '%s' "$WEIGHTS" > "$RUNNER_TEMP/measured/main.json"
 
+      - name: the name of every file a rung's proof can read (RB-1044)
+        # Worked out by loading them, never a list typed here; the proof itself is refused any
+        # other file. On its own line, so a name that cannot be worked out is red, never empty.
+        if: matrix.step == 'unit'
+        id: named
+        run: |
+          name=$(python -m lab.proof_alone)
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
       - name: the ladder's rung proofs main made of this same code (RB-975)
         # Each machine starts empty, so each run proved every rung again: 335 to 572 s of one
-        # share. The name covers all of lab/ and desk/ (a proof loads 103 desk files), the libraries
-        # and Python, and only that exact name is given back: a run that changes any of them proves every rung itself, as before.
+        # share. Only the exact name is given back: a run that changes any file a proof can read,
+        # a library or Python proves the rungs itself (crash, 0.05 s, has its own name inside).
         if: matrix.step == 'unit'
         id: proofs
         uses: actions/cache/restore@v4
         with:
           path: /tmp/kestrel2_rung_proofs
-          key: rung-proofs-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-${{ hashFiles('lab/**', 'desk/**', 'requirements.txt') }}
+          key: rung-proofs-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-${{ steps.named.outputs.name }}
 
       - name: one step of the one check
         env:
