@@ -61,6 +61,7 @@ from desk import (
     running_notes,
     running_say,
     supervisor,
+    tickets,
     venues,
 )
 from desk import conformance_tape as tape
@@ -407,6 +408,24 @@ def _tested(root: Path, today: date) -> str:
     return said
 
 
+def _tickets(root: Path, today: date) -> str:
+    """Whether the judged strategies' tickets can buy today, by the tickets' own rule: a file of
+    the board's last close and no no-buys reason. Else Stale (never a halt) with both days."""
+    wanted = tickets._closes(today)[-1]
+    try:
+        given = tickets.handed(root)
+    except ValueError as why:
+        raise Stale(f"the file cannot be read, the close wanted {wanted}: {why}") from why
+    if given.day is None:
+        return "none handed"
+    if given.day != wanted:
+        raise Stale(f"decided on the close of {given.day}, the close wanted {wanted}: none buys")
+    if given.no_buys:
+        raise Stale(f"of the close of {given.day}, but no buys: {given.no_buys}")
+    named = ", ".join(t.strategy for t in given.tickets) or "no strategy"
+    return f"of the close of {given.day}: {named}"
+
+
 def halts(name: str, why: Exception) -> bool:
     """Whether a probe's error halts buying: one of REDS, never a Stale or Unknown one (O365)."""
     late = isinstance(why, Stale | audit.Unknown)
@@ -441,6 +460,7 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
         ("prices", lambda: _prices(desk, today)),
         ("the pound", lambda: _pound(desk, today)),
         (ORDER_TEST, lambda: _tested(root, today)),
+        ("the tickets", lambda: _tickets(root, today)),
         (HALTS_TOLD, lambda: HALTS_TOLD),  #: its place in the line, told once any lift is done
         (THE_CODE, lambda: _code(root, now)),
         *((name, partial(_fresh, root, file, now)) for name, file in JOB_RECORDS),
