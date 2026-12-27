@@ -817,3 +817,18 @@ def test_the_eleventh_order_inside_a_minute_is_refused_by_the_one_send_with_the_
     assert "08:05:50" in (held.reason or ""), held.reason
     assert not book.fills(tmp_path), "a held order wrote a fill"
     assert book.send(tmp_path, broker, order, room, sent=ten[:9], now=now).filled == 10
+
+
+def test_an_order_the_broker_already_filled_is_recorded_though_ten_went_in_the_minute(
+    tmp_path: Path,
+) -> None:
+    line, mon = Line("A", "LSE", "GBP", 1), date(2025, 11, 10)
+    bar = Bar(mon, Decimal(50), Decimal(51), Decimal(49), Decimal(51), 1)
+    broker = Pretend({line: (bar,)}, {})
+    broker.open(mon)
+    room, now = Settings(Decimal(10_000)), datetime(2025, 11, 10, 8, 5, tzinfo=UTC)
+    order = Order("o-1", line, 10, *map(Decimal, (50, 1, 45)))
+    assert book.send(tmp_path, broker, order, room).filled == 10
+    ten = tuple(now - timedelta(seconds=s) for s in range(1, 11))
+    again = book.send(tmp_path, broker, order, room, sent=ten, now=now)
+    assert again.blocker is not Blocker.GATE and again.filled == 10, again

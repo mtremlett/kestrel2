@@ -249,14 +249,14 @@ def send(
     lines (book_parts2.at_risk) past its share of the capital is refused (O236 (d)). Given the
     pounds the line traded (orders.traded_value; 0 when none is known), a buy over LIQUIDITY of
     them is refused, never a sale; None, a drill's or an order test's, checks nothing.
-    Given the moments of the orders sent (sent) and now, ten in the last minute hold this one,
-    a gate refusal naming the moment it may go; nothing is asked of the broker or placed."""
-    if (held := _held(order, sent, now)) is not None:
-        return held
+    Given the moments sent and now, ten in the last minute hold an order the broker never had."""
+    held = _held(order, sent, now)
     judged = partial(collect, lines=(*TRADED, order.line), settings=settings, tell=tell)
     try:  #: every broker read before the place: nothing placed by this send, it ends alone
         limits = standing, exposure, moves, traded
-        order, report = _cleared(root, broker, order, settings, *limits, judged, tell)
+        order, report = _cleared(root, broker, order, settings, *limits, judged, tell, held)
+    except _Held as waits:
+        return Sent(order.order_id, 0, str(waits), Blocker.GATE)
     except Disconnected as lost:
         return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
     if report is None:
@@ -272,6 +272,10 @@ def send(
     ) as lost:  #: placed and answered: the next send's collect judges its gap, whatever its line
         return Sent(order.order_id, filled, str(lost), Blocker.BROKER)
     return Sent(order.order_id, filled, report.reason, Blocker.BROKER if short else None)
+
+
+class _Held(Stopped):
+    """An order held for the minute's order rate: the send answers it, it is no refusal raised."""
 
 
 def _held(
@@ -297,12 +301,15 @@ def _cleared(
     traded: Decimal | None,
     judged: Callable[[Path, Broker], None],
     tell: Tell | None,
+    held: Sent | None = None,
 ) -> tuple[Order | Sale, Report | None]:
     """Every broker read before the place: the order's report, the account; the gate and the kill
     switch. A refusal raises Stopped; a report found means nothing is to be sent."""
     _settle(root, broker)
     order, report = _asked(root, broker, order)
     if report is None:
+        if held is not None:  #: only an order the broker never received waits its turn
+            raise _Held(Blocker.GATE, held.reason or "")
         _unless_stopped(root, order)
         below = {s: n for s, n in summed(root).items() if n < 0 and s == order.line.symbol}
         held, differ, unsure, _ = _compare(root, broker, below, judged)  #: positions hold no short
