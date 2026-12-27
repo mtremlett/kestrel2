@@ -1,11 +1,12 @@
 """A rung's proof is kept by the hash of its code and read by every process, never re-proven."""
 
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import pytest
 
-from lab import judge, judge_board, judge_rung_command
+from lab import judge, judge_board, judge_inputs, judge_rung_command, worlds
 from lab.judge_kept import Store
 
 
@@ -38,8 +39,9 @@ def test_a_rungs_proof_is_kept_by_the_hash_of_its_code_and_a_new_process_reads_i
         judge_board._up.cache_clear()
 
 
+@pytest.mark.parametrize("changed", [judge_rung_command, worlds, judge_inputs])
 def test_a_change_to_the_command_file_every_proof_runs_makes_each_rungs_proof_again(  # noqa: E501 - the card names this check
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, changed: ModuleType
 ) -> None:
     made: list[str] = []
 
@@ -54,7 +56,7 @@ def test_a_change_to_the_command_file_every_proof_runs_makes_each_rungs_proof_ag
     judge_board._proved(store)
     assert sorted(made) == every, "an unchanged tree did not read every proof back"
     real = Path.read_text
-    command = Path(judge_rung_command.__file__).resolve()
+    command = Path(str(changed.__file__)).resolve()
 
     def planted(self: Path, *args: Any, **kwargs: Any) -> str:
         text = real(self, *args, **kwargs)
@@ -63,4 +65,4 @@ def test_a_change_to_the_command_file_every_proof_runs_makes_each_rungs_proof_ag
     monkeypatch.setattr(Path, "read_text", planted)
     made.clear()
     judge_board._proved(store)
-    assert sorted(made) == every, "an old proof was read back after the command file changed"
+    assert sorted(made) == every, f"an old proof was read back after {changed.__name__} changed"
