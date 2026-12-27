@@ -47,6 +47,7 @@ from desk.risk import (
     fall_limit,
     five_times_refusal,
     open_risk_limit,
+    restart_refused,
 )
 from desk.store import Bar
 from desk.strategy import Action, Decision
@@ -407,11 +408,14 @@ def cost(order: Order, fees: Schedule | None = None) -> Decimal:
 def _within_standing(
     order: Order, settings: Settings, held: Mapping[str, int], standing: Standing
 ) -> None:
-    """Refuses a buy past a loss limit, the day's new lines, or the fall from the book's high."""
+    """Refuses a buy past a loss limit, the day's new lines, the fall from the book's high, or
+    while the restart rule still refuses after a fall stopped buying (risk.Restart)."""
     _within_limits(order, settings, held, standing)
     fallen = fall_limit(standing, settings.capital, settings.peak_fall)
     if fallen is not None:
         raise Refused(f"{order.order_id}: no buy past {fallen}")
+    if standing.restart is not None and (why := restart_refused(standing.restart)):
+        raise Refused(f"{order.order_id}: no buy, {why}")
 
 
 def _calm(order: Order, moves: Mapping[str, tuple[float, ...]]) -> None:
