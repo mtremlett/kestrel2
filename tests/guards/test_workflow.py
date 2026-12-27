@@ -13,6 +13,8 @@ import json
 import os
 import re
 import subprocess
+import sys
+import tomllib
 from pathlib import Path
 from types import ModuleType
 
@@ -376,6 +378,30 @@ def test_a_unit_test_over_the_ceiling_fails_and_the_ceiling_only_falls(
     ).stdout
     was = json.loads(main).get("max_seconds_per_unit_test", float("inf"))
     assert was >= conftest.CEILING, f"the unit test ceiling rose: {was} -> {conftest.CEILING}"
+
+
+def test_a_planted_test_that_hangs_is_named_in_the_log_before_its_job_is_cancelled(
+    tmp_path: Path,
+) -> None:
+    """27 Dec, batch 8093: one unit share said nothing for eight minutes, was cancelled at its
+    limit and named no test. Every stack is printed once a test outlives the unit ceiling."""
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    said = project["tool"]["pytest"]["ini_options"].get("faulthandler_timeout", 0)
+    ceiling = json.loads((ROOT / "BUDGET.json").read_text(encoding="utf-8"))
+    longest = max(map(int, re.findall(r"timeout-minutes: (\d+)", WORKFLOW.read_text("utf-8"))))
+    assert ceiling["max_seconds_per_unit_test"] < said < longest * 60 / 2
+    planted = tmp_path / "test_planted.py"
+    planted.write_text("import time\ndef test_stuck():\n    time.sleep(1)\n", encoding="utf-8")
+    ask = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "--rootdir", str(tmp_path)]
+    got = subprocess.run(  # noqa: S603
+        [*ask, "-o", "faulthandler_timeout=0.2", str(planted)],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert got.returncode == 0, "it names the test and ends nothing"
+    assert re.search(r"test_planted\.py\W+line 3 in test_stuck", got.stdout + got.stderr)
 
 
 def test_ship_opens_its_pr_with_the_sessions_body_and_no_label() -> None:
