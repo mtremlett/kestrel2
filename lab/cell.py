@@ -70,6 +70,18 @@ ROOT = Path(__file__).parents[1]
 CELL = "lab.cell"  #: this module, the foot of the ladder
 
 
+def searched(name: str) -> tuple[str, tuple[int, ...]] | None:
+    """A searched family with one setting after it, `family[1,2,3]`, as the family and its whole
+    numbers; any other name (a plain one, an unknown family, a setting not whole) is None."""
+    head, bracket, rest = name.partition("[")
+    if not bracket or head not in FAMILIES or not rest.endswith("]"):
+        return None
+    parts = rest[:-1].split(",")
+    if not all(p.isascii() and p.isdigit() for p in parts):
+        return None
+    return head, tuple(int(p) for p in parts)
+
+
 @dataclass(frozen=True, init=False)
 class Cell:
     strategy: str
@@ -83,7 +95,11 @@ class Cell:
     ) -> None:
         if not isinstance(line, Line):
             raise TypeError(f"a cell names a Line, not {type(line).__name__} {line!r}")
-        if strategy not in STRATEGIES and not (span != DAILY and strategy in INTRADAY_NAMES):
+        if (
+            strategy not in STRATEGIES
+            and searched(strategy) is None
+            and not (span != DAILY and strategy in INTRADAY_NAMES)
+        ):
             rulebook.rule(strategy)  #: refuses a name the rule book does not know
         if span not in SPANS:
             raise ValueError(f"{span!r} is no span the store holds: one of {', '.join(SPANS)}")
