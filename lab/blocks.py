@@ -33,6 +33,7 @@ from lab.block_breadth import BreadthThrust
 from lab.block_cards import CARD_BLOCKS
 from lab.block_chaikin import CHAIKIN_BLOCKS
 from lab.block_daily import OverDailyEma
+from lab.block_either import table as _either
 from lab.block_months import (
     MonthEndNotOverAgo,
     MonthEndNotOverAverage,
@@ -370,6 +371,7 @@ BLOCKS: Mapping[str, Spot] = {
     **AROON_BLOCKS,  #: the Aroon cross, lab.block_aroon
     **CHAIKIN_BLOCKS,  #: the Chaikin money flow, lab.block_chaikin
     **PNF_BLOCKS,  #: point-and-figure's double top breakout, lab.block_pnf
+    **_either(_Average, CloseUnderEma, TimeStop),  #: whichever exit comes first
     **_vwap(DAYS_RANGE),  #: the VWAP family, its own table in lab.block_vwap
     **OSCILLATOR_BLOCKS,
     **CARD_BLOCKS,  #: what the faithful cards' daily rows need, its own table in lab.block_cards
