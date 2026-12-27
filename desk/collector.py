@@ -72,6 +72,7 @@ _KNOWN = (
     "SELECT subject FROM fact WHERE kind = 'macro' AND source = ?"
     " GROUP BY subject HAVING min(at) < ?",
 )
+HUNDREDFOLD = (Decimal(50), Decimal(200))  #: "about a hundred times": a close in pence for pounds
 AHEAD = timedelta(days=14)  #: how far ahead earnings dates are asked for
 US = tuple(line.symbol for line in LINES if line.venue == "US")
 LONDON = tuple(line.symbol for line in LINES if line.venue == "LSE")
@@ -364,6 +365,29 @@ def _priced(store: sqlite3.Connection, root: Path, day: date) -> tuple[list[Pric
     return priced, refused
 
 
+def _in_scale(root: Path, priced: list[Price], day: date) -> tuple[list[Price], list[str]]:
+    """The closes not about a hundred times the store's own close of the line and day, and each
+    one that is, named: kept out of the entered prices only; `prices` still reads them all."""
+    kept, off = list[Price](), list[str]()
+    for one in priced:
+        line = next((x for x in LINES if x.symbol == one.subject), None)
+        try:
+            held = bars.daily(root / bars.LIVE, line, since=day) if line else ()
+        except (LookupError, FileNotFoundError):  # no store, or never this line: nothing to set by
+            held = ()
+        close = next((b.close for b in held if b.day == day), None)
+        ratio = one.close / close if close else Decimal(1)
+        low, high = HUNDREDFOLD
+        if low <= ratio <= high or 1 / high <= ratio <= 1 / low:
+            off.append(
+                f"{one.subject} {one.at}: {one.source}'s {one.told} refused: a hundredfold off"
+                f" the store's {close}"
+            )
+        else:
+            kept.append(one)
+    return kept, off
+
+
 def prices(root: Path, day: date) -> tuple[list[Price], list[str]]:
     """THE ONE READER OF A VENDOR'S PRICE: every second opinion on a day's closes, each in its
     line's currency, and the refusals by name. Reads only: a missing store is loud."""
@@ -435,6 +459,8 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
             try:
                 with named(file, bars.WAIT), store:
                     priced, refused = _priced(store, root, day)
+                    priced, off = _in_scale(root, priced, day)
+                    refused += off
                     rows = [(*one[:5], str(one.close)) for one in priced]
                     store.executemany("INSERT OR IGNORE INTO price VALUES (?, ?, ?, ?, ?, ?)", rows)
                     failed += refused
