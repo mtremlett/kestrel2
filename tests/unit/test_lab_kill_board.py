@@ -131,10 +131,11 @@ def test_the_fall_line_tells_its_false_stops_a_year_on_planted_true_and_dead_str
 
 
 def test_a_strategys_four_death_lines_are_kept_once_dated_and_read_back_and_a_different_set_is_refused(  # noqa: E501 - the box's named check
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """RB-788: the four lines are written into one file before the first ticket, read back the same,
-    never rewritten with other numbers; a strategy with no file reads None."""
+    never rewritten with other numbers; a strategy with no file reads None. A write cut short
+    leaves the file as it was, every strategy's lines still read."""
     on = date(2026, 12, 26)
     board = kill_board.Board(
         kill_board.written([100.0, 80.0, 120.0], on),
@@ -152,6 +153,17 @@ def test_a_strategys_four_death_lines_are_kept_once_dated_and_read_back_and_a_di
     with pytest.raises(ValueError, match="dual momentum"):
         kill_board.keep(tmp_path, "dual momentum", other)
     assert kill_board.kept(tmp_path, "dual momentum") == board
+    whole = Path.write_text
+
+    def cut(path: Path, text: str, encoding: str) -> int:
+        whole(path, text[: len(text) // 2], encoding=encoding)
+        raise OSError("the disk is full")
+
+    monkeypatch.setattr(Path, "write_text", cut)
+    with pytest.raises(OSError, match="full"):
+        kill_board.keep(tmp_path, "trend blend", board)
+    assert kill_board.kept(tmp_path, "dual momentum") == board
+    assert kill_board.kept(tmp_path, "trend blend") is None
 
 
 def test_the_index_line_tells_its_false_stops_a_year_on_planted_strategies_kept_and_turned_into_the_index() -> (  # noqa: E501 - a ticked box's named check

@@ -396,6 +396,8 @@ REFERENCE_SERIES = _lines(
 REFERENCE_SERIES += _lines("US", "^VIX ^VIX3M ^VVIX ^GSPC ^IXIC ^NDX ^DJI ^RUT")
 #: Nine continuous front-contract futures (S&P 500, note, gold, soybeans, five currencies).
 REFERENCE_SERIES += _lines("US", "ES=F ZN=F GC=F ZS=F 6A=F 6B=F 6C=F 6E=F 6S=F")
+#: The US Treasury yield curve: three months, five, ten and thirty years, in percent.
+REFERENCE_SERIES += _lines("US", "^IRX ^FVX ^TNX ^TYX")
 
 
 def keep_series(root: Path, day: date, ask: Callable[[Line, date], tuple[Bar, ...]]) -> str:
