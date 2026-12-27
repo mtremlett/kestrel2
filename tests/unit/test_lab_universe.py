@@ -46,6 +46,15 @@ def _ask(line: Line, day: date) -> tuple[Bar, ...]:
     )
 
 
+@pytest.fixture
+def five_shares(monkeypatch: pytest.MonkeyPatch) -> tuple[Line, ...]:
+    """A night that keeps five shares with their dividends, not the 500: that every one of them is
+    asked for is `test_every_s_and_p_500_share_is_asked_with_its_dividends_added_back`'s."""
+    five = universe.SHARES_ADJUSTED[:5]
+    monkeypatch.setattr(universe, "SHARES_ADJUSTED", five)
+    return five
+
+
 def test_the_research_list_is_the_six_lists_each_on_its_own_venue() -> None:
     mid, small = universe.MIDCAP400, universe.SMALLCAP600
     parts = (universe.SP500, universe.NASDAQ100, universe.FTSE350, universe.ETFS, mid, small)
@@ -256,6 +265,7 @@ def test_the_nasdaq_dow_and_russell_index_closes_are_kept_each_night_and_never_s
         assert database.daily(tmp_path / database.LIVE, index) == _ask(index, DAY), symbol
 
 
+@pytest.mark.usefixtures("five_shares")
 def test_the_continuous_futures_the_researched_pages_name_are_kept_each_night_and_never_studied(  # noqa: E501
     tmp_path: Path,
 ) -> None:
@@ -501,6 +511,7 @@ def test_a_month_whose_last_day_has_no_rate_is_left_out_and_an_empty_rate_table_
 
 def test_the_ten_scored_funds_are_kept_with_dividends_beside_their_prices_as_traded(
     tmp_path: Path,
+    five_shares: tuple[Line, ...],
 ) -> None:
     path = tmp_path / database.LIVE
     traded = {line: _ask(line, DAY) for line in universe.FUNDS_SCORED}
@@ -533,6 +544,7 @@ def test_the_ten_scored_funds_are_kept_with_dividends_beside_their_prices_as_tra
         "0.9"
     )
     assert sum(len(h) > 0 for h in twins.values()) == len(universe.FUNDS_ADJUSTED)
+    assert all(database.daily(path, share) for share in five_shares)
     assert said.count("ADJUSTED") == 1
     night = universe.nightly(tmp_path, DAY, (MMM,), _ask, whole=adjusted(Decimal("0.7"), "TLT"))
     assert "refused: TLT-ADJUSTED" in night and "VTI" not in night
@@ -687,6 +699,7 @@ def test_every_held_plain_us_fund_is_asked_with_dividends_added_back() -> None:
     assert len(twins) == len(set(twins))
 
 
+@pytest.mark.usefixtures("five_shares")
 def test_the_vix_index_and_eight_currencies_against_the_dollar_are_kept_whole_each_night_and_never_studied(  # noqa: E501
     tmp_path: Path,
 ) -> None:
@@ -709,6 +722,7 @@ def test_the_vix_index_and_eight_currencies_against_the_dollar_are_kept_whole_ea
     assert not set(kept.values()) & set(universe.UNIVERSE)
 
 
+@pytest.mark.usefixtures("five_shares")
 def test_the_us_yield_curve_from_three_months_to_thirty_years_is_kept_each_night_and_never_studied(  # noqa: E501
     tmp_path: Path,
 ) -> None:
