@@ -423,6 +423,22 @@ def _calm(order: Order, moves: Mapping[str, tuple[float, ...]]) -> None:
         raise Refused(f"{order.order_id}: {why}")
 
 
+#: His 22 Dec ruling on five-times funds: at most 5% of the pot in all of them together.
+ALL_FIVE_TIMES_SHARE = Decimal("0.05")
+
+
+def _within_five_times(order: Order, settings: Settings, five_times: Decimal | None) -> None:
+    """Refuses a buy of a five-times line that takes the pounds the book's five-times holdings
+    cost past ALL_FIVE_TIMES_SHARE of the capital; None, or a lesser line, checks nothing."""
+    if five_times is None or order.line.leverage < FIVE_TIMES:
+        return
+    if (total := five_times + cost(order, settings.fees)) > ALL_FIVE_TIMES_SHARE * settings.capital:
+        raise Refused(
+            f"{order.order_id}: five-times lines would hold {total} pounds, over "
+            f"{ALL_FIVE_TIMES_SHARE:.0%} of the capital of {settings.capital}"
+        )
+
+
 def gate(
     order: Order | Sale,
     settings: Settings,
@@ -435,6 +451,7 @@ def gate(
     fills: tuple[Fill, ...] | None = None,
     price_age: timedelta | None = None,
     bar: timedelta | None = None,
+    five_times: Decimal | None = None,
 ) -> str | None:
     """The one pre-trade gate, on the send path: raises Refused, or lets the order through,
     words back when its price was stale (_stale): a buy on one refused, a sale told. None checks
@@ -448,9 +465,7 @@ def gate(
     symbol = order.line.symbol
     if _shares(order, held) or isinstance(order, Sale):
         return _stale(order, price_age, bar)
-    _fresh(order, price_age, bar)
-    _above_stop(order)
-    _near_market(order)
+    _priced(order, price_age, bar)
     if fills is not None:
         _bought_often(order, fills)
     if standing is not None:
@@ -463,7 +478,7 @@ def gate(
     if symbol not in held and len(held) >= settings.lines:
         raise Refused(f"{order.order_id}: {len(held)} holdings already, at most {settings.lines}")
     whole = replace(order, quantity=order.quantity + held.get(symbol, 0))
-    _liquid(whole, traded)
+    _liquid(whole, traded, order, settings, five_times)
     if (pounds := cost(whole, settings.fees)) > room(order.line, settings):
         share = "2%" if order.line.leverage >= FIVE_TIMES else "a fifth"
         raise Refused(
@@ -490,6 +505,13 @@ def _fresh(order: Order, age: timedelta | None, bar: timedelta | None) -> None:
     """Refuses a buy whose price is stale (_stale), naming the line, the age and the bar."""
     if stale := _stale(order, age, bar):
         raise Refused(stale)
+
+
+def _priced(order: Order, age: timedelta | None, bar: timedelta | None) -> None:
+    """Refuses a buy whose price is stale, at or under its stop, or far from the market."""
+    _fresh(order, age, bar)
+    _above_stop(order)
+    _near_market(order)
 
 
 def _bought_often(order: Order, fills: tuple[Fill, ...]) -> None:
@@ -533,8 +555,12 @@ def _within_open_risk(order: Order, settings: Settings, at_risk: AtRisk | None) 
         raise Refused(f"{order.order_id}: no buy past {over}")
 
 
-def _liquid(whole: Order, traded: Decimal | None) -> None:
-    """Refuses shares worth over LIQUIDITY of the pounds the line traded; None checks nothing."""
+def _liquid(
+    whole: Order, traded: Decimal | None, order: Order, settings: Settings, five: Decimal | None
+) -> None:
+    """Refuses shares worth over LIQUIDITY of the pounds the line traded, or a five-times buy
+    past 5% of the capital with the pounds five already held; None checks nothing."""
+    _within_five_times(order, settings, five)
     if traded is not None and whole.quantity * whole.price * whole.fx > LIQUIDITY * traded:
         raise Refused(
             f"{whole.order_id}: {whole.quantity} shares are over {LIQUIDITY:.0%} of the "
