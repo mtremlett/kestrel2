@@ -199,8 +199,8 @@ def test_at_each_open_the_step_checks_the_account_and_sends_the_days_orders_once
     quiet, _ = _desk(tmp_path / "quiet", IITU=FLAT_)
     for now in (MON, MON + DAY):
         assert _step(monkeypatch, quiet, now, none, tp.EMPTY, none) == [FILLS, ACCOUNT, FILLS]
-    skies, first, later, second = running_notes.notes(quiet.root)
-    assert [n.what.split()[0] for n in (skies, later)] == ["weather"] * 2
+    skies, first, sky2, second = running_notes.notes(quiet.root)
+    assert [n.what.split()[0] for n in (skies, sky2)] == ["weather"] * 2
     assert first[::2] == (MON, "London, today's orders: none sent in this round.")
     assert second[::2] == (MON + DAY, f"{first.words} {OUT.format('Mon 16', 'IITU, VUAG')}")
     # a round is owed only while its venue trades: in London's closing auction none is begun
