@@ -46,10 +46,10 @@ def _history(door: Door, line: Line) -> tuple[Sequence[Bar], bool]:
         return door(line), False
 
 
-def _aim(lines: Mapping[str, Line], price: Prices, day: date, equity: Decimal) -> dict[str, int]:
-    """Part 1's shares at the month end `day`, sized on the equity; none while a line is short."""
-    closes = {s: sorted((d, p) for d, p in price[s].items() if d <= day) for s in lines}
-    stops = {s: stop_under(line, price[s][day]) for s, line in lines.items()}
+def _aim(price: Prices, stops: dict[str, Decimal], day: date, equity: Decimal) -> dict[str, int]:
+    """Part 1's shares at the month end `day`, in pounds, sized on the equity under each line's
+    stop that day; none while a line is short."""
+    closes = {s: sorted((d, p) for d, p in price[s].items() if d <= day) for s in stops}
     on = (day.replace(day=28) + timedelta(days=4)).replace(day=1)
     return dict(equal_risk_shares(closes, stops, {}, equity, CAP, on).shares)
 
@@ -73,9 +73,10 @@ class Run(NamedTuple):
 
 def replay(lines: Mapping[str, Line], bars: Mapping[str, Sequence[Bar]], rates: Rates) -> Run:
     """The holding over the days every line traded, re-set at each month-end close, each line
-    bought carrying the desk's stop under that close: a day whose low reaches it sells there,
-    at the open when it opened under, and the money waits as cash for the next month end. A
-    dollar line's day with no rate is refused by name."""
+    bought carrying the desk's stop under that close, on its own price as the desk's order
+    rests: a day whose low reaches it sells there, at the open when it opened under, valued in
+    pounds at that day's rate, and the money waits as cash for the next month end. A dollar
+    line's day with no rate is refused by name."""
     days = sorted(set.intersection(*({b.day for b in bars[s]} for s in lines)))
     rate = {s: {d: rung.rate(line, rates, d) for d in days} for s, line in lines.items()}
     bar = {s: {b.day: b for b in bars[s] if b.day in rate[s]} for s in lines}
@@ -85,17 +86,19 @@ def replay(lines: Mapping[str, Line], bars: Mapping[str, Sequence[Bar]], rates: 
     for n, day in enumerate(days):
         before = sum((shares[s] * price[s][days[n - 1]] for s in lines), Decimal(0)) if n else 0
         equity, sold, paid = cash + before, Decimal(0), Decimal(0)
-        for s in [s for s in lines if shares[s] and bar[s][day].low * rate[s][day] <= stop[s]]:
-            out = shares[s] * min(stop[s], bar[s][day].open * rate[s][day])
+        for s in [s for s in lines if shares[s] and bar[s][day].low <= stop[s]]:
+            out = shares[s] * min(stop[s], bar[s][day].open) * rate[s][day]
             sold, paid, shares[s] = sold + out, paid + _fee(lines[s], out), 0
             run.stopped.append((s, day.isoformat()))
         cash += sold - paid
         worth = sum((shares[s] * price[s][day] for s in lines), Decimal(0))
         if n + 1 < len(days) and days[n + 1].month != day.month:
-            for s, held in _aim(lines, price, day, cash + worth).items():
+            stop = {s: stop_under(line, bar[s][day].close) for s, line in lines.items()}
+            pounds = {s: stop[s] * rate[s][day] for s in lines}
+            for s, held in _aim(price, pounds, day, cash + worth).items():
                 fee = _fee(lines[s], abs(held - shares[s]) * price[s][day])
                 cash -= (held - shares[s]) * price[s][day] + fee
-                paid, shares[s], stop[s] = paid + fee, held, stop_under(lines[s], price[s][day])
+                paid, shares[s] = paid + fee, held
         if before:
             run.invested.append(float((worth + sold - paid) / before - 1))
             after = cash + sum((shares[s] * price[s][day] for s in lines), Decimal(0))

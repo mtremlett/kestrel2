@@ -85,3 +85,13 @@ def test_a_line_falling_through_its_stop_is_sold_there_and_out_till_the_month_en
     kept = json.loads((tmp_path / "judge" / "balanced_replay.json").read_bytes())
     assert kept["stopped"] == [["VUAG", "2025-06-11"]]
     assert INVESTED < kept["yearly_swing_of_invested"] < (0.2 + 0.2 + 0.5 * 0.4) / 2.5
+    #: CMOD falls 7% in dollars, short of its stop, as the pound gains 6%: a pound price 13% down
+    held["VUAG"], cmod = _bars(0.1), _bars(0.2)
+    held["CMOD"] = [
+        Bar(b.day, p, p, p, p, b.volume)
+        for n, b in enumerate(cmod)
+        for p in [b.close * (1 if n < k else Decimal("0.93"))]
+    ]
+    moved = {d: Decimal("0.752") if d >= DAYS[k] else r for d, r in RATES.items()}
+    assert balanced_replay.main([str(tmp_path / "fx")], door=_door(held), rates=moved) == 0
+    assert json.loads((tmp_path / "fx/judge/balanced_replay.json").read_bytes())["stopped"] == []
