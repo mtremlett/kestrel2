@@ -197,7 +197,7 @@ def test_a_line_with_nothing_left_is_known_without_opening_its_kept_rows(
     def watched(self: Path, *args: object, **kwargs: object) -> object:
         if self.suffix == ".jsonl":
             opened.append(self.name)
-        return real(self, *args, **kwargs)  # type: ignore[arg-type]
+        return real(self, *args, **kwargs)  # type: ignore[call-overload]
 
     monkeypatch.setattr(Path, "open", watched)
     said = grind.walk(ranges, lines, lambda _: walk, tmp_path, 100).splitlines()
