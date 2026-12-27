@@ -45,6 +45,37 @@ def earned(parts: tuple[Part, ...], gains: NDArray[np.float64], cut: int) -> tup
     return tuple(p.name for p in parts if p.name not in idle)
 
 
+def _set_count(parts: tuple[Part, ...]) -> int:
+    """How many sets of 3-5 parts, one a family, the parts hold (counted, none listed)."""
+    ways = [1] + [0] * MOST_PARTS
+    for family in {p.family for p in parts}:
+        size = sum(p.family == family for p in parts)
+        for n in range(MOST_PARTS, 0, -1):
+            ways[n] += ways[n - 1] * size
+    return sum(ways[FEWEST_PARTS:])
+
+
+def kept(
+    parts: tuple[Part, ...], gains: NDArray[np.float64], cut: int, cap: int = PHASE_CAP
+) -> tuple[tuple[str, ...], ...]:
+    """Every set of 3-5 parts, one a family, whose every part earns from `cut` on, in a fixed
+    order (by size, then as given). Over `cap` sets is refused before any is judged."""
+    total = _set_count(parts)
+    if total > cap:
+        raise ValueError(f"{total:,} sets of parts is over the phase cap of {cap:,}")
+    sets = (
+        subset
+        for n in range(FEWEST_PARTS, MOST_PARTS + 1)
+        for subset in itertools.combinations(parts, n)
+        if len({p.family for p in subset}) == n
+    )
+    return tuple(
+        tuple(p.name for p in subset)
+        for subset in sets
+        if len(earned(subset, gains, cut)) == len(subset)
+    )
+
+
 @dataclass(frozen=True)
 class Listing:
     """The combinations to try, and how many there would have been without the cap."""
