@@ -1,0 +1,38 @@
+name: planted-count-known
+# On a count/ branch alone, never main: the known answers on real closes, asked of the ladder of each commit named.
+on:
+  push:
+    branches: ["count/**"]
+permissions:
+  contents: read
+jobs:
+  known:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        sha: ["75afb1991bb3e594a1bb5dee3386c5ebb1ab9972", "56b15d593b1edb270dc43a54af51dde7b3b2f7d1", "d9afa10f810816ff2cbb216801262e714a93665d", "c2f5e15b913e0058ee732fbde6c64d14fbac0e7b"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: tool
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.sha }}
+          path: desk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --disable-pip-version-check -r desk/requirements.txt
+      - working-directory: desk
+        env:
+          KESTREL2_DATA: ${{ runner.temp }}
+          PYTHONPATH: ${{ github.workspace }}/desk
+        run: cp ../tool/known_count.py known_count.py && python known_count.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: known-${{ matrix.sha }}
+          path: desk/known.json
+          if-no-files-found: error
