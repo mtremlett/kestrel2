@@ -45,7 +45,7 @@ def _figure(company: int, entity: str, name: str, unit: str, row: dict[str, obje
 def read(page: bytes) -> list[Figure]:
     """Every figure of one company's file, each with the day it was filed."""
     body = json.loads(page)
-    company, entity = int(body["cik"]), str(body["entityName"])
+    company, entity = int(body["cik"]), str(body.get("entityName", ""))
     return [
         _figure(company, entity, name, unit, row)
         for facts in body["facts"].values()
