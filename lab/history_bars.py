@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import TypeVar, overload
 
 from desk import bars
+from desk.bars_read import NeverHeld as StoreNeverHeld
 from desk.lines import Line
 from desk.spans import EPOCH, SPANS, Five, Timed
 from desk.store import Bar
@@ -120,7 +121,7 @@ def _named(read: Callable[[], T]) -> T:
     """What a read gives, the store's word for a line or span it never held a ValueError."""
     try:
         return read()
-    except bars.NeverHeld as lacked:
+    except StoreNeverHeld as lacked:
         raise NeverHeld(str(lacked)) from lacked
     except LookupError as lacked:
         raise ValueError(str(lacked)) from lacked
