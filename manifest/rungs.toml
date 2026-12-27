@@ -114,6 +114,7 @@
 "lab/block_chaikin.py" = "the spec book's Chaikin money flow block: a buy when the n-day sum of close location times volume over the sum of volume is over a level, no value across a day whose high equals its low"
 "lab/block_vwap.py" = "the spec book's VWAP blocks: a close under the volume-weighted average since an anchor, the session, the week, or the last n-bar swing high or low"
 "lab/block_trend.py" = "the spec book's trend family: EMA crosses, the EMA stack and the close's distance under its EMA, over the desk's own exponential average, and the family's own table spread into lab/blocks.py"
+"lab/block_parabolic.py" = "Wilder's parabolic stop-and-reverse as the page's code draws it, long while the stop is under the close, and its own table spread into the trend family's"
 "lab/block_months.py" = "the spec book's month-end blocks: an entry on a month's first bar when the month before closed over its n-month average, an exit when it did not, over the desk's own window"
 "lab/block_own.py" = "the walk that finds every strategy part written in a file of its own: each block_own_ file of a folder, every part of its tables by name, a name given twice or a file with none refused"
 "lab/block_base.py" = "what every spec block shares: the kinds of place a block fits, the one interface of a block, and how the registry holds a block with its parameters' ranges"

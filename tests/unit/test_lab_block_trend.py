@@ -3,14 +3,15 @@ series, and the SuperTrend blocks holding what the desk's own rule holds on the 
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from datetime import date, timedelta
 from decimal import Decimal
 
 from test_lab_grid import _desk as _desk_holds
 from test_strategy import GOLDEN, _bars, _jumpy, _walk
 
 from desk.store import Bar
-from lab import blocks, spec
+from lab import blocks, card_rows, spec
 from lab.block_base import Kind
 
 Params = Mapping[str, int | Decimal]
@@ -130,3 +131,28 @@ def test_the_adx_stays_over_its_level_through_a_long_flat_run() -> None:
     for moves in ([10, 11, 12, 13, 12, 14, 15], [10, 9, 8, 9, 8, 7, 6]):
         bars = _bars(moves + [moves[-1]] * 1300)
         assert _desk("adx_over", {"n": 2, "pct": 20}, bars)[-1] == len(bars) - 1, moves
+
+
+#: The page's bars: high a close plus 1 and low a close less 1, then each (high, low, close) given
+PSAR_MAIN = [100, 99, 98, 97, 96, 95, 94, 93, 95, 97, 99, 101, 103, 105, 107, 104, 101, 98, 95]
+
+
+def _psar_held(closes: Sequence[float], extra: Sequence[tuple[float, ...]] = ()) -> list[int]:
+    """The days the parabolic SAR row holds SPY, on the page's bars."""
+    given = [(c + 1, c - 1, c) for c in closes] + list(extra)
+    bars = []
+    for n, three in enumerate(given):
+        hi, low, close = (Decimal(str(x)) for x in three)
+        bars.append(Bar(date(2020, 1, 1) + timedelta(n), close, hi, low, close, 1000))
+    row = card_rows.one("g3322")
+    assert (row.lines, row.fill) == (("SPY",), "same_close")
+    return [int(w > 0) for w in row.asked([bars], tuple(b.day for b in bars))[:, 0]]
+
+
+def test_the_parabolic_sar_row_holds_what_its_pages_five_cases_say() -> None:
+    assert {"psar_under_close", "psar_over_close"} <= blocks.BLOCKS.keys(), "no part keeps the dot"
+    assert _psar_held(PSAR_MAIN) == [0] * 9 + [1] * 8 + [0, 0]
+    assert _psar_held(PSAR_MAIN[:9], [(96.9, 95, 96)]) == [0] * 10
+    assert _psar_held(PSAR_MAIN[:8], [(97.7, 94, 95), (97.3, 95, 96.5)]) == [0] * 10
+    assert _psar_held(PSAR_MAIN[:17], [(103, 100.1, 102)]) == [0] * 9 + [1] * 9
+    assert _psar_held([100 - n for n in range(12)], [(92.9, 91, 92)]) == [0] * 13
