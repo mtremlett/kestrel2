@@ -76,8 +76,8 @@ def data(tmp_path: Path) -> Path:
         if day != DAYS[10]:
             (tapes / f"trades-london-{day:%Y%m%d}-1005.csv").touch()
     said = dict.fromkeys(DAYS[3:], "green") | {WRONG: "RED: a close is wrong", MUTE: SILENT}
-    rows = "".join(f"{words} at {day}T23:45Z\n" for day, words in said.items())
-    (tmp_path / "quality.record").write_text(f"green\n{rows}", encoding="utf-8")
+    nights = "".join(f"{words} at {day}T23:45Z\n" for day, words in said.items())
+    (tmp_path / "quality.record").write_text(f"green\n{nights}", encoding="utf-8")
     return tmp_path
 
 
