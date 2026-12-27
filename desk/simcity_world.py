@@ -42,8 +42,7 @@ class _Counted(Pretend):
     def __init__(self, archive: Archive, seed: int) -> None:
         super().__init__(archive, {})
         self._seed, self.met, self.buys = seed, Counter[Fault | None](), 0  #: buys reached the door
-        self._nth = Counter[tuple[str, date | None]]()  #: each line's orders so far, by day
-        self.bought = Counter[str]()  #: and of which line each was
+        self._nth, self.bought = Counter[tuple[str, date | None]](), Counter[str]()  #: by day, line
 
     def place(self, order: Order | Sale) -> Report:
         self.buys += isinstance(order, Order)
@@ -144,10 +143,8 @@ class _Life:
         named = odd and held == stopped == mine
         self.promise("no line is named on a day the book is the broker's", not named)
         apart = {m.partition(":")[0] for m in record.mismatches}
-        strangers = bool(apart) and apart <= adopted  #: apart only for shares it took in
-        strangers = strangers and all(held.get(s) == mine.get(s) for s in apart)
-        faults = sorted(f.name for f, n in self.pretend.met.items() if f and n > met[f])
-        faults = [] if strangers else faults  #: the stranger's appearance, whatever its sale met
+        ours = not (apart and apart <= adopted and excused("x", apart, held, mine))  #: no stranger
+        faults = sorted(f.name for f, n in self.pretend.met.items() if f and n > met[f] and ours)
         from desk.simcity import DAY
 
         itself = ", ".join(faults) or ("" if (scenario or DAY) == DAY else scenario or "")
