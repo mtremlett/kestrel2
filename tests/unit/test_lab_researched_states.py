@@ -104,7 +104,9 @@ def test_a_page_with_one_row_a_fund_is_counted_as_built(
         row = {"id": page, "class": "ONE BLOCK", "what it needs": "a part"}
         return sort_pages([researched_states._page(row, frozen, kept)]).states[page]
 
-    refused = {"g2444-UUP": {"verdict": Verdict.REFUSED.value, "rungs": {"luck": [False]}}}
+    refused: dict[str, dict[str, object]] = {
+        "g2444-UUP": {"verdict": Verdict.REFUSED.value, "rungs": {"luck": [False]}}
+    }
     assert state("g2444", set(), {}) is State.ROW_ON_MAIN
     assert state("g2444", {"g2444-FXE"}, {}) is State.FROZEN
     assert state("g2444", {"g2444-FXE"}, refused) is State.REFUSED
