@@ -1,0 +1,36 @@
+card = "momentum-rank/g81-sector-momentum-rotation.md"
+card_sha256 = "33d1eeeab04c070d5328de0a74eb17ee3d00072f2da80b4f7ded942bd1cf8a56"
+variant = "our nine-fund top-one 12-month form, held one month"
+tried = ["6 months back", "9 months back"] # the page's other tries
+lines = ["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"]
+when = "month_end"
+score = { months = 12 }
+pick = { top = 1 }
+fill = "next_open"
+prices = "with_dividends"
+
+[[cases]] # the page's: XLE 50 to 65 beats XLK 100 to 120; next month XLK's 25% beats XLE's 15%
+first = "2019-01"
+closes.XLB = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+closes.XLE = [50, 52, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 65, 60]
+closes.XLF = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+closes.XLI = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+closes.XLK = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 120, 125]
+closes.XLP = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+closes.XLU = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+closes.XLV = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+closes.XLY = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+wants = ["XLE", "XLK"]
+
+[[cases]] # ours: XLK and XLY tie with none held, the first listed; then a tie keeps the one held
+first = "2019-01"
+closes.XLB = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+closes.XLE = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 110, 120]
+closes.XLF = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+closes.XLI = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+closes.XLK = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 120, 120]
+closes.XLP = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+closes.XLU = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+closes.XLV = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+closes.XLY = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 120, 120]
+wants = ["XLK", "XLK"]
