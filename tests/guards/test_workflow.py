@@ -185,6 +185,9 @@ def test_a_plan_only_pull_request_runs_every_reader_of_the_plan_and_only_those_u
     whole; any other path makes every unit test run."""
     step = _job("step")
     assert "KESTREL2_WEIGHTS: ${{ runner.temp }}/measured" in step, "weights inside the checkout"
+    #: a landing, never a pull request, is measured from main's last green commit (his 27 Dec)
+    told = "KESTREL2_GREEN: ${{ github.event_name == 'push' && needs.weights.outputs.green || '' }}"
+    assert told in step and "green: ${{ steps.fetch.outputs.green }}" in _job("weights")
     made = re.findall(r"run: (mkdir .*)", step)
     assert made, "the step job writes the weights nowhere"
     for line in made:
