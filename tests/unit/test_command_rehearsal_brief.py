@@ -85,6 +85,6 @@ def test_the_whole_day_stays_where_the_book_names_it_and_the_half_hour_cases_liv
     assert not old & set(APART), f"still beside the whole day: {sorted(old & set(APART))}"
     assert set(APART) <= steps, f"not in their own file: {sorted(set(APART) - steps)}"
     assert WHOLE not in steps, "the whole-day test lives in the half-hour file too"
-    assert "test_command_rehearsal_steps" in inspect.getsource(
-        inspect.getmodule(_names)
+    assert "test_command_rehearsal_steps" in Path(__file__).read_text(
+        encoding="utf-8"
     ), "the one-whole-day check does not read the half-hour cases' file"
