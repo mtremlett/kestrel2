@@ -45,9 +45,8 @@ def message(one: One, age: tuple[str, str]) -> str:
         short = _short(one, facts)
         if not happened and len(short) + len(age[1]) < 90:
             return "\n".join([_head(one, age[0]), f"{age[1]} {short}"])
-        facts = (
-            [" ".join(facts)] if happened else facts
-        )  #: what happened keeps its lines; the stops share one
+        if len(happened) > 1:  # what happened keeps its lines; the stops share one
+            facts = [" ".join(facts)]
     return "\n".join([_head(one, age[0]), age[1], *happened, *facts])
 
 
