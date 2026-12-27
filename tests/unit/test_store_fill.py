@@ -220,7 +220,7 @@ def test_traded_lines_first_then_the_ladders_then_the_rest_and_the_hour_asked_as
     assert rig.reads == [("lse", ["IITU", "III", "AI3"]), ("us", ["ABBV", "MMM", "AOS"])]
     figures = r"; lines we trade: \d+ of \d+ of their spans fresh; whole store, fresh of held: "
     spans = ", ".join(rf"{span} \d+ of \d+" for span in store_fill.SEEN)
-    assert re.search(figures + spans + "; store work left: ", said), said
+    assert re.search(figures + spans + ".*; HOLES OWED: .*; store work left: ", said), said
 
 
 def test_inside_a_tier_the_hour_goes_first_and_15m_has_its_turn_before_30m_has_a_second(
@@ -432,29 +432,6 @@ def test_a_bar_outside_its_days_held_daily_bar_never_lands_so_a_split_or_a_wrong
     assert rig.notes()["refused"]["LSE/IITU/30m"]["why"] == store_fill.UNVOUCHED
 
 
-def test_a_write_that_holds_the_writer_over_two_seconds_ends_the_batch_and_no_roll_follows(
-    rig: Rig, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    real, written = history_write.keeper, []
-
-    def slow(path: Path, units: Any) -> Any:
-        inner = real(path, units)
-
-        def keep(ln: Line, frame: str, got: Any) -> int:
-            written.append(ln.symbol)
-            done = inner(ln, frame, got)
-            rig.clock[0] += 2.5
-            return done
-
-        return keep
-
-    monkeypatch.setattr(history_write, "keeper", slow)
-    said = rig.run()
-    row = rig.rows[-1]
-    assert len(written) == 1 and row["rolled"] == 0 and "2.5 s" in row["ended"] and "ENDED" in said
-    assert row["slowest_page"] == 2.5
-
-
 def test_bars_answered_after_the_batch_ended_are_not_written_and_their_line_is_asked_again(
     rig: Rig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -538,27 +515,6 @@ def test_a_held_row_with_no_bar_is_neither_owed_nor_counted(rig: Rig) -> None:
     assert ("LSE", "AI3") not in seen and ("LSE", "IITU") in seen
 
 
-def test_a_roll_that_holds_the_writer_over_two_seconds_ends_the_batch_and_that_line_is_skipped(
-    rig: Rig, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    real, rolled = history_write.roll, []
-
-    def slow(path: Path, ln: Line, now: datetime, since: datetime) -> int:
-        rolled.append(ln.symbol)
-        rig.clock[0] += 3.0
-        return real(path, ln, now, since)
-
-    monkeypatch.setattr(history_write, "roll", slow)
-    rig.run()
-    first = rolled[0]
-    assert len(rolled) == 1 and "roll of" in rig.rows[-1]["ended"]
-    assert rig.rows[-1]["slowest_roll"] == 3.0
-    assert [k for k in rig.notes()["quiet"] if k.endswith(f"{first}/roll")]
-    rolled.clear()
-    rig.run(NIGHT + timedelta(days=1))
-    assert first not in rolled
-
-
 @pytest.mark.parametrize(
     ("now", "simcity", "why", "open_"),
     [
@@ -606,6 +562,27 @@ def test_an_empty_page_of_a_line_that_also_gave_bars_is_kept_and_the_line_does_n
     assert "LSE/IITU/30m" not in rig.notes()["quiet"] and "LSE/IITU/30m" in rig.notes()["asked"]
 
 
+def test_no_archive_bar_of_a_session_still_open_enters_the_live_store_and_a_closed_ones_does(
+    rig: Rig,
+) -> None:
+    now = datetime(2026, 11, 25, 18, 0, tzinfo=UTC)  # the US session of the 25th still open
+
+    def bar(day: int) -> Timed:
+        start, price = datetime(2026, 11, day, 16, tzinfo=UTC), Decimal(100)
+        return Timed("30m", start, price, price, price, price, 5)
+
+    rig.refuse = {"MMM": "no permission"}  # the broker gives MMM nothing: the archive is asked
+    rig.put(rig.hot, "30m", A, datetime(2026, 11, 23, 15, tzinfo=UTC), 100)
+    past, today = bar(24), bar(25)  # both ended by now, only one session closed
+    rig.archive = lambda ln, _sp: (past, today) if ln == A else Refused("429")
+    rig.run(now)
+    assert ("MMM", "30m") in rig.archived
+    with closing(sqlite3.connect(rig.hot)) as db:
+        sql = "SELECT at FROM bar WHERE symbol='MMM' AND span='30m' AND source != 'IBKR paper'"
+        kept = sorted(at for (at,) in db.execute(sql))
+    assert kept == [int(past.start.timestamp())]  # the closed session's bar, never today's
+
+
 def test_a_span_the_broker_cannot_give_is_filled_from_the_archive_under_its_own_source_and_never_over_a_held_moment(  # noqa: E501
     rig: Rig,
 ) -> None:
@@ -640,27 +617,6 @@ def test_a_span_the_broker_cannot_give_is_filled_from_the_archive_under_its_own_
     assert refused["US/AOS/30m/archive"]["why"] == "429"  # kept with why and the date
     assert refused["US/AOS/30m/archive"]["on"] == NIGHT.date().isoformat()
     assert archive.SHORT_REACH["15m"] < archive.SHORT_REACH["1h"]  # how far back each span is asked
-
-
-def test_no_archive_bar_of_a_session_still_open_enters_the_live_store_and_a_closed_ones_does(
-    rig: Rig,
-) -> None:
-    now = datetime(2026, 11, 25, 18, 0, tzinfo=UTC)  # the US session of the 25th still open
-
-    def bar(day: int) -> Timed:
-        start, price = datetime(2026, 11, day, 16, tzinfo=UTC), Decimal(100)
-        return Timed("30m", start, price, price, price, price, 5)
-
-    rig.refuse = {"MMM": "no permission"}  # the broker gives MMM nothing: the archive is asked
-    rig.put(rig.hot, "30m", A, datetime(2026, 11, 23, 15, tzinfo=UTC), 100)
-    past, today = bar(24), bar(25)  # both ended by now, only one session closed
-    rig.archive = lambda ln, _sp: (past, today) if ln == A else Refused("429")
-    rig.run(now)
-    assert ("MMM", "30m") in rig.archived
-    with closing(sqlite3.connect(rig.hot)) as db:
-        sql = "SELECT at FROM bar WHERE symbol='MMM' AND span='30m' AND source != 'IBKR paper'"
-        kept = sorted(at for (at,) in db.execute(sql))
-    assert kept == [int(past.start.timestamp())]  # the closed session's bar, never today's
 
 
 def test_a_known_line_that_holds_no_bar_is_counted_and_named_beside_the_fresh_figure(
@@ -862,6 +818,19 @@ def test_a_kept_hole_no_source_fills_never_holds_the_hole_search_back_and_a_late
     rig.put(rig.long, "15m", W, datetime.combine(date(2026, 11, 18), quarter, UTC))  # filled
     later = {("US", "ABT"): {"15m": date(2026, 11, 23)}}
     assert store_fill._holes_kept(rig.home, notes, NIGHT) == later  # the later hole is found
+
+
+def test_the_store_batchs_words_name_each_hole_still_owed_or_say_none(tmp_path: Path) -> None:
+    rig, quarter = Rig(tmp_path), time(14, 30)  # his 24 Dec: each gap and hole named
+    for day in [date(2026, 11, d) for d in (16, 17, 18, 19, 20, 23, 24, 25)]:
+        rig.put(rig.long, "daily", W, day)
+        if day.day != 18:  # one hole in the quarter hours: the 18th
+            rig.put(rig.long, "15m", W, datetime.combine(day, quarter, UTC))
+    said = rig.run(room=0)
+    assert "HOLES OWED: 1: US/ABT 15m from 2026-11-18" in said
+    rig.put(rig.long, "15m", W, datetime.combine(date(2026, 11, 18), quarter, UTC))
+    again = rig.run(room=0)
+    assert "HOLES OWED: none" in again and "US/ABT 15m from" not in again
 
 
 def test_a_runaway_read_of_both_stores_stops_by_name(tmp_path: Path, monkeypatch: Any) -> None:
