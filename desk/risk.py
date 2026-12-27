@@ -228,6 +228,29 @@ def five_times_refusal(leverage: Decimal, returns: tuple[float, ...]) -> str | N
     return None
 
 
+def five_times_trend_refusal(leverage: Decimal, closes: tuple[float, ...]) -> str | None:
+    """Why a buy of a five-times line is refused, in words, or None: its market's last close
+    is not over both its 50-day and 200-day averages, or the 50-day is not over the 200-day
+    (his 22 Dec 'when the trend is clear'). Under 200 closes cannot tell the trend: raise."""
+    if leverage < 5:
+        return None
+    if len(closes) < 200:
+        raise ValueError(f"the trend needs 200 daily closes, got {len(closes)}")
+    fifty = _mean(closes[-50:])
+    two_hundred = _mean(closes[-200:])
+    if fifty <= two_hundred:
+        return (
+            f"the five-times trend: its market's 50-day average {fifty:.2f} is not over "
+            f"its 200-day average {two_hundred:.2f}"
+        )
+    if closes[-1] <= fifty or closes[-1] <= two_hundred:
+        return (
+            f"the five-times trend: its market's last close {closes[-1]:.2f} is not over "
+            f"both its 50-day average {fifty:.2f} and 200-day average {two_hundred:.2f}"
+        )
+    return None
+
+
 def correlation(a: tuple[float, ...], b: tuple[float, ...]) -> float:
     """Pearson correlation of two lines' daily returns over the same days; a flat line has none."""
     if len(a) != len(b) or len(a) < 2:
