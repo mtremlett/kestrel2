@@ -8,8 +8,9 @@ stands beside the dollar one over the same days, and `bought` gives a paper tick
 prices from this figure alone.
 
 A strategy that holds a line the store lacks, or with under five years of sessions, is NOT JUDGED,
-that line named. London prices are as traded: their dividends are not counted, which only lowers
-the figure. No rung's answer and no mark is changed here."""
+that line named. A London line is read kept with its dividends added back when the store has
+that twin; else as traded, named as its dividends not counted, which only lowers the figure.
+No rung's answer and no mark is changed here."""
 
 from __future__ import annotations
 
@@ -65,13 +66,19 @@ class Traded:
     #: tenth-size probe, on which a trade's least commission weighs ten times more
     first: date
     last: date
+    uncounted: tuple[str, ...] = ()  #: the London lines read as traded, their dividends not in
+
+    def _missing(self, said: str) -> str:
+        """The words naming the lines whose dividends are not counted, none when all are."""
+        return f", {said} dividends not counted" if self.uncounted else ""
 
     def words(self) -> str:
         """The row's words: the dollar figure, then the pound one beside it."""
+        said = ", ".join(f"{symbol}'s" for symbol in self.uncounted)
         return (
             f"{self.first} to {self.last}, after costs: on the US funds in dollars"
             f" {self.dollars:.2%} a year, on the London lines in pounds {self.pounds:.2%} a year"
-            f" (doubled costs {self.doubled:.2%}, dividends not counted, the dollar moved"
+            f" (doubled costs {self.doubled:.2%}{self._missing(said)}, the dollar moved"
             f" {self.currency:.2%} a year against the pound), priced by {orders.BROKER}"
         )
 
@@ -101,12 +108,21 @@ def asked(us: Sequence[date], decided: Grid, days: Sequence[date]) -> Grid:
     return np.vstack([np.zeros((1, decided.shape[1]), dtype=np.int64), decided])[at]
 
 
-def _held(lines: Sequence[Line], door: Door) -> list[Sequence[Bar]]:
-    """Each line's bars, refused by name when it has none, too few, or stops before the others."""
-    every = []
+def _held(lines: Sequence[Line], door: Door) -> tuple[list[Sequence[Bar]], tuple[str, ...]]:
+    """Each line's bars, its dividend twin when the store keeps one long enough, else as traded
+    (named); refused by name when it has none, too few, or stops before the others."""
+    every, bare = [], []
     for line in lines:
         try:
-            bars = door(line)
+            bars = door(replace(line, symbol=line.symbol + TAG))
+            if len(bars) < ENOUGH:
+                raise ValueError("twin too short")
+        except ValueError:  #: the door's own word for a twin it lacks
+            bars = ()
+        if not bars:
+            bare.append(line.symbol)
+        try:
+            bars = bars or door(line)
         except ValueError as why:  #: the door's own word for a line it lacks
             raise _Lacks(str(why)) from why
         if len(bars) < ENOUGH:
@@ -116,7 +132,7 @@ def _held(lines: Sequence[Line], door: Door) -> list[Sequence[Bar]]:
     last = max(bars[-1].day for bars in every)
     if ended := [ln.symbol for ln, b in zip(lines, every, strict=True) if b[-1].day != last]:
         raise _Lacks(f"{', '.join(ended)} ends before {last}")
-    return every
+    return every, tuple(bare)
 
 
 def _days(held: Sequence[Sequence[Bar]]) -> list[date]:
@@ -182,7 +198,7 @@ def read(name: str, door: Door, rates: Rates) -> Traded | NotJudged:
         return NotJudged("it never holds anything")
     lines = [london()[kind] for kind in kinds]
     try:
-        held = _held(lines, door)
+        held, bare = _held(lines, door)
         days = _days(held)
         asks = asked(us, decided[:, kinds], days)
         got = in_pounds(lines, held, asks, rates)
@@ -200,6 +216,7 @@ def read(name: str, door: Door, rates: Rates) -> Traded | NotJudged:
         clears=all(judge_rung_costs.stands(book, marks) for book in (got, probe)),
         first=days[0],
         last=days[-1],
+        uncounted=bare,
     )
 
 
