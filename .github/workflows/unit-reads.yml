@@ -1,0 +1,28 @@
+name: unit-reads-count
+on:
+  push:
+    branches: [count/unit-reads]
+permissions:
+  contents: read
+jobs:
+  reads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - run: python tracing/drive.py ${{ matrix.part }}/6 "$RUNNER_TEMP/reads"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reads-${{ matrix.part }}
+          path: ${{ runner.temp }}/reads
