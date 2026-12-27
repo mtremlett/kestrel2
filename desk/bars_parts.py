@@ -202,9 +202,10 @@ def named(file: Path, seconds: float) -> Iterator[None]:
 
 def over_given(order: Sequence[tuple[int, Decimal, bool]], at: int, close: Decimal) -> bool:
     """Is `close` over three times, or under a third, of every day given either side of `at`
-    in the same write (ascending (day, close, excused))? A neighbour that is excused (a split,
-    move or requote day) is not counted, nor is any day beyond it. None counted: not judged."""
+    in the same write (ascending (day, close, excused))? A close of zero or less is another
+    fault's. A neighbour that is excused (a split, move or requote day) is not counted, nor is
+    any day beyond it. None counted: not judged."""
     i = bisect_left(order, (at,))
     after = i + 1 if i < len(order) and order[i][0] == at else i
     beside = [order[j][1] for j in (i - 1, after) if 0 <= j < len(order) and not order[j][2]]
-    return bool(beside) and all(not c / LEAP <= close <= c * LEAP for c in beside)
+    return close > 0 and bool(beside) and all(not c / LEAP <= close <= c * LEAP for c in beside)
