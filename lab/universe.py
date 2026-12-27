@@ -602,6 +602,28 @@ def _note_leavers(home: Path, day: date, names: list[str]) -> None:
     listed.write_text(chr(10).join((*names, "")), encoding="utf-8")
 
 
+def _leavers_told(home: Path, day: date, names: list[str]) -> str:
+    """Once a week, the first night that runs: how many of the shares that left the list still
+    read from the database, naming each that holds none. Nothing on other nights, or when none
+    has left. No price is touched."""
+    told = home / "LEAVERS_TOLD.txt"
+    week = day.isocalendar()[:2]
+    if told.exists():
+        said = told.read_text(encoding="utf-8").strip()  # bounded: one date
+        last = date.fromisoformat(said)
+        if last.isocalendar()[:2] == week:
+            return ""
+    gone = [name for name in leavers(home.parent.parent) if name not in names]
+    if not gone:
+        return ""
+    every = {f"{ln.venue}:{ln.symbol}": ln for found in LISTS.values() for ln in found}
+    path = home.parent.parent / bars.LIVE
+    bare = [name for name in gone if name not in every or not _held(path, every[name])]
+    told.write_text(f"{day}{chr(10)}", encoding="utf-8")
+    kept = f"{len(gone) - len(bare)} of {len(gone)} leavers keep their prices"
+    return f"; {kept}" + "".join(f", none held of {name}" for name in bare)
+
+
 def nightly(
     data: Path,
     day: date,
@@ -632,6 +654,7 @@ def nightly(
     held = (f"day {day}", f"lines {len(names)} {sizes}", f"fingerprint {finger}")
     home.mkdir(parents=True, exist_ok=True)
     _note_leavers(home, day, names)
+    said += _leavers_told(home, day, names)
     (home / "REFLECTS.txt").write_text(chr(10).join((*held, "")), encoding="utf-8")
     said = f"{said}; {noon(data / bars.LIVE)}{pound_gaps(data / bars.LIVE, day)}" if noon else said
     return f"{said}; {listed(day)}" if listed else said
