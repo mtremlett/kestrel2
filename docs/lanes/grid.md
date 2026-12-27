@@ -392,17 +392,9 @@ Options and choices, each with his "always go with recommended":
 
 ## 9 Dec: a same-day holding is one trade a day (grid-same-day-nights)
 Decision: `cell._trades` sends every holding but NEXT_OPEN to `_nights`. Options: name SAME_DAY only (breaks when a holding is added) or all but next_open (chosen, as the card says). The gate drives a stand-in member, as RUNGS adds the real one after this.
-Runner-ops order (restart the grid week, re-date grid-week's wait in docs/PLAN.md) needs docs/PLAN.md and the runner, outside this claim: not done here. His words: "always go with recommended".
 
 ## 10 Dec: the transfer study fits on his held lines (grid-transfer-fits-on-held-lines)
 Decision: `transfer.study` takes `fit_on`; settings are tried only on the fit lines (`universe.WATCHLIST` held in the store), each fit is scored on every other line, the five as published on all. Options: ask every line first then drop (no saving), or two phases (chosen: other lines are asked once, after the fits, for the published rules and the fitted settings). `main` prints `planned` (the cells asked before any fit is known); `counts` ends with the cells asked.
-Runner-ops order (restart the grid week on current main, re-date grid-week's wait) needs the runner and docs/PLAN.md, outside this claim: not done here. His words: "always go with recommended".
-
-## 11 Dec — grid-week restart and re-dating (his "always go with recommended")
-Options: restart the grid week job and re-date its wait in PLAN (runner ops), or leave it. Recommended: restart
-from current main and re-date to restart date + 7 days. This lane session cannot do it: it needs the runner's
-job control and `docs/PLAN.md`, both outside the claim. Left for the runner; this change only lands
-grid-pass-names-holder (`pass.holder` beside the lock names the holder's pid and UTC start).
 
 ## 12 Dec — the transfer study fits only rules with a published rule on file (grid-transfer-published-rules-only)
 Options: fit every catalogue row (96 of 216 fits faulted "no published rule on file", read as "no plateau"), or leave
@@ -430,11 +422,6 @@ the row's stop block (the spec has one stop place); `lab/cell.py` is untouched. 
 (his "always go with recommended") stay runner ops outside the claim, left for the runner.
 
 - 12 Dec, grid-trawl-every-ticker (his Sat 12 Dec "all tickers"): `trawl.lines` gives every line the history database holds (the research list and his watch list, plus the rules' declared lines); `trawl.share` takes `PASS_LINES` (300) of them a pass, oldest asked first (a line never asked first, the store's order among equals), marked in `<preset>.asked.json` beside the journals by `trawl.remember` after the pass, so a pass stopped is asked again from the same lines and `batch.run` runs no kept cell twice. Options: enter only the share's trials each pass (a winner corrected for the lines so far) or enter every held line's at once (chosen: the correction covers the whole search, his "against the row's whole trial count"). The board judges over the lines done so far. Generic rule changed: a pooled setting was generic only if it passed the first rung on two lines each by itself, so a little on each of forty lines could never win; it is now generic if the pool of the other lines, without the line it earns most on, still passes (`carried by <line>` otherwise), and the winner names its line count (`Winner.lines`, 1 for a ticker's own). `test_the_trawl_asks_the_declared_lines_and_his_held_lines_only` now holds every held line. The grid-week restart and its re-dating stay runner ops outside the lane's files, as above.
-
-## 12 Dec: grid-week restart (runner ops) left to the runner
-His standing ruling, 13 Nov: "please always go with recommended to avoid waiting for me to attend". Recommended: restart the grid week from current main and re-date its wait to restart plus seven days. That edits the runner's job and docs/PLAN.md, neither in GRID's claim, so this session did not do it; the runner ops owner does. Options: restart now (recommended), or keep the 6 Dec wait.
-
-- 12 Dec, the grid week's held restart ("always go with recommended"): restarting the week job and re-dating its wait are runner ops and PLAN.md, outside this lane's claim; left to the runner, not done here.
 
 ## 12 Dec: the pooled row is judged by the ladder's five checks
 His 12 Dec "FIX AT ROOT" of the grid's 0 winners. Options: (a) loosen the plateau/fold bars, a figure picked to let rules through; (b) the ALL row asks `verdict.luck_answer` (at the family's whole trial count) and `verdict.years_answer` on its pooled trades' weekday pounds, plus the yearly-Sharpe flag and the engine's re-run, with no plateau or fold of its own. Took (b), the recommended: one home for the bars. Luck must PASS (a DOUBT is the paper trial, never a board winner). A single line's row is unchanged. The plateau still names the setting to judge. Test: `test_a_planted_edge_wins_pooled_by_the_five_checks_and_no_edge_never_does` (no edge, a losing edge and a thin edge never win).
@@ -803,3 +790,9 @@ is never a lane's file (the train sends it back), so neither step is within a la
 - 27 Dec, runner ops ruling (his standing "always go with recommended"): the grid-week job's
   restart with a clone at current main, and re-dating its wait to the restart date plus seven
   days in PLAN.md, are the runner's; recommended and taken: left to it, PLAN.md not a lane file.
+
+
+## 27 Dec: grid-week restart and re-dating, folded (his "always go with recommended")
+Options: restart the grid week from current main and re-date its wait to restart plus seven days,
+or leave it. Recommended, taken: restart. It is runner ops and `docs/PLAN.md`, outside this lane's
+claim, so each lane session since 11 Dec has left it to the runner; the older notes are folded here.
