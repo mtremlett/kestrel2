@@ -237,6 +237,18 @@ def test_a_window_with_no_bars_is_refused() -> None:
         cell.run(_cell(30, 40), bars)
 
 
+def test_a_cell_takes_a_searched_familys_setting_and_refuses_any_other_unknown_name() -> None:
+    """RB-993 (5): a searched family's setting is a cell's name; any other unknown name is not."""
+    end = START + timedelta(days=400)
+    assert cell.searched("ichimoku[9,26,52]") == ("ichimoku", (9, 26, 52))
+    assert cell.searched("ema_cross") is None
+    for name in ("roc[10]", "ichimoku[9,26,52]", "ema_cross[10,20]"):
+        assert Cell(name, AAPL, START, end).strategy == name
+    for bad in ("nonsense[10]", "roc", "roc[ten]"):
+        with pytest.raises(ValueError, match="called"):
+            Cell(bad, AAPL, START, end)
+
+
 def test_an_hourly_cell_given_daily_bars_is_refused_by_name() -> None:
     hourly = replace(_cell(0, 24), span="1h")
     with pytest.raises(ValueError, match="AAPL on US.*1h"):

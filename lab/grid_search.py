@@ -6,7 +6,9 @@ three stops (`presets.STOP_BLOCKS`): bought at the open of the bar after the one
 sold alike, each leg paying the desk's cost table for a pound line (`judge_book.Costs`) on the paper
 desk's capital. A setting's rows are one line of the file, written as it ends, so a stopped search
 called again carries on from the first setting the file lacks and ends with an unbroken one's rows.
-A bar of the sealed last year (`history_bars.SEALED_TO`) is refused, and no bar of it is read."""
+A bar of the sealed last year (`history_bars.SEALED_TO`) is refused, and no bar of it is read.
+Hourly bars are searched alike (RB-995), an hour by the day it starts; a year is counted in the
+days the bars cover, its Sharpe in the bars those days make."""
 
 from __future__ import annotations
 
@@ -14,8 +16,9 @@ import hashlib
 import json
 import os
 import sys
-import time
+import time as timer
 from collections.abc import Mapping, Sequence
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import NamedTuple
@@ -23,7 +26,9 @@ from typing import NamedTuple
 import numpy as np
 from numpy.typing import NDArray
 
+from desk import bars as store
 from desk import command
+from desk.spans import EPOCH, Timed
 from desk.store import Bar
 from lab import cell, history_bars, judge_book, universe
 from lab.presets import STOP_BLOCKS
@@ -175,7 +180,15 @@ def trades_of(decided: list[tuple[int, int | None]], opens: Sequence[Decimal]) -
     return tuple(out)
 
 
-def daily_gains(trades: Sequence[Trade], bars: Sequence[Bar]) -> NDArray[np.float64]:
+Priced = Bar | Timed  #: a daily bar or one of a shorter span, the hour
+
+
+def day_of(bar: Priced) -> date:
+    """The day a bar is of: a daily bar's own, an hour's the day it starts in UTC."""
+    return bar.day if isinstance(bar, Bar) else bar.start.date()
+
+
+def daily_gains(trades: Sequence[Trade], bars: Sequence[Priced]) -> NDArray[np.float64]:
     """Each bar's gain after costs: a held day marked at its close, a trade's legs paying `LEG`."""
     opens, closes = (np.array([float(getattr(b, k)) for b in bars]) for k in ("open", "close"))
     grows = np.ones(len(bars))
@@ -187,8 +200,9 @@ def daily_gains(trades: Sequence[Trade], bars: Sequence[Bar]) -> NDArray[np.floa
     return grows - 1
 
 
-def _row(setting: tuple[int, ...], stop: str, decided: cell.Decided, bars: Sequence[Bar]) -> Row:
-    """The row of one setting's trades under one stop, its days marked at each close."""
+def _row(setting: tuple[int, ...], stop: str, decided: cell.Decided, bars: Sequence[Priced]) -> Row:
+    """The row of one setting's trades under one stop, its bars marked at each close, its year
+    the days the bars cover, its Sharpe's year the bars those days make."""
     if isinstance(decided, str):
         return Row(setting, stop, (), None, None, None, None, decided)
     trades = trades_of(decided, [bar.open for bar in bars])
@@ -197,18 +211,19 @@ def _row(setting: tuple[int, ...], stop: str, decided: cell.Decided, bars: Seque
     worth = np.cumprod(grows)
     gain = float(worth[-1]) - 1
     spread = float(days.std())
+    covered = len({day_of(bar) for bar in bars})
     return Row(
         setting,
         stop,
         trades,
         gain,
-        (1 + gain) ** (YEAR / len(bars)) - 1,
+        (1 + gain) ** (YEAR / covered) - 1,
         float((1 - worth / np.maximum.accumulate(np.r_[1.0, worth])[1:]).max()),
-        float(days.mean()) / spread * YEAR**0.5 if spread > 0 else None,
+        float(days.mean()) / spread * (YEAR * len(bars) / covered) ** 0.5 if spread > 0 else None,
     )
 
 
-def _rows(family: str, bars: Sequence[Bar], settings: Sequence[tuple[int, ...]]) -> list[Row]:
+def _rows(family: str, bars: Sequence[Priced], settings: Sequence[tuple[int, ...]]) -> list[Row]:
     """Each setting's rows, a stop each, in the order of his stops."""
     return [
         _row(tuple(setting), stop.value, decided, bars)
@@ -250,9 +265,9 @@ def _line(rows: Sequence[Row]) -> str:
     return json.dumps(kept) + "\n"
 
 
-def refuse_sealed(bars: Sequence[Bar]) -> None:
+def refuse_sealed(bars: Sequence[Priced]) -> None:
     """A bar of the sealed last year is refused, naming its day."""
-    if sealed := [bar.day for bar in bars if bar.day > history_bars.SEALED_TO]:
+    if sealed := [day_of(bar) for bar in bars if day_of(bar) > history_bars.SEALED_TO]:
         raise ValueError(
             f"{sealed[0]}: inside the sealed last year, after {history_bars.SEALED_TO}"
         )
@@ -260,7 +275,7 @@ def refuse_sealed(bars: Sequence[Bar]) -> None:
 
 def search(
     family: str,
-    bars: Sequence[Bar],
+    bars: Sequence[Priced],
     settings: Sequence[tuple[int, ...]],
     file: Path,
     most: int | None = None,
@@ -271,14 +286,14 @@ def search(
     key = f"{family} {hashlib.sha256(repr(tuple(bars)).encode()).hexdigest()}"
     done = {row.setting for row in _read(file, key)}
     left = [s for s in settings if tuple(s) not in done][:most]
-    started = time.monotonic()
+    started = timer.monotonic()
     for at in range(0, len(left), TOGETHER):
         made = _rows(family, bars, left[at : at + TOGETHER])
         with file.open("a", encoding="utf-8") as out:
             out.writelines(
                 _line(made[n : n + len(STOP_BLOCKS)]) for n in range(0, len(made), len(STOP_BLOCKS))
             )
-    rate = len(left) / max(time.monotonic() - started, 1e-9)
+    rate = len(left) / max(timer.monotonic() - started, 1e-9)
     sys.stdout.write(f"{family}: {len(left)} settings tried, {rate:,.1f} settings a second\n")
     rows = tuple(_read(file, key))
     return Searched(rows, len(rows))
@@ -286,12 +301,19 @@ def search(
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     """`python -m lab.grid_search ema_cross VUSA`: the family's whole range over the line's
-    sealed daily bars, its file in the data folder, carried on where it was stopped."""
-    family, symbol = argv
+    sealed daily bars, its file in the data folder, carried on where it was stopped; `... VUSA 1h`
+    over its hours, none the store is asked for after `SEALED_TO`, in a file named with the span."""
+    family, symbol, *span = argv
     home = Path(env["KESTREL2_DATA"])
     line = {each.symbol: each for each in universe.UNIVERSE}[symbol]
-    bars = history_bars.Daily(history_bars.database(home), sealed=True)(line)
-    file = home / "grid_search" / f"{family}-{line.venue}-{symbol}.jsonl"
+    path = history_bars.database(home)
+    sealed = datetime.combine(history_bars.SEALED_TO + timedelta(1), time(), UTC)
+    bars: Sequence[Priced] = (
+        store.timed(path, line, span[0], EPOCH, sealed)
+        if span
+        else history_bars.Daily(path, sealed=True)(line)
+    )
+    file = home / "grid_search" / ("-".join((family, line.venue, symbol, *span)) + ".jsonl")
     file.parent.mkdir(exist_ok=True)
     found = search(family, bars, WHOLE_RANGES[family], file)
     sys.stdout.write(

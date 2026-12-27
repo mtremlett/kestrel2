@@ -5,21 +5,38 @@ lines in his order (`universe.WATCHLIST`, then the list's others, no line twice)
 in its own file, and called again carries on from the first setting not yet tried. It reads no
 model and spends no token. Each call ends with one line: the family, the lines done of those
 asked, the settings tried, the settings left and the hours left at the speed it just ran, and
-each line passed over because it has no prices before the sealed year (RB-946)."""
+each line passed over because it has no prices before the sealed year (RB-946).
+
+RB-994: a line that has tried all it was asked keeps a small note beside its file, one entry an
+asking (a digest of the family, the settings, the close look and the bars): what it held, whether
+full or sampled, its tries and the file's size. The same asking at the same size takes the note
+and opens no kept rows; anything else goes as before, so other bars are still refused."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
+from typing import NamedTuple
 
 from desk.lines import Line
 from desk.store import Bar
 from lab import grid_search, history_bars, ticker_page, universe
 from lab.presets import STOP_BLOCKS
+
+
+class Note(NamedTuple):
+    """What a finished line's note keeps of one asking."""
+
+    held: int  #: settings the file holds
+    full: bool  #: every setting of the range tried
+    sampled: bool  #: all it was asked tried, the range not
+    tries: int  #: rows the file holds, each setting under each stop
+    size: int  #: the file's size in bytes when the note was written
 
 
 def order(among: Sequence[Line]) -> tuple[Line, ...]:
@@ -72,6 +89,9 @@ def tries(folder: Path) -> int:
     every family, counted once; the number the ladder's luck rung reads."""
     total = 0
     for file in folder.glob("*.jsonl"):
+        if notes := _notes(file):
+            total += next(iter(notes.values())).tries
+            continue
         with file.open(encoding="utf-8") as kept:
             next(kept, None)
             total += sum(len(json.loads(text)) for text in kept)
@@ -135,14 +155,19 @@ def _day(
         if not bars:
             passed.append(f"; passed over {line.symbol}: no prices before the seal")
             continue
-        todo = _todo(settings, close_of, file, family, bars)
-        before = _kept(file, tried_now, most, family, line, todo, bars)
-        tried_now += before[0]
-        tried += before[1]
+        asked = hashlib.sha256(repr((family, settings, close_of, tuple(bars))).encode()).hexdigest()
+        if (note := _notes(file).get(asked)) is None:
+            todo = _todo(settings, close_of, file, family, bars)
+            now, held, rows = _kept(file, tried_now, most, family, line, todo, bars)
+            tried_now += now
+            full = held == len(settings)
+            note = Note(held, full, held == len(todo) and not full, rows, file.stat().st_size)
+            if held == len(todo):
+                _write_note(file, asked, note)
+        tried += note.held
         total += len(settings)
-        full = before[1] == len(settings)
-        done += full
-        sampled += before[1] == len(todo) and not full
+        done += note.full
+        sampled += note.sampled
     left = total - tried
     kept = f"; {sampled} lines sampled, never called full" if sampled else ""
     seconds = max(time.monotonic() - started, 1e-9)
@@ -165,15 +190,31 @@ def _kept(
     line: Line,
     settings: Sequence[tuple[int, ...]],
     bars: Sequence[Bar],
-) -> tuple[int, int]:
-    """(settings tried by this call, settings the file holds) for one line."""
+) -> tuple[int, int, int]:
+    """(settings tried by this call, settings the file holds, rows it holds) for one line."""
     held = _held(file, family, bars)
     room = max(most - spent, 0)
     found = grid_search.search(family, bars, settings, file, room)
     words = ticker_page.page(family, line.symbol, ticker_page.best(found, bars, 3))
     file.with_suffix(".txt").write_text(words + "\n", encoding="utf-8")
     kept = found.tried // len(STOP_BLOCKS)
-    return kept - held, kept
+    return kept - held, kept, found.tried
+
+
+def _notes(file: Path) -> dict[str, Note]:
+    """The line's notes still true of its file, each by its asking; none where either is missing."""
+    note = file.with_suffix(".note")
+    if not (file.is_file() and note.is_file()):
+        return {}
+    size = file.stat().st_size
+    read = json.loads(note.read_text(encoding="utf-8"))  # bounded: askings at one size
+    return {k: n for k, v in read.items() if (n := Note(*v)).size == size}
+
+
+def _write_note(file: Path, asked: str, note: Note) -> None:
+    """Keep `note` for `asked` beside the line's file, dropping notes of an older size."""
+    notes = {**_notes(file), asked: note}
+    file.with_suffix(".note").write_text(json.dumps(notes), encoding="utf-8")
 
 
 def _held(file: Path, family: str, bars: Sequence[Bar]) -> int:
