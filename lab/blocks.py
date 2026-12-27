@@ -42,6 +42,7 @@ from lab.block_months import (
     MonthEndOverAverage,
 )
 from lab.block_oscillators import OSCILLATOR_BLOCKS
+from lab.block_own import own_parts
 from lab.block_pnf import SPOTS as PNF_BLOCKS
 from lab.block_resting import RESTING_STOPS
 from lab.block_sequential import BuyCountdown, SellSetup
@@ -309,6 +310,7 @@ _above = partial(_Average, test=gt)
 _near_low, _near_high = partial(_RangeEdge, from_top=False), partial(_RangeEdge, from_top=True)
 #: The one list of blocks by name; a spec names these and no others.
 BLOCKS: Mapping[str, Spot] = {
+    **own_parts(),  #: each signal in a file of its own, lab.block_own
     "highest_high": Spot(Kind.ENTRY, HighestHigh, {"n": DAYS_RANGE}),
     "highest_high_on_volume": Spot(
         Kind.ENTRY, HighestHighOnVolume, {"n": DAYS_RANGE, "pct": _HEAVY}
