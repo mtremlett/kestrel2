@@ -773,3 +773,6 @@ is never a lane's file (the train sends it back), so neither step is within a la
 - 27 Dec 10:49 (the grind's kept rows, #7923 restored on types), the restart ruling again (his words:
   "please always go with recommended to avoid waiting for me to attend"): (b), left to the runner;
   the week job's clone and docs/PLAN.md lie outside this lane's claim, so neither step was taken.
+- 27 Dec 13:26 (grid-kept-files-judged-by-one-command), the restart ruling again (his words: "please
+  always go with recommended to avoid waiting for me to attend"): (b), left to the runner; the
+  clone and docs/PLAN.md lie outside this claim, so neither step was taken.

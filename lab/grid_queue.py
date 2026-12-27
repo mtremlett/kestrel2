@@ -10,6 +10,8 @@ of his stops apart, picking on the earlier two thirds of the line's bars and tes
 third, every trade after both legs' costs by the first rung's own rule; the plateau rule names the
 centre, and a find goes on the list with the count of every row the file holds. A trade still open,
 or straddling the cut, is counted in neither third. Only daily files are read: an hour's is a lead.
+`python -m lab.grid_queue` judges the data folder's grind on sealed prices; a file it cannot judge
+is named with its reason, the rest still judged, and the command ends red.
 """
 
 from __future__ import annotations
@@ -17,7 +19,9 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
-from collections.abc import Callable, Sequence
+import os
+import sys
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -25,7 +29,7 @@ from pathlib import Path
 from desk.lines import Line
 from desk.orders import Charges
 from desk.store import Bar
-from lab import grid_finds, grid_search, rung, universe
+from lab import grid_finds, grid_search, history_bars, rung, universe
 from lab.cell import Cell, Key, Trade
 from lab.grid_finds import Found, Kind
 from lab.plateau import Grid, Setting, Value
@@ -226,14 +230,40 @@ def _judge_file(file: Path, line: Line, bars: Sequence[Bar], path: Path) -> None
             )
 
 
-def judge_kept(folder: Path, bars_of: Callable[[Line], Sequence[Bar]], path: Path) -> None:
-    """Judge every daily file the grind kept in the folder, and put each find on the list."""
+def judge_kept(
+    folder: Path, bars_of: Callable[[Line], Sequence[Bar]], path: Path
+) -> dict[str, str]:
+    """Judge every daily file the grind kept in the folder, and put each find on the list; a file
+    that cannot be judged is refused by name with its reason, and the files after it are judged."""
     lines = {(each.venue, each.symbol): each for each in universe.UNIVERSE}
+    refused: dict[str, str] = {}
     for file in sorted(folder.glob("*.jsonl")):
         family, *where = file.stem.split("-")
         if len(where) != 2:
             continue
-        if (venue_symbol := (where[0], where[1])) not in lines:
-            raise ValueError(f"{file}: {venue_symbol} is no line of the universe")
-        line = lines[venue_symbol]
-        _judge_file(file, line, bars_of(line), path)
+        try:
+            if (venue_symbol := (where[0], where[1])) not in lines:
+                raise ValueError(f"{file}: {venue_symbol} is no line of the universe")
+            line = lines[venue_symbol]
+            _judge_file(file, line, bars_of(line), path)
+        except ValueError as fault:  # told by name below and in main's red end, never dropped
+            refused[file.name] = str(fault)
+    return refused
+
+
+def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
+    """`python -m lab.grid_queue`: judge the grind's folder in the data folder on the lines'
+    sealed daily prices, say each file refused and the finds the list holds; red if any refused."""
+    if argv:
+        raise ValueError(f"{list(argv)}: the command takes no arguments")
+    home = Path(env["KESTREL2_DATA"])
+    path = home / WAITING_FILE
+    refused = judge_kept(home / "grind", history_bars.reader(home, sealed=True), path)
+    for name, reason in refused.items():
+        sys.stdout.write(f"refused {name}: {reason}\n")
+    sys.stdout.write(f"the ladder's waiting list holds {len(waiting(path))} find(s)\n")
+    return 1 if refused else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:], os.environ))
