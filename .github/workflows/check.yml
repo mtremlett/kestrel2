@@ -187,7 +187,10 @@ jobs:
         run: |
           git fetch --no-tags --depth=50 origin "${{ github.base_ref }}"
           changed=$(git diff --name-only "origin/${{ github.base_ref }}"...HEAD)
-          guards=$(echo "$changed" | grep -E '^(BUDGET.json|manifest.toml|manifest/|pyproject.toml|check.py|tests/guards/|\.github/)' || true)
+          # The one list of guard paths, the base's copy and this change's: a line taken off still counts.
+          list=tests/guards/guard_paths.txt
+          patterns=$( { git show "origin/${{ github.base_ref }}:$list" || true; cat "$list" || true; } | tr -d '\r' | grep . )
+          guards=$(echo "$changed" | grep -E -f <(echo "$patterns") || true)
           if [ -n "$guards" ]; then
             echo "::warning title=This change touches a guard::$guards"
             echo "THIS CHANGE TOUCHES A GUARD - the operator approves it or it does not merge:"

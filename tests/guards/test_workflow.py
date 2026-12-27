@@ -12,6 +12,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 from types import ModuleType
@@ -375,3 +376,65 @@ def test_a_step_never_sees_the_setting_of_a_landing_on_main(
     planted = dict(os.environ)  #: the breach: a step handed everything, as before
     assert ["KESTREL2_GREEN" in env for env in (*seen, planted)] == [False, True]
     assert seen[0]["KESTREL2_WEIGHTS"] == "handed-on"
+
+
+GUARD_LIST = "tests/guards/guard_paths.txt"
+
+
+def _git(at: Path, *args: str) -> None:
+    who = ["-c", "user.name=planted", "-c", "user.email=planted@example.invalid"]
+    run = ["git", "-C", str(at), *who, *args]
+    subprocess.run(run, check=True, capture_output=True)  # noqa: S603 - a planted repository
+
+
+def _said_of(at: Path, patterns: str, changes: dict[str, str]) -> str:
+    """The workflow's own guard step, run on a planted change to a planted repository."""
+    script = _job("guards-cannot-be-loosened").split("run: |\n", 1)[1]
+    script = script.replace("${{ github.base_ref }}", "main")
+    (at / GUARD_LIST).parent.mkdir(parents=True)
+    (at / GUARD_LIST).write_text(patterns, encoding="utf-8", newline="\n")
+    _git(at, "init", "-q", "-b", "main")
+    _git(at, "add", GUARD_LIST)
+    _git(at, "commit", "-q", "-m", "base")
+    _git(at, "remote", "add", "origin", ".")
+    _git(at, "checkout", "-q", "-b", "planted")
+    for name, text in changes.items():
+        (at / name).parent.mkdir(parents=True, exist_ok=True)
+        (at / name).write_text(text, encoding="utf-8", newline="\n")
+        _git(at, "add", name)
+    _git(at, "commit", "-q", "-m", "planted")
+    git = Path(shutil.which("git") or "git")
+    windows = git.parents[1] / "bin" / "bash.exe"  #: Git's own bash, never WSL's
+    bash = str(windows) if windows.is_file() else "bash"
+    ran = subprocess.run(  # noqa: S603 - the workflow's own step
+        [bash, "-e", "-c", script], cwd=at, check=True, capture_output=True, text=True
+    )
+    return ran.stdout
+
+
+def test_the_guard_list_has_one_home_naming_every_guard_the_rulebook_names() -> None:
+    patterns = (ROOT / GUARD_LIST).read_text(encoding="utf-8").splitlines()
+    assert all(p.startswith("^") for p in patterns), "a blank or open line would match any path"
+    rule = re.search(r"\*\*A guard\*\* \((.*?)\)", (ROOT / "CLAUDE.md").read_text("utf-8"))
+    assert rule
+    for path in [*re.findall(r"`([^`]+)`", rule[1]), "pyproject.toml", GUARD_LIST]:
+        assert any(re.search(p, path) for p in patterns), f"{path} is on no line of {GUARD_LIST}"
+
+
+@pytest.mark.parametrize(
+    ("listed", "changes", "named"),
+    [
+        ("^planted/\n", {"planted/rule.py": "x\n"}, "planted/rule.py"),
+        ("^check\\.py\n", {"check.py": "x\n", GUARD_LIST: "^nothing\n"}, "check.py"),
+        ("^check\\.py\n", {"desk/paper.py": "x\n"}, ""),
+    ],
+    ids=["the-list-is-what-is-read", "a-line-taken-off-still-counts", "no-guard"],
+)
+def test_the_guard_step_names_what_the_one_list_says(
+    tmp_path: Path, listed: str, changes: dict[str, str], named: str
+) -> None:
+    said = _said_of(tmp_path, listed, changes)
+    if named:
+        assert "TOUCHES A GUARD" in said and named in said.splitlines()
+    else:
+        assert "No guard touched." in said
