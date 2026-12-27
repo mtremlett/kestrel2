@@ -508,7 +508,8 @@ def test_a_strategy_in_standing_has_its_death_lines_written_from_its_own_backtes
     done = "close" if name == BLEND else "open"  #: the price its own rule trades at
     prices = [[float(getattr(b, done)) * 100 for b in sealed(f)] for f in judge_board.funds()]
     pence = [round(abs(shares) * prices[n][d]) for d, n, shares in own["trades"]]
-    paid = [judge_book.Costs().of(p) / p for p in pence]
+    at = [prices[n][d] for d, n, _ in own["trades"]]
+    paid = kill_board.one_share_costs(at, judge_book.Costs())
     assert kept.cost.backtest_cost == pytest.approx(statistics.mean(paid))
     a_year = sum(pence) / statistics.mean(own["equity"]) / (len(own["days"]) / 252)
     assert kept.turnover.backtest_turnover == pytest.approx(a_year)

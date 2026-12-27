@@ -20,6 +20,7 @@ from __future__ import annotations
 import functools
 import hashlib
 import importlib
+import itertools
 import os
 import sys
 from collections.abc import Callable, Iterable, Sequence
@@ -30,6 +31,7 @@ from pathlib import Path
 
 from desk import archive, bars, store
 from desk.bars import Source
+from desk.bars_read import BROKERS_ONLY
 from desk.lines import (
     CURRENCY,
     LINES,
@@ -393,6 +395,57 @@ def keep_scored_adjusted(
     return f"; with dividends refused: {', '.join(refused)}" if refused else ""
 
 
+#: The FTSE 100 fund again with its dividends in, kept only where the broker's own prices agree.
+LONDON_ADJUSTED = tuple(
+    replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in YARDSTICKS if ln.symbol == "ISF"
+)
+#: A day's move may differ from the broker's by this much (rounding); a dividend adds up to a tenth.
+AGREE, DIVIDEND = Decimal("0.001"), Decimal("1.1")
+
+
+def _false_falls(answer: Sequence[Bar], broker: Sequence[Bar]) -> list[date]:
+    """The days the answer moves otherwise than the broker's price: a fall the broker never had,
+    or a rise more than a dividend explains, between two days both hold."""
+    mine = {bar.day: bar.close for bar in broker}
+    both = [(bar.day, bar.close, mine[bar.day]) for bar in answer if bar.day in mine]
+    fault = []
+    for (_, was, base), (day, now, price) in itertools.pairwise(both):
+        if not 1 - AGREE <= (now / was) / (price / base) <= DIVIDEND:
+            fault.append(day)
+    return fault
+
+
+def keep_london_adjusted(
+    root: Path, day: date, ask: Callable[..., tuple[Bar, ...]] = archive.fetch
+) -> str:
+    """Ask the archive for each London fund with its dividends in and keep the answer under its
+    twin's name only when, on the days the desk holds the broker's own price, its moves match
+    the broker's but for a rise a dividend explains. A false move is named by its day, and no
+    broker price to check on is said: in either, nothing of the answer is kept."""
+    said = ""
+    answers = archive.gather(
+        LONDON_ADJUSTED, day, functools.partial(ask, since=archive.REFERENCE_SINCE)
+    )
+    for line, answer in answers.items():
+        if isinstance(answer, store.Refused):
+            said += f"; with dividends refused: {line.symbol} ({answer.reason})"
+            continue
+        plain = replace(line, symbol=line.symbol.removesuffix(TAG), adjusted=False)
+        try:
+            broker = bars.daily(root / bars.LIVE, plain, BROKERS_ONLY)
+        except (LookupError, FileNotFoundError):
+            broker = ()
+        false = _false_falls(answer, broker)
+        if len({b.day for b in answer} & {b.day for b in broker}) < 2:
+            said += f"; {line.symbol} not kept: no broker price of {plain.symbol} to check it on"
+        elif false:
+            said += f"; {line.symbol} not kept: moves the broker's price never had on "
+            said += ", ".join(map(str, false))
+        else:
+            archive.keep_reference(root / bars.LIVE, line, answer)
+    return said
+
+
 #: Eight currencies' dollar rates and eight US index closes, as the archive names them: kept
 #: nightly as reference series, never in UNIVERSE, so no study or trade reads them as a line.
 REFERENCE_SERIES = _lines(
@@ -569,6 +622,7 @@ def nightly(
     home = data / "grid" / "store"
     said = refresh(data / bars.LIVE, day, lines, ask, second)
     said += keep_scored_adjusted(data, day, whole) if whole else ""
+    said += keep_london_adjusted(data, day, whole) if whole else ""
     said += keep_series(
         data, day, functools.partial(whole, since=archive.REFERENCE_SINCE) if whole else ask
     )

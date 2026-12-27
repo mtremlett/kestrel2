@@ -1,0 +1,30 @@
+card = "trend/g2401-varadi-high-yield-own-20-day-average.md"
+card_sha256 = "7763b0967fe366a9d94d5c56c0a24605218273e9e3b8e390f913f38e637bb7cc"
+variant = "HYG alone: out of it the page holds SHY, the cash fund, its cost not counted"
+tried = ["its look at 2015 to 2025 of 22 Dec", "the same traded one close later"]
+judged_from = "2015-01-01" # the page's kill line
+lines = ["HYG"]
+when = "every_close"
+fill = "same_close"
+prices = "with_dividends"
+entry = "ratio_over_average"
+exit = "close_at_or_under_average"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { n = 20 }, exit = { n = 20 } }
+
+[[cases]] # the page's: 100 for 20 days, then 101, 102, 99, held after days 21 and 22 alone
+closes = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 101, 102, 99]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0]
+
+[[cases]] # ours: on the 20th close it buys; 21 closes are not yet known
+closes = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 101]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+
+[[cases]] # ours: 101 is under the mean of 20 closes, 101.05, and over that of 19
+closes = [120, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 101]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # ours: 101 is at or under the mean of 20 closes, 101.55, and over those of 19 and 21
+closes = [100, 80, 120, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 110, 101]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]

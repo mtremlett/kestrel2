@@ -21,7 +21,16 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "check.yml"
-STEP = re.compile(r"^ +- step: (\w+)\n(?: +shard: (\d+)/(\d+)\n)?", re.MULTILINE)
+ENTRY = re.compile(r"^ +- step: (\w+(?: \w+)*)\n(?: +shard: (\d+)/(\d+)\n)?", re.MULTILINE)
+#: What a machine runs, word for word: each step its entry names, and one red step is its red.
+SHARE = "${{ matrix.shard && format('--shard {0}', matrix.shard) || '' }}"
+LOOP = f"""        run: |
+          rc=0
+          for step in ${{{{ matrix.step }}}}; do
+            python check.py --only "$step" {SHARE} || rc=1
+          done
+          exit "$rc"
+"""
 
 
 def _check_py() -> ModuleType:
@@ -39,18 +48,48 @@ def _job(name: str) -> str:
     return found[1]
 
 
+def _unread(job: str) -> list[str]:
+    """The lines of the machines' list that ENTRY does not read: a step run twice, or a machine more
+    in another form, would pass unseen."""
+    listed = re.search(r"\n      matrix:\n        include:\n(.*?\n)    \S", job, re.DOTALL)
+    return ENTRY.sub("", listed[1]).splitlines() if listed else ["no list of the known form"]
+
+
 def test_github_runs_every_step_of_the_full_check() -> None:
-    steps = STEP.findall(_job("step"))
-    named = {name for name, _, _ in steps}
-    assert named == {
+    job = _job("step")
+    entries = ENTRY.findall(job)
+    assert _unread(job) == [], "a line of the list is not read by this guard"
+    for odd in ("- {step: lint}", "- shard: 1/8\n            step: unit", "os: [a, b]"):
+        planted = job.replace("        include:\n", f"        include:\n          {odd}\n")
+        assert _unread(planted), f"not seen in the list: {odd}"
+    named = [name for names, part, _ in entries for name in names.split() if part in ("", "1")]
+    assert sorted(named) == sorted(
         name for name, _ in _check_py().FULL
-    }, f"workflow steps {named} differ from check.py's"
-    assert "python check.py --only ${{ matrix.step }}" in _job("step")
+    ), f"workflow steps {named} differ from check.py's, or one runs twice"
+    assert all(names == "unit" for names, part, _ in entries if part), "only unit has shares"
+    assert job.count(LOOP) == 1 and job.count('check.py --only "') == 1
     assert "fail-fast: false" in _job("step")
 
 
+def _machines(text: str) -> int:
+    """How many machines one run of this workflow asks for: its jobs, and each entry of `step`."""
+    jobs = re.findall(r"^  ([\w-]+):$", text.split("\njobs:\n")[1], re.MULTILINE)
+    return len(jobs) - jobs.count("step") + len(ENTRY.findall(text))
+
+
+def test_one_run_asks_for_at_most_twelve_machines() -> None:
+    """GitHub gives the desk about 20 machines at once and one run asked for 24, each some 18 s of
+    setting up: on 27 Dec the shares waited up to 7 minutes for a machine (O812 6.2 item 4)."""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert _machines(text) <= 12, f"one run asks for {_machines(text)} machines"
+    one = "          - step: format lint guards types scenes\n"
+    planted = text.replace(one, "".join(f"          - step: {s}\n" for s in one.split()[2:]))
+    assert _machines(planted) == _machines(text) + 4, "a step given its own machine is not counted"
+    assert _machines(text + "\n  another:\n    runs-on: ubuntu-latest\n") == _machines(text) + 1
+
+
 def test_the_unit_shares_are_one_to_n_with_no_gap() -> None:
-    shares = [(int(i), int(n)) for name, i, n in STEP.findall(_job("step")) if name == "unit"]
+    shares = [(int(i), int(n)) for name, i, n in ENTRY.findall(_job("step")) if name == "unit"]
     assert shares, "the unit step has no shares"
     parts = {n for _, n in shares}
     assert len(parts) == 1, f"the unit shares disagree on how many there are: {shares}"
