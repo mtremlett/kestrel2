@@ -416,10 +416,15 @@ def _within_standing(
 
 def _calm(order: Order, moves: Mapping[str, tuple[float, ...]]) -> None:
     """Refuses a buy of a five-times line whose market (its last twenty returns over its
-    leverage) swings too much; a line with no returns is not asked."""
+    leverage) swings too much, or has under twenty returns to judge it by."""
     line = order.line
     market = tuple(r / line.leverage for r in moves.get(line.symbol, ())[-SWING_DAYS:])
-    if market and (why := five_times_refusal(Decimal(line.leverage), market)):
+    if line.leverage >= 5 and len(market) < SWING_DAYS:
+        raise Refused(
+            f"{order.order_id}: {line.symbol} has {len(market)} daily moves, "
+            f"under {SWING_DAYS}: its swing cannot be judged"
+        )
+    if why := five_times_refusal(Decimal(line.leverage), market):
         raise Refused(f"{order.order_id}: {why}")
 
 
