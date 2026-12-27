@@ -191,9 +191,13 @@ def test_four_buys_go_once_across_two_rounds_and_a_fifth_new_line_is_refused_by_
 def test_lines_up_twelve_per_cent_since_the_month_end_are_sized_at_its_close_and_stop(
     tmp_path: Path,
 ) -> None:
-    from desk.balanced import BALANCED_LINES, _aims
+    from desk.balanced import _aims
 
-    up = {ln: _bar(date(2027, 1, 5), b[-1].close * Decimal("1.12")) for ln, b in _planted().items()}
-    saved = {ln: [*b, up[ln]] for ln, b in _planted().items()}
-    aims = _aims(tmp_path, saved, RATES, (date(2027, 1, 6), up[LINE["VUAG"]].day), ROOM)
-    assert isinstance(aims, dict) and set(aims) == {ln.symbol for ln in BALANCED_LINES}
+    def aims(rise: str) -> object:  #: a bar of 5 January, its close this much over the year's last
+        on, planted = date(2027, 1, 5), _planted()
+        saved = {ln: [*b, _bar(on, b[-1].close * Decimal(rise))] for ln, b in planted.items()}
+        return _aims(tmp_path, saved, RATES, (date(2027, 1, 6), on), ROOM)
+
+    flat = aims("1")
+    assert isinstance(flat, dict) and set(flat) == set(FOUR) and min(flat.values()) > 0
+    assert aims("1.12") == flat  #: the 12% rise moves neither the swing, the price nor the stop
