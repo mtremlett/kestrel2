@@ -226,6 +226,8 @@ def live_world(
 ) -> Account:
     """One world lived from its seed alone, under folder (kept, emptied as the world starts),
     on a census of its own, and its account; if it dies, its account so far and what it died of."""
+    book_fills._kind.cache_clear()  #: a world is lived cold: a part a warm cache spares is
+    book_fills._side.cache_clear()  #: still a part the census sees, in a spawned process or not
     census = Census(PATH)  #: the making of a world is SimCity's own work, and no scenario's
     life, died, fault = None, "", None
     try:
