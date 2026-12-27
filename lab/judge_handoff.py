@@ -135,16 +135,15 @@ def _written(root: Path, name: str, door: Door, judged: date, day: date) -> str:
 def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], dict[str, str]]:
     """The file's words: the last finished session, and a row for each strategy in standing at it,
     a pass first, then a trial, then the weather's best, each once and each its own ticket's lines
-    (`judge_ticket.make`, sized at the dollar the desk last kept). A HALT NEVER DELAYS A SALE
-    (RB-387): under one, or a NO-GO, no ticket is made and the file says why, its lines there only
-    so the desk sells what a strategy has left. A machinery test has none.
-    A jump that waits to be checked stops the buys of the strategies on that fund, and no sale.
-    With it, each strategy its death lines do not clear, each card's row refused, and why.
-    ValueError, by name, on prices not fresh or not whole, or a store that is locked."""
+    (`judge_ticket.make`, sized at the dollar the desk last kept), a machinery test none. NOTHING
+    DELAYS A SALE (RB-387): under a halt or a NO-GO, or on a fund whose jump waits to be checked, no
+    ticket is made and the file says why, its lines there only so the desk sells what is left. With
+    it, each strategy its death lines do not clear, each card's row refused, and why. ValueError,
+    by name, on prices not fresh or not whole, or a store that is locked."""
     if found := judge_fresh.faults(door, now):
         raise ValueError("; ".join(found))
-    root, sound, funds = data / ROOT, judge_trial.sound(data), judge_board.funds()
-    day = judge_ticket._last(door, funds)[0].day
+    root, sound = data / ROOT, judge_trial.sound(data)
+    day = judge_ticket._last(door, judge_board.funds())[0].day
     if not (ladder := judge_counted.standing(data)).proven:
         return _carried(root, day, ladder), {}
     tiers = (judge_trial.passed(data), judge_trial.on_trial(data), judge_top.on_trial(data, day))
@@ -158,12 +157,11 @@ def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], dict
     fx = rate(root, "USD", day) if tier_of and not no_buys else None
     rows, whole = [], judge_trial.seen_whole(data, judge_trial.last_years(data))
     for name, tier in tier_of.items():
-        lines, late = list[str](), dict[str, str]()
         try:
             jumped = judge_ticket.doubt(name, door)  #: lines for the sales alone, as if late
             lines = _lines(data, name, door, now, None if jumped else fx)
-            out |= {name: jumped} if jumped else {}
             late = {"late": day.isoformat()} if jumped else {}
+            out |= {name: jumped} if jumped else {}
         except (ValueError, Refused) as why:
             if name not in card_board.names():
                 raise
@@ -195,11 +193,10 @@ def _lines(data: Path, name: str, door: Door, now: datetime, fx: Decimal | None)
     """The London lines the strategy wants held: its made ticket's, or with no `fx`, as when nothing
     may be bought, only what it holds."""
     if fx is None:
-        funds = [fund for fund, _, _ in judge_ticket.wanted(name, door, data, now)]
-    else:
-        made = judge_ticket.make(name, door, data / ROOT, fx, data, now)
-        funds = [buy.line for buy in made]
-    return [judge_ticket.TWIN[fund.symbol] for fund in funds]
+        held = judge_ticket.wanted(name, door, data, now)
+        return [judge_ticket.TWIN[fund.symbol] for fund, _, _ in held]
+    made = judge_ticket.make(name, door, data / ROOT, fx, data, now)
+    return [judge_ticket.TWIN[buy.line.symbol] for buy in made]
 
 
 def _last_handed(root: Path, name: str) -> tuple[date, tuple[str, ...]] | None:
