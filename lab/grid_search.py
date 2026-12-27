@@ -101,10 +101,10 @@ WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
     "rsi_range_grid": tuple(
         (n, under, over) for n in range(5, 56) for under in range(1, 41) for over in range(60, 91)
     ),
-    "stoch_rsi_mean_revert": tuple(
+    "stoch_rsi_revert": tuple(
         (n, buy, sell) for n in range(7, 22) for buy in (10, 20, 30) for sell in (70, 80, 90)
     ),
-    "mfi_mean_revert": tuple(
+    "mfi_revert": tuple(
         (n, buy, sell) for n in range(7, 22) for buy in (20, 30, 40) for sell in (60, 70, 80)
     ),
     "bbands_mean_revert": tuple(

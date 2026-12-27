@@ -4,10 +4,12 @@ import importlib
 import importlib.util
 import pkgutil
 import types
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -206,8 +208,6 @@ def test_four_mean_reversion_families_in_their_own_files_are_answered_ranged_and
     whole = {
         "z_score_mean_revert": 101 * 21 * 2,
         "rsi_range_grid": 51 * 40 * 31,
-        "stoch_rsi_mean_revert": 15 * 3 * 3,
-        "mfi_mean_revert": 15 * 3 * 3,
     }
     for name, size in whole.items():
         assert name in cell.FAMILIES, f"{name}: the cell does not answer it"
@@ -221,14 +221,6 @@ def test_four_mean_reversion_families_in_their_own_files_are_answered_ranged_and
             grid_zscore.family(p.close, [(20, Decimal("1.5"), Decimal(0))]),
         ),
         "rsi_range_grid": ((14, 30, 70), grid_rsi_range.family(p.close, [(14, 30, 70)])),
-        "stoch_rsi_mean_revert": (
-            (14, 20, 80),
-            grid_stoch_rsi.family(p.close, [(14, 20, 80)]),
-        ),
-        "mfi_mean_revert": (
-            (14, 20, 80),
-            grid_money_flow.family(p.high, p.low, p.close, p.volume, [(14, 20, 80)], line="XYZ"),
-        ),
     }
     for name, (setting, (enter, stay, unsure)) in own.items():
         if unsure.any():
@@ -305,3 +297,48 @@ def test_heavy_volume_breakout_is_searched_under_his_stops_and_its_twin_file_is_
     bad = (*walk[:400], replace(walk[400], volume=-1), *walk[401:])
     with pytest.raises(ValueError, match="volume"):
         grid_search.search("rel_volume_breakout", bad, settings, tmp_path / "bad")
+
+
+def test_stochastic_rsi_and_money_flow_are_searched_at_his_ranges_under_his_stops(
+    tmp_path: Path,
+) -> None:
+    """`search` takes "stoch_rsi_revert" and "mfi_revert" (length, buy under, sell over), each
+    listed whole at his ranges; a buy only where the family's own rule says buy, held only
+    while it says stay, under each of his three stops; money flow refuses untrusted volume."""
+    his = {
+        "stoch_rsi_revert": ((10, 20, 30), (70, 80, 90)),
+        "mfi_revert": ((20, 30, 40), (60, 70, 80)),
+    }
+    for name, (buys, sells) in his.items():
+        assert name in cell.FAMILIES, f"the search knows no family named {name}"
+        whole = tuple((n, b, s) for n in range(7, 22) for b in buys for s in sells)
+        assert grid_search.WHOLE_RANGES[name] == whole, f"{name}: not listed whole at his range"
+    walk = _walk(3, 800)
+    high, low, close, volume = (
+        np.array([float(getattr(b, f)) for b in walk]) for f in ("high", "low", "close", "volume")
+    )
+    rules: dict[str, Callable[[Any], Any]] = {
+        "stoch_rsi_revert": lambda s: grid_stoch_rsi.family(close, [s]),
+        "mfi_revert": lambda s: grid_money_flow.family(high, low, close, volume, [s], line="XYZ"),
+    }
+    settings = {
+        "stoch_rsi_revert": ((7, 30, 70), (14, 20, 80)),
+        "mfi_revert": ((7, 40, 60), (14, 30, 70)),
+    }
+    for name, rule in rules.items():
+        found = grid_search.search(name, walk, settings[name], tmp_path / name)
+        assert found.tried == len(settings[name]) * 3, f"{name}: not three rows a setting"
+        made = 0
+        for row in found.rows:
+            if row.refused:
+                continue
+            enter, stay, _ = rule(row.setting)
+            for bought, sold, _, _ in row.trades:
+                assert enter[0][bought - 1], f"{name} {row.setting} {row.stop} bought unbidden"
+                end = len(walk) if sold is None else sold - 1
+                assert stay[0][bought:end].all(), f"{name} {row.setting} {row.stop} held out"
+                made += 1
+        assert made, f"{name} made no trade"
+    bad = (*walk[:400], replace(walk[400], volume=-1), *walk[401:])
+    with pytest.raises(ValueError, match="volume"):
+        grid_search.search("mfi_revert", bad, settings["mfi_revert"], tmp_path / "bad")
