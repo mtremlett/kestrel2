@@ -33,3 +33,24 @@ def test_a_combination_keeps_only_the_parts_that_earn_on_later_years_one_a_famil
     six = (*parts, Part("e", "macd_zero_cross", a), Part("f", "cci_trend", b))
     with pytest.raises(ValueError, match="6"):
         grid_combo.earned(six, gains, cut)
+
+
+def test_combinations_are_listed_one_a_family_under_the_phase_budget_with_the_whole_count_told() -> (  # noqa: E501 - the card names this test
+    None
+):
+    """Four families of 2, 2, 2 and 1 settings make 20 threes and 8 fours: 28 in all."""
+    settings = {"ema_cross": 2, "bollinger_squeeze": 2, "rsi_mean_revert": 2, "williams_r": 1}
+    listed = grid_combo.variants(settings, cap=10)
+    assert listed.total == 28
+    assert len(listed.chosen) == 10
+    for variant in listed.chosen:
+        families = [family for family, _ in variant]
+        assert 3 <= len(families) <= 5
+        assert len(set(families)) == len(families)
+        assert all(0 <= at < settings[family] for family, at in variant)
+    assert len(set(listed.chosen)) == 10
+    assert grid_combo.variants(settings, cap=10) == listed
+    assert len(grid_combo.variants(settings, cap=100).chosen) == 28
+    assert grid_combo.PHASE_CAP == 100_000
+    with pytest.raises(ValueError, match="cap"):
+        grid_combo.variants(settings, cap=0)
