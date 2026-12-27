@@ -8,7 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from test_lab_ladder import EDGE, ISF, VUSA, _door, _set
+from test_lab_ladder import EDGE, ISF, VUSA, _door, _set, shares_once  # noqa: F401 - used by name
 from test_lab_stress import GFC, MAY, _flash, _stress
 
 from lab import (
