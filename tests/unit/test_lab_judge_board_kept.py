@@ -114,11 +114,11 @@ def test_a_new_start_with_the_store_proves_no_rung_on_its_planted_markets_again_
     whose code changed is proved again alone."""
     proved: list[str] = []
 
-    def spied(rung: judge.Rung, _col: object) -> list[str]:
+    def spied(rung: judge.Rung) -> bool:
         proved.append(rung.name)
-        return []
+        return True
 
-    monkeypatch.setattr(judge, "faults", spied)
+    monkeypatch.setattr(judge_board, "_stands", spied)
     monkeypatch.setattr(judge_board, "_asked", lambda *_, **__: True)
     lines = tuple(replace(ln, symbol=f"{ln.symbol}T") for ln in judge_board.funds())
     days = [d for d in (date(2020, 1, 1) + timedelta(n) for n in range(1100)) if d.weekday() < 5]
@@ -152,9 +152,9 @@ def test_a_new_start_with_the_store_proves_no_rung_on_its_planted_markets_again_
         assert start() == [], "a second start proves no rung again"
         real = judge_board._code_digest
         monkeypatch.setattr(
-            judge_board, "_code_digest", lambda rung: real(rung) + ("+" if rung == "costs" else "")
+            judge_board, "_code_digest", lambda rung: real(rung) + ("+" if rung == "crash" else "")
         )
-        assert start() == ["costs"], "only the changed rung is proved again"
+        assert start() == ["crash"], "only the changed rung is proved again"
         monkeypatch.setitem(judge.OWNER, "dead", "costs")
         assert "years" in start(), "a market given another owner is proved against again"
     finally:
