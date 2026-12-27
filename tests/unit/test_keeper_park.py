@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from desk import bars, keeper, keeper_receipt, venues
+from desk import bars, keeper, keeper_live, keeper_receipt, live, venues
 from desk.bars import Five, Source
 from desk.lines import Line
 from desk.store import Bar
@@ -245,9 +245,9 @@ def test_the_minute_run_says_each_traded_lines_age_and_a_stopped_feed_once(
         kept.five(line, [_bar(10, 100), _bar(5, 100)])  # the newest ends Mon 16 Nov 10:00
     monkeypatch.setattr(keeper, "TRADED", (line,))
     monkeypatch.setattr(keeper, "POLLED_LINES", (line,))  # the receipt reads this line alone
-    monkeypatch.setattr(keeper.live, "minutes", lambda *_, **__: None)
+    monkeypatch.setattr(live, "minutes", lambda *_, **__: None)
     round_ = "live: one-minute bars asked for 1 lines, 0 stale"
-    monkeypatch.setattr(keeper.keeper_live, "minute_round", lambda *_: (round_, []))
+    monkeypatch.setattr(keeper_live, "minute_round", lambda *_: (round_, []))
     runs: dict[int, list[str]] = {}
     for minute in range(1, 18):
         assert keeper.main(tmp_path, NOW + timedelta(minutes=minute), ["--live"]) == 0
