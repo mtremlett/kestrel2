@@ -26,6 +26,7 @@ from lab import (
     judge_catalogue,
     judge_costs,
     judge_final,
+    judge_rung_alive,
     judge_rung_chance,
     judge_rung_command,
     judge_rung_crash,
@@ -73,8 +74,7 @@ def _stress(h: Holdings, marks: Marks) -> Figure:
 
 
 def _alive(h: Holdings, marks: Marks) -> Figure:
-    tail = _prices(h)[:, -int(marks["sessions"]) - 1 :]
-    return float((~(np.nanmax(tail, axis=1) > np.nanmin(tail, axis=1))).sum()), 0.0
+    return float(judge_rung_alive.stopped(h, dict(marks))), 0.0
 
 
 def _command(h: Holdings, marks: Marks) -> Figure:

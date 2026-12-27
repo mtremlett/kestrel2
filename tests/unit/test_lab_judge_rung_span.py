@@ -19,7 +19,8 @@ SPAN_OWNS = ("short", "late", "holed", "one-hole")
 def test_a_market_every_line_of_which_lacks_its_last_first_or_a_middle_session_is_refused_by_the_span_rung_alone(  # noqa: E501 - the check is named by the card
 ) -> None:
     """The span rung owns exactly the short, late and holed markets, and the one with a hole in one
-    line alone, refuses each on five seeds of five, passes a true edge on five of five, is placed, and its answers are right."""
+    line alone, refuses each on five seeds of five, passes a true edge on five of five, is
+    placed, and its answers are right."""
     span = importlib.import_module("lab.judge_rung_span")
     got = span.placed()
     assert got.owns == dict.fromkeys(SPAN_OWNS, "span")
