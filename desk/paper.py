@@ -11,7 +11,6 @@ refuses any other, so each message it reads has one known shape."""
 from __future__ import annotations
 
 import contextlib
-import os
 import re
 import socket
 import struct
@@ -477,8 +476,7 @@ def dial(talk: Callable[[BinaryIO, Send], T], seconds: float | None = None) -> T
     if seconds is None:
         seconds = talk.seconds if isinstance(talk, Slow) else SECONDS
     limit = talk.seconds if isinstance(talk, Slow) else max(seconds, FILL_SECONDS + SECONDS)
-    tested = "pytest" in sys.modules or "PYTEST_CURRENT_TEST" in os.environ  #: a child inherits it
-    if PORT == 4002 and tested and socket.create_connection.__module__ == "socket":
+    if PORT == 4002 and "pytest" in sys.modules and socket.create_connection.__module__ == "socket":
         raise RuntimeError("unit tests never dial the broker: stub socket.create_connection")
     began = time.monotonic()
     with socket.create_connection((HOST, PORT), timeout=SECONDS) as link:

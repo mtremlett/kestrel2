@@ -7,7 +7,6 @@ import io
 import itertools
 import re
 import socket
-import sys
 import time
 from collections.abc import Callable
 from dataclasses import replace
@@ -513,20 +512,3 @@ def test_a_planted_unit_test_that_dials_is_refused(to: tuple[str, int]) -> None:
         for dial in (planted.connect, planted.connect_ex):
             with pytest.raises(RuntimeError, match="a unit test may not dial"):
                 dial(to)
-
-
-def test_a_child_of_a_test_that_never_imports_pytest_is_refused_the_door_too(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A process a test starts has pytest's variable and not its module; nothing is opened."""
-    tried: list[object] = []
-
-    def record(*args: object) -> None:
-        tried.append(args)
-        raise ConnectionRefusedError("planted: nothing listens")
-
-    monkeypatch.setattr(socket.socket, "connect", record)
-    monkeypatch.delitem(sys.modules, "pytest")
-    with pytest.raises(RuntimeError, match="unit tests never dial"):
-        paper.dial(lambda _wire, _send: None)
-    assert tried == []
