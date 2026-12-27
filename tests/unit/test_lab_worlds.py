@@ -71,7 +71,7 @@ def test_every_kind_of_market_comes_back_as_planted_over_many_seeds() -> None:
     code = "from lab.worlds import Plant, make; import hashlib; print(hashlib.sha256("
     code += "make(7, Plant(1.0)).returns.tobytes()).hexdigest())"
     other_process = subprocess.run(  # noqa: S603 - our own interpreter and a fixed program
-        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True, timeout=300
     ).stdout.strip()
     assert other_process == hashlib.sha256(one.returns.tobytes()).hexdigest()
     for sharpe in (1.0, 0.7, 0.4):
