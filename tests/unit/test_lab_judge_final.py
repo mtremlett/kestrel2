@@ -1,6 +1,7 @@
 """One strategy's final answer from all its rungs (PLUMB 10b-0)."""
 
 import json
+import tempfile
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from functools import partial
@@ -20,6 +21,7 @@ from lab import (
     judge_counted,
     judge_crash,
     judge_final,
+    judge_kept,
     judge_luck,
     judge_rates,
     judge_results,
@@ -135,29 +137,41 @@ def test_one_seeded_strategy_is_answered_by_every_rung_on_one_market_with_a_cras
     assert judge_final.answer_on_one_market(0, 0.0).verdict is Verdict.REFUSED
 
 
+KEPT = Path(tempfile.gettempdir()) / "kestrel2_short_counts"  #: kept across runs
+
+
 def test_the_final_answers_on_short_planted_markets_hold_their_frozen_rates() -> None:
     """On 40 fixed seeds of 8-year markets with a crash named mid-market, no edge and a ride on the
     market each pass in at most 1 and reach the paper trial or better as counted, and a true
     edge of 1.0 passes in at least 2: the rates the door reads, measured 18 Dec (3 of 40 passed)."""
-    better = (Verdict.PASSED, Verdict.PAPER_TRIAL)
-    years, rates = judge_final.SHORT_YEARS, judge_final.SHORT_RATES
-    for kind, (sharpe, ride) in {
-        "flat": (0.0, False),
-        "rides": (0.0, True),
-        "edge": (1.0, False),
-    }.items():
-        got = []
-        for seed in judge_final.SHORT_SEEDS:
-            strategy, named = judge_final.crashed(seed, sharpe, years)
-            if ride:
-                strategy = judge_final.riding(seed, years)
-            got.append(judge_final.answer(strategy, named, seed).verdict)
-        passed, trial = got.count(Verdict.PASSED), sum(v in better for v in got)
+    rates = judge_final.SHORT_RATES
+    for kind in judge_final.PLANTED_KINDS:
+        passed, trial = judge_final.short_counts(judge_kept.Store(KEPT), kind)
         if kind == "edge":
             assert passed >= rates[kind][0], (kind, passed)
         else:
             assert passed <= rates[kind][0], (kind, passed)
             assert trial <= rates[kind][1], (kind, trial)
+
+
+def test_the_short_rates_count_is_answered_once_for_its_code_and_read_back_after(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """RB-931: the forty short planted markets of one kind are answered once for the code that
+    made the count and read back after; another kind is counted on its own."""
+    answered: list[int] = []
+
+    def counted(*asked: Any) -> judge_final.Final:
+        answered.append(asked[2])
+        return judge_final.Final(Verdict.PASSED, (), 0.3)
+
+    monkeypatch.setattr(judge_final, "answer", counted)
+    first = judge_final.short_counts(judge_kept.Store(tmp_path), "edge")
+    second = judge_final.short_counts(judge_kept.Store(tmp_path), "edge")
+    assert first == second == (40, 40)
+    assert len(answered) == 40, f"the short markets were answered {len(answered)} times"
+    judge_final.short_counts(judge_kept.Store(tmp_path), "flat")
+    assert len(answered) == 80, "a kind of its own is counted on its own"
 
 
 def test_the_vault_is_read_once_by_the_final_judge_and_never_by_a_search(tmp_path: Path) -> None:
