@@ -3653,3 +3653,7 @@ Check: tests/unit/test_command_preflight_died.py::test_a_red_simcity_night_is_to
 ## 2026-12-27 - A plan edit landing on main skips the unit tests that do not read it
 His words, 27 Dec: "yes", to 'May plan-only edits landing on main skip the tests that don't read the plan?' Measured from main's last green commit, so unproven code still brings every test. About 50 machine-minutes a landing become 10.
 Check: tests/unit/test_check.py::test_a_landing_of_docs_alone_since_mains_last_green_check_runs_their_readers_alone, seen failing first.
+
+## 2026-12-27 — twenty lines on paper, ten ladder trials
+
+His words, 27 Dec, to "raising the desk's paper limit from 5 to 20 holdings": "ok", and "i am happy with a limit of 100 if it helps us mitigate bugs and make a robust desk". On paper the desk may hold twenty lines and the ladder ten open trials of one share. Each line stays at most a fifth of the capital; open risk 3%, one market 40%, the loss and fall limits and the new lines a day are unchanged. Real money stays at five. Check: `test_on_paper_the_desk_holds_twenty_lines_and_ten_trials_each_line_still_a_fifth` (card money-paper-holds-twenty-lines-and-ten-trials).
