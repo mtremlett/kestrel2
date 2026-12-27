@@ -3,13 +3,16 @@ over the day: the median and the worst tenth, as a per cent of the middle."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-from datetime import datetime, timedelta
+import sys
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from math import ceil
 from statistics import median
 
-from desk import venues
+from desk import lines, venues
+from desk.lines import Line
+from desk.store import Refused
 
 Quote = tuple[datetime, Decimal, Decimal]  #: a minute (UTC), its bid, its ask
 Measure = tuple[Decimal, Decimal]  #: the median half spread and its worst tenth, per cent
@@ -51,3 +54,51 @@ def measure(line: str, venue: str, quotes: Iterable[Quote]) -> dict[str, Measure
         if minute >= session.close - EDGE:
             windows["close"].append(value)
     return {name: _measure(values, line, name) for name, values in windows.items()}
+
+
+JUDGED_FUNDS = ("VUAG", "CSP1", "EQQQ", "SGLN", "IBTM")  #: the London funds the ladder judges
+WEEKS = 13
+Asked = tuple[Line, date]
+Ask = Callable[[Sequence[Asked]], Mapping[Asked, "tuple[Quote, ...] | Refused"]]
+
+
+def _fund_row(symbol: str, got: Mapping[date, tuple[Quote, ...] | Refused]) -> str:
+    """One fund's line: weeks read, the three windows pooled, each week not read with its reason."""
+    kept: list[Quote] = []
+    lacking: list[str] = []
+    for day in sorted(got):
+        quotes = got[day]
+        try:
+            if isinstance(quotes, Refused):
+                raise ValueError(quotes.reason)
+            measure(symbol, "LSE", quotes)
+        except ValueError as fault:
+            lacking.append(f"{day} {fault}")
+            continue
+        kept.extend(quotes)
+    head = f"{symbol} {WEEKS - len(lacking)} of {WEEKS} weeks"
+    told = "; ".join(lacking)
+    if not kept:
+        return f"{head} not measured; not read: {told}"
+    said = measure(symbol, "LSE", kept)
+    cells = " ".join(f"{name} {said[name][0]:.4f} {said[name][1]:.4f}" for name in said)
+    return f"{head} {cells}" + (f"; not read: {told}" if lacking else "")
+
+
+def thirteen_weeks(day: date, ask: Ask) -> str:
+    """The five funds' half spreads over the thirteen weeks up to the day, a line a fund."""
+    days = [day - timedelta(weeks=n) for n in range(WEEKS)]
+    wanted = [(lines.held("LSE", symbol), d) for symbol in JUDGED_FUNDS for d in days]
+    given = ask(wanted)
+    return "\n".join(
+        _fund_row(symbol, {d: given[(lines.held("LSE", symbol), d)] for d in days})
+        for symbol in JUDGED_FUNDS
+    )
+
+
+if __name__ == "__main__":
+    from desk import history
+
+    now = datetime.now(UTC)
+    said = thirteen_weeks(now.date(), lambda wanted: history.quotes(wanted, now))
+    sys.stdout.write(said + "\n")
