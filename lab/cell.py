@@ -515,7 +515,8 @@ def family(
         enter, stay = FAMILIES[name](p, settings)
     except grid.TooClose as fault:
         if len(settings) > 1:
-            return [row for one in settings for row in family(name, bars, [one], adx)]
+            more = () if adx is None else (adx,)
+            return [row for one in settings for row in family(name, bars, [one], *more)]
         return [dict.fromkeys(STOP_BLOCKS, str(fault))]
     if strong is not None:
         enter = enter & strong
