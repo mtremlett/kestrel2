@@ -193,7 +193,14 @@ class _Counts:
         left = self._shares[owner, f.symbol] = (was := self._shares[owner, f.symbol]) + f.quantity
         told = f"{f.quantity}, {owner.value} left {left}"
         buyback = orders.strategy_of(f.order_id) == orders.BUYBACK
-        if buyback and left > 0 or f.quantity > 0 >= was:
+        if (
+            buyback
+            and left > 0
+            or f.quantity > 0 >= was
+            or f.quantity > 0
+            and owner is _Owner.DESK
+            and self._unnamed(owner, f.symbol)
+        ):
             self._opened[owner, f.symbol] = f
         if buyback:
             self.short.pop(f.symbol, None)
@@ -203,6 +210,13 @@ class _Counts:
                 self.short.setdefault(f.symbol, []).extend(_differs(f, "shares", told, -was))
             return []
         return [] if owner is _Owner.DESK else self._over(f, owner, left, told)
+
+    def _unnamed(self, owner: _Owner, symbol: str) -> bool:
+        """The line's opening fill was a stranger's or a buy-back's: no rule's."""
+        return orders.strategy_of(self._opened[owner, symbol].order_id) in (
+            "stranger",
+            orders.BUYBACK,
+        )
 
     def _over(self, f: Fill, owner: _Owner, left: int, told: str) -> list[Mismatch]:
         """A buy past the limit of an owner that is not the desk."""

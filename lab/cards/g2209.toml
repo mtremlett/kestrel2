@@ -1,0 +1,62 @@
+card = "calendar/g2209-holy-thursday.md"
+card_sha256 = "dbb56a2c1fcc4a79dca1d43281793ec392d0abc66b1da355bd29d70b4add7b64"
+variant = "our SPY form; its one day is g2720's last, Holy Thursday: the two are near one bet"
+tried = []
+lines = ["SPY"]
+fill = "same_close"
+prices = "with_dividends"
+
+[[cases]] # the card: Good Friday on 2 April 2021
+from = "2021-03-01"
+to = "2021-05-28"
+trades = ["2021-03-31", "2021-04-01"]
+
+[[cases]] # the card: Good Friday on 15 April 2022, the week of the post
+from = "2022-03-01"
+to = "2022-05-31"
+trades = ["2022-04-13", "2022-04-14"]
+
+[when.window] # bought at the close of the session before the last one before Good Friday
+source = "Good Friday, two days before Easter Sunday by the Gregorian rule: any church table"
+from = -2
+to = -1
+dates = [
+    {day = 1993-04-09, known = 1992-12-31},
+    {day = 1994-04-01, known = 1992-12-31},
+    {day = 1995-04-14, known = 1992-12-31},
+    {day = 1996-04-05, known = 1992-12-31},
+    {day = 1997-03-28, known = 1992-12-31},
+    {day = 1998-04-10, known = 1992-12-31},
+    {day = 1999-04-02, known = 1992-12-31},
+    {day = 2000-04-21, known = 1992-12-31},
+    {day = 2001-04-13, known = 1992-12-31},
+    {day = 2002-03-29, known = 1992-12-31},
+    {day = 2003-04-18, known = 1992-12-31},
+    {day = 2004-04-09, known = 1992-12-31},
+    {day = 2005-03-25, known = 1992-12-31},
+    {day = 2006-04-14, known = 1992-12-31},
+    {day = 2007-04-06, known = 1992-12-31},
+    {day = 2008-03-21, known = 1992-12-31},
+    {day = 2009-04-10, known = 1992-12-31},
+    {day = 2010-04-02, known = 1992-12-31},
+    {day = 2011-04-22, known = 1992-12-31},
+    {day = 2012-04-06, known = 1992-12-31},
+    {day = 2013-03-29, known = 1992-12-31},
+    {day = 2014-04-18, known = 1992-12-31},
+    {day = 2015-04-03, known = 1992-12-31},
+    {day = 2016-03-25, known = 1992-12-31},
+    {day = 2017-04-14, known = 1992-12-31},
+    {day = 2018-03-30, known = 1992-12-31},
+    {day = 2019-04-19, known = 1992-12-31},
+    {day = 2020-04-10, known = 1992-12-31},
+    {day = 2021-04-02, known = 1992-12-31},
+    {day = 2022-04-15, known = 1992-12-31},
+    {day = 2023-04-07, known = 1992-12-31},
+    {day = 2024-03-29, known = 1992-12-31},
+    {day = 2025-04-18, known = 1992-12-31},
+    {day = 2026-04-03, known = 1992-12-31},
+    {day = 2027-03-26, known = 1992-12-31},
+    {day = 2028-04-14, known = 1992-12-31},
+    {day = 2029-03-30, known = 1992-12-31},
+    {day = 2030-04-19, known = 1992-12-31},
+]

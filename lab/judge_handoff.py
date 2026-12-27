@@ -51,6 +51,7 @@ from lab import (
     judge_trial,
     kill_board,
 )
+from lab.judge_counted import MARK_SHOWN
 from lab.judge_final import Verdict
 from lab.judge_holdings import Holdings
 from lab.judge_kept import Store
@@ -143,6 +144,8 @@ def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], dict
         raise ValueError("; ".join(found))
     root, sound, funds = data / ROOT, judge_trial.sound(data), judge_board.funds()
     day = judge_ticket._last(door, funds)[0].day
+    if not (ladder := judge_counted.standing(data)).proven:
+        return _carried(root, day, ladder), {}
     tiers = (judge_trial.passed(data), judge_trial.on_trial(data), judge_top.on_trial(data, day))
     tier_of = dict[str, str]()
     for tier, names in zip(tickets.TIERS, tiers, strict=True):
@@ -168,6 +171,20 @@ def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], dict
         row = {"strategy": name, "tier": tier, "symbols": lines, "answer": sound[name]}
         rows.append(row | {"judged": _judged(name, whole)} | late)
     return {"day": day.isoformat(), "no_buys": no_buys, "tickets": rows}, out
+
+
+def _carried(root: Path, day: date, ladder: judge_counted.Standing) -> dict[str, object]:
+    """The file under a ladder with no proven count (RB-1063): no strategy was judged, so each
+    ticket of the file before is kept as it was, so nothing is sold on that account, but a card's
+    row refused now; nothing is bought, and why is said. ValueError, by name, on a file before
+    that the desk refuses too, which is left as it was."""
+    rows = []
+    if tickets.handed(root).day is not None:
+        file = root / tickets.TICKETS_ON
+        kept = json.loads(file.read_text(encoding="utf-8"))  # bounded: a row a strategy
+        rows = [row for row in kept["tickets"] if not judge_ticket.barred(row["strategy"])]
+    why = f"no strategy was judged: the ladder {ladder.ladder[:MARK_SHOWN]} is {ladder.why}"
+    return {"day": day.isoformat(), "no_buys": why, "tickets": rows}
 
 
 def _lines(data: Path, name: str, door: Door, now: datetime, fx: Decimal | None) -> list[str]:

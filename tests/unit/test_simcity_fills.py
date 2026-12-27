@@ -718,3 +718,23 @@ def test_the_months_are_lived_once_for_every_test_that_reads_them_as_lived() -> 
         "test_a_buy_sized_under_an_earlier_fee_schedule_replays_under_the_fees_of_its_day"
     ], f"tests living the months again by themselves: {tests}"
     assert len(shared) == 1, f"the months lived by {shared}, not one shared life"
+
+
+def test_a_rules_buy_onto_a_strangers_or_a_buy_backs_shares_is_named_the_lines_holder() -> None:
+    """RB-466: the holder is the rule that bought, never lost behind shares no rule opened."""
+    on = date(2026, 12, 1)
+
+    def fill(name: str, quantity: int, n: int) -> Fill:
+        return Fill(f"e{n}", f"20261201-{name}-NVDA", "NVDA", quantity, Decimal(10), on)
+
+    counts = simcity_fills._Counts()
+    counts.add(fill("stranger", 2, 1))
+    assert counts.rules(simcity_fills._Owner.DESK) == {}, "a stranger's shares are no rule's"
+    counts.add(fill("rsi2", 3, 2))
+    assert counts.rules(simcity_fills._Owner.DESK) == {"NVDA": "rsi2"}
+    past = simcity_fills._Counts()
+    for n, (name, quantity) in enumerate(
+        (("rsi2", 1), ("goflat", -2), ("buyback", 3), ("rsi2", 1))
+    ):
+        past.add(fill(name, quantity, n))
+    assert past.rules(simcity_fills._Owner.DESK) == {"NVDA": "rsi2"}
