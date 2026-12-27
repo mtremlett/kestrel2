@@ -1,0 +1,65 @@
+card = "reversal/g735-house-week-vwap-1pct-reversion.md"
+card_sha256 = "db8aa59e7def94e42153688c65e08aa857eb313d0c26470a3570ce51d483220c"
+variant = "the first day of a fall under the week's VWAP alone; near one bet with g622"
+tried = ["the old house code's rule: its numbers are not trusted, so no figure is printed"]
+family = "a dip bought on the first day of its fall"
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "with_dividends"
+sum = "fixed"
+entry = "first_day_under_week_vwap"
+exit = "back_over_avwap_week"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { pct = 1, wait = 120 }, exit = {} }
+
+[[cases]] # the page's week, begun on a Monday: in after Tuesday's close, out after Thursday's
+before = { bars = 124, close = 100 }
+bars = [[101, 99, 100], [100, 97, 97.5], [98, 96, 96.5], [99.5, 97, 99]]
+wants = [0, 1, 1, 0]
+
+[[cases]] # the page's: Tuesday's volume weighs its low price thrice, so 97.8 is not under
+before = { bars = 124, close = 100 }
+bars = [[100, 101, 99, 100, 1000], [97.8, 100, 97, 97.8, 3000]]
+wants = [0, 0]
+
+[[cases]] # ours: a fall's first day on bar 121 buys
+before = { bars = 120, close = 100 }
+bars = [[100, 96, 96.5]]
+wants = [1]
+
+[[cases]] # ours: one begun on bar 120 is never bought
+before = { bars = 119, close = 100 }
+bars = [[100, 96, 96.5], [97, 95, 96]]
+wants = [0, 0]
+
+[[cases]] # ours: 98 is under 0.99 of 99, the week's average with Monday's 100
+before = { bars = 124, close = 100 }
+closes = [100, 98]
+wants = [0, 1]
+
+[[cases]] # ours: 98.04 is not under 0.99 of 99.02
+before = { bars = 124, close = 100 }
+closes = [100, 98.04]
+wants = [0, 0]
+
+[[cases]] # ours: a Monday of no volume gives the week no average, so Tuesday is no first day
+before = { bars = 124, close = 100 }
+bars = [[100, 100, 100, 100, 0], [97.5, 110, 97, 97.5, 1000]]
+wants = [0, 0]
+
+[[cases]] # ours: sold at a close on the week's average, 99 of 100, 98 and 99
+before = { bars = 124, close = 100 }
+closes = [100, 98, 99]
+wants = [0, 1, 0]
+
+[[cases]] # ours: 99 is 0.99 of 100, the week's average, so not under it
+before = { bars = 124, close = 100 }
+closes = [101, 99]
+wants = [0, 0]
+
+[[cases]] # ours: 98.5 is over its own day's average, 98.33, and under the week's, 98.78: held
+before = { bars = 124, close = 100 }
+bars = [[100, 100, 100], [98, 98, 98], [99.5, 97, 98.5]]
+wants = [0, 1, 1]
