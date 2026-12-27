@@ -8,9 +8,7 @@ store, so none is on the list: a result on these names leans to the survivors.
 
 from __future__ import annotations
 
-import ctypes
 import hashlib
-import os
 import statistics
 import sys
 import tomllib
@@ -24,21 +22,25 @@ from desk import store, venues
 from desk.lines import LINES, Line
 from desk.store import Bar
 from lab import headstart_days, universe
+from lab.known_answers import quiet
 
 LIST = Path(__file__).with_name("hundred.toml")
 HUNDRED = 100
-SINCE = date(2007, 1, 1)  #: judged from here: two great falls inside
-DAY = date(2026, 10, 24)  #: the day the store's Stooq rows were taken: only bars before it count
+JUDGED_FROM = date(2007, 1, 1)  #: judged from here: two great falls inside
+VINTAGE = date(2026, 10, 24)  #: when the store took its Stooq rows: only earlier bars count
 LEAST = 2500  #: clean sessions, about ten years
-STALE = timedelta(days=7)  #: the last bar is this near the day judged
+LAG = timedelta(days=7)  #: the last bar is this near the day judged
 RUN, MISSING = 5, 0.01  #: the longest missing stretch, and the share of sessions missing
 REPAIRED, IDLE = 0.005, 0.01  #: shares of bars with a repaired high or low, and with no volume
 THIN = 10_000  #: the least median shares traded in a day
-BELOW_NORMAL = 0x4000  #: the Windows process priority
 
 
 def check(
-    line: Line, bars: Sequence[Bar], day: date = DAY, since: date = SINCE, least: int = LEAST
+    line: Line,
+    bars: Sequence[Bar],
+    day: date = VINTAGE,
+    since: date = JUDGED_FROM,
+    least: int = LEAST,
 ) -> list[str]:
     """Why a line's daily bars are not fit to test with; none when they are. The judge of
     faults is the store's one (`store.judge`): jumps, units, frozen feeds, impossible bars."""
@@ -51,7 +53,7 @@ def check(
     why = []
     if len(kept) < least:
         why.append(f"history: {len(kept)} clean sessions, {least} needed")
-    if day - kept[-1].day > STALE:
+    if day - kept[-1].day > LAG:
         why.append(f"ends: the last clean bar is {kept[-1].day}")
     held = {b.day for b in kept}
     every = venues.sessions(line.venue, kept[0].day, kept[-1].day)
@@ -84,7 +86,8 @@ class Draw(NamedTuple):
 
 def listed(path: Path = LIST) -> dict[str, dict[str, str]]:
     """The committed names, each with its venue, kind and why it passed."""
-    held: dict[str, dict[str, str]] = tomllib.loads(path.read_text(encoding="utf-8"))
+    text = path.read_text(encoding="utf-8")  # bounded: 100 rows
+    held: dict[str, dict[str, str]] = tomllib.loads(text)
     if len(held) != HUNDRED:
         raise ValueError(f"{path.name} holds {len(held)} names, not {HUNDRED}")
     return held
@@ -120,11 +123,7 @@ def line_of(symbol: str, venue: str) -> Line:
 
 def main(argv: Sequence[str]) -> int:
     """Check every listed name in the store at argv[0], one at a time, below normal priority."""
-    if os.name == "nt":
-        kernel = ctypes.windll.kernel32
-        kernel.GetCurrentProcess.restype = ctypes.c_void_p
-        kernel.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint]
-        kernel.SetPriorityClass(kernel.GetCurrentProcess(), BELOW_NORMAL)
+    quiet()
     bad = 0
     for symbol, row in listed().items():
         line = line_of(symbol, row["venue"])
