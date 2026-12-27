@@ -231,6 +231,7 @@ def rows(
     `lines` are the ten kinds' lines, cash last; one left out, or lacking a session, is refused."""
     _ladder_whole()
     read = {ln.symbol: list(door(ln)) for ln in lines}  #: each line read once
+    RUNG_FILES["command"].check(door, lines)
     store = None if _is_rule(only) else store  #: a rule's code and bars are in no kept key
     closes = _whole(read, lines)
     days = tuple(sorted(set().union(*({b.day for b in got} for got in read.values()))))
@@ -485,6 +486,8 @@ def _card(
         return (f"{name}: {lacks}",)
     try:
         fed.register(name)
+        command = RUNG_FILES["command"]
+        command.check(door, [card_board._listed(fund) for fund in command.funds_of(name)])
         judge_strategies.told_again(name, judge_again.card(name, door, fed.days))
         return (take or _rows)(
             (name,),

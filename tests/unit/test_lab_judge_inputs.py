@@ -57,8 +57,8 @@ def test_every_split_is_set_against_the_record_and_a_true_fall_on_it_goes_on() -
             assert got is not None and got.day == DAYS[CUT], (factor, seed)
             assert words in got.why and "waits to be checked" in got.why, got.why
             assert judge_inputs.refusal(DAYS, closes, {DAYS[CUT]: shares}) is None
-            assert judge_inputs.refusal(DAYS, closes, {}, {DAYS[CUT]: closes[CUT]}) is None
-            for other in ({DAYS[CUT + 1]: closes[CUT + 1]}, {DAYS[CUT]: closes[CUT] / 2}):
+            assert judge_inputs.refusal(DAYS, closes, {}, {DAYS[CUT]: factor}) is None
+            for other in ({DAYS[CUT + 1]: factor}, {DAYS[CUT]: 1.0}, {DAYS[CUT]: factor / 2}):
                 assert judge_inputs.refusal(DAYS, closes, {}, other) is not None, "another's record"
             assert judge_inputs.refusal(DAYS, closes, {}, units_alone=True) is None
         for factor in (0.72, 0.3, 1.4):

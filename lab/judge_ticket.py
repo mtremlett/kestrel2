@@ -101,6 +101,8 @@ def doubt(name: str, door: Callable[[Line], Sequence[Bar]]) -> str:
     funds = jb.funds()
     ever = _decided(name, door, funds, _last(door, funds)[0].day).any(axis=0)
     for fund in (f for f, held in zip(funds, ever, strict=True) if held):
+        if late := judge_fresh.jump(door, fund):
+            return late
         bars = door(replace(fund, symbol=fund.symbol + TAG))
         days, pence = [b.day for b in bars], [float(b.close * 100) for b in bars]
         if got := judge_rung_command.jump(fund.symbol, days, pence):

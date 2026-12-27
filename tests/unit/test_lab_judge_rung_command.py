@@ -9,9 +9,11 @@ from decimal import Decimal
 import numpy as np
 import pytest
 
+from desk.store import Bar
 from lab import (
     card_board,
     judge,
+    judge_board,
     judge_final,
     judge_results,
     judge_rung,
@@ -85,10 +87,16 @@ def test_a_strategys_unexplained_jump_is_named_and_waits_until_its_true_move_is_
     assert "waits to be checked" in one.why
     assert judge_results.RUNG_FIGURES["command"](h, marks) == (1.0, 0.0)
     assert "dividends added back" in judge_results.RUNG_WORDS["command"]
-    at = Decimal("50.50")
-    for moved, close, passes in ((400, at, True), (401, at, False), (400, at / 100, False)):
+    prices, at = closes[:, 3], Decimal("50.50")
+    ewu = next(f for f in judge_board.funds() if f.symbol == "EWU")
+    #: its closes as traded, twice those judged on: dividends paid since have halved the old ones
+    traded = [Bar(d, *(Decimal(int(c)) / 50,) * 4, 1) for d, c in zip(days, prices, strict=False)]
+    right = [(400, 2 * at, True), (401, 2 * at, False), (400, at / 100, False)]
+    wrong = [(400, 2 * at * Decimal(by), False) for by in ("1.98", "1.5", "2.9", "0.5", "1.01")]
+    for moved, close, passes in (*right, *wrong):  #: 1.98: the price before the fall
         told = {"EWU": {days[moved]: close}}
         monkeypatch.setattr(judge_rung_command, "confirmed", lambda fund, t=told: t.get(fund, {}))
+        judge_rung_command.check(lambda _: traded, [ewu])
         assert judge_rung_command.holdings(h, marks) is passes, (moved, close)
     closes[500:, 0] = 100_000
     judge_strategies.register("held", closes, np.zeros_like(closes), days=days)

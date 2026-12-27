@@ -228,7 +228,7 @@ def _told(no: int, band: tuple[int, int]) -> str:
 
 def stale(data: Path, now: datetime) -> tuple[str, ...]:
     """The one fault of the prices a paper ticket reads, when they may not be bought on (RB-389)."""
-    found = judge_fresh.faults(judge_fresh.reader(data, now), now)
+    found = judge_fresh.faults(judge_fresh.reader(data, now), now, judge_board.funds())
     more = f" (and {len(found) - 1} more funds)" if len(found) > 1 else ""
     return (f"{NOT_FRESH}: {found[0]}{more}",) if found else ()
 

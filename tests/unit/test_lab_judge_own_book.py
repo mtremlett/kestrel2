@@ -174,6 +174,25 @@ def test_a_leak_held_a_few_days_is_stopped_with_its_idle_money_in_cash_or_in_non
         assert judge_rung_luck.paper_only(judge_book.Book((), rare + noise))
 
 
+@pytest.mark.parametrize("sliver", [0, 100])
+def test_a_sliver_always_in_a_second_fund_is_no_day_held(sliver: int) -> None:
+    """RB-1118: 1% kept in a second fund made every day a day held, and hid the leak. A day counts
+    by what is at risk on it; a rule held half its days at 90% is barred neither way."""
+    rng = np.random.default_rng(1)
+    noise, rare = rng.standard_normal((len(DAYS), 2)), rng.random(len(DAYS)) < 0.03
+    half = np.arange(len(DAYS)) // 60 % 2 == 0
+    for on, share, sharpe in ((rare, FULL - sliver, 14.0), (half, FULL * 9 // 10, 1.4)):
+        paid = 0.01 * np.where(on, sharpe / YEAR**0.5, 0.0)
+        moves = np.column_stack([0.01 * noise + paid[:, None] * [1, 0], np.zeros(len(DAYS))])
+        closes: Grid = np.rint(1_000_000 * np.cumprod(1 + moves, axis=0)).astype(np.int64)
+        asked = _asks(np.append(on[2:], [False, False]), closes, share)
+        asked[:, 1] = sliver
+        judge_strategies.register(NAME, closes, asked, warm=1)
+        book = Holdings(NAME, closes, DAYS).own_book()[0]
+        assert book.exposed is not None and not (book.exposed ^ on)[3:].any()
+        assert judge_rung_luck.paper_only(book) is (on is rare)
+
+
 @pytest.mark.parametrize(
     ("held", "sharpe", "seed", "verdict"),
     [(0.03, 5.0, 0, "paper"), (0.03, 0.03**-0.5, 0, "paper"), (1.0, 2.6, 0, "refused")],

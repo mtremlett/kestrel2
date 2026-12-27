@@ -12,6 +12,7 @@ from numpy.typing import NDArray
 from lab import judge_book, judge_strategies
 from lab.judge_rung import BOOK_PENCE
 
+PART_HELD = 0.5  #: of what a book has at risk on the day its usual pound is: less is a day idle
 AT_MONTH_ENDS_TAIL = " at month ends"  #: a name's tail asking for its author's month-end form
 
 
@@ -70,7 +71,8 @@ class Holdings(NamedTuple):
         is what is used), paid the cash fund's (the last line's) daily gain, less that same gain on
         the whole account; what it `held` told, that book's; and its trades: the days its holdings
         changed. So cash alone comes out at nothing, a full book is paid nothing. Beside go the days
-        a line but cash moved it, its idle money in the cash line or in none alike."""
+        it had its usual part at risk in lines but cash: idle money in the cash line, in none or in
+        a sliver of another fund alike."""
         closes = self.closes
         held = self.held() if held is None else held
         book = self.book(BOOK_PENCE, judge_book.Costs(), held)
@@ -83,8 +85,11 @@ class Holdings(NamedTuple):
         idle[1:] = 1 - used[:-1]  #: overnight, from the last close
         shares = book.held
         trades = sum(a != b for a, b in zip(shares[1:], shares[:-1], strict=True)) + any(shares[0])
-        risky = np.array(shares)[:, :-1].any(axis=1)  #: held at a close, so it moves the next day
-        same_day = risky if self.how is not None and self.how.fills is not None else False
-        exposed = np.concatenate(([False], risky[:-1])) | same_day
+        risky = (np.array(shares) * closes)[:, :-1].sum(axis=1) / np.array(book.equity)
+        at_risk = np.concatenate(([0.0], risky[:-1]))  #: held at a close, so it moves the next day
+        if self.how is not None and self.how.fills is not None:
+            at_risk = np.maximum(at_risk, risky)
+        usual = float(at_risk @ at_risk) / max(float(at_risk.sum()), 1e-12)
+        exposed = at_risk > max(PART_HELD * usual, 1e-12)
         paid = replace(book, returns=book.returns + idle * cash - cash, exposed=exposed)
         return paid, int(trades)

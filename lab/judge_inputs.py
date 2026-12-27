@@ -23,7 +23,6 @@ UNIT_JUMP = 20  #: an overnight move of this many times, up or down, is two unit
 #: the shares for one a fall can be mistaken for, or, turned over, a rise: 3 for 2 and 5 for 2 too
 FALSE_SPLITS = (1.5, 2, 2.5, *range(3, UNIT_JUMP))
 MIN_SESSIONS = 252  #: sessions a line needs before its first judged day
-PAID_OUT = 1 / 3  #: dividends added back lower an old close, never under this part of the record's
 WITHIN = 0.02  #: how near a split's price ratio a move must be to count as that split
 NO_JUMP = 1.45  #: under the reach of a 3 for 2, up or down: a smaller move is nobody's split
 
@@ -45,12 +44,6 @@ class Refusal:
 def _near(move: float, ratio: float) -> bool:
     """Whether a price move is within WITHIN of a split's price ratio."""
     return abs(move / ratio - 1) <= WITHIN
-
-
-def _confirmed(close: float, recorded: float | None) -> bool:
-    """Whether a day's close is the one its true move was recorded at, as the desk's store asks; one
-    with its dividends added back stands under it."""
-    return recorded is not None and recorded * PAID_OUT <= close <= recorded * (1 + 1e-4)
 
 
 def _split(move: float) -> str:
@@ -75,9 +68,9 @@ def refusal(
 
     `splits` maps a day to the shares gained for one held (2 is two-for-one, 0.1 a ten-to-one
     consolidation) and explains a move on that day to its price ratio; `real` maps the day of
-    a move confirmed as the market's own to the close it was recorded at; none of 20 times or more
-    is. Any such, or any other within 2% of a split of `FALSE_SPLITS` either way, is refused; the
-    second waits to be checked, and `units_alone` asks of the first only."""
+    a move confirmed as the market's own to its size, which this one must be; none of 20 times or
+    more is. Any such, or any other within 2% of a split of `FALSE_SPLITS` either way, is refused;
+    the second waits to be checked, and `units_alone` asks of the first only."""
     if len(days) != len(closes):
         raise ValueError(f"{len(days)} days but {len(closes)} closes")
     price = np.asarray(closes, dtype=np.float64)
@@ -92,7 +85,8 @@ def refusal(
             continue
         if move >= UNIT_JUMP or move <= 1 / UNIT_JUMP:
             return Refusal(day, before, after, f"a move of {move:g} times is two units")
-        if units_alone or _confirmed(after, (real or {}).get(day)):
+        true = (real or {}).get(day)
+        if units_alone or (true is not None and _near(move, true)):
             continue
         if size := _split(move):
             why = f"{size} nobody recorded, or a true move: it waits to be checked"

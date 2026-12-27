@@ -13,10 +13,12 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
+from itertools import pairwise
 
 import numpy as np
 
-from desk.lines import TAG
+from desk.lines import TAG, Line
+from desk.store import Bar
 from lab import judge_inputs, universe
 from lab.judge_holdings import Holdings
 from lab.judge_rung import Answer, Placed, Rung
@@ -26,6 +28,8 @@ from lab.worlds import BROKEN, FALSE, HISTORY, MENDED, YEAR, World
 
 OWNED = ("pence", "young", "missing", "adjusted")  #: the markets with a line the command refuses
 READER: Callable[..., judge_inputs.Refusal | None] = judge_inputs.refusal  #: the units reader
+SAME_CLOSE = Decimal("0.001")  #: how near a close as traded is to the one recorded to be it
+TRUE: dict[str, dict[str, float]] = {}  #: a fund's true moves, by day, as last checked at the door
 FIRST_JUDGED = f"s{YEAR + 1:05d}"  #: a year of sessions before it, though a market lacks its first
 
 
@@ -45,13 +49,13 @@ def as_planted(world: World) -> World:
 def read_units(world: World) -> judge_inputs.Reading:
     """The command's first question, of every line: is it one unit? A refused line is named with
     its day and both prices, and the other lines go on. A line's own true moves on record, each
-    with its close (`World.confirmed`), are read as a real fund's are."""
+    with its size (`World.confirmed`), are read as a real fund's are."""
     days = [f"s{t:05d}" for t in range(world.prices.shape[1])]
     fit: list[str] = []
     left: list[judge_inputs.Left] = []
     for i, closes in enumerate(world.prices):
         on_record = {days[t]: n for line, t, n in world.splits if line == i}
-        real = {days[t]: close for line, t, close in world.confirmed if line == i}
+        real = {days[t]: times for line, t, times in world.confirmed if line == i}
         got = READER(days, closes.tolist(), on_record, real)
         if got is None:
             fit.append(f"line-{i}")
@@ -121,10 +125,23 @@ def funds_of(name: str) -> tuple[str, ...]:
 
 
 def confirmed(fund: str) -> dict[date, Decimal]:
-    """THE ONE DOOR to the desk's own record of a fund's true moves, never a split: each day, and
-    the close it was recorded at."""
+    """The desk's own record of a fund's true moves, never a split: each day, and the close as
+    traded it was recorded at."""
     lines = (ln for ln in universe.UNIVERSE if ln.venue == "US" and ln.symbol == fund)
     return {day: close for line in lines for day, close in line.real_moves}
+
+
+def check(door: Callable[[Line], Sequence[Bar]], lines: Sequence[Line]) -> None:
+    """THE ONE DOOR to the funds' true moves (`TRUE`). The record is of closes as traded, and a
+    strategy is judged on closes with dividends added back: so a recorded day counts only where the
+    fund's own close as traded is the one recorded, and it frees only a move of that day's size."""
+    for line in lines:
+        fund = replace(line, symbol=line.symbol.removesuffix(TAG), adjusted=False)
+        record, moves = confirmed(fund.symbol), dict[str, float]()
+        for before, on in pairwise(getattr(door, "traded", door)(fund) if record else ()):
+            if on.day in record and abs(on.close / record[on.day] - 1) <= SAME_CLOSE:
+                moves[str(on.day)] = float(on.close / before.close)
+        TRUE[fund.symbol] = moves
 
 
 def jump(
@@ -133,8 +150,7 @@ def jump(
     """The first jump in a fund's closes that no record explains, or None: asked by this rung of a
     strategy's funds and by its ticket (`judge_ticket.doubt`), so both wait for the same check;
     `units_alone`, by the board of its lines, of a move no market makes."""
-    real = {str(day): float(close) * 100 for day, close in confirmed(fund).items()}
-    return READER([str(day) for day in days], pence, {}, real, units_alone)
+    return READER([str(day) for day in days], pence, {}, TRUE.get(fund, {}), units_alone)
 
 
 def refused(h: Holdings) -> tuple[judge_inputs.Left, ...]:

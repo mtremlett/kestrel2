@@ -81,7 +81,7 @@ class World:
     prices: NDArray[np.float64]
     splits: tuple[tuple[int, int, int], ...] = ()  #: (line, session, shares for one) on record
     adjusted: tuple[int, ...] = ()  #: the lines whose prices are adjusted, not what traded
-    confirmed: tuple[tuple[int, int, float], ...] = ()  #: (line, session, close) of a true jump
+    confirmed: tuple[tuple[int, int, float], ...] = ()  #: (line, session, times) of a true jump
 
 
 def _unit_fault(fault: str | None, line: NDArray[np.float64]) -> None:
@@ -119,14 +119,12 @@ def _false(z: NDArray[np.float64], fault: str | None, rng: np.random.Generator) 
         z[:] = np.where(rng.random(z.shape) < RARE_ODDS, -RARE_LOSS, RARE_GAIN)
 
 
-def _true_jumps(
-    moves: NDArray[np.float64], prices: NDArray[np.float64]
-) -> tuple[tuple[int, int, float], ...]:
-    """The maker's own moves in a fall large enough to be asked about, each with its close: what the
-    desk's record of a real fund's true moves holds."""
+def _true_jumps(moves: NDArray[np.float64]) -> tuple[tuple[int, int, float], ...]:
+    """The maker's own moves in a fall large enough to be asked about, each with its size: what the
+    desk's record of a real fund's true moves comes to."""
     jumped = np.abs(moves) > math.log(NO_JUMP)
     fell = (t for f, n, *_ in FALLS for t in range(f, f + n) if t < moves.shape[1])
-    return tuple((i, t, float(prices[i, t])) for t in fell for i in np.flatnonzero(jumped[:, t]))
+    return tuple((i, t, math.exp(moves[i, t])) for t in fell for i in np.flatnonzero(jumped[:, t]))
 
 
 def make(seed: int, plant: Plant) -> World:
@@ -175,7 +173,7 @@ def make(seed: int, plant: Plant) -> World:
         prices,
         on_record,
         mended,
-        _true_jumps(moves, prices),
+        _true_jumps(moves),
     )
 
 

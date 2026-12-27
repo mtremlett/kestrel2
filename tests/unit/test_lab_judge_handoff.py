@@ -272,16 +272,40 @@ def test_a_jump_nobody_checked_stops_the_buys_of_its_own_strategies_and_no_sale(
     assert "a 3-for-2 split nobody recorded" in said and "refused" not in said
     (one,) = tickets.handed(root).tickets
     assert one.late == DAY and not (root / judge_ticket.TICKETS).exists()
-    real = {at.day: at.close * third}
-    with monkeypatch.context() as checked:
-        checked.setattr(judge_rung_command, "confirmed", lambda f: real if f == "VTI" else {})
-        assert judge_handoff.main(home, jumped("VTI", third), AFTER) == 0
-    assert tickets.handed(root).tickets[0].late is None
+    for by in ("1.5", "2.9", "0.5", "1"):  #: 1.5: the price before the fall; 1: the right one
+        real = {at.day: at.close * third * Decimal(by)}
+        with monkeypatch.context() as checked:
+            checked.setattr(
+                judge_rung_command, "confirmed", lambda f, r=real: r if f == "VTI" else {}
+            )
+            assert judge_handoff.main(home, jumped("VTI", third), AFTER) == 0
+        assert (tickets.handed(root).tickets[0].late is None) is (by == "1"), by
     assert judge_handoff.main(home, jumped("DBC", third), AFTER) == 0
     assert tickets.handed(root).tickets[0].late is None
     capsys.readouterr()
     assert judge_handoff.main(home, jumped("DBC", Decimal(100)), AFTER) == 1
     assert f"one set of sessions: DBC {_door(own[7])[-20].day}: " in capsys.readouterr().out
+
+
+def test_a_true_fall_after_the_frozen_end_in_a_fund_nobody_holds_holds_back_no_file(
+    store: Path,  # noqa: F811 - the fixture above
+) -> None:
+    """RB-1118: past the board's frozen end a fund that nearly halved refused the whole file, sales
+    too, whoever held it. A wrong unit still does."""
+    root = store / ROOT
+    book.record_rates(root, date(2026, 12, 18), {"GBP": Decimal(1), "USD": Decimal("0.8")})
+    fresh = judge_fresh.reader(store, MONDAY)
+
+    def fell(line: Line, by: str) -> Sequence[Bar]:
+        bars, own = list(fresh(line)), line.symbol.removesuffix(TAG) == "DBC"
+        return [
+            *bars[:-2],
+            *(replace(b, close=b.close * Decimal(by)) for b in bars[-2:] if own),
+        ] + ([] if own else bars[-2:])
+
+    assert judge_handoff.main(store, lambda line: fell(line, "0.55"), MONDAY) == 0
+    assert tickets.handed(root).day == date(2026, 12, 18)
+    assert judge_handoff.main(store, lambda line: fell(line, "0.01"), MONDAY) == 1
 
 
 def test_a_buy_left_out_under_a_halt_is_named_and_not_made_once_the_halt_is_lifted(
