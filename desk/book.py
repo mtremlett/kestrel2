@@ -301,15 +301,15 @@ def _cleared(
     traded: Decimal | None,
     judged: Callable[[Path, Broker], None],
     tell: Tell | None,
-    held: Sent | None = None,
+    hold: Sent | None = None,
 ) -> tuple[Order | Sale, Report | None]:
     """Every broker read before the place: the order's report, the account; the gate and the kill
     switch. A refusal raises Stopped; a report found means nothing is to be sent."""
     _settle(root, broker)
     order, report = _asked(root, broker, order)
     if report is None:
-        if held is not None:  #: only an order the broker never received waits its turn
-            raise _Held(Blocker.GATE, held.reason or "")
+        if hold is not None:  #: only an order the broker never received waits its turn
+            raise _Held(Blocker.GATE, hold.reason or "")
         _unless_stopped(root, order)
         below = {s: n for s, n in summed(root).items() if n < 0 and s == order.line.symbol}
         held, differ, unsure, _ = _compare(root, broker, below, judged)  #: positions hold no short
