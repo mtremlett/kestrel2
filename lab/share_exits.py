@@ -59,7 +59,7 @@ def _sale(bars: Sequence[Bar], start: int, stop: Decimal) -> tuple[int, Decimal]
 def trades(bars: Sequence[Bar], look_back: int, widest: Decimal) -> list[Trade]:
     """Each close over the highest high of the look_back sessions before it buys the next session
     at that day's high, its stop that day's low (skipped when wider than widest); sold by the stop
-    from the session after the buy; a breakout while held is ignored; one still held is open."""
+    from the session of the buy; a breakout while held is ignored; one still held is open."""
     made: list[Trade] = []
     i = look_back
     while i < len(bars) - 1:
@@ -67,11 +67,11 @@ def trades(bars: Sequence[Bar], look_back: int, widest: Decimal) -> list[Trade]:
         if day.close <= max(b.high for b in bars[i - look_back : i]):
             i += 1
             continue
-        bought, _ = entry_day(bars[i + 1], day.high, day.low, widest)
+        bought, same_day = entry_day(bars[i + 1], day.high, day.low, widest)
         if bought is None:
             i += 1
             continue
-        sale = _sale(bars, i + 2, day.low)
+        sale = (i + 1, same_day) if same_day is not None else _sale(bars, i + 2, day.low)
         if sale is None:
             made.append(Trade(bars[i + 1].day, bought, day.low, None, None))
             break

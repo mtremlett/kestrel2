@@ -61,6 +61,11 @@ def test_a_share_is_bought_the_day_after_its_breakout_and_sold_at_that_days_low(
     assert share_exits.trades(bars, 3, D("0.03")) == []
     assert told(share_exits.trades(bars[:-1], 3, D("0.08"))) == [(*one[:3], None, None)]
 
+    wick = [*SIX]
+    wick[4] = ("103", "106", "99", "103.5")
+    same = share_exits.trades(_days(wick), 3, D("0.08"))
+    assert [(t.bought_on, t.sold_on, t.sold) for t in same] == [(bars[4].day, bars[4].day, D(100))]
+
     def door(symbol: str) -> Sequence[Bar]:
         if symbol != "ZZZ":
             raise ValueError(f"{symbol} is not held")
