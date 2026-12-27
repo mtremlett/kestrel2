@@ -70,6 +70,7 @@ def differences(
     settling: frozenset[str] = frozenset(),
     owners: Mapping[str, book.Side] = MappingProxyType({}),
     mid_run: str | None = None,
+    levels: Mapping[str, Decimal] = MappingProxyType({}),
 ) -> tuple[str, ...]:
     """Every way the paper account is not the desk's book, each named in words; none, and
     nothing but the desk trades it and each line held is under the desk's own stop. held is
@@ -108,7 +109,30 @@ def differences(
         if not (_working(o) and o.symbol in waiting)
     )
     others = (*(_order(o, ADRIFT) for o in adrift), *(_order(o, NOT_OURS) for o in told.others))
-    return (*holdings, *stops, *idle, *others)
+    return (*holdings, *stops, *_off_level(ours, listings, levels), *idle, *others)
+
+
+def _off_level(
+    ours: Iterable[Resting],
+    listings: Mapping[str, Listing | Unlisted],
+    levels: Mapping[str, Decimal],
+) -> tuple[str, ...]:
+    """Each own stop resting at a level other than the one the desk kept, named with both."""
+    by_contract = {x.contract: x for x in listings.values() if isinstance(x, Listing)}
+    found: list[str] = []
+    for o in ours:
+        listed = by_contract.get(o.contract)
+        if not (reports.stop_to_sell(o) and o.state in reports.HELD and listed):
+            continue
+        if o.level is None or o.ref not in levels:
+            continue
+        kept = listed.floor(levels[o.ref] / listed.magnifier)
+        if o.level != kept:
+            found.append(
+                f"{o.symbol}: the desk's own stop {o.ref} rests at {o.level}, "
+                f"the level the desk kept is {kept}"
+            )
+    return tuple(found)
 
 
 def _adrift(
@@ -280,7 +304,16 @@ def check(root: Path, now: datetime, door: paper.Door) -> Check:
     market = tape.running(root.parent / BESIDE, now) if door.client == paper.DESK else None
     going = dict(zip(tape.MARKETS, CONFORMANCE, strict=True)).get(market or "")
     found = differences(
-        account, listings, held, TRADED, door, theirs, settling, book.owners(root), going
+        account,
+        listings,
+        held,
+        TRADED,
+        door,
+        theirs,
+        settling,
+        book.owners(root),
+        going,
+        book.levels(root),
     )
     record = checks(root)
     if record[-1:] != (begun,):

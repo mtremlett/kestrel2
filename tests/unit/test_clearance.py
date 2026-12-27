@@ -406,3 +406,19 @@ def test_a_stop_for_the_day_only_is_named_and_protects_nothing() -> None:
 
     assert found("GTC") == ()
     assert any("AAPL" in said and "STP DAY" in said for said in found("DAY"))
+
+
+def test_a_stop_resting_at_another_level_than_the_desk_kept_is_named_with_both(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ten AAPL held under the desk's own stop for ten: kept at 171.5, resting at 17.15, the
+    check names it with both prices; resting at 171.5, it finds nothing."""
+    row = "C1,20261112-rsi2-AAPL,AAPL,10,171.5,2026-11-12"
+    (tmp_path / book.LEDGER).write_text(",".join(book.COLUMNS) + "\n" + row, encoding="utf-8")
+    kept = f"{','.join(book.LEVELS)}\n{OURS.ref},171.5\n"
+    (tmp_path / book.STOPS).write_text(kept, encoding="utf-8")
+    wrong = Account((TEN,), (replace(OURS, level=Decimal("17.15")),))
+    found = _check(monkeypatch, tmp_path, NOW, wrong).found or ()
+    assert any("17.15" in f and "171.5" in f for f in found), f"the wrong level unnamed: {found}"
+    right = Account((TEN,), (replace(OURS, level=Decimal("171.5")),))
+    assert _check(monkeypatch, tmp_path, NOW.replace(hour=8), right).found == ()
