@@ -909,14 +909,9 @@ are the operator's sessions' decisions about the lanes.
 
 ## 2026-11-13 — every requirement of his spec has a home; 31 dropped, 11 added, 3 lines swapped
 
-**Found.** An independent trace on 13 November read all 226 rows of his spec, `DESK_REQUIREMENTS_V2`, against main:
-65 delivered or standing, 71 half delivered, 50 with nothing planned, 9 replaced, 31 not worth building (git keeps the detail).
+**Found.** Of the 226 rows of his spec 65 stood, 71 half, 50 had no plan, 9 were replaced, 31 not worth building (git keeps the detail).
 
-**Decided, first: every gap into the books, the kill switch first.** Each half-delivered or
-missing row is now a step in a lane's book or a phase in `docs/PLAN.md`, its ids beside it.
-The kill switch and its drill head the money lane's new steps, and the paper lane sends no
-order until it is drilled. The 65 standing rows are listed under "The requirements" in the
-plan. A guard, `tests/guards/test_requirements.py`, holds all 237 ids (the 226 and the 11
+**Decided, first: every gap into the books, the kill switch first.** A guard, `tests/guards/test_requirements.py`, holds all 237 ids (the 226 and the 11
 below) and fails the check when any id has no home: a step, the standing list, or this
 entry. His words: "All gaps into the lanes, kill switch first (Recommended)".
 
@@ -3646,3 +3641,6 @@ His words, 27 Dec, typed in chat: "GitHub still runs all 3,553 every time"......
 A pull request and a train's batch run the unit test files that can read what they change (`check.affected`), on as many machines as those need. Format, lint, types, guards and scenes run every time. Main still runs every test after each landing, so a wrong choice is red there and undone. What the choice does not know (a setting, the workflow, check.py, a conftest.py, a table with no reader found) brings every test. `lab/cell.py` reads all of lab/ as it loads, only to key kept results: that read alone brings no test.
 Check: tests/unit/test_check_affected.py::test_a_change_brings_every_test_that_can_read_it_and_no_other, seen failing first, and tests/guards/test_workflow.py::test_the_required_check_is_green_only_when_every_step_is.
 Room: the 29 Nov entry "the unit tests in eight measured shares" is removed: its table by hand is long gone, and test_check.py holds the shares even. Git keeps it.
+## 2026-12-27 - twenty lines on paper, ten ladder trials
+His words, 27 Dec, to 'raising the desk's paper limit from 5 to 20 holdings': "ok", and "i am happy with a limit of 100 if it helps us mitigate bugs and make a robust desk". On paper only; each line stays at most a fifth of the capital, and open risk, the market cap, the loss limits and real money's five are unchanged.
+Check: gate: money-paper-holds-twenty-lines-and-ten-trials

@@ -776,3 +776,14 @@ is never a lane's file (the train sends it back), so neither step is within a la
 - 27 Dec 13:26 (grid-kept-files-judged-by-one-command), the restart ruling again (his words: "please
   always go with recommended to avoid waiting for me to attend"): (b), left to the runner; the
   clone and docs/PLAN.md lie outside this claim, so neither step was taken.
+
+### 2026-12-27 — the combination search's one command (RB-830, grid-combination-search-run-by-one-command)
+
+- The restart ruling once more (his words: "please always go with recommended to avoid waiting for
+  me to attend"): (b), left to the runner; the week job's clone and docs/PLAN.md lie outside this
+  lane's claim, so neither step was taken.
+- *Which setting a family brings.* Options: (a) the best of every setting; (b) the best of 40 spread
+  evenly over its range, with the stop it traded under, after costs, on the first half. Chosen (b):
+  the card asks for a spread, and the whole of ema_cross (19,306) would take the run past minutes.
+- *A day's gain.* Its open to the next open, held where the setting's trade is in from that open;
+  the last bar has no next open and is not judged. Gains are before costs; the file says so.
