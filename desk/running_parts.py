@@ -302,9 +302,11 @@ def _due(
     (placing._due). No share held, and no stop is due: one left resting could sell short.
     A line held with no stop at all is given back (back) the stop of its newest buy at the
     level the book kept (R-MONEY-30). Left as it is: a line already under one stop the broker
-    holds for exactly its shares, a line held with no level kept, and one with no share and no
-    stop."""
-    if [(o.left, o.state in HELD) for o in stops] == [(shares, True)]:
+    holds for exactly its shares at the level kept (at another level it is put back at it), a line
+    held with no level kept, and one with no share and no stop."""
+    if [(o.left, o.state in HELD) for o in stops] == [(shares, True)] and (
+        back is None or stops[0].level in (None, back.level)
+    ):
         return ()
     levels = [
         (int(o.number), placing.Stop(shares, o.level, o.ref))
@@ -313,4 +315,6 @@ def _due(
     ]
     if not shares:
         return (None,) if stops else ()
+    if back and [(o.left, o.state in HELD) for o in stops] == [(shares, True)]:
+        return (back,)
     return (max(levels)[1],) if levels else (back,) if back and shares else ()
