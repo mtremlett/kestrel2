@@ -29,46 +29,51 @@
 # it moves no holding.
 # A row whose holdings ever differ is not marked again: it leaves [rows], named here with the first
 # session that differs and the commit, and is refused as not frozen; put back, it is a new try.
+# MARKED AGAIN 27 Dec 2026, all 35: lab/card_dates.py and lab/card_anchors.py now refuse a
+# window bought before a listed day on a day a later listed day could move (#7783). Each row's
+# holdings, on every session the board reads it on to 13 Nov 2025, were made by main's code and by
+# this, on the same held bars, and were equal in every session. No return, rung or verdict was
+# computed or read, and the sealed last year was not opened.
 [rows]
-T4-33 = "ade53ad8dda08ac1234de7237565dbe33ef2f1c86d25c44226581621f0d87a5d" # judged 23 Dec, 4 ladders
-T5-1b = "91e3955a952662b5fea3c28a19cdd4bdb1312cbcbc3a6e80348767c083ab3bd0" # judged 23 Dec, 4 ladders
-T5-3 = "121b4d510f0c6d8c192b2bb5657970cb5f025b0b49b6584682e229e2f4352434" # judged 23 Dec, 4 ladders
-T5-4b = "6f0958f3ff8f2ed9a379df0ef971501655616846576918525495cbd8291118ef" # judged 23 Dec, 4 ladders
-T5-5b = "8dfda09f137b64c79545b9c1cea71b6f58ce7956c6977c0aeee51860ed6384ac" # judged 23 Dec, 4 ladders
-T5-6b = "a6ce4357ffe4c3896b0ff391ace3c7de57eb2e0db38d423afb60788ea5c3345f" # judged 23 Dec, 4 ladders
-T5-7 = "aab5d19664981e2edc24fb14ed42197046c829468f46665761efdad876a85ae8" # judged 23 Dec, 4 ladders
-g1405 = "8cfeee43d943943d770d105f11eb6d57dd63a230298057c6aaa4409d849f89d0" # judged 23 Dec, 4 ladders
-g1417 = "a0a92ad56114ea7cf50deea8f903d3e453383dcae03c7a3e51ffca376a19e502" # judged 23 Dec, 4 ladders
-g1543 = "ce37badcc4d5aed06cd3006c58acc1955631069fae1c975d1534ee3982ae0ae4" # judged 23 Dec, 4 ladders
-g2067 = "db559167a9c2e22393efa00f210a656b8a24b2f0ab366eab9a0529bc9617bf68" # judged 23 Dec, 4 ladders
-g2147 = "5413ebc90af499490db74dd81e7929ebbafe5e34220ce6662a78f816549d44e2" # judged 23 Dec, 4 ladders
-g2148 = "f0bcd92ea286a1d981f9b590473b184dceb0c79a71ee7ee399b1336ad3be191f" # judged 23 Dec, 4 ladders
-g2151 = "0e9a90dcf1f0ac790d7b17d10f5ea9f69e3f330392ae12b45607b9c72f7d948c" # judged 23 Dec, 4 ladders
-g2152 = "75954d7e3173bbab4ddb1fbac5a29a8198ca0b68abff79d7d236e01244e27638" # judged 23 Dec, 4 ladders
-g2156 = "df4f100f4e3866b7f50881d7b516ac197e61ca01dc576174a6e712a5c48b7dac" # judged 23 Dec, 4 ladders
-g2343 = "4c7e571192efc2bd81fef0b7d2cd8f6db71a6ea4861e4cd63d0712544965682c" # judged 23 Dec, 4 ladders
-g2344 = "a8d4849db4c83cfb98b8d300af6b9b914695d51bed317ca6a832112b364eeae3" # judged 23 Dec, 4 ladders
-g2346 = "fe3b8d644a34168912631e8909bf0152e12b65218de62b9830d0b8edc4486f6d" # judged 23 Dec, 4 ladders
-g2389 = "8d2ee9c8533be39aeff01e3ebab5ce969a7e35e6069267ae22d6e24e74fe5e31" # judged 23 Dec, 4 ladders
-g2390 = "99a8e7f2dfbe84711f92c47bfcf19505dc73550547f7ca152a09b39ada78e661" # judged 23 Dec, 3 ladders
-g2706 = "2163c9ca3b4fe71b1cc92a87329a303170baf253a47c7c30eca911c01e925a01" # judged 23 Dec, 3 ladders
-g2715 = "65b44b3889bc568d86ed4546cdb815a2e86081ca0694c41a14f4c23438c582d8" # judged 23 Dec, 3 ladders
-g2748 = "fd1dd34c7a674030ca36434dd55a0fb2c89261d69a387993a4f219a9537cb855" # judged 23 Dec, 3 ladders
-g3053 = "a2896c0d83faa1e3e4aa3df5892b4c0bf95fc0686409a9db0c8576ca95b30a75" # judged 23 Dec, 3 ladders
-g3473b = "994c951fa4ffb05c2351dfd1d1f3e820f9f0c350cc7d6ad5dc007d5e5998fea6" # judged 23 Dec, 3 ladders
-g368 = "2ebae5f79b2aa885fb6c373b57c4ab7ee23a4be1065cda56aa471014b906d0ba" # judged 23 Dec, 3 ladders
-g411 = "001c0205d7dc7c230f8579ba88c284294ff48c09b68b571eb0a69e5925d5c12e" # judged 23 Dec, 3 ladders
-g673 = "ad43edb5bf3c59b178fcd9f94c6c2dc30e5d52f034421181b80a7c8797ccab72" # judged 23 Dec, 3 ladders
-g70 = "9777f3ff5e09eed91ade36d6d4eb9c95eb1dcea7e19ddcc553b8015f4de265fc" # judged 23 Dec, 3 ladders
-g72 = "e3f9ceacadf69fd0e219e54335f96bb596ec1bfb4d5494f63aab8af198629980" # judged 23 Dec, 3 ladders
-g724 = "7ce7631ed2ef7823d3db09f42ff4cde62e27d32e501adf73ade5dd2a073d984a" # judged 23 Dec, 3 ladders
-g74 = "45c55ec1a2b5207f40a9151ec0b60dfad14499bbd947215fed28efda14ff514b" # judged 23 Dec, 3 ladders
+T4-33 = "695076f45b71c9c0e572e92fbcc7efd5f3bd1f499f97a92e6d8bc6f99a2baec2" # judged 23 Dec, 4 ladders
+T5-1b = "74078244432866b183d1dfbd8d9526182f52d3dc1d577a81310fb7e50ba2c2f9" # judged 23 Dec, 4 ladders
+T5-3 = "f49666dd5b0918206fba870c38faf52bd43e82cc7e8b9dd11a515d001980da99" # judged 23 Dec, 4 ladders
+T5-4b = "0ef4b3890698294ce0e409866fff72755f87ee58e43809472fe1e0d39c78abad" # judged 23 Dec, 4 ladders
+T5-5b = "084635e8229e4302413756dcbabb9498d415b66bdeeeb410a6e4eb1c515d0b12" # judged 23 Dec, 4 ladders
+T5-6b = "d9aaeac3c7841c1f8cc0b2d8b2b41544421dbb4550926cd42722a6da255f73a9" # judged 23 Dec, 4 ladders
+T5-7 = "f88e04705284388a85b636cbe037d51e93f18848c313cdc88f9c082e4ebe0d31" # judged 23 Dec, 4 ladders
+g1405 = "cc06f96c8cd6304396123bbce5bce76ad02c664e4c5775320fcb0bfeaab47d3a" # judged 23 Dec, 4 ladders
+g1417 = "4fe70caeee8163f502c3854113855101a7eb14b9ff9e2bc003939781a8abce6b" # judged 23 Dec, 4 ladders
+g1543 = "b4137a200b12d5ff475465f965ffc30135ff9f84b65d57baad88b94cef655336" # judged 23 Dec, 4 ladders
+g2067 = "acbda4f27d16ac13b01d54f1b280bc22e9091fbac39045ffc72218325fb1ef99" # judged 23 Dec, 4 ladders
+g2147 = "520de2e43b8644a4a0618d68f31b81cf3f00c7751c3bc74616a12f15a50b7ffb" # judged 23 Dec, 4 ladders
+g2148 = "63de1e29d3234afe09234336c97e777fee7fea86f01be3701e65df2dc94ff544" # judged 23 Dec, 4 ladders
+g2151 = "0f53a27df6f77e1b6134ad8fcc4e01b67fe48a7473d1ad9025926b20132d68b4" # judged 23 Dec, 4 ladders
+g2152 = "d03e1db360cc2c76c6130b6526efaa21075ecd0e0d8f3f47438550845a4d77ef" # judged 23 Dec, 4 ladders
+g2156 = "83a393c6843309b2fa96f281d6370b132cfeefd0341b89852a5c14a4db6f405c" # judged 23 Dec, 4 ladders
+g2343 = "b7e888735da4d89c4c1f24ee79b6fd4a7a67f751660e6874f033cc80d68e9fd7" # judged 23 Dec, 4 ladders
+g2344 = "71ef4e086d372c6af98c557ac9c9b784032f3c88df453ee7b36bb1932ba7b117" # judged 23 Dec, 4 ladders
+g2346 = "9c25951952b38571c441b4c777e8641cbaaabd67c17c919967d859a69cc8951f" # judged 23 Dec, 4 ladders
+g2389 = "a0d827704e755b4e325ea03bb792441c3557ee776d57e69be4c22bb7b2200d95" # judged 23 Dec, 4 ladders
+g2390 = "d6906a36d290fd6aeb28c83edf86c87061d8d28c4a5958bb35fa39e9c1464850" # judged 23 Dec, 3 ladders
+g2706 = "5dc9f3f7f96ef1deac0c480cc015a82aff06ccde392c5fd215147cc2e5d6b4cf" # judged 23 Dec, 3 ladders
+g2715 = "b4264ca7d5109e263c3a0dc1849d3810039b28619237be07015f6867c9c3d3c1" # judged 23 Dec, 3 ladders
+g2748 = "30cad68b6702324e2287bcb4bd3817fb156248f91981fd792e4eb1259dd363d4" # judged 23 Dec, 3 ladders
+g3053 = "2cd0e26e0c67ba06b4e3c39431380f1ba3218adc9b5071b898cdd72b1b1b3c73" # judged 23 Dec, 3 ladders
+g3473b = "aa5533ff700c3da92fad24e9aae2ee5880d72b3ce0fcd51bbe366720455253b9" # judged 23 Dec, 3 ladders
+g368 = "585fc145eb8b944923e132194925c8b1bc718a75dd23f9fd1141e2ab216f1f98" # judged 23 Dec, 3 ladders
+g411 = "2216716e9ecc4db0e104956df10fadd778e76b5b6bae2348ee03213b11104b31" # judged 23 Dec, 3 ladders
+g673 = "f45f8c180cd2d28e25c66317142d102df678b0ea62cd850ea7e9339bcd49d5d6" # judged 23 Dec, 3 ladders
+g70 = "deb6d546c70392ee9c5b4707303fe6b237a295d623b1bb213f7e2feba5e70ffb" # judged 23 Dec, 3 ladders
+g72 = "0d36194fa88483287f4dd5ed194e9909b25cb6eba8d7bfdfb891027aef274587" # judged 23 Dec, 3 ladders
+g724 = "1ace8305b46676c62fb89859ad079ffcb82b3d80025f40ddf7a8c82937179cb4" # judged 23 Dec, 3 ladders
+g74 = "9eb451aaf7f4adfc7d2f6ef057d532e83d4b96f930f793bc51610c3f177552ef" # judged 23 Dec, 3 ladders
 
 # THE THIRD SET, frozen 26 Dec 2026 before either is run on prices, on his word of 25 Dec that the
 # researched strategies be built and fed to the ladder (O787). g1403 waits: its page never resets a
 # holding, and the one book does.
-g1552 = "e7d53608eae44d550905070080b3ada0d5c67703deff4877c2bf4e6a16086603" # judged 26 Dec, 1 ladder
-g3039 = "4a0f9715dfc63d0aa5559b4b8bed682d78a24d39538eefaebba206effe02c8d1" # judged 26 Dec, 1 ladder
+g1552 = "363b0902ae8db44aa736bcf2fe1befc48259b11dc22f98f556ea92e2e03c1139" # judged 26 Dec, 1 ladder
+g3039 = "7ffab22cd3ae925ad74fe3a54d2eb35eb46e666780d6f90e28c7ae8b9e094289" # judged 26 Dec, 1 ladder
 
 # THE CONFIRMED CARDS: each whose rule the strict second reading of 22 Dec 2026 found RIGHT against
 # its source, by the sha256 of the card's text as it then stood. A card changed is read again. The
