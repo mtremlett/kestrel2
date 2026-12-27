@@ -275,7 +275,7 @@ def _rate_wait(root: Path, order_id: str) -> str | None:
     """Words naming the order and the orders-a-minute limit if sending now would break it, else
     the moment is kept as sent. A held order is not kept: the caller sends it again later."""
     path, now = root / WENT_AT, datetime.now(UTC)
-    sent = ()
+    sent: tuple[datetime, ...] = ()
     if path.exists():
         with path.open(encoding="utf-8", newline="") as kept:
             sent = tuple(datetime.fromisoformat(row[0]) for row in csv.reader(kept))
