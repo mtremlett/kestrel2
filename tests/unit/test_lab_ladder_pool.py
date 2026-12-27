@@ -3,6 +3,7 @@ worker's break is that cell's row, and the set goes on."""
 
 from __future__ import annotations
 
+import ast
 import itertools
 import json
 import multiprocessing
@@ -66,17 +67,45 @@ def _book() -> Bars:
     return bars
 
 
-def test_the_pool_writes_the_serial_runs_rows_in_its_order_and_a_workers_break_is_a_row(
-    tmp_path: Path,
-) -> None:
-    todo = [
+def _four() -> list[Any]:
+    """The four cells both comparisons judge."""
+    return [
         *_cells(VUSA, ISF),
         *(c.__class__("trend_50_200", c.line, c.start, c.end) for c in _cells(VUSA, ISF)),
     ]
-    serial, pooled = tmp_path / "serial", tmp_path / "pool"
-    ladder.run(serial, _book(), {}, todo, CLOCK)
+
+
+@pytest.fixture(scope="module")
+def serial_rows(tmp_path_factory: pytest.TempPathFactory) -> list[Any]:
+    """The serial ladder's rows for the four cells, made once for the whole file."""
+    home = tmp_path_factory.mktemp("serial")
+    ladder.run(home, _book(), {}, _four(), CLOCK)
+    return _rows(home)
+
+
+def test_the_serial_rows_are_judged_once_for_the_whole_file() -> None:
+    """The two tests that compare the pool's rows with the serial run's read one shared set:
+    the file calls the serial ladder once, from one module-wide fixture."""
+    tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    calls = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "run"
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "ladder"
+    ]
+    assert len(calls) == 1, f"the serial ladder is run {len(calls)} times in this file"
+
+
+def test_the_pool_writes_the_serial_runs_rows_in_its_order_and_a_workers_break_is_a_row(
+    tmp_path: Path, serial_rows: list[Any]
+) -> None:
+    todo = _four()
+    pooled = tmp_path / "pool"
     said = ladder_pool.run(pooled, _book, {}, todo, CLOCK, size=2, memory=PLENTY)
-    assert _rows(pooled) == _rows(serial) and "on 2 cores: 4 cells" in said
+    assert _rows(pooled) == serial_rows and "on 2 cores: 4 cells" in said
     again = ladder_pool.run(pooled, _book, {}, todo, CLOCK, size=2, memory=PLENTY)
     assert "0 judged now, 4 kept from before" in again
     bug = [c.__class__("trend_50_200", AAPL, c.start, c.end) for c in _cells(AAPL)]
@@ -106,20 +135,15 @@ def test_a_cells_window_and_fold_years_are_warmed_by_one_task_reading_its_bars_o
 
 
 def test_a_stop_planted_after_the_first_unit_ends_the_pass_there_and_a_stale_one_changes_nothing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, serial_rows: list[Any]
 ) -> None:
-    todo = [
-        *_cells(VUSA, ISF),
-        *(c.__class__("trend_50_200", c.line, c.start, c.end) for c in _cells(VUSA, ISF)),
-    ]
-    serial = tmp_path / "serial"
-    ladder.run(serial, _book(), {}, todo, CLOCK)
+    todo = _four()
     stop = tmp_path / "pool" / ladder.FOLDER / ladder_pool.STOP
     stop.parent.mkdir(parents=True)
     stop.write_text("main moved")
     os.utime(stop, (1, 1))  # stale: older than the pass's start
     ladder_pool.run(tmp_path / "pool", _book, {}, todo, CLOCK, size=2, memory=PLENTY)
-    assert not stop.exists() and _rows(tmp_path / "pool") == _rows(serial)
+    assert not stop.exists() and _rows(tmp_path / "pool") == serial_rows
     count, planted = ladder._count, list[int]()
     stop = tmp_path / "cut" / ladder.FOLDER / ladder_pool.STOP
     stop.parent.mkdir(parents=True)
@@ -133,7 +157,7 @@ def test_a_stop_planted_after_the_first_unit_ends_the_pass_there_and_a_stale_one
     with pytest.raises(ladder_pool.Stopped, match="^stopped after a unit: main moved$"):
         ladder_pool.run(tmp_path / "cut", _book, {}, todo, CLOCK, size=2, memory=PLENTY)
     assert not stop.exists()  #: a typed outcome, never a line of counts read by its words (I5)
-    assert _rows(tmp_path / "cut") == _rows(serial)[:2]
+    assert _rows(tmp_path / "cut") == serial_rows[:2]
 
 
 def test_a_run_reads_its_verdicts_once_by_key_and_skips_unchanged_cells(
