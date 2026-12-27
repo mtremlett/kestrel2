@@ -226,7 +226,13 @@ def plain(text: str) -> str:
 
 
 def send(
-    root: Path, now: datetime, name: str, text: str, post: Post, alarm: bool = False
+    root: Path,
+    now: datetime,
+    name: str,
+    text: str,
+    post: Post,
+    alarm: bool = False,
+    phone: str = "",
 ) -> Delivery:
     """A MESSAGE THROUGH THE ONE DOOR, ONCE. It is written on the record as asked first: a
     record that cannot be written stops it unsaid. Already delivered under its name, it is not
@@ -241,7 +247,7 @@ def send(
         kept = "SELECT at, number, text FROM messages WHERE name = ?"
         at, number, words = record.execute(kept, (name,)).fetchone()
         if number is None:
-            said = opens + plain(words)
+            said = opens + plain(phone or words)  #: the record keeps words whole
             try:
                 number = post(said if len(said) <= LIMIT else said[: LIMIT - len(CUT)] + CUT)
             except Unsure:
@@ -419,7 +425,25 @@ def morning(
     halts = f"\n{why}" if why else ""
     gate = f"{_lost(root, today)}{_gate(root)}{halts}"
     told = f"{opens}\n{said}\n{gate}\n{_state(root)}{_heat(root, capital)}"
-    return send(root, now, name, told, post)
+    causes = [*(r.rstrip(".") for r in found), *filter(None, [why, _lost(root, today).strip()])]
+    return send(root, now, name, told, post, phone=_short(root, now, causes))
+
+
+def _short(root: Path, now: datetime, causes: list[str]) -> str:
+    """The morning as his phone gets it: two short lines when nothing is in the way, else
+    'not ready' and each cause, five lines at most, any left over counted (RB-705)."""
+    local = venues.uk_time(now)
+    if not causes:
+        last = next((r for r in day.records(root)[-1:]), None)
+        if last is None or last.profit is None:
+            made = "no profit on record"
+        else:
+            made = f"{'lost' if last.profit < 0 else 'made'} £{abs(last.profit):,.2f}"
+        day_ = f"{last.day:%a %d %b}: " if last else ""
+        return f"✅ Desk ready ({local:%a %d %b})\n📅 Last day {day_}{made}"
+    shown = causes[:4] if len(causes) <= 4 else causes[:3]
+    more = [f"… and {len(causes) - 3} more on the desk's record"] if len(causes) > 4 else []
+    return f"{NOT_READY}\n" + "\n".join(f"• {c}" for c in (*shown, *more))
 
 
 def evening(root: Path, now: datetime, known: Known, post: Post, late: int = 0) -> Delivery | None:
