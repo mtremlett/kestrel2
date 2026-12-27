@@ -45,3 +45,7 @@ def test_a_holdings_message_is_two_short_lines_and_what_is_wrong_is_never_left_o
     assert len(late.splitlines()) <= 5, late
     blind = message(_one("100", None), FRESH)
     assert "Your own stop: cannot be read from here." in blind, blind
+    # the pounds are those from today's price to the stop; a price at the stop is still told
+    assert "losing £30.00 from the price" in rows[1], rows
+    under = message(_one("96", ((D(97), D(10)),)), FRESH)
+    assert "AT ITS STOP" in under, under

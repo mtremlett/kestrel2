@@ -58,7 +58,7 @@ def _short(one: One, facts: list[str]) -> str:
     lose = (
         one.seen.price - (stop or 0)
     ) * one.seen.held.shares  #: store prices are pounds, any unit
-    cost = f", losing £{lose:,.2f}" if lose > 0 else ""
+    cost = f", losing £{lose:,.2f} from the price" if lose > 0 else ""
     return f"Stop {shown(stop, one.seen.held.unit)}{cost}; yours {own}."
 
 
