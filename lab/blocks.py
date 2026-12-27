@@ -39,6 +39,7 @@ from lab.block_months import (
 )
 from lab.block_oscillators import OSCILLATOR_BLOCKS
 from lab.block_pnf import SPOTS as PNF_BLOCKS
+from lab.block_resting import RESTING_STOPS
 from lab.block_sequential import BuyCountdown, SellSetup
 from lab.block_stops import WALKED_STOPS
 from lab.block_swing import TurtleSoup, UnderEntryLow
@@ -369,5 +370,6 @@ BLOCKS: Mapping[str, Spot] = {
     **OSCILLATOR_BLOCKS,
     **CARD_BLOCKS,  #: what the faithful cards' daily rows need, its own table in lab.block_cards
     **WALKED_STOPS,  #: his three stops, walked with the position (lab.block_stops)
+    **RESTING_STOPS,  #: the same as orders resting at the broker (lab.block_resting)
     **_trend(DAYS_RANGE, _PCT),  #: the trend family, its own table in lab.block_trend
 }
