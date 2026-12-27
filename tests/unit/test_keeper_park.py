@@ -7,6 +7,8 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
+
 from desk import bars, keeper, keeper_receipt, venues
 from desk.bars import Five, Source
 from desk.lines import Line
@@ -231,3 +233,32 @@ def test_a_feed_stopped_ten_minutes_is_one_stale_alarm_and_one_well_and_a_shut_m
         for told in keeper.alarms(hot, [line], saturday + timedelta(minutes=minute))
     ]
     assert shut == []
+
+
+def test_the_minute_run_says_each_traded_lines_age_and_a_stopped_feed_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """RB-986: the one-minute run says each traded line's age and a stale feed once, not the
+    five-minute plain run alone; the round's own words stay first, a shut market adds nothing."""
+    line = Line("FEEDM", "LSE", "GBP", 1)
+    with bars.writing(tmp_path / keeper.HOT, Source.IBKR) as kept:
+        kept.five(line, [_bar(10, 100), _bar(5, 100)])  # the newest ends Mon 16 Nov 10:00
+    monkeypatch.setattr(keeper, "TRADED", (line,))
+    monkeypatch.setattr(keeper, "POLLED_LINES", (line,))  # the receipt reads this line alone
+    monkeypatch.setattr(keeper.live, "minutes", lambda *_, **__: None)
+    round_ = "live: one-minute bars asked for 1 lines, 0 stale"
+    monkeypatch.setattr(keeper.keeper_live, "minute_round", lambda *_: (round_, []))
+    runs: dict[int, list[str]] = {}
+    for minute in range(1, 18):
+        assert keeper.main(tmp_path, NOW + timedelta(minutes=minute), ["--live"]) == 0
+        runs[minute] = capsys.readouterr().out.splitlines()
+        assert runs[minute][0] == round_, runs[minute]
+        assert any("FEEDM" in words for words in runs[minute][1:]), (minute, runs[minute])
+    assert "green" in " ".join(runs[6][1:]) and "LATE" in " ".join(runs[7][1:]), runs
+    assert "BLIND" in " ".join(runs[15][1:]), runs[15]
+    gone = [w for said in runs.values() for w in said if "FEEDM feed has gone stale" in w]
+    assert len(gone) == 1, runs
+    assert keeper.alarms(tmp_path / keeper.HOT, [line], NOW + timedelta(minutes=17)) == []
+    saturday = datetime(2026, 11, 14, 10, 7, tzinfo=UTC)
+    assert keeper.main(tmp_path, saturday, ["--live"]) == 0
+    assert capsys.readouterr().out.splitlines() == [round_]
