@@ -26,7 +26,10 @@ if _R and _O:
             if p == _R or p.startswith(_R + "/"):
                 m = args[1] if event == "open" else ""
                 if isinstance(m, str) and any(c in m for c in "wax"): return
-                _say("open" if event == "open" else "list", p[len(_R) + 1:])
+                f = sys._getframe(1); keyed = False
+                while f is not None and not keyed:
+                    keyed = f.f_code.co_filename.endswith("/lab/cell.py") and f.f_code.co_name in ("_parsed", "_listed"); f = f.f_back
+                _say("cell" if keyed else "open" if event == "open" else "list", p[len(_R) + 1:])
         except Exception: pass
         finally: _in.on = False
     sys.addaudithook(_hook)
