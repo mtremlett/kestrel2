@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 import test_command as tc
 
-from desk import clearance, command, halt, paper
+from desk import clearance, command, halt, paper, tickets
 
 MON = datetime(2026, 12, 21, 7, 15, tzinfo=UTC)
 
@@ -100,3 +100,36 @@ def test_the_preflight_names_the_rungs_known_answers_from_their_last_kept_run(
     _kept(tmp_path, [], timedelta(days=3))
     assert tc._run(tmp_path, tc.MON, "--preflight", **tc.KEYS) == 1, "a run 3 days old: READY"
     assert name in capsys.readouterr().out.partition(" Ready: ")[0]
+
+
+def _tickets(root: Path, day: str) -> None:
+    """A tickets file of one strategy, decided on the close of the day given."""
+    row = {
+        "strategy": "trend-a",
+        "tier": "passed",
+        "symbols": ["SPY"],
+        "answer": {"verdict": "pass"},
+        "judged": tickets.DOLLARS,
+    }
+    (root / tickets.TICKETS_ON).write_text(json.dumps({"day": day, "tickets": [row]}), "utf-8")
+
+
+def test_the_preflight_says_whether_the_tickets_can_buy_today(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Mon 16 Nov: the last US close is Fri 13 Nov. A file of Thu 12 Nov buys nothing today and
+    is said not ready with both days; one of Fri 13 Nov is said ready with its strategy."""
+    tc._world(monkeypatch)
+    desk = tmp_path / "desk"
+    desk.mkdir(parents=True, exist_ok=True)
+    _tickets(desk, "2026-11-12")
+    tc._run(tmp_path, tc.MON, "--preflight", **tc.KEYS)
+    wrong = capsys.readouterr().out.partition(" Ready: ")[0]
+    assert "the tickets: " in wrong, f"no line mentions the tickets: {wrong}"
+    assert "2026-11-12" in wrong and "2026-11-13" in wrong, wrong
+    assert not [h for h in halt.in_force(desk) if h.by == command.PREFLIGHT], "tickets halted"
+    _tickets(desk, "2026-11-13")
+    assert tc._run(tmp_path, tc.MON, "--preflight", **tc.KEYS) == 0
+    line = capsys.readouterr().out
+    assert "the tickets: " in line and "trend" in line.partition("the tickets: ")[2], line
+    assert not halt.in_force(desk), "tickets lifted or called a halt"
