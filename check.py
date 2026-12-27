@@ -1095,6 +1095,12 @@ def _split(path: str, weight: float, seen: dict[str, float]) -> dict[str, float]
 #: workers took 214 s). It moves a test between workers, never out of the run.
 SPREAD = ["--dist", "worksteal"]
 
+#: Two workers a share, for a GitHub machine is two cores that show as four. Measured 27 Dec on one
+#: kind of processor: two of the judge's heavy tests took 69 and 57 s alone, 147 and 121 s with
+#: four side by side, so four workers got little more done and took single tests over the ceiling.
+WORKERS = ["-n", "2"]
+HEAVY = 40.0  #: a file with a test of these seconds is parted, so its heavy ones go to many shares
+
 
 def _weigh(files: list[str], seen: dict[str, float]) -> dict[str, float]:
     """Each unit file's seconds: main's own measured ones, else its size at 20 KB a second."""
@@ -1106,18 +1112,19 @@ def shard(
     part: int,
     parts: int,
     seen: dict[str, float] | None = None,
-    only: list[str] | None = None,
+    only: list[str] | None = None,  # the files of a choice; None for every one
 ) -> list[str]:
     """The unit step's command for the `part`-th of `parts` shares, slowest first, each to the
-    lightest share so far: every test (of `only`, when given) in exactly one share. A file stays
-    whole unless it weighs more than one share's portion; then its tests are handed out, each at
-    its own seconds."""
+    lightest share so far: every test in exactly one share. A file stays whole unless it weighs
+    more than one share's portion or main measured a HEAVY test in it; then its tests are handed
+    out, each at its own seconds."""
     seen = load_weights() if seen is None else seen
     every = [f.relative_to(ROOT).as_posix() for f in (ROOT / UNIT_DIR).glob("test_*.py")]
     weights = _weigh(every if only is None else only, seen)
     portion = sum(weights.values()) / parts
+    heavy = {n.partition("::")[0] for n, took in seen.items() if "::" in n and took >= HEAVY}
     for path, weight in list(weights.items()):
-        if weight > portion and (tests := _split(path, weight, seen)):
+        if (weight > portion or Path(path).name in heavy) and (tests := _split(path, weight, seen)):
             del weights[path]
             weights |= tests
     shares: list[list[str]] = [[] for _ in range(parts)]
@@ -1129,7 +1136,10 @@ def shard(
     report = os.environ.get("KESTREL2_SECONDS_OUT")
     extra = [f"--junitxml={report}.xml"] if report else []
     return (
-        [a for c in command for a in (shares[part - 1] if c == UNIT_DIR else [c])] + SPREAD + extra
+        [a for c in command for a in (shares[part - 1] if c == UNIT_DIR else [c])]
+        + WORKERS
+        + SPREAD
+        + extra
     )
 
 
