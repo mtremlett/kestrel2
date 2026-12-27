@@ -318,7 +318,9 @@ def false_stops(seed: int, strategies: int, sharpe: float) -> float:
 BACKTEST_CORRELATION = 0.2  # every planted backtest moves this little with the index
 
 
-def _moving_with(rng: np.random.Generator, index: np.ndarray[Any, Any], correlation: float) -> list[float]:
+def _moving_with(
+    rng: np.random.Generator, index: np.ndarray[Any, Any], correlation: float
+) -> list[float]:
     """Daily moves whose true correlation with the index is the one given."""
     own = correlation * index + (1 - correlation**2) ** 0.5 * rng.normal(0, DAILY_VOL, len(index))
     return [float(x) for x in own]
