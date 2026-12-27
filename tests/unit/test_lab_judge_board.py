@@ -489,6 +489,7 @@ def test_every_name_the_board_can_be_asked_leaves_its_own_row_in_the_verdicts_fi
     monkeypatch.setattr(jb, "answered", lambda *_: jb.Answered(got, said, ()))
     monkeypatch.setattr(judge_counted, "standing", lambda _: judge_counted.Standing("c" * 64))
     monkeypatch.setattr(judge_results, "figures", lambda *_: {"costs": [False, 0.0, 0.0]})
+    monkeypatch.setattr(judge_results, "told", lambda *_: {"gain": 0.0})
     monkeypatch.setattr("lab.cell.code_version", lambda **_: "a" * 40)
     closes = np.full((2, judge_strategies.KINDS), 100, dtype=np.int64)
     for name in names:

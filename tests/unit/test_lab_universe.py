@@ -213,6 +213,29 @@ def test_a_share_left_out_of_the_research_list_still_reads_and_keeps_the_day_it_
     assert database.daily(tmp_path / database.LIVE, leaves) == _ask(leaves, DAY)
 
 
+def test_the_nightly_refresh_keeps_eight_currencies_and_four_us_indexes_as_reference_never_studied(  # noqa: E501
+    tmp_path: Path,
+) -> None:
+    asked: list[str] = []
+
+    def ask(line: Line, day: date) -> tuple[Bar, ...]:
+        asked.append(line.symbol)
+        if line.symbol == "NOKUSD=X":
+            raise ValueError("no such rate")
+        return _ask(line, day)
+
+    said = universe.nightly(tmp_path, DAY, (universe.SP500[0],), ask)
+    wanted = {
+        "EURUSD=X", "JPYUSD=X", "CHFUSD=X", "AUDUSD=X", "CADUSD=X", "NZDUSD=X", "SEKUSD=X",
+        "NOKUSD=X", "^VIX", "^VIX3M", "^VVIX", "^GSPC",
+    }  # fmt: skip
+    assert sorted(wanted - set(asked)) == []
+    assert not wanted & {ln.symbol for ln in universe.UNIVERSE}  # never a line to study
+    vix = Line("^VIX", "US", "USD", 1)
+    assert database.daily(tmp_path / database.LIVE, vix) == _ask(vix, DAY)
+    assert "NOKUSD=X" in said  # a refused series is named, the rest kept
+
+
 MMM = universe.SP500[0]
 AT = 60
 

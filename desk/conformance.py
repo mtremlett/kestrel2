@@ -326,8 +326,8 @@ NO_LINE_FREE = "every plain line of the market is the desk's or has its order on
 
 
 def _lived(side: Side, run: Plan, note: Callable[[str, str], None], record: Path) -> list[str]:
-    """The run's steps, however they end: the account is put back if they stop, and the desk's
-    check is told by an end mark (tape_end) that the run's orders are no longer resting."""
+    """The run's steps, however they end: the account is put back, the end marked (tape_end)."""
+    book.record_rates(side.root, run.today, run.rates)  #: the day's rates, before any order
     try:
         return live(side, run, note)
     except BaseException:  #: whatever stopped the run, the account is still put back

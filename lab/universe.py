@@ -385,6 +385,27 @@ def keep_scored_adjusted(
     return f"; with dividends refused: {', '.join(refused)}" if refused else ""
 
 
+#: Eight currencies' dollar rates and four US index closes, as the archive names them: kept
+#: nightly as reference series, never in UNIVERSE, so no study or trade reads them as a line.
+REFERENCE_SERIES = _lines(
+    "US",
+    "EURUSD=X JPYUSD=X CHFUSD=X AUDUSD=X CADUSD=X NZDUSD=X SEKUSD=X NOKUSD=X",
+)
+REFERENCE_SERIES += _lines("US", "^VIX ^VIX3M ^VVIX ^GSPC")
+
+
+def keep_series(root: Path, day: date, ask: Callable[[Line, date], tuple[Bar, ...]]) -> str:
+    """Ask the archive for each reference series and keep its daily bars at root through the one
+    checked writer under its own name. A series the archive refuses is named; the rest are kept."""
+    refused = []
+    for line, answer in archive.gather(REFERENCE_SERIES, day, ask).items():
+        if isinstance(answer, store.Refused):
+            refused.append(f"{line.symbol} ({answer.reason})")
+        else:
+            archive.keep_reference(root / bars.LIVE, line, answer)
+    return f"; reference series refused: {', '.join(refused)}" if refused else ""
+
+
 def _older(path: Path, line: Line) -> tuple[Bar, ...]:
     """The bars the database holds for the line, to stand under the archive's: a day the
     archive no longer gives, or never did, keeps the bar it entered with."""
@@ -536,6 +557,7 @@ def nightly(
     home = data / "grid" / "store"
     said = refresh(data / bars.LIVE, day, lines, ask, second)
     said += keep_scored_adjusted(data, day, whole) if whole else ""
+    said += keep_series(data, day, ask)
     names = sorted(f"{line.venue}:{line.symbol}" for line in lines)
     finger = hashlib.sha256(" ".join(names).encode()).hexdigest()[:12]
     sizes = " ".join(f"{name}={len(found)}" for name, found in LISTS.items())
