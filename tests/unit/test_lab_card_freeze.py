@@ -116,12 +116,17 @@ def test_a_rows_mark_holds_the_blocks_it_names_and_no_other() -> None:
     assert held is not None, "card_freeze has no held(name): every mark still holds every block"
     gold = {path.name for path in held("g2344")}
     assert {"g2344.toml", "card_rows.py", "spec.py", "search_sums.py", "card_dates.py"} <= gold
-    assert not gold & {"block_pnf.py", "block_weekly.py", "block_cards.py"}
+    assert not gold & {"block_pnf.py", "block_box.py", "block_cards.py"}
+    #: the engine makes a row's weeks and calm weights itself, so every mark holds both (RB-1025)
+    assert {"block_weekly.py", "block_weights.py"} <= gold
     averages = {path.name for path in held("g72")}
     assert {"g72.toml", "block_cards.py", "block_base.py", "strategy.py", "spec.py"} <= averages
-    assert not averages & {"block_pnf.py", "block_weekly.py"}
+    assert not averages & {"block_pnf.py", "block_box.py"}
     assert {n for n in averages if n.startswith("block")} == {
-        *(f"block_{part}.py" for part in ("base", "oscillators", "vwap", "cards")),
+        *(
+            f"block_{part}.py"
+            for part in ("base", "oscillators", "vwap", "weekly", "weights", "cards")
+        ),
         "blocks.py",
     }
     for name in ("g2344", "g72"):

@@ -365,9 +365,12 @@ FUNDS_READ = tuple(
     )
     if _US[s] not in FUNDS_SCORED and _US[s] not in _KEPT_ELSEWHERE
 )
+#: The plain inverse funds a strategy that gains from a fall may hold (RB-1040), never a geared one.
+INVERSE_READ = tuple(ln for ln in BROADS if ln.factor == -1)
 #: Each of them again with its dividends in, kept under its own name beside the price as traded.
 FUNDS_ADJUSTED = tuple(
-    replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in (*FUNDS_SCORED, *FUNDS_READ)
+    replace(ln, symbol=ln.symbol + TAG, adjusted=True)
+    for ln in (*FUNDS_SCORED, *FUNDS_READ, *INVERSE_READ)
 )
 #: And every S&P 500 share the same way, so single-share strategies are judged on total returns.
 SHARES_ADJUSTED = tuple(

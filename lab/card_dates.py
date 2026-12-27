@@ -7,7 +7,10 @@ next anchor of its kind. Sessions are counted on the exchange's calendar as plan
 the data nor on a closing nobody foresaw (a storm): a trade due on such a day is made at the next
 close there was. A window that `counts` sessions "held" waits one more session for each such day
 after its anchor, known by then. So no later day changes an answer.
-Anchors other than these few are `lab.card_anchors`'."""
+Anchors other than these few are `lab.card_anchors`', or a row's own `dates`, each with the day it
+was `known`, and the `source` of them all: the page or a public calendar, with every date it has
+from the first one's year on. A date not known before its day, or before the close it would be
+bought at, is refused."""
 
 from __future__ import annotations
 
@@ -23,7 +26,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from desk import venues
-from lab.card_anchors import DATED, first_known, last_known, planned
+from lab.card_anchors import DATED, answers_until, first_known, last_known, planned
 
 MOST_SESSIONS = 250  #: from an anchor: under a year, so the anchors a year each way are enough
 EASTER_MONTHS = (3, 4)  #: Good Friday is the exchange's only holiday in them, and no card's here
@@ -67,6 +70,26 @@ def _session(name: str, value: Any) -> int:
     return value - (value > 0)
 
 
+def _own(raw: Mapping[str, Any], first: int) -> tuple[date, ...]:
+    """A row's own dates, each known before the day and the close it would first be used at."""
+    if not str(raw["source"]).strip():
+        raise ValueError("window source: says not where the dates are from")
+    if not raw["dates"]:
+        raise ValueError("window: no dates")
+    days = list[date]()
+    for each in raw["dates"]:
+        if set(each) != {"day", "known"} or {type(v) for v in each.values()} != {date}:
+            raise ValueError(f"window dates: {each} is not a day and known, two dates")
+        day, known = each["day"], each["known"]
+        sessions = [d for year in range(day.year - 1, day.year + 2) for d in planned(year)]
+        if known >= min(day, _counted(sessions, day, first)):
+            raise ValueError(f"window dates: {day} was not known in time, only on {known}")
+        days.append(day)
+    if days != sorted(set(days)):
+        raise ValueError("window dates: each must be after the one before, out of order")
+    return tuple(days)
+
+
 @dataclass(frozen=True)
 class Window:
     """Held from one session's close to another's, both counted from every anchor. Made only by
@@ -77,19 +100,25 @@ class Window:
     last: int  #: where it is sold, counted alike
     planned: bool = True  #: counted in planned sessions; else, from the anchor on, in those held
     to_next: bool = False  #: `last` is counted back from the next anchor, not on from its own
+    dates: tuple[date, ...] = ()  #: a row's own anchors, in place of a named one
 
     @classmethod
     def parse(cls, raw: Mapping[str, Any]) -> Window:
         """The window a row describes, or a ValueError naming what is wrong with it."""
-        end = "to_next" if "to_next" in raw else "to"
-        if not {"anchor", "from", end} <= set(raw) <= {"anchor", "from", end, "counts"}:
-            raise ValueError(f"window: takes anchor, from, to and counts, got {sorted(raw)}")
+        end = "to_next" if "to_next" in raw and "dates" not in raw else "to"
+        needs = {"dates", "source"} if "dates" in raw else {"anchor"}
+        if not needs | {"from", end} <= set(raw) <= needs | {"from", end, "counts"}:
+            raise ValueError(
+                f"window: takes {sorted(needs)}, from, to and counts, got {sorted(raw)}"
+            )
         if (counts := raw.get("counts", "planned")) not in ("planned", "held"):
             raise ValueError(f"window counts: {counts!r} is neither planned nor held")
         first, last = _session("from", raw["from"]), _session(end, raw[end])
         if last >= 0 if end == "to_next" else first >= last:
             raise ValueError(f"window: from {raw['from']} is not before {end} {raw[end]}")
-        window = cls(str(raw["anchor"]), first, last, counts == "planned", end == "to_next")
+        anchor = str(raw.get("anchor", "its own dates"))
+        dates = _own(raw, first) if "dates" in raw else ()
+        window = cls(anchor, first, last, counts == "planned", end == "to_next", dates)
         try:
             window._anchors(2023)  # no leap year: a day that every year has
         except ValueError:
@@ -100,10 +129,12 @@ class Window:
     @property
     def known(self) -> date:
         """The first day it can answer for."""
-        return first_known(self.anchor)
+        return date(self.dates[0].year, 1, 1) if self.dates else first_known(self.anchor)
 
     def _anchors(self, year: int) -> list[date]:
         """The anchor's days in one year."""
+        if self.dates:
+            return [day for day in self.dates if day.year == year]
         if self.anchor in ANCHORS:
             return ANCHORS[self.anchor](year)
         month, day = self.anchor.split("-")
@@ -134,7 +165,11 @@ class Window:
             raise ValueError(
                 f"window {self.anchor}: its dates begin on {self.known}, not {days[0]}"
             )
-        if days[-1] > (known := last_known(self.anchor, self.first)):
+        if days[-1] > (
+            known := answers_until(self.anchor, self.dates[-1], self.first)
+            if self.dates
+            else last_known(self.anchor, self.first)
+        ):
             raise ValueError(f"window {self.anchor}: its dates end on {known}, before {days[-1]}")
         inside, trades = set[date](), set[date]()
         for bought, sold in self._runs(range(days[0].year - 1, days[-1].year + 2)):
