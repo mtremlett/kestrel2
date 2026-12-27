@@ -755,3 +755,8 @@ as on 11 and 26 Dec: the job's clone is the runner's, a lane may not touch it, a
 is never a lane's file (the train sends it back), so neither step is within a lane's claim.
 - grid-combo-search: a family's answers not one row a setting, one answer a day of the gains,
   are refused by the family's name before any combination is judged, as the card says.
+- 27 Dec (s2), the same restart ruling (his words: "please always go with recommended to avoid
+  waiting for me to attend"). Options: (a) restart and re-date from this lane; (b) runner ops.
+  Chosen (b) as above: the clone is the runner's folder and docs/PLAN.md no lane's file.
+- grid-family-searched-under-the-adx-filter: the filter holds only the family's buys; a setting
+  floating point cannot call is one refused row a filter and stop, counted as tried.
