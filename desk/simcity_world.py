@@ -43,8 +43,7 @@ class _Counted(Pretend):
         super().__init__(archive, {})
         self._seed, self.met, self.buys = seed, Counter[Fault | None](), 0  #: buys reached the door
         self.quiet = False  #: True: no random fault, only the ones a scenario sets
-        self._nth = Counter[tuple[str, date | None]]()  #: each line's orders so far, by day
-        self.bought = Counter[str]()  #: and of which line each was
+        self._nth, self.bought = Counter[tuple[str, date | None]](), Counter[str]()  #: by day, line
 
     def place(self, order: Order | Sale) -> Report:
         self.buys += isinstance(order, Order)
@@ -144,11 +143,12 @@ class _Life:
         self.promise("a line held with no stop is on that day's list, with its stop", not untold)
         named = odd and held == stopped == mine
         self.promise("no line is named on a day the book is the broker's", not named)
-        faults = sorted(f.name for f, n in self.pretend.met.items() if f and n > met[f])
+        apart = {m.partition(":")[0] for m in record.mismatches}
+        ours = not (apart and apart <= adopted and excused("x", apart, held, mine))  #: no stranger
+        faults = sorted(f.name for f, n in self.pretend.met.items() if f and n > met[f] and ours)
         from desk.simcity import DAY
 
         itself = ", ".join(faults) or ("" if (scenario or DAY) == DAY else scenario or "")
-        apart = {m.partition(":")[0] for m in record.mismatches}
         self.open += tuple(Planted(itself, s, on) for s in sorted(apart) if itself)
         shut = {p.line for p in self.open if (p.line, on) not in self.pretend._bars}
         blocked = shut | {p.line for p in self.open if any(f"-{p.line}-" in g for g in gaps)}
