@@ -23,6 +23,7 @@ from desk.lines import Line
 from desk.orders import Sale, Settings, atr, is_zoo, stop_under
 from desk.store import Bar
 from desk.store_parts import astray
+from desk.strategy import STRATEGIES
 
 T = TypeVar("T")
 STOPS_FILE = "stops-owed.txt"  #: one line a change: the day, owed or done, the venue
@@ -102,6 +103,12 @@ def _trail(line: Line, seen: Sequence[Bar], entered: date, at: Decimal) -> Decim
     return max((x for x in levels if x is not None), default=None)
 
 
+def of_the_five(order_id: str) -> bool:
+    """Whether a buy is one of the five daily strategies' (RB-539): its own rule sells it, so the
+    desk trails no stop under it and sells no third of it."""
+    return order_id.split("-")[1:2] != [] and order_id.split("-")[1] in STRATEGIES
+
+
 def _level(name: str, line: Line, fill: Decimal, kept: Decimal | None) -> Decimal:
     """The level a buy's stop is due: 10% under its fill, or, for a zoo buy, the tighter level its
     rule kept that is still under the fill: a zoo rule's stop is never loosened to the floor."""
@@ -159,7 +166,7 @@ def _due(
         was = kept.get(name := f"{order_id}-stop")
         line = named[symbol]
         seen = bars.get(line, ())
-        trail = _trail(line, seen, entered, at)
+        trail = None if of_the_five(order_id) else _trail(line, seen, entered, at)
         fresh = not seen or entered >= seen[-1].day
         under = _level(name, line, at, was)
         if (
@@ -396,7 +403,12 @@ def _profits(
     kept = book.levels(root)
     for order_id, (symbol, shares, at, entered) in held.items():
         closed = [bar for bar in bars.get(named[symbol], ()) if bar.day <= day]
-        if book.kind(order_id) != "desk" or not closed or closed[-1].day < entered:
+        if (
+            book.kind(order_id) != "desk"
+            or of_the_five(order_id)
+            or not closed
+            or closed[-1].day < entered
+        ):
             continue
         if (risk := kept.get(f"{order_id}-risk")) is None:
             words = f"{order_id}-tp1: no first stop to measure R by: no profit taken"
