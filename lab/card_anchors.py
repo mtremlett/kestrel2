@@ -7,7 +7,7 @@ is answered for before it (`first_known`), near its end or after it (`last_known
 from __future__ import annotations
 
 import tomllib
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Iterator, Mapping
 from datetime import date, timedelta
 from functools import cache
@@ -84,10 +84,19 @@ DATED: Mapping[str, tuple[str, Callable[[int], list[date]]]] = {
 }
 
 
-def last_known(anchor: str) -> date:
-    """The last day an anchor can be asked for: a week before its list's last date, or no end."""
+def last_known(anchor: str, bought: int = 0) -> date:
+    """The last day an anchor can be asked for: a week before its list's last date, and, for a
+    window bought so many sessions before an anchor (`bought` below 0), the day before the close
+    it would be bought at for a date added a week after the list's end; or no end."""
     named, _ = DATED.get(anchor, ("", None))
-    return listed(named)[-1] - A_WEEK if named else date.max
+    if not named:
+        return date.max
+    end = listed(named)[-1]
+    if bought >= 0:
+        return end - A_WEEK
+    sessions = [day for year in (end.year, end.year + 1) for day in planned(year)]
+    soonest = sessions[bisect_left(sessions, end + A_WEEK) + bought]
+    return min(end - A_WEEK, soonest - timedelta(1))
 
 
 def first_known(anchor: str) -> date:
