@@ -317,25 +317,24 @@ def _walk(
     return f"{name}: stopped at its page limit", asked
 
 
+def _asker(now: datetime, wait: history.Wait, clock: history.Clock) -> Page:
+    """Each deep page asked at its true moment, now plus the time gone since: a round refuses it."""
+    began = clock()
+    return lambda x, f, e: history.page(x, f, e, now + timedelta(seconds=clock() - began), wait)
+
+
 def deep(
     path: Path, lines: Sequence[Line], units: Mapping[str, int], frame: str, year: int,
     now: datetime, wait: history.Wait, pages: int | None = None,
-    clock: Callable[[], float] = clocks.monotonic,
+    clock: history.Clock = clocks.monotonic,
 ) -> list[str]:  # fmt: skip
     """THE DEEP PULL: each line's frame of bars walked back to the first of year, a page at a time
     as the pages go on from the store's oldest broker bar; says how each line ended, in words.
     Not in a desk round: the run ends there, no page asked."""
-    began, left = clock(), pages
-    told: list[str] = []
-
-    def page(line: Line, frame: str, end: date) -> Got:
-        return history.page(line, frame, end, now + timedelta(seconds=clock() - began), wait)
-
+    ways, left, told = (_asker(now, wait, clock), keeper(path, units)), pages, list[str]()
     for line in lines:
         try:
-            ended, used = _walk(
-                path, line, frame, date(year, 1, 1), now, (page, keeper(path, units)), left
-            )
+            ended, used = _walk(path, line, frame, date(year, 1, 1), now, ways, left)
         except history.Busy as busy:
             return [*told, str(busy)]
         told.append(ended)
@@ -346,19 +345,17 @@ def deep(
 def deep_pass(
     path: Path, lines: Sequence[Line], units: Mapping[str, int], frames: Sequence[str],
     now: datetime, wait: history.Wait, pages: int | None = None,
+    clock: history.Clock = clocks.monotonic,
 ) -> list[str]:  # fmt: skip
     """THE GREENKEEPER'S DEEP PAGES: one a line a frame, each from the line's oldest broker bar
-    (a walked line costs none), asked until the broker's pacing (Busy) or `pages`, if given."""
-    told: list[str] = []
+    (a walked line costs none), asked until a round or the broker's pacing (Busy) or `pages`."""
+    told, ways = list[str](), (_asker(now, wait, clock), keeper(path, units))
     for frame in frames:
         for line in lines:
             if pages is not None and pages <= 0:
                 return told
             try:
-                ended, used = _walk(
-                    path, line, frame, EPOCH.date(), now,
-                    (lambda x, f, e: history.page(x, f, e, now, wait), keeper(path, units)), 1,
-                )  # fmt: skip
+                ended, used = _walk(path, line, frame, EPOCH.date(), now, ways, 1)
             except history.Busy as busy:
                 return [*told, str(busy)]
             told.append(ended)
