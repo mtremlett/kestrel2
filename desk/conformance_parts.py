@@ -19,7 +19,7 @@ from typing import Protocol, cast
 from desk import bars as hot_bars
 from desk import book, day, keeper, listing, order_times, paper, venues
 from desk.book_parts2 import swap
-from desk.broker import Broker, Disconnected, Fill, Pretend, Restopping
+from desk.broker import Broker, Crash, Disconnected, Fill, Pretend, Restopping
 from desk.command import CAPITAL
 from desk.command import ROOT as DESK
 from desk.halt import Blocker, Stopped
@@ -563,8 +563,7 @@ def _leave(side: Side, run: Plan) -> str:
     did = [f"cancelled {name}" for name in cancelled]
     book.collect(side.root, side.broker)
     lines, kept = {x.symbol: x for x in known()}, book.positions(side.root)
-    odd = [s for s in kept if s not in lines]
-    strange = [f"{s} {kept[s]} held, a line the desk does not know" for s in odd]
+    strange = [f"{s} {kept[s]} held, a line the desk does not know" for s in kept if s not in lines]
     for symbol, shares in kept.items():
         line = lines.get(symbol)
         if line is None or line.venue != run.second.line.venue or symbol in side.out:
@@ -572,7 +571,9 @@ def _leave(side: Side, run: Plan) -> str:
         name = _named(line, run.today, f"conf9{run.second.line.venue.lower()}{run.stamp}")
         try:
             did.append(_send(side, Sale(order_id_of(name), line, shares, session=name.day)))
-        except (TimeoutError, book.Alarm) as silent:
+        except (Crash, TimeoutError, book.Alarm) as silent:
+            side.broker.cancel()  #: the sale left working is pulled, a fill of it booked
+            book.collect(side.root, side.broker)
             if not _silence(silent):
                 raise
             bare = ", ".join(f"{s} {n}" for s, n in _here(side.root, line.venue).items())
@@ -580,18 +581,15 @@ def _leave(side: Side, run: Plan) -> str:
     if strange:
         raise ValueError(f"the account is not as found: {'; '.join(strange)}")
     unsold = tuple(side.broker.cancel())  #: a halted line leaves its sale working: pulled
-    did += _unstop(side, {s for s, x in lines.items() if x.venue == run.second.line.venue})
-    found, here = side.check(), _here(side.root, run.second.line.venue)
-    held = {s: n for s, n in here.items() if s not in side.out}
-    resting = {  #: a stop left over a share the desk no longer holds could sell one it lacks
-        s: n
-        for s, n in side.broker.stops()
-        if s in lines and lines[s].venue == run.second.line.venue and s not in side.out
-    }
+    mine = {s for s, x in lines.items() if x.venue == run.second.line.venue and s not in side.out}
+    did += _unstop(side, mine)
+    found, venue = side.check(), run.second.line.venue
+    held = {s: n for s, n in _here(side.root, venue).items() if s not in side.out}
+    resting = {s: n for s, n in side.broker.stops() if s in mine}  #: over a share not held: unsafe
     if found or held or unsold or resting:
         raise ValueError(
             f"the account is not as found: the book holds {held}; the check: {found}; "
-            f"left working and cancelled: {unsold}; stops still resting: {resting}"
+            f"left working: {unsold}; stops still resting: {resting}"
         )
     return "; ".join(did) or PUT_BACK
 
