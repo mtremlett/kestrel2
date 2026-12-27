@@ -361,3 +361,11 @@ def test_a_price_the_widest_trend_sum_could_not_hold_exactly_is_not_whole() -> N
     big = Decimal(int(grid.EXACT / 20000))  #: 1.5 times 2**53 over 30000, but under it over 15000
     bar = replace(_walk(1, 2)[0], high=big, low=big, close=big)
     assert not grid.prices([bar]).whole
+
+
+def test_prices_too_long_for_exact_sums_are_refused_at_the_first_not_after_every_bar() -> None:
+    """A shuffled history's closes run to 28 digits, so each was read whole, 9,300 prices, before
+    it was refused: a fifth of each ladder test's time. No bar after the first long one is read."""
+    long = replace(_bars([1])[0], close=Decimal(1) / 3)
+    with pytest.raises(grid.TooClose, match="too long"):
+        grid.prices([long, None])  # type: ignore[list-item]  # reading it would be an error

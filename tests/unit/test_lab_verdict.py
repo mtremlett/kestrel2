@@ -24,6 +24,7 @@ from test_lab_ladder import (  # noqa: F401 - used by name
     _rows,
     _set,
     eased_off,
+    shares_once,
 )
 from test_lab_reproduce import AT_CLOSE, _figure
 from test_lab_reproduce import _bars as _author
