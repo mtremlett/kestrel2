@@ -13,6 +13,7 @@ from functools import partial
 from pathlib import Path
 
 from desk import (
+    balanced,
     bar_rounds,
     bars,
     book,
@@ -172,6 +173,29 @@ def _trade(
     )
 
 
+def _four(
+    desk: Desk,
+    broker: placing.Paper,
+    saved: Mapping[Line, Sequence[Bar]],
+    at: tuple[datetime, str],
+    step: list[book.Sent] | None,
+) -> tuple[book.Sent, ...]:
+    """The plain four-line holding's buys (balanced.trade), after the desk's own day and in the
+    step's one list, only in London's first round of the day (at: the moment and the venue, none
+    on a round again) and when its switch file is in the desk's folder (RB-1009 reads its line
+    and tells a bad one): none there, the round is as before."""
+    now, venue = at
+    if (
+        venue != balanced.BALANCED_LINES[0].venue
+        or not (desk.root / balanced.BALANCED_SWITCH).exists()
+    ):
+        return ()
+    went, tell = [] if step is None else step, partial(_note, desk.root, now)
+    first, today = len(went), now.date()
+    balanced.trade(desk.root, broker, (today, tell), saved, desk.rates(today), went, desk.room)
+    return tuple(went[first:])
+
+
 def _handed(root: Path, tell: book.Tell) -> tickets.Handed | None:
     """The judged strategies' tickets (tickets.handed); a file refused is told, and hands None: no
     judged strategy's order goes this round, a buy or a sale, and the desk's day goes on."""
@@ -232,6 +256,7 @@ def _round(
     tell = partial(_note, desk.root, now)
     judged = list[day.Judged]()
     sent = _trade(desk, broker, saved, now, tell, step, market, judged)
+    sent = (*sent, *_four(desk, broker, saved, (now, "" if only else venue), step))
     placed = list(sent) if step is None else step  #: the step's orders: the one cap
     #: each held line's stop under its fill (R-RUNNER-220), then its thirds at 1R and 2R
     stops = bar_rounds._restop(desk, broker, venue, now, whole, last, placed, tell)
