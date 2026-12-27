@@ -152,3 +152,15 @@ def test_a_strategys_four_death_lines_are_kept_once_dated_and_read_back_and_a_di
     with pytest.raises(ValueError, match="dual momentum"):
         kill_board.keep(tmp_path, "dual momentum", other)
     assert kill_board.kept(tmp_path, "dual momentum") == board
+
+
+def test_the_index_line_tells_its_false_stops_a_year_on_planted_strategies_kept_and_turned_into_the_index() -> (  # noqa: E501
+    None
+):
+    """RB-788: planted strategies, their index line, next year read, the share stopped."""
+    kept = kill_board.index_false_stops(seed=7, strategies=200, pull=0.3, paper_pull=0.3)
+    assert kept < 0.05
+    assert kill_board.index_false_stops(seed=7, strategies=200, pull=0.3, paper_pull=0.3) == kept
+    assert kill_board.index_false_stops(seed=7, strategies=200, pull=0.3, paper_pull=0.9) > 0.95
+    with pytest.raises(ValueError, match="strateg"):
+        kill_board.index_false_stops(seed=7, strategies=0, pull=0.3, paper_pull=0.3)
