@@ -50,7 +50,10 @@ ROW_SAYS = {"family", "copies", "variant", "tried", "prices", "judged_from", "su
 CHOOSING = {"reads", "gate", "score", "pick", "map", "else"}  #: how a row chooses among its funds
 ROW_MAY = {*ROW_SAYS, *CHOOSING, "each", "weigh"}
 RULE_PARTS = {*PLACES, "filters", "params"}  #: a daily row's rule, checked by the spec book
-SHOWN = {"signal", "bars"}  #: whose bars a daily row's rule is shown, and whether by the week
+SIGNAL_PARTS = {
+    "signal",
+    "bars",
+}  #: whose bars a daily row's rule is shown, and whether by the week
 WEEKLY, A_WEEK = "weekly", 5  #: the one word for `bars`, and the most sessions a week has
 PAIR_PARTS = {"against", "rule", "params"}  #: in their place, a rule that reads a second fund
 A_MONTH = 21  #: sessions
@@ -237,7 +240,7 @@ class Row:
     @classmethod
     def _daily(cls, name: str, raw: Mapping[str, Any]) -> Row:
         """A row of the spec book's blocks, its cases asked by the book as it is made."""
-        _only("row", raw, {*ROW_NEEDS, "params"}, {*ROW_SAYS, *RULE_PARTS, *SHOWN})
+        _only("row", raw, {*ROW_NEEDS, "params"}, {*ROW_SAYS, *RULE_PARTS, *SIGNAL_PARTS})
         if raw["fill"] not in FILLS:
             raise ValueError(f"fill {raw['fill']!r} is none of {FILLS}")
         if raw.get("bars", WEEKLY) != WEEKLY:
