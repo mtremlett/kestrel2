@@ -31,6 +31,7 @@ from lab import (
     judge_catalogue,
     judge_final,
     judge_fresh,
+    judge_rung_command,
     judge_top,
     judge_trial,
 )
@@ -75,7 +76,7 @@ def _room(weight: int, size: float) -> orders.Settings:
 def _decided(
     name: str, door: Callable[[Line], Sequence[Bar]], funds: Sequence[Line], day: date
 ) -> Grid:
-    """The strategy's decision at `day`'s close, made anew as the board made those it judged: on
+    """The strategy's decisions to `day`'s close, made anew as the board made those it judged: on
     each fund's price with its dividends in, from the last fund's first day. Refused by name
     unless those prices end on `day` too, no fund lacking a session; a rule of the frozen list
     (`search_door`) not frozen, or changed since, is refused by name."""
@@ -88,8 +89,23 @@ def _decided(
     if any([b.day for b in twin] != [b.day for b in whole[0]] for twin in whole):
         raise ValueError(f"{name}: no paper ticket, a fund lacks a session another has")
     closes = jb._whole({ln.symbol: b for ln, b in zip(lines, whole, strict=True)}, lines)
-    decision: Grid = jb.decide(name, whole, closes, [b.day for b in whole[0]])[0][-1]
-    return decision
+    return jb.decide(name, whole, closes, [b.day for b in whole[0]])[0]
+
+
+def doubt(name: str, door: Callable[[Line], Sequence[Bar]]) -> str:
+    """Why a strategy of the board buys nothing now, or "": a fund it holds, or ever held, has a
+    jump in its prices the size of a split that no record explains. Another strategy still buys, and
+    this one still sells."""
+    if name in card_board.names():
+        return ""
+    funds = jb.funds()
+    ever = _decided(name, door, funds, _last(door, funds)[0].day).any(axis=0)
+    for fund in (f for f, held in zip(funds, ever, strict=True) if held):
+        bars = door(replace(fund, symbol=fund.symbol + TAG))
+        days, pence = [b.day for b in bars], [float(b.close * 100) for b in bars]
+        if got := judge_rung_command.jump(fund.symbol, days, pence):
+            return f"{fund.symbol} {got}"
+    return ""
 
 
 def barred(strategy: str) -> str:
@@ -155,7 +171,7 @@ def wanted(strategy: str, door: judge_fresh.Door, data: Path, now: datetime) -> 
         return _card(strategy, door, data, now)
     funds = jb.funds()
     last = _last(door, funds)
-    held = zip(funds, last, _decided(strategy, door, funds, last[0].day), strict=True)
+    held = zip(funds, last, _decided(strategy, door, funds, last[0].day)[-1], strict=True)
     return [(fund, bar, int(weight)) for fund, bar, weight in held if weight > 0]
 
 
@@ -211,6 +227,8 @@ def make(
         raise ValueError(
             f"{strategy}: no paper ticket, its newest answer from the board is no pass and no trial"
         )
+    if jumped := doubt(strategy, door):
+        raise ValueError(f"{strategy}: no paper ticket, {jumped}")
     size = judge_final.judged_size(data / judge_final.VERDICTS, strategy)
     if not size > 0:  #: never bigger than it was judged at, and never a size guessed (O738)
         raise ValueError(f"{strategy}: no paper ticket, its answer names no size it was judged at")

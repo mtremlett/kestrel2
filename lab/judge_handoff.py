@@ -137,6 +137,7 @@ def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], dict
     (`judge_ticket.make`, sized at the dollar the desk last kept). A HALT NEVER DELAYS A SALE
     (RB-387): under one, or a NO-GO, no ticket is made and the file says why, its lines there only
     so the desk sells what a strategy has left. A machinery test has none.
+    A jump that waits to be checked stops the buys of the strategies on that fund, and no sale.
     With it, each strategy its death lines do not clear, each card's row refused, and why.
     ValueError, by name, on prices not fresh or not whole, or a store that is locked."""
     if found := judge_fresh.faults(door, now):
@@ -156,7 +157,10 @@ def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], dict
     for name, tier in tier_of.items():
         lines, late = list[str](), dict[str, str]()
         try:
-            lines = _lines(data, name, door, now, fx)
+            jumped = judge_ticket.doubt(name, door)
+            lines = _lines(data, name, door, now, None if jumped else fx)
+            if jumped:  #: its lines are for the sales alone, as a late price's are
+                out[name], late = jumped, {"late": day.isoformat()}
         except (ValueError, Refused) as why:
             if name not in card_board.names():
                 raise

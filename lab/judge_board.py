@@ -195,12 +195,20 @@ def _tried_with(only: str | None, tries: Iterable[judge_tries.Try]) -> Iterable[
 
 
 def _whole(read: dict[str, list[Bar]], lines: Sequence[Line]) -> NDArray[np.int64]:
-    """The lines' closes in whole pence, a session a row, once the command has read them: a line it
-    leaves out, or one lacking a session, is refused."""
-    world = judge.mend(real_world(lambda ln: read[ln.symbol], lines))
-    if world.prices.shape[0] != len(lines) or np.isnan(world.prices).any():
-        raise ValueError(f"the board needs all {len(lines)} lines whole on one set of sessions")
-    return np.asarray(np.round(world.prices.T * 100), dtype=np.int64)
+    """The lines' closes in whole pence, a session a row, once the command has read them: one of two
+    units, too young or lacking a session is refused, by name. A jump the size of a split refuses
+    no line here, for it is no fault of a strategy off that line: the command rung refuses the
+    strategies on it, and their tickets buy nothing until it is checked (`judge_ticket.doubt`)."""
+    world, command = real_world(lambda ln: read[ln.symbol], lines), EVERY_FILE["command"]
+    pence, days = world.prices * 100, sorted({b.day for ln in lines for b in read[ln.symbol]})
+    funds = [ln.symbol.removesuffix(TAG) for ln in lines]
+    asked = zip(funds, pence.tolist(), strict=True)
+    odd = [f"{f} {got}" for f, line in asked if (got := command.jump(f, days, line, True))]
+    odd += [f"{funds[int(x.line[5:])]} {x.why}" for x in command.read_histories(world).left]
+    if odd or np.isnan(pence).any():
+        whole = f"the board needs all {len(lines)} lines whole on one set of sessions"
+        raise ValueError(": ".join((whole, *odd[:1])))
+    return np.asarray(np.round(pence.T), dtype=np.int64)
 
 
 def rows(
@@ -657,7 +665,7 @@ def asked_whole(name: str, closes: NDArray[np.int64], days: tuple[date, ...]) ->
     by the same hands as a row of the board (`extend`, `_asked`, `answered`): what the count of the
     ladder's pass rates asks (`judge_rates`), so a rung added to the board is counted at once."""
     _ladder_whole()
-    up = _marked(BOARD_RUNGS, judge_tries.mark(1))
+    up = _marked(BOARD_RUNGS, judge_tries.mark(1), judge_catalogue_tries.real_money())
     kept = extend({}, up, partial(_asked, closes=closes, days=days), FILED, names=(name,))
     if name not in kept:
         raise Hung(f"{name}: not answered in {HUNG_AFTER:g}s")

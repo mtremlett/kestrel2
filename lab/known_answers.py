@@ -147,7 +147,7 @@ def ask(on: Prices, luck: float, job: Job) -> Answer:
     judge_board._ladder_whole()
     judge_strategies.register(BOOK_NAME, on.closes, planted(on.closes, PEEKS[kind], seed))
     try:
-        up = judge_board._marked(judge_board.BOARD_RUNGS, luck)
+        up = judge_board._marked(judge_board.BOARD_RUNGS, luck, judge_catalogue_tries.real_money())
         rung = partial(judge_board._asked, closes=on.closes, days=on.days)
         kept = judge_board.extend({}, up, rung, judge_board.FILED, names=(BOOK_NAME,))
         if BOOK_NAME not in kept:

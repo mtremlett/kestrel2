@@ -40,7 +40,9 @@ def lives(prices: NDArray[np.float64], marks: dict[str, float]) -> bool:
 
 
 def stopped(h: Holdings, marks: dict[str, float]) -> int:
-    """A strategy's funds that stood still; a close of nothing is a hole, never a still day."""
+    """A strategy's funds that stood still in the whole history it is held for; a close of nothing
+    is a hole, never a still day."""
+    h = h.whole
     return still(np.where(h.closes > 0, h.closes, np.nan).T, h.held().T > 0, marks)
 
 

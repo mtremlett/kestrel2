@@ -13,9 +13,9 @@ import numpy as np
 from numpy.typing import NDArray
 
 from desk import venues
-from lab import history_bars
 from lab.judge_holdings import Holdings
 from lab.judge_rung import Answer, Placed, Rung
+from lab.universe_parts import SEALED_TO
 from lab.worlds import YEAR, Plant, World, make
 
 ONE_HOLE_AT = (3, 12 * YEAR)  #: the line and the session of the planted hole in one line alone
@@ -62,7 +62,7 @@ def lacked(h: Holdings) -> int:
     prices = np.where(whole.closes > 0, whole.closes, np.nan).T
     held = np.logical_or.accumulate(whole.held().T > 0, axis=1)
     holes = np.isnan(prices)
-    due = venues.sessions("US", whole.days[0], max(whole.days[-1], history_bars.SEALED_TO))
+    due = venues.sessions("US", whole.days[0], max(whole.days[-1], SEALED_TO))
     gone = len(set(due) - set(whole.days))
     return int((holes.all(axis=0) | (holes & held).any(axis=0)).sum()) + gone
 

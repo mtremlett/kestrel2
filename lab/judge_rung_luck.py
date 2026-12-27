@@ -20,16 +20,17 @@ TOO_GOOD = 2.0  #: a yearly Sharpe over this, read from the book, is stopped as 
 
 
 SURE = 2.0  #: errors over it at which the held days alone are stopped: a true edge by chance is not
+IDLE_PART = 0.01  #: of its swing: a day that moves less is idle, in a book not told its days held
 
 
 def too_good(book: judge_book.Book) -> bool:
     """A yearly Sharpe over `TOO_GOOD`, from the same daily book: stopped, never passed. Read on the
-    days held alone too, for days in cash, which earn nothing here, hide one (RB-1057): there it
+    days held alone too, those exposed to a line but cash, for days in cash hide one (RB-1057): it
     must be `SURE` errors over, as a rule seldom held has few days to be read on."""
     r, year = book.returns, judge_luck.DAYS_A_YEAR**0.5
     if not (spread := float(r.std())) > 0:
         return False
-    held = r[r != 0]
+    held = r[np.abs(r) > IDLE_PART * spread if book.exposed is None else book.exposed]
     over = held - TOO_GOOD * float(held.std()) / year
     sure = len(held) >= 3 and float(np.ptp(held)) > 1e-12 and judge_luck.stand(over) > SURE
     return float(r.mean()) / spread * year > TOO_GOOD or sure

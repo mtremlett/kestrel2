@@ -54,6 +54,24 @@ def _own_fall(days: NDArray[np.float64], size: float) -> float:
     return float((1 - path / np.maximum(np.maximum.accumulate(path), 1.0)).max())
 
 
+@pytest.mark.parametrize(("run", "size"), [(60, 0.5), (250, 0.35)])
+def test_a_slide_of_a_quarter_and_one_of_a_year_are_each_drawn_whole(
+    monkeypatch: pytest.MonkeyPatch, run: int, size: float
+) -> None:
+    """Three slides of a tenth, each a quarter long or a year long: the size falls to what the runs
+    of that length alone find, and is larger with them left out."""
+    days = np.random.default_rng(1).standard_normal(2520) * 0.002 + 0.0004
+    for k in range(3):
+        first = int((k + 0.5) * 2520 / 3)
+        noise = np.random.default_rng(k).standard_normal(run) * 0.002
+        days[first : first + run] = noise - 0.1 / run
+    assert judge_survival.size(_book(days), 0.15, 0.95, 10, 0, 1.0) == size
+    others = tuple(n for n in judge_survival.LONG_RUNS if n != run)
+    monkeypatch.setattr(judge_survival, "LONG_RUNS", others)
+    without = judge_survival.size(_book(days), 0.15, 0.95, 10, 0, 1.0)
+    assert without is not None and without > size
+
+
 def test_no_size_is_named_at_which_the_books_own_past_broke_the_limit() -> None:
     """RB-1058: a book that gains, slides slowly for three years, and gains again. Its days drawn in
     runs of 20 break the slide up and named a size at which its own past fell far past 15%. The size

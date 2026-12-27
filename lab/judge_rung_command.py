@@ -9,14 +9,15 @@ record of each fund's confirmed moves, and one it does not explain waits, named,
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
+from decimal import Decimal
 
 import numpy as np
 
 from desk.lines import TAG
-from lab import card_board, card_rows, judge_inputs, universe
+from lab import judge_inputs, universe
 from lab.judge_holdings import Holdings
 from lab.judge_rung import Answer, Placed, Rung
 from lab.judge_strategies import ALL_HISTORY
@@ -43,15 +44,15 @@ def as_planted(world: World) -> World:
 
 def read_units(world: World) -> judge_inputs.Reading:
     """The command's first question, of every line: is it one unit? A refused line is named with
-    its day and both prices, and the other lines go on. The sessions the market is known to have
-    fallen on (`World.falls`) are its true moves on record; a real market is given none."""
+    its day and both prices, and the other lines go on. A line's own true moves on record, each
+    with its close (`World.confirmed`), are read as a real fund's are."""
     days = [f"s{t:05d}" for t in range(world.prices.shape[1])]
-    fell = {days[t] for first, end in world.falls for t in range(first, end)}
     fit: list[str] = []
     left: list[judge_inputs.Left] = []
     for i, closes in enumerate(world.prices):
         on_record = {days[t]: n for line, t, n in world.splits if line == i}
-        got = READER(days, closes.tolist(), on_record, fell)
+        real = {days[t]: close for line, t, close in world.confirmed if line == i}
+        got = READER(days, closes.tolist(), on_record, real)
         if got is None:
             fit.append(f"line-{i}")
         else:
@@ -95,6 +96,7 @@ def mend(world: World) -> Mended:
     for line, t, n in world.splits:  #: a recorded split mends the days before it
         prices[line, :t] /= n
     kept = replace(world, returns=world.returns[keep], prices=prices[keep], splits=(), adjusted=())
+    kept = replace(kept, confirmed=())  #: read of the market as planted, by its own places
     fields = {k: getattr(kept, k) for k in World.__dataclass_fields__}
     return Mended(**fields, planted=as_planted(world))
 
@@ -108,6 +110,8 @@ def commands(world: World, marks: dict[str, float]) -> bool:
 def funds_of(name: str) -> tuple[str, ...]:
     """The funds of a strategy's grid, a line each, in its order: a faithful card's own, SPY first
     and cash last, else the board's ten."""
+    from lab import card_board, card_rows  #: a real strategy's alone: a planted proof reads no card
+
     card = name.removesuffix(ALL_HISTORY)
     if card not in card_board.names():
         return tuple(us for us, _ in BROAD.values())
@@ -116,27 +120,38 @@ def funds_of(name: str) -> tuple[str, ...]:
     return (ends[0], *(fund for fund in asked if fund not in ends), ends[1])
 
 
-def confirmed(fund: str) -> frozenset[date]:
-    """The days the desk's own list records a move of this fund as the market's, never a split."""
+def confirmed(fund: str) -> dict[date, Decimal]:
+    """THE ONE DOOR to the desk's own record of a fund's true moves, never a split: each day, and
+    the close it was recorded at."""
     lines = (ln for ln in universe.UNIVERSE if ln.venue == "US" and ln.symbol == fund)
-    return frozenset(day for line in lines for day, _ in line.real_moves)
+    return {day: close for line in lines for day, close in line.real_moves}
+
+
+def jump(
+    fund: str, days: Sequence[object], pence: Sequence[float], units_alone: bool = False
+) -> judge_inputs.Refusal | None:
+    """The first jump in a fund's closes that no record explains, or None: asked by this rung of a
+    strategy's funds and by its ticket (`judge_ticket.doubt`), so both wait for the same check;
+    `units_alone`, by the board of its lines, of a move no market makes."""
+    real = {str(day): float(close) * 100 for day, close in confirmed(fund).items()}
+    return READER([str(day) for day in days], pence, {}, real, units_alone)
 
 
 def refused(h: Holdings) -> tuple[judge_inputs.Left, ...]:
     """Each fund of a strategy's own grid that either question refuses, by its name and why; its
-    prices are read as what they are, with dividends added back and every split mended."""
-    funds, days = funds_of(h.name), [str(day) for day in h.days]
+    prices are read as what they are, with dividends added back and every split mended. A jump is
+    asked of the whole history it is held for, as a fall is; the sessions, of its judged years."""
+    funds, whole = funds_of(h.name), h.whole
     prices = np.where(h.closes > 0, h.closes, np.nan).T.astype(np.float64)
     named = funds if len(funds) == len(prices) else tuple(f"line-{i}" for i in range(len(prices)))
     left = []
-    for fund, closes in zip(named, prices, strict=True):
-        real = {str(day) for day in confirmed(fund)}
-        told = days or [str(n) for n in range(len(closes))]
-        if (got := READER(told, closes.tolist(), {}, real)) is not None:
+    lived = np.where(whole.closes > 0, whole.closes, np.nan).T.astype(np.float64)
+    for fund, closes in zip(named, lived, strict=True):
+        if got := jump(fund, whole.days or range(len(closes)), closes.tolist()):
             left.append(judge_inputs.Left(fund + TAG, str(got)))
     blank = np.zeros_like(prices)
-    whole = tuple(range(len(prices)))
-    world = World(returns=blank, swing=blank[0], falls=(), prices=prices, adjusted=whole)
+    every = tuple(range(len(prices)))
+    world = World(returns=blank, swing=blank[0], falls=(), prices=prices, adjusted=every)
     jumped = {x.line for x in left}
     for one in read_histories(world, judge_inputs.Basis.ADJUSTED).left:
         fund = named[int(one.line.split("-")[1])] + TAG

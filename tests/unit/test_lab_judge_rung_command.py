@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date, timedelta
+from decimal import Decimal
 
 import numpy as np
 import pytest
@@ -13,8 +15,10 @@ from lab import (
     judge_final,
     judge_results,
     judge_rung,
+    judge_rung_alive,
     judge_rung_command,
     judge_strategies,
+    judge_told,
 )
 from lab.judge_holdings import Holdings
 from lab.worlds import Plant, make
@@ -67,11 +71,13 @@ def test_a_strategys_unexplained_jump_is_named_and_waits_until_its_true_move_is_
 ) -> None:
     """RB-1061: a fund of the board that falls 49.5% in a night is refused by its own name, its
     prices named as those with dividends added back, the day and both prices beside; put on the
-    desk's record as the market's own that day it passes, on another day it does not. A jump of ten
-    times in a second fund is named with the first. The board's told words carry each."""
+    desk's record as the market's own that day, at that close, it passes; on another day or at
+    another close it does not. A jump of ten times in a second fund is named with the first, and the
+    board's told words carry each, in full. One before its judged years is refused too."""
     closes = np.full((600, 10), 10_000, dtype=np.int64)
     closes[400:, 3] = 5_050
     days = tuple(date(2020, 1, 1) + timedelta(days=d) for d in range(600))
+    judge_strategies.register("held", closes, np.zeros_like(closes), days=days)
     h, marks = Holdings("held", closes, days), {"refused": 0.0}
     assert not judge_rung_command.holdings(h, marks)
     (one,) = judge_rung_command.refused(h)
@@ -79,16 +85,55 @@ def test_a_strategys_unexplained_jump_is_named_and_waits_until_its_true_move_is_
     assert "waits to be checked" in one.why
     assert judge_results.RUNG_FIGURES["command"](h, marks) == (1.0, 0.0)
     assert "dividends added back" in judge_results.RUNG_WORDS["command"]
-    for moved, passes in ((days[400], True), (days[401], False)):
-        told = {"EWU": frozenset({moved})}
-        monkeypatch.setattr(
-            judge_rung_command, "confirmed", lambda fund, t=told: t.get(fund, frozenset())
-        )
-        assert judge_rung_command.holdings(h, marks) is passes, moved
+    at = Decimal("50.50")
+    for moved, close, passes in ((400, at, True), (401, at, False), (400, at / 100, False)):
+        told = {"EWU": {days[moved]: close}}
+        monkeypatch.setattr(judge_rung_command, "confirmed", lambda fund, t=told: t.get(fund, {}))
+        assert judge_rung_command.holdings(h, marks) is passes, (moved, close)
     closes[500:, 0] = 100_000
-    assert [x.line for x in judge_rung_command.refused(h)] == ["VTI-ADJUSTED", "EWU-ADJUSTED"]
+    both = judge_rung_command.refused(h)
+    assert [x.line for x in both] == ["VTI-ADJUSTED", "EWU-ADJUSTED"]
+    split = "2-for-1 split nobody recorded, or a true move: it waits to be checked"
+    larger = "1-for-10 consolidation nobody recorded, or a true move: it waits to be checked"
+    said = judge_told.told(h, None).faults
+    assert f"VTI-ADJUSTED: {days[500]}: 10000.0 to 100000.0, a {larger}" in said
+    assert f"EWU-ADJUSTED: {days[400]}: 10000.0 to 5050.0, a {split}" in said
     assert "NVDA" not in judge_rung_command.funds_of("held")
     assert date(2004, 8, 6) in CONFIRMED("NVDA") and not CONFIRMED("EWU")
+
+
+def test_a_jump_or_a_dead_year_before_the_judged_years_is_refused_as_one_inside_them_is() -> None:
+    """A fund frozen or split before the year its strategy is judged from was held all the same."""
+    days = tuple(date(2015, 1, 1) + timedelta(days=d) for d in range(1200))
+    alive = 10_000 + np.arange(1200)[:, None] % 7 + np.zeros((1, 10), dtype=np.int64)
+    split, dead = alive.copy(), alive.copy()
+    split[:300, 3] *= 2
+    dead[100:400, 3] = 10_000
+    try:
+        for closes, by in ((alive, ""), (split, "command"), (dead, "alive")):
+            held = np.full(closes.shape, 1_000, dtype=np.int64)
+            judge_strategies.register("held", closes[600:], held[600:], days=days[600:])
+            whole = "held" + judge_strategies.ALL_HISTORY
+            judge_strategies.register(whole, closes, held, days=days)
+            h = Holdings("held", closes[600:], days[600:])
+            assert judge_rung_command.holdings(h, {"refused": 0.0}) is (by != "command")
+            assert judge_rung_alive.holdings(h, {"sessions": 252.0}) is (by != "alive")
+    finally:
+        judge_strategies.REGISTERED.clear()
+
+
+def test_a_planted_markets_true_falls_are_excused_by_line_day_and_close_alone() -> None:
+    """The maker's own large moves go on the record a real fund's do: without it the market of rare
+    losses is refused, and a split planted on another line, on a day of the fall, is still named."""
+    for seed in range(5):
+        world = make(seed, Plant(None, fault="rare"))
+        assert not judge_rung_command.left_out(world)
+        bare = replace(world, confirmed=())
+        assert judge_rung_command.left_out(bare) == {i for i, _, _ in world.confirmed} != set()
+        line, t, _ = world.confirmed[0]
+        broken = world.prices.copy()
+        broken[line, t:] /= 100
+        assert line in judge_rung_command.left_out(replace(world, prices=broken))
 
 
 def test_a_cards_grid_is_named_by_its_own_funds() -> None:

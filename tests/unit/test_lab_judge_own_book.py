@@ -151,6 +151,28 @@ def test_a_book_too_good_to_be_true_is_given_no_paper_trial_by_the_board(
     assert final() is Verdict.PASSED  #: luck is a label (O742): the stop was the veto
 
 
+def test_a_leak_held_a_few_days_is_stopped_with_its_idle_money_in_cash_or_in_none() -> None:
+    """Held 3 days in 100, days it knew would rise: its yearly Sharpe over every day is under 2, on
+    the days it held a fund far over. Money parked in the cash line is no fund held (RB-1057), and
+    neither is a ten-millionth of noise on the days between."""
+    on = np.random.default_rng(1).random(len(DAYS)) < 0.03
+    moves = 0.01 * np.random.default_rng(2).standard_normal(len(DAYS))
+    gains = np.column_stack([np.where(on, np.abs(moves) + 0.001, moves), np.full(len(on), 1e-4)])
+    closes: Grid = np.rint(1_000_000 * np.cumprod(1 + gains, axis=0)).astype(np.int64)
+    asked = _asks(np.append(on[2:], [False, False]), closes, FULL)
+    for parked in (False, True):
+        asked[:, 1] = FULL - asked[:, 0] if parked else 0
+        judge_strategies.register(NAME, closes, asked, warm=1)
+        book = Holdings(NAME, closes, DAYS).own_book()[0]
+        assert book.exposed is not None and not (book.exposed ^ on)[3:].any()
+        assert book.returns.mean() / book.returns.std() * YEAR**0.5 < 2
+        assert judge_rung_luck.too_good(book), parked
+    rare = np.where(on, 0.01 * np.random.default_rng(3).standard_normal(len(on)) + 0.0045, 0.0)
+    assert rare.mean() / rare.std() * YEAR**0.5 < 2
+    for noise in (0.0, 1e-7 * np.random.default_rng(4).standard_normal(len(on))):
+        assert judge_rung_luck.too_good(judge_book.Book((), rare + noise))
+
+
 def test_on_the_boards_own_path_a_ride_ties_and_is_shut_and_a_timer_that_beats_it_is_not() -> None:
     """O734, the figures that decide a ticket: the board's book and its holding benchmark, paid the
     cash fund's gain alike, on the book's own capital."""

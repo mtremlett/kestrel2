@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from statistics import median
@@ -18,6 +18,12 @@ from desk import bars as database
 from desk import store
 from desk.lines import Line
 from desk.store import Bar
+
+#: The one window: from where the daily history is carried back to, to the last session
+#: before the set first ran. A later end is a new set of trials, on purpose.
+START, END = date(2000, 1, 1), date(2026, 11, 13)
+VAULT = timedelta(days=365)  #: the last year before the window's end, sealed from every judging run
+SEALED_TO = END - VAULT  #: the last day a sealed door gives: one date for every line
 
 #: Research's rule for a move the store parks for (docs/DECISIONS.md, the data lane's). Read
 #: on the list's 406 such moves of 13 November 2026: a fall made wholly between two sessions

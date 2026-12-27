@@ -69,7 +69,8 @@ class Holdings(NamedTuple):
         holds (one may stand over its ask; a fixed sum asks nothing of the account, so what it holds
         is what is used), paid the cash fund's (the last line's) daily gain, less that same gain on
         the whole account; what it `held` told, that book's; and its trades: the days its holdings
-        changed. So cash alone comes out at nothing, a full book is paid nothing."""
+        changed. So cash alone comes out at nothing, a full book is paid nothing. Beside go the days
+        a line but cash moved it, its idle money in the cash line or in none alike."""
         closes = self.closes
         held = self.held() if held is None else held
         book = self.book(BOOK_PENCE, judge_book.Costs(), held)
@@ -82,4 +83,8 @@ class Holdings(NamedTuple):
         idle[1:] = 1 - used[:-1]  #: overnight, from the last close
         shares = book.held
         trades = sum(a != b for a, b in zip(shares[1:], shares[:-1], strict=True)) + any(shares[0])
-        return replace(book, returns=book.returns + idle * cash - cash), int(trades)
+        risky = np.array(shares)[:, :-1].any(axis=1)  #: held at a close, so it moves the next day
+        same_day = risky if self.how is not None and self.how.fills is not None else False
+        exposed = np.concatenate(([False], risky[:-1])) | same_day
+        paid = replace(book, returns=book.returns + idle * cash - cash, exposed=exposed)
+        return paid, int(trades)

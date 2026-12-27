@@ -1,11 +1,13 @@
 """The market rung asked of each real strategy on the board."""
 
+from datetime import date, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
 from test_lab_judge_board import Built, _given, built  # noqa: F401 - the one board, built once
 
-from lab import judge, judge_catalogue_tries
+from lab import judge, judge_catalogue_tries, known_answers
 from lab import judge_board as jb
 from lab.judge_kept import Store
 
@@ -20,6 +22,28 @@ def test_the_board_asks_what_is_left_of_each_strategy_after_the_market(
     for name in ("strong", "chance", "idle"):
         mark = built.rows[name].partition("market no (left ")[2].partition(")")[0]
         assert least <= float(mark) < least + 0.01, name
+
+
+def test_a_planted_strategy_is_counted_at_the_mark_the_desk_asks_a_real_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Both counts (`judge_rates`, `known_answers`) asked the market rung at 2.96 while the board
+    asked 3.95 of every real strategy: a pass rate of another ladder than the desk's."""
+    asked: list[float] = []
+
+    def extend(_: object, up: tuple[judge.Rung, ...], *__: object, **___: object) -> jb.Kept:
+        asked.append(next(dict(r.marks)["left"] for r in up if r.name == "market"))
+        return {}
+
+    monkeypatch.setattr(jb, "extend", extend)
+    monkeypatch.setattr(jb, "_ladder_whole", lambda: None)
+    closes = np.full((30, 10), 10_000, dtype=np.int64)
+    days = tuple(date(2024, 1, 1) + timedelta(n) for n in range(30))
+    with pytest.raises(jb.Hung):
+        jb.asked_whole("planted", closes, days)
+    with pytest.raises(jb.Hung):
+        known_answers.ask(known_answers.Prices(closes, days), 3.16, ("no-skill", 0))
+    assert asked == [judge_catalogue_tries.real_money()] * 2
 
 
 @pytest.fixture

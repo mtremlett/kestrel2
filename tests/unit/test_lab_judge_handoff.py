@@ -36,6 +36,7 @@ from lab import (
     judge_fresh,
     judge_handoff,
     judge_results,
+    judge_rung_command,
     judge_ticket,
     judge_top,
     judge_trial,
@@ -174,8 +175,7 @@ def test_a_stale_store_and_a_locked_one_hand_nothing_over_by_name_and_the_next_r
 
 
 def _until(last: date, falls: date) -> judge_fresh.Door:
-    """The planted funds held to `last`, US shares fallen by 30% from the day `falls` (a
-    third is the size of a 3 for 2 split nobody recorded, which waits to be checked)."""
+    """The planted funds held to `last`, US shares fallen by a third from the day `falls`."""
 
     def door(line: Line) -> Sequence[Bar]:
         read = list(_door(line))
@@ -183,7 +183,7 @@ def _until(last: date, falls: date) -> judge_fresh.Door:
             read.append(replace(read[-1], day=on))
         if line.symbol.removesuffix(TAG) != judge_board.funds()[0].symbol:
             return read
-        return [replace(b, close=b.close * 7 / 10) if b.day >= falls else b for b in read]
+        return [replace(b, close=b.close * 2 / 3) if b.day >= falls else b for b in read]
 
     return door
 
@@ -224,6 +224,43 @@ def test_a_halt_of_several_sessions_never_delays_a_sale(
     assert done == want
     assert broker.holdings() == broker.stops() == ()
     assert len(halt.in_force(root)) == 1
+
+
+def test_a_jump_nobody_checked_stops_the_buys_of_its_own_strategies_and_no_sale(
+    home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """RB-1061: US shares fall by a third in a night, the size of a 3 for 2 split. The file is
+    written whole, the strategy that holds them named with the fund and the day, its lines there for
+    the sales alone; put on the desk's record it buys again. The same fall in a fund it never held
+    is nothing to it. A price a hundred times too high is no market's, and is refused by name."""
+    _answer(home, Verdict.PASSED)
+    root, own = home / ROOT, judge_board.funds()
+
+    def jumped(symbol: str, times: Decimal) -> judge_fresh.Door:
+        def door(line: Line) -> Sequence[Bar]:
+            read = list(_door(line))
+            if line.symbol.removesuffix(TAG) == symbol:
+                read[-20:] = [replace(b, close=b.close * times) for b in read[-20:]]
+            return read
+
+        return door
+
+    third, at = Decimal(2) / 3, _door(own[0])[-20]
+    assert judge_handoff.main(home, jumped("VTI", third), AFTER) == 0
+    assert f"{BLEND}: no ticket, VTI {at.day}: " in (said := capsys.readouterr().out)
+    assert "a 3-for-2 split nobody recorded" in said and "refused" not in said
+    (one,) = tickets.handed(root).tickets
+    assert one.late == DAY and not (root / judge_ticket.TICKETS).exists()
+    real = {at.day: at.close * third}
+    with monkeypatch.context() as checked:
+        checked.setattr(judge_rung_command, "confirmed", lambda f: real if f == "VTI" else {})
+        assert judge_handoff.main(home, jumped("VTI", third), AFTER) == 0
+    assert tickets.handed(root).tickets[0].late is None
+    assert judge_handoff.main(home, jumped("DBC", third), AFTER) == 0
+    assert tickets.handed(root).tickets[0].late is None
+    capsys.readouterr()
+    assert judge_handoff.main(home, jumped("DBC", Decimal(100)), AFTER) == 1
+    assert f"one set of sessions: DBC {_door(own[7])[-20].day}: " in capsys.readouterr().out
 
 
 def test_a_buy_left_out_under_a_halt_is_named_and_not_made_once_the_halt_is_lifted(
