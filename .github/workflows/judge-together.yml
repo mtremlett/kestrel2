@@ -1,0 +1,30 @@
+name: judge-together-count
+on:
+  push:
+    branches: [count/judge-together]
+permissions:
+  contents: read
+jobs:
+  time:
+    name: ${{ matrix.how }} ${{ matrix.again }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        how: [alone, together, together-one-thread]
+        again: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - env:
+          HOW: ${{ matrix.how }}
+        run: |
+          nproc; lscpu | grep -E "Model name|Thread"
+          workers=4; [ "$HOW" = alone ] && workers=0
+          [ "$HOW" = together-one-thread ] && export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+          python -m pytest tests/unit/test_lab_judge.py -q -n "$workers" $([ "$workers" = 0 ] || echo "--dist worksteal") --durations=12 -p no:cacheprovider -k "thinner_than_twice or changes_half_way or second_hundred or door_shuts or planted_strategy_with_no_edge or size_named or tripled_swings_and_cash or five_years_ago" || true
