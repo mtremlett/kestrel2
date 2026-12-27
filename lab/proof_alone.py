@@ -17,7 +17,7 @@ import sys
 from functools import cache
 from importlib.metadata import distributions
 from pathlib import Path
-from types import ModuleType
+from types import FunctionType, ModuleType
 from typing import Any
 
 OWN_TREE = Path(__file__).resolve().parents[1]
@@ -107,10 +107,12 @@ def question(judge: ModuleType, rung: Any) -> str:
     """What is asked of a rung: its marks, its markets, the answers they must give and who owns
     each market; the asker and the one who proves must mean the same, so a market's own maker is
     said by its name, never where it stands in one process's memory."""
-    made = rung.asked
     owned = sorted((w, judge.OWNER.get(w)) for w in rung.asked or judge.PLANTED)
-    asked = {w: f"{p.__module__}.{p.__qualname__}" for w, p in (made or {}).items() if callable(p)}
-    whole = repr((rung.marks, made and {**made, **asked}, judge.DOOR_COLUMNS.get(rung.name), owned))
+    said = {
+        w: f"{p.__module__}.{p.__qualname__}" if isinstance(p, FunctionType) else p
+        for w, p in (rung.asked or {}).items()
+    }
+    whole = repr((rung.marks, said, judge.DOOR_COLUMNS.get(rung.name), owned))
     return hashlib.sha256(whole.encode()).hexdigest()
 
 

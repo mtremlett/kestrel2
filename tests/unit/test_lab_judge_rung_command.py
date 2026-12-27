@@ -91,6 +91,7 @@ def test_a_strategys_unexplained_jump_is_named_and_waits_until_its_true_move_is_
         monkeypatch.setattr(judge_rung_command, "confirmed", lambda fund, t=told: t.get(fund, {}))
         assert judge_rung_command.holdings(h, marks) is passes, (moved, close)
     closes[500:, 0] = 100_000
+    judge_strategies.register("held", closes, np.zeros_like(closes), days=days)
     both = judge_rung_command.refused(h)
     assert [x.line for x in both] == ["VTI-ADJUSTED", "EWU-ADJUSTED"]
     split = "2-for-1 split nobody recorded, or a true move: it waits to be checked"

@@ -15,7 +15,7 @@ from statistics import median
 import numpy as np
 
 from desk import bars as database
-from desk import store
+from desk import store, venues
 from desk.lines import Line
 from desk.store import Bar
 
@@ -33,6 +33,11 @@ SEALED_TO = END - VAULT  #: the last day a sealed door gives: one date for every
 #: that look like changes of scale, on 2.5 and 4.4 times, are read as losses. The usual is
 #: the median of the USUAL sessions before. The number was chosen looking at that one list.
 HEAVY, USUAL = Decimal("2.5"), 20
+
+
+def due(first: date, last: date) -> tuple[date, ...]:
+    """New York's sessions a history from `first` owes: to the seal, or its `last` where later."""
+    return venues.sessions("US", first, max(last, SEALED_TO))
 
 
 @dataclass(frozen=True)
