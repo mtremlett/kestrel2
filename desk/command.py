@@ -16,7 +16,8 @@ price store alone; a day's rate once on the desk's record is given at every aski
 THE PRE-FLIGHT (`preflight`) asks what a morning step would and sends no order: his phone, by
 one named message delivered, the Gateway, the kill switch and today's drill, the paper account
 against the book, the bars of the session before, the pound, any halt. Its one line names each,
-and is added to PREFLIGHTS, the newest last.
+and is added to PREFLIGHTS, the newest last. ON PAPER A RED OF ITS OWN WARNS AND STOPS NO BUY
+(O848); at any door but the paper one (`on_paper`) it halts buying.
 
 THE REHEARSAL (`rehearse`) lives the last session again, every five minutes of its day, on a
 record of its own and at the real paper Gateway. It begins only on a day no market trades,
@@ -75,7 +76,7 @@ from desk.lines import TRADED, Line
 from desk.messenger_parts import SMTP, Mail
 from desk.orders import Settings
 from desk.running import ZOO_ON
-from desk.running_notes import DAY, VENUES, Desk, Saved, _note
+from desk.running_notes import DAY, TROUBLE, VENUES, Desk, Saved, _note
 from desk.running_parts import order_test_leftovers
 from desk.store import Bar
 from desk.trading_hours import HOUR, trading
@@ -300,6 +301,9 @@ UNHEARD = f"{PHONE}: {messenger.Undelivered.__name__}"  #: a key set, its messag
 HALTS_TOLD = "halts"  #: what the pre-flight says of halts, told after it lifts its own
 PREFLIGHT = "pre-flight"  #: who the pre-flight is when it halts buying, and lifts its own halt
 CLEARED = "the pre-flight's NO-GO cause is gone"  #: why it lifts its own halt, READY or NOT
+WARNED = "on paper the pre-flight warns and never halts"  #: why it lifts one a red still stands on
+WARNS = ", A RED CHECK ONLY WARNS ON PAPER"  #: said in the line's head, where NO-GO would be
+RED_TOLD = "PAPER WARNING, the pre-flight stops no buying: {}"  #: a red, to his phone
 ORDER_TEST = "the order test"  #: stale or none: no buy till one has run
 REDS = (
     QUALITY,
@@ -447,9 +451,38 @@ def _asked(name: str, probe: Callable[[], object], ready: list[str], wrong: list
     return False
 
 
+def on_paper(desk: Desk, wrong: Sequence[str]) -> bool:
+    """Whether a red only warns (O848): the desk's door is the paper Gateway's own, no other kind,
+    and no probe found a live account behind it. Anything else is judged as real money: it halts."""
+    live = any(f": {paper.NotPaper.__name__}: " in said for said in wrong)
+    return type(desk.door) is paper.Door and not live
+
+
+def _judge(desk: Desk, now: datetime, ready: list[str], wrong: list[str], reds: int) -> str:
+    """What the reds, the first of `wrong`, do, and the verdict in words. On paper each is told to
+    his phone and no halt of the pre-flight's stands; else they halt buying, and the next
+    pre-flight whose CLEARS pass lifts that halt alone."""
+    root, warns = desk.root, on_paper(desk, wrong)
+    red = bool(reds) and not warns
+    if red:  # the desk's own checks are red, or his phone unheard: no buy until they are not
+        halt.call(root, now, f"the pre-flight is NO-GO: {'; '.join(wrong)}", PREFLIGHT, his=False)
+    for said in wrong[: reds * warns]:
+        _note(root, now, f"{TROUBLE} pre-flight {said.partition(':')[0]}", RED_TOLD.format(said))
+    greens = {said.partition(":")[0]: now for said in ready}
+    greens |= {
+        w.partition(":")[0]: on for w in wrong if (m := HARMLESS.match(w)) and (on := _run_at(m[1]))
+    }
+    for own in (called for called in halt.in_force(root) if called.by == PREFLIGHT):
+        clear = not reds and all(name in greens and greens[name] >= own.at for name in CLEARS)
+        if clear or warns:
+            halt.lift(root, own, now, CLEARED if clear else WARNED, PREFLIGHT)
+            ready.append(f"lifted the halt it {own.since}")
+    return "NO-GO" if red else f"NOT READY{WARNS * bool(reds)}"
+
+
 def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, str]:
     """THE MORNING'S PRE-FLIGHT: each thing a step leans on asked and named in one line, no order
-    sent. A NO-GO (`halts`) halts buying; the next whose CLEARS pass lifts that halt alone."""
+    sent. What a red one (`halts`) does is `_judge`'s."""
     today, root = now.date(), desk.root
     probes: tuple[tuple[str, Callable[[], object]], ...] = (
         (PHONE, lambda: _phone(root, env, now)),
@@ -470,24 +503,15 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
         (RUNG_ANSWERS, lambda: _rungs(root, now)),
     )
     ready, wrong = list[str](), list[str]()
-    red = any([_asked(name, probe, ready, wrong) for name, probe in probes])
+    reds = sum([_asked(name, probe, ready, wrong) for name, probe in probes])
     head = f"PREFLIGHT {today:%a %d %b}: "
-    if red:  # the desk's own checks are red, or his phone unheard: no buy until they are not
-        halt.call(root, now, f"the pre-flight is NO-GO: {'; '.join(wrong)}", PREFLIGHT, his=False)
-    greens = {said.partition(":")[0]: now for said in ready}
-    greens |= {
-        w.partition(":")[0]: on for w in wrong if (m := HARMLESS.match(w)) and (on := _run_at(m[1]))
-    }
-    for own in (called for called in halt.in_force(root) if called.by == PREFLIGHT):
-        if not red and all(name in greens and greens[name] >= own.at for name in CLEARS):
-            halt.lift(root, own, now, CLEARED, PREFLIGHT)
-            ready.append(f"lifted the halt it {own.since}")
+    verdict = _judge(desk, now, ready, wrong, reds)
     told, at = list[str](), ready.index(f"{HALTS_TOLD}: {HALTS_TOLD}")
     _asked(HALTS_TOLD, lambda: halt.said(root, today) or "none in force", told, wrong)
     ready[at : at + 1] = told
     halted = ", BUT NO BUY GOES: a halt is in force" * bool(halt.in_force(root))
     if wrong:
-        fine, said = "; ".join(ready) or "nothing", "NO-GO" if red else f"NOT READY{halted}"
+        fine, said = "; ".join(ready) or "nothing", verdict + halted * (verdict != "NO-GO")
         line = f"{head}{said}. {'; '.join(wrong)}. Ready: {fine}."
     else:
         line = f"{head}READY{halted}. {'; '.join(ready)}."

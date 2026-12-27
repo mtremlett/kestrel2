@@ -332,32 +332,6 @@ the same reasons it does today. It is done before scene 5 is attempted.
 **His words.** In chat, Friday 13 November 2026, offered longer rehearsal data, one dip
 in the six weeks, or deciding later, he chose "Longer rehearsal data (Recommended)".
 
-## 2026-11-13 — auto-merge: a green pull request lands with no one present
-
-**Decided.** GitHub's "allow auto-merge" is on for this repository. A session arms it when
-it opens its pull request (`gh pr merge --squash --auto`), and GitHub merges the pull
-request the moment the required `check` passes on its last commit. Nobody has to be
-present for the merge.
-
-**Why.** Until now a session had to stay until GitHub finished the check and then merge
-by hand, and when it could not wait, the merge waited for him. His words, in chat on
-Friday 13 November 2026, after #12 waited on him: "can we switch this on so you do not
-need me to attend?"
-
-**What does not change.** The ruleset `main-guard` still requires the `check` job, squash
-merges only, and has no one who may bypass it; auto-merge waits on exactly that rule. A
-pull request that loosens a guard is still not armed until his plain-English yes. The job
-that names a touched guard on a pull request only warns; it never blocked a merge, by
-hand or now.
-
-**Driven red.** Pull request #13 added an unused import, a deliberate lint failure, and
-had auto-merge armed. Both runs of `check` failed; GitHub held it BLOCKED and did not
-merge it. It was closed unmerged and its branch deleted.
-
-**The cost.** An armed pull request stays armed: anything a session pushes to that branch
-afterwards merges too once it is green. Sessions push to their branch only what they mean
-to land.
-
 ## 2026-11-13 — a fifth to each holding, and a stop where its market has fallen 10%
 
 **Decided.** The desk sizes a buy from the one capital number (`orders.Settings.capital`):
@@ -3634,3 +3608,11 @@ Check: gate: money-paper-holds-twenty-lines-and-ten-trials
 ## 2026-12-27 - The ladder's proof leaves the landing check where a change cannot affect the rungs
 His words, 27 Dec 13:47: "There's a clear cause: one test share, unit 1 of 16, takes 6 to 7.5 minutes while the others take about 3".....remove or swap it out. A change still proves, before it lands, every rung it can affect; the others' proofs are read back once main has kept them. No rung, mark, market or test is dropped.
 Check: tests/guards/test_workflow.py::test_kept_rung_proofs_are_only_ever_of_the_same_code, seen failing first.
+
+## 2026-12-27 - On paper the morning pre-flight warns and never halts (O848)
+His words, 27 Dec 2026, typed in chat to "Trading halt from 25 December still on": "nothing should halt trading. use strategies to trade to allow us to soak/smoke test the desk."
+Options: (a) lift this halt by hand: the next red calls another; (b) no automatic halt on paper at all; (c) the pre-flight's six reds warn, each by name in its line, on the record and to his phone, and its own standing halt is lifted. **(c)**: the others (the crash watch, a gapped stop, a book not the broker's) are trading emergencies, unchanged.
+It replaces "What still halts" in this day's SimCity entry. Unchanged: his halt, the kill switch, every limit of the one risk gate, the drawdown lines, the refusal of a live account. The desk has no live mode; `command.on_paper` is true only at its own paper door with no live account seen behind it, and anywhere else each red halts as before.
+Risk: a wrong price on file can reach a paper order; the gate still refuses one far from the broker's price or past a limit.
+Room: the 13 Nov entry "auto-merge: a green pull request lands with no one present" is removed, superseded by "one merge train" of 14 Nov: only the train arms a merge. Git keeps it.
+Check: tests/unit/test_command_preflight_warns.py::test_on_paper_a_red_check_is_told_by_name_and_halts_no_buying, seen failing first, ::test_at_any_door_but_the_paper_one_the_same_red_halts_buying and ::test_after_a_warning_a_buy_goes_and_one_order_whose_own_price_is_bad_is_refused_at_the_gate.
