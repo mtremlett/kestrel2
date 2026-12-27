@@ -10,6 +10,7 @@ from typing import Any, cast
 import pytest
 
 from lab import (
+    judge_board,
     judge_final,
     judge_luck,
     judge_rates,
@@ -33,15 +34,13 @@ def _live(lived: list[int]) -> bool:
 
 @pytest.mark.parametrize(("edge", "least", "most"), [(1.0, 165, 200), (0.0, 0, 2)])
 def test_the_walk_mark_lets_a_true_edge_through_at_the_frozen_rate_and_no_edge_no_more_than_luck(
-    request: pytest.FixtureRequest, edge: float, least: int, most: int
+    edge: float, least: int, most: int
 ) -> None:
     """Over 25 years (20 not chosen on) a true 1.0 passes in 165 of 200 or more and no edge in 2 of
     200 at most (the luck rung's own false passes), at the luck rung's own mark, never lowered:
     the walk is shown every year after the fifth, so a true edge's figure grows with them."""
     assert dict(judge_rung_walk.WALK_MARKS)["mark"] == 3.16 and judge_rung_walk.OWN_YEARS == 5
-    assert request.config.cache is not None
-    kept = Path(str(request.config.cache.mkdir("walk_planted")))
-    passed = judge_rung_walk.planted_passes(Store(kept), edge)
+    passed = judge_rung_walk.planted_passes(Store(judge_board.PROOFS / "walk_planted"), edge)
     assert least <= passed <= most, (edge, passed)
 
 
