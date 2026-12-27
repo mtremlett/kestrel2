@@ -259,3 +259,36 @@ def test_a_line_held_only_in_the_history_store_is_repaired_by_the_command(tmp_pa
     assert store_repair.main(store, ["EWU", *span, "WRITE"], ask) == 0
     assert asked == [ewu]
     assert [b.close for b in bars.daily(store, ewu)] == [Decimal("30.0000")] * len(days)
+
+
+def test_a_brokers_day_in_another_unit_is_put_back_from_the_archive_and_a_sound_one_is_left(
+    tmp_path: Path,
+) -> None:
+    """RB-854, NVDA's 16 November 1999: told ARCHIVE, the command puts back that day alone."""
+    store = tmp_path / "bars.db"
+    closes = ["20.00", "20.10", "20.20", "20.30", "20.40"]
+    with bars.writing(store, Source.ARCHIVE) as round_:
+        round_.days(EWU, [_bar(DAYS[n], closes[n]) for n in (0, 1, 3, 4)])
+    with bars.writing(store, Source.IBKR) as round_:  # a sound broker's day among them
+        round_.daily(EWU, [_bar(DAYS[3], "20.31")])
+    with closing(sqlite3.connect(tmp_path / bars.HISTORY)) as raw:  # one from before the check
+        key = (EWU.venue, EWU.symbol, "daily", DAYS[2].toordinal())
+        row = (*key, *("100.00",) * 4, 1000, Source.IBKR.value)
+        raw.execute("INSERT INTO bar VALUES (?,?,?,?,?,?,?,?,?,?)", row)
+        raw.commit()
+
+    def ask(_line: Line, first: date, last: date) -> Sequence[Bar]:
+        days = zip(DAYS, closes, strict=False)
+        return [_bar(d, c) for d, c in days if first <= d <= last]
+
+    span = ["EWU", str(DAYS[0]), str(DAYS[4]), "ARCHIVE"]
+    before = {b.day: b.close for b in bars.daily(store, EWU)}
+    assert store_repair.main(store, span, ask) == 0
+    assert {b.day: b.close for b in bars.daily(store, EWU)} == before
+    for _ in range(2):  # a second run changes nothing
+        assert store_repair.main(store, [*span, "WRITE"], ask) == 0
+        after = {b.day: b.close for b in bars.daily(store, EWU)}
+        assert after == {**before, DAYS[2]: Decimal("20.2000")}
+        with closing(sqlite3.connect(tmp_path / bars.HISTORY)) as raw:
+            asked = "SELECT close FROM correction WHERE at = ?"
+            assert raw.execute(asked, (DAYS[2].toordinal(),)).fetchall() == [("100.00",)]
