@@ -154,13 +154,20 @@ def test_a_strategys_four_death_lines_are_kept_once_dated_and_read_back_and_a_di
     assert kill_board.kept(tmp_path, "dual momentum") == board
 
 
-def test_the_index_line_tells_its_false_stops_a_year_on_planted_strategies_kept_and_turned_into_the_index() -> (  # noqa: E501
+def test_the_index_line_tells_its_false_stops_a_year_on_planted_strategies_kept_and_turned_into_the_index() -> (  # noqa: E501 - a ticked box's named check
     None
 ):
-    """RB-788: planted strategies, their index line, next year read, the share stopped."""
-    kept = kill_board.index_false_stops(seed=7, strategies=200, pull=0.3, paper_pull=0.3)
-    assert kept < 0.05
-    assert kill_board.index_false_stops(seed=7, strategies=200, pull=0.3, paper_pull=0.3) == kept
-    assert kill_board.index_false_stops(seed=7, strategies=200, pull=0.3, paper_pull=0.9) > 0.95
+    """RB-788: planted strategies still their own bet, next year read, the share stopped."""
+    own = kill_board.index_stops(seed=7, strategies=200, correlation=0.2)
+    assert 0.0 <= own < 0.1
+    assert kill_board.index_stops(seed=7, strategies=200, correlation=0.2) == own
     with pytest.raises(ValueError, match="strateg"):
-        kill_board.index_false_stops(seed=7, strategies=0, pull=0.3, paper_pull=0.3)
+        kill_board.index_stops(seed=7, strategies=0, correlation=0.2)
+
+
+def test_the_index_line_tells_how_often_it_stops_a_strategy_still_its_own_and_one_become_the_index() -> (  # noqa: E501 - the box's named check
+    None
+):
+    """RB-788: a strategy become its index is stopped near always, one still its own seldom."""
+    assert kill_board.index_stops(seed=7, strategies=200, correlation=0.95) > 0.9
+    assert kill_board.index_stops(seed=7, strategies=200, correlation=0.2) < 0.1
