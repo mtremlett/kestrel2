@@ -4,13 +4,23 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+from functools import cache, partial
 from pathlib import Path
-from typing import Any
 
 import pytest
+from test_lab_proof_alone import _add, _said, tree  # noqa: F401 - asked for by name
 
 from desk import orders
-from lab import history_bars, judge, judge_counted, judge_final, judge_path, judge_rates, judge_rung
+from lab import (
+    history_bars,
+    judge,
+    judge_counted,
+    judge_final,
+    judge_path,
+    judge_rates,
+    judge_rung,
+    proof_alone,
+)
 from lab import judge_board as jb
 from lab.judge_final import Final, Verdict
 from lab.judge_kept import Store
@@ -146,10 +156,13 @@ def test_a_count_that_asked_fewer_rungs_than_stand_proves_no_ladder(
 
 
 def test_a_change_to_a_desk_fee_file_makes_the_proofs_that_charge_it_made_again(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    tree: Path,  # noqa: F811
 ) -> None:
     """RB-979: a proof's name covers the desk files its making imports, the fees among them; a
-    desk file none reads renames none, so the tree it leaves reads every proof back."""
+    desk file none reads renames none, so the tree it leaves reads every proof back. RB-1044: the
+    desk's command is such a file, though a rung's door reaches it by import when told."""
     made: list[str] = []
 
     def stands(rung: judge.Rung) -> bool:
@@ -157,16 +170,14 @@ def test_a_change_to_a_desk_fee_file_makes_the_proofs_that_charge_it_made_again(
         return True
 
     monkeypatch.setattr(jb, "_stands", stands)
-    store, real, fees = Store(tmp_path), Path.read_text, Path(str(orders.__file__)).parts[-2:]
+    store, fees = Store(tmp_path / "kept"), "/".join(Path(str(orders.__file__)).parts[-2:])
+    alone = {r.name for r in judge.WRITTEN}
+    monkeypatch.setattr(proof_alone, "name", cache(partial(_said, tree)))
     jb._proved(store)
     assert sorted(made) == sorted(r.name for r in jb.BOARD_RUNGS)
-    for changed, remade in (((fees[0], "golive.py"), set()), (fees, {"costs", "walk", "survival"})):
-
-        def planted(self: Path, *args: Any, edit: tuple[str, ...] = changed, **kw: Any) -> str:
-            text = real(self, *args, **kw)
-            return text + "\n# a planted change\n" if self.parts[-2:] == edit else text
-
-        monkeypatch.setattr(Path, "read_text", planted)
+    for changed, remade in (("desk/golive.py", set()), ("desk/command.py", set()), (fees, alone)):
+        _add(tree, changed, "\n# a planted change\n")
+        monkeypatch.setattr(proof_alone, "name", cache(partial(_said, tree)))  #: a new process
         made.clear()
         jb._proved(store)
-        assert remade <= set(made) if remade else not made, f"{changed} remade: {made}"
+        assert set(made) == remade, f"{changed} remade: {made}"
