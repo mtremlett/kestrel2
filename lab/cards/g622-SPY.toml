@@ -1,0 +1,74 @@
+card = "reversal/g622-our-60-day-1-5-percent-under-ema-buy.md"
+card_sha256 = "1ebbb7670146fa1f3b3283855abf2f3ae2191a424cea118a92293bbb78e7cabc"
+variant = "SPY, its whole pot in; the first day of a fall alone; near one bet with g735 and g616"
+tried = ["the old house code's rule: its numbers are not trusted, so no figure is printed"]
+family = "a dip bought on the first day of its fall"
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "with_dividends"
+entry = "first_day_under_house_ema"
+exit = "close_at_or_over_house_ema"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { n = 60, pct = "1.5", wait = 120 }, exit = { n = 60 } }
+
+[[cases]] # the page's: in after 97 on bar 126, out after 99.9 reaches the average
+before = { bars = 125, close = 100 }
+closes = [97, 98, 99.9]
+wants = [1, 1, 0]
+
+[[cases]] # ours: a fall's first day on bar 121 buys
+before = { bars = 120, close = 100 }
+closes = [97]
+wants = [1]
+
+[[cases]] # ours: one begun on bar 120 is never bought
+before = { bars = 119, close = 100 }
+closes = [97, 97]
+wants = [0, 0]
+
+[[cases]] # ours: 98.4495 is under 0.985 of the 60-day average
+before = { bars = 125, close = 100 }
+closes = [98.4495]
+wants = [1]
+
+[[cases]] # ours: 98.4503 is not
+before = { bars = 125, close = 100 }
+closes = [98.4503]
+wants = [0]
+
+[[cases]] # ours: held, 99.9017 is at or over the day before's average of 60 days and sells
+before = { bars = 125, close = 100 }
+closes = [97, 99.9017]
+wants = [1, 0]
+
+[[cases]] # ours: 99.9016 is not, and holds
+before = { bars = 125, close = 100 }
+closes = [97, 99.9016]
+wants = [1, 1]
+
+[[cases]] # ours: begun on the first close, 200, the average still holds it, so 100 is under
+closes = [
+  200, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+  100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+  100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+  100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+  100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+  100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 101,
+  100,
+]
+wants = [
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  1,
+]
+
+[[cases]] # ours: after 93.9 the average is 99.8, so a close of 99.8 is at it and sells
+before = { bars = 125, close = 100 }
+closes = [93.9, 99.8]
+wants = [1, 0]

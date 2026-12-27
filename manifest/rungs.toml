@@ -117,6 +117,7 @@
 "lab/block_trend.py" = "the spec book's trend family: EMA crosses, the EMA stack and the close's distance under its EMA, over the desk's own exponential average, and the family's own table spread into lab/blocks.py"
 "lab/block_parabolic.py" = "Wilder's parabolic stop-and-reverse as the page's code draws it, long while the stop is under the close, and its own table spread into the trend family's"
 "lab/block_months.py" = "the spec book's month-end blocks: an entry on a month's first bar when the month before closed over its n-month average, an exit when it did not, over the desk's own window"
+"lab/block_own_falls.py" = "a dip bought on the first day of its fall and on no later one: the house code's week VWAP, z-score and exponential average tests, each read and not held the day before"
 "lab/block_own_gaps.py" = "Hanna's two up gaps in a row left unfilled at an n-day high close, a part of its own the walk finds"
 "lab/block_own.py" = "the walk that finds every strategy part written in a file of its own: each block_own_ file of a folder, every part of its tables by name, a name given twice or a file with none refused"
 "lab/block_own_channel.py" = "a regression channel's zone, in a file of its own: a buy on a close in the low zone of the n-day least-squares channel and a sell in its high zone, silent the first wait bars"
