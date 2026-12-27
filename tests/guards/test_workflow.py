@@ -70,33 +70,46 @@ def test_the_shares_hold_every_unit_test_file_exactly_once() -> None:
         assert sorted(got) == every, f"{parts} shares do not hold every unit test file exactly once"
 
 
+#: The whole of what gives a rung's proof back and keeps one, word for word: any other form is red.
+PROOF_LINES = (
+    "key: rung-proofs-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-"
+    "${{ hashFiles('lab/**', 'desk/**', 'requirements.txt') }}",
+    "if: matrix.step == 'unit' && github.event_name == 'push' && "
+    "steps.proofs.outputs.cache-hit != 'true'\n        id: proved",
+    "made=$(find /tmp/kestrel2_rung_proofs -maxdepth 1 -name '*.piece' 2>/dev/null | wc -l)",
+    'if [ "$made" -ge "$rungs" ]; then echo "all=true" >> "$GITHUB_OUTPUT"; fi',
+    "if: steps.proved.outputs.all == 'true'\n        uses: actions/cache/save@v4",
+    "key: ${{ steps.proofs.outputs.cache-primary-key }}",
+    "KESTREL2_PROOFS_KEPT: ${{ steps.proofs.outputs.cache-hit }}",
+)
+
+
 def _loose_proofs(job: str) -> list[str]:
     """How the kept rung proofs could excuse a proof of other code, each by name (RB-975)."""
-    given = re.search(r"uses: actions/cache/restore@.*?(?=\n\n)", job, re.DOTALL)
-    key = re.search(r"^ +key: (rung-proofs-.*)$", given[0], re.MULTILINE) if given else None
-    if given is None or key is None:
-        return ["no proofs are given back by name"]
-    needs = (
-        "hashFiles('lab/**', 'desk/**', 'requirements.txt')",
-        "steps.python.outputs.python-version",
-    )
-    found = [f"the name leaves out {part}" for part in needs if part not in key[1]]
+    found = [f"changed or gone: {line}" for line in PROOF_LINES if job.count(line + "\n") != 1]
     found += ["a near name is given back"] * ("restore-keys" in job)
-    whole = "github.event_name == 'push'" in job.partition("id: proved")[0].rpartition("if:")[2]
-    return found + ["a pull request's run may keep proofs"] * (not whole)
+    return found + ["another cache step"] * (job.count("uses: actions/cache") != 2)
 
 
 def test_kept_rung_proofs_are_only_ever_of_the_same_code() -> None:
     """A proof is taken from an earlier run only when lab/, desk/, the libraries and Python are the
-    same, and only main's runs keep one; each way to loosen it is planted and named."""
+    same, and only a green main run that made every one keeps them; each way to loosen it is
+    planted and named."""
     job = _job("step")
     assert _loose_proofs(job) == []
     planted = {
         "hashFiles('lab/**', ": "hashFiles(",
         "'desk/**', ": "",
         "-py${{ steps.python.outputs.python-version }}": "",
+        "rung-proofs-${{ runner.os }}": "rung-proofs",
         "        id: proofs\n": "        id: proofs\n        # restore-keys: rung-proofs-\n",
         "matrix.step == 'unit' && github.event_name == 'push' && steps.proofs": "steps.proofs",
+        "cache-hit != 'true'\n": "cache-hit != 'true' || true\n",
+        "if: steps.proved.outputs.all == 'true'": "if: always()",
+        "steps.proofs.outputs.cache-primary-key": "github.sha",
+        '"$made" -ge "$rungs"': '"$made" -ge 1',
+        "        uses: actions/cache/save@v4\n": "        uses: actions/cache@v4\n",
+        "          KESTREL2_PROOFS_KEPT: ${{ steps.proofs.outputs.cache-hit }}\n": "",
     }
     for old, new in planted.items():
         assert job.count(old) == 1 and len(_loose_proofs(job.replace(old, new))) == 1, old
