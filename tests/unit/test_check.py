@@ -319,7 +319,7 @@ def _gate(monkeypatch: pytest.MonkeyPatch, paths: list[str]) -> list[str]:
     asked: list[check.Step] = []
     monkeypatch.setenv("GITHUB_BASE_REF", "main")
     monkeypatch.delenv("KESTREL2_SECONDS_OUT", raising=False)
-    monkeypatch.setattr(check, "changed", lambda: paths)
+    monkeypatch.setattr(check, "changed", lambda *_: paths)
     monkeypatch.setattr(check, "_steps", lambda steps, _: asked.extend(steps))
     for part in range(1, 17):
         check.main(["--only", "unit", "--shard", f"{part}/16"])
@@ -329,6 +329,56 @@ def _gate(monkeypatch: pytest.MonkeyPatch, paths: list[str]) -> list[str]:
 
 def _every_test() -> list[str]:
     return sorted(t for f in _unit_files() for t in check._tests(f))
+
+
+def _landing(monkeypatch: pytest.MonkeyPatch, home: Path, green: str) -> None:
+    """GitHub's check of a landing on main: no base branch, but main's last green commit."""
+    monkeypatch.delenv("GITHUB_BASE_REF", raising=False)
+    monkeypatch.setenv("KESTREL2_GREEN", green)
+    (home / "main.json").write_text('{"test_a.py": 7.5, "test_b.py": 2.0}', encoding="utf-8")
+    monkeypatch.setenv("KESTREL2_WEIGHTS", str(home))
+    monkeypatch.setenv("KESTREL2_SECONDS_OUT", str(home / "out" / "seconds.json"))
+    (home / "out").mkdir()
+
+
+DOC = "docs/DECISIONS.md"
+
+
+@pytest.mark.parametrize(
+    ("green", "since", "whole"),
+    [
+        ("abc", [DOC], False),
+        ("abc", [DOC, "desk/day.py"], True),
+        ("abc", [], True),
+        ("", [DOC], True),
+    ],
+)
+def test_a_landing_of_docs_alone_since_mains_last_green_check_runs_their_readers_alone(
+    green: str, since: list[str], whole: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """His 27 Dec "yes": a plan edit landing on main skips the unit tests that do not read it. It
+    is measured from main's last GREEN commit, so code landed since then unproven (its run red, or
+    set aside for a newer one) still brings every test, and so does no green commit to go by."""
+    _landing(monkeypatch, tmp_path, green)
+    monkeypatch.setattr(
+        check, "changed", lambda base=None: since if base == (green or None) else []
+    )
+    parts = [check.share([check.UNIT_DIR], part, 16) for part in range(1, 17)]
+    asked = [a.partition("::")[0] for steps in parts for _, command in steps for a in command]
+    tests = sorted(a for a in asked if a.startswith("tests/"))
+    assert (sorted(set(tests)) == _unit_files()) if whole else tests == check.changed_tests([DOC])
+
+
+def test_a_docs_landing_hands_on_the_seconds_main_measured_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The next run adds the shares' files up, so what was given is handed on from one share."""
+    _landing(monkeypatch, tmp_path, "abc")
+    kept = []
+    for part in range(1, 17):
+        check._keep_seconds(f"{part}/16", [])
+        kept.append(json.loads((tmp_path / "out" / "seconds.json").read_text(encoding="utf-8")))
+    assert kept == [{"test_a.py": 7.5, "test_b.py": 2.0}, *[{}] * 15]
 
 
 @pytest.mark.parametrize("path", ["desk/no_test_names_me.py", "check.py", "tests/unit/conftest.py"])

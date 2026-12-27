@@ -3649,3 +3649,7 @@ Why: SimCity's halts cost 4 of the 17 lost paper days. The nights of 25 and 26 D
 What still halts buying at the pre-flight: a price check that found a wrong price, met any refusal but the broker's silence or is over one session old, his phone unheard, unchecked code, no order test, a broken database, a price canary. The live book's own checks are untouched. Paper only: real money keeps all six criteria of the A-GATE.
 Room: the 27 Nov entry "rung 15, one bar late" is removed, superseded: `lab/rung_late.py` and its test were deleted by the card rungs-judge-delete-old-fit-and-late-rungs-ship, and tests/unit/test_lab_ladder_map.py holds them gone. Git keeps the entry.
 Check: tests/unit/test_command_preflight_died.py::test_a_red_simcity_night_is_told_with_its_reason_and_never_halts_buying, seen failing on the old rule, and ::test_the_pre_flights_halt_is_lifted_whatever_the_simcity_night_says.
+
+## 2026-12-27 - A plan edit landing on main skips the unit tests that do not read it
+His words, 27 Dec: "yes", to 'May plan-only edits landing on main skip the tests that don't read the plan?' Measured from main's last green commit, so unproven code still brings every test. About 50 machine-minutes a landing become 10.
+Check: tests/unit/test_check.py::test_a_landing_of_docs_alone_since_mains_last_green_check_runs_their_readers_alone, seen failing first.

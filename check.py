@@ -118,8 +118,10 @@ def readers_only(paths: list[str], part: int) -> list[Step]:
 
 
 def share(command: list[str], part: int, parts: int) -> list[Step]:
-    """One unit share: on a plan-only pull request its docs' readers alone; on main, every test."""
-    if os.environ.get("GITHUB_BASE_REF") and plan_only(paths := changed()):
+    """One unit share: on a plan-only change its docs' readers alone, else every test. A pull
+    request is measured from main, a landing (his 27 Dec "yes") from main's last GREEN commit."""
+    green = os.environ.get("KESTREL2_GREEN")
+    if (green or os.environ.get("GITHUB_BASE_REF")) and plan_only(paths := changed(green)):
         return readers_only(paths, part)
     return [("unit", shard(command, part, parts))]
 
@@ -506,10 +508,10 @@ def _git(*args: str) -> list[str]:
     return done.stdout.split()
 
 
-def changed() -> list[str]:
-    """Every path changed against origin/main: committed since the branch left it, in the
-    working tree, and new files not yet added."""
-    base = _git("merge-base", "origin/main", "HEAD")[0]
+def changed(base: str | None = None) -> list[str]:
+    """Every path changed against `base`, or origin/main where the branch left it: committed, in
+    the working tree, and new files not yet added."""
+    base = base or _git("merge-base", "origin/main", "HEAD")[0]
     return [*_git("diff", "--name-only", base), *_git("ls-files", "--others", "--exclude-standard")]
 
 
@@ -878,12 +880,17 @@ def main(argv: list[str] | None = None) -> int:
 def _keep_seconds(shard_given: str | None, results: list[tuple[str, int, float]]) -> None:
     """A green unit shard writes its seconds per file to KESTREL2_SECONDS_OUT, for the next run.
 
-    A plan-only share runs no pytest, so it has no junit report and writes nothing (#6284).
+    A plan-only share has no junit report and writes nothing (#6284), but on main the first hands
+    on the seconds it was given: the next run adds up the files of the last green one.
     """
     report = os.environ.get("KESTREL2_SECONDS_OUT")
-    junit = Path(f"{report}.xml")
-    if shard_given and report and junit.exists() and all(rc == 0 for _, rc, _ in results):
+    if not (shard_given and report and all(rc == 0 for _, rc, _ in results)):
+        return
+    if (junit := Path(f"{report}.xml")).exists():
         write_seconds(junit, Path(report))
+    elif os.environ.get("KESTREL2_GREEN"):
+        given = load_weights() if shard_given.startswith("1/") else {}
+        Path(report).write_text(json.dumps(given), encoding="utf-8")
 
 
 def _until_red(steps: list[Step], results: list[tuple[str, int, float]]) -> None:
