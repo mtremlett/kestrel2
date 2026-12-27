@@ -1,0 +1,48 @@
+card = "event/g2677-pre-election-drift.md"
+card_sha256 = "553dd02adee3dd3d03662adee8302e333a87e6e813409532462219f80bba9d6e"
+variant = "our SPY form, with dividends, of the paper's index"
+tried = []
+lines = ["SPY"]
+fill = "same_close"
+prices = "with_dividends"
+
+[[cases]] # the card: 5 November 2024
+from = "2024-10-01"
+to = "2024-12-20"
+trades = ["2024-10-28", "2024-11-05"]
+
+[[cases]] # the card: 8 November 2022, a mid-term
+from = "2022-10-03"
+to = "2022-12-20"
+trades = ["2022-10-31", "2022-11-08"]
+
+[[cases]] # the card: an odd year has no election
+from = "2023-01-03"
+to = "2023-12-29"
+trades = []
+
+[when.window] # bought at the sixth session's close before election day, sold at its own
+source = "US federal election day, 2 U.S.C. 7: the Tuesday after November's first Monday"
+from = -6
+to = 1
+dates = [
+    {day = 1994-11-08, known = 1992-12-31},
+    {day = 1996-11-05, known = 1992-12-31},
+    {day = 1998-11-03, known = 1992-12-31},
+    {day = 2000-11-07, known = 1992-12-31},
+    {day = 2002-11-05, known = 1992-12-31},
+    {day = 2004-11-02, known = 1992-12-31},
+    {day = 2006-11-07, known = 1992-12-31},
+    {day = 2008-11-04, known = 1992-12-31},
+    {day = 2010-11-02, known = 1992-12-31},
+    {day = 2012-11-06, known = 1992-12-31},
+    {day = 2014-11-04, known = 1992-12-31},
+    {day = 2016-11-08, known = 1992-12-31},
+    {day = 2018-11-06, known = 1992-12-31},
+    {day = 2020-11-03, known = 1992-12-31},
+    {day = 2022-11-08, known = 1992-12-31},
+    {day = 2024-11-05, known = 1992-12-31},
+    {day = 2026-11-03, known = 1992-12-31},
+    {day = 2028-11-07, known = 1992-12-31},
+    {day = 2030-11-05, known = 1992-12-31},
+]

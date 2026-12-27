@@ -107,10 +107,40 @@ def _blocked_week(
     if tell is None or any(venues.sessions(v, *before) for v in {x.venue for x in archive}):
         return
     days = [monday - timedelta(days=n) for n in range(1, 8)]
-    lists = [halt.morning(root, on) for on in days if halt.stopped(root, on) is not None]
-    counts = {b: sum(x.filled == 0 for found in lists for x in found[b]) for b in halt.Blocker}
-    if words := ", ".join(f"{b.name} {n} ({b.value})" for b, n in counts.items() if n):
-        tell(f"blocked {monday}", f"BLOCKED last week, signals by rule: {words}.")
+    lists = [(on, halt.morning(root, on)) for on in days if halt.stopped(root, on) is not None]
+    whole = {b: [(on, x) for on, f in lists for x in f[b] if x.filled == 0] for b in halt.Blocker}
+    words = ", ".join(
+        f"{b.name} {len(got)} ({b.value}{_how_they_did(archive, got, day, b)})"
+        for b, got in whole.items()
+        if got
+    )
+    if words:
+        faults = [x.order_id for _, x in whole[halt.Blocker.UNREAD]]
+        fault = f"; data fault: {', '.join(faults)}" if faults else ""
+        tell(f"blocked {monday}", f"BLOCKED last week, signals by rule: {words}{fault}.")
+
+
+def _how_they_did(
+    archive: Mapping[Line, Sequence[Bar]],
+    got: Sequence[tuple[date, halt.Blocked]],
+    told: date,
+    blocker: halt.Blocker,
+) -> str:
+    """The mean change in per cent of the lines a rule stopped, from the last close before the
+    morning to the last close before the day told; one with no such two closes is not priced."""
+    if blocker is halt.Blocker.UNREAD:
+        return ""  #: a line stopped unread has no figure
+    by_symbol = {line.symbol: bars for line, bars in archive.items()}
+    moves = list[Decimal]()
+    for on, x in got:
+        bars = by_symbol.get(x.order_id.split("-", 2)[-1], ())
+        then = [b.close for b in bars if b.day < on]
+        now = [b.close for b in bars if b.day < told]
+        if then and now and then[-1]:
+            moves.append((now[-1] / then[-1] - 1) * 100)
+    unpriced = len(got) - len(moves)
+    mean = f"{sum(moves) / len(moves):+.1f}%" if moves else "none priced"
+    return f"; since: {mean}" + (f", {unpriced} not priced" if unpriced else "")
 
 
 BOOK, PRICE = "the book was not the broker's", "its profit could not be worked out"

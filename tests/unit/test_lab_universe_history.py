@@ -214,9 +214,10 @@ def test_a_london_research_lines_close_in_another_unit_is_named_by_line_and_day(
     with bars.writing(path, Source.ARCHIVE) as opened:
         opened.days(POUND, [Bar(d, rate, rate, rate, rate, 0) for d in days])
         opened.days(pick["XMWX"], priced(days[3], rate))  # a dollar close among pounds
-        opened.days(pick["SGLN"], priced(days[6], Decimal(100)))  # pence among pounds
+        opened.days(pick["SGLN"], priced(days[6], Decimal(100)))  # pence: refused at the write
         opened.days(pick["IWDP"], priced(None, Decimal(1)))  # whole
     said = universe.import_history(tmp_path, date(2026, 11, 2))
     assert "XMWX" in said and str(days[3]) in said, said
-    assert "SGLN" in said and str(days[6]) in said, said
+    held = {bar.day for bar in bars.daily(path, pick["SGLN"])}
+    assert days[6] not in held and len(held) == len(days) - 1 and "SGLN" not in said, said
     assert "IWDP" not in said, said

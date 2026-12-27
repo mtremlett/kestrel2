@@ -9,7 +9,8 @@ holds one line a find, in the order put on, and reading it back gives exactly wh
 of his stops apart, picking on the earlier two thirds of the line's bars and testing on the last
 third, every trade after both legs' costs by the first rung's own rule; the plateau rule names the
 centre, and a find goes on the list with the count of every row the file holds. A trade still open,
-or straddling the cut, is counted in neither third. Only daily files are read: an hour's is a lead.
+or straddling the cut, is counted in neither third.
+A line's hourly file (`-1h`) is judged alike on its sealed hours, named for the hour.
 `python -m lab.grid_queue` judges the data folder's grind on sealed prices; a file it cannot judge
 is named with its reason, the rest still judged, and the command ends red.
 """
@@ -28,15 +29,22 @@ from pathlib import Path
 
 from desk.lines import Line
 from desk.orders import Charges
+from desk.spans import Timed
 from desk.store import Bar
 from lab import grid_finds, grid_search, history_bars, rung, universe
 from lab.cell import Cell, Key, Trade
 from lab.grid_finds import Found, Kind
+from lab.grid_search import Priced, day_of
+from lab.history_bars import SEALED_TO
 from lab.plateau import Grid, Setting, Value
-from lab.rung import Priced, Verdict
+from lab.rung import Priced as Costed
+from lab.rung import Verdict
 
 #: The waiting list's file name in the data folder.
 WAITING_FILE = "ladder_waiting.jsonl"
+
+#: The bar size a line's hourly kept file is named for and goes on the list as.
+HOURLY_SPAN = "1h"
 
 #: The family that names a cell when the caller gives none: only its name tells settings apart.
 NAMING_FAMILY = "price_vs_ema_vs_time"
@@ -95,7 +103,7 @@ def _value_back(values: list[Value | str]) -> Setting:
     return tuple(Decimal(v) if isinstance(v, str) else v for v in values)
 
 
-def _key(family: str, bars: Sequence[Bar]) -> str:
+def _key(family: str, bars: Sequence[Priced]) -> str:
     """The key line the grind wrote at the head of its file (`grid_search.search`)."""
     return f"{family} {hashlib.sha256(repr(tuple(bars)).encode()).hexdigest()}"
 
@@ -105,7 +113,7 @@ def _verdict(
     key: str,
     setting: Setting,
     trades: Sequence[Made],
-    bars: Sequence[Bar],
+    bars: Sequence[Priced],
 ) -> Verdict:
     """The first rung's verdict on trades, each priced at both opens less both legs' costs. The
     cell is the family's own, named by the setting (`copy`: a name off the rule book's ranges
@@ -114,13 +122,13 @@ def _verdict(
     object.__setattr__(cell, "strategy", f"{base.strategy}{setting}")
     costs = Charges(2 * Decimal(str(grid_search.LEG)), *(Decimal(0),) * 4)
     priced = tuple(
-        Priced(
-            Trade(bars[b].day, bars[s].day),
+        Costed(
+            Trade(day_of(bars[b]), day_of(bars[s])),
             1,
             Decimal(1),
             sold / bought,
             costs,
-            (bars[b].day, bars[s].day),
+            (day_of(bars[b]), day_of(bars[s])),
             None,
         )
         for b, s, bought, sold in trades
@@ -147,7 +155,7 @@ def _made(bought: int, sold: int, paid: str, got: str) -> Made:
 
 
 def _both(
-    base: Cell, key: str, rows: Sequence[tuple[Setting, str, list[Made]]], bars: Sequence[Bar]
+    base: Cell, key: str, rows: Sequence[tuple[Setting, str, list[Made]]], bars: Sequence[Priced]
 ) -> dict[tuple[str, Setting], tuple[Verdict, Verdict]]:
     """Each setting under each stop judged twice: on the trades bought and sold before the cut
     at two thirds of the bars (the picking years) and on those bought after it (the later
@@ -203,13 +211,13 @@ def _made_of(trade: grid_search.Trade) -> Made:
     return bought, sold, paid, got
 
 
-def _judge_file(file: Path, line: Line, bars: Sequence[Bar], path: Path) -> None:
+def _judge_file(file: Path, line: Line, bars: Sequence[Priced], path: Path, timeframe: str) -> None:
     """Judge each stop of one line's kept file apart and put each find on the list once."""
     family = file.stem.split("-")[0]
     grid_search.refuse_sealed(bars)
     key = _key(family, bars)
     rows = _rows(file, key)
-    base = Cell(family, line, bars[0].day, bars[-1].day)
+    base = Cell(family, line, day_of(bars[0]), day_of(bars[-1]))
     both = _both(base, key, rows, bars)
     for stop in dict.fromkeys(stop for _, stop, _ in rows):
         picking = {setting: v[0] for (kept, setting), v in both.items() if kept == stop}
@@ -217,35 +225,43 @@ def _judge_file(file: Path, line: Line, bars: Sequence[Bar], path: Path) -> None
         grid: Grid = [
             sorted({setting[n] for setting in picking}) for n in range(len(next(iter(picking))))
         ]
-        found = grid_finds.judge(grid, picking, later, "daily")
+        found = grid_finds.judge(grid, picking, later, timeframe)
         if found.kind is Kind.FIND:
             add(
                 path,
                 found,
                 family=family,
                 line=f"{line.venue}-{line.symbol}",
-                timeframe="daily",
+                timeframe=timeframe,
                 stop=stop,
                 tries=len(rows),
             )
 
 
 def judge_kept(
-    folder: Path, bars_of: Callable[[Line], Sequence[Bar]], path: Path
+    folder: Path,
+    bars_of: Callable[[Line], Sequence[Bar]],
+    path: Path,
+    hours_of: Callable[[Line], Sequence[Timed]] | None = None,
 ) -> dict[str, str]:
-    """Judge every daily file the grind kept in the folder, and put each find on the list; a file
-    that cannot be judged is refused by name with its reason, and the files after it are judged."""
+    """Judge every daily and hourly file the grind kept in the folder, and put each find on the
+    list; a file that cannot be judged (an hourly one with no hours given too) is refused by name
+    with its reason, and the files after it are judged."""
     lines = {(each.venue, each.symbol): each for each in universe.UNIVERSE}
     refused: dict[str, str] = {}
     for file in sorted(folder.glob("*.jsonl")):
         family, *where = file.stem.split("-")
-        if len(where) != 2:
+        hourly = len(where) == 3 and where[2] == HOURLY_SPAN
+        if len(where) != 2 and not hourly:
             continue
         try:
             if (venue_symbol := (where[0], where[1])) not in lines:
                 raise ValueError(f"{file}: {venue_symbol} is no line of the universe")
             line = lines[venue_symbol]
-            _judge_file(file, line, bars_of(line), path)
+            if hourly and hours_of is None:
+                raise ValueError(f"{file}: no hourly bars were given to judge it on")
+            bars = hours_of(line) if hourly and hours_of else bars_of(line)
+            _judge_file(file, line, bars, path, HOURLY_SPAN if hourly else "daily")
         except ValueError as fault:  # told by name below and in main's red end, never dropped
             refused[file.name] = str(fault)
     return refused
@@ -258,7 +274,12 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
         raise ValueError(f"{list(argv)}: the command takes no arguments")
     home = Path(env["KESTREL2_DATA"])
     path = home / WAITING_FILE
-    refused = judge_kept(home / "grind", history_bars.reader(home, sealed=True), path)
+    hours = history_bars.reader(home, HOURLY_SPAN)
+
+    def sealed_hours(line: Line) -> list[Timed]:
+        return [h for h in hours(line) if isinstance(h, Timed) and h.start.date() <= SEALED_TO]
+
+    refused = judge_kept(home / "grind", history_bars.reader(home, sealed=True), path, sealed_hours)
     for name, reason in refused.items():
         sys.stdout.write(f"refused {name}: {reason}\n")
     sys.stdout.write(f"the ladder's waiting list holds {len(waiting(path))} find(s)\n")

@@ -91,3 +91,25 @@ def test_a_deep_run_dead_of_a_file_error_is_told_and_without_that_is_red(
     life = SimpleNamespace(desk=tmp_path, promise=lambda _said, ok: kept.append(ok), live=print)
     simcity_incidents.died_night(life, date(2026, 12, 14))  # type: ignore[arg-type]
     assert kept == [False]  #: judged a NO-GO, the promise is broken: the world is RED
+
+
+def test_a_part_filled_buy_and_a_stranded_buy_are_each_lived_and_put_right_the_morning_after(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """21 December, job:deep: the book not the broker's on PARTIAL and STRAND days. Each fault is
+    its own scenario, met on any begun line's order, so no day of two buys is waited for: both
+    are lived in one short world and kept; with the morning's repair refused both are red."""
+    events = (
+        (simcity_incidents.PART_FILLED, simcity_incidents.part_filled),
+        (simcity_incidents.STRANDED, simcity_incidents.stranded),
+    )
+    monkeypatch.setattr(simcity, "MORNINGS", events)
+    monkeypatch.setattr(simcity, "eventful", lambda rng, *_: rng.randrange(10**9) < 0)
+    kept = simcity.run(tmp_path / "kept", SHORT, ROOM, RATES, NOW, (1,))
+    for words, _ in events:
+        assert words in kept.census["day.run"]
+        assert words not in str(kept.broken)
+    monkeypatch.setattr(simcity_incidents, "put_right", lambda *_a: ("nothing put right: x",))
+    red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1,))
+    for words, _ in events:
+        assert words in str(red.broken)

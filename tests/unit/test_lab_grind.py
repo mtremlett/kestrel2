@@ -242,3 +242,66 @@ def test_a_ticker_the_store_holds_nothing_for_is_named_and_the_grind_walks_on(
     torn = history_bars.Daily(history_bars.database(broken), sealed=False)
     with pytest.raises(sqlite3.DatabaseError):
         grind.run("ema_cross", SETTINGS, (sound,), torn, kept, most=4)
+
+
+def test_every_line_gets_its_wide_look_on_its_hours_too_before_any_close_look(
+    tmp_path: Path,
+) -> None:
+    """RB-962 (1), the time frames: `walk(..., wide=n, hours=...)` gives every line on its days
+    and on its hours n spaced settings before any closer look; hours kept in a file named with
+    the hour; the day names the time frames; every try is counted."""
+    from test_lab_grid_search import _hours
+
+    from lab import grid_search, grind
+    from lab.presets import STOP_BLOCKS
+
+    lines, days, hours = grind.order(universe.UNIVERSE[:4])[:2], _walk(3, 400), _hours()
+    settings = ((5, 21), (9, 21), (12, 50), (20, 100))
+    said = grind.walk(
+        {"ema_cross": settings},
+        lines,
+        lambda _: days,
+        tmp_path,
+        8,
+        wide=2,
+        frames_of={"1h": lambda _: hours},
+    )
+    for line in lines:
+        for suffix, bars in (("", days), ("-1h", hours)):
+            file = tmp_path / f"ema_cross-{line.venue}-{line.symbol}{suffix}.jsonl"
+            assert file.is_file(), file.name
+            held = {r.setting for r in grid_search.search("ema_cross", bars, (), file, 0).rows}
+            assert held == {settings[0], settings[-1]}, (file.name, held)
+    assert len(list(tmp_path.glob("*.jsonl"))) == 4
+    assert "2 time frames" in said and "2 of 2 lines" in said, said
+    assert grind.tries(tmp_path) == 8 * len(STOP_BLOCKS)
+
+
+def test_the_grind_command_walks_his_four_hour_bars_beside_the_day_and_the_hour(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Part of RB-829: the grind command searches each of his time frames the store holds bars
+    of, beyond the day and the hour, each in its own file named with its frame; a frame the store
+    holds none of for the line (the two-hour, the week) is passed over, the walk going on."""
+    from test_lab_grid_search import _hours
+
+    from desk import bars
+    from desk.spans import Timed
+    from lab import grind
+
+    line = next(ln for ln in universe.UNIVERSE if ln not in REFERENCE)
+    monkeypatch.setattr(universe, "WATCHLIST", (line,))
+    monkeypatch.setattr(universe, "UNIVERSE", (line,))
+    hours = _hours()
+    fours = tuple(
+        Timed("4h", b.start.replace(hour=12), b.open, b.high, b.low, b.close, b.volume)
+        for b in hours[::7]
+    )
+    with bars.writing(tmp_path / bars.LIVE) as opened:
+        opened.days(line, _walk(3, 400))
+        opened.timed(line, "1h", hours)
+        opened.timed(line, "4h", fours)
+    assert grind.main(["40", "ema_cross"], {"KESTREL2_DATA": str(tmp_path)}) == 0
+    kept = {p.name for p in (tmp_path / "grind").glob("*.jsonl")}
+    stem = f"ema_cross-{line.venue}-{line.symbol}"
+    assert {f"{stem}.jsonl", f"{stem}-1h.jsonl", f"{stem}-4h.jsonl"} <= kept, kept

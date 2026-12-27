@@ -396,7 +396,7 @@ def test_hover_judges_every_span_and_the_alarm_tells_only_of_change(tmp_path: Pa
     shown = quality.table({"live": path}, [SPY], NOW)
     assert "live/1h: 100% fresh, 0 faults, 0 gaps" in shown
     assert "live golden: green" in shown
-    assert shown.endswith("live sources: IBKR paper 1; replaced: none")
+    assert shown.endswith("live sources: IBKR paper 1; replaced: none\nno kept listing: 0")
     assert quality.hover({"live": path}, [SPY], NOW) == (
         "data quality: 100% fresh, 0 faults, 0 gaps, worst none",
         True,

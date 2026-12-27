@@ -219,6 +219,8 @@ def five_times_refusal(leverage: Decimal, returns: tuple[float, ...]) -> str | N
         return None
     if len(returns) != SWING_DAYS:
         raise ValueError(f"the swing needs {SWING_DAYS} daily returns, got {len(returns)}")
+    if any(r != r for r in returns):  # a not-a-number is the only float unequal to itself
+        return "the five-times limit: its market's recent moves hold a not a number"
     swing = volatility(returns) * Decimal(TRADING_DAYS_A_YEAR).sqrt()
     if swing >= FIVE_TIMES_SWING_LIMIT:
         return (

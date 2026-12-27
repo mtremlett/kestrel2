@@ -10,14 +10,15 @@ from __future__ import annotations
 import os
 import sys
 from collections.abc import Mapping, Sequence
-from datetime import date
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import NamedTuple
 
+from desk import bars as desk_bars
 from desk.lines import LINES, STUDIED, Line
-from desk.store import Bar
+from desk.spans import EPOCH
 from lab import grid_search, history_bars, universe
-from lab.grid_search import LEG, Searched
+from lab.grid_search import LEG, Priced, Searched, day_of
 from lab.worlds import YEAR
 
 
@@ -34,11 +35,11 @@ class Best(NamedTuple):
     tries: int  #: the rows it is the best of
 
 
-def best(found: Searched, bars: Sequence[Bar], n: int) -> tuple[Best, ...]:
+def best(found: Searched, bars: Sequence[Priced], n: int) -> tuple[Best, ...]:
     """The n highest yearly returns of the search's rows, highest first; unfigured rows left out."""
     last = len(bars) - 1
     hold = float(bars[-1].close) / float(bars[0].open) * (1 - LEG) ** 2
-    holding = hold ** (YEAR / len(bars)) - 1
+    holding = hold ** (YEAR / len({day_of(b) for b in bars})) - 1
     figured = [r for r in found.rows if r.yearly is not None and r.fall is not None]
     ranked = sorted(figured, key=lambda r: r.yearly or 0.0, reverse=True)[:n]
     return tuple(
@@ -84,20 +85,22 @@ def page(
 def family_page(
     family: str,
     symbol: str,
-    bars: Sequence[Bar],
+    bars: Sequence[Priced],
     settings: Sequence[tuple[int, ...]],
     folder: Path,
     first: date,
+    span: str = "",
 ) -> str:
     """Search the bars before `first` alone, keeping its rows in `folder`, and give the family's
     page words; each top three setting is tried again over the bars from `first` on, which never
     chose it. A second call reads the kept rows and runs no setting again."""
-    early = [b for b in bars if b.day < first]
-    later = [b for b in bars if b.day >= first]
+    early = [b for b in bars if day_of(b) < first]
+    later = [b for b in bars if day_of(b) >= first]
     if not early:
         raise ValueError(f"{symbol}: no bars before {first} to choose settings on")
     folder.mkdir(parents=True, exist_ok=True)
-    stem = f"{family}-{symbol}-{first}-to-{bars[-1].day}"  # kept rows belong to this split alone
+    # kept rows belong to this split alone
+    stem = f"{family}-{symbol}{span}-{first}-to-{day_of(bars[-1])}"
     found = grid_search.search(family, early, settings, folder / f"{stem}-early.jsonl")
     top = best(found, early, 3)
     unseen: dict[tuple[tuple[int, ...], str], float | None] = {}
@@ -111,28 +114,31 @@ def family_page(
 def write(
     family: str,
     symbol: str,
-    bars: Sequence[Bar],
+    bars: Sequence[Priced],
     settings: Sequence[tuple[int, ...]],
     folder: Path,
     first: date,
+    span: str = "",
 ) -> Path:
     """Write one family's page in `folder` (see `family_page`) and give its path."""
-    out = folder / f"{family}-{symbol}.txt"
-    out.write_text(family_page(family, symbol, bars, settings, folder, first) + "\n", "utf-8")
+    out = folder / f"{family}-{symbol}{span}.txt"
+    words = family_page(family, symbol, bars, settings, folder, first, span)
+    out.write_text(words + "\n", "utf-8")
     return out
 
 
 def write_every(
     symbol: str,
-    bars: Sequence[Bar],
+    bars: Sequence[Priced],
     families: Mapping[str, Sequence[tuple[int, ...]]],
     folder: Path,
     first: date,
+    span: str = "",
 ) -> Path:
     """Write ONE page in `folder` holding each family's own page, word for word, one after
     another, and give its path."""
-    pages = [family_page(f, symbol, bars, s, folder, first) for f, s in families.items()]
-    out = folder / f"{symbol}-every-family.txt"
+    pages = [family_page(f, symbol, bars, s, folder, first, span) for f, s in families.items()]
+    out = folder / f"{symbol}{span}-every-family.txt"
     out.write_text("\n\n".join(pages) + "\n", encoding="utf-8")
     return out
 
@@ -164,21 +170,31 @@ def find(name: str) -> Line:
 
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
-    """`python -m lab.ticker_page [ema_cross] VUSA`: the line's sealed daily bars, the earlier
-    two thirds choosing and the last third unused, the page in the data folder; a ticker alone
-    gives one page of every family the search knows."""
-    *named, symbol = argv
+    """`python -m lab.ticker_page [ema_cross] VUSA [1h]`: the line's sealed bars, daily or of
+    the hour named after the ticker, the earlier two thirds of the days choosing and the last
+    third unused, the page in the data folder; a ticker alone gives one page of every family."""
+    args = list(argv)
+    hour = args.pop() if len(args) > 1 and args[-1] == "1h" else ""
+    *named, symbol = args
     home = Path(env["KESTREL2_DATA"])
     line = find(symbol)
     symbol = symbol.upper().removesuffix(".L") + (".L" if line.venue == "LSE" else "")
-    bars = history_bars.Daily(history_bars.database(home), sealed=True)(line)
-    first = bars[len(bars) * 2 // 3].day
+    path = history_bars.database(home)
+    bars: Sequence[Priced]
+    if hour:
+        end = datetime.combine(history_bars.SEALED_TO + timedelta(1), time(), UTC)
+        bars = desk_bars.timed(path, line, hour, EPOCH, end)
+    else:
+        bars = history_bars.Daily(path, sealed=True)(line)
+    days = sorted({day_of(b) for b in bars})
+    first = days[len(days) * 2 // 3]
     ranges = grid_search.WHOLE_RANGES
     folder = home / "pages"
+    span = f"-{hour}" if hour else ""
     if named:
-        where = write(named[0], symbol, bars, ranges[named[0]], folder, first)
+        where = write(named[0], symbol, bars, ranges[named[0]], folder, first, span)
     else:
-        where = write_every(symbol, bars, ranges, folder, first)
+        where = write_every(symbol, bars, ranges, folder, first, span)
     sys.stdout.write(f"{where}\n")
     return 0
 
