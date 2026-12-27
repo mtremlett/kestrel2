@@ -14,6 +14,7 @@ from datetime import date
 from pathlib import Path
 from typing import NamedTuple
 
+from desk.lines import LINES, STUDIED, Line
 from desk.store import Bar
 from lab import grid_search, history_bars, universe
 from lab.grid_search import LEG, Searched
@@ -136,7 +137,7 @@ def write_every(
     return out
 
 
-def find(name: str) -> universe.Line:
+def find(name: str) -> Line:
     """The line a typed name means: any case, `.L` for London, a bare name New York's when both
     exist; every line he holds or watches counts as well as the research list."""
     base = name.upper()
@@ -151,8 +152,8 @@ def find(name: str) -> universe.Line:
         *universe.BROADS,
         *universe.UNIVERSE,
         *universe.WATCHLIST,
-        *universe.STUDIED,
-        *universe.LINES,
+        *STUDIED,
+        *LINES,
     )
     kinds = ("LSE",) if london else ("US", "LSE")
     for venue in kinds:

@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 from test_strategy import _walk
 
+from desk.lines import Line
 from desk.store import Bar
 from lab import grid_search, history_bars, ticker_page
-from lab.universe import Line
 from lab.worlds import YEAR
 
 SETTINGS = ((5, 21), (9, 21), (12, 50), (20, 100), (30, 150))
