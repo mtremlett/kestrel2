@@ -174,7 +174,8 @@ def test_a_stale_store_and_a_locked_one_hand_nothing_over_by_name_and_the_next_r
 
 
 def _until(last: date, falls: date) -> judge_fresh.Door:
-    """The planted funds held to `last`, US shares fallen by a third from the day `falls`."""
+    """The planted funds held to `last`, US shares fallen by 30% from the day `falls` (a
+    third is the size of a 3 for 2 split nobody recorded, which waits to be checked)."""
 
     def door(line: Line) -> Sequence[Bar]:
         read = list(_door(line))
@@ -182,7 +183,7 @@ def _until(last: date, falls: date) -> judge_fresh.Door:
             read.append(replace(read[-1], day=on))
         if line.symbol.removesuffix(TAG) != judge_board.funds()[0].symbol:
             return read
-        return [replace(b, close=b.close * 2 / 3) if b.day >= falls else b for b in read]
+        return [replace(b, close=b.close * 7 / 10) if b.day >= falls else b for b in read]
 
     return door
 

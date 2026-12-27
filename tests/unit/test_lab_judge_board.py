@@ -19,6 +19,7 @@ from test_lab_card_board import _write, cards, store  # noqa: F401 - asked for b
 from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import (
+    history_bars,
     judge,
     judge_board_crash,
     judge_book,
@@ -98,7 +99,8 @@ FOUR = {
     "idle": _only(-1),
 }
 RUN = date(2026, 12, 14)
-DAYS = [d for d in (date(2010, 1, 1) + timedelta(n) for n in range(3700)) if d.weekday() < 5]
+FROM = history_bars.SEALED_TO - timedelta(3699)  #: ten years, to the last day a history is due
+DAYS = [d for d in (FROM + timedelta(n) for n in range(3700)) if d.weekday() < 5]
 STAGGER = 3  #: the funds start on different days, the last latest
 
 
@@ -146,7 +148,7 @@ def built() -> Iterator[Built]:
     mp.setattr(judge_final, "SAME", -math.inf)  #: the door's holding test has its own (O734)
     lines = jb.funds()
     rng = np.random.default_rng(7)
-    cut = sum(d.year < 2015 for d in DAYS)
+    cut = sum(d < DAYS[-1] - timedelta(5 * 365) for d in DAYS)
     drift = [0.0] * 10
     drift[2], drift[9] = 0.0016, 0.0001  # fund 2 clearly beats the market, fund 0
     sd = [0.01] * 9 + [0.001]

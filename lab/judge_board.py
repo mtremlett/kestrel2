@@ -261,7 +261,7 @@ def _rows(
     settings it was picked from; `volumes`, the shares each line traded each day, only told of."""
     mark = judge_tries.mark(max(1, judge_tries.count(tries)))  #: never under the rung's 3.16
     proved = _up() if store is None else _proved(store)
-    up = _marked(proved, mark)
+    up = _marked(proved, mark, judge_catalogue_tries.real_money(tries))
     ask = partial(_asked, closes=closes, days=days)
     kept = extend(
         {}, up, ask if store is None else remembered(store, closes, days, ask), judged, limit, names
@@ -305,8 +305,7 @@ RUNG_FILES = {name: file for name, file in EVERY_FILE.items() if hasattr(file, "
 BOARD_RUNGS: tuple[judge.Rung, ...] = (*judge.WRITTEN, judge_board_crash.BOARD_CRASH)
 
 
-#: keyed by code hash, so shared safely
-PROOFS = Path(tempfile.gettempdir(), "kestrel2_rung_proofs")
+PROOFS = Path(tempfile.gettempdir(), "kestrel2_rung_proofs")  #: keyed by code hash
 
 
 @cache
@@ -659,9 +658,10 @@ def _said(
     return judge_final.Said(answer, figure, marks["mark"])
 
 
-def _marked(rungs: Iterable[judge.Rung], mark: float) -> tuple[judge.Rung, ...]:
-    """The rungs, luck's at the mark its tries raise it to."""
-    return tuple(r._replace(marks=(("mark", mark),)) if r.name == "luck" else r for r in rungs)
+def _marked(rungs: Iterable[judge.Rung], mark: float, left: float = 0) -> tuple[judge.Rung, ...]:
+    """The rungs, luck's at the mark its tries raise it to, the market's at its own if told."""
+    raised = {"luck": ("mark", mark)} | ({"market": ("left", left)} if left else {})
+    return tuple(r._replace(marks=(raised.get(r.name) or r.marks[0], *r.marks[1:])) for r in rungs)
 
 
 def asked_whole(name: str, closes: NDArray[np.int64], days: tuple[date, ...]) -> Answered:

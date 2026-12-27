@@ -24,6 +24,7 @@ from lab import (
     judge_board_crash,
     judge_book,
     judge_catalogue,
+    judge_catalogue_tries,
     judge_costs,
     judge_final,
     judge_rung_alive,
@@ -33,10 +34,13 @@ from lab import (
     judge_rung_market,
     judge_rung_span,
     judge_rung_stress,
+    judge_tries,
     judge_years,
 )
+from lab.judge_final import MARKET
 from lab.judge_holdings import Holdings
 from lab.judge_rung import BOOK_PENCE, Rung
+from lab.judge_rung_survival import MIN_GAIN
 
 RESULTS = Path("judge", "rungs.jsonl")  #: each answer with its figures, under KESTREL2_DATA
 Marks = Mapping[str, float]
@@ -143,15 +147,21 @@ def figures(
 
 def told(h: Holdings) -> dict[str, float]:
     """After costs, as a share of the account a year: the strategy's gain, half of it (what the
-    survival question sizes on), and the gain of its own funds bought in equal parts on the first
-    day and never traded."""
+    survival question sizes on), the gain of its own funds bought in equal parts on the first day
+    and never traded, and the gain of its own beyond the market and those funds."""
     years = max((h.days[-1] - h.days[0]).days, 1) / 365.25
     equity = h.book(BOOK_PENCE, judge_book.Costs()).equity
     gain = (equity[-1] / equity[0] - 1) / years
     own = (h.held() > 0).any(axis=0)
     own[-1] = not own[:-1].any()  #: no other fund held: its funds are the cash fund
     grown = h.closes[-1, own] / h.closes[0, own] - 1
-    return {"gain": gain, "half": gain / 2, "holding": float(grown.mean()) / years}
+    beyond = judge_rung_market.left(h)
+    return {
+        "gain": gain,
+        "half": gain / 2,
+        "holding": float(grown.mean()) / years,
+        "beyond": 0.0 if beyond is None else beyond[1],
+    }
 
 
 def keep(
@@ -240,13 +250,45 @@ def table(rows: Mapping[str, Mapping[str, Any]]) -> tuple[str, ...]:
     )
 
 
+def candidates(rows: Mapping[str, Mapping[str, Any]], tries: int) -> tuple[float, tuple[str, ...]]:
+    """The false discovery mark over every strategy tried (`judge_tries.found`), never under the
+    market rung's least, and the strategies picked by it, best first: what each has left beyond the
+    market clears it and is worth having, and no other rung that votes refused it. A pick opens no
+    door: real money asks the strictest mark, paper its own (his 27 Dec, O835)."""
+    left = {n: r["rungs"][MARKET][1] for n, r in rows.items() if r["rungs"].get(MARKET)}
+    read = {n: float(figure) for n, figure in left.items() if figure is not None}
+    mark = max(judge_rung_market.BATCH_MARK, judge_tries.found(read.values(), tries))
+    quiet = {*judge_final.LABELS, judge_final.SURVIVAL, MARKET}
+
+    def stands(name: str) -> bool:
+        row = rows[name]
+        others = all(a[0] for rung, a in row["rungs"].items() if rung not in quiet)
+        luck = row["rungs"].get(judge_final.LUCK, (False, None))[1]  #: none: unread or too good
+        own = (row.get("told") or {}).get("beyond", 0.0)
+        return others and luck is not None and own >= MIN_GAIN
+
+    best = sorted(read, key=lambda name: (-read[name], name))
+    return mark, tuple(name for name in best if read[name] >= mark and stands(name))
+
+
+def picked(rows: Mapping[str, Mapping[str, Any]]) -> str:
+    """The candidates in words, with the two marks and the count of tries both are read from."""
+    tries = max(judge_catalogue_tries.ledger(), len(rows))
+    mark, names = candidates(rows, tries)
+    return (
+        f"CANDIDATES {len(names)} at {mark:.2f} errors beyond the market (false discovery over "
+        f"{tries} tried; real money asks {judge_catalogue_tries.real_money():.2f}): "
+        + (", ".join(names) or "none")
+    )
+
+
 def main(argv: list[str], data: Path) -> int:
     """Print the table, or one strategy's line; a name with no answer kept is refused by name."""
     rows = newest(data)
     if argv and argv[0] not in rows:
         sys.stdout.write(f"refused: {argv[0]} has no answer kept\n")
         return 1
-    said = (line(rows[argv[0]]),) if argv else table(rows)
+    said = (line(rows[argv[0]]),) if argv else (*table(rows), picked(rows))
     sys.stdout.write("\n".join(said) + "\n")
     return 0
 

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from test_lab_judge_board import Built, _given, built  # noqa: F401 - the one board, built once
 
-from lab import judge
+from lab import judge, judge_catalogue_tries
 from lab import judge_board as jb
 from lab.judge_kept import Store
 
@@ -15,9 +15,11 @@ def test_the_board_asks_what_is_left_of_each_strategy_after_the_market(
 ) -> None:
     #: "strong" is one strong fund simply held: well past the shares, but past its own share of that
     #: fund it has nothing but its costs, so less than nothing is left
-    assert "market no (left 2.0)" in built.rows["strong"]
-    assert "market no (left 2.0)" in built.rows["chance"]
-    assert "market no (left 2.0)" in built.rows["idle"]
+    #: asked at real money's mark, 5% shared over every strategy tried (RB-1057)
+    least = judge_catalogue_tries.real_money()  #: the made-up four's own names are tries too
+    for name in ("strong", "chance", "idle"):
+        mark = built.rows[name].partition("market no (left ")[2].partition(")")[0]
+        assert least <= float(mark) < least + 0.01, name
 
 
 @pytest.fixture(scope="module")

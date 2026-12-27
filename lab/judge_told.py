@@ -17,10 +17,9 @@ from numpy.typing import NDArray
 
 from desk.orders import LIQUIDITY
 from desk.store import Bar
-from lab import card_board, judge_rung_command, judge_rung_market
+from lab import card_board, judge_catalogue_tries, judge_rung_command, judge_rung_market
 from lab.judge_book import Book
 from lab.judge_holdings import Holdings
-from lab.judge_rung_market import BATCH_MARK, MARKET_MARKS
 from lab.rung_cpcv import EMBARGO, HELD_OUT, STRETCHES, _split
 from lab.worlds import YEAR
 
@@ -42,7 +41,7 @@ class Told(NamedTuple):
         fold = "unread" if self.worst_fold is None else f"{self.worst_fold:+.2%} a year"
         pounds = "unread" if self.capacity is None else f"about {self.capacity:,.0f} pounds"
         gone = "unread" if self.edge_gone is None else f"about {self.edge_gone:,.0f} pounds"
-        mark = max(dict(MARKET_MARKS)["left"], BATCH_MARK)
+        mark = judge_catalogue_tries.real_money()
         if self.market is None:
             left = "unread"
         else:

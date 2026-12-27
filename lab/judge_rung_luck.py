@@ -19,11 +19,20 @@ LUCKY = {"luck-none": Plant(None, years=10), "luck-edge": Plant(1.0, years=10)}
 TOO_GOOD = 2.0  #: a yearly Sharpe over this, read from the book, is stopped as a likely bug
 
 
+SURE = 2.0  #: errors over it at which the held days alone are stopped: a true edge by chance is not
+
+
 def too_good(book: judge_book.Book) -> bool:
-    """A yearly Sharpe over `TOO_GOOD`, from the same daily book: stopped, never passed."""
-    r = book.returns
-    spread = float(r.std())
-    return spread > 0 and float(r.mean()) / spread * judge_luck.DAYS_A_YEAR**0.5 > TOO_GOOD
+    """A yearly Sharpe over `TOO_GOOD`, from the same daily book: stopped, never passed. Read on the
+    days held alone too, for days in cash, which earn nothing here, hide one (RB-1057): there it
+    must be `SURE` errors over, as a rule seldom held has few days to be read on."""
+    r, year = book.returns, judge_luck.DAYS_A_YEAR**0.5
+    if not (spread := float(r.std())) > 0:
+        return False
+    held = r[r != 0]
+    over = held - TOO_GOOD * float(held.std()) / year
+    sure = len(held) >= 3 and float(np.ptp(held)) > 0 and judge_luck.stand(over) > SURE
+    return float(r.mean()) / spread * year > TOO_GOOD or sure
 
 
 def stands(

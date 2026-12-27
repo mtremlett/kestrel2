@@ -3545,11 +3545,6 @@ With it, idle money earns the cash fund's gain on no more than the account truly
 Check: tests/unit/test_lab_judge_book.py::test_a_small_drift_is_never_traded_and_one_past_the_band_is_trimmed_once
 Check: tests/unit/test_lab_judge_book.py::test_simply_holding_is_banded_as_any_strategy_in_dollars_and_in_pounds
 
-## 2026-12-22 - Up to 2 of 200 market-riders may pass the count; no edge stays at none (RB-457, RB-471)
-His words, 22 Dec 2026, typed to chat seat #992: "Yes to all recommendations". They answered that morning's report, which recommended: "allow up to 2 in 200 market-riders, no-edge stays at 0".
-Measured on the banded book, seeds 0-199: ride 1, no edge 0. Without the daily fees a ride beats the market rung's 2.0 by luck about once in 100, so a third ride, RED, will still come up by chance in about a third of counts. The ride's band is 0 to 2, passed and on trial alike; no other band, mark or seed moves.
-Check: tests/unit/test_lab_judge_rates.py::test_one_ride_or_one_no_edge_book_passing_real_money_is_red
-
 ## 2026-12-22 - One book of requirements, docs/NORTH_STAR.md; every other list is history (RB-574)
 His words, 22 Dec 2026, typed to chat seat #1001: "can we consolidate this list once and for all ? collate it all into the current repo and archive the rest?" And, the draft before him, about 13:12: "i agree to the requirements." So the fixed document set gains this one file (ALLOWED_DOCS).
 Every old id has a home there, or his words that dropped it. Its A-GATE (line G2) replaces AG-01 to AG-06 above.
@@ -3653,3 +3648,7 @@ Check: tests/unit/test_command_preflight_died.py::test_a_red_simcity_night_is_to
 ## 2026-12-27 - A plan edit landing on main skips the unit tests that do not read it
 His words, 27 Dec: "yes", to 'May plan-only edits landing on main skip the tests that don't read the plan?' Measured from main's last green commit, so unproven code still brings every test. About 50 machine-minutes a landing become 10.
 Check: tests/unit/test_check.py::test_a_landing_of_docs_alone_since_mains_last_green_check_runs_their_readers_alone, seen failing first.
+
+## 2026-12-27 - Candidates by the false discovery count, real money by the strictest (O835, RB-1057)
+His words, 27 Dec about 15:40, to "should picking candidates use the fairer way of counting tries, with the strictest count kept for real money?": "yes". The 2.96 of 33 cards was fixed while 1,305 were tried: now Bonferroni over all, 3.95, and rising. Planted, of 200: a true 1.0 passes 141 (was 186), 0.7 26 (94), 0.4 2 (12), no edge and rides 0. Benjamini-Hochberg picks, opening no door. No mark falls. Room: 22 Dec's "2 of 200 riders", ended by O742.
+Check: tests/unit/test_lab_judge_catalogue_tries.py::test_the_real_money_mark_is_shared_over_every_strategy_tried_and_rises_with_each_one
