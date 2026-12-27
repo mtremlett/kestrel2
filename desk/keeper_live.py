@@ -8,19 +8,18 @@ import json
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from contextlib import closing, suppress
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
-from statistics import median_low
 from typing import Any, BinaryIO, TypeVar
 
-from desk import archive, bars, listing, live, paper, rollup, venues
+from desk import archive, bars, bars_units, listing, live, paper, rollup, venues
 from desk.bars import Five
 from desk.lines import POLLED_LINES, YARDSTICK, Line
 from desk.spans import EPOCH, Timed
-from desk.store import FAR, Refused
+from desk.store import Refused
 
 RECENT = timedelta(days=7)  #: how far back a five-minute round asks: the week kept hot
 Ask = Callable[[Line, datetime], tuple[Five, ...]]
@@ -232,9 +231,7 @@ def _answered(
     }
 
 
-OWED_MINUTES = (
-    "owed_minutes.json"  #: beside the hot store: the symbols whose one-minute question failed
-)
+OWED_MINUTES = "owed_minutes.json"  #: beside the hot store: symbols whose minute failed
 
 
 def _owed(hot: Path) -> list[str]:
@@ -280,10 +277,10 @@ def _asked(
         for line in mine:
             started.timed(line, MINUTES, ())
     answers = _answered(mine, now, ask, side, seconds, wait)
-    sound, stale = _in_one_unit(answers)
+    judged, stale = bars_units.alone(answers)
     with bars.writing(hot, bars.Source.IBKR) as kept:
-        for line, answer in answers.items():
-            kept.timed(line, MINUTES, () if isinstance(answer, Refused) else sound[line])
+        for line, minutes in judged.items():
+            kept.timed(line, MINUTES, minutes)
         if answers:  # under the store's one write lock: two jobs' notes never cross
             _owe(hot, answers)
     none: list[str] = []
@@ -292,30 +289,9 @@ def _asked(
             none.append(line.symbol)
         elif isinstance(answer, Refused):
             stale.append(f"{line.symbol}: {answer.reason}")
-        elif _missed(sound[line], now):
+        elif _missed(judged[line], now):
             stale.append(f"{line.symbol}: no bar within {LATE.seconds // 60} minutes")
     return stale, none
-
-
-def _in_one_unit(
-    answers: Mapping[Line, Sequence[Timed] | Refused],
-) -> tuple[dict[Line, Sequence[Timed]], list[str]]:
-    """Each answered line's minutes within a hundredfold of its middle close, and each other
-    minute named: a price in pence among pounds is no price of the line."""
-    sound: dict[Line, Sequence[Timed]] = {}
-    named: list[str] = []
-    for line, answer in answers.items():
-        if isinstance(answer, Refused) or not answer:
-            sound[line] = ()
-            continue
-        middle = median_low([b.close for b in answer])
-        sound[line] = [b for b in answer if middle / FAR < b.low and b.high < middle * FAR]
-        named += [
-            f"{line.symbol}: the minute of {b.start:%H:%M} is a hundredfold off its line: refused"
-            for b in answer
-            if b not in sound[line]
-        ]
-    return sound, named
 
 
 def _missed(answer: Sequence[Timed], now: datetime) -> bool:
