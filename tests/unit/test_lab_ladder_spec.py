@@ -68,11 +68,9 @@ def _bars(seed: int) -> tuple[Bar, ...]:
     rng, rows = random.Random(seed), [(10.0, 10.02, 9.98, 10.0)]  # noqa: S311 - a test draw
     while len(rows) < DAYS:
         rows += _episode(rng, rows[-1][3])
-    made = []
-    for n, (opened, high, low, close) in enumerate(rows[:DAYS]):
-        o, h, lo, c = (Decimal(f"{p:.4f}") for p in (opened, high, low, close))
-        made.append(Bar(FIRST + timedelta(n), o, h, lo, c, 1))
-    return tuple(made)
+    made = {r: tuple(Decimal(f"{p:.4f}") for p in r) for r in set(rows)}  #: most days rest: alike
+    days = ((FIRST + timedelta(n), *made[row]) for n, row in enumerate(rows[:DAYS]))
+    return tuple(Bar(day, o, h, lo, c, 1) for day, o, h, lo, c in days)
 
 
 @pytest.mark.parametrize("times", [1, 2], ids=["the desk's rates", "doubled"])

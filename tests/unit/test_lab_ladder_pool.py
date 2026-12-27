@@ -21,7 +21,7 @@ from typing import Any
 from unittest.mock import Mock, call
 
 import pytest
-from test_lab_ladder import (  # noqa: F401 - eased_off is used by name
+from test_lab_ladder import (  # noqa: F401 - the fixtures are used by name
     AAPL,
     EDGE,
     ISF,
@@ -30,6 +30,7 @@ from test_lab_ladder import (  # noqa: F401 - eased_off is used by name
     _door,
     _rows,
     eased_off,
+    shares_once,
 )
 from test_lab_ladder import _set as _cells
 
@@ -55,9 +56,15 @@ CLOCK = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
 PLENTY = lambda: (2**36, 2**36)  # noqa: E731  #: free memory read at every ended task
 
 
-def _book() -> Bars:
+def _plain() -> Bars:
+    """`_book` with no edge in either line, for the tests of the pool itself: each cell is judged
+    and stops at its first rung, where the edge's hundred shuffles took nine tenths of a pass."""
+    return _book(NOISE)
+
+
+def _book(vusa: Sequence[Bar] = EDGE) -> Bars:
     """What each worker makes for itself: two lines with bars, and one whose bars break."""
-    held = _door({VUSA: EDGE, ISF: NOISE})
+    held = _door({VUSA: vusa, ISF: NOISE})
 
     def bars(line: Line) -> Sequence[Bar]:
         if line == AAPL:
@@ -164,7 +171,7 @@ def test_a_run_reads_its_verdicts_once_by_key_and_skips_unchanged_cells(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     todo = [*_cells(VUSA, ISF)]
-    ladder_pool.run(tmp_path, _book, {}, todo, CLOCK, size=2, memory=PLENTY)
+    ladder_pool.run(tmp_path, _plain, {}, todo, CLOCK, size=2, memory=PLENTY)
     results = tmp_path / ladder.FOLDER / f"{ladder.FIRST.stem}.jsonl"
     whole = results.read_bytes()
     results.write_bytes(whole * 3)  #: planted: each cell's verdict superseded twice, as on 4 Dec
@@ -175,10 +182,10 @@ def test_a_run_reads_its_verdicts_once_by_key_and_skips_unchanged_cells(
         read(kept)
 
     monkeypatch.setattr(ladder_kept.Kept, "_read", counted)
-    again = ladder_pool.run(tmp_path, _book, {}, todo, CLOCK, size=2, memory=PLENTY)
+    again = ladder_pool.run(tmp_path, _plain, {}, todo, CLOCK, size=2, memory=PLENTY)
     assert "0 judged now, 2 kept from before" in again and results.read_bytes() == whole
     reads.clear()
-    ladder_pool.run(tmp_path, _book, {}, todo, CLOCK, size=2, memory=PLENTY)
+    ladder_pool.run(tmp_path, _plain, {}, todo, CLOCK, size=2, memory=PLENTY)
     assert reads == [1] and results.read_bytes() == whole  #: once by key, nothing re-run
 
 
@@ -320,7 +327,7 @@ def test_the_pool_starts_its_workers_one_way_on_every_machine(
             super().__init__(*args, **kwargs)
 
     monkeypatch.setattr(ladder_pool, "ProcessPoolExecutor", Seen)
-    said = ladder_pool.run(tmp_path, _book, {}, _cells(VUSA), CLOCK, size=1, memory=PLENTY)
+    said = ladder_pool.run(tmp_path, _plain, {}, _cells(VUSA), CLOCK, size=1, memory=PLENTY)
     assert started == ["spawn"] and "1 judged now" in said
 
 
@@ -342,7 +349,7 @@ def _planted_book(parked: Path, dies: bool, heals: Path | None = None) -> Bars:
         return None
 
     ladder._one = planted  # type: ignore[assignment]
-    return _book()
+    return _plain()
 
 
 def _three_groups() -> list[Any]:
@@ -426,7 +433,7 @@ def test_a_planted_raising_end_names_its_group_and_frees_the_slot(tmp_path: Path
     for both in (True, False):
         breaks[:] = [1, 1 if both else 0, 0]
         said = ladder_pool.run(
-            tmp_path / str(both), _book, {}, _three_groups(), CLOCK, size=1, memory=memory
+            tmp_path / str(both), _plain, {}, _three_groups(), CLOCK, size=1, memory=memory
         )
         rows = _rows(tmp_path / str(both))
         broke = [r for r in rows if "error" in r]
@@ -590,7 +597,7 @@ def test_a_pass_under_its_floor_says_slow_and_one_over_it_does_not(tmp_path: Pat
     def run(home: str, step: float) -> str:
         ticks = itertools.count(1)
         return ladder_pool.run(
-            tmp_path / home, _book, {}, _cells(VUSA, ISF), CLOCK, size=1, memory=PLENTY,
+            tmp_path / home, _plain, {}, _cells(VUSA, ISF), CLOCK, size=1, memory=PLENTY,
             clock=lambda: next(ticks) * step,
         )  # fmt: skip
 
@@ -638,7 +645,7 @@ def _warm_crash_book(once: Path | None) -> Bars:
         warm(unit)
 
     ladder_pool._warm = planted
-    return _book()
+    return _plain()
 
 
 def _sizes(monkeypatch: pytest.MonkeyPatch) -> list[int]:
@@ -687,7 +694,7 @@ def _slow_book() -> Bars:
         return one(*args)
 
     ladder._one = slow  # type: ignore[assignment]
-    return _book()
+    return _plain()
 
 
 def test_a_running_pass_writes_its_heartbeat_and_where_each_of_its_processes_waits_to_the_ladder_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: E501 - name fixed by the card  # fmt: skip
