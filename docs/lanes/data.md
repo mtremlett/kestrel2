@@ -9,33 +9,21 @@ settled entries into one short summary entry; git keeps every word.
 ## Decisions
 
 ### 2026-11-13 to 14 — the first day's decisions, folded (the oldest settled entries)
-Sixteen entries (some bullets since dropped), each settled and built, folded into one; git keeps every word (the file
-before this fold: `git log -p docs/lanes/data.md`).
+Sixteen entries (some bullets since dropped), each settled and built, folded into one; git keeps every word (the file before this fold: `git log -p docs/lanes/data.md`).
 - *Settled:* the scenes read fourteen months on each venue's calendar; one refused line parks alone with its reason; a frozen feed, a suspension and a crash each have a rule; the research list (1,065 tickers) is kept apart from the twenty trading lines;
   UK tax is a fact on each line; VUAG, EQQQ and IDTL are the twins (yardstick VUAG); the fast store is SQLite in WAL mode (#80-#96).
 
 ### 2026-11-14 to 15 — head start, currency, store rules, adjusted closes, folded (#175-#294)
 Old five-minute bars and ibkr_store, Stooq and mark_the_trend files are a fill-only head start (#175-#254); currency steps judged by the day's pound (#217, #220); every `desk/store.py` rule pinned by a synthetic table (#225-#230); adjusted stores never overwrite raw (#286); closes within 39 minutes of close kept (#294). Git keeps the words.
-
-### 2026-11-15 — nine settled store and keeper rules, folded (#314-#381)
 VUAG's 2019 gap filled from a checked shelf, never forward-filled (R-RUNNER-104); every venue has a calendar and SimCity worlds are dated on trading days (R-RUNNER-107); `python -m lab.universe` refreshes research (R-RUNNER-116); a bar with only a bad high or low is kept and repaired, and an impossible low likewise (R-RUNNER-175, -185); the keeper cleans kept history again when the store rules change (R-RUNNER-182); a missing yardstick day is a named fault filled from a second source (R-RUNNER-179). Each took its recommended option; git keeps the full entries.
 
 ### 2026-11-16 — two databases, the free collector, SPY's history, the one calendar and eleven store rules, folded (#303-#571)
 The store became two databases, long and short (#442); the free collector writes second-opinion prices, macro series, earnings dates and news once a day (#460); the archive's daily answers are kept raw (#458). SPY is kept from January 1993 as a reference series (#303, #475); the one calendar names market events (#453); the broker's daily bars stand first at the one writer (#517, #521); head-start jobs write both databases under their own sources (#520-#533); intraday rollup bars are a Candle type with source (#539), a pulled bar wins over a rolled one and any difference is a recorded fault (#571), a 4h bar starts at UTC multiples of 4h, and the adjusted twin is a separate tagged Line. Git keeps every full entry (`git log -p docs/lanes/data.md`).
 
-### 2026-11-16 to 17 — SGLN's 2013 move, the backfill door and the 1993 calendar, folded (#574-#594)
-
+### 2026-11-16 to 19 — SGLN, backfill, pull, keeper, archive and store rules, folded (#574-#863)
 Settled: SGLN's 15 April 2013 close is a recorded real move, so SGLN clears; `desk/backfill.py` fills a missing daily bar for any named line and day; the calendar's sessions reach back to 1993. Git keeps the options.
-
-### 2026-11-17 — pull, keeper and history steps, folded (#605-#629)
-
 Settled: history pulls pace one ask per 11 s (a fixed gap, no counter); `--live` rotates two of twenty lines a minute (a stateless rota), stale after two minutes, asking since the last held bar (floor 2 minutes, first run an hour), pacing counted by the word in a refusal; intraday candles read as epoch seconds; intraday bars fail loudly, never stored by day; the pound before December 2003 comes from FRED DEXUSUK under its own source label; `--roll` replaces on key (the live copy is the truth). Git keeps every word.
-
-### 2026-11-17 — keeper, archive, research home and unit rules, folded (#638-#752, the oldest settled entries)
 Settled: the keeper names lines parked live; pulled broker bars are written to the history database; calendars reach 2030; the archive is spared (slow, backing off, cached, obeys Retry-After) and its pace is a courtesy, not a probed limit; the keeper shows the source's delay and writes receipts with a stale-line alert; the history pull knows what the database holds; the research store has a home, a nightly refresh and a clear-out; 5QQQ starts 22 August 2024 (its jump a unit change), SGLN's garbled 2011 is handled by a start date, 3LGO's history is recorded; the keeper's command asks the broker first and each timeframe pulls as far back as IBKR gives in one ask. Git keeps each entry's detail.
-
-### 2026-11-19 — four store rules, folded (#801-#863)
-
 Settled: a refused line is kept and parked, never wiped (withdrawal a table beside `bar`, R-RUNNER-309); arrival time lives in the receipt, no schema change (DQ-10, DQ-12); an unfillable short-timeframe gap is named red; six store rules (whole writes, `rollup:<from>` sources, HOURS_YEARS and SESSION_YEARS, volume 50%, one price grid, fault window 400 sessions). Git keeps every word.
 
 ### 2026-11-23 to 29 — withdraw rule, unmeasured members, keeper checks, folded (#2088-#2587)
@@ -797,3 +785,14 @@ line cap. data-quality-broker-silence: held for the coordinator's pattern-15 twi
 `desk/backfill.py`; the box then reopens from 1b68873b on desk/backfill.py and its test. His
 words: "please always go with recommended to avoid waiting for me to attend". Check:
 `test_no_archive_bar_of_a_session_still_open_enters_the_live_store_and_a_closed_ones_does`.
+
+### 2026-12-27 — the one-minute run names each traded line's age and a stopped feed once
+(data-minute-run-says-each-lines-age-and-stale-once) `--live` now adds the same feed line the
+five-minute run prints, from one helper (`_fed`): the same watch, limits and kept alarm record,
+so a line is said stale once across both runs. Options: one shared helper (chosen: one home), or
+a second watch in the minute path (refused: two paths for one job). Its test narrows the polled
+lines to its own: the receipt's newest-bar read of 110 lines cost 270 s. data-quality-broker-
+silence: held for the coordinator's pattern-15 twin naming `desk/backfill.py`; the box then
+reopens from 1b68873b on desk/backfill.py and its test. His words: "please always go with
+recommended to avoid waiting for me to attend". Check:
+`test_the_minute_run_says_each_traded_lines_age_and_a_stopped_feed_once`.
