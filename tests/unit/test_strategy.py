@@ -527,3 +527,6 @@ def test_a_traded_rule_with_no_credit_or_a_blank_one_is_refused_by_the_day(
     monkeypatch.setattr(strategy, "_CREDITS", {"rsi2_pullback": blank})
     with pytest.raises(ValueError, match="S1"):
         strategy.today({}, {})
+    monkeypatch.setattr(strategy, "_CREDITS", {})
+    with pytest.raises(ValueError, match="rsi2_pullback"):
+        strategy.today({}, {})
