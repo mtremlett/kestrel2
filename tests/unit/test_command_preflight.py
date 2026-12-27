@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 import test_command as tc
 
-from desk import clearance, command, halt, paper
+from desk import clearance, command, halt, paper, tickets
 
 MON = datetime(2026, 12, 21, 7, 15, tzinfo=UTC)
 
@@ -45,7 +45,8 @@ def test_a_nightly_record_not_on_file_lifts_no_halt_and_is_named_not_ready(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """A nightly record the pre-flight cannot find is NOT READY and named, never ready and never
-    a NO-GO; its own halt is lifted only on records it read green, never on a missing one."""
+    a NO-GO; its own halt is lifted only on a price check it read green, never on a missing one,
+    and a missing SimCity night keeps none."""
     tc._world(monkeypatch)
     desk, names = tmp_path / "desk", [name for name, _ in command.JOB_RECORDS]
     assert tc._bare(tmp_path, tc.MON, "--preflight", **tc.KEYS) == 1, "no nightly record: READY"
@@ -54,19 +55,23 @@ def test_a_nightly_record_not_on_file_lifts_no_halt_and_is_named_not_ready(
     wrong = line.partition(" Ready: ")[0]
     assert all(f"{name}: " in wrong for name in names), f"a missing record unnamed: {line}"
     assert not halt.in_force(desk), "a record not on file is no NO-GO"
-    (desk / "deep.record").write_text("RED: BROKEN\n", encoding="utf-8")
+    (tmp_path / "quality.record").write_text("RED: BROKEN\n", encoding="utf-8")
     assert tc._bare(tmp_path, tc.MON, "--preflight", **tc.KEYS) == 1
     assert "NO-GO" in capsys.readouterr().out
     (own,) = (h for h in halt.in_force(desk) if h.by == command.PREFLIGHT)
-    (desk / "deep.record").unlink()
-    tue = tc.MON + timedelta(days=1)
-    (tmp_path / "quality.record").write_text("ok at 2026-11-17T07:00Z\n", encoding="utf-8")
-    assert tc._bare(tmp_path, tue, "--preflight", **tc.KEYS) == 1, "a missing deep run: READY"
+    (tmp_path / "quality.record").unlink()
+    tue, green = tc.MON + timedelta(days=1), "SIMCITY GREEN, 2026-11-17 07:00 UTC"
+    (desk / "deep.record").write_text(f"{green}\n", encoding="utf-8")
+    assert tc._bare(tmp_path, tue, "--preflight", **tc.KEYS) == 1, "a missing price check: READY"
     line = capsys.readouterr().out
     wrong, _, ready = line.partition(" Ready: ")
-    assert "NOT READY, BUT NO BUY GOES" in wrong and f"{names[0]}: " in wrong, line
-    assert f"{names[1]}: ok at 2026-11-17T07:00Z" in ready, line
-    assert halt.in_force(desk) == (own,), "a red deep run halt lifted once its record went"
+    assert "NOT READY, BUT NO BUY GOES" in wrong and f"{names[1]}: " in wrong, line
+    assert f"{names[0]}: {green}" in ready, line
+    assert halt.in_force(desk) == (own,), "a red price check's halt lifted once its record went"
+    (desk / "deep.record").unlink()
+    (tmp_path / "quality.record").write_text("ok at 2026-11-17T07:00Z\n", encoding="utf-8")
+    assert tc._bare(tmp_path, tue, "--preflight", **tc.KEYS) == 1, "a missing deep run: READY"
+    assert not halt.in_force(desk), "a missing SimCity night kept a halt"
 
 
 def _kept(data: Path, faults: list[str], ago: timedelta) -> None:
@@ -100,3 +105,36 @@ def test_the_preflight_names_the_rungs_known_answers_from_their_last_kept_run(
     _kept(tmp_path, [], timedelta(days=3))
     assert tc._run(tmp_path, tc.MON, "--preflight", **tc.KEYS) == 1, "a run 3 days old: READY"
     assert name in capsys.readouterr().out.partition(" Ready: ")[0]
+
+
+def _tickets(root: Path, day: str) -> None:
+    """A tickets file of one strategy, decided on the close of the day given."""
+    row = {
+        "strategy": "trend-a",
+        "tier": "passed",
+        "symbols": ["SPY"],
+        "answer": {"verdict": "pass"},
+        "judged": tickets.DOLLARS,
+    }
+    (root / tickets.TICKETS_ON).write_text(json.dumps({"day": day, "tickets": [row]}), "utf-8")
+
+
+def test_the_preflight_says_whether_the_tickets_can_buy_today(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Mon 16 Nov: the last US close is Fri 13 Nov. A file of Thu 12 Nov buys nothing today and
+    is said not ready with both days; one of Fri 13 Nov is said ready with its strategy."""
+    tc._world(monkeypatch)
+    desk = tmp_path / "desk"
+    desk.mkdir(parents=True, exist_ok=True)
+    _tickets(desk, "2026-11-12")
+    tc._run(tmp_path, tc.MON, "--preflight", **tc.KEYS)
+    wrong = capsys.readouterr().out.partition(" Ready: ")[0]
+    assert "the tickets: " in wrong, f"no line mentions the tickets: {wrong}"
+    assert "2026-11-12" in wrong and "2026-11-13" in wrong, wrong
+    assert not [h for h in halt.in_force(desk) if h.by == command.PREFLIGHT], "tickets halted"
+    _tickets(desk, "2026-11-13")
+    assert tc._run(tmp_path, tc.MON, "--preflight", **tc.KEYS) == 0
+    line = capsys.readouterr().out
+    assert "the tickets: " in line and "trend" in line.partition("the tickets: ")[2], line
+    assert not halt.in_force(desk), "tickets lifted or called a halt"

@@ -23,6 +23,7 @@ from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import NDArray
 
 from desk import strategy
+from desk.spans import Timed
 from desk.store import Bar
 from lab.presets import STOP_BLOCKS, Overlay
 
@@ -57,7 +58,7 @@ class Prices:
     volume: Floats  #: each bar's volume, NaN where a bar has none
 
 
-def prices(bars: Sequence[Bar]) -> Prices:
+def prices(bars: Sequence[Bar | Timed]) -> Prices:
     """The bars' highs, lows and closes as arrays, each price told apart from every other."""
     ratios = [
         [value.as_integer_ratio() for value in column]

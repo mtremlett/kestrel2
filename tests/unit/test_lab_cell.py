@@ -22,7 +22,9 @@ from desk.lines import LINES, STAMP_DUTY, Line
 from desk.store import Bar
 from desk.strategy import Action
 from lab import cell, grid, grid_search, rulebook, spec
+from lab.block_trend import AdxOver
 from lab.cell import Cell, Trade, key
+from lab.presets import STOP_BLOCKS
 
 START = date(2020, 1, 1)
 AAPL = next(line for line in LINES if line.symbol == "AAPL")
@@ -235,6 +237,18 @@ def test_a_window_with_no_bars_is_refused() -> None:
     bars = _bars(SHAPE)
     with pytest.raises(ValueError, match="AAPL on US.*no bars"):
         cell.run(_cell(30, 40), bars)
+
+
+def test_a_cell_takes_a_searched_familys_setting_and_refuses_any_other_unknown_name() -> None:
+    """RB-993 (5): a searched family's setting is a cell's name; any other unknown name is not."""
+    end = START + timedelta(days=400)
+    assert cell.searched("ichimoku[9,26,52]") == ("ichimoku", (9, 26, 52))
+    assert cell.searched("ema_cross") is None
+    for name in ("roc[10]", "ichimoku[9,26,52]", "ema_cross[10,20]"):
+        assert Cell(name, AAPL, START, end).strategy == name
+    for bad in ("nonsense[10]", "roc", "roc[ten]"):
+        with pytest.raises(ValueError, match="called"):
+            Cell(bad, AAPL, START, end)
 
 
 def test_an_hourly_cell_given_daily_bars_is_refused_by_name() -> None:
@@ -545,3 +559,30 @@ def test_the_five_close_only_families_are_answered_under_his_stops_and_ranged() 
                 continue
             wanted = grid.trades(grid.overlaid((enter[0], stay[0]), p, stop))
             assert answer[stop] == wanted, (name, stop)
+
+
+def test_a_family_asked_with_the_adx_filter_buys_only_once_the_trend_is_strong() -> None:
+    """Sixty choppy days closing 100 and 101 by turns, then sixty rising by one."""
+    closes = [100 + n % 2 for n in range(60)] + [101 + n for n in range(1, 61)]
+    start = date(2020, 1, 6)
+    bars = tuple(
+        Bar(start + timedelta(n), Decimal(c), Decimal(c + 1), Decimal(c - 1), Decimal(c), 1000)
+        for n, c in enumerate(closes)
+    )
+    name = "price_vs_ema_vs_time"
+    alone = cell.family(name, bars, [(5,)])[0]
+    assert all(not isinstance(d, str) and d[0][0] == 5 for d in alone.values())
+    adx = AdxOver(14, 25)
+    strong = [adx.see(bar, holding=False) for bar in bars]
+    enter = cell.FAMILIES[name](grid.prices(bars), [(5,)])[0][0]
+    first = next(n for n in range(len(bars)) if strong[n] and enter[n])
+    assert first == 71
+    filtered = cell.family(name, bars, [(5,)], adx=(14, 25))
+    assert len(filtered) == 1 and set(filtered[0]) == set(STOP_BLOCKS)
+    for stop, decided in filtered[0].items():
+        assert not isinstance(decided, str), (stop, decided)
+        assert decided and decided[0][0] == first, (stop, decided)
+        assert all(bought >= first for bought, _ in decided), (stop, decided)
+    assert cell.family(name, bars, [(5,)], adx=None) == cell.family(name, bars, [(5,)])
+    with pytest.raises(ValueError, match="ADX length"):
+        cell.family(name, bars, [(5,)], adx=(0, 25))

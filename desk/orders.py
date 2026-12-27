@@ -47,6 +47,7 @@ from desk.risk import (
     fall_limit,
     five_times_refusal,
     open_risk_limit,
+    restart_refused,
 )
 from desk.store import Bar
 from desk.strategy import Action, Decision
@@ -407,19 +408,27 @@ def cost(order: Order, fees: Schedule | None = None) -> Decimal:
 def _within_standing(
     order: Order, settings: Settings, held: Mapping[str, int], standing: Standing
 ) -> None:
-    """Refuses a buy past a loss limit, the day's new lines, or the fall from the book's high."""
+    """Refuses a buy past a loss limit, the day's new lines, the fall from the book's high, or
+    while the restart rule still refuses after a fall stopped buying (risk.Restart)."""
     _within_limits(order, settings, held, standing)
     fallen = fall_limit(standing, settings.capital, settings.peak_fall)
     if fallen is not None:
         raise Refused(f"{order.order_id}: no buy past {fallen}")
+    if standing.restart is not None and (why := restart_refused(standing.restart)):
+        raise Refused(f"{order.order_id}: no buy, {why}")
 
 
 def _calm(order: Order, moves: Mapping[str, tuple[float, ...]]) -> None:
     """Refuses a buy of a five-times line whose market (its last twenty returns over its
-    leverage) swings too much; a line with no returns is not asked."""
+    leverage) swings too much, or has under twenty returns to judge it by."""
     line = order.line
     market = tuple(r / line.leverage for r in moves.get(line.symbol, ())[-SWING_DAYS:])
-    if market and (why := five_times_refusal(Decimal(line.leverage), market)):
+    if line.leverage >= 5 and len(market) < SWING_DAYS:
+        raise Refused(
+            f"{order.order_id}: {line.symbol} has {len(market)} daily moves, "
+            f"under {SWING_DAYS}: its swing cannot be judged"
+        )
+    if why := five_times_refusal(Decimal(line.leverage), market):
         raise Refused(f"{order.order_id}: {why}")
 
 

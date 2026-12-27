@@ -237,6 +237,25 @@ def test_the_nightly_refresh_keeps_eight_currencies_and_four_us_indexes_as_refer
     assert "NOKUSD=X" in said  # a refused series is named, the rest kept
 
 
+def test_the_nasdaq_dow_and_russell_index_closes_are_kept_each_night_and_never_studied(
+    tmp_path: Path,
+) -> None:
+    """RB-727: the index closes the strategy cards name, kept as reference series."""
+    asked: list[str] = []
+
+    def ask(line: Line, day: date) -> tuple[Bar, ...]:
+        asked.append(line.symbol)
+        return _ask(line, day)
+
+    universe.nightly(tmp_path, DAY, (universe.SP500[0],), ask)
+    wanted = ["^IXIC", "^NDX", "^DJI", "^RUT"]
+    assert [s for s in wanted if s not in asked] == [], "an index not asked of the archive"
+    assert not set(wanted) & {ln.symbol for ln in universe.UNIVERSE}  # never a line to study
+    for symbol in wanted:
+        index = Line(symbol, "US", "USD", 1)
+        assert database.daily(tmp_path / database.LIVE, index) == _ask(index, DAY), symbol
+
+
 def test_the_continuous_futures_the_researched_pages_name_are_kept_each_night_and_never_studied(  # noqa: E501
     tmp_path: Path,
 ) -> None:
@@ -548,6 +567,19 @@ def test_the_sector_funds_and_the_oil_fund_cards_wait_for_are_asked_for_their_di
     assert not unasked, f"never asked with dividends: {unasked}"
 
 
+def test_every_s_and_p_500_share_is_asked_with_its_dividends_added_back(tmp_path: Path) -> None:
+    """Part of RB-857: every fetch refused, each S&P 500 share's dividend twin is named as asked."""
+
+    def refuse(line: Line, *_: object, **__: object) -> tuple[Bar, ...]:
+        raise TimeoutError(f"the archive did not answer for {line.symbol}")
+
+    said = universe.keep_scored_adjusted(tmp_path, date(2026, 11, 13), refuse)
+    shares = [ln.symbol for ln in universe.SP500 if ln.venue == "US"]
+    assert shares
+    unasked = [s for s in shares if f"{s}-ADJUSTED" not in said]
+    assert not unasked, f"{len(unasked)} of {len(shares)} S&P 500 shares never asked with dividends"
+
+
 def _disagreements(research: Iterable[Line], master: Iterable[Line]) -> tuple[str, ...]:
     """Each fact (venue, currency, leverage) a ticker held by both lists has differently."""
     held = {line.symbol: line for line in master}
@@ -674,4 +706,24 @@ def test_the_vix_index_and_eight_currencies_against_the_dollar_are_kept_whole_ea
     assert {n: f for n, f in facts.items() if f != ("US", "USD", 1)} == {}
     empty = [n for n, ln in kept.items() if not database.daily(tmp_path / database.LIVE, ln)]
     assert not empty, f"asked but not kept: {' '.join(empty)}"
+    assert not set(kept.values()) & set(universe.UNIVERSE)
+
+
+def test_the_us_yield_curve_from_three_months_to_thirty_years_is_kept_each_night_and_never_studied(  # noqa: E501
+    tmp_path: Path,
+) -> None:
+    """RB-857: the four free daily Treasury yields, kept as reference series."""
+    asked: dict[str, Line] = {}
+
+    def whole(line: Line, day: date, since: date) -> tuple[Bar, ...]:  # noqa: ARG001
+        asked[archive._name(line)] = line  # noqa: SLF001  # the archive's own name for a line
+        return _ask(line, day)
+
+    universe.nightly(tmp_path, DAY, (universe.SP500[0],), _ask, whole=whole)
+    kept = {name: asked.get(name) for name in ["^IRX", "^FVX", "^TNX", "^TYX"]}
+    assert all(kept.values()), f"not asked of the archive each night: {kept}"
+    assert {(ln.venue, ln.currency, ln.leverage) for ln in kept.values() if ln} == {
+        ("US", "USD", 1)
+    }
+    assert all(database.daily(tmp_path / database.LIVE, ln) for ln in kept.values() if ln)
     assert not set(kept.values()) & set(universe.UNIVERSE)

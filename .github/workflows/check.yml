@@ -28,12 +28,14 @@ jobs:
     timeout-minutes: 5
     outputs:
       seconds: ${{ steps.fetch.outputs.seconds }}
+      green: ${{ steps.fetch.outputs.green }}
     steps:
       - id: fetch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          id=$(gh run list --repo "${{ github.repository }}" --workflow check --branch main --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId' || true)
+          read -r id green < <(gh run list --repo "${{ github.repository }}" --workflow check --branch main --event push --status success --limit 1 --json databaseId,headSha --jq '.[] | "\(.databaseId) \(.headSha)"') || true
+          echo "green=$green" >> "$GITHUB_OUTPUT"
           echo "latest green main run: ${id:-none}"
           if [ -n "$id" ]; then
             gh run download "$id" --repo "${{ github.repository }}" --pattern 'unit-seconds-*' --dir measured || echo "run $id has no measured seconds (expired?)"
@@ -96,6 +98,7 @@ jobs:
           fetch-depth: 0
 
       - uses: actions/setup-python@v5
+        id: python
         with:
           python-version: "3.11"
           cache: pip
@@ -113,11 +116,42 @@ jobs:
           WEIGHTS: ${{ needs.weights.outputs.seconds }}
         run: mkdir -p "$RUNNER_TEMP/measured" && printf '%s' "$WEIGHTS" > "$RUNNER_TEMP/measured/main.json"
 
+      - name: the ladder's rung proofs main made of this same code (RB-975)
+        # Each machine starts empty, so each run proved every rung again: 335 to 572 s of one
+        # share. The name covers all of lab/ and desk/ (a proof loads 103 desk files), the libraries
+        # and Python, and only that exact name is given back: a run that changes any of them proves every rung itself, as before.
+        if: matrix.step == 'unit'
+        id: proofs
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/kestrel2_rung_proofs
+          key: rung-proofs-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-${{ hashFiles('lab/**', 'desk/**', 'requirements.txt') }}
+
       - name: one step of the one check
         env:
           KESTREL2_WEIGHTS: ${{ runner.temp }}/measured
           KESTREL2_SECONDS_OUT: ${{ runner.temp }}/seconds.json
+          KESTREL2_PROOFS_KEPT: ${{ steps.proofs.outputs.cache-hit }}
+          #: a landing alone is measured from main's last green commit (his 27 Dec "yes")
+          KESTREL2_GREEN: ${{ github.event_name == 'push' && needs.weights.outputs.green || '' }}
         run: python check.py --only ${{ matrix.step }} ${{ matrix.shard && format('--shard {0}', matrix.shard) || '' }}
+
+      - name: whether this shard proved every rung (main only)
+        # A name is written once, so a share that proved only some must not take it.
+        if: matrix.step == 'unit' && github.event_name == 'push' && steps.proofs.outputs.cache-hit != 'true'
+        id: proved
+        run: |
+          made=$(find /tmp/kestrel2_rung_proofs -maxdepth 1 -name '*.piece' 2>/dev/null | wc -l)
+          rungs=$(python -c "from lab.judge_board import BOARD_RUNGS; print(len(BOARD_RUNGS))")
+          echo "rung proofs here: $made of $rungs"
+          if [ "$made" -ge "$rungs" ]; then echo "all=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: keep the rung proofs of main's green share
+        if: steps.proved.outputs.all == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/kestrel2_rung_proofs
+          key: ${{ steps.proofs.outputs.cache-primary-key }}
 
       - name: keep this shard's measured seconds (main only)
         if: matrix.step == 'unit' && github.event_name == 'push'

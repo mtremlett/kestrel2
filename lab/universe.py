@@ -367,6 +367,10 @@ FUNDS_READ = tuple(
 FUNDS_ADJUSTED = tuple(
     replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in (*FUNDS_SCORED, *FUNDS_READ)
 )
+#: And every S&P 500 share the same way, so single-share strategies are judged on total returns.
+SHARES_ADJUSTED = tuple(
+    replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in SP500 if ln.venue == "US"
+)
 
 
 def keep_scored_adjusted(
@@ -376,7 +380,9 @@ def keep_scored_adjusted(
     answer, and restate it at root under its twin's name, never in place of the traded one. A fund
     the archive refuses is named, and the others are kept. Says nothing when all are kept."""
     answers = archive.gather(
-        FUNDS_ADJUSTED, day, functools.partial(ask, since=archive.REFERENCE_SINCE)
+        (*FUNDS_ADJUSTED, *SHARES_ADJUSTED),
+        day,
+        functools.partial(ask, since=archive.REFERENCE_SINCE),
     )
     refused = []
     for line, answer in answers.items():
@@ -387,15 +393,17 @@ def keep_scored_adjusted(
     return f"; with dividends refused: {', '.join(refused)}" if refused else ""
 
 
-#: Eight currencies' dollar rates and four US index closes, as the archive names them: kept
+#: Eight currencies' dollar rates and eight US index closes, as the archive names them: kept
 #: nightly as reference series, never in UNIVERSE, so no study or trade reads them as a line.
 REFERENCE_SERIES = _lines(
     "US",
     "EURUSD=X JPYUSD=X CHFUSD=X AUDUSD=X CADUSD=X NZDUSD=X SEKUSD=X NOKUSD=X",
 )
-REFERENCE_SERIES += _lines("US", "^VIX ^VIX3M ^VVIX ^GSPC")
+REFERENCE_SERIES += _lines("US", "^VIX ^VIX3M ^VVIX ^GSPC ^IXIC ^NDX ^DJI ^RUT")
 #: Nine continuous front-contract futures (S&P 500, note, gold, soybeans, five currencies).
 REFERENCE_SERIES += _lines("US", "ES=F ZN=F GC=F ZS=F 6A=F 6B=F 6C=F 6E=F 6S=F")
+#: The US Treasury yield curve: three months, five, ten and thirty years, in percent.
+REFERENCE_SERIES += _lines("US", "^IRX ^FVX ^TNX ^TYX")
 
 
 def keep_series(root: Path, day: date, ask: Callable[[Line, date], tuple[Bar, ...]]) -> str:

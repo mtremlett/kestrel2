@@ -24,13 +24,14 @@ import sys
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 from desk import bars, book, keeper, order_times, orders
 from desk.broker import Fill
 from desk.lines import TRADED, Line
+from desk.strategy import STRATEGIES
 
 G2_COST_LIMIT = Decimal(
     "1.25"
@@ -151,6 +152,7 @@ class Verdict:
     verdict: str
     measured: Decimal | None  #: per cent of value; None when unjudged
     model: Decimal | None
+    through: date | None = None  #: the last trading day its fills reach; None with no fills
 
 
 def judge(
@@ -170,16 +172,16 @@ def judge(
         groups[sent_by[fill.order_id]].append(fill)
     judged: dict[str, Verdict] = {}
     for name, own in sorted(groups.items()):
-        rows = measure(own, moments, prices)[0]
+        rows, through = measure(own, moments, prices)[0], max(f.day for f in own)
         total = sum(r.fills for r in rows)
         if total < least:
-            judged[name] = Verdict(total, "unjudged", None, None)
+            judged[name] = Verdict(total, "unjudged", None, None, through)
             continue
         cent = Decimal(100)
         measured = sum(r.fills * r.measured for r in rows) * cent / total
         model = sum(r.fills * r.model for r in rows) * cent / total
         verdict = "within" if measured <= G2_COST_LIMIT * model else "over"
-        judged[name] = Verdict(total, verdict, measured, model)
+        judged[name] = Verdict(total, verdict, measured, model, through)
     return judged
 
 
@@ -215,6 +217,7 @@ def record(name: str, got: Verdict) -> dict[str, object]:
         "measured_pct": None if got.measured is None else str(got.measured),
         "model_pct": None if got.model is None else str(got.model),
         "limit_times_model": str(G2_COST_LIMIT),
+        "through": None if got.through is None else got.through.isoformat(),
     }
 
 
@@ -255,7 +258,12 @@ def main(env: Mapping[str, str]) -> int:
     for name, got in judged.items():
         sys.stdout.write(say(name, got, LEAST_FILLS) + "\n")
     whole = judge(fills, moments, prices, dict.fromkeys(sent_by, "pot"), LEAST_FILLS)
-    keep(root / "fill_costs.jsonl", judged, whole.get("pot", Verdict(0, "unjudged", None, None)))
+    unfilled = {name: Verdict(0, "not known", None, None) for name in STRATEGIES}
+    keep(
+        root / "fill_costs.jsonl",
+        unfilled | judged,
+        whole.get("pot", Verdict(0, "unjudged", None, None)),
+    )
     return 0
 
 

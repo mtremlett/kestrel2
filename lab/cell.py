@@ -42,7 +42,7 @@ from typing import Any
 import numpy as np
 
 from desk.lines import Line
-from desk.spans import DAILY, SPANS
+from desk.spans import DAILY, SPANS, Timed
 from desk.store import Bar
 from desk.strategy import ARITHMETIC, STRATEGIES, Action, Rule, _run
 from lab import (
@@ -62,12 +62,25 @@ from lab import (
     grid_zscore,
     rulebook,
 )
+from lab.block_trend import AdxOver
 from lab.intraday_names import INTRADAY_NAMES
 from lab.presets import STOP_BLOCKS, Overlay
 from lab.spec import Holding, Reads, SpecRule
 
 ROOT = Path(__file__).parents[1]
 CELL = "lab.cell"  #: this module, the foot of the ladder
+
+
+def searched(name: str) -> tuple[str, tuple[int, ...]] | None:
+    """A searched family with one setting after it, `family[1,2,3]`, as the family and its whole
+    numbers; any other name (a plain one, an unknown family, a setting not whole) is None."""
+    head, bracket, rest = name.partition("[")
+    if not bracket or head not in FAMILIES or not rest.endswith("]"):
+        return None
+    parts = rest[:-1].split(",")
+    if not all(p.isascii() and p.isdigit() for p in parts):
+        return None
+    return head, tuple(int(p) for p in parts)
 
 
 @dataclass(frozen=True, init=False)
@@ -83,7 +96,11 @@ class Cell:
     ) -> None:
         if not isinstance(line, Line):
             raise TypeError(f"a cell names a Line, not {type(line).__name__} {line!r}")
-        if strategy not in STRATEGIES and not (span != DAILY and strategy in INTRADAY_NAMES):
+        if (
+            strategy not in STRATEGIES
+            and searched(strategy) is None
+            and not (span != DAILY and strategy in INTRADAY_NAMES)
+        ):
             rulebook.rule(strategy)  #: refuses a name the rule book does not know
         if span not in SPANS:
             raise ValueError(f"{span!r} is no span the store holds: one of {', '.join(SPANS)}")
@@ -474,18 +491,35 @@ def _stopped(rule: tuple[grid.Bools, grid.Bools], p: grid.Prices, stop: Overlay)
         return str(fault)
 
 
+def _strong(bars: Sequence[Bar | Timed], adx: tuple[int, int]) -> grid.Bools:
+    """Whether the lab's bar-by-bar trend-strength filter (length, level) holds after each bar."""
+    if adx[0] < 1:
+        raise ValueError(f"ADX length {adx[0]} is under one")
+    block = AdxOver(*adx)
+    seen = (Bar(date.min, b.open, b.high, b.low, b.close, 0) for b in bars)
+    return np.array([block.see(b, holding=False) for b in seen], dtype=np.bool_)
+
+
 def family(
-    name: str, bars: Sequence[Bar], settings: Sequence[tuple[int, ...]]
+    name: str,
+    bars: Sequence[Bar | Timed],
+    settings: Sequence[tuple[int, ...]],
+    adx: tuple[int, int] | None = None,
 ) -> list[dict[Overlay, Decided]]:
     """Each setting's trades under each of his stops, from the fast engine, the one reader of its
-    arrays (canon B2); a batch floating point cannot call is tried one by one."""
+    arrays (canon B2); a batch floating point cannot call is tried one by one. With `adx` (length,
+    level) it buys only after a bar whose trend strength stands over the level."""
+    strong = None if adx is None else _strong(bars, adx)
     p = grid.prices(bars)
     try:
         enter, stay = FAMILIES[name](p, settings)
     except grid.TooClose as fault:
         if len(settings) > 1:
-            return [row for one in settings for row in family(name, bars, [one])]
+            more = () if adx is None else (adx,)
+            return [row for one in settings for row in family(name, bars, [one], *more)]
         return [dict.fromkeys(STOP_BLOCKS, str(fault))]
+    if strong is not None:
+        enter = enter & strong
     return [
         {s: _stopped((enter[n], stay[n]), p, s) for s in STOP_BLOCKS} for n in range(len(settings))
     ]

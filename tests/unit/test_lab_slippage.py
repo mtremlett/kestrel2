@@ -16,6 +16,7 @@ from desk.broker import Fill
 from desk.lines import LINES, WATCHED
 from desk.spans import Five
 from desk.store import Bar
+from desk.strategy import STRATEGIES
 from lab import slippage
 
 DECISIONS = Path(__file__).resolve().parents[2] / "docs" / "DECISIONS.md"
@@ -206,7 +207,7 @@ def test_the_command_keeps_each_strategys_verdict_where_the_a_gate_reads_it(
     kept = tmp_path / "desk" / "fill_costs.jsonl"
     rows = [json.loads(s) for s in kept.read_text("utf-8").splitlines() if s.strip()]
     by = {r["strategy"]: r for r in rows}
-    assert set(by) == {"rsi2", "donchian"}
+    assert {"rsi2", "donchian"} <= set(by)
     assert by["rsi2"]["verdict"] == "within" and by["rsi2"]["fills"] == 5
     assert by["donchian"]["verdict"] == "unjudged" and by["donchian"]["fills"] == 1
 
@@ -237,9 +238,11 @@ def test_the_kept_fill_costs_carry_the_whole_pot_judged_against_the_a_gates_limi
         return {r["strategy"]: r for r in rows}, json.loads(pot.read_text("utf-8"))
 
     by, pot = night(fills, tmp_path / "ten")
-    assert set(by) == {"rsi2", "donchian"} and by["rsi2"]["fills"] == 5
+    assert {"rsi2", "donchian"} <= set(by) and by["rsi2"]["fills"] == 5
     assert pot["fills"] == 10
-    each = [(Decimal(by[s]["measured_pct"]), Decimal(by[s]["model_pct"])) for s in by]
+    each = [
+        (Decimal(by[s]["measured_pct"]), Decimal(by[s]["model_pct"])) for s in ("rsi2", "donchian")
+    ]
     measured = Decimal(sum(m for m, _ in each) / 2)
     model = Decimal(sum(m for _, m in each) / 2)
     assert Decimal(pot["measured_pct"]) == measured
@@ -250,3 +253,53 @@ def test_the_kept_fill_costs_carry_the_whole_pot_judged_against_the_a_gates_limi
     _, few = night(fills[:3], tmp_path / "three")
     assert few["fills"] == 3 and few["verdict"] == "unjudged"
     assert few["measured_pct"] is None
+
+
+def test_every_one_of_the_five_is_kept_each_night_and_one_with_no_fill_reads_not_known(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-794: the night's fill costs name each of the five; a dear one is told over alone."""
+    probe = Fill("m", f"20261110-rsi2_pullback-{LINE.symbol}", LINE.symbol, 10, CLOSE, DAY)
+    dear = CLOSE * (1 + 3 * slippage.charge(LINE, probe))
+    fills = [
+        Fill(f"r{n}", f"20261110-rsi2_pullback-{LINE.symbol}-{n}", LINE.symbol, 10, dear, DAY)
+        for n in range(5)
+    ]
+    fills += [
+        Fill(f"b{n}", f"20261110-bollinger_pullback-{LINE.symbol}-{n}", LINE.symbol, 10, CLOSE, DAY)
+        for n in range(5)
+    ]
+    monkeypatch.setattr(book, "fills", lambda _root: fills)
+    monkeypatch.setattr(order_times, "first_fills", lambda _root: {f.order_id: AT for f in fills})
+    monkeypatch.setattr(slippage, "stored", lambda _home: lambda _l, _m: CLOSE)
+    assert slippage.main({"KESTREL2_DATA": str(tmp_path)}) == 0
+    kept = (tmp_path / "desk" / "fill_costs.jsonl").read_text("utf-8").splitlines()
+    by = {r["strategy"]: r for r in (json.loads(s) for s in kept if s.strip())}
+    assert set(STRATEGIES) <= set(by), f"no kept record for {sorted(set(STRATEGIES) - set(by))}"
+    assert by["rsi2_pullback"]["verdict"] == "over"
+    assert by["bollinger_pullback"]["verdict"] == "within"
+    for name in set(STRATEGIES) - {"rsi2_pullback", "bollinger_pullback"}:
+        assert by[name]["fills"] == 0 and by[name]["verdict"] == "not known", by[name]
+        assert by[name]["measured_pct"] is None
+
+
+def test_each_kept_fill_cost_names_the_last_trading_day_its_fills_reach(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each kept record and the pot name the last day their fills reach; none filled, None."""
+    later = DAY + timedelta(days=1)
+    rsi, brk = (f"20261110-{n}-{LINE.symbol}" for n in ("rsi2_pullback", "breakout_20_10"))
+    fills = [Fill(f"r{n}", f"{rsi}-{n}", LINE.symbol, 10, CLOSE, DAY) for n in range(5)]
+    fills.append(Fill("b", f"{brk}-1", LINE.symbol, 10, CLOSE, later))
+    monkeypatch.setattr(book, "fills", lambda _root: fills)
+    monkeypatch.setattr(order_times, "first_fills", lambda _root: {f.order_id: AT for f in fills})
+    monkeypatch.setattr(slippage, "stored", lambda _home: lambda _l, _m: CLOSE)
+    assert slippage.main({"KESTREL2_DATA": str(tmp_path)}) == 0
+    kept = (tmp_path / "desk" / "fill_costs.jsonl").read_text("utf-8").splitlines()
+    by = {r["strategy"]: r for r in (json.loads(s) for s in kept if s.strip())}
+    assert by["rsi2_pullback"]["through"] == DAY.isoformat(), by["rsi2_pullback"]
+    assert by["breakout_20_10"]["through"] == later.isoformat(), by["breakout_20_10"]
+    pot = json.loads((tmp_path / "desk" / "fill_costs_pot.json").read_text("utf-8"))
+    assert pot["through"] == later.isoformat(), pot
+    for name in set(STRATEGIES) - {"rsi2_pullback", "breakout_20_10"}:
+        assert "through" in by[name] and by[name]["through"] is None, by[name]
