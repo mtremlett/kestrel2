@@ -3650,5 +3650,5 @@ His words, 27 Dec: "yes", to 'May plan-only edits landing on main skip the tests
 Check: tests/unit/test_check.py::test_a_landing_of_docs_alone_since_mains_last_green_check_runs_their_readers_alone, seen failing first.
 
 ## 2026-12-27 - The ladder's proof leaves the landing check where a change cannot affect the rungs
-His words, 27 Dec 13:47: "There's a clear cause: one test share, unit 1 of 16, takes 6 to 7.5 minutes while the others take about 3".....remove or swap it out. A change to any file a proof can read still proves every rung before it lands; any other reads main's proofs back. No rung, mark, market or test is dropped.
+His words, 27 Dec 13:47: "There's a clear cause: one test share, unit 1 of 16, takes 6 to 7.5 minutes while the others take about 3".....remove or swap it out. A change still proves, before it lands, every rung it can affect; the others' proofs are read back once main has kept them. No rung, mark, market or test is dropped.
 Check: tests/guards/test_workflow.py::test_kept_rung_proofs_are_only_ever_of_the_same_code, seen failing first.

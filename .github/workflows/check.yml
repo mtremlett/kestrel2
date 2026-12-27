@@ -110,7 +110,7 @@ jobs:
       - name: the ladder's rung proofs main made of this same code (RB-975)
         # Each machine starts empty, so each run proved every rung again: 335 to 572 s of one
         # share. Only the exact name is given back: a run that changes any file a proof can read,
-        # a library or Python proves every rung itself, as before.
+        # a library or Python proves the rungs itself (crash, 0.05 s, has its own name inside).
         if: matrix.step == 'unit'
         id: proofs
         uses: actions/cache/restore@v4
