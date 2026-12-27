@@ -75,9 +75,9 @@ def test_a_line_falling_through_its_stop_is_sold_there_and_out_till_the_month_en
     held = {symbol: _bars(swing) for symbol, swing in SWINGS.items()}
     k = DAYS.index(date(2025, 6, 11))
     held["VUAG"] = [
-        Bar(b.day, *[p * (1 if n < k else Decimal("0.88") if n == k else 2)] * 4, b.volume)
+        Bar(b.day, p, p, p, p, b.volume)
         for n, b in enumerate(held["VUAG"])
-        for p in [b.close]
+        for p in [b.close * (1 if n < k else Decimal("0.88") if n == k else 2)]
     ]
     from lab import balanced_replay
 
