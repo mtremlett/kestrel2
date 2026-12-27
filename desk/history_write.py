@@ -347,9 +347,8 @@ def deep_pass(
     now: datetime, wait: history.Wait, pages: int | None = None,
     clock: history.Clock = clocks.monotonic, ends: float | None = None,
 ) -> list[str]:  # fmt: skip
-    """THE GREENKEEPER'S DEEP PAGES: one a line a frame, each from the line's oldest broker bar
-    (a walked line costs none), asked until a round or the broker's pacing (Busy) or `pages`, or
-    the job's one deadline `ends`: past it no page is asked, each line left is named."""
+    """THE GREENKEEPER'S DEEP PAGES: one a line a frame, from the line's oldest broker bar, asked
+    until a round, the broker's pacing (Busy), `pages` or the job's deadline `ends` (rest named)."""
     told, ways = list[str](), (_asker(now, wait, clock), keeper(path, units))
     for frame in frames:
         for line in lines:
