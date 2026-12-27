@@ -31,7 +31,8 @@ Dates = NDArray[np.datetime64]
 KINDS = len(BROAD)
 RISKY = KINDS - 1  #: every kind but the last, cash
 BONDS = 5  #: medium US Treasuries
-AVERAGE_LONG, AVERAGE_SHORT, VOL_DAYS = 200, 5, 252  #: sessions
+AVERAGE_LONG, AVERAGE_SHORT = 200, 5  #: sessions
+RISK_MONTHS = 36  #: monthly changes the risk-balanced holding's spread reads
 MONTH_END_FROM = 25  #: day of the month
 BLEND, DUAL, RANK, AVERAGE = (
     (21, 63, 252),
@@ -140,19 +141,20 @@ def month_end_flow(closes: Grid, dates: Dates) -> Grid:
 
 def risk_balanced(closes: Grid) -> Grid:
     """Asness, Frazzini and Pedersen, 'Leverage Aversion and Risk Parity' (2012), US and world
-    shares, bonds and commodities, no borrowing: each risky kind held in proportion to one over the
-    standard deviation of its last 252 daily changes (ours; theirs, 36 months), all in."""
+    shares, bonds and commodities, no borrowing: on month-end `closes`, each risky kind held in
+    proportion to one over the standard deviation of its last 36 monthly changes, all in."""
     held = np.zeros(closes.shape, dtype=np.int64)
-    for day in range(VOL_DAYS, len(closes)):
-        window = closes[day - VOL_DAYS : day + 1, :RISKY].astype(np.float64)
+    for month in range(RISK_MONTHS, len(closes)):
+        window = closes[month - RISK_MONTHS : month + 1, :RISKY].astype(np.float64)
         changes = window[1:] / window[:-1] - 1
         spread = np.std(changes, axis=0)
         still = np.flatnonzero((changes == 0).mean(axis=0) > 0.5)
         if still.size:
             raise ValueError(
-                f"risk balanced: kind {still[0]} close unchanged on over half the days, day {day}"
+                f"risk balanced: kind {still[0]} close unchanged on over half the months, "
+                f"month end {month}"
             )
-        held[day, :RISKY] = np.floor(FULL * (1 / spread) / (1 / spread).sum()).astype(np.int64)
+        held[month, :RISKY] = np.floor(FULL * (1 / spread) / (1 / spread).sum()).astype(np.int64)
     return held
 
 
@@ -187,7 +189,7 @@ THE_FOUR: dict[str, Callable[[Grid], Grid]] = {
 OTHER_FOUR: dict[str, Callable[[Grid, Dates], Grid]] = {
     "index pullback": lambda closes, _dates: index_pullback(closes),
     "month-end rebalancing flow": month_end_flow,
-    "risk-balanced holding": lambda closes, _dates: risk_balanced(closes),
+    "risk-balanced holding": lambda closes, dates: _at_month_ends(closes, dates, risk_balanced),
     "turn of the month": turn_of_month,
 }
 
