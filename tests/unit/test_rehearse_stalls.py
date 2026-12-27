@@ -69,7 +69,8 @@ def scripted(
         refusal = [("4", "2", "41", "399", holds, ""), status]
     if rejects:  # nothing of the order stands in the account
         account = [line, ENDS[0], ENDS[1]]
-    later, rested = None, []  # what the broker says once the buy has gone, where that changes it
+    later: tuple[Said, Said] | None = None
+    rested: Said = []  # what the broker says once the buy has gone, where that changes it
     if fills:  # PART shares done: told as the order's fills and held, the rest left working
         refusal, later, rested = _part_filled(accepts)
         account = [line, ENDS[0], ENDS[1]]
