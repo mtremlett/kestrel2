@@ -37,12 +37,12 @@ def test_the_january_and_oil_rows_hold_what_their_pages_cases_say() -> None:
     """g3043: SPY after a January up, bills after one down; g2318: oil from D-5 to D-1."""
     names = {path.stem for path in card_rows.CARDS.glob("*.toml")}
     assert names >= {"g3043", "g2318"}, f"pages with no row: {sorted({'g3043', 'g2318'} - names)}"
-    up = [100, 104, 98, 90, 85, 80, 75, 70, 65, 60, 55, 50, 50, 49, 60]
-    down = [100, 97, 120, 130, 140, 150, 160, 170, 180, 190, 200, 210, 220, 230, 240]
+    up = [100.0, 104, 98, 90, 85, 80, 75, 70, 65, 60, 55, 50, 50, 49, 60]
+    down = [100.0, 97, 120, 130, 140, 150, 160, 170, 180, 190, 200, 210, 220, 230, 240]
     assert _months(up) == ["SPY"] * 12 + ["BIL"] * 2
     assert _months(down) == ["BIL"] * 11 + ["SPY"] * 3
     assert _months([99.5, 99.8, 90]) == ["SPY"] * 2
-    assert _months([100, 100, 120]) == ["BIL"] * 2
+    assert _months([100.0, 100, 120]) == ["BIL"] * 2
     assert _oil(date(2026, 11, 9), date(2026, 12, 4)) == [date(2026, 11, 19), date(2026, 11, 25)]
     assert _oil(date(2026, 12, 7), date(2027, 1, 8)) == [date(2026, 12, 18), date(2026, 12, 31)]
     assert _oil(date(2026, 3, 9), date(2026, 4, 17)) == []
