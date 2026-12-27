@@ -483,6 +483,8 @@ def today(
     holds nothing for may buy again after a stop or a refusal; one it holds for may sell.
     opened is each held line's fill date, from which a holding period is counted."""
     given = settings or {}
+    if unsigned := [name for name in _CREDITS if not credit(name).said().strip()]:
+        raise ValueError(f"traded with no author named (S1): {', '.join(unsigned)}")
     with localcontext(ARITHMETIC):
         return tuple(
             _today(
