@@ -364,3 +364,7 @@ def test_a_london_line_kept_with_its_dividends_is_judged_with_them_and_one_witho
     assert isinstance(bare, jt.Traded)
     assert bare.pounds == pytest.approx(0.06, abs=0.004)
     assert f"{vusa.symbol}'s dividends not counted" in bare.words()
+    stale = {vusa.symbol + TAG: paid[vusa.symbol + TAG][:-5]}
+    old = jt.read(HOLDS, lambda line: door(line, stale), rates)
+    assert isinstance(old, jt.Traded)
+    assert f"{vusa.symbol}'s dividends not counted" in old.words()

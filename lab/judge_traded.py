@@ -114,20 +114,20 @@ def _held(lines: Sequence[Line], door: Door) -> tuple[list[Sequence[Bar]], tuple
     every, bare = [], []
     for line in lines:
         try:
-            bars = door(replace(line, symbol=line.symbol + TAG))
-            if len(bars) < ENOUGH:
-                raise ValueError("twin too short")
-        except ValueError:  #: the door's own word for a twin it lacks
-            bars = ()
-        if not bars:
-            bare.append(line.symbol)
-        try:
-            bars = bars or door(line)
+            bars = door(line)
         except ValueError as why:  #: the door's own word for a line it lacks
             raise _Lacks(str(why)) from why
         if len(bars) < ENOUGH:
             since = f" from {bars[0].day}" if bars else ""
             raise _Lacks(f"{line.symbol} holds {len(bars)} sessions{since}, {ENOUGH} are needed")
+        try:
+            twin = door(replace(line, symbol=line.symbol + TAG))
+        except ValueError:  #: the door's own word for a twin it lacks
+            twin = ()
+        if len(twin) >= ENOUGH and twin[-1].day >= bars[-1].day:
+            bars = twin
+        else:
+            bare.append(line.symbol)
         every.append(bars)
     last = max(bars[-1].day for bars in every)
     if ended := [ln.symbol for ln, b in zip(lines, every, strict=True) if b[-1].day != last]:
