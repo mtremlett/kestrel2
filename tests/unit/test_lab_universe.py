@@ -237,6 +237,25 @@ def test_the_nightly_refresh_keeps_eight_currencies_and_four_us_indexes_as_refer
     assert "NOKUSD=X" in said  # a refused series is named, the rest kept
 
 
+def test_the_nasdaq_dow_and_russell_index_closes_are_kept_each_night_and_never_studied(
+    tmp_path: Path,
+) -> None:
+    """RB-727: the index closes the strategy cards name, kept as reference series."""
+    asked: list[str] = []
+
+    def ask(line: Line, day: date) -> tuple[Bar, ...]:
+        asked.append(line.symbol)
+        return _ask(line, day)
+
+    universe.nightly(tmp_path, DAY, (universe.SP500[0],), ask)
+    wanted = ["^IXIC", "^NDX", "^DJI", "^RUT"]
+    assert [s for s in wanted if s not in asked] == [], "an index not asked of the archive"
+    assert not set(wanted) & {ln.symbol for ln in universe.UNIVERSE}  # never a line to study
+    for symbol in wanted:
+        index = Line(symbol, "US", "USD", 1)
+        assert database.daily(tmp_path / database.LIVE, index) == _ask(index, DAY), symbol
+
+
 def test_the_continuous_futures_the_researched_pages_name_are_kept_each_night_and_never_studied(  # noqa: E501
     tmp_path: Path,
 ) -> None:
