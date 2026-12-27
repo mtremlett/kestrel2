@@ -22,7 +22,7 @@ NOTES, HEAD = "running.csv", ("at", "what", "words")
 VENUES = {"LSE": "London", "US": "New York"}  #: each venue of the desk's lines, as he is told it
 DAY, HOUR = timedelta(days=1), timedelta(hours=1)
 ORDERS, RECOVERED, UNCLEAN, TROUBLE = "orders {}", "recovered", "unclean", "trouble"
-ONCE = (UNCLEAN, TROUBLE)  #: told once a day, the first: of a failure, the first of its kind
+ONCE = (UNCLEAN, TROUBLE, "weather")  #: told once a day, the first: of a failure, of its kind
 ZOO_NOTE = "zoo"  #: the name the zoo's notes are kept under: told in the hourly message alone
 MACHINERY = "MACHINERY TEST, NOT EVIDENCE OF AN EDGE"  #: said of every zoo order, never a verdict
 Rules = Mapping[str, Callable[[], intraday.IntradayRule]]

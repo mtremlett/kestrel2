@@ -37,12 +37,13 @@ def test_a_broker_that_disagrees_after_an_order_has_gone_reaches_him_once_naming
     post.side_effect = [
         1,
         2,
+        3,
         Undelivered("down"),
         7,
         8,
         9,
         10,
-    ]  #: the morning goes, then its fill, and the disagreement fails once
+    ]  #: morning, fill and weather go; the disagreement fails once
     running._say(desk, MON, running.UNASKED)  #: not taken: it waits, and fails nothing
     for _ in range(2):
         running._say(desk, MON, running.UNASKED)

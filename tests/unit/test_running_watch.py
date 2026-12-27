@@ -55,15 +55,14 @@ def test_every_step_looks_at_the_market_first_and_london_waits_for_its_first_bar
         round_.five(YARDSTICK, [Five(open_ - timedelta(minutes=5), *(Decimal(40),) * 4, 1)])
     later = open_ + timedelta(minutes=5)
     _step(monkeypatch, desk, later, none, tp.EMPTY, none)
-    assert [n.what for n in running_notes.notes(tmp_path)] == [
-        "orders LSE"
-    ] and look.call_count == 2
+    what = [n.what for n in running_notes.notes(tmp_path)]
+    assert what == [f"weather {later.date()}", "orders LSE"] and look.call_count == 2
     assert [c.args[3] for c in look.call_args_list] == [open_, later]
     # a look that fails holds the round, and the rest of the step is done; the failure is raised
     look.side_effect = OSError("the store is gone")
     with pytest.raises(OSError, match="store is gone"):
         _step(monkeypatch, desk, later + timedelta(days=1), none, tp.EMPTY)
-    assert [n.what for n in running_notes.notes(tmp_path)][1:] == ["trouble OSError"]
+    assert [n.what for n in running_notes.notes(tmp_path)][2:] == ["trouble OSError"]
     assert len(clearance.checks(tmp_path)) == 3
     # and a gateway that is silent is looked past: the look is made at any hour
     look.side_effect = None

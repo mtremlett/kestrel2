@@ -172,14 +172,17 @@ def test_at_each_open_the_step_checks_the_account_and_sends_the_days_orders_once
     assert sent[-4:-2] == [ACCOUNT] * 2 and b"3379.00" in sent[-2] and sent[-1] == tp.CANCEL_42
     assert book.fills(tmp_path) == (FILL,) and clearance.checks(tmp_path) == (Check(MON, ()),)
     words = f"London, today's orders: {ID}, 26 shares done. {OUT.format('Fri 13', 'SMGB')}"
-    assert running_notes.notes(tmp_path) == (Note(MON, "orders LSE", words),)
-    morning, filled, orders = _told(post)  # he is told, each thing once, each fill in a line
+    weather, done = running_notes.notes(tmp_path)
+    assert weather.what == f"weather {MON.date()}" and weather.words.startswith("WEATHER: ")
+    assert done == Note(MON, "orders LSE", words)
+    morning, filled, told, orders = _told(post)
+    assert told == weather.words  # he is told, each thing once, each fill in a line
     assert filled == "09:05 UK · IITU · bollinger_pullback · BUY · 26 shares · 37.55"
     assert morning.startswith("🌅 Morning Mon 16 Nov 09:05 UK\n✅ Ready for today (paper)")
     assert "📒 Held: IITU 26" in morning and orders == words
     # the next step sends nothing: while a market is open the broker's fills are read, no more
     later = MON + timedelta(minutes=5)
-    assert _step(monkeypatch, desk, later, [MADE, END]) == [FILLS] and post.call_count == 3
+    assert _step(monkeypatch, desk, later, [MADE, END]) == [FILLS] and post.call_count == 4
     # New York opens, the kill switch on: the account is checked again, and its round is done
     # with every order refused in the switch's words. Nothing of it is asked for again today
     book.turn(tmp_path, Switch.ON, later, "his word")
@@ -188,7 +191,7 @@ def test_at_each_open_the_step_checks_the_account_and_sends_the_days_orders_once
     said = running_notes.notes(tmp_path)[-1]
     assert said[:2] == (OPEN, "orders US") and len(clearance.checks(tmp_path)) == 2
     assert "bollinger_pullback-AAPL, 0 shares done" in said.words and "his word" in said.words
-    assert _step(monkeypatch, desk, OPEN, [MADE, END]) == [FILLS] and _told(post)[3:] == [said[2]]
+    assert _step(monkeypatch, desk, OPEN, [MADE, END]) == [FILLS] and _told(post)[4:] == [said[2]]
     assert _told(desk.held) == [MON.date()] * 7  # five looks of the crash watch, two rounds
     assert [(at, to) for at, to, _ in book.switch(tmp_path)][:-1] == [(MON, Switch.DRILLED)]
     # yesterday's round is not today's, and a line with no bar of the session before is left
@@ -196,14 +199,15 @@ def test_at_each_open_the_step_checks_the_account_and_sends_the_days_orders_once
     quiet, _ = _desk(tmp_path / "quiet", IITU=FLAT_)
     for now in (MON, MON + DAY):
         assert _step(monkeypatch, quiet, now, none, tp.EMPTY, none) == [FILLS, ACCOUNT, FILLS]
-    first, second = running_notes.notes(quiet.root)
+    skies, first, later, second = running_notes.notes(quiet.root)
+    assert [n.what.split()[0] for n in (skies, later)] == ["weather"] * 2
     assert first[::2] == (MON, "London, today's orders: none sent in this round.")
     assert second[::2] == (MON + DAY, f"{first.words} {OUT.format('Mon 16', 'IITU, VUAG')}")
     # a round is owed only while its venue trades: in London's closing auction none is begun
     # (Thanksgiving: New York is shut all day)
     auction = MON.replace(day=26, hour=16, minute=31)
     assert _step(monkeypatch, quiet, auction, none, tp.EMPTY) == [FILLS, ACCOUNT]
-    assert len(running_notes.notes(quiet.root)) == 2
+    assert len(running_notes.notes(quiet.root)) == 4
     days = [MON, MON + DAY, auction]  # the drill is each day's own, made once
     assert [turn[:2] for turn in book.switch(quiet.root)] == [(at, Switch.DRILLED) for at in days]
     # the hour he wakes is on a UK clock: 07:00 UTC in summer (a Saturday: the check alone)
@@ -416,10 +420,12 @@ def test_a_check_that_names_what_a_dead_desk_left_is_run_again_once_it_is_put_ri
     assert _step(monkeypatch, desk, MON, *put) == wire
     assert clearance.checks(tmp_path) == (Check(MON, (NAMED,)), Check(MON, ()))
     what = [note.what for note in running_notes.notes(tmp_path)]
-    assert what == ["recovered", "orders LSE"] and book.positions(tmp_path) == {}
+    assert what == ["recovered", f"weather {MON.date()}", "orders LSE"]
+    assert book.positions(tmp_path) == {}
     assert _told(post)[1] == "09:05 UK · IITU · SELL · 26 shares · 37.55"
     assert "IITU left under no stop, none of it held" in _told(post)[2]
-    assert _told(post)[3] == "London, today's orders: none sent in this round."
+    assert _told(post)[3].startswith("WEATHER: ")
+    assert _told(post)[4] == "London, today's orders: none sent in this round."
     # started again only once the markets are shut, it is put right before the day's record,
     # which then carries a profit: the book is the broker's
     assert _step(monkeypatch, late, SHUT, *put, tp.EMPTY, tp.EMPTY) == [*wire, ACCOUNT, ACCOUNT]

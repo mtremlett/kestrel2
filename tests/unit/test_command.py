@@ -180,8 +180,12 @@ def test_a_step_does_the_days_work_under_the_data_folder_and_fails_by_name_witho
     with pytest.raises(messenger.Undelivered, match="no TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID"):
         _run(tmp_path, MON.replace(hour=9, minute=5))
     desk = tmp_path / "desk"
-    (note,) = running_notes.notes(desk)
-    assert note.what == "orders LSE" and "none sent in this round" in note.words
+    weather, note = running_notes.notes(desk)
+    assert (
+        weather.what == f"weather {MON.date()}"
+        and note.what == "orders LSE"
+        and "none sent in this round" in note.words
+    )
     assert book.rate(desk, "USD", MON.date()) == Decimal("0.8") and not messenger.deliveries(desk)
     assert homes and set(homes) == {tmp_path}
     with pytest.raises(SystemExit, match="--preflight"):

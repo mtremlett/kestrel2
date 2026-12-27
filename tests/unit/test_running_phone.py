@@ -77,7 +77,8 @@ def test_every_trading_step_is_done_whatever_his_phone_does_and_each_message_goe
     # a door shut twice, or hung once, is knocked on no more; what waits is named on the record
     assert door.call_count == (1 if kind == "hanging" else 2)
     assert not messenger.deliveries(tmp_path)
-    orders, *waits = notes(tmp_path)
+    weather, orders, *waits = notes(tmp_path)
+    assert weather.what == f"weather {MON.date()}"
     assert orders.what == "orders LSE" and "26 shares done" in orders.words
     assert {n.what for n in waits} >= {
         "waited morning 2026-11-16",
@@ -89,12 +90,13 @@ def test_every_trading_step_is_done_whatever_his_phone_does_and_each_message_goe
         _step(monkeypatch, desk, later, [MADE, END])  # the door is back: each once
         told = _told(back)
         if kind == "hanging":  # the morning's call was cut: it may have arrived, so it waits
-            assert len(told) == 2 + (later >= MON + hour), "sent again within the hour"
+            assert len(told) == 3 + (later >= MON + hour), "sent again within the hour"
             told = [
                 *(w.removeprefix("🔁 Repeat, it may have reached you at 09:05: ") for w in told)
             ]
-            told = [*told[2:], *told[:2]] if len(told) == 3 else ["🌅 Morning", *told]
-        morning, filled, said = told
+            told = [*told[3:], *told[:3]] if len(told) == 4 else ["🌅 Morning", *told]
+        morning, filled, sky, said = told
+        assert sky.startswith("WEATHER: ")
         assert morning.startswith("🌅 Morning") and "26 shares · 37.55" in filled
         assert said == orders.words
 

@@ -34,7 +34,11 @@ def test_a_day_of_half_hour_steps_gives_the_whole_days_verdict_and_every_many_da
     assert "(0 failed and the next carried on)" in said and "the day's record made" in said
     (scratch,) = (tmp_path / "desk" / "rehearsals").iterdir()
     assert [record.day for record in day.records(scratch)] == [FRI]
-    assert [note.what for note in running_notes.notes(scratch)] == ["orders LSE", "orders US"]
+    assert [note.what for note in running_notes.notes(scratch)] == [
+        f"weather {FRI}",
+        "orders LSE",
+        "orders US",
+    ]
 
 
 RUN = re.compile(r"(?<!def )\b(?:_run|rehearse)\(")  #: a rehearsal run, never its definition
