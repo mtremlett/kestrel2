@@ -502,3 +502,30 @@ def test_no_two_strategy_modules_share_a_function_body() -> None:
                 if sum(1 for s in body for _ in ast.walk(s)) >= 20:
                     key = "".join(ast.dump(s, annotate_fields=False) for s in body)
                     assert seen.setdefault(key, f"{p}:{fn.name}") == f"{p}:{fn.name}", fn.name
+
+
+class _Keeps:
+    """A rule that, once in, always wants to stay in: only a cap on holding can sell it."""
+
+    def step(self, bar: Bar, holding: bool) -> bool:
+        return bar.close > 0 or holding
+
+
+def test_a_five_times_line_is_sold_once_held_ten_trading_days_whatever_its_rule_says(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(strategy, "STRATEGIES", {"keeps": _Keeps})
+    start, close = date(2026, 1, 5), Decimal(100)
+    bars = tuple(
+        Bar(start + timedelta(n), close, close + 1, close - 1, close, 1000) for n in range(40)
+    )
+    long_ago, lately = bars[-16].day, bars[-3].day
+
+    def said(symbol: str, opened: date) -> Action:
+        (decision,) = strategy.today({symbol: bars}, {symbol: "keeps"}, opened={symbol: opened})
+        return decision.action
+
+    assert said("5QQQ", long_ago) is Action.SELL, "five times, held fifteen sessions: out"
+    assert said("5QQQ", lately) is Action.HOLD, "five times, held two sessions: kept"
+    assert said("VUSA", long_ago) is Action.HOLD, "one times is not capped"
+    assert said("3LGO", long_ago) is Action.HOLD, "three times is not capped"

@@ -346,6 +346,19 @@ def _make(name: str, settings: Settings) -> Rule:
     return STRATEGIES[name](**settings.get(name, {}))
 
 
+FIVE_TIMES_DAYS = 10  #: a five-times line is held no longer than this (RB-577, his 22 Dec)
+
+
+def _limit(rule: Rule, symbol: str) -> int | None:
+    """Sessions a line may be held: the rule's declared period, and ten for a five-times line,
+    its leverage read from reference data, never from its name."""
+    declared = getattr(rule, "declared", None)  #: test doubles of a Rule declare nothing
+    hold = declared.hold if declared else None
+    if any(line.symbol == symbol and line.leverage == 5 for line in LINES):
+        return FIVE_TIMES_DAYS if hold is None else min(hold, FIVE_TIMES_DAYS)
+    return hold
+
+
 def _step(rule: Rule, bar: Bar, holding: bool, since: int, limit: int | None) -> tuple[bool, int]:
     """The rule shown one more bar: what it wants, out after a declared holding period whatever
     it answered (STP-11), and the sessions it has now held."""
@@ -367,8 +380,7 @@ def _run(
     instead when it is given, its age the sessions since `opened`, the book's fill date.
     A rule that declares a holding period is sold out of at its end, whatever it answered.
     begun: the bars the rule was already shown, and its holding and age after them."""
-    declared = getattr(rule, "declared", None)  #: test doubles of a Rule declare nothing
-    (start, holding, since), limit = begun, declared.hold if declared else None
+    (start, holding, since), limit = begun, _limit(rule, symbol)
     for n, bar in enumerate(bars[start:], start):
         if last is not None and n == len(bars) - 1:
             holding = last
@@ -400,8 +412,7 @@ def _resumed(
     that replay's very bars (its last bar, by identity, and the count), else from the first bar."""
     key = (name, STRATEGIES.get(name), symbol, repr(given.get(name)))
     rule, upto = _make(name, given), len(bars) - 1
-    declared = getattr(rule, "declared", None)
-    start, holding, since, limit = 0, False, 0, declared.hold if declared else None
+    start, holding, since, limit = 0, False, 0, _limit(rule, symbol)
     seen = _REPLAYS.pop(key, None)  #: none kept while it steps: an error leaves none half-done
     if seen and seen[1] <= upto and (seen[1] == 0 or bars[seen[1] - 1] is seen[0]):
         start, rule, holding, since = seen[1], *seen[2:]
