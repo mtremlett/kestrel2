@@ -4,10 +4,12 @@ import importlib
 import importlib.util
 import pkgutil
 import types
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -315,7 +317,7 @@ def test_stochastic_rsi_and_money_flow_are_searched_at_his_ranges_under_his_stop
     high, low, close, volume = (
         np.array([float(getattr(b, f)) for b in walk]) for f in ("high", "low", "close", "volume")
     )
-    rules = {
+    rules: dict[str, Callable[[Any], Any]] = {
         "stoch_rsi_revert": lambda s: grid_stoch_rsi.family(close, [s]),
         "mfi_revert": lambda s: grid_money_flow.family(high, low, close, volume, [s], line="XYZ"),
     }
