@@ -27,7 +27,7 @@ from lab.block_bands import (
     PercentBUnderRun,
     TrendTemplate,
 )
-from lab.block_base import DAYS_RANGE, Block, Kind, Param, Spot
+from lab.block_base import DAYS_RANGE, PCT_RANGE, Block, Kind, Param, Spot
 from lab.block_box import DarvasBreakout, DarvasStop
 from lab.block_breadth import BreadthThrust
 from lab.block_cards import CARD_BLOCKS
@@ -301,7 +301,6 @@ class Never(Block):
         return False
 
 
-_PCT = Param(int, 1, 50)
 _AGO = Param(int, 1, 50)
 _HEAVY = Param(int, 101, 500)
 _LOW, _HIGH = Param(int, 1, 49), Param(int, 51, 99)
@@ -340,14 +339,14 @@ BLOCKS: Mapping[str, Spot] = {
     "close_under_close_ago": Spot(Kind.ENTRY, CloseUnderCloseAgo, {"n": DAYS_RANGE}),
     "close_at_midpoint": Spot(Kind.EXIT, CloseAtMidpoint, {"n": DAYS_RANGE}),
     #: A close in the bottom `pct` per cent of the last `n` bars' range.
-    "close_near_range_low": Spot(Kind.ENTRY, _near_low, {"n": DAYS_RANGE, "pct": _PCT}),
+    "close_near_range_low": Spot(Kind.ENTRY, _near_low, {"n": DAYS_RANGE, "pct": PCT_RANGE}),
     #: A close in the top `pct` per cent of the last `n` bars' range.
-    "close_near_range_high": Spot(Kind.EXIT, _near_high, {"n": DAYS_RANGE, "pct": _PCT}),
+    "close_near_range_high": Spot(Kind.EXIT, _near_high, {"n": DAYS_RANGE, "pct": PCT_RANGE}),
     #: A close over its `n`-bar average, this bar's included. As a filter: an uptrend.
     "close_over_average": Spot(Kind.EXIT, _above, {"n": DAYS_RANGE}),
     "ratio_over_average": Spot(Kind.ENTRY, _above, {"n": DAYS_RANGE}),  #: on ratio bars
-    "rising_score": Spot(Kind.ENTRY, RisingScore, {"n": DAYS_RANGE, "pct": _PCT}),
-    "big_move": Spot(Kind.STOP, BigMove, {"n": DAYS_RANGE, "pct": _PCT}),
+    "rising_score": Spot(Kind.ENTRY, RisingScore, {"n": DAYS_RANGE, "pct": PCT_RANGE}),
+    "big_move": Spot(Kind.STOP, BigMove, {"n": DAYS_RANGE, "pct": PCT_RANGE}),
     #: A close at or under its `n`-bar average, this bar's included.
     "close_at_or_under_average": Spot(Kind.EXIT, partial(_Average, test=le), {"n": DAYS_RANGE}),
     "lowest_low": Spot(Kind.EXIT, LowestLow, {"n": DAYS_RANGE}),
@@ -381,5 +380,5 @@ BLOCKS: Mapping[str, Spot] = {
     **CARD_BLOCKS,  #: what the faithful cards' daily rows need, its own table in lab.block_cards
     **WALKED_STOPS,  #: his three stops, walked with the position (lab.block_stops)
     **RESTING_STOPS,  #: the same as orders resting at the broker (lab.block_resting)
-    **_trend(DAYS_RANGE, _PCT),  #: the trend family, its own table in lab.block_trend
+    **_trend(DAYS_RANGE, PCT_RANGE),  #: the trend family, its own table in lab.block_trend
 }
