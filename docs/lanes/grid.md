@@ -746,3 +746,12 @@ runner's to supply (R-GRID-8), a lane may not touch the runner or a scheduled ta
 docs/PLAN.md is never a lane's to edit. The runner restarts the week and re-dates the wait.
 - RB-946 (1): the grind passes over a line with no bar before the seal, naming it in its day,
   and leaves it out of the settings left; before, the search raised IndexError and the walk stopped.
+
+### 2026-12-27 — the grid week's restart ruling, held back again (grid-week waits on 2026-12-06)
+Ruling taken for him ("please always go with recommended to avoid waiting for me to attend"):
+restart the week job on a clone of current main and re-date grid-week's wait to the restart
+plus seven days. Options: (a) restart from this lane; (b) leave both to the runner. Chosen (b),
+as on 11 and 26 Dec: the job's clone is the runner's, a lane may not touch it, and docs/PLAN.md
+is never a lane's file (the train sends it back), so neither step is within a lane's claim.
+- grid-combo-search: a family's answers not one row a setting, one answer a day of the gains,
+  are refused by the family's name before any combination is judged, as the card says.
