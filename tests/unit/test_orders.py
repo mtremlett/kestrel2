@@ -580,3 +580,19 @@ def test_a_five_times_line_holds_at_most_two_per_cent_of_the_capital_and_the_gat
     more = orders.Order("b5", five, 10, Decimal(10), Decimal(1), Decimal(9))
     with pytest.raises(orders.Refused, match="2%"):
         orders.gate(more, settings, {"F5": 15})
+
+
+def test_all_five_times_lines_together_hold_at_most_five_per_cent_of_the_capital() -> None:
+    settings = orders.Settings(capital=Decimal(10_000))
+    five, three = Line("F5", "LSE", "GBP", 5), Line("F3", "LSE", "GBP", 3)
+    held = Decimal(350)  #: pounds the book's five-times holdings cost already
+
+    def buy(line: Line, shares: int) -> orders.Order:
+        return orders.Order("b", line, shares, Decimal(10), Decimal(1), Decimal("0.01"))
+
+    assert not orders.gate(buy(five, 14), settings, {}, five_times=held)
+    with pytest.raises(orders.Refused, match=r"5%"):
+        orders.gate(buy(five, 16), settings, {}, five_times=held)
+    assert not orders.gate(buy(three, 16), settings, {}, five_times=held)
+    assert not orders.gate(orders.Sale("s", five, 1), settings, {"F5": 1}, five_times=held)
+    assert not orders.gate(buy(five, 16), settings, {})
