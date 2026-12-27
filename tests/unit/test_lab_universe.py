@@ -29,6 +29,7 @@ from desk.lines import (
     WATCHED,
     Line,
 )
+from desk.lines import REFERENCE as DESK_REFERENCE
 from desk.store import Bar
 from lab import universe
 
@@ -485,7 +486,8 @@ def test_the_ten_scored_funds_are_kept_with_dividends_beside_their_prices_as_tra
     assert twins["GLD-ADJUSTED"][0].close == traded[universe.FUNDS_SCORED[6]][0].close * Decimal(
         "0.9"
     )
-    assert sum(len(h) > 0 for h in twins.values()) == 71 and said.count("ADJUSTED") == 1
+    assert sum(len(h) > 0 for h in twins.values()) == len(universe.FUNDS_ADJUSTED)
+    assert said.count("ADJUSTED") == 1
     night = universe.nightly(tmp_path, DAY, (MMM,), _ask, whole=adjusted(Decimal("0.7"), "TLT"))
     assert "refused: TLT-ADJUSTED" in night and "VTI" not in night
 
@@ -606,4 +608,21 @@ EWQ EWS EWW EZA EPI EIS ECH TUR THD BWX RPV""".split()
     assert not {"SH", "PSQ", "TBF", "SPXU", "SQQQ"} & set(read)
     twins = [ln.symbol for ln in universe.FUNDS_ADJUSTED]
     assert {s + TAG for s in wanted} <= set(twins)
+    assert len(twins) == len(set(twins))
+
+
+def test_every_held_plain_us_fund_is_asked_with_dividends_added_back() -> None:
+    """RB-857 part 1: every held unleveraged US fund is on the dividend list, once."""
+    twinned = {ln.symbol for ln in DESK_REFERENCE}
+    read = {ln.symbol for ln in (*universe.FUNDS_SCORED, *universe.FUNDS_READ)}
+    plain = [
+        ln.symbol
+        for ln in universe.ETFS
+        if ln.venue == "US" and ln.leverage == 1 and ln.symbol not in twinned
+    ]
+    absent = [s for s in plain if s not in read]
+    assert not absent, f"held plain US funds not asked with dividends: {' '.join(absent)}"
+    assert not [ln.symbol for ln in universe.FUNDS_READ if ln.leverage != 1]
+    assert not twinned & {ln.symbol for ln in universe.FUNDS_READ}
+    twins = [ln.symbol for ln in universe.FUNDS_ADJUSTED]
     assert len(twins) == len(set(twins))
