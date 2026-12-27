@@ -11,8 +11,10 @@ import os
 import re
 import sqlite3
 import sys
+import time
 import types
 from collections import Counter
+from collections.abc import Callable
 from contextlib import closing
 from dataclasses import asdict, fields, is_dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -49,7 +51,24 @@ def _audited(path: Path, venue: str, symbol: str, span: str) -> tuple[int, list[
     every_day = daily(path, line)
     end = max((b.day for b in every_day), default=date.today()) + timedelta(1)
     kept, faults = cleaned(line, every_day, end, end)
-    return len(every_day), [f.what for f in faults] + _spliced(path, line, kept)
+    told = [f.what for f in faults] + _spliced(path, line, kept) + _dollar_days(path, line, kept)
+    return len(every_day), told
+
+
+def _dollar_days(path: Path, line: Line, kept: list[store.Bar]) -> list[str]:
+    """Each day the store's own judge (`store_parts.pound_days`) names a pound line's dollar day:
+    a move by that day's pound rate that the line does not record. Nothing is changed."""
+    try:
+        rates = {b.day: b.close for b in bars.daily(path, lines.POUND)}
+    except LookupError:  # a store that never held the pound rate has no day to judge by
+        return []
+    named = set(store_parts.pound_days(line, kept, rates))
+    return [
+        f"{after.day}: close moved {after.close / before.close - 1:.0%} from {before.day}, by "
+        f"that day's pound rate {rates[after.day]}: a day kept in dollars, not a pound price"
+        for before, after in zip(kept, kept[1:], strict=False)
+        if after.day in named
+    ]
 
 
 SPLICE = Decimal("0.25")  #: a plain line's one-day move past this where its source changes
@@ -84,6 +103,7 @@ _PRINT = (
     " WHERE venue = ? AND symbol = ? AND span = ?"
 )
 _SAVE_EVERY = 250  #: lines re-judged between saves, so a run cut short keeps its work
+_BUDGET_SECONDS = 9000  #: the command stops judging at 2.5 hours, before its 3-hour kill
 
 
 _JUDGED = (
@@ -176,9 +196,17 @@ def _judging_code(modules: tuple[Any, ...], roots: tuple[Any, ...]) -> str:
 
 def _rules() -> str:
     """The code that judges a bar as one key; an edit beside it keeps each line (`_fingerprint`)."""
-    judging = (_audited, _spliced, cleaned, checked, bars.by_day)
+    judging = (
+        _audited,
+        _spliced,
+        _dollar_days,
+        store_parts.pound_days,
+        cleaned,
+        checked,
+        bars.by_day,
+    )
     digest = hashlib.sha256(_judging_code(_JUDGED, judging).encode())
-    digest.update(f"{AGREE}{SPLICE}".encode())
+    digest.update(f"{AGREE}{SPLICE}{store_parts.POUND_DAY}".encode())
     return digest.hexdigest()
 
 
@@ -196,9 +224,11 @@ def _fingerprint(path: Path, venue: str, symbol: str, span: str) -> list[Any]:
         return [*db.execute(_PRINT, (venue, symbol, read)).fetchone(), own]
 
 
-def audit(path: Path) -> str:
+def audit(path: Path, stop: Callable[[], bool] = lambda: False) -> str:
     """Every line and ticker the store (its short database at path) holds, re-judged: one line of
-    counts and faults by kind, the worst three named. A line whose rows, facts and rules' code
+    counts and faults by kind, the worst three named. Once `stop()` is true no further line is
+    judged: the answers kept stay kept, and the line says how many are not yet answered. A line
+    whose rows, facts and rules' code
     stand as the last audit left them is not read again:
     its counts and faults are kept beside the store, in `audit_lines.json`."""
     keys: list[tuple[str, str, str]] = []
@@ -211,10 +241,13 @@ def audit(path: Path) -> str:
     memory, rules = path.with_name("audit_lines.json"), _rules()
     kept = _recalled(memory, rules)
     total, kinds, worst, judged = 0, Counter[str](), Counter[str](), 0
-    skipped = 0
+    skipped = unanswered = 0
     for venue, symbol, span in keys:
         name, now = f"{venue}|{symbol}|{span}", _fingerprint(path, venue, symbol, span)
         if name not in kept or kept[name][0] != now:
+            if stop():  # out of time: this line waits for the next run
+                unanswered += 1
+                continue
             kept[name] = [now, *_audited(path, venue, symbol, span)]
             judged += 1
             if judged % _SAVE_EVERY == 0:
@@ -227,9 +260,10 @@ def audit(path: Path) -> str:
     _keep(memory, rules, kept)
     named = ", ".join(f"{k} {n}" for k, n in worst.most_common(3) if n) or "none"
     by_kind = "; ".join(f"{n} {k}" for k, n in kinds.most_common()) or "none"
+    left = f"; {unanswered} lines not yet answered: NOT A WHOLE AUDIT" if unanswered else ""
     return (
         f"bars audit: {len(keys)} lines, {total} bars, {sum(kinds.values())} faults"
-        f" ({by_kind}); worst: {named}; {skipped} lines not audited"
+        f" ({by_kind}); worst: {named}; {skipped} lines not audited{left}"
     )
 
 
@@ -329,4 +363,5 @@ if __name__ == "__main__":
         sys.exit("usage: KESTREL2_DATA=<data folder> python -m desk.audit --audit")
     if not all(file.is_file() for file in files(live).values()):
         sys.exit(f"bars --audit: no store at {live}")
-    sys.stdout.write(f"{audit(live)}\n")
+    until = time.monotonic() + _BUDGET_SECONDS
+    sys.stdout.write(f"{audit(live, lambda: time.monotonic() > until)}\n")

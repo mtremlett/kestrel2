@@ -24,6 +24,7 @@ from desk import (
 )
 from desk.broker import Broker, Crash, Disconnected, Fill, Restopping
 from desk.clearance import BESIDE
+from desk.day_hold import with_overheld
 from desk.day_parts import HEADER as HEADER
 from desk.day_parts import RECORDS as RECORDS
 from desk.day_parts import Record as Record
@@ -45,11 +46,11 @@ from desk.day_send import resting as resting
 from desk.day_send import resting_since as resting_since
 from desk.day_send import rule_refusal
 from desk.day_send import sold_refusal as sold_refusal
-from desk.day_told import RISK_FREE as RISK_FREE
 from desk.day_told import _blocked_week as _blocked_week
 from desk.day_told import _currency as _currency
 from desk.day_told import _interest as _interest
 from desk.day_told import _peak_fall as _peak_fall
+from desk.day_told import bank_rates
 from desk.day_zoo import _stand_down as _stand_down_zoo
 from desk.day_zoo import _yields as _yields
 from desk.day_zoo import _zoo as _zoo
@@ -139,7 +140,7 @@ def publish(
     profit = None if differ else pennies(worth - opened + cash - costs.total)
     held = day_money.market(archive, settings.capital, since, day)
     halts = tuple(h.at for h in halt.costing(root, day, archive)), halt.stopped(root, day)
-    beside = day_money.beside(root, archive, day, rate, (settings.capital, RISK_FREE))
+    beside = day_money.beside(root, archive, day, rate, settings.capital, bank_rates(root, day))
     sides = day_parts.sides(root, archive, day, kept, unlike, set(owed.values()))
     record = Record(
         day,
@@ -210,11 +211,7 @@ def trade(
     holders = _holders(root, book.Side.DESK)  #: the desk's own, apart from the zoo's (zoo-own-side)
     due = {line.symbol: line for line, bars in archive.items() if _due(line, bars, day)}
     due, dropped = _priced(root, tuple(archive), every := due, rates, day, archive, live or {})
-    decided = strategy.today(
-        {symbol: archive[line] for symbol, line in _desks(due).items()},
-        {symbol: holder for symbol, (holder, _) in holders.items() if symbol in due},
-        opened={symbol: on for symbol, (_, on) in holders.items()},
-    )
+    decided = _decide(archive, due, holders, day)
     _hand_back(judged, len(every), decided, dropped, killed)
     try:
         _buy_back(root, broker, settings, (day, tell), every, archive, rates, sent)
@@ -447,6 +444,22 @@ def _stand_down(
     return None
 
 
+def _decide(
+    archive: Mapping[Line, Sequence[Bar]],
+    due: Mapping[str, Line],
+    holders: Mapping[str, tuple[str, date]],
+    day: date,
+) -> tuple[Decision, ...]:
+    """Every rule's decision on the lines due, and a sale for each five-times line held ten
+    trading days (day_hold)."""
+    decided = strategy.today(
+        {symbol: archive[line] for symbol, line in _desks(due).items()},
+        {symbol: holder for symbol, (holder, _) in holders.items() if symbol in due},
+        opened={symbol: on for symbol, (_, on) in holders.items()},
+    )
+    return with_overheld(decided, holders, due, day)
+
+
 def _lost_round(
     root: Path, archive: Mapping[Line, Sequence[Bar]], day: date, lost: Disconnected
 ) -> tuple[book.Sent, ...]:
@@ -455,12 +468,7 @@ def _lost_round(
     under BROKER with the gateway's words, decided again next round; the day goes on."""
     holders = _holders(root, book.Side.DESK)
     due = {line.symbol: line for line, bars in archive.items() if _due(line, bars, day)}
-    held = {symbol: holder for symbol, (holder, _) in holders.items() if symbol in due}
-    decided = strategy.today(
-        {symbol: archive[line] for symbol, line in _desks(due).items()},
-        held,
-        opened={symbol: on for symbol, (_, on) in holders.items()},
-    )
+    decided = _decide(archive, due, holders, day)
     _unreached(root, day, decided, (), lost)
     return ()
 

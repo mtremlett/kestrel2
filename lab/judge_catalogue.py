@@ -24,6 +24,7 @@ from desk.lines import LINES
 from desk.store import Bar
 from desk.strategy import ARITHMETIC, WIRING, Action, _run
 from lab import cell, rulebook
+from lab.intraday import UNSET_RULES
 from lab.intraday_names import INTRADAY_NAMES
 from lab.judge_book import FULL, How
 from lab.judge_sources import MONTH_TURN, SOURCE_OF
@@ -70,7 +71,12 @@ def lacks(name: str) -> tuple[Lacks, str] | None:
     if name in WIRING:
         return Lacks.WIRING, Lacks.WIRING.value
     book = rulebook.rules()
-    if name in ZOO_RULES or name in INTRADAY_NAMES or name in set(book) - set(rulebook.daily()):
+    if (
+        name in ZOO_RULES
+        or name in INTRADAY_NAMES
+        or name in UNSET_RULES
+        or name in set(book) - set(rulebook.daily())
+    ):
         return Lacks.MINUTES, Lacks.MINUTES.value
     if name not in book:
         return Lacks.UNKNOWN, Lacks.UNKNOWN.value

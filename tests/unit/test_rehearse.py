@@ -11,7 +11,7 @@ from unittest.mock import Mock
 import pytest
 from test_running import MON, _desk
 
-from desk import paper
+from desk import paper, rehearse
 
 
 def test_a_rehearsed_hour_lives_every_five_minutes_through_the_desks_own_step_and_names_each_fault(
@@ -27,3 +27,17 @@ def test_a_rehearsed_hour_lives_every_five_minutes_through_the_desks_own_step_an
     assert lived.faults[0][0] == start and len(lived.faults) == lived.steps
     assert all("NotPaper" in why for _at, why in lived.faults)
     assert lived.sent == () and lived.counted is False
+
+
+def test_a_rehearsal_says_what_the_desk_told_him_and_what_its_book_holds_after_the_stretch(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(paper, "dial", Mock(side_effect=paper.NotPaper("account 'U1' is live")))
+    desk, post = _desk(tmp_path)
+    start = MON.replace(hour=9, minute=0, second=0, microsecond=0)
+    lived = rehearse.lived(desk, start, start + timedelta(hours=1))
+    assert lived.told == tuple(call.args[0] for call in post.call_args_list)
+    morning, failed, idle = lived.told
+    assert "NOT ready" in morning and "NotPaper: account 'U1' is live" in failed
+    assert "not trading" in idle
+    assert lived.booked == {}

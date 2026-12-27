@@ -232,7 +232,7 @@ def _trade(
             yield Signal(line, rule, span, day, hit, whens[n], levels, trail, figure, at)
             reached += 1
         if stopped or actions[n] is Action.SELL:
-            event, at = (Event.STOP, held) if stopped else (Event.SELL, bar.close)
+            event, at = (Event.STOP, min(held, bar.open)) if stopped else (Event.SELL, bar.close)
             yield Signal(line, rule, span, day, event, whens[n], levels, trail, figure, at)
             return
 

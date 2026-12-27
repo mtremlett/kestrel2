@@ -6,9 +6,16 @@ from pathlib import Path
 
 import pytest
 
-from desk.golive import Count, answer
+from desk import golive
+from desk.golive import Count
 
 WHOLE: dict[str, list[str]] = {"trading": [], "messages": [], "prices": []}
+DONE: dict[str, bool] = dict.fromkeys(golive.STILL_NEEDS, True)
+
+
+def answer(a: Count, f: Count, faults: dict[str, list[str]]) -> golive.Answer:
+    """The answer with all five M11 needs done."""
+    return golive.answer(a, f, faults, DONE)
 
 
 def test_going_live_may_be_considered_only_with_both_gates_whole_and_no_open_fault_each_short_one_named(  # noqa: E501 - the named check
@@ -35,5 +42,6 @@ def test_going_live_may_be_considered_only_with_both_gates_whole_and_no_open_fau
         assert got.short == (named,)
         assert named in got.says()
     assert len(answer(Count(0, 3), Count(0, 10), {}).short) == 5
+    assert len(golive.answer(Count(0, 3), Count(0, 10), {}, {}).short) == 10
     with pytest.raises(AttributeError):
         whole.short = ()  # type: ignore[misc]

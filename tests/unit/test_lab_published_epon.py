@@ -31,7 +31,11 @@ def test_each_rule_on_file_is_proven_on_its_cases_and_names_its_source() -> None
         assert published.proven(name) is EPONYMOUS_PUBLISHED[name]
         assert name not in published.PUBLISHED and EPONYMOUS_PUBLISHED[name].source.strip()
     assert set(TESTED) == set(EPONYMOUS_PUBLISHED)  #: each one's published test, or where looked
-    assert [n for n, t in TESTED.items() if t.candidate] == ["connors_rsi2", "faber_tactical"]
+    assert [n for n, t in TESTED.items() if t.candidate] == [
+        "connors_rsi2",
+        "connors_double_7",
+        "faber_tactical",
+    ]
     assert TESTED["darvas_box"].said().startswith("no numbers found free (looked: web search")
     with pytest.raises(ValueError, match="no page read and nowhere looked"):
         Printed(Search.NONE, " ")
@@ -43,7 +47,25 @@ def test_double_sevens_row_buys_a_seven_day_closing_low_and_sells_a_seven_day_hi
     """Connors' Double 7's is a catalogue row of two close-only blocks, proven on its known
     answer: 100..299 then 290 (bought on 200), 295, then 300 (sold on 202), 301."""
     rule = published.proven("connors_double_7")
-    assert rule.cases[0].trades == ((200, 202),) and TESTED["connors_double_7"].found is Search.NONE
+    assert rule.cases[0].trades == ((200, 202),) and TESTED["connors_double_7"].candidate
+
+
+def test_double_sevens_published_test_is_its_authors_chapter_and_every_figure_has_a_record_of_its_hand() -> (  # noqa: E501 - the box's named check
+    None
+):
+    """Every rule whose figure is on file for reproduction has a published-test record of the same
+    hand; Double 7's is Connors and Alvarez's own, naming the chapter and page, its first year and
+    the four numbers the chapter prints, never 'not searched'."""
+    for figure in reproduce.FIGURES:
+        record = TESTED[figure.strategy]
+        assert record.found is Search[figure.hand.name], (figure.strategy, record.found)
+        assert record.candidate
+    said = TESTED["connors_double_7"].said()
+    assert said.startswith("the author's own test: SPY"), said
+    for word in ("chapter 10", "page 70", "1993", "153", "0.85", "80.4", "122.36"):
+        assert word in said, (word, said)
+    with pytest.raises(ValueError, match="no address, market, period or numbers"):
+        Printed(Search.AUTHOR, "Connors and Alvarez, a book", "SPY", "1993", "153 trades")
 
 
 def test_a_rule_off_file_or_with_other_trades_or_other_code_is_refused_by_name(

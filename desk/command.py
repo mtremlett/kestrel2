@@ -29,6 +29,7 @@ no check named the account, nothing was left working or filled, and the account 
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from collections.abc import Callable, Mapping, Sequence
@@ -60,6 +61,7 @@ from desk import (
     running_notes,
     running_say,
     supervisor,
+    tickets,
     venues,
 )
 from desk import conformance_tape as tape
@@ -256,13 +258,15 @@ def _code(root: Path, now: datetime) -> str:
 
 
 NOT_BUILT = "not built"  #: an item no one has built yet: named, never a reason to stop
-UNBUILT = (
-    "one SimCity world",
-    "the rungs' known answers",
-)
+UNBUILT = ("one SimCity world",)
+RUNG_ANSWERS = "the rungs' known answers"  #: read from the ladder's kept record of its last run
+ANSWERS_KEPT = Path("judge", "known_answers.jsonl")  #: that record, under the data home
+ANSWERS_FRESH = timedelta(hours=24)  #: an older run is named as not run
 CANARY = "a canary bar across two sources"  #: the last session's closes beside a second source
 SUMS = "the lines' checksums"  #: every price database checked whole: broken a NO-GO, busy NOT READY
-JOB_RECORDS = (("the last deep run", "deep.record"), ("the quality record", "quality.record"))
+QUALITY = "the quality record"  #: the nightly price check's, the one of these that can halt
+#: Each nightly record told here. A red SimCity night is TOLD, never a halt (his 27 Dec 2026).
+JOB_RECORDS = (("the last deep run", "deep.record"), (QUALITY, "quality.record"))
 #: each record the pre-flight reads -> its writer's folder in the data home ("" the home itself)
 RECORD_HOMES = {"deep.record": ROOT, "quality.record": "", "trades": tape.RUNS_HOME}
 UNCHECKED = "prices unchecked for over one trading day"
@@ -298,13 +302,13 @@ PREFLIGHT = "pre-flight"  #: who the pre-flight is when it halts buying, and lif
 CLEARED = "the pre-flight's NO-GO cause is gone"  #: why it lifts its own halt, READY or NOT
 ORDER_TEST = "the order test"  #: stale or none: no buy till one has run
 REDS = (
-    *dict(JOB_RECORDS),
+    QUALITY,
     UNHEARD,
     THE_CODE,
     ORDER_TEST,
     *(f"{n}: {audit.Broken.__name__}" for n in (SUMS, CANARY)),
 )
-CLEARS = (PHONE, ORDER_TEST, SUMS, CANARY, *dict(JOB_RECORDS))  #: ready or HARMLESS lifts
+CLEARS = (PHONE, ORDER_TEST, SUMS, CANARY, QUALITY)  #: ready or HARMLESS lifts
 PREFLIGHTS = "preflight.record"  #: every pre-flight's line, one a row, only ever added to
 
 
@@ -367,6 +371,21 @@ def _fresh(root: Path, file: str, now: datetime) -> str:
     return last
 
 
+def _rungs(root: Path, now: datetime) -> str:
+    """The rungs' known answers, from the ladder's last kept run: `Stale` (not ready, never a
+    halt) if none, older than a day, or it found a planted answer wrong."""
+    kept = _record(root.parent / ANSWERS_KEPT.parent, ANSWERS_KEPT.name)
+    if kept == "not run":
+        raise Stale("not run: no kept run of the known answers")
+    last = json.loads(kept)
+    ran = datetime.fromisoformat(last["ran"])
+    if not timedelta(0) <= now - ran < ANSWERS_FRESH:
+        raise Stale(f"not run in the last day, last {ran:%Y-%m-%d %H:%M} UTC")
+    if last["faults"]:
+        raise Stale(f"a planted answer is wrong: {'; '.join(last['faults'])}")
+    return f"run {ran:%Y-%m-%d %H:%M} UTC, every planted answer right"
+
+
 def _last(today: date) -> date:
     """The last session any venue traded before today."""
     before = today - timedelta(days=1)
@@ -389,6 +408,24 @@ def _tested(root: Path, today: date) -> str:
     return said
 
 
+def _tickets(root: Path, today: date) -> str:
+    """Whether the judged strategies' tickets can buy today, by the tickets' own rule: a file of
+    the board's last close and no no-buys reason. Else Stale (never a halt) with both days."""
+    wanted = tickets._closes(today)[-1]
+    try:
+        given = tickets.handed(root)
+    except ValueError as why:
+        raise Stale(f"the file cannot be read, the close wanted {wanted}: {why}") from why
+    if given.day is None:
+        return "none handed"
+    if given.day != wanted:
+        raise Stale(f"decided on the close of {given.day}, the close wanted {wanted}: none buys")
+    if given.no_buys:
+        raise Stale(f"of the close of {given.day}, but no buys: {given.no_buys}")
+    named = ", ".join(t.strategy for t in given.tickets) or "no strategy"
+    return f"of the close of {given.day}: {named}"
+
+
 def halts(name: str, why: Exception) -> bool:
     """Whether a probe's error halts buying: one of REDS, never a Stale or Unknown one (O365)."""
     late = isinstance(why, Stale | audit.Unknown)
@@ -396,15 +433,17 @@ def halts(name: str, why: Exception) -> bool:
 
 
 def _asked(name: str, probe: Callable[[], object], ready: list[str], wrong: list[str]) -> bool:
-    """Ask one probe, its answer to `ready` or its error to `wrong`: whether it halts buying."""
+    """Ask one probe, its answer to `ready` or its error to `wrong`, one that halts first: whether
+    it halts buying."""
     try:
         said = probe()
         if said == "not run" and name in dict(JOB_RECORDS):  # not on file is never ready
             raise Stale("not run: a record not on file is never ready")
         ready.append(f"{name}: {said}")
     except NAMED as why:
-        wrong.append(f"{name}: {type(why).__name__}: {why}")
-        return halts(name, why)
+        red = halts(name, why)
+        wrong.insert(0 if red else len(wrong), f"{name}: {type(why).__name__}: {why}")
+        return red
     return False
 
 
@@ -421,12 +460,14 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
         ("prices", lambda: _prices(desk, today)),
         ("the pound", lambda: _pound(desk, today)),
         (ORDER_TEST, lambda: _tested(root, today)),
+        ("the tickets", lambda: _tickets(root, today)),
         (HALTS_TOLD, lambda: HALTS_TOLD),  #: its place in the line, told once any lift is done
         (THE_CODE, lambda: _code(root, now)),
         *((name, partial(_fresh, root, file, now)) for name, file in JOB_RECORDS),
         (SUMS, lambda: audit.whole(root.parent)),
         (CANARY, lambda: audit.canary(root.parent, _last(today))),
         *((name, lambda: NOT_BUILT) for name in UNBUILT),
+        (RUNG_ANSWERS, lambda: _rungs(root, now)),
     )
     ready, wrong = list[str](), list[str]()
     red = any([_asked(name, probe, ready, wrong) for name, probe in probes])
@@ -453,7 +494,22 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
     line = " ".join(line.splitlines())  #: an error's own line breaks never split the row
     with (root / PREFLIGHTS).open("a", encoding="utf-8") as kept:
         kept.write(f"{line}\n")
+    _keep_verdict(root, now, ready, wrong)
     return not wrong, line
+
+
+def _keep_verdict(root: Path, now: datetime, ready: list[str], wrong: list[str]) -> None:
+    """Keep the pre-flight's verdict whole beside its line: each check's name, ready or not, and
+    its reason in full, built whole before one write."""
+    checks = [
+        {"name": name, "ready": good, "reason": reason.strip()}
+        for good, said in [(True, r) for r in ready] + [(False, w) for w in wrong]
+        for name, sep, reason in [said.partition(": ")]
+        if sep
+    ]
+    kept = {"day": f"{now.date():%Y-%m-%d}", "at": now.isoformat(), "ready": not wrong}
+    whole = json.dumps({**kept, "checks": checks})  #: built first: a failure leaves the old file
+    (root / "preflight.json").write_text(whole, encoding="utf-8")
 
 
 def _moments(on: date) -> list[datetime]:

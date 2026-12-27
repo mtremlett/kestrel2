@@ -114,6 +114,7 @@ def _world(
 
     patch.setattr(messenger, "telegram", phone)
     patch.setattr(command, "_git", _git_says())
+    patch.setattr(command, "_rungs", lambda _root, _now: "run, every planted answer right")
     return answers
 
 
@@ -234,14 +235,15 @@ def test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_chec
         "email: no SMTP_ setting, his phone alone; the Gateway: it answered; the kill switch: off, "
         "and drilled today; the paper account: it is the desk's book; prices: 26 lines to trade on;"
         " the pound: a dollar is £0.800000, kept for the day from the price store; the order test: "
-        "the newest conformance run is 0 days old, of Mon 16 Nov; halts: none in force; the code: "
+        "the newest conformance run is 0 days old, of Mon 16 Nov; the tickets: none handed; "
+        "halts: none in force; the code: "
         "commit abcdef0123 is on main, no file changed; "
         "the last deep run: SIMCITY GREEN, 2026-11-16 07:15 UTC; "
         "the quality record: ok at 2026-11-16T07:15Z; "
         "the lines' checksums: 2 price databases whole; a canary bar across two sources: "
         "canary green: 3 lines agree on 2026-11-13; "
         + "; ".join(f"{name}: not built" for name in command.UNBUILT)
-        + ".\n"
+        + "; the rungs' known answers: run, every planted answer right.\n"
     )
     assert clearance.checks(desk)[-1].found == () and len(running_notes.notes(desk)) == 1
     assert book.rate(desk, "USD", MON.date()) == Decimal("0.8")  # the pound is kept
@@ -402,7 +404,7 @@ def test_a_no_go_preflight_halts_buying_and_the_next_ready_one_lifts_its_halt(
 ) -> None:
     """A red record halts buying under the pre-flight's name; the next READY lifts it, never his."""
     _world(monkeypatch)
-    desk, record = tmp_path / "desk", tmp_path / "desk" / "deep.record"
+    desk, record = tmp_path / "desk", tmp_path / "quality.record"
     his = halt.call(desk, MON, "his word")
     assert _run(tmp_path, MON, "--preflight") == 1 and halt.in_force(desk) == (his,)  # NOT READY
     desk.mkdir(exist_ok=True)

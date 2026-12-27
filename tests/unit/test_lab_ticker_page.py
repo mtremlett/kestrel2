@@ -1,0 +1,154 @@
+"""A ticker's page: the best settings of a family by yearly return after costs (RB-912)."""
+
+from collections.abc import Sequence
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+from test_strategy import _walk
+
+from desk.lines import Line
+from desk.store import Bar
+from lab import grid_search, history_bars, ticker_page
+from lab.worlds import YEAR
+
+SETTINGS = ((5, 21), (9, 21), (12, 50), (20, 100), (30, 150))
+
+
+def test_a_tickers_page_ranks_the_searchs_own_rows_by_yearly_return_with_what_he_asked_beside(
+    tmp_path: Path,
+) -> None:
+    """`best(found, bars, n)` gives the search's n highest yearly returns, highest first, each
+    with its fall, trades, share of days held, holding the line's yearly return and the tries;
+    `page(family, symbol, best)` shows them, labelled as chosen on their own days."""
+    bars = _walk(3, 800)
+    found = grid_search.search("ema_cross", bars, SETTINGS, tmp_path / "rows")
+    best = ticker_page.best(found, bars, 3)
+    figured = [r for r in found.rows if r.yearly is not None]
+    ranked = sorted(figured, key=lambda r: r.yearly or 0.0, reverse=True)[:3]
+    assert len(best) == 3
+    assert [(b.setting, b.stop) for b in best] == [(r.setting, r.stop) for r in ranked]
+    last = len(bars) - 1
+    hold = float(bars[-1].close) / float(bars[0].open) * (1 - grid_search.LEG) ** 2
+    for b, r in zip(best, ranked, strict=True):
+        assert (b.yearly, b.fall) == (r.yearly, r.fall)
+        assert b.trades == sum(1 for t in r.trades if t[1] is not None)
+        days_in = sum((last if sold is None else sold) - bought for bought, sold, *_ in r.trades)
+        assert b.held == pytest.approx(days_in / len(bars))
+        assert b.holding == pytest.approx(hold ** (YEAR / len(bars)) - 1)
+        assert b.tries == found.tried
+    text = ticker_page.page("ema_cross", "XYZ", best)
+    assert "chosen on its own days" in text
+    assert f"best of {found.tried} tries" in text
+    for b in best:
+        assert f"{b.yearly:.1%}" in text
+        assert f"{b.fall:.1%}" in text
+
+
+def test_one_call_writes_a_tickers_page_whose_top_three_are_the_searchs_own_with_later_years_beside(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`write(family, symbol, bars, settings, folder, first)` searches the bars before `first`
+    alone, writes the page to a file in `folder` and gives its path; each top setting's line
+    carries its yearly return on the bars from `first` on, which never chose it."""
+    bars = _walk(3, 1000)
+    first = bars[800].day
+    early, later = bars[:800], bars[800:]
+    folder = tmp_path / "pages"
+    written = ticker_page.write("ema_cross", "XYZ", bars, SETTINGS, folder, first)
+    assert written.is_file()
+    assert written.parent == folder
+    text = written.read_text(encoding="utf-8")
+    own = grid_search.search("ema_cross", early, SETTINGS, tmp_path / "own.jsonl")
+    top = ticker_page.best(own, early, 3)
+    assert len(top) == 3
+    unseen = grid_search.search(
+        "ema_cross", later, [b.setting for b in top], tmp_path / "later.jsonl"
+    )
+    for i, b in enumerate(top, 1):
+        line = next(ln for ln in text.splitlines() if ln.startswith(f"{i}. "))
+        assert line.startswith(f"{i}. {b.setting} stop {b.stop}: {b.yearly:.1%} a year")
+        row = next(r for r in unseen.rows if (r.setting, r.stop) == (b.setting, b.stop))
+        words = "not figured" if row.yearly is None else f"{row.yearly:.1%} a year"
+        assert f"on later unused years {words}" in line
+    assert "chosen on its own days" in text
+    capsys.readouterr()
+    again = ticker_page.write("ema_cross", "XYZ", bars, SETTINGS, folder, first)
+    assert again == written
+    assert again.read_text(encoding="utf-8") == text
+    said = [ln for ln in capsys.readouterr().out.splitlines() if "settings tried" in ln]
+    assert said
+    assert all("ema_cross: 0 settings tried" in ln for ln in said)
+
+
+def test_no_later_bars_say_not_figured_and_no_earlier_bars_are_refused(tmp_path: Path) -> None:
+    """A first day past the last bar leaves every later figure "not figured"; one before the
+    first bar leaves nothing to choose on and is refused by name."""
+    bars = _walk(3, 400)
+    past = bars[-1].day + timedelta(days=366)
+    text = ticker_page.write("ema_cross", "XYZ", bars, SETTINGS, tmp_path, past).read_text("utf-8")
+    assert "on later unused years not figured" in text
+    with pytest.raises(ValueError, match="XYZ"):
+        ticker_page.write("ema_cross", "XYZ", bars, SETTINGS, tmp_path, bars[0].day)
+
+
+def test_a_different_split_never_reads_the_kept_rows_of_another(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Rows kept for one split are not reused for another: a later `first` searches again."""
+    bars = _walk(3, 1000)
+    ticker_page.write("ema_cross", "XYZ", bars, SETTINGS, tmp_path, bars[700].day)
+    capsys.readouterr()
+    ticker_page.write("ema_cross", "XYZ", bars, SETTINGS, tmp_path, bars[800].day)
+    said = [ln for ln in capsys.readouterr().out.splitlines() if "settings tried" in ln]
+    assert said
+    assert not any("ema_cross: 0 settings tried" in ln for ln in said)
+
+
+def test_one_page_holds_every_searched_familys_own_top_three_for_a_ticker(tmp_path: Path) -> None:
+    """`write_every(symbol, bars, families, folder, first)` writes one page in `folder` that holds,
+    for each family, exactly the page `write` gives for it alone: its own top three by yearly
+    return after costs, with later unused years beside and the chosen-on-its-own-days label."""
+    families = {"ema_cross": SETTINGS, "roc": ((10, 0), (20, 5), (50, 10), (100, 2))}
+    bars = _walk(3, 1000)
+    first = bars[800].day
+    folder = tmp_path / "pages"
+    written = ticker_page.write_every("XYZ", bars, families, folder, first)
+    assert written.is_file()
+    assert written.parent == folder
+    text = written.read_text(encoding="utf-8")
+    for family, settings in families.items():
+        alone = ticker_page.write(family, "XYZ", bars, settings, tmp_path / family, first)
+        own = alone.read_text(encoding="utf-8").strip()
+        assert own.count("\n") >= 3, f"{family}: fewer than three settings on its own page"
+        assert own in text, f"{family}: its own top three are not on the ticker's page"
+
+
+def test_the_page_command_finds_his_own_lines_and_tells_london_from_new_york(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`main` finds his watched 3LGO written 3lgo.l, takes bare AEP as New York's and AEP.L as
+    London's, writes the two AEP pages to two files, and refuses a name it does not know."""
+    asked: list[tuple[str, str]] = []
+
+    class Held:
+        def __init__(self, *path: Path, sealed: bool = False) -> None:
+            assert sealed and path
+
+        def __call__(self, line: Line) -> Sequence[Bar]:
+            asked.append((line.symbol, line.venue))
+            return _walk(3, 600)
+
+    monkeypatch.setattr(history_bars, "Daily", Held)
+    monkeypatch.setattr(grid_search, "WHOLE_RANGES", {"ema_cross": ((5, 21), (9, 21))})
+    env = {"KESTREL2_DATA": str(tmp_path)}
+    written = []
+    for name in ("3lgo.l", "AEP", "AEP.L"):
+        capsys.readouterr()
+        assert ticker_page.main(["ema_cross", name], env) == 0
+        written.append(Path(capsys.readouterr().out.strip().splitlines()[-1]))
+    assert asked == [("3LGO", "LSE"), ("AEP", "US"), ("AEP", "LSE")]
+    assert all(p.is_file() for p in written)
+    assert written[1] != written[2]
+    with pytest.raises(ValueError, match="ZZZQ"):
+        ticker_page.main(["ema_cross", "ZZZQ"], env)

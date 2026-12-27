@@ -174,3 +174,68 @@ def test_a_pound_line_day_held_in_dollars_is_turned_into_pounds_at_its_rate(
     assert done.unavailable == ()
     shown = {b.day: b.close for b in bars.daily(store, sgln)}
     assert all(shown[d] == Decimal("10.0000") for d in days[2:8])
+
+
+def test_a_pound_lines_day_that_moves_by_the_days_pound_rate_is_named_a_dollar_day(
+    tmp_path: Path,
+) -> None:
+    """IITU, 24 Nov 2015: a pound fund's close falls by the day's pound rate, 1.51, a day kept in
+    dollars. Only that day is named: not a pound fund's real fall of a fifth, nor a dollar fund's
+    fall of the same size as the first."""
+    days = [d for d in (date(2015, 11, 16) + timedelta(n) for n in range(14)) if d.weekday() < 5]
+    dollars, fifth = Line("IITU", "LSE", "GBP", 1), Line("IUSU", "LSE", "GBP", 1)
+    usd = Line("QQQ", "US", "USD", 1)
+    store = tmp_path / "bars.db"
+    with bars.writing(store, Source.ARCHIVE) as round_:
+        round_.days(POUND, [_bar(d, "1.5100") for d in days])
+    with bars.writing(store, Source.STOOQ_DAILY) as round_:
+        round_.days(dollars, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+        round_.days(fifth, [_bar(d, "5.00" if n < 4 else "4.00") for n, d in enumerate(days)])
+        round_.days(usd, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+    assert store_repair.dollar_days(store, dollars) == (days[4],)
+    assert store_repair.dollar_days(store, fifth) == ()
+    assert store_repair.dollar_days(store, usd) == ()
+
+
+def test_a_pound_lines_stretch_kept_in_dollars_is_named_from_its_first_dollar_day_to_its_last(
+    tmp_path: Path,
+) -> None:
+    """IITU opens 20 Nov 2015 in dollars and falls by the pound's 1.51 on 24 Nov: its first four
+    days are the dollar days, not the 24th. IUSU slips into dollars for three days and back: those
+    three. A pound fund's fall of a fifth and a dollar fund's fall of the pound's rate give none."""
+    days = [d for d in (date(2015, 11, 16) + timedelta(n) for n in range(14)) if d.weekday() < 5]
+    opens, slips = Line("IITU", "LSE", "GBP", 1), Line("IUSU", "LSE", "GBP", 1)
+    fifth, usd = Line("IESU", "LSE", "GBP", 1), Line("QQQ", "US", "USD", 1)
+    store = tmp_path / "bars.db"
+    with bars.writing(store, Source.ARCHIVE) as round_:
+        round_.days(POUND, [_bar(d, "1.5100") for d in days])
+    with bars.writing(store, Source.STOOQ_DAILY) as round_:
+        round_.days(opens, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+        round_.days(slips, [_bar(d, "6.04" if 3 <= n <= 5 else "4.00") for n, d in enumerate(days)])
+        round_.days(fifth, [_bar(d, "5.00" if n < 4 else "4.00") for n, d in enumerate(days)])
+        round_.days(usd, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+    assert store_repair.dollar_stretches(store, opens) == ((days[0], days[3]),)
+    assert store_repair.dollar_stretches(store, slips) == ((days[3], days[5]),)
+    assert store_repair.dollar_stretches(store, fifth) == ()
+    assert store_repair.dollar_stretches(store, usd) == ()
+
+
+def test_a_line_held_only_in_the_history_store_is_repaired_by_the_command(tmp_path: Path) -> None:
+    """RB-748: EWU is held, not polled; the command reads its stretch again from the broker."""
+    ewu = Line("EWU", "US", "USD", 1)
+    assert "EWU" not in {line.symbol for line in POLLED_LINES}
+    days = [date(2005, 2, d) for d in (21, 22, 23, 24, 25, 28)]
+    store = tmp_path / "bars.db"
+    with bars.writing(store, Source.STOOQ_DAILY) as round_:
+        round_.days(ewu, [_bar(d, "20") for d in days])
+    asked: list[Line] = []
+
+    def ask(line: Line, first: date, last: date) -> Sequence[Bar]:
+        asked.append(line)
+        return [_bar(d, "30") for d in days if first <= d <= last]
+
+    span = [str(days[0]), str(days[-1])]
+    assert store_repair.main(store, ["QQZZ", *span], ask) == 1 and asked == []
+    assert store_repair.main(store, ["EWU", *span, "WRITE"], ask) == 0
+    assert asked == [ewu]
+    assert [b.close for b in bars.daily(store, ewu)] == [Decimal("30.0000")] * len(days)

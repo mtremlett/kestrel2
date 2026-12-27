@@ -118,8 +118,10 @@ def readers_only(paths: list[str], part: int) -> list[Step]:
 
 
 def share(command: list[str], part: int, parts: int) -> list[Step]:
-    """One unit share: on a plan-only pull request its docs' readers alone; on main, every test."""
-    if os.environ.get("GITHUB_BASE_REF") and plan_only(paths := changed()):
+    """One unit share: on a plan-only change its docs' readers alone, else every test. A pull
+    request is measured from main, a landing (his 27 Dec "yes") from main's last GREEN commit."""
+    green = os.environ.get("KESTREL2_GREEN")
+    if (green or os.environ.get("GITHUB_BASE_REF")) and plan_only(paths := changed(green)):
         return readers_only(paths, part)
     return [("unit", shard(command, part, parts))]
 
@@ -386,9 +388,7 @@ def ship(
     if check(ship_steps(paths, _kept())):
         print("\nSHIP REFUSED: the check is red; nothing committed")
         return 1
-    body = (
-        "\n".join([f"Claim: {', '.join(claim)}", "", *lines, *RETIMED, *proof(title, paths)]) + "\n"
-    )
+    body = "\n".join([f"Claim: {', '.join(claim)}", "", *lines, *proof(title, paths)]) + "\n"
     do(["git", "add", "--", *paths])
     do(["git", "commit", "-m", title, "--", *paths])
     do(["git", "push", "origin", f"HEAD:{branch}"])  # never -u: it rewrites the shared .git/config
@@ -495,19 +495,10 @@ def _proof(title: str, paths: list[str]) -> list[str]:
 
 
 def _check(steps: list[Step]) -> int:
-    """The shipping check; red only on the unit step's time ceiling, each case is timed alone,
-    and once they pass, the steps that stood after it are run: none is shipped unrun."""
+    """The shipping check: each step until the first red."""
     results: list[tuple[str, int, float]] = []
     _until_red(steps, results)
-    red = _report(results)
-    if red and [n for n, code, _ in results if code] == ["unit"]:
-        budget = json.loads((ROOT / "BUDGET.json").read_text(encoding="utf-8"))
-        lines = retimed(SAID.get("unit", ""), _alone, float(budget["max_seconds_per_unit_test"]))
-        RETIMED.extend(lines or [])
-        print(*(lines or ["  a ceiling case was over alone too, or another test failed"]), sep="\n")
-        after = [name for name, _ in steps].index("unit") + 1
-        return _check(steps[after:]) if lines and steps[after:] else 0 if lines else red
-    return red
+    return _report(results)
 
 
 def _git(*args: str) -> list[str]:
@@ -517,10 +508,10 @@ def _git(*args: str) -> list[str]:
     return done.stdout.split()
 
 
-def changed() -> list[str]:
-    """Every path changed against origin/main: committed since the branch left it, in the
-    working tree, and new files not yet added."""
-    base = _git("merge-base", "origin/main", "HEAD")[0]
+def changed(base: str | None = None) -> list[str]:
+    """Every path changed against `base`, or origin/main where the branch left it: committed, in
+    the working tree, and new files not yet added."""
+    base = base or _git("merge-base", "origin/main", "HEAD")[0]
     return [*_git("diff", "--name-only", base), *_git("ls-files", "--others", "--exclude-standard")]
 
 
@@ -547,9 +538,15 @@ NO_WEIGHTS = "unit shares: no measured seconds from main, weighing by file size 
 LONG = 5.0  #: seconds from which a test is also written by its own name, for a split file's shares
 
 
+#: Files whose time is mostly the rungs' proofs: read back, they look light (RB-975).
+PROVES = ("test_lab_judge_board_market.py", "test_lab_judge_rung_walk.py")
+
+
 def write_seconds(report: Path, out: Path) -> None:
     """Seconds per test file (setup, call and teardown summed) from a pytest junit report, and per
-    test function (its cases summed) of `LONG` or more, so a split file's parts weigh their own."""
+    test function (its cases summed) of `LONG` or more, so a split file's parts weigh their own.
+    A test whose proofs were read back keeps the weight it had when it made them: the next change
+    of code makes them again, and its share must have the room."""
     seconds: dict[str, float] = {}
     for case in ElementTree.parse(report).getroot().iter("testcase"):  # noqa: S314
         parts = case.get("classname", "").split(".")
@@ -558,6 +555,12 @@ def write_seconds(report: Path, out: Path) -> None:
             test = "::".join([name, *parts[3:], case.get("name", "").partition("[")[0]])
             for key_ in (name, test):
                 seconds[key_] = seconds.get(key_, 0.0) + float(case.get("time", "0"))
+    if os.environ.get("KESTREL2_PROOFS_KEPT") == "true":
+        was = load_weights()
+        for test in [n for n in seconds if "::" in n and n.startswith(PROVES)]:
+            more = max(0.0, was.get(test, 0.0) - seconds[test])
+            seconds[test] += more
+            seconds[test.partition("::")[0]] += more
     seconds = {n: took for n, took in seconds.items() if "::" not in n or took >= LONG}
     out.write_text(json.dumps(seconds, indent=0, sort_keys=True), encoding="utf-8")
 
@@ -763,53 +766,20 @@ def _in_turn(steps: list[Step]) -> int:
 
 
 def run(name: str, command: list[str]) -> tuple[str, int, float]:
-    """One step; the unit step's output is also kept in SAID, for `retimed` to read."""
+    """One step, its exit code and its seconds."""
     started = time.monotonic()
     tool = [sys.executable, "-m", *command] if command[0] != sys.executable else command
-    shown, report = name == "unit", PASSED.with_suffix(f".{os.getpid()}.xml")
+    report = PASSED.with_suffix(f".{os.getpid()}.xml")
     remembered = command[: len(CHANGED_UNIT)] == CHANGED_UNIT
     tool = [*tool, f"--junitxml={report}"] if remembered else tool
-    result = subprocess.run(tool, cwd=ROOT, check=False, capture_output=shown, text=shown)  # noqa: S603
+    #: main's landing setting is this check's own: a test that saw it turned main red (27 Dec)
+    env = {k: v for k, v in os.environ.items() if k != "KESTREL2_GREEN"}
+    result = subprocess.run(tool, cwd=ROOT, env=env, check=False)  # noqa: S603
     part = {a.partition("::")[0] for a in command if "::" in a}
     if remembered and report.is_file():
         PASSED.write_text(json.dumps(keep(report, _kept(), part)), encoding="utf-8")
         report.unlink()
-    if shown:
-        print(result.stdout, result.stderr, sep="\n")
-        SAID[name] = result.stdout
     return name, result.returncode, time.monotonic() - started
-
-
-SAID: dict[str, str] = {}  #: the unit step's output, kept by `run`
-RETIMED: list[str] = []  #: the lines `_check` wrote of tests shipped on their time alone
-OVER = re.compile(r"^(\S+::\S+) took ([\d.]+) s, over the unit test ceiling", re.MULTILINE)
-
-
-def retimed(out: str, alone: Callable[[str], float], ceiling: float) -> list[str] | None:
-    """RB-286: a unit run red only for tests over the time ceiling on a loaded PC. Each is timed
-    again alone; the lines naming both times when every one is under the ceiling, else None. A
-    failure of any other kind re-runs nothing. GitHub's check still judges every test."""
-    failed = re.findall(r"^FAILED (\S+)", out, re.MULTILINE)
-    loaded = dict(OVER.findall(out))
-    if not failed or any(node not in loaded for node in failed):
-        return None
-    lines = []
-    for node in dict.fromkeys(failed):
-        took = alone(node)
-        if took > ceiling:
-            return None
-        lines.append(
-            f"{node}: {loaded[node]} s under load, {took:.1f} s alone (ceiling {ceiling:g} s)"
-        )
-    return lines
-
-
-def _alone(node: str) -> float:
-    """One test's seconds run on its own; a failure alone counts as endless."""
-    started = time.monotonic()
-    command = [sys.executable, "-m", "pytest", "-q", "-p", "no:xdist", node]
-    done = subprocess.run(command, cwd=ROOT, check=False)  # noqa: S603
-    return time.monotonic() - started if done.returncode == 0 else float("inf")
 
 
 def judge(report: Path) -> tuple[int, int, list[str]]:
@@ -912,12 +882,17 @@ def main(argv: list[str] | None = None) -> int:
 def _keep_seconds(shard_given: str | None, results: list[tuple[str, int, float]]) -> None:
     """A green unit shard writes its seconds per file to KESTREL2_SECONDS_OUT, for the next run.
 
-    A plan-only share runs no pytest, so it has no junit report and writes nothing (#6284).
+    A plan-only share has no junit report and writes nothing (#6284), but on main the first hands
+    on the seconds it was given: the next run adds up the files of the last green one.
     """
     report = os.environ.get("KESTREL2_SECONDS_OUT")
-    junit = Path(f"{report}.xml")
-    if shard_given and report and junit.exists() and all(rc == 0 for _, rc, _ in results):
+    if not (shard_given and report and all(rc == 0 for _, rc, _ in results)):
+        return
+    if (junit := Path(f"{report}.xml")).exists():
         write_seconds(junit, Path(report))
+    elif os.environ.get("KESTREL2_GREEN"):
+        given = load_weights() if shard_given.startswith("1/") else {}
+        Path(report).write_text(json.dumps(given), encoding="utf-8")
 
 
 def _until_red(steps: list[Step], results: list[tuple[str, int, float]]) -> None:

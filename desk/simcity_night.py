@@ -31,12 +31,14 @@ if TYPE_CHECKING:
 
 Archive = Mapping[Line, Sequence[Bar]]
 MONTH = 20  #: sessions of a line's that stay together, in their saved order, in every world
+WORLDS_TO = date(2026, 12, 24)  #: worlds are dealt from bars to this day; a commit moves it
 
 FINDINGS = "simcity_findings.json"  #: each night's rows, kept beside simcity.csv
 RISEN = re.compile(r"^((?:NEW|DOUBLED): (.*) \((?:was (\d+), now )?)\d+(, (first )?world (\w+)\))$")
 WORLD_RISE = 3  #: days a row must rise by in one world alone to count: under it, chance (O731)
 LINES_AFTER = " #"  #: parts a night's seeds from the hash of its tradable lines
 NIGHTS_KEPT = 30  #: nights of rows kept
+BASELINE = "simcity_baseline.json"  #: seeds lived on an earlier commit, for a night with none
 
 
 @dataclass(frozen=True)
@@ -61,6 +63,7 @@ class Past:
     by_world: Mapping[str, Mapping[int, int]] | None = None  #: each row's count per world
     risen: Sequence[str] | None = None  #: its alarms, which stand till cleared; None: not kept
     dealt: str = ""  #: how its worlds' faults were dealt (RB-765): "" before it was kept
+    bars: str = ""  #: the `fingerprint` of the bars its worlds were dealt from: "" not kept
 
     def ran(self, world: int) -> bool:
         """Whether this night lived that world, by the range its seeds name."""
@@ -71,12 +74,62 @@ class Past:
 def past(root: Path) -> list[Past]:
     """The nights kept under root, oldest first; none before the first night."""
 
-    def numbered(row: dict[str, Any]) -> dict[Any, Any]:  #: json keys are text: worlds by number
-        return {int(k): v for k, v in row.items()} if all(map(str.isdigit, row)) else row
-
     path = root / FINDINGS
     text = path.read_text("utf-8") if path.exists() else "[]"  # bounded: NIGHTS_KEPT nights
-    return [Past(**night) for night in json.loads(text, object_hook=numbered)]
+    return [Past(**night) for night in json.loads(text, object_hook=_numbered)]
+
+
+def _numbered(row: dict[str, Any]) -> dict[Any, Any]:
+    """A kept row: json keys are text, so its worlds come back by number."""
+    return {int(k): v for k, v in row.items()} if all(map(str.isdigit, row)) else row
+
+
+def _prints(bars: Mapping[str, Sequence[Bar]]) -> dict[str, str]:
+    """Each line's dealt bars' fingerprint: one price, day or volume moved and it is another."""
+    return {line: sha256(repr(_dealt(held)).encode()).hexdigest() for line, held in bars.items()}
+
+
+def fingerprint(bars: Mapping[str, Sequence[Bar]]) -> str:
+    """One fingerprint of every line's dealt bars: a night on another is other worlds (RB-957)."""
+    return sha256(json.dumps(_prints(bars), sort_keys=True).encode()).hexdigest()
+
+
+def _dealt(bars: Sequence[Bar]) -> tuple[Bar, ...]:
+    """The bars a world is dealt from: none after WORLDS_TO, so a later day deals no world again."""
+    return tuple(bar for bar in bars if bar.day <= WORLDS_TO)
+
+
+def keep_baseline(
+    root: Path, night: Past, commit: str, later: Sequence[str], bars: Mapping[str, Sequence[Bar]]
+) -> None:
+    """The baseline (RB-899): a night's seeds lived on the desk's code of commit, with the files
+    taken from a later day, and a fingerprint of the bars of every line its worlds were dealt."""
+    root.mkdir(parents=True, exist_ok=True)
+    kept = {"night": asdict(night), "commit": commit, "later": list(later), "bars": _prints(bars)}
+    (root / BASELINE).write_text(json.dumps(kept, indent=1), encoding="utf-8")
+
+
+def with_baseline(
+    root: Path, nights: Sequence[Past], seeds: str, dealt: str, bars: Mapping[str, Sequence[Bar]]
+) -> tuple[list[Past], tuple[str, ...]]:
+    """The nights a night is judged beside, the baseline first among them only where its seeds
+    have no night of their own on tonight's bars and it was lived on the same seeds, dealing and
+    bars, in place of their nights on other bars (RB-957); and what was said of it: the lines whose
+    bars moved, if any did, and it is set aside (RB-899), or the nights it left out."""
+    path, here = root / BASELINE, fingerprint(bars)
+    mine = [n for n in nights if n.verdict is not None and (n.dealt, n.seeds) == (dealt, seeds)]
+    if not path.exists() or any(n.bars == here for n in mine):
+        return list(nights), ()
+    text = path.read_text("utf-8")  # bounded: one night, its lines' fingerprints
+    kept = json.loads(text, object_hook=_numbered)
+    base, commit, now = Past(**kept["night"]), kept["commit"], _prints(bars)
+    if (base.seeds, base.dealt) != (seeds, dealt):
+        return list(nights), ()
+    if moved := sorted(k for k in now.keys() | kept["bars"] if now.get(k) != kept["bars"].get(k)):
+        return list(nights), (f"baseline of {commit} set aside, bars moved: {', '.join(moved)}",)
+    later, rest = ", ".join(kept["later"]) or "none", [n for n in nights if n not in mine]
+    gone = f"; left out, on other bars: {', '.join(n.at for n in mine)}" if mine else ""
+    return [base, *rest], (f"set beside the baseline of {commit}, files from later: {later}{gone}",)
 
 
 def keep(root: Path, nights: Sequence[Past]) -> None:
@@ -173,16 +226,26 @@ def begun(root: Path, at: datetime, worlds: Sequence[int], lines: Iterable[str] 
 
 
 def ended(
-    root: Path, at: datetime, nights: Sequence[Past], night: Night, seeds: str, dealt: str = ""
+    root: Path,
+    at: datetime,
+    nights: Sequence[Past],
+    night: Night,
+    seeds: str,
+    dealt: str = "",
+    bars: Mapping[str, Sequence[Bar]] | None = None,  #: the lines its worlds were dealt, by symbol
 ) -> Night:
-    """The night, red for what rose tonight (worlds with no night of their own are set beside the
-    last good one too) or still stands; any other row a red night left is said until gone."""
+    """The night, red for what rose tonight (worlds with no night of their own are set beside
+    their baseline lived on the same bars, else the last good one too) or still stands; any other
+    row a red night left is said until gone, whatever the baseline."""
+    base, words = with_baseline(root, nights, seeds, dealt, bars or {})
+    print_ = fingerprint(bars or {})
     last = beside(night.worlds, nights, seeds)
     own = any(n.seeds == seeds for n in last)
     kept = [n for n in nights if n.risen is not None or n.verdict == "RED"]  #: no old green repeat
     reds = [n for n in kept if n.seeds == seeds or not own][-1:]
     said = [a for n in reds for a in standing(night, n, nights[: nights.index(n)])]
-    for before in (nights, nights if own else [n for n in nights if n.verdict == "GREEN"]):
+    good = base if own or len(base) > len(nights) else [n for n in base if n.verdict == "GREEN"]
+    for before in (base, good):
         said += alarms(night.rows, night.worlds, before, seeds, dealt)
     rose = tuple(dict.fromkeys(said))
     risen = [k for k in night.rows if any(f": {k} (" in said for said in rose)]
@@ -191,10 +254,11 @@ def ended(
         left = [k for k in last[-1].rows if last[-1].verdict == "RED" and "left out: " not in k]
     again = tuple(k for k in night.rows if k in left and k not in risen)
     died = tuple(f"night {n.at} ended with no verdict" for n in nights[-1:] if n.verdict is None)
+    died += words
     night = replace(night, alarms=rose, again=again, died=died)
     verdict, left = "GREEN" if night.green else "RED", [*again, *risen]
     by_world = {k: dict(f.by_world) for k, f in night.rows.items()}
-    told = (night.worlds, verdict, night.counts(), seeds, left, by_world, rose, dealt)
+    told = (night.worlds, verdict, night.counts(), seeds, left, by_world, rose, dealt, print_)
     keep(root, [*nights, Past(at.isoformat(), *told)])
     return night
 
@@ -222,7 +286,7 @@ class Night:
     rows: Mapping[str, Finding]  #: every finding of the night, its count and first world
     alarms: tuple[str, ...] = ()  #: the rows new or doubled since the last night that ended
     again: tuple[str, ...] = ()  #: the rows an earlier red night left unexplained, seen again
-    died: tuple[str, ...] = ()  #: the night before, if it died with no verdict: told, never red
+    died: tuple[str, ...] = ()  #: told, never red: a night before with no verdict, the baseline
 
     @property
     def bare(self) -> tuple[str, ...]:
@@ -278,7 +342,8 @@ def _market(archive: Archive, rng: random.Random) -> dict[Line, tuple[Bar, ...]]
     """A WORLD'S MARKET: every saved line on its own days from its own first bar, each bar's shape
     kept against the close before it, to the penny; the days dealt again a MONTH at a time."""
     market = {}
-    for line, bars in sorted(archive.items(), key=lambda item: item[0].symbol):
+    for line, saved in sorted(archive.items(), key=lambda item: item[0].symbol):
+        bars = _dealt(saved)
         steps = list(pairwise(bars))
         months = [steps[at : at + MONTH] for at in range(0, len(steps), MONTH)]
         rng.shuffle(months)

@@ -3,7 +3,9 @@ a recorded size, stop or signal that differs fails naming the fill and the field
 
 from __future__ import annotations
 
+import ast
 import csv
+import shutil
 import sys
 from collections import Counter
 from dataclasses import replace
@@ -45,11 +47,34 @@ STORE = partial(intraday.session, Path("no-store"))  #: the daily fills read no 
 
 
 @pytest.fixture(scope="module")
-def lived(
-    tmp_path_factory: pytest.TempPathFactory,
-) -> tuple[tuple[Fill, ...], dict[str, Decimal]]:
-    """The scenes' months lived at the pretend broker: the desk's own ledger and stop levels."""
-    return _lived(tmp_path_factory.mktemp("desk"))
+def desk_base(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The folder the shared life of the months is lived in (the desk's data folder)."""
+    return tmp_path_factory.mktemp("desk")
+
+
+@pytest.fixture(scope="module")
+def counted() -> list[int]:
+    """The holdings each day's end held, as the shared life's counts watched them."""
+    return []
+
+
+@pytest.fixture(scope="module")
+def lived(desk_base: Path, counted: list[int]) -> tuple[tuple[Fill, ...], dict[str, Decimal]]:
+    """The scenes' months lived once at the pretend broker, each day's four owner counts
+    watched against the broker's own shares: the desk's own ledger and stop levels."""
+    publish, counts, added = day.publish, simcity_fills._Counts(), [0]
+
+    def checked(root: Path, *rest: Any) -> day_parts.Record:
+        new = book.fills(root)[added[0] :]
+        added[0] += len(new)
+        assert [m for f in new for m in counts.add(f)] == []
+        assert counts.of(*simcity_fills._Owner) == dict(rest[1].holdings())
+        counted.append(len(rest[1].holdings()))
+        return publish(root, *rest)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(day, "publish", checked)
+        return _lived(desk_base / command.ROOT)
 
 
 def _lived(root: Path) -> tuple[tuple[Fill, ...], dict[str, Decimal]]:
@@ -449,22 +474,12 @@ def test_each_owners_shares_are_counted_after_every_fill_and_a_wrong_count_names
         assert [f"{m.fill} {m.field}" for m in found] == want
 
 
+@pytest.mark.usefixtures("lived")
 def test_the_owners_counts_add_up_to_the_brokers_own_shares_after_every_day(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    counted: list[int],
 ) -> None:
     """The months lived: at each day's end the four counts together are what the broker holds."""
-    seen, publish = list[int](), day.publish
-
-    def checked(root: Path, *rest: Any) -> day_parts.Record:
-        counts = simcity_fills._Counts()
-        assert [m for f in book.fills(root) for m in counts.add(f)] == []
-        assert counts.of(*simcity_fills._Owner) == dict(rest[1].holdings())
-        seen.append(len(rest[1].holdings()))
-        return publish(root, *rest)
-
-    monkeypatch.setattr(day, "publish", checked)
-    _lived(tmp_path)
-    assert len(seen) > 50 and max(seen) >= 3
+    assert len(counted) > 50 and max(counted) >= 3
 
 
 def test_a_buy_counted_at_its_live_price_replays_at_the_live_price_the_desk_kept(
@@ -506,14 +521,19 @@ def test_a_buy_counted_at_its_live_price_replays_at_the_live_price_the_desk_kept
 
 
 def test_the_command_sizes_each_desk_buy_at_the_live_price_its_size_row_kept(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    lived: tuple[tuple[Fill, ...], dict[str, Decimal]],
+    desk_base: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Root-blocker row 751: the nightly replay of 23 Dec still read ISF's 3 Dec buy as 187 where
     the ledger kept 186, as the command hands the replay no live price, though each buy's size
     row keeps the price its shares were counted at. The command sizes a desk buy at that kept
     price, and names a buy with no size row as not judged, never a wrong size."""
     root = tmp_path / command.ROOT
-    fills, stops = _lived(root)
+    shutil.copytree(desk_base, tmp_path, dirs_exist_ok=True)
+    fills, stops = lived
     i = next(k for k, f in enumerate(fills) if f.quantity > 0)
     f = fills[i]
     line = next(x for x in CLEAN if x.symbol == f.symbol)
@@ -555,14 +575,19 @@ def test_the_command_sizes_each_desk_buy_at_the_live_price_its_size_row_kept(
 
 
 def test_the_command_replays_each_buy_at_the_live_price_its_size_row_kept_and_names_one_with_none(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    lived: tuple[tuple[Fill, ...], dict[str, Decimal]],
+    desk_base: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Root-blocker row 751: the nightly replay of 23 Dec still read ISF's 3 Dec buy as 187 where
     the ledger kept 186, as the command hands the replay no live price, though each buy's size
     row keeps the price its shares were counted at. The command sizes a desk buy at that kept
     price, and names a buy with no size row as not judged, never a wrong size."""
     root = tmp_path / command.ROOT
-    fills, stops = _lived(root)
+    shutil.copytree(desk_base, tmp_path, dirs_exist_ok=True)
+    fills, stops = lived
     i = next(k for k, f in enumerate(fills) if f.quantity > 0)
     f = fills[i]
     line = next(x for x in CLEAN if x.symbol == f.symbol)
@@ -674,3 +699,22 @@ def test_a_buy_after_a_buy_back_past_flat_is_named_never_a_crash() -> None:
     for f in told:
         wrong += counts.add(f)
     assert [f"{m.fill} {m.field}" for m in wrong] == ["1 size", "2 shares"]
+
+
+def test_the_months_are_lived_once_for_every_test_that_reads_them_as_lived() -> None:
+    """RB-891: each life of the scenes' months costs 16 to 45 seconds; one shared life serves
+    every test that reads it, and only the earlier fee schedule's test lives them on its own."""
+    tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    living = [
+        f.name
+        for f in tree.body
+        if isinstance(f, ast.FunctionDef)
+        and f.name != "_lived"
+        and any(isinstance(n, ast.Name) and n.id == "_lived" for n in ast.walk(f))
+    ]
+    tests = [name for name in living if name.startswith("test_")]
+    shared = [name for name in living if not name.startswith("test_")]
+    assert tests == [
+        "test_a_buy_sized_under_an_earlier_fee_schedule_replays_under_the_fees_of_its_day"
+    ], f"tests living the months again by themselves: {tests}"
+    assert len(shared) == 1, f"the months lived by {shared}, not one shared life"

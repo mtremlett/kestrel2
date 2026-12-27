@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import pytest
 from test_strategy import _walk
 
 from lab import universe
@@ -28,4 +29,181 @@ def test_the_grind_takes_his_lines_first_carries_on_and_says_its_day(tmp_path: P
     assert "hours left" in first, first
     second = grind.run("ema_cross", SETTINGS, lines, lambda _: walk, tmp_path, most=10)
     assert second.startswith("ema_cross: 3 of 3 lines done, 9 settings tried, 0 left"), second
-    assert len(list(tmp_path.iterdir())) == 3, "one file a line"
+    assert len(list(tmp_path.glob("*.jsonl"))) == 3, "one file a line"
+
+
+def test_the_grind_writes_each_searched_lines_page_of_its_best_three(tmp_path: Path) -> None:
+    """RB-912: after the grind searches a line, that line's page of its best three settings by
+    yearly return after costs sits beside its kept rows, read from them, never run again."""
+    from lab import grid_search, grind, ticker_page
+
+    lines, walk = grind.order(universe.UNIVERSE[:4])[:3], _walk(3, 400)
+    grind.run("ema_cross", SETTINGS, lines, lambda _: walk, tmp_path, most=4)
+    for line, searched in zip(lines, (True, True, False), strict=True):
+        name = f"ema_cross-{line.venue}-{line.symbol}"
+        page = tmp_path / f"{name}.txt"
+        assert page.is_file() is searched, (line.symbol, searched)
+        if searched:
+            found = grid_search.search("ema_cross", walk, (), tmp_path / f"{name}.jsonl", 0)
+            words = ticker_page.page("ema_cross", line.symbol, ticker_page.best(found, walk, 3))
+            assert page.read_text(encoding="utf-8").rstrip("\n") == words
+    assert len(list(tmp_path.glob("*.jsonl"))) == 2, "one file of kept rows a searched line"
+
+
+def test_the_grind_passes_over_a_line_with_no_prices_by_name_and_walks_on(tmp_path: Path) -> None:
+    """RB-946 (1): a line with no bar before the seal is passed over by name; the walk goes on."""
+    from lab import grind
+
+    lines, walk = grind.order(universe.UNIVERSE[:4])[:3], _walk(3, 400)
+    empty = lines[1]
+    said = grind.run(
+        "ema_cross", SETTINGS[:2], lines, lambda ln: () if ln == empty else walk, tmp_path, 10
+    )
+    assert said.startswith("ema_cross: 2 of 3 lines done, 4 settings tried, 0 left"), said
+    assert f"passed over {empty.symbol}: no prices before the seal" in said, said
+    kept = {p.name for p in tmp_path.glob("*.jsonl")}
+    assert kept == {f"ema_cross-{ln.venue}-{ln.symbol}.jsonl" for ln in (lines[0], lines[2])}
+
+
+def test_the_grind_walks_every_family_given_one_after_another(tmp_path: Path) -> None:
+    """RB-946 (2): several families are walked in turn, each over every line, one day line each."""
+    from lab import grind
+
+    lines, walk = grind.order(universe.UNIVERSE[:4])[:2], _walk(3, 400)
+    ranges = {"ema_cross": ((5, 21), (9, 21)), "roc": ((10, 0), (20, 0))}
+    said = grind.walk(ranges, lines, lambda _: walk, tmp_path, 100).splitlines()
+    assert len(said) == 3, said
+    assert said[0].startswith("ema_cross: 2 of 2 lines done, 4 settings tried"), said
+    assert said[1].startswith("roc: 2 of 2 lines done, 4 settings tried"), said
+    assert len(list(tmp_path.glob("*.jsonl"))) == 4
+    short = tmp_path / "short"
+    short.mkdir()
+    said = grind.walk(ranges, lines, lambda _: walk, short, 3).splitlines()
+    assert said[0].startswith("ema_cross: 1 of 2 lines done, 3 settings tried"), said
+    assert said[1].startswith("roc: 0 of 2 lines done, 0 settings tried"), said
+    assert not list(short.glob("roc-*.jsonl"))
+
+
+def test_every_line_gets_its_wide_pass_before_any_line_gets_a_close_one(tmp_path: Path) -> None:
+    """RB-962 (1): `walk(..., wide=n)` first tries n settings of each family spread from the first
+    to the last of its range on every line, before any line gets another; a short call leaves no
+    line past its wide share, and a later call goes on to the rest. The day says the wide pass."""
+    from lab import grid_search, grind
+
+    lines, walk = grind.order(universe.UNIVERSE[:4])[:3], _walk(3, 400)
+    ranges = {
+        "ema_cross": ((5, 21), (9, 21), (12, 50), (20, 100)),
+        "roc": ((10, 0), (20, 0), (30, 0), (40, 0)),
+    }
+
+    def held(folder: Path, family: str, line: object) -> set[tuple[int, ...]]:
+        file = folder / f"{family}-{line.venue}-{line.symbol}.jsonl"  # type: ignore[attr-defined]
+        if not file.is_file():
+            return set()
+        return {row.setting for row in grid_search.search(family, walk, (), file, 0).rows}
+
+    said = grind.walk(ranges, lines, lambda _: walk, tmp_path, 12, wide=2)
+    for family, settings in ranges.items():
+        for line in lines:
+            assert held(tmp_path, family, line) == {settings[0], settings[-1]}, (family, line)
+    assert "wide pass: 2 families, 3 of 3 lines" in said, said
+    short = tmp_path / "short"
+    short.mkdir()
+    grind.walk(ranges, lines, lambda _: walk, short, 5, wide=2)
+    assert all(len(held(short, f, ln)) <= 2 for f in ranges for ln in lines)
+    grind.walk(ranges, lines, lambda _: walk, tmp_path, 100, wide=2)
+    for family, settings in ranges.items():
+        for line in lines:
+            file = tmp_path / f"{family}-{line.venue}-{line.symbol}.jsonl"
+            rows = grid_search.search(family, walk, (), file, 0).rows
+            close = set(grind.close(settings, 2, rows))
+            assert held(tmp_path, family, line) == {settings[0], settings[-1]} | close
+
+
+def test_the_close_look_tries_only_between_two_neighbouring_spaced_settings_that_both_earned() -> (
+    None
+):
+    """RB-962 (2): `grind.close(settings, count, rows)` is the closer look after a spaced one of
+    `count` settings: only the settings between two neighbouring spaced settings that both earned
+    a yearly return above nothing after costs under at least one stop; never the spaced ones."""
+    from lab import grid_search, grind
+
+    settings = tuple((n,) for n in range(2, 12))
+    spaced = ((2,), (5,), (8,), (11,))
+
+    def rows(earned: set[tuple[int, ...]]) -> list[grid_search.Row]:
+        out = []
+        for s in spaced:
+            out.append(grid_search.Row(s, "fixed", (), None, -0.02, None, None))
+            yearly = 0.05 if s in earned else None
+            out.append(grid_search.Row(s, "trail", (), None, yearly, None, None))
+        return out
+
+    assert tuple(grind.close(settings, 4, rows({(2,), (5,), (11,)}))) == ((3,), (4,))
+    assert tuple(grind.close(settings, 4, rows({(11,)}))) == ()
+    assert tuple(grind.close(settings, 4, rows({(2,), (8,)}))) == ()
+    every = tuple(s for s in settings if s not in spaced)
+    assert tuple(grind.close(settings, 4, rows(set(spaced)))) == every
+
+
+def test_a_line_given_only_its_spaced_look_is_sampled_never_done(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-962 (4): a line holding only some of a family's range is sampled, never done."""
+    from lab import grind
+
+    monkeypatch.setattr(grind, "close", lambda *_: ())
+    lines, walk = grind.order(universe.UNIVERSE[:4])[:3], _walk(3, 400)
+    ranges = {
+        "ema_cross": ((5, 21), (9, 21), (12, 50), (20, 100)),
+        "roc": ((10, 0), (20, 0), (30, 0), (40, 0)),
+    }
+    said = grind.walk(ranges, lines, lambda _: walk, tmp_path, 100, wide=2).splitlines()
+    for family in ranges:
+        (day,) = [s for s in said if s.startswith(f"{family}: ")]
+        assert day.startswith(f"{family}: 0 of 3 lines done"), day
+        assert "3 lines sampled, never called full" in day, day
+
+
+def test_the_grind_tells_every_try_counted_across_lines_and_families(tmp_path: Path) -> None:
+    """RB-827: every setting under every stop on every line and family is one try, told and
+    given back for the luck rung, whatever this call itself tried."""
+    from lab import grind
+
+    lines, walk = grind.order(universe.UNIVERSE[:4])[:3], _walk(3, 400)
+    ranges = {
+        "ema_cross": ((5, 21), (9, 21), (12, 50), (20, 100)),
+        "roc": ((10, 0), (20, 0), (30, 0), (40, 0)),
+    }
+    said = grind.walk(ranges, lines, lambda _: walk, tmp_path, 100).splitlines()
+    assert said[-1].startswith("tries counted: 72"), said
+    assert grind.tries(tmp_path) == 72
+    again = grind.walk(ranges, lines, lambda _: walk, tmp_path, 100).splitlines()
+    assert again[-1].startswith("tries counted: 72"), again
+
+
+def test_a_line_with_nothing_left_is_known_without_opening_its_kept_rows(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A finished line's note gives its day and tries; other bars still open its rows, refused."""
+    from lab import grind
+
+    lines, walk = grind.order(universe.UNIVERSE[:4])[:2], _walk(3, 400)
+    ranges = {"ema_cross": SETTINGS[:2]}
+    grind.walk(ranges, lines, lambda _: walk, tmp_path, 100)
+    opened: list[str] = []
+    real = Path.open
+
+    def watched(self: Path, *args: object, **kwargs: object) -> object:
+        if self.suffix == ".jsonl":
+            opened.append(self.name)
+        return real(self, *args, **kwargs)  # type: ignore[call-overload]
+
+    monkeypatch.setattr(Path, "open", watched)
+    said = grind.walk(ranges, lines, lambda _: walk, tmp_path, 100).splitlines()
+    assert opened == [], f"kept rows opened again: {opened}"
+    assert said[0].startswith("ema_cross: 2 of 2 lines done, 4 settings tried, 0 left"), said
+    assert said[-1].startswith("tries counted: 12"), said
+    other = _walk(4, 400)
+    with pytest.raises(ValueError, match="carry on refused"):
+        grind.walk(ranges, lines, lambda ln: other if ln == lines[1] else walk, tmp_path, 100)

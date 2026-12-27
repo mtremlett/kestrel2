@@ -1,10 +1,13 @@
 """The market rung asked of each real strategy on the board."""
 
+from pathlib import Path
+
 import pytest
 from test_lab_judge_board import Built, _given, built  # noqa: F401 - the one board, built once
 
 from lab import judge
 from lab import judge_board as jb
+from lab.judge_kept import Store
 
 
 def test_the_board_asks_what_is_left_of_each_strategy_after_the_market(
@@ -17,8 +20,37 @@ def test_the_board_asks_what_is_left_of_each_strategy_after_the_market(
     assert "market no (left 2.0)" in built.rows["idle"]
 
 
+@pytest.fixture(scope="module")
+def proved() -> tuple[judge.Rung, ...]:
+    """Each rung's proof asked through the board's kept store: read back where its hash is kept."""
+    return jb._proved(Store(jb.PROOFS))
+
+
 @pytest.mark.parametrize("rung", jb.BOARD_RUNGS, ids=lambda rung: rung.name)
-def test_each_rung_the_board_asks_is_right_on_every_market_planted_for_it(rung: judge.Rung) -> None:
+def test_each_rung_the_board_asks_is_right_on_every_market_planted_for_it(
+    rung: judge.Rung, proved: tuple[judge.Rung, ...]
+) -> None:
     """The real proof `_up` keeps, a rung a test: hidden in one board's setup, the lot ran one after
     another for 185 to 265 s, and only the market rung's was read (RB-393)."""
-    assert jb._stands(rung), f"the {rung.name} rung is wrong on a market planted for it"
+    assert rung in proved, f"the {rung.name} rung is wrong on a market planted for it"
+
+
+def test_a_rungs_planted_proof_is_made_once_and_read_back_after(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """RB-931: a rung's proof is kept under the hash of what made it; asked again it is read back,
+    its planted markets never made a second time."""
+    made: list[str] = []
+
+    def stands(rung: judge.Rung) -> bool:
+        made.append(rung.name)
+        return True
+
+    monkeypatch.setattr(jb, "_stands", stands)
+    first = jb._proved(Store(tmp_path))
+    second = jb._proved(Store(tmp_path))
+    assert first == second == jb.BOARD_RUNGS
+    for rung in jb.BOARD_RUNGS:
+        assert (
+            made.count(rung.name) == 1
+        ), f"the {rung.name} proof was made {made.count(rung.name)} times"

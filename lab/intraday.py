@@ -22,7 +22,7 @@ import sqlite3
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import closing
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import ClassVar
@@ -109,6 +109,45 @@ class IntradayMeanReversion:
         return bar.close < lower_band(mean, self.closes.deviation())
 
 
+BUY_AT, SELL_AT = time(11, 0), time(13, 30)  #: London clock times a bar's end is read against
+MEND_STOP = Decimal("0.01")  #: the share under the buying close at which a close sells at once
+MEND_MINUTES = 330  #: an LSE session from its 08:00 open to the 13:30 sale
+
+
+class MorningMend:
+    """A London-traded line on US shares bought at the close of the bar ending 11:00 London when
+    that close is under the session's first open, sold at the close of the bar ending 13:30 or at
+    the first close a hundredth or more under its buying close; nothing else (the 17 Dec find)."""
+
+    span: ClassVar[Span] = Span.FIVE_MINUTES
+    picked_from: ClassVar[int] = 34_335  #: the variants the 17 Dec search picked this from
+
+    @staticmethod
+    def needs(span: Span) -> int:
+        """The bars a session must hold for the rule to trade at all: its open to the sale."""
+        return MEND_MINUTES // span.value
+
+    def __init__(self, venue: str = "LSE") -> None:
+        self.venue = venue
+        self.opened: datetime | None = None
+        self.first = self.bought = Decimal(0)
+
+    def step(self, bar: Candle, holding: bool) -> bool:
+        """Shown the next bar after its close: whether to be in the market from here."""
+        found = venues.open_at(self.venue, bar.start)
+        if found is None:
+            raise ValueError(f"{bar.start}: outside {self.venue}'s session")
+        if found.open != self.opened:
+            self.opened, self.first = found.open, bar.open
+        end = venues.uk_time(bar.start + timedelta(minutes=self.span.value)).time()
+        if holding:
+            return end < SELL_AT and bar.close > self.bought * (1 - MEND_STOP)
+        if end == BUY_AT and bar.close < self.first:
+            self.bought = bar.close
+            return True
+        return False
+
+
 def priced(
     line: Line,
     decisions: Sequence[IntradayDecision],
@@ -167,6 +206,7 @@ RULES: dict[str, type[OpeningRangeBreakout] | type[IntradayMeanReversion]] = {
     "opening_range_breakout": OpeningRangeBreakout,
     "intraday_mean_reversion": IntradayMeanReversion,
 }
+UNSET_RULES = {"morning_mend": MorningMend}  #: rules written, refused by name, in no set yet
 WORDS = {  #: each span's word in a trial's name, the span the store holds it as, its own name
     Span.ONE_MINUTE: ("one-minute", "1m", "1m"),
     Span.FIVE_MINUTES: ("five-minute", store.FIVE, store.FIVE),

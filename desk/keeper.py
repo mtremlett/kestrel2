@@ -44,6 +44,7 @@ from desk.lines import ADJUSTED, LINES, POLLED_LINES, POUND, REFERENCE, TRADED, 
 from desk.store import Bar, Refused
 
 DAILY, HOT = "daily", bars.LIVE
+FEED_SAID = "feed_said.txt"  #: beside the live database: the lines whose stale feed was said
 CLASHES_SAID = "clashes_said.txt"  #: beside the live database: each roll-up clash, as said once
 RULES = hashlib.sha256(  #: a hash of every desk/store*.py: a record of another is cleaned again
     b"\0".join(
@@ -263,7 +264,7 @@ def parked_live(hot: Path, lines: Sequence[Line], now: datetime) -> dict[str, st
 
 def watch(hot: Path, lines: Sequence[Line], now: datetime) -> dict[str, str]:
     """THE FIVE-MINUTE WATCH: each line in its venue's hours, open for LATE, named green under
-    TIMELY behind, LATE with its minutes from TIMELY, MISSING with no ended bar this session."""
+    TIMELY behind, LATE from TIMELY, BLIND from LATE (parked), MISSING with no ended bar."""
     told = {}
     for line in lines:
         session = venues.open_at(line.venue, now)
@@ -278,15 +279,38 @@ def watch(hot: Path, lines: Sequence[Line], now: datetime) -> dict[str, str]:
             told[line.symbol] = "MISSING: no five-minute bar this session"
             continue
         behind = now - max(ends)
-        name = "green" if behind < TIMELY else "LATE"
+        name = "green" if behind < TIMELY else "LATE" if behind < LATE else "BLIND"
         told[line.symbol] = f"{name}: newest bar ended {behind.seconds // 60} minutes ago"
     for venue in {line.venue for line in lines if line.symbol in told}:
         mine = [told[line.symbol] for line in lines if line.venue == venue and line.symbol in told]
-        if len(mine) > 1 and all(said.startswith("LATE") for said in mine):
+        if len(mine) > 1 and all(said.startswith(("LATE", "BLIND")) for said in mine):
             told[venue] = (
                 f"LATE: the whole {venue} feed is delayed; first check the login the paper "
                 "account's shared market data is set to, and the broker's error 162"
             )
+    return told
+
+
+def alarms(hot: Path, lines: Sequence[Line], now: datetime) -> list[str]:
+    """THE FEED ALARM: a line is said stale once when it turns LATE or MISSING, and well once when
+    it turns back; a line outside its venue's hours says nothing and keeps what was said."""
+    said = hot.with_name(FEED_SAID)
+    kept = said.read_text("utf-8") if said.is_file() else ""  # bounded: one symbol per line
+    held = set(kept.split())
+    told, seen = [], set(held)
+    mine = {line.symbol for line in lines}
+    for symbol, words in watch(hot, lines, now).items():
+        if symbol not in mine:
+            continue  # a whole-venue finding is the same news as its lines
+        down = not words.startswith("green")
+        if down and symbol not in held:
+            told.append(f"{symbol} feed has gone stale: {words}")
+            seen.add(symbol)
+        elif not down and symbol in held:
+            told.append(f"{symbol} feed is well again: {words}")
+            seen.discard(symbol)
+    if seen != held:
+        said.write_text("".join(f"{s}\n" for s in sorted(seen)), "utf-8")
     return told
 
 
@@ -401,6 +425,14 @@ def _weathered(home: Path) -> tuple[str, bool]:
     return "weather: recorded the market weather of every day not yet held", False
 
 
+def _fed(hot: Path, now: datetime) -> list[str]:
+    """The traded lines' feed by line, with the once-only alarm; a shut market says nothing."""
+    if not (fed := watch(hot, TRADED, now)):
+        return []
+    told = "".join(f"; {words}" for words in alarms(hot, TRADED, now))
+    return [f"five-minute feed, by line: {fed}{told}"]
+
+
 def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | None = None) -> int:
     """THE COMMAND: what was done, a line each; a miss on stderr, exit 1. `--live`: one-minute bars;
     `--stream`: US trades held; `--polled 5|15|60`: a ramped round; `--roll`: live to long db."""
@@ -413,7 +445,7 @@ def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | N
     elif args == ["--live"]:
         ask = live.minutes(home, home / HOT)
         words, missed = keeper_live.minute_round(home / HOT, TRADED, now, ask)
-        done = [words]
+        done = [words, *_fed(home / HOT, now)]
     elif args == ["--stream"]:
         done = [keeper_live.resident(home, home / HOT, now)]
     elif len(args) == 2 and args[0] == "--polled":
@@ -427,8 +459,7 @@ def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | N
         done += rolled(home / HOT, TRADED, now)
         if stopped := parked_live(home / HOT, TRADED, now):
             done.append(f"parked live, not traded: {stopped}")
-        if fed := watch(home / HOT, TRADED, now):
-            done.append(f"five-minute feed, by line: {fed}")
+        done += _fed(home / HOT, now)
         studied = [line for line in POLLED_LINES if line not in TRADED]
         missed += [f"stale: {words}" for words in stale(home / HOT, TRADED, now)]
         done += [f"stale, not traded: {words}" for words in stale(home / HOT, studied, now)]

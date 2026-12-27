@@ -554,11 +554,13 @@ def utter(one: One) -> str:
     """The instruction, and what to do if a sale of his own at a limit holds the shares it needs:
     that Trading 212 then refuses is not known, so it is not said as known."""
     sale = " and ".join(shown(level, one.seen.held.unit) for level in one.order.limits)
-    if not sale:
-        return _uttered(one)
-    return (
-        f"{_uttered(one)}. If the app refuses, cancel your order to sell at {sale}, then try again"
-    )
+    said = _uttered(one)
+    if sale:
+        said += f". If the app refuses, cancel your order to sell at {sale}, then try again"
+    dip = one.mind.dip
+    if one.mind.near and dip is not None:
+        said += f". Your own stop is TOO TIGHT: a normal dip of this fund falls {dip:.1%}"
+    return said
 
 
 def _uttered(one: One) -> str:

@@ -77,6 +77,7 @@ def test_a_line_with_no_bar_yet_is_told_so_and_never_calm() -> None:
     # VUAG held at its close: 4 x (-3) + 2 x (100 - 100.50) = -13.00, less the buy's costs.
     assert _report({"EQQQ": "297"}).splitlines()[1:] == [
         f"{_day(-13 - _cost(Decimal(201)))} since Fri close, after costs",
+        "⚠️ No fresh price for VUAG, the market: the day's figure holds them at the Fri close",
         "🔴 EQQQ 4 sh -1.00% since Fri close",
         "⚪ VUAG 12 sh no bar yet",
         "⚪ Holding the market: no bar yet",
@@ -162,7 +163,7 @@ def test_the_day_names_the_close_it_is_measured_from_and_a_short_bought_back_is_
         round_.five(EQQQ, [])
     lines = pnl.told(tmp_path, tmp_path / keeper.HOT, daily, {}, Decimal(1000), NOW).splitlines()
     assert lines[1].endswith("since Thu close, after costs")
-    assert [row.split()[1] for row in lines[2:-2]] == ["EQQQ", "VUAG"]
+    assert [row.split()[1] for row in lines[3:-2]] == ["EQQQ", "VUAG"]
 
 
 def test_the_message_is_read_from_the_ledger_the_bars_and_the_halts(tmp_path: Path) -> None:

@@ -6,7 +6,9 @@ three stops (`presets.STOP_BLOCKS`): bought at the open of the bar after the one
 sold alike, each leg paying the desk's cost table for a pound line (`judge_book.Costs`) on the paper
 desk's capital. A setting's rows are one line of the file, written as it ends, so a stopped search
 called again carries on from the first setting the file lacks and ends with an unbroken one's rows.
-A bar of the sealed last year (`history_bars.SEALED_TO`) is refused, and no bar of it is read."""
+A bar of the sealed last year (`history_bars.SEALED_TO`) is refused, and no bar of it is read.
+Hourly bars are searched alike (RB-995), an hour by the day it starts; a year is counted in the
+days the bars cover, its Sharpe in the bars those days make."""
 
 from __future__ import annotations
 
@@ -14,8 +16,9 @@ import hashlib
 import json
 import os
 import sys
-import time
+import time as timer
 from collections.abc import Mapping, Sequence
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import NamedTuple
@@ -23,14 +26,122 @@ from typing import NamedTuple
 import numpy as np
 from numpy.typing import NDArray
 
+from desk import bars as store
 from desk import command
+from desk.spans import EPOCH, Timed
 from desk.store import Bar
 from lab import cell, history_bars, judge_book, universe
 from lab.presets import STOP_BLOCKS
 from lab.worlds import YEAR
 
-#: Each family's whole range: EMA_CROSS's fast and slow from 5 to 201, fast below slow (19,306).
-WHOLE_RANGES = {"ema_cross": tuple((f, s) for f in range(5, 202) for s in range(f + 1, 202))}
+#: Each family the fast engine answers (`cell.FAMILIES`), its whole range, none over 100,000:
+#: ema_cross fast and slow 5 to 201, fast below slow (19,306); roc length 1 to 250 by level 0 to 20
+#: per cent (5,250); ichimoku short 3 to 30 by 3, middle 10 to 100 by 6 and long 20 to 200 by 10,
+#: each above the one before (spaced: every span would pass 100,000); parabolic_sar step 1 to 20
+#: and ceiling 10 to 50 hundredths, ceiling not below step (820); obv average length 2 to 250;
+#: the four mean reversions of their own files (z-score tenths, RSI range,
+#: stochastic RSI, money flow) at his whole ranges; his Bollinger band mean reversion whole (band
+#: 10 to 40, low 10 to 30 per cent, run 1 to 4, high 60 to 90: 80,724). Spaced, each whole range
+#: passing 100,000: RSI mean reversion (length 7 to 21, trend 5 to 201 by 2, buy 30 to 45 and sell
+#: 55 to 70 by 5: 23,760); EMA pullback and reclaim (trend over entry, both 5 to 201 by 4, RSI 7 to
+#: 21 by 7, its max 55 to 70 by 5: 14,700); RSI momentum (exit under trend, both 5 to 201 by 8, RSI
+#: 7 to 21 by 7, buy 45 to 60 by 5, sell 65 to 85 by 5: 18,000).
+WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
+    "ema_cross": tuple((f, s) for f in range(5, 202) for s in range(f + 1, 202)),
+    "roc": tuple((n, level) for n in range(1, 251) for level in range(21)),
+    "ichimoku": tuple(
+        (a, b, c)
+        for a in range(3, 31, 3)
+        for b in range(10, 101, 6)
+        for c in range(20, 201, 10)
+        if a < b < c
+    ),
+    "parabolic_sar": tuple((s, c) for s in range(1, 21) for c in range(10, 51) if c >= s),
+    "obv": tuple((n,) for n in range(2, 251)),
+    "rel_volume_breakout": tuple(
+        (n, tenths, h)
+        for n in range(5, 51, 5)
+        for tenths in range(12, 31, 3)
+        for h in range(5, 61, 5)
+    ),
+    "triple_ema_stack": tuple(
+        (a, b, c)
+        for a in range(5, 202, 4)
+        for b in range(a + 4, 202, 4)
+        for c in range(b + 4, 202, 4)
+    ),
+    "price_vs_ema_vs_time": tuple((n,) for n in range(5, 202)),
+    "donchian_breakout": tuple(
+        (hi, lo, n) for hi in range(10, 81, 2) for lo in range(8, 81, 2) for n in range(5, 202, 10)
+    ),
+    "keltner_breakout": tuple(
+        (n, days, mult) for n in range(5, 202) for days in range(10, 21) for mult in (15, 20, 25)
+    ),
+    "bb_squeeze_breakout": tuple(
+        (n, look, k) for n in range(10, 41) for look in range(10, 41) for k in (15, 20, 25)
+    ),
+    "macd_zero_cross": tuple(
+        (f, s, t) for f in range(5, 13) for s in range(20, 61) for t in range(5, 202)
+    ),
+    "cci_trend": tuple(
+        (n, level, avg)
+        for n in range(10, 31)
+        for level in range(50, 101, 25)
+        for avg in range(5, 202)
+    ),
+    "cci_mean_revert": tuple(
+        (n, buy, sell)
+        for n in range(10, 31)
+        for buy in range(100, 151, 25)
+        for sell in range(50, 101, 25)
+    ),
+    "rsi_trend_50": tuple((n, avg) for n in range(7, 22) for avg in range(5, 202)),
+    "ema_distance_revert": tuple((n, pct) for n in range(5, 202) for pct in range(5, 21, 5)),
+    "williams_r": tuple(
+        (n, low, high) for n in range(5, 31) for low in range(5, 16) for high in range(5, 16)
+    ),
+    "z_score_mean_revert": tuple(
+        (n, z_in, z_out) for n in range(20, 121) for z_in in range(5, 26) for z_out in (0, 5)
+    ),
+    "rsi_range_grid": tuple(
+        (n, under, over) for n in range(5, 56) for under in range(1, 41) for over in range(60, 91)
+    ),
+    "stoch_rsi_revert": tuple(
+        (n, buy, sell) for n in range(7, 22) for buy in (10, 20, 30) for sell in (70, 80, 90)
+    ),
+    "mfi_revert": tuple(
+        (n, buy, sell) for n in range(7, 22) for buy in (20, 30, 40) for sell in (60, 70, 80)
+    ),
+    "bbands_mean_revert": tuple(
+        (n, low, run, high)
+        for n in range(10, 41)
+        for low in range(10, 31)
+        for run in range(1, 5)
+        for high in range(60, 91)
+    ),
+    "rsi_mean_revert": tuple(
+        (n, trend, buy, sell)
+        for n in range(7, 22)
+        for trend in range(5, 202, 2)
+        for buy in range(30, 46, 5)
+        for sell in range(55, 71, 5)
+    ),
+    "ema_pullback_reclaim": tuple(
+        (trend, entry, n, most)
+        for trend in range(5, 202, 4)
+        for entry in range(5, trend, 4)
+        for n in range(7, 22, 7)
+        for most in range(55, 71, 5)
+    ),
+    "rsi_momentum_ema": tuple(
+        (trend, leave, n, buy, sell)
+        for trend in range(5, 202, 8)
+        for leave in range(5, trend, 8)
+        for n in range(7, 22, 7)
+        for buy in range(45, 61, 5)
+        for sell in range(65, 86, 5)
+    ),
+}
 STAKE = int(command.CAPITAL * 100)  #: the pence each leg trades, so the table's floor is met
 LEG = judge_book.Costs().of(STAKE) / STAKE  #: a leg's every cost, a part of what it trades
 TOGETHER = 200  #: settings whose averages are worked out together
@@ -69,7 +180,15 @@ def trades_of(decided: list[tuple[int, int | None]], opens: Sequence[Decimal]) -
     return tuple(out)
 
 
-def daily_gains(trades: Sequence[Trade], bars: Sequence[Bar]) -> NDArray[np.float64]:
+Priced = Bar | Timed  #: a daily bar or one of a shorter span, the hour
+
+
+def day_of(bar: Priced) -> date:
+    """The day a bar is of: a daily bar's own, an hour's the day it starts in UTC."""
+    return bar.day if isinstance(bar, Bar) else bar.start.date()
+
+
+def daily_gains(trades: Sequence[Trade], bars: Sequence[Priced]) -> NDArray[np.float64]:
     """Each bar's gain after costs: a held day marked at its close, a trade's legs paying `LEG`."""
     opens, closes = (np.array([float(getattr(b, k)) for b in bars]) for k in ("open", "close"))
     grows = np.ones(len(bars))
@@ -81,8 +200,9 @@ def daily_gains(trades: Sequence[Trade], bars: Sequence[Bar]) -> NDArray[np.floa
     return grows - 1
 
 
-def _row(setting: tuple[int, ...], stop: str, decided: cell.Decided, bars: Sequence[Bar]) -> Row:
-    """The row of one setting's trades under one stop, its days marked at each close."""
+def _row(setting: tuple[int, ...], stop: str, decided: cell.Decided, bars: Sequence[Priced]) -> Row:
+    """The row of one setting's trades under one stop, its bars marked at each close, its year
+    the days the bars cover, its Sharpe's year the bars those days make."""
     if isinstance(decided, str):
         return Row(setting, stop, (), None, None, None, None, decided)
     trades = trades_of(decided, [bar.open for bar in bars])
@@ -91,18 +211,19 @@ def _row(setting: tuple[int, ...], stop: str, decided: cell.Decided, bars: Seque
     worth = np.cumprod(grows)
     gain = float(worth[-1]) - 1
     spread = float(days.std())
+    covered = len({day_of(bar) for bar in bars})
     return Row(
         setting,
         stop,
         trades,
         gain,
-        (1 + gain) ** (YEAR / len(bars)) - 1,
+        (1 + gain) ** (YEAR / covered) - 1,
         float((1 - worth / np.maximum.accumulate(np.r_[1.0, worth])[1:]).max()),
-        float(days.mean()) / spread * YEAR**0.5 if spread > 0 else None,
+        float(days.mean()) / spread * (YEAR * len(bars) / covered) ** 0.5 if spread > 0 else None,
     )
 
 
-def _rows(family: str, bars: Sequence[Bar], settings: Sequence[tuple[int, ...]]) -> list[Row]:
+def _rows(family: str, bars: Sequence[Priced], settings: Sequence[tuple[int, ...]]) -> list[Row]:
     """Each setting's rows, a stop each, in the order of his stops."""
     return [
         _row(tuple(setting), stop.value, decided, bars)
@@ -144,9 +265,9 @@ def _line(rows: Sequence[Row]) -> str:
     return json.dumps(kept) + "\n"
 
 
-def refuse_sealed(bars: Sequence[Bar]) -> None:
+def refuse_sealed(bars: Sequence[Priced]) -> None:
     """A bar of the sealed last year is refused, naming its day."""
-    if sealed := [bar.day for bar in bars if bar.day > history_bars.SEALED_TO]:
+    if sealed := [day_of(bar) for bar in bars if day_of(bar) > history_bars.SEALED_TO]:
         raise ValueError(
             f"{sealed[0]}: inside the sealed last year, after {history_bars.SEALED_TO}"
         )
@@ -154,7 +275,7 @@ def refuse_sealed(bars: Sequence[Bar]) -> None:
 
 def search(
     family: str,
-    bars: Sequence[Bar],
+    bars: Sequence[Priced],
     settings: Sequence[tuple[int, ...]],
     file: Path,
     most: int | None = None,
@@ -165,14 +286,14 @@ def search(
     key = f"{family} {hashlib.sha256(repr(tuple(bars)).encode()).hexdigest()}"
     done = {row.setting for row in _read(file, key)}
     left = [s for s in settings if tuple(s) not in done][:most]
-    started = time.monotonic()
+    started = timer.monotonic()
     for at in range(0, len(left), TOGETHER):
         made = _rows(family, bars, left[at : at + TOGETHER])
         with file.open("a", encoding="utf-8") as out:
             out.writelines(
                 _line(made[n : n + len(STOP_BLOCKS)]) for n in range(0, len(made), len(STOP_BLOCKS))
             )
-    rate = len(left) / max(time.monotonic() - started, 1e-9)
+    rate = len(left) / max(timer.monotonic() - started, 1e-9)
     sys.stdout.write(f"{family}: {len(left)} settings tried, {rate:,.1f} settings a second\n")
     rows = tuple(_read(file, key))
     return Searched(rows, len(rows))
@@ -180,12 +301,19 @@ def search(
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     """`python -m lab.grid_search ema_cross VUSA`: the family's whole range over the line's
-    sealed daily bars, its file in the data folder, carried on where it was stopped."""
-    family, symbol = argv
+    sealed daily bars, its file in the data folder, carried on where it was stopped; `... VUSA 1h`
+    over its hours, none the store is asked for after `SEALED_TO`, in a file named with the span."""
+    family, symbol, *span = argv
     home = Path(env["KESTREL2_DATA"])
     line = {each.symbol: each for each in universe.UNIVERSE}[symbol]
-    bars = history_bars.Daily(history_bars.database(home), sealed=True)(line)
-    file = home / "grid_search" / f"{family}-{line.venue}-{symbol}.jsonl"
+    path = history_bars.database(home)
+    sealed = datetime.combine(history_bars.SEALED_TO + timedelta(1), time(), UTC)
+    bars: Sequence[Priced] = (
+        store.timed(path, line, span[0], EPOCH, sealed)
+        if span
+        else history_bars.Daily(path, sealed=True)(line)
+    )
+    file = home / "grid_search" / ("-".join((family, line.venue, symbol, *span)) + ".jsonl")
     file.parent.mkdir(exist_ok=True)
     found = search(family, bars, WHOLE_RANGES[family], file)
     sys.stdout.write(

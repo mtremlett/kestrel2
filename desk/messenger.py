@@ -308,13 +308,33 @@ def _state(root: Path, today: date | None = None) -> str:
         since = " (withheld days before it)" if any(r.mismatches for r in kept[-2:]) else ""
         told = (
             f"{_made('Book', last.profit)} after £{last.costs.total:,.2f} costs\n"
-            f"{_made('Holding the market', last.market)}"
+            f"{_made('Holding the market', last.market)}\n{_goal(last)}"
         )
     verdict = f"{'counts' if last.counts else 'does not count'} · {streak.count(kept).says()}"
     open_ = f"\n📅 Today {today:%a %d %b} {NOT_YET}" if today and last.day != today else ""
     why = f"\n{day_told.lost(root, last)}" if today and not last.counts else ""
     told = f"{now}{open_}\n📅 Last day on record {last.day:%a %d %b}{since}\n{told}"
     return f"{told}\n🏁 Verdict: {verdict}{why}"
+
+
+def _goal(last: day.Record) -> str:
+    """How far the day's profit was from 100 and 1,000 pounds, and when under 100 its largest
+    cause: the costs when the trades made 100 or more before them, else the trades."""
+    profit = last.profit or Decimal(0)
+
+    def gap(goal: int) -> str:
+        far = goal - profit
+        return f"£{abs(far):,.2f} {'short of' if far > 0 else 'over'} £{goal:,}"
+
+    told = f"🎯 {gap(100)} a day; {gap(1000)}"
+    if profit >= 100:
+        return told
+    before = profit + last.costs.total
+    if before >= 100:
+        cause = f"costs of £{last.costs.total:,.2f}"
+    else:
+        cause = f"the trades {'made' if before >= 0 else 'lost'} £{abs(before):,.2f} before costs"
+    return f"{told}\n🔎 Largest cause: {cause}"
 
 
 def _gate(root: Path) -> str:

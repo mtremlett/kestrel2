@@ -46,6 +46,16 @@ SERIES = [_bar(n, "10", "11", "9", "10") for n in range(30)] + [
 ]
 
 
+def test_a_day_opening_under_the_trail_is_stopped_at_its_open_not_the_trail() -> None:
+    gapped = [*SERIES[:33], _bar(33, "9", "9.5", "8.5", "9")]
+    (stop,) = [s for s in _newest(LINE, gapped, LATE) if s.rule == RULE]
+    assert stop.event is Event.STOP
+    assert stop.price == Decimal("9"), "a day opening under the trail is sold at its open"
+    dips = [*SERIES[:33], _bar(33, "15", "15.5", "10", "10.5")]
+    (held,) = [s for s in _newest(LINE, dips, LATE) if s.rule == RULE]
+    assert (held.event, held.price) == (Event.STOP, held.trail)
+
+
 def _hours(given: list[Bar]) -> list[Timed]:
     hour = datetime(2026, 3, 2, tzinfo=UTC)  #: a Monday's first hour, then one bar an hour
     return [Timed("1h", hour + timedelta(hours=n), *astuple(b)[1:]) for n, b in enumerate(given)]

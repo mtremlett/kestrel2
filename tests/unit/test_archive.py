@@ -22,6 +22,14 @@ from desk.store import Bar, Refused
 from lab import universe
 
 US, UK = Line("AAA", "US", "USD", 1), Line("BBB", "LSE", "GBP", 1)
+
+
+@pytest.fixture(autouse=True)
+def _no_home(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test keeps raw answers in a real home unless it names one."""
+    monkeypatch.delenv("KESTREL2_DATA", raising=False)
+
+
 Row = tuple[str, str | None, str, str, str, int]
 ROWS: tuple[Row, ...] = (
     ("2025-11-13T14:30", "187.4300079345703", "189.1", "186.5", "188.25", 51_000),
@@ -368,6 +376,31 @@ def test_once_the_archive_refuses_the_rest_of_the_round_is_not_asked(
     assert all(isinstance(a, Refused) and "Refusing" in a.reason for a in answers.values())
 
 
+def test_the_archive_pull_answers_one_minute_cells_from_the_seven_days_it_keeps(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[str] = []
+    minutes = (
+        ("2025-11-14T14:30", "1.0", "2.0", "0.5", "1.5", 9),
+        ("2025-11-14T14:31", "1.5", "2.5", "1.0", "2.0", 7),
+    )
+
+    def answer(url: str) -> bytes:
+        asked.append(url)
+        return _payload(minutes, span="1m")
+
+    monkeypatch.setattr(archive, "_ask", answer)
+    now = MARK + timedelta(hours=1)
+    got = archive.five_pull(now)(US, "1m")
+    assert not isinstance(got, Refused), got
+    assert [(b.span, b.start) for b in got] == [  # type: ignore[union-attr]
+        ("1m", MARK),
+        ("1m", MARK + timedelta(minutes=1)),
+    ]
+    week = int((now - timedelta(days=7)).timestamp())
+    assert "interval=1m" in asked[0] and f"period1={week}&" in asked[0]
+
+
 def test_the_archive_pull_answers_intraday_cells_of_five_minutes_to_an_hour_only(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -410,3 +443,47 @@ def test_whether_a_lines_prices_take_in_dividends_is_recorded_on_it_never_read_f
     assert archive.parse(named, payload)[1].close == Decimal("190.5")
     assert archive.parse(replace(named, adjusted=True), payload)[1].close == Decimal("95.25")
     assert all(line.adjusted for line in (*lines.ADJUSTED, *universe.FUNDS_ADJUSTED))
+
+
+MINUTE_MARK = datetime(2025, 11, 14, 14, 30, tzinfo=UTC)
+
+
+def _minutes_payload(span: str) -> bytes:
+    """The archive's own shape: two one-minute bars of 14 November 2025, in the span said."""
+    stamps = [int((MINUTE_MARK + timedelta(minutes=n)).timestamp()) for n in range(2)]
+    close = int(datetime(2025, 11, 14, 21, 0, tzinfo=UTC).timestamp())
+    return (
+        '{"chart": {"error": null, "result": [{"meta": {"symbol": "AAA", "currency": "USD", '
+        f'"dataGranularity": "{span}", "regularMarketTime": {close + 1}, '
+        f'"currentTradingPeriod": {{"regular": {{"end": {close}}}}}}}, "timestamp": {stamps}, '
+        '"indicators": {"quote": [{"open": [1.0, 1.5], "high": [2.0, 2.5], '
+        '"low": [0.5, 1.0], "close": [1.5, 2.0], "volume": [9, 7]}]}}]}}'
+    ).encode()
+
+
+def test_a_one_minute_answer_is_kept_raw_and_read_instead_of_asked_again_and_a_refused_one_is_not(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[str] = []
+    said = {"span": "1m"}
+
+    def ask(address: str) -> bytes:
+        asked.append(address)
+        return _minutes_payload(said["span"])
+
+    monkeypatch.setattr(archive, "_ask", ask)
+    monkeypatch.setenv("KESTREL2_DATA", str(tmp_path))  # the folder it names is the home
+    now = MINUTE_MARK + timedelta(hours=1)
+    first = archive.fetch_timed(US, now, "1m")
+    assert len(first) == 2
+    assert archive.fetch_timed(US, now, "1m") == first
+    assert len(asked) == 1  # the kept answer served the second asking
+    kept = [p for p in (tmp_path / "archive").rglob("AAA*") if p.is_file()]
+    assert [p.read_bytes() for p in kept] == [_minutes_payload("1m")]
+    said["span"] = "1d"
+    later = now + timedelta(minutes=5)
+    for _ in range(2):
+        with pytest.raises(ValueError, match="bars of 1d"):
+            archive.fetch_timed(US, later, "1m")
+    assert len(asked) == 3  # a refused answer was never kept, so it was asked again
+    assert len([p for p in (tmp_path / "archive").rglob("AAA*") if p.is_file()]) == 1

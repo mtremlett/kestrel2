@@ -643,3 +643,28 @@ def test_after_the_us_close_the_days_kept_minutes_are_still_read_for_folding(
     later = datetime(2026, 12, 22, 23, 0, tzinfo=UTC)
     assert len(keeper_live.streamed(hot, line, later)) == 1
     assert keeper_live.streamed(hot, line, datetime(2026, 12, 23, 14, 0, tzinfo=UTC)) == ()
+
+
+def test_a_broker_minute_a_hundredfold_off_the_lines_other_minutes_is_not_kept_and_is_named(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """26 Dec (RB-703): the live one-minute bars the decisions read land unjudged, so one minute
+    in pence among pounds stands as the line's newest price; it is refused and named instead."""
+    now, hot, line = (
+        datetime(2026, 11, 17, 10, tzinfo=UTC),
+        tmp_path / keeper.HOT,
+        Line("VUSA", "LSE", "GBP", 1),
+    )
+    price = Decimal(5)
+
+    def bar(back: int, close: Decimal) -> Timed:
+        return Timed("1m", now - timedelta(minutes=back), close, close, close, close, 1)
+
+    def ask(_line: Line, _when: datetime) -> tuple[Timed, ...]:
+        return (bar(4, price), bar(3, price), bar(2, price), bar(1, price * 100))
+
+    stale, _ = keeper_live._asked(hot, [line], now, ask)
+    held = bars.timed(hot, line, "1m", now - timedelta(hours=1), now)
+    assert [b.close for b in held] == [price] * 3
+    told = " ".join(stale) + capsys.readouterr().err
+    assert "VUSA" in told and "09:59" in told, told

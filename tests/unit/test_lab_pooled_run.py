@@ -2,15 +2,21 @@
 
 import math
 import random
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
+from typing import cast
 
+import numpy as np
 import pytest
+from test_strategy import _walk
 
+from desk.lines import Line
 from desk.store import Bar
-from lab import history_bars, pooled_run, pooled_sets
-from lab.presets import STOP_BLOCKS
+from lab import cell, grid_queue, grid_search, history_bars, pooled_run, pooled_sets, universe
+from lab.presets import STOP_BLOCKS, Overlay
 
 START = date(2010, 1, 4)
 DAYS, SPLIT_AT, LINES = 1500, 750, 8
@@ -56,3 +62,190 @@ def test_a_familys_written_settings_run_pooled_over_every_line_on_the_later_year
     short = {**rising, "UP5": rising["UP5"][:-10]}
     with pytest.raises(ValueError, match="UP5"):
         pooled_run.run("ema_cross", short, split)
+
+
+def test_a_pooled_run_scores_each_written_setting_and_stop_over_every_line_as_the_one_line_search_does(  # noqa: E501 - the box's named check
+    tmp_path: Path,
+) -> None:
+    """Over the whole bars, each book's row for a line, keyed as the one-line search keys its
+    rows, compounds to the gain that search reports for that setting and stop on that line."""
+    lines = {f"W{seed}": _walk(seed, 800) for seed in (3, 4, 5)}
+    written = [cast("tuple[int, ...]", s) for s in pooled_sets.chosen("ema_cross")]
+    books = pooled_run.books("ema_cross", lines, START)
+    per_line = [
+        grid_search.search("ema_cross", bars, written, tmp_path / name).rows
+        for name, bars in lines.items()
+    ]
+    called = set.intersection(
+        *({f"{r.setting} {r.stop}" for r in rows if not r.refused} for rows in per_line)
+    )
+    assert called and set(books) == called
+    for n, rows in enumerate(per_line):
+        for row in (r for r in rows if not r.refused):
+            days = books[f"{row.setting} {row.stop}"]
+            assert days.shape == (len(lines), 800)
+            assert float(np.prod(1 + days[n]) - 1) == pytest.approx(row.gain, rel=1e-9)
+    assert pooled_run.run("ema_cross", lines, START).tries == len(written) * len(STOP_BLOCKS)
+
+
+def test_the_pooled_run_reads_each_lines_prices_leaves_out_an_unlike_line_by_name_and_says_its_answer_in_one_line(  # noqa: E501 - the box's named check
+) -> None:
+    """`over` reads each line's bars, leaves an unlike line out by name, scores the rest."""
+    split = START + timedelta(SPLIT_AT)
+    lines = universe.UNIVERSE[:5]
+    walks = {line: _line(n, 0.001) for n, line in enumerate(lines)}
+    short = lines[4]
+    walks[short] = walks[short][:-10]
+    told = pooled_run.over("ema_cross", lines, walks.__getitem__, split)
+    assert told.startswith("ema_cross: pooled over 4 of 5 lines"), told
+    kept = {line.symbol: walks[line] for line in lines[:4]}
+    alone = pooled_run.run("ema_cross", kept, split)
+    assert f"{alone.tries} tries" in told, told
+    assert f"{len(alone.finds)} finds" in told, told
+    assert alone.finds, "a trend shared by four rising lines was not found pooled"
+    assert "left out" in told and short.symbol in told.split("left out")[1], told
+
+    sealed = dict(walks)
+    last = sealed[lines[2]][-1]
+    sealed[lines[2]] = (*sealed[lines[2]], replace(last, day=history_bars.SEALED_TO + timedelta(1)))
+    with pytest.raises(ValueError, match=lines[2].symbol):
+        pooled_run.over("ema_cross", lines, sealed.__getitem__, split)
+
+
+def test_one_command_runs_a_familys_pooled_search_over_a_lists_held_lines_and_says_its_line(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The command reads a list's held lines, sealed, and prints the pooled search's one line."""
+    split = START + timedelta(SPLIT_AT)
+    lines = universe.LISTS["funds"][:4]
+    walks = {line: _line(n, 0.001) for n, line in enumerate(lines)}
+    asked: dict[str, object] = {}
+
+    def held(home: Path, among: Sequence[Line] = universe.UNIVERSE) -> tuple[Line, ...]:
+        asked["home"], asked["among"] = home, tuple(among)
+        return tuple(lines)
+
+    class Door:
+        def __init__(self, path: Path, sealed: bool = False) -> None:
+            asked["sealed"], asked["path"] = sealed, path
+
+        def __call__(self, line: Line) -> Sequence[Bar]:
+            return walks[line]
+
+    monkeypatch.setattr(history_bars, "lines", held)
+    monkeypatch.setattr(history_bars, "Daily", Door)
+    code = pooled_run.main(
+        ["ema_cross", "funds", split.isoformat()], {"KESTREL2_DATA": str(tmp_path)}
+    )
+    told = capsys.readouterr().out.strip()
+    assert code == 0
+    assert told == pooled_run.over("ema_cross", lines, walks.__getitem__, split)
+    assert told.startswith("ema_cross: pooled over 4 of 4 lines"), told
+    assert asked["home"] == tmp_path
+    assert asked["among"] == tuple(universe.LISTS["funds"])
+    assert asked["sealed"] is True
+    assert asked["path"] == history_bars.database(tmp_path)
+
+
+def test_one_call_pools_every_written_family_over_the_lines_and_names_each_the_engine_cannot_answer(  # noqa: E501 - the box's named check
+) -> None:
+    """`every` pools each written family the engine answers, names the rest, totals tries."""
+    split = START + timedelta(SPLIT_AT)
+    lines = universe.UNIVERSE[:4]
+    walks = {line: _line(n, 0.001) for n, line in enumerate(lines)}
+    told = pooled_run.every(lines, walks.__getitem__, split, ("ema_cross", "connors_rsi2"))
+    rows = told.splitlines()
+    assert rows[0] == pooled_run.over("ema_cross", lines, walks.__getitem__, split), told
+    assert rows[1].startswith("connors_rsi2: ") and "not answered" in rows[1], told
+    tries = pooled_run.tries("ema_cross")
+    assert rows[-1] == f"pooled 1 of 2 written families over 4 lines, {tries} tries in all", told
+    with pytest.raises(KeyError, match="no_such_family"):
+        pooled_run.every(lines, walks.__getitem__, split, ("no_such_family",))
+
+
+def test_the_pooled_commands_finds_join_the_ladders_waiting_list_once_with_their_tries(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The pooled command puts each find on the ladder's list once, whole; no find, no list."""
+    split = START + timedelta(SPLIT_AT)
+    lines = universe.LISTS["funds"][:4]
+    walks: dict[Line, tuple[Bar, ...]] = {}
+
+    def held(*_: object) -> tuple[Line, ...]:
+        return tuple(lines)
+
+    class Door:
+        def __init__(self, *_: object, sealed: bool = False) -> None:
+            assert sealed
+
+        def __call__(self, line: Line) -> Sequence[Bar]:
+            return walks[line]
+
+    monkeypatch.setattr(history_bars, "lines", held)
+    monkeypatch.setattr(history_bars, "Daily", Door)
+    env = {"KESTREL2_DATA": str(tmp_path)}
+    path = tmp_path / grid_queue.WAITING_FILE
+
+    walks.update({line: _line(100 + n, -0.001) for n, line in enumerate(lines)})
+    assert pooled_run.main(["ema_cross", "funds", split.isoformat()], env) == 0
+    assert not path.exists(), "a pooled run with no find wrote a waiting list"
+
+    walks.update({line: _line(n, 0.001) for n, line in enumerate(lines)})
+    got = pooled_run.run("ema_cross", {line.symbol: walks[line] for line in lines}, split)
+    assert got.finds, "four rising lines gave no pooled find"
+    assert pooled_run.main(["ema_cross", "funds", split.isoformat()], env) == 0
+    kept = path.read_bytes()
+    assert pooled_run.main(["ema_cross", "funds", split.isoformat()], env) == 0
+    assert path.read_bytes() == kept, "a find asked again was put on twice"
+
+    waiting = grid_queue.waiting(path)
+    assert len(waiting) == len(got.finds)
+    written = {tuple(s) for s in pooled_sets.chosen("ema_cross")}
+    stops = {stop.value for stop in STOP_BLOCKS}
+    for entry in waiting:
+        assert entry.family == "ema_cross"
+        assert tuple(entry.setting) in written
+        assert entry.stop in stops
+        assert entry.line == "pooled funds"
+        assert entry.timeframe == "daily"
+        assert entry.tries == got.tries
+    assert sorted(f"{e.setting} {e.stop}" for e in waiting) == sorted(got.finds)
+
+
+ENGINE_FIRST = {
+    "williams_r": (10, 5, 5),
+    "keltner_breakout": (5, 15, 15),
+    "bb_squeeze_breakout": (10, 25, 15),
+    "macd_zero_cross": (5, 20, 103),
+    "cci_trend": (20, 50, 5),
+    "cci_mean_revert": (20, 100, 50),
+    "ema_distance_revert": (5, 5),
+    "rsi_mean_revert": (14, 103, 20, 65),
+    "rsi_momentum_ema": (45, 5, 14, 45, 65),
+}
+
+
+def test_each_written_setting_reaches_the_engine_in_its_own_order_and_units(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    split = START + timedelta(SPLIT_AT)
+    lines = universe.UNIVERSE[:4]
+    walks = {line: _line(n, 0.001) for n, line in enumerate(lines)}
+    seen: dict[str, tuple[object, ...]] = {}
+    engine = cell.family
+
+    def watched(
+        name: str, bars: Sequence[Bar], settings: Sequence[tuple[int, ...]]
+    ) -> list[dict[Overlay, cell.Decided]]:
+        seen.setdefault(name, tuple(settings[0]))
+        assert seen[name] == ENGINE_FIRST[name], f"{name} handed {seen[name]}"
+        return engine(name, bars, settings)
+
+    monkeypatch.setattr(cell, "family", watched)
+    told = pooled_run.every(lines, walks.__getitem__, split, tuple(ENGINE_FIRST)).splitlines()
+    for family, row in zip(ENGINE_FIRST, told, strict=False):
+        assert row.startswith(f"{family}: pooled over 4 of 4 lines"), row
+    assert told[-1].startswith("pooled 9 of 9 written families"), told[-1]
+    assert seen == ENGINE_FIRST
+    with pytest.raises(ValueError, match="tenths"):
+        pooled_run.handed("keltner_breakout", (5, Decimal("2.25")))

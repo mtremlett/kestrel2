@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -57,3 +58,128 @@ def test_a_paper_cost_a_trade_past_one_and_a_quarter_times_its_backtests_is_name
         kill_board.cost_written([0.0, 0.0], on)
     with pytest.raises(ValueError, match="cost"):
         kill_board.cost_written([], on)
+
+
+def test_a_paper_record_moving_with_the_index_past_its_backtests_line_is_named_broken() -> None:
+    """The fourth death: a strategy that has become the market under another name."""
+    index = [0.01, -0.02, 0.015, -0.005, 0.02, -0.01, 0.005, -0.015]
+    own = [0.01, 0.01, -0.01, 0.02, -0.02, 0.0, 0.01, -0.01]
+    backtest = [i / 2 + o for i, o in zip(index, own, strict=True)]
+    line = kill_board.index_written(backtest, index, date(2026, 12, 26))
+    assert 0.0 < line.correlation < 1.0
+    assert line.written == date(2026, 12, 26)
+    words = kill_board.index_broken(line, index, index)
+    assert "broken" in words and "2026-12-26" in words
+    assert kill_board.index_broken(line, [-i for i in index], index) == ""
+    assert kill_board.index_broken(line, [], []) == ""
+    assert kill_board.index_broken(line, index[:4], index[:4]) == ""
+    with pytest.raises(ValueError, match="flat"):
+        kill_board.index_written([0.0] * len(index), index, date(2026, 12, 26))
+
+
+def test_an_index_record_of_another_length_is_refused_not_called_unbroken() -> None:
+    """Misaligned days are a data fault: raised, never read as 'within the line'."""
+    index = [0.01, -0.02, 0.015, -0.005, 0.02, -0.01, 0.005, -0.015]
+    own = [i + 0.01 * k for k, i in enumerate(index)]
+    line = kill_board.index_written(own, index, date(2026, 12, 26))
+    with pytest.raises(ValueError, match="length"):
+        kill_board.index_broken(line, index, index[:-1])
+    with pytest.raises(ValueError, match="length"):
+        kill_board.index_written(index, index[:-1], date(2026, 12, 26))
+
+
+def test_the_four_death_lines_are_one_file_written_before_the_first_ticket_and_a_break_names_its_line() -> (  # noqa: E501 - the box's named check
+    None
+):
+    """One dated file of four lines; no file or a late one refuses a ticket; a break names it."""
+    on = date(2026, 12, 26)
+    index = [0.01, -0.02, 0.015, -0.005, 0.02, -0.01, 0.005, -0.015]
+    own = [0.01, 0.01, -0.01, 0.02, -0.02, 0.0, 0.01, -0.01]
+    moves = [i / 2 + o for i, o in zip(index, own, strict=True)]
+    file = kill_board.death_file(
+        "g1403",
+        kill_board.Record(
+            [10_000, 12_000, 9_000, 13_000, 11_700], [0.001, 0.003], 3.0, moves, index
+        ),
+        on,
+    )
+    assert file.strategy == "g1403" and file.written == on
+    calm = kill_board.lines_broken(
+        file, kill_board.Record([10_000, 11_000, 10_500], [0.002], 4.0, moves, index)
+    )
+    assert calm == ()
+    said = kill_board.lines_broken(
+        file, kill_board.Record([10_000, 11_000, 6_820], [0.002], 4.0, [-i for i in index], index)
+    )
+    assert len(said) == 1, said
+    assert said[0].startswith("fall") and "g1403" in said[0] and "37.5%" in said[0]
+    assert "no death file" in kill_board.ticket_refused(None, "g1403", date(2026, 12, 27))
+    assert kill_board.ticket_refused(file, "g81", date(2026, 12, 27)) != ""
+    assert kill_board.ticket_refused(file, "g1403", on) != ""
+    assert kill_board.ticket_refused(file, "g1403", date(2026, 12, 27)) == ""
+
+
+def test_the_fall_line_tells_its_false_stops_a_year_on_planted_true_and_dead_strategies() -> None:
+    """Planted strategies of a known Sharpe, each against its own fall line, next year read."""
+    true = kill_board.false_stops(seed=7, strategies=400, sharpe=1.0)
+    assert 0.0 < true < 1.0
+    assert kill_board.false_stops(seed=7, strategies=400, sharpe=1.0) == true
+    assert kill_board.false_stops(seed=7, strategies=400, sharpe=0.0) > true
+    assert kill_board.false_stops(seed=7, strategies=400, sharpe=10.0) == 0.0
+    with pytest.raises(ValueError, match="strateg"):
+        kill_board.false_stops(seed=7, strategies=0, sharpe=1.0)
+
+
+def test_a_strategys_four_death_lines_are_kept_once_dated_and_read_back_and_a_different_set_is_refused(  # noqa: E501 - the box's named check
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-788: the four lines are written into one file before the first ticket, read back the same,
+    never rewritten with other numbers; a strategy with no file reads None. A write cut short
+    leaves the file as it was, every strategy's lines still read."""
+    on = date(2026, 12, 26)
+    board = kill_board.Board(
+        kill_board.written([100.0, 80.0, 120.0], on),
+        kill_board.cost_written([0.002, 0.004], on),
+        kill_board.turnover_written(3.0, on),
+        kill_board.index_written([0.01, -0.02, 0.03, 0.0], [0.02, -0.01, 0.01, 0.01], on),
+    )
+    kill_board.keep(tmp_path, "dual momentum", board)
+    kill_board.keep(tmp_path, "dual momentum", board)
+    assert kill_board.kept(tmp_path, "dual momentum") == board
+    assert kill_board.kept(tmp_path, "trend blend") is None
+    other = kill_board.Board(
+        board.fall, board.cost, kill_board.turnover_written(5.0, on), board.index
+    )
+    with pytest.raises(ValueError, match="dual momentum"):
+        kill_board.keep(tmp_path, "dual momentum", other)
+    assert kill_board.kept(tmp_path, "dual momentum") == board
+    whole = Path.write_text
+
+    def cut(path: Path, text: str, encoding: str) -> int:
+        whole(path, text[: len(text) // 2], encoding=encoding)
+        raise OSError("the disk is full")
+
+    monkeypatch.setattr(Path, "write_text", cut)
+    with pytest.raises(OSError, match="full"):
+        kill_board.keep(tmp_path, "trend blend", board)
+    assert kill_board.kept(tmp_path, "dual momentum") == board
+    assert kill_board.kept(tmp_path, "trend blend") is None
+
+
+def test_the_index_line_tells_its_false_stops_a_year_on_planted_strategies_kept_and_turned_into_the_index() -> (  # noqa: E501 - a ticked box's named check
+    None
+):
+    """RB-788: planted strategies still their own bet, next year read, the share stopped."""
+    own = kill_board.index_stops(seed=7, strategies=200, correlation=0.2)
+    assert 0.0 <= own < 0.1
+    assert kill_board.index_stops(seed=7, strategies=200, correlation=0.2) == own
+    with pytest.raises(ValueError, match="strateg"):
+        kill_board.index_stops(seed=7, strategies=0, correlation=0.2)
+
+
+def test_the_index_line_tells_how_often_it_stops_a_strategy_still_its_own_and_one_become_the_index() -> (  # noqa: E501 - the box's named check
+    None
+):
+    """RB-788: a strategy become its index is stopped near always, one still its own seldom."""
+    assert kill_board.index_stops(seed=7, strategies=200, correlation=0.95) > 0.9
+    assert kill_board.index_stops(seed=7, strategies=200, correlation=0.2) < 0.1

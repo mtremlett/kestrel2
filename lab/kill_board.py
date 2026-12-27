@@ -2,9 +2,17 @@
 
 from __future__ import annotations
 
+import json
+import statistics
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import date
+from pathlib import Path
+from typing import Any, TypeVar
+
+import numpy as np
+
+from lab.verdict_parts import _keep
 
 LINE_TIMES = 1.5
 
@@ -108,3 +116,231 @@ def cost_broken(line: CostLine, paper: Sequence[float]) -> str:
         f"broken: paper paid {average:.2%} a trade, past the line {line.cost:.2%} written "
         f"{line.written} (backtest's {line.backtest_cost:.2%})"
     )
+
+
+MIN_INDEX_DAYS = 5
+
+
+@dataclass(frozen=True)
+class IndexLine:
+    """The index line written: the correlation that kills, the backtest's own, the day."""
+
+    correlation: float
+    backtest_correlation: float
+    written: date
+
+
+def _correlation(own: Sequence[float], index: Sequence[float]) -> float | None:
+    """Correlation of paired daily moves; None when too short or either side is flat.
+
+    Raises ValueError when the two series differ in length: misaligned days are a data fault.
+    """
+    if len(own) != len(index):
+        raise ValueError(f"series of different length: {len(own)} days against {len(index)}")
+    if len(own) < 2:
+        return None
+    if len(set(own)) < 2 or len(set(index)) < 2:
+        return None
+    return statistics.correlation(own, index)
+
+
+def index_written(backtest: Sequence[float], index: Sequence[float], on: date) -> IndexLine:
+    """The index line, halfway from the backtest's correlation up to one; a flat one is refused."""
+    found = _correlation(backtest, index)
+    if found is None:
+        raise ValueError("backtest too flat to give a correlation with the index")
+    return IndexLine(found + (1 - found) / 2, found, on)
+
+
+def index_broken(line: IndexLine, paper: Sequence[float], index: Sequence[float]) -> str:
+    """Empty with too few days or a correlation within the line, else the words naming it."""
+    found = _correlation(paper, index)
+    if found is None or len(paper) < MIN_INDEX_DAYS or found <= line.correlation:
+        return ""
+    return (
+        f"broken: paper moved {found:.2f} with the index, past the line {line.correlation:.2f} "
+        f"written {line.written} (backtest's {line.backtest_correlation:.2f})"
+    )
+
+
+@dataclass(frozen=True)
+class DeathFile:
+    """A strategy's four death lines as one file, named for it and dated the day written."""
+
+    strategy: str
+    written: date
+    fall: Deaths
+    cost: CostLine
+    turnover: TurnoverLine
+    index: IndexLine
+
+
+@dataclass(frozen=True)
+class Record:
+    """A strategy's series: closes, each trade's cost, yearly turnover, daily moves, index moves."""
+
+    closes: Sequence[float]
+    costs: Sequence[float]
+    yearly_turnover: float
+    moves: Sequence[float]
+    index_moves: Sequence[float]
+
+
+def death_file(strategy: str, backtest: Record, on: date) -> DeathFile:
+    """Write the four lines from a strategy's own backtest, all dated the one day."""
+    return DeathFile(
+        strategy,
+        on,
+        written(backtest.closes, on),
+        cost_written(backtest.costs, on),
+        turnover_written(backtest.yearly_turnover, on),
+        index_written(backtest.moves, backtest.index_moves, on),
+    )
+
+
+def lines_broken(file: DeathFile, paper: Record) -> tuple[str, ...]:
+    """One line of words per broken line, each opening with its name and the strategy's."""
+    named = (
+        ("fall", broken(file.fall, paper.closes)),
+        ("cost", cost_broken(file.cost, paper.costs)),
+        ("turnover", turnover_broken(file.turnover, paper.yearly_turnover)),
+        ("index", index_broken(file.index, paper.moves, paper.index_moves)),
+    )
+    return tuple(f"{name} line, {file.strategy}: {words}" for name, words in named if words)
+
+
+def ticket_refused(file: DeathFile | None, strategy: str, day: date) -> str:
+    """Empty when the strategy's own file was written before the day, else why it is refused."""
+    if file is None:
+        return f"no death file for {strategy}: no ticket"
+    if file.strategy != strategy:
+        return f"death file is {file.strategy}'s, not {strategy}'s: no ticket"
+    if file.written >= day:
+        return f"death file for {strategy} written {file.written}, not before {day}: no ticket"
+    return ""
+
+
+_Line = TypeVar("_Line", Deaths, CostLine, TurnoverLine, IndexLine)
+DEATH_LINES_FILE = "death_lines.json"
+
+
+@dataclass(frozen=True)
+class Board:
+    """A strategy's four death lines, each carrying the day it was written."""
+
+    fall: Deaths
+    cost: CostLine
+    turnover: TurnoverLine
+    index: IndexLine
+
+
+def _stored(board: Board) -> dict[str, dict[str, object]]:
+    """The board as plain data, each day as text."""
+    out: dict[str, dict[str, object]] = {}
+    for name, line in asdict(board).items():
+        out[name] = {**line, "written": line["written"].isoformat()}
+    return out
+
+
+def _read(path: Path) -> dict[str, dict[str, dict[str, object]]]:
+    """The file's strategies, empty when none was ever kept."""
+    if not path.exists():
+        return {}
+    with path.open(encoding="utf-8") as handle:
+        found: dict[str, dict[str, dict[str, object]]] = json.load(handle)
+    return found
+
+
+def _line(kind: type[_Line], data: dict[str, Any]) -> _Line:
+    """One line rebuilt from its stored data."""
+    day = date.fromisoformat(str(data["written"]))
+    return kind(**{**data, "written": day})
+
+
+def kept(folder: Path, strategy: str) -> Board | None:
+    """The strategy's kept lines, or None when it has none."""
+    data = _read(folder / DEATH_LINES_FILE).get(strategy)
+    if data is None:
+        return None
+    return Board(
+        _line(Deaths, data["fall"]),
+        _line(CostLine, data["cost"]),
+        _line(TurnoverLine, data["turnover"]),
+        _line(IndexLine, data["index"]),
+    )
+
+
+def keep(folder: Path, strategy: str, board: Board) -> None:
+    """Keep the lines once, the file swapped in whole; the same again changes nothing, a different
+    set is refused."""
+    existing = kept(folder, strategy)
+    if existing is not None:
+        if existing != board:
+            raise ValueError(f"{strategy}: lines already kept differ; a fresh judgement is needed")
+        return
+    path = folder / DEATH_LINES_FILE
+    everything = _read(path)
+    everything[strategy] = _stored(board)
+    _keep(path, json.dumps(everything, indent=1, sort_keys=True))
+
+
+BACKTEST_DAYS = 2520
+NEXT_YEAR_DAYS = 252
+DAILY_VOL = 0.01
+CLAIMED_SHARPE = 1.0  # every backtest shows this edge; the planted Sharpe is the next year's
+_YEAR_ROOT = 252**0.5
+BACKTEST_PULL = 0.2  # each planted backtest's correlation with its index: its own bet
+
+
+def _closes(gains: Sequence[float]) -> list[float]:
+    """An account's closes, starting from one, after each daily gain."""
+    account = 1.0
+    closes: list[float] = []
+    for gain in gains:
+        account *= 1 + gain
+        closes.append(account)
+    return closes
+
+
+def false_stops(seed: int, strategies: int, sharpe: float) -> float:
+    """Share of planted strategies of a true Sharpe whose next year falls past their own line.
+
+    The index line tells its own beside this one: index_stops.
+    """
+    if strategies < 1:
+        raise ValueError(f"strategies must be at least one, got {strategies}")
+    rng = np.random.default_rng(seed)
+    mean = sharpe * DAILY_VOL / _YEAR_ROOT
+    claimed = CLAIMED_SHARPE * DAILY_VOL / _YEAR_ROOT
+    stopped = 0
+    for _ in range(strategies):
+        backtest = rng.normal(claimed, DAILY_VOL, BACKTEST_DAYS).tolist()
+        year = rng.normal(mean, DAILY_VOL, NEXT_YEAR_DAYS).tolist()
+        line = written(_closes(backtest), date(2026, 12, 26))
+        if deepest_fall(_closes(year)) > line.fall:
+            stopped += 1
+    return stopped / strategies
+
+
+def _pulled(rng: np.random.Generator, index: np.ndarray[Any, Any], pull: float) -> list[float]:
+    """Daily gains whose correlation with the index is the pull, at the planted daily vol."""
+    own = rng.normal(0.0, 1.0, len(index))
+    gains = DAILY_VOL * (pull * index + (1 - pull**2) ** 0.5 * own)
+    return [float(g) for g in gains]
+
+
+def index_stops(seed: int, strategies: int, correlation: float) -> float:
+    """Share of planted strategies, backtest at BACKTEST_PULL, stopped by a year at correlation."""
+    if strategies < 1:
+        raise ValueError(f"strategies must be at least one, got {strategies}")
+    rng = np.random.default_rng(seed)
+    stopped = 0
+    for _ in range(strategies):
+        index = rng.normal(0.0, 1.0, BACKTEST_DAYS)
+        backtest = _pulled(rng, index, BACKTEST_PULL)
+        line = index_written(backtest, (DAILY_VOL * index).tolist(), date(2026, 12, 26))
+        year = rng.normal(0.0, 1.0, NEXT_YEAR_DAYS)
+        paper = _pulled(rng, year, correlation)
+        if index_broken(line, paper, (DAILY_VOL * year).tolist()):
+            stopped += 1
+    return stopped / strategies

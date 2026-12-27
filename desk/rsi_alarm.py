@@ -124,8 +124,11 @@ def tell(root: Path, hot: Path, now: datetime, post: messenger.Post) -> Delivery
     step, one between bars too."""
     if now.minute % 15 >= STEP_MINUTES:  # no fifteen-minute bar finished since the step before
         owed = _owed(root, now)
-        sent = [messenger.send(root, now, a.name, a.text, post) for a in owed]
-        return sent[-1] if sent else None
+        if not owed:
+            return None
+        keys = dict.fromkeys(k for a in owed for k in a.name.split()[1:])
+        name = RSI_NAME + " ".join(keys)
+        return messenger.send(root, now, name, "\n".join(a.text for a in owed), post)
     told = {
         k for d in messenger.deliveries(root) if d.name.startswith(RSI_NAME) for k in d.name.split()
     }
