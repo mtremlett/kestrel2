@@ -158,8 +158,8 @@ def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], dict
     rows, whole = [], judge_trial.seen_whole(data, judge_trial.last_years(data))
     for name, tier in tier_of.items():
         try:
-            jumped = judge_ticket.doubt(name, door)  #: lines for the sales alone, as if late
-            lines = _lines(data, name, door, now, None if jumped else fx)
+            jumped, kept = judge_ticket.doubt(name, door)  #: its lines then for the sales alone
+            lines = [*_lines(data, name, door, now, None if jumped else fx), *kept]
             late = {"late": day.isoformat()} if jumped else {}
             out |= {name: jumped} if jumped else {}
         except (ValueError, Refused) as why:

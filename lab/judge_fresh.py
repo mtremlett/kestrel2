@@ -103,16 +103,24 @@ def _fund(door: Door, fund: Line, now: datetime) -> str:
     return ""
 
 
-def jump(door: Door, fund: Line) -> str:
-    """The first day since the frozen end on which a fund, or its twin, moved further than the store
-    believes and no record of the fund's own explains, or "": those on this fund alone wait."""
+def jumps(door: Door, fund: Line) -> list[tuple[str, date, Decimal]]:
+    """Each day since the frozen end on which a fund, or its twin, moved further than the store
+    believes and no record of the fund's own explains: the series, the day and the move."""
     judge_rung_command.check(door, [fund])
     true = judge_rung_command.TRUE[fund.symbol]
-    for line in (fund, replace(fund, symbol=fund.symbol + TAG, adjusted=True)):
-        for day, move in _moves(door(line)).items():
-            known = abs(float(move) / true.get(str(day), math.inf) - 1) <= judge_inputs.WITHIN
-            if not 1 / JUMP < move < JUMP and not known:
-                return f"{line.symbol}'s price jumps {move:.4f} times on {day}: a unit or a split"
+    return [
+        (line.symbol, day, move)
+        for line in (fund, replace(fund, symbol=fund.symbol + TAG, adjusted=True))
+        for day, move in _moves(door(line)).items()
+        if not 1 / JUMP < move < JUMP
+        and not abs(float(move) / true.get(str(day), math.inf) - 1) <= judge_inputs.WITHIN
+    ]
+
+
+def jump(door: Door, fund: Line) -> str:
+    """The first of them in words, or "": the strategies it moves wait (`judge_ticket.doubt`)."""
+    for symbol, day, move in jumps(door, fund):
+        return f"{symbol}'s price jumps {move:.4f} times on {day}: a unit or a split"
     return ""
 
 

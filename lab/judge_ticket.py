@@ -16,8 +16,11 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from itertools import pairwise
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
+
+import numpy as np
 
 from desk import halt, orders
 from desk.command import CAPITAL, PREFLIGHTS
@@ -31,6 +34,7 @@ from lab import (
     judge_catalogue,
     judge_final,
     judge_fresh,
+    judge_inputs,
     judge_rung_command,
     judge_top,
     judge_trial,
@@ -92,22 +96,64 @@ def _decided(
     return jb.decide(name, whole, closes, [b.day for b in whole[0]])[0]
 
 
-def doubt(name: str, door: Callable[[Line], Sequence[Bar]]) -> str:
-    """Why a strategy of the board buys nothing now, or "": a fund it holds, or ever held, has a
-    jump in its prices the size of a split that no record explains. Another strategy still buys, and
-    this one still sells."""
+class Wait(NamedTuple):
+    """Why a strategy waits for a price to be checked, "" when it does not, and the London lines it
+    would hold were the jump not there: none of them is sold on it."""
+
+    why: str
+    kept: tuple[str, ...]
+
+
+Door = Callable[[Line], Sequence[Bar]]
+
+
+def _jumped(door: Door, fund: Line) -> tuple[str, Door]:
+    """The first jump of a fund's that no record explains, in words, or "", and the door as it would
+    be without any: each price before one moved by its size."""
+    line, found = replace(fund, symbol=fund.symbol + TAG), judge_fresh.jumps(door, fund)
+    bars, late = list(door(line)), {day for symbol, day, _ in found if symbol != fund.symbol}
+
+    def split(some: Sequence[Bar]) -> judge_inputs.Refusal | None:
+        days, pence = [b.day for b in some], [float(b.close * 100) for b in some]
+        return judge_rung_command.jump(fund.symbol, days, pence)
+
+    got = split(bars)
+    if not found and not got:
+        return "", door
+    times, made = Decimal(1), bars[-1:]
+    for before, on in reversed(list(pairwise(bars))):
+        if on.day in late or split((before, on)):
+            times *= on.close / before.close
+        prices = {k: getattr(before, k) * times for k in ("open", "high", "low", "close")}
+        made.append(replace(before, **prices))
+    made.reverse()
+    why = judge_fresh.jump(door, fund) or f"{fund.symbol} {got}"
+    return why, lambda asked: made if asked.symbol == line.symbol else door(asked)
+
+
+def doubt(name: str, door: Door) -> Wait:
+    """Whether a strategy of the board waits for a jump nobody checked: in a fund it holds or ever
+    held, or in one it only reads, told by its decision being another with the jump taken out. It
+    buys nothing, and what it would still hold without the jump is not sold; but a fund's own fall
+    never keeps that fund from its sale. A jump that moves none of its decisions stops nothing."""
     if name in card_board.names():
-        return ""
-    funds = jb.funds()
-    ever = _decided(name, door, funds, _last(door, funds)[0].day).any(axis=0)
-    for fund in (f for f, held in zip(funds, ever, strict=True) if held):
-        if late := judge_fresh.jump(door, fund):
-            return late
-        bars = door(replace(fund, symbol=fund.symbol + TAG))
-        days, pence = [b.day for b in bars], [float(b.close * 100) for b in bars]
-        if got := judge_rung_command.jump(fund.symbol, days, pence):
-            return f"{fund.symbol} {got}"
-    return ""
+        return Wait("", ())
+    funds, tries, whole = jb.funds(), list[tuple[set[str], str, Door]](), door
+    for fund in funds:
+        why, without = _jumped(door, fund)
+        if why:
+            tries.append(({fund.symbol}, why, without))
+            whole = _jumped(whole, fund)[1]
+    if len(tries) > 1:  #: and with all of them out at once
+        tries.append((set[str]().union(*(own for own, _, _ in tries)), tries[0][1], whole))
+    day, said, kept = _last(door, funds)[0].day, "", set[str]()
+    made = _decided(name, door, funds, day) if tries else np.zeros((1, len(funds)), dtype=np.int64)
+    for own, why, without in tries:
+        other = _decided(name, without, funds, day)[-1]
+        if made[:, [f.symbol in own for f in funds]].any() or (other != made[-1]).any():
+            said = said or why
+            kept |= {f.symbol for f, part in zip(funds, other, strict=True) if part > 0} - own
+    return Wait(said, tuple(TWIN[symbol] for symbol in sorted(kept)))
 
 
 def barred(strategy: str) -> str:
@@ -229,7 +275,7 @@ def make(
         raise ValueError(
             f"{strategy}: no paper ticket, its newest answer from the board is no pass and no trial"
         )
-    if jumped := doubt(strategy, door):
+    if jumped := doubt(strategy, door).why:
         raise ValueError(f"{strategy}: no paper ticket, {jumped}")
     size = judge_final.judged_size(data / judge_final.VERDICTS, strategy)
     if not size > 0:  #: never bigger than it was judged at, and never a size guessed (O738)
