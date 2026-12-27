@@ -10,6 +10,7 @@ from decimal import Decimal
 
 from desk.store import Bar
 from desk.strategy import ZERO, _Exponential, _Supertrend, _Wilder
+from lab import block_parabolic
 from lab.block_bands import CloseUnderEma
 from lab.block_base import Block, Kind, Param, Spot
 from lab.block_oscillators import RsiReader
@@ -256,4 +257,5 @@ def table(days: Param, pct: Param) -> Mapping[str, Spot]:
         ),
         "supertrend_up": Spot(Kind.ENTRY, SupertrendUp, {"n": days, "mult": _MULT}),
         "supertrend_down": Spot(Kind.EXIT, SupertrendDown, {"n": days, "mult": _MULT}),
+        **block_parabolic.PARABOLIC_BLOCKS,  #: its own file, so a row naming it is not frozen here
     }
