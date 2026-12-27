@@ -660,6 +660,55 @@ def nightly(
     return f"{said}; {listed(day)}" if listed else said
 
 
+#: A page's note lacking only named funds' dividend-added series (RB-857), around their names.
+LACKS_ONLY = ("no dividend-adjusted bars for ", "; every other part is there")
+#: A page's note waiting on one reference series alone, word for word, and the series it names.
+WAITS_ON = {"VIX index": "^VIX"}
+
+
+def _first_held(live: Path, symbol: str) -> date | None:
+    """The first day the store holds the American series; None when it holds none of it. No store
+    there at all is a FileNotFoundError: that is not knowing, never a no."""
+    try:
+        kept = bars.daily(live, Line(symbol, "US", CURRENCY["US"], 1))
+    except LookupError:
+        return None
+    return kept[0].day if kept else None
+
+
+def _read_again(live: Path, needs: str) -> tuple[str, str] | None:
+    """A waiting page's new class and need, read against the series kept now; None: as it was."""
+    start, end = LACKS_ONLY
+    names = needs[len(start) : -len(end)].split() if needs.startswith(start) else []
+    if needs.endswith(end) and names and all(_first_held(live, s + TAG) for s in names):
+        return "RUNS TODAY", ""
+    series = WAITS_ON.get(needs)
+    first = _first_held(live, series) if series else None
+    return ("UNSURE", f"{series} held from {first}: read the page again") if first else None
+
+
+def landed(data: Path, old: Path, new: Path) -> str:
+    """Read the list's pages waiting for data (class DATA) again against the series kept at data,
+    write the list to new (old is never written over) and say how many waited, how many still
+    wait and which were freed. A note the reading does not know is left word for word."""
+    if new.resolve() == old.resolve():
+        raise ValueError(f"{old}: the list read is never written over; name a new list")
+    waited, freed = 0, []
+    with old.open(encoding="utf-8") as given, new.open("w", encoding="utf-8") as out:
+        head = given.readline().rstrip("\n").split("\t")
+        ident, kind, need = (head.index(n) for n in ("id", "class", "what it needs"))
+        out.write("\t".join(head) + chr(10))
+        for row in (ln.rstrip("\n").split("\t") for ln in given):
+            waited += row[kind] == "DATA"
+            again = _read_again(data / bars.LIVE, row[need]) if row[kind] == "DATA" else None
+            if again:
+                row[kind], row[need] = again
+                freed.append(row[ident])
+            out.write("\t".join(row) + chr(10))
+    still, named = waited - len(freed), ", ".join(freed) or "none"
+    return f"{waited} pages waited for data, {still} still wait; freed: {named}"
+
+
 def import_history(data: Path, day: date) -> str:
     """The yardsticks' and reference lines' sessions missing from the history database, named."""
     return universe_history.run(
@@ -691,6 +740,8 @@ if __name__ == "__main__":
         listed = {(ln.symbol, ln.venue): ln for ln in UNIVERSE}
         found = stand(DATA / bars.LIVE, TODAY, pounds, listed)
         sys.stdout.write(chr(10).join(s.says() for s in found) + chr(10))
+    elif sys.argv[1:2] == ["landed"] and len(sys.argv) == 4:
+        sys.stdout.write(landed(DATA, Path(sys.argv[2]), Path(sys.argv[3])) + chr(10))
     elif sys.argv[1:] == ["noon"]:
         sys.stdout.write(universe_history.noon(DATA / bars.LIVE) + chr(10))
     else:
