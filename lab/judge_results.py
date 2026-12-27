@@ -37,16 +37,10 @@ from lab import (
 )
 from lab.judge_holdings import Holdings
 from lab.judge_rung import BOOK_PENCE, Rung
-from lab.worlds import World
 
 RESULTS = Path("judge", "rungs.jsonl")  #: each answer with its figures, under KESTREL2_DATA
 Marks = Mapping[str, float]
 Figure = tuple[float | None, float]  #: what the rung read (None: nothing to read), and its mark
-
-
-def _prices(h: Holdings) -> np.ndarray[Any, np.dtype[np.float64]]:
-    """The closes a line a row, one of nothing a hole."""
-    return np.where(h.closes > 0, h.closes, np.nan).T.astype(np.float64)
 
 
 def _span(h: Holdings, marks: Marks) -> Figure:
@@ -78,10 +72,7 @@ def _alive(h: Holdings, marks: Marks) -> Figure:
 
 
 def _command(h: Holdings, marks: Marks) -> Figure:
-    prices = _prices(h)
-    blank = np.zeros_like(prices)
-    world = World(returns=blank, swing=blank[0], falls=(), prices=prices)
-    return float(len(judge_rung_command.left_out(world))), marks["refused"]
+    return float(len(judge_rung_command.refused(h))), marks["refused"]
 
 
 def _chance(h: Holdings, marks: Marks) -> Figure:
@@ -127,7 +118,7 @@ RUNG_WORDS = {
     "stress": "worst five-day fall held, at most",
     "alive": "funds that stopped moving, at most",
     "walk": "errors on years not chosen on, at least",
-    "command": "funds refused, at most",
+    "command": "funds refused, on prices with dividends added back, at most",
     "chance": "share of shuffled histories beaten, over",
     "market": "errors left beyond the market, at least",
     "crash": "worst fall in a named crash, at most",

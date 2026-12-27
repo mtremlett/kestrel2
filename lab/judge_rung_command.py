@@ -2,19 +2,25 @@
 questions of every line: is it one unit, and is its history there on traded prices.
 `mend` hands every rung the market with the lines either question refuses left out, and the market
 as planted rides beside it, so this rung reads what was taken out from that one place on every
-path: the door's board, the final answer and the real prices alike. Its column is frozen in
-`placed()`."""
+path: the door's board, the final answer and the real prices alike. A strategy's own prices are the
+funds' with their dividends added back, and are named so; a jump in them is set against the desk's
+record of each fund's confirmed moves, and one it does not explain waits, named, to be checked
+(RB-1061). Its column is frozen in `placed()`."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from datetime import date
 
 import numpy as np
 
-from lab import judge_inputs
+from desk.lines import TAG
+from lab import card_board, card_rows, judge_inputs, universe
 from lab.judge_holdings import Holdings
 from lab.judge_rung import Answer, Placed, Rung
+from lab.judge_strategies import ALL_HISTORY
+from lab.universe_parts import BROAD
 from lab.worlds import BROKEN, FALSE, HISTORY, MENDED, YEAR, World
 
 OWNED = ("pence", "young", "missing", "adjusted")  #: the markets with a line the command refuses
@@ -37,13 +43,15 @@ def as_planted(world: World) -> World:
 
 def read_units(world: World) -> judge_inputs.Reading:
     """The command's first question, of every line: is it one unit? A refused line is named with
-    its day and both prices, and the other lines go on."""
+    its day and both prices, and the other lines go on. The sessions the market is known to have
+    fallen on (`World.falls`) are its true moves on record; a real market is given none."""
     days = [f"s{t:05d}" for t in range(world.prices.shape[1])]
+    fell = {days[t] for first, end in world.falls for t in range(first, end)}
     fit: list[str] = []
     left: list[judge_inputs.Left] = []
     for i, closes in enumerate(world.prices):
         on_record = {days[t]: n for line, t, n in world.splits if line == i}
-        got = READER(days, closes.tolist(), on_record)
+        got = READER(days, closes.tolist(), on_record, fell)
         if got is None:
             fit.append(f"line-{i}")
         else:
@@ -51,9 +59,12 @@ def read_units(world: World) -> judge_inputs.Reading:
     return judge_inputs.Reading(tuple(fit), tuple(left))
 
 
-def read_histories(world: World) -> judge_inputs.Reading:
-    """The command's second question, of every line: is its history there, on traded prices? A line
-    too young, holed or adjusted is named and counted, never a fault; the others go on."""
+def read_histories(
+    world: World, wanted: judge_inputs.Basis = judge_inputs.Basis.TRADED
+) -> judge_inputs.Reading:
+    """The command's second question, of every line: is its history there, on the prices `wanted`,
+    those that traded unless told? A line too young, holed or on the other prices is named and
+    counted, never a fault; the others go on."""
     held = ~np.isnan(world.prices)
     named = np.array([f"s{t:05d}" for t in range(held.shape[1])], dtype=object)  # named once
     sessions = named[held.any(axis=0)].tolist()
@@ -64,7 +75,7 @@ def read_histories(world: World) -> judge_inputs.Reading:
         )
         for i, row in enumerate(held)
     }
-    return judge_inputs.read_lines(lines, sessions, FIRST_JUDGED, judge_inputs.Basis.TRADED)
+    return judge_inputs.read_lines(lines, sessions, FIRST_JUDGED, wanted)
 
 
 def left_out(world: World) -> set[int]:
@@ -94,12 +105,48 @@ def commands(world: World, marks: dict[str, float]) -> bool:
     return len(left_out(world)) <= marks["refused"]
 
 
-def holdings(h: Holdings, marks: dict[str, float]) -> bool:
-    """This rung asked of a strategy's closes, each line on traded prices: a close of nothing is a
-    session the line lacks."""
+def funds_of(name: str) -> tuple[str, ...]:
+    """The funds of a strategy's grid, a line each, in its order: a faithful card's own, SPY first
+    and cash last, else the board's ten."""
+    card = name.removesuffix(ALL_HISTORY)
+    if card not in card_board.names():
+        return tuple(us for us, _ in BROAD.values())
+    asked = card_rows.one(card, card_rows.CARDS).lines
+    ends = (card_board.MARKET, card_board.CASH)
+    return (ends[0], *(fund for fund in asked if fund not in ends), ends[1])
+
+
+def confirmed(fund: str) -> frozenset[date]:
+    """The days the desk's own list records a move of this fund as the market's, never a split."""
+    lines = (ln for ln in universe.UNIVERSE if ln.venue == "US" and ln.symbol == fund)
+    return frozenset(day for line in lines for day, _ in line.real_moves)
+
+
+def refused(h: Holdings) -> tuple[judge_inputs.Left, ...]:
+    """Each fund of a strategy's own grid that either question refuses, by its name and why; its
+    prices are read as what they are, with dividends added back and every split mended."""
+    funds, days = funds_of(h.name), [str(day) for day in h.days]
     prices = np.where(h.closes > 0, h.closes, np.nan).T.astype(np.float64)
+    named = funds if len(funds) == len(prices) else tuple(f"line-{i}" for i in range(len(prices)))
+    left = []
+    for fund, closes in zip(named, prices, strict=True):
+        real = {str(day) for day in confirmed(fund)}
+        told = days or [str(n) for n in range(len(closes))]
+        if (got := READER(told, closes.tolist(), {}, real)) is not None:
+            left.append(judge_inputs.Left(fund + TAG, str(got)))
     blank = np.zeros_like(prices)
-    return commands(World(returns=blank, swing=blank[0], falls=(), prices=prices), marks)
+    whole = tuple(range(len(prices)))
+    world = World(returns=blank, swing=blank[0], falls=(), prices=prices, adjusted=whole)
+    jumped = {x.line for x in left}
+    for one in read_histories(world, judge_inputs.Basis.ADJUSTED).left:
+        fund = named[int(one.line.split("-")[1])] + TAG
+        left += [] if fund in jumped else [replace(one, line=fund)]
+    return tuple(left)
+
+
+def holdings(h: Holdings, marks: dict[str, float]) -> bool:
+    """This rung asked of a strategy's closes: a close of nothing is a session the line lacks."""
+    return len(refused(h)) <= marks["refused"]
 
 
 COMMAND = Rung("command", (("refused", 0.0),), commands)

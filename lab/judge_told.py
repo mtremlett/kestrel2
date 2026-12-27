@@ -17,8 +17,7 @@ from numpy.typing import NDArray
 
 from desk.orders import LIQUIDITY
 from desk.store import Bar
-from lab import card_board, card_rows, judge_rung_market
-from lab.card_board import CASH, MARKET
+from lab import card_board, judge_rung_command, judge_rung_market
 from lab.judge_book import Book
 from lab.judge_holdings import Holdings
 from lab.judge_rung_market import BATCH_MARK, MARKET_MARKS
@@ -64,8 +63,7 @@ def volumes(read: Sequence[Sequence[Bar]], days: Sequence[date]) -> Grid:
 def card_volumes(name: str, door: card_board.Door, days: Sequence[date]) -> Grid:
     """The same for a faithful card's own funds, in the order of `card_board.read`'s grid: read here
     because that file is under every frozen card's mark, and a figure only told unfreezes none."""
-    asked = card_rows.one(name, card_rows.CARDS).lines
-    funds = [MARKET, *(f for f in asked if f not in (MARKET, CASH)), CASH]
+    funds = judge_rung_command.funds_of(name)
     return volumes([card_board._bars(door, fund, True) for fund in funds], days)
 
 
@@ -85,6 +83,7 @@ def told(h: Holdings, traded: Grid | None) -> Told:
     market = judge_rung_market.left(h)
     if market is None:
         faults.append("left after the market: nothing to read")
+    faults += [f"{fund.line}: {fund.why}" for fund in judge_rung_command.refused(h)]
     return Told(worst, capacity, tuple(faults), edge, market)
 
 
