@@ -70,6 +70,38 @@ def test_the_shares_hold_every_unit_test_file_exactly_once() -> None:
         assert sorted(got) == every, f"{parts} shares do not hold every unit test file exactly once"
 
 
+def _loose_proofs(job: str) -> list[str]:
+    """How the kept rung proofs could excuse a proof of other code, each by name (RB-975)."""
+    given = re.search(r"uses: actions/cache/restore@.*?(?=\n\n)", job, re.DOTALL)
+    key = re.search(r"^ +key: (rung-proofs-.*)$", given[0], re.MULTILINE) if given else None
+    if given is None or key is None:
+        return ["no proofs are given back by name"]
+    needs = (
+        "hashFiles('lab/**', 'desk/**', 'requirements.txt')",
+        "steps.python.outputs.python-version",
+    )
+    found = [f"the name leaves out {part}" for part in needs if part not in key[1]]
+    found += ["a near name is given back"] * ("restore-keys" in job)
+    whole = "github.event_name == 'push'" in job.partition("id: proved")[0].rpartition("if:")[2]
+    return found + ["a pull request's run may keep proofs"] * (not whole)
+
+
+def test_kept_rung_proofs_are_only_ever_of_the_same_code() -> None:
+    """A proof is taken from an earlier run only when lab/, desk/, the libraries and Python are the
+    same, and only main's runs keep one; each way to loosen it is planted and named."""
+    job = _job("step")
+    assert _loose_proofs(job) == []
+    planted = {
+        "hashFiles('lab/**', ": "hashFiles(",
+        "'desk/**', ": "",
+        "-py${{ steps.python.outputs.python-version }}": "",
+        "        id: proofs\n": "        id: proofs\n        # restore-keys: rung-proofs-\n",
+        "matrix.step == 'unit' && github.event_name == 'push' && steps.proofs": "steps.proofs",
+    }
+    for old, new in planted.items():
+        assert job.count(old) == 1 and len(_loose_proofs(job.replace(old, new))) == 1, old
+
+
 def test_the_required_check_is_green_only_when_every_step_is() -> None:
     job = _job("check")
     assert re.search(
