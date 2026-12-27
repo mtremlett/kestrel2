@@ -34,6 +34,9 @@ from lab.rung import Priced, Verdict
 #: The waiting list's file name in the data folder.
 WAITING_FILE = "ladder_waiting.jsonl"
 
+#: The family that names a cell when the caller gives none: only its name tells settings apart.
+NAMING_FAMILY = "price_vs_ema_vs_time"
+
 #: A closed trade: the bar it was bought on, the bar it was sold on, the two prices.
 Made = tuple[int, int, Decimal, Decimal]
 
@@ -139,22 +142,74 @@ def _made(bought: int, sold: int, paid: str, got: str) -> Made:
     return bought, sold, Decimal(paid), Decimal(got)
 
 
+def _both(
+    base: Cell, key: str, rows: Sequence[tuple[Setting, str, list[Made]]], bars: Sequence[Bar]
+) -> dict[tuple[str, Setting], tuple[Verdict, Verdict]]:
+    """Each setting under each stop judged twice: on the trades bought and sold before the cut
+    at two thirds of the bars (the picking years) and on those bought after it (the later
+    years); a trade across the cut counts in neither."""
+    cut = len(bars) * 2 // 3
+    return {
+        (stop, setting): (
+            _verdict(base, key, setting, _part(trades, cut, 0), bars),
+            _verdict(base, key, setting, _part(trades, cut, 1), bars),
+        )
+        for setting, stop, trades in rows
+    }
+
+
+def _part(trades: Sequence[Made], cut: int, later: int) -> list[Made]:
+    """The trades sold before the cut (0), or bought from it on (1)."""
+    return [t for t in trades if (t[0] >= cut if later else t[1] < cut)]
+
+
+def _unvarying(trades: Sequence[Made]) -> bool:
+    """Two or more trades all gaining the same: the rung can find no spread to judge them by, so
+    the setting could not be worked out and is left out."""
+    return len(trades) > 1 and len({sold / bought for _, _, bought, sold in trades}) == 1
+
+
+def halves(
+    rows: Sequence[grid_search.Row], bars: Sequence[Bar], base: Cell | None = None
+) -> dict[tuple[str, Setting], tuple[rung.Answer, rung.Answer]]:
+    """The first rung's answer for each kept setting on the picking years and on the later years,
+    after both legs' costs; a setting whose rows could not be worked out (refused, or a half
+    whose trades all gained the same) is left out. The cell
+    is the caller's, or the first family's on the first line of the universe."""
+    cell = base or Cell(NAMING_FAMILY, universe.UNIVERSE[0], bars[0].day, bars[-1].day)
+    cut = len(bars) * 2 // 3
+    kept = [
+        (r.setting, r.stop, _closed(r))
+        for r in rows
+        if not r.refused and not any(_unvarying(_part(_closed(r), cut, n)) for n in (0, 1))
+    ]
+    return {k: (a.answer, b.answer) for k, (a, b) in _both(cell, "halves", kept, bars).items()}
+
+
+def _closed(row: grid_search.Row) -> list[Made]:
+    """The closed trades of a row, each still open dropped."""
+    return [_made_of(t) for t in row.trades if t[1] is not None]
+
+
+def _made_of(trade: grid_search.Trade) -> Made:
+    """A closed trade of a row: its bars and prices, the sale known."""
+    bought, sold, paid, got = trade
+    if sold is None or got is None:
+        raise ValueError(f"a trade bought on bar {bought} is still open: it has no sale")
+    return bought, sold, paid, got
+
+
 def _judge_file(file: Path, line: Line, bars: Sequence[Bar], path: Path) -> None:
     """Judge each stop of one line's kept file apart and put each find on the list once."""
     family = file.stem.split("-")[0]
     grid_search.refuse_sealed(bars)
     key = _key(family, bars)
     rows = _rows(file, key)
-    cut = len(bars) * 2 // 3
     base = Cell(family, line, bars[0].day, bars[-1].day)
+    both = _both(base, key, rows, bars)
     for stop in dict.fromkeys(stop for _, stop, _ in rows):
-        picking: dict[Setting, Verdict] = {}
-        later: dict[Setting, Verdict] = {}
-        for setting, kept, trades in rows:
-            if kept != stop:
-                continue
-            picking[setting] = _verdict(base, key, setting, [t for t in trades if t[1] < cut], bars)
-            later[setting] = _verdict(base, key, setting, [t for t in trades if t[0] >= cut], bars)
+        picking = {setting: v[0] for (kept, setting), v in both.items() if kept == stop}
+        later = {setting: v[1] for (kept, setting), v in both.items() if kept == stop}
         grid: Grid = [
             sorted({setting[n] for setting in picking}) for n in range(len(next(iter(picking))))
         ]
