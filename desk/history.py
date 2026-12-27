@@ -530,24 +530,29 @@ def quotes(asks: Sequence[tuple[Line, date]], now: datetime) -> dict[tuple[Line,
     def talk(wire: BinaryIO, send: paper.Send) -> dict[tuple[Line, date], Any]:
         paper.start(wire, send, door)
         out: dict[tuple[Line, date], Any] = {}
-        for line, day in asks:
+        silent: TimeoutError | None = None
+        for at, (line, day) in enumerate(asks):
+            if silent is not None:  # a late answer must never be read as the next line's
+                out[(line, day)] = Refused(f"{line.symbol}: not asked, the gateway fell silent")
+                continue
             since = day - timedelta(WEEK)
-            send(request(line, day, since, "1m", what="BID_ASK"))
+            send(request(line, day, since, "1m", ID + at, "BID_ASK"))
             try:
-                out[(line, day)] = _heard(wire, since, day)
-            except TimeoutError as silent:
-                out[(line, day)] = Refused(f"{line.symbol}: no quotes heard: {silent}")
+                out[(line, day)] = _heard(wire, since, day, ID + at)
+            except TimeoutError as err:
+                silent = err
+                out[(line, day)] = Refused(f"{line.symbol}: no quotes heard: {err}")
         return out
 
     return paper.dial(paper.Slow(talk, ANSWER_SECONDS * (len(asks) + 1)))
 
 
-def _heard(wire: BinaryIO, since: date, day: date) -> tuple[Quote, ...] | Refused:
+def _heard(wire: BinaryIO, since: date, day: date, ident: int) -> tuple[Quote, ...] | Refused:
     """The answer to the one ask of quotes in flight: its minutes, or the broker's refusal."""
     while True:
         fields = paper.receive(wire)
-        if fields[0] == BARS and fields[1] == str(ID):
+        if fields[0] == BARS and fields[1] == str(ident):
             return _quote_rows(fields, since, day)
-        if fields[0] == NEWS and fields[2] == str(ID):
+        if fields[0] == NEWS and fields[2] == str(ident) and len(fields) >= 5:
             return Refused(f"the broker's {fields[3]}: {fields[4]}")
         paper.other(fields)
