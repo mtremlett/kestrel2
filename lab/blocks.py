@@ -42,6 +42,7 @@ from lab.block_months import (
     MonthEndOverAverage,
 )
 from lab.block_oscillators import OSCILLATOR_BLOCKS
+from lab.block_own import own_parts
 from lab.block_pnf import SPOTS as PNF_BLOCKS
 from lab.block_resting import RESTING_STOPS
 from lab.block_sequential import BuyCountdown, SellSetup
@@ -309,6 +310,7 @@ _above = partial(_Average, test=gt)
 _near_low, _near_high = partial(_RangeEdge, from_top=False), partial(_RangeEdge, from_top=True)
 #: The one list of blocks by name; a spec names these and no others.
 BLOCKS: Mapping[str, Spot] = {
+    **own_parts(),  #: every part written in a file of its own, lab.block_own; first, so refused
     "highest_high": Spot(Kind.ENTRY, HighestHigh, {"n": DAYS_RANGE}),
     "highest_high_on_volume": Spot(
         Kind.ENTRY, HighestHighOnVolume, {"n": DAYS_RANGE, "pct": _HEAVY}
@@ -381,3 +383,17 @@ BLOCKS: Mapping[str, Spot] = {
     **RESTING_STOPS,  #: the same as orders resting at the broker (lab.block_resting)
     **_trend(DAYS_RANGE, _PCT),  #: the trend family, its own table in lab.block_trend
 }
+
+
+def _unshadowed(listed: Mapping[str, Spot], own: Mapping[str, Spot]) -> tuple[str, ...]:
+    """The names of the parts of files of their own, every one still the list's: a name the list
+    already gives is refused by that name."""
+    taken = sorted(name for name, spot in own.items() if listed[name] is not spot)
+    if taken:
+        raise ValueError(
+            f"lab/blocks.py already lists {', '.join(taken)}: a file of its own gave it"
+        )
+    return tuple(own)
+
+
+OWN_NAMES = _unshadowed(BLOCKS, own_parts())  #: the list's parts that files of their own gave
