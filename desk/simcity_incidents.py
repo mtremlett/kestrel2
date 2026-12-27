@@ -741,6 +741,7 @@ def keeper_roll_wait(life: _Life, on: date) -> None:
     finally:
         bars.WAIT = wait
     life.promise(ROLL_WAIT, named)
+    life.live(on)
 
 
 NO_ANSWER = "a phone the network cuts off is a message that waits, named; the key is never shown"
