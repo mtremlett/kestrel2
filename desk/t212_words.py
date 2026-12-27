@@ -41,7 +41,8 @@ def message(one: One, age: tuple[str, str]) -> str:
     so. What did not reach him before comes with its own time, below what is true now."""
     happened = _happened(one.events, one.seen.at)
     facts = _facts(one)
-    if len(facts) == 2 and facts[1].startswith("Your own stop: ") and one.seen.stops is not None:
+    plain = len(facts) == 2 and one.mind.stop is not None and facts[0].startswith("Its stop: ")
+    if plain and facts[1].startswith("Your own stop: ") and one.seen.stops is not None:
         short = _short(one, facts)
         if not happened and len(short) + len(age[1]) < 90:
             return "\n".join([_head(one, age[0]), f"{age[1]} {short}"])
@@ -54,11 +55,11 @@ def _short(one: One, facts: list[str]) -> str:
     """The stop that counts and his own, in one short line."""
     stop = one.mind.stop
     own = facts[1].removeprefix("Your own stop: ").removesuffix(".")
-    lose = (one.seen.price - stop) * one.seen.held.shares if stop is not None else Decimal(0)
+    lose = (
+        one.seen.price - (stop or 0)
+    ) * one.seen.held.shares  #: store prices are pounds, any unit
     cost = f", losing £{lose:,.2f}" if lose > 0 else ""
-    return (
-        f"Stop {shown(stop, one.seen.held.unit)}{cost}; yours {own}." if stop else f"Yours {own}."
-    )
+    return f"Stop {shown(stop, one.seen.held.unit)}{cost}; yours {own}."
 
 
 def _happened(events: Sequence[tuple[datetime, str]], at: datetime) -> list[str]:
