@@ -157,6 +157,7 @@ def test_the_board_beside_the_ladder_changes_nothing_in_it() -> None:
         [sys.executable, "-c", state],
         capture_output=True,
         text=True,
+        timeout=300,
         cwd=proof_alone.OWN_TREE,
         check=False,
     )
