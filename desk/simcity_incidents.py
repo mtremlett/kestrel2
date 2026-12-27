@@ -47,13 +47,15 @@ from desk import (
     store_parts,
     venues,
 )
-from desk.broker import Disconnected, Fill
+from desk.broker import Disconnected, Fault, Fill
 from desk.keeper_rotate import Kept, record
 from desk.lines import LINES, YARDSTICK, Line
 from desk.listing import Listing
 from desk.orders import Leg, Refused, charges
 from desk.paper import Resting
 from desk.rollup import Candle
+from desk.running_parts import UNRESTED
+from desk.simcity_world import NOT_DONE, put_right
 from desk.spans import Five, Timed
 from desk.store import Bar
 from desk.trading_hours import trading
@@ -799,3 +801,38 @@ def phone_cut_off(life: _Life, on: date) -> None:
         kept = bool(asked) and "10054" in words and _KEY.partition(":")[2] not in words
     life.promise(NO_ANSWER, kept and len(life.pretend.submitted()) == sent)
     life.live(on)
+
+
+PART_FILLED = "a buy the broker fills only in part is lived and put right the morning after"
+STRANDED = "a buy the desk dies on, left working at the broker, is put right the morning after"
+
+
+def _lived_with(life: _Life, on: date, fault: Fault, words: str) -> bool | None:
+    """21 December, job:deep: the book not the broker's on PARTIAL and STRAND days. The fault waits
+    on every begun line's first order, so no day of two buys is waited for; False when no order met
+    it (still owed). Lived, the morning after's repair must put it right, as the desk's own does."""
+    broker, met, quiet = life.pretend, life.pretend.met[fault], life.pretend.quiet
+    broker.quiet = True  #: only the planted fault, no random one beside it
+    broker._faults.update(dict.fromkeys((x.symbol for x in life.begun(on)), fault))  # noqa: SLF001
+    try:
+        life.live(on)
+    finally:
+        broker.quiet = quiet
+        broker._faults.clear()  # noqa: SLF001 - what no order met is not left waiting
+    if broker.met[fault] == met:
+        return False
+    scenario = life.census.scenario
+    said = put_right(life, on + timedelta(days=1))
+    life.census.now(scenario)
+    life.promise(words, not any(UNRESTED in w or w.startswith(NOT_DONE) for w in said))
+    return None
+
+
+def part_filled(life: _Life, on: date) -> bool | None:
+    """A buy the broker fills only in part, lived and put right the morning after."""
+    return _lived_with(life, on, Fault.PARTIAL, PART_FILLED)
+
+
+def stranded(life: _Life, on: date) -> bool | None:
+    """A buy the desk dies on, left working at the broker, lived and put right next morning."""
+    return _lived_with(life, on, Fault.STRAND, STRANDED)

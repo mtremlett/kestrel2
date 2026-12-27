@@ -121,6 +121,8 @@ MORNINGS = (
     (simcity_incidents.ROLL_WAIT, simcity_incidents.keeper_roll_wait),
     (simcity_incidents.DIED_NIGHT, simcity_incidents.died_night),
     (simcity_incidents.NO_ANSWER, simcity_incidents.phone_cut_off),
+    (simcity_incidents.STRANDED, simcity_incidents.stranded),
+    (simcity_incidents.PART_FILLED, simcity_incidents.part_filled),
 )
 
 
