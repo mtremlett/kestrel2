@@ -9,7 +9,7 @@ newest check was begun today (UTC), came back, and named nothing."""
 from __future__ import annotations
 
 import csv
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -70,6 +70,7 @@ def differences(
     settling: frozenset[str] = frozenset(),
     owners: Mapping[str, book.Side] = MappingProxyType({}),
     mid_run: str | None = None,
+    levels: Mapping[str, Decimal] = MappingProxyType({}),
 ) -> tuple[str, ...]:
     """Every way the paper account is not the desk's book, each named in words; none, and
     nothing but the desk trades it and each line held is under the desk's own stop. held is
@@ -77,8 +78,8 @@ def differences(
     holdings (paper.differences). Then the desk's own resting stops, by one rule
     (book.differences): a stop is for exactly the shares held, so none, other shares and two
     are each named. Then every other order: the desk's own that is no stop, and anyone else's.
-    beside is the conformance desk's share by its ledger: added to the book's; its stops for
-    that share are left out. A share its ledger lacks, or any other order of its, is named.
+    beside is the conformance desk's share by its ledger, added to the book's, its stops for it
+    left out; a share it lacks, or any other order of its, is named.
     settling: the conformance door's own held lines, sold whole next once its stops there are
     cancelled, so none is set against them (_ours; 17 Dec, 49 runs refused); another client's
     order is still named. owners is each line's side (book.owners): a holding gap names each
@@ -108,7 +109,30 @@ def differences(
         if not (_working(o) and o.symbol in waiting)
     )
     others = (*(_order(o, ADRIFT) for o in adrift), *(_order(o, NOT_OURS) for o in told.others))
-    return (*holdings, *stops, *idle, *others)
+    return (*holdings, *stops, *_levelled(ours, listings, levels), *idle, *others)
+
+
+def _levelled(
+    ours: Iterable[Resting],
+    listings: Mapping[str, Listing | Unlisted],
+    levels: Mapping[str, Decimal],
+) -> Iterator[str]:
+    """Each own stop resting at a level other than the one the desk kept for it (book.levels),
+    the kept one first rounded down onto the broker's price step: named with both. A stop with
+    no kept level, or on a line the broker does not list, is not judged here."""
+    for o in ours:
+        listed = listings.get(o.symbol)
+        if o.kind != "STP" or o.state not in reports.HELD or not isinstance(listed, Listing):
+            continue
+        if o.ref in levels and o.level != (kept := listed.floor(levels[o.ref])):
+            yield (
+                f"{o.symbol}: the desk's own stop {o.ref} rests at the broker at "
+                f"{_shown(o.level)}, not the {_shown(kept)} the desk kept"
+            )
+
+
+def _shown(price: Decimal | None) -> str:
+    return "no price" if price is None else f"{price.normalize():f}"
 
 
 def _adrift(
@@ -280,7 +304,16 @@ def check(root: Path, now: datetime, door: paper.Door) -> Check:
     market = tape.running(root.parent / BESIDE, now) if door.client == paper.DESK else None
     going = dict(zip(tape.MARKETS, CONFORMANCE, strict=True)).get(market or "")
     found = differences(
-        account, listings, held, TRADED, door, theirs, settling, book.owners(root), going
+        account,
+        listings,
+        held,
+        TRADED,
+        door,
+        theirs,
+        settling,
+        book.owners(root),
+        going,
+        book.levels(root),
     )
     record = checks(root)
     if record[-1:] != (begun,):
