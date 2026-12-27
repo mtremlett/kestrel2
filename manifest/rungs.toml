@@ -35,6 +35,7 @@
 "lab/shuffle.py" = "the ladder's shuffle rung: the days of a line put in a random order a hundred times, and a rule that earns as much there has timed nothing"
 "lab/deflated.py" = "the luck test fixed before any result: the deflated Sharpe and its bands, the yearly Sharpe too good to be true, and the one verdict rule over the named rungs"
 "lab/trials.py" = "the register of trials: every trial ever tried on a question, kept from batch to batch, and the luck rung's count taken from it"
+"lab/proof_alone.py" = "a rung's planted proof made in a process of its own, named by every file that process can read, and refused when it reads another"
 "lab/plateau.py" = "plateaus over peaks: of a rule's many settings, the centre of a plateau of passing neighbours chosen, and a lone peak never promoted"
 "lab/variants.py" = "a row's ranged settings made into variants: every combination counted as a trial before it runs, and the centre of the best plateau reported, never a lone peak"
 "lab/published.py" = "the published rules: each rule's source and known answers, and the refusal of code that does not give them"
