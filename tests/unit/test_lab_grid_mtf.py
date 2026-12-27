@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import numpy as np
@@ -34,3 +34,35 @@ def test_the_pairing_buys_on_yesterdays_daily_turn_and_sells_on_the_hourly_rule(
     assert [bool(v) for v in flipped] == expected
     with pytest.raises(ValueError, match="16 hours but 15"):
         grid_mtf.held(hours, days, [False, True, True, True], sell[:15])
+
+
+def _session(day: date, close: float) -> list[Timed]:
+    """Four hourly bars of one session, each at the day's close."""
+    c = Decimal(str(close))
+    return [
+        Timed("1h", datetime(day.year, day.month, day.day, h, tzinfo=UTC), c, c, c, c, 1)
+        for h in (15, 16, 17, 18)
+    ]
+
+
+def test_the_forty_two_hourly_pairs_read_only_yesterdays_daily_figures() -> None:
+    """Seven buys by six sells; the first day buys nothing, a rising line is bought on its last
+    day and not sold, and altering the last day's daily close changes no answer."""
+    first = date(2026, 1, 5)
+    days = [first + timedelta(days=i) for i in range(60)]
+    closes = [100.0 + i for i in range(60)]
+    hours = [bar for day, close in zip(days, closes, strict=True) for bar in _session(day, close)]
+    buys = {b for b, _ in grid_mtf.PAIRS}
+    sells = {s for _, s in grid_mtf.PAIRS}
+    assert (len(grid_mtf.PAIRS), len(set(grid_mtf.PAIRS)), len(buys), len(sells)) == (42, 42, 7, 6)
+    shown = grid_mtf.signals(hours, days, closes)
+    assert set(shown) == set(grid_mtf.PAIRS)
+    entry, exit_ = shown[("over_daily_9", "under_hourly_21")]
+    assert len(entry) == len(exit_) == len(hours)
+    assert not entry[:4].any()
+    assert entry[-4:].all()
+    assert not exit_[-4:].any()
+    moved = grid_mtf.signals(hours, days, [*closes[:-1], 1.0])
+    for pair in grid_mtf.PAIRS:
+        assert list(moved[pair][0]) == list(shown[pair][0]), pair
+        assert list(moved[pair][1]) == list(shown[pair][1]), pair
