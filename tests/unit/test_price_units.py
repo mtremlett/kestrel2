@@ -381,18 +381,19 @@ def test_an_archive_day_in_a_hole_of_the_old_desks_days_is_refused_by_name_and_t
     tmp_path: Path,
 ) -> None:
     day, line = NOON.date(), DOLLARS
-    before, after, later = day - timedelta(1), day + timedelta(1), day + timedelta(2)
+    before, after, beyond = (day + timedelta(n) for n in (-1, 1, 3))
     cases = (
         (bars.Source.ARCHIVE, day, 0),
         (bars.Source.IBKR, day, 1),
-        (bars.Source.ARCHIVE, later, 1),
+        (bars.Source.ARCHIVE, after, 1),  # replaces an old day: no hole
+        (bars.Source.ARCHIVE, beyond + timedelta(1), 1),
     )
     for n, (source, when, kept) in enumerate(cases):
         store = tmp_path / str(n) / bars.LIVE
         store.parent.mkdir()
         with bars.writing(store, bars.Source.DATABASE) as held:
-            old = [replace(_bar(c), day=d) for d, c in ((before, "40.42"), (after, "40.74"))]
-            assert held.days(line, old) == 2
+            old = [replace(_bar("40.42"), day=d) for d in (before, after, beyond)]
+            assert held.days(line, old) == 3
         with bars.writing(store, source) as held:
             assert held.days(line, [replace(_bar("50.79"), day=when)]) == kept, (source, when)
             assert bool(held.astray) == (not kept), (source, when)
