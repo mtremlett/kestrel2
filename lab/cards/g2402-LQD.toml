@@ -1,0 +1,31 @@
+card = "trend/g2402-varadi-credit-timed-by-sp500-20-day-average.md"
+card_sha256 = "d9d6cc9f29a4f392ffbea47d61b62036dda1a4a93cd2c9ccc779567ac4dbf624"
+variant = "LQD timed by SPY; out of it SHY, the board's cash fund; near one bet with g2401"
+tried = ["its printed 1995 to 2014, older funds, no costs: 8.58% a year, Sharpe 1.60, fall 9.79%"]
+family = "credit timed by the S&P 500"
+lines = ["LQD"]
+signal = "SPY"
+when = "every_close"
+fill = "same_close"
+prices = "with_dividends"
+entry = "ratio_over_average"
+exit = "close_at_or_under_average"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { n = 20 }, exit = { n = 20 } }
+
+[[cases]] # the page's: SPY 100 for 20 days, then 101, 102, 99, held after days 21 and 22 alone
+closes = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 101, 102, 99]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0]
+
+[[cases]] # ours: on the 20th close it buys; 21 closes are not yet known
+closes = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 101]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+
+[[cases]] # ours: 101 is under the mean of 20 closes, 101.05, and over that of 19
+closes = [120, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 101]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # ours: 101 is at or under the mean of 20 closes, 101.55, and over those of 19 and 21
+closes = [100, 80, 120, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 110, 101]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
