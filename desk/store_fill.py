@@ -98,7 +98,6 @@ def scan(home: Path, due: Mapping[str, date]) -> Seen:
     seen: Seen = {}
     for venue, symbol, span, at in sorted(r for r in rows if r[0] in due):  # the newest is last
         day = date.fromordinal(at) if span == DAILY else (EPOCH + timedelta(seconds=at)).date()
-        # a weekly as desk.quality judges it: a week's grace from its Monday
         fresh = due[venue] - timedelta(due[venue].weekday() + 7 if span == "1wk" else 0)
         seen.setdefault((venue, symbol), {})[span] = day, day >= fresh
     return seen
@@ -393,7 +392,8 @@ class Batch:
             with bars.writing(self.home / bars.LIVE, bars.Source.BACKFILL) as round_:
                 return round_.timed(one, span, bits)
 
-        new = [b for b in got if b.start.date() >= page.since]
+        live = venues.open_at(line.venue, self.now)  # a session still trading is never kept
+        new = [b for b in got if page.since <= b.start.date() and (not live or b.start < live.open)]
         self.put(page, new, 1, keep, (page.since, (self.now + timedelta(1)).date()), "archived")
 
     def sight(self) -> None:
