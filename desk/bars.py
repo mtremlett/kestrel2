@@ -34,6 +34,7 @@ from desk.bars_read import HISTORY as HISTORY
 from desk.bars_read import LIVE as LIVE
 from desk.bars_read import OFF_IBKR as OFF_IBKR
 from desk.bars_read import UNDER as UNDER
+from desk.bars_read import NeverHeld as NeverHeld
 from desk.bars_read import files as files
 from desk.bars_schema import ADD as ADD
 from desk.bars_schema import FILL, MARK, MARK_ALL, MARKED, SOURCED

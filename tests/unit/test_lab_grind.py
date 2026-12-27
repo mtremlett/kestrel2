@@ -1,10 +1,12 @@
 """The grind walks his own lines first, then the research list, and carries on where it stopped."""
 
+import sqlite3
 from pathlib import Path
 
 import pytest
 from test_strategy import _walk
 
+from desk.lines import REFERENCE
 from lab import universe
 
 #: (fast, slow): three settings of the EMA cross, the family searched first.
@@ -207,3 +209,36 @@ def test_a_line_with_nothing_left_is_known_without_opening_its_kept_rows(
     other = _walk(4, 400)
     with pytest.raises(ValueError, match="carry on refused"):
         grind.walk(ranges, lines, lambda ln: other if ln == lines[1] else walk, tmp_path, 100)
+
+
+def test_a_ticker_the_store_holds_nothing_for_is_named_and_the_grind_walks_on(
+    tmp_path: Path,
+) -> None:
+    """RB-1069: a ticker with no daily bars in the store, between two sound ones, is named as
+    unread and both others are answered; it takes none of the call's settings. A store that is
+    not there, or cannot be read, still stops the grind."""
+    from desk import bars
+    from lab import grind, history_bars
+
+    sound, empty, other = [ln for ln in universe.UNIVERSE[:8] if ln not in REFERENCE][:3]
+    with bars.writing(tmp_path / bars.LIVE) as opened:
+        for line in (sound, other):
+            opened.days(line, _walk(3, 400))
+    daily = history_bars.Daily(history_bars.database(tmp_path), sealed=False)
+    kept = tmp_path / "grind"
+    kept.mkdir()
+    said = grind.run("ema_cross", SETTINGS[:2], (sound, empty, other), daily, kept, most=4)
+    assert said.startswith("ema_cross: 2 of 3 lines done, 4 settings tried, 0 left"), said
+    assert f"passed over {empty.symbol}: the store holds no daily bars" in said, said
+    named = {p.name for p in kept.glob("*.jsonl")}
+    assert named == {f"ema_cross-{ln.venue}-{ln.symbol}.jsonl" for ln in (sound, other)}
+
+    gone = history_bars.Daily(history_bars.database(tmp_path / "gone"), sealed=False)
+    with pytest.raises(FileNotFoundError):
+        grind.run("ema_cross", SETTINGS, (sound,), gone, kept, most=4)
+    broken = tmp_path / "broken"
+    broken.mkdir()
+    (broken / bars.HISTORY).write_text("no database " * 100, encoding="utf-8")
+    torn = history_bars.Daily(history_bars.database(broken), sealed=False)
+    with pytest.raises(sqlite3.DatabaseError):
+        grind.run("ema_cross", SETTINGS, (sound,), torn, kept, most=4)

@@ -5,7 +5,9 @@ lines in his order (`universe.WATCHLIST`, then the list's others, no line twice)
 in its own file, and called again carries on from the first setting not yet tried. It reads no
 model and spends no token. Each call ends with one line: the family, the lines done of those
 asked, the settings tried, the settings left and the hours left at the speed it just ran, and
-each line passed over because it has no prices before the sealed year (RB-946).
+each line passed over because it has no prices before the sealed year (RB-946) or because the
+store holds no daily bars for it at all (RB-1069), asked again next call and taking none of
+its settings.
 
 RB-994: a line that has tried all it was asked keeps a small note beside its file, one entry an
 asking (a digest of the family, the settings, the close look and the bars): what it held, whether
@@ -151,7 +153,11 @@ def _day(
         if most - tried_now <= 0 and not file.is_file():
             total += len(settings)
             continue
-        bars = bars_of(line)
+        try:
+            bars = bars_of(line)
+        except history_bars.NeverHeld:  #: nothing to search; any other fault stops the grind
+            passed.append(f"; passed over {line.symbol}: the store holds no daily bars")
+            continue
         if not bars:
             passed.append(f"; passed over {line.symbol}: no prices before the seal")
             continue

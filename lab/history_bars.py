@@ -46,6 +46,11 @@ def lines(home: Path, among: Sequence[Line] = universe.UNIVERSE) -> tuple[Line, 
     return tuple(line for line in among if (line.venue, line.symbol) in kept)
 
 
+class NeverHeld(ValueError):
+    """The store's "never held" for a line or span: a cell's failure like any lack (`_named`),
+    told apart so a walk over many lines can name that one and go on."""
+
+
 class Daily:
     """The ladder's daily door: called, a line's bars on total return (`bars.total_return`: a
     reference line's dividend-adjusted twin), as every cell reads them; `traded`, its prices as
@@ -115,6 +120,8 @@ def _named(read: Callable[[], T]) -> T:
     """What a read gives, the store's word for a line or span it never held a ValueError."""
     try:
         return read()
+    except bars.NeverHeld as lacked:
+        raise NeverHeld(str(lacked)) from lacked
     except LookupError as lacked:
         raise ValueError(str(lacked)) from lacked
 
