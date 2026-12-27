@@ -1,9 +1,7 @@
-"""block_own_falls - a dip bought on the first day of its fall and on no later one (RB-1022): the
-day a test holds, the day before it having been read and not held, from bar `wait` + 1 on. A test
-with no reading (a flat window, a week with no volume yet) makes no first day of the day after it.
-The three tests are the old house code's: the close under its week's VWAP, its `n`-day z-score,
-and its exponential average begun on the first close shown. Each is written here, on whole sums,
-as a row is frozen under the files of the parts it names alone (`lab.card_freeze`)."""
+"""block_own_falls - a dip bought on the first day of its fall alone (RB-1022): the day a test
+holds, read and not held the day before, from bar `wait` + 1 on; no reading makes no first day.
+The old house code's three tests, on whole sums (frozen by `lab.card_freeze`): the close under its
+week's VWAP, its `n`-day z-score, and its exponential average begun on the first close shown."""
 
 from __future__ import annotations
 
@@ -25,8 +23,7 @@ class _Read:
 
 
 class FirstDay(Block):
-    """Fires on the first day `test` holds, read and not held the day before, after `wait` bars;
-    the rule reads a buy only while out of the market."""
+    """Fires on the first day `test` holds, read and not held the day before, after `wait` bars."""
 
     def __init__(self, test: _Read, wait: int) -> None:
         self._test, self._wait, self._seen = test, wait, 0
@@ -41,8 +38,7 @@ class FirstDay(Block):
 
 
 class _WeekUnder(_Read):
-    """The close under 1 - `pct` / 100 of its week's VWAP, begun again each Monday: 300 close
-    times volume under (100 - pct) times the sum of (high + low + close) times volume."""
+    """The close under 1 - `pct` / 100 of its week's VWAP (bars' typical prices), begun Mondays."""
 
     def __init__(self, pct: Decimal) -> None:
         self._pct, self._week, self._worth, self._volume = pct, date.min, ZERO, 0
