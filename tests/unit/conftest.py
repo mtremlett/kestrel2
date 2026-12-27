@@ -1,4 +1,10 @@
-"""THE SLOWEST UNIT TEST HAS A CEILING (O352, his Mon 7 Dec 'I need the tests to take seconds').
+"""NO UNIT TEST DIALS OUT, AND THE SLOWEST HAS A CEILING.
+
+A socket a unit test connects, by any door, reaches only a server on this machine at a port the
+system handed out (RB-629): every broker port is lower and every other host is refused. No mark
+lifts it: a test that needs an answer stubs the call or serves it on port 0.
+
+THE SLOWEST UNIT TEST HAS A CEILING (O352, his Mon 7 Dec 'I need the tests to take seconds').
 
 A unit test whose call runs longer than BUDGET.json's max_seconds_per_unit_test fails on GitHub,
 naming its seconds, so a lane's inner loop cannot grow slow unseen. On the operator's PC, whose
@@ -10,7 +16,8 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Generator
+import socket
+from collections.abc import Callable, Generator
 from pathlib import Path
 
 import pytest
@@ -24,6 +31,37 @@ CEILING = float(
 
 
 ON_GITHUB = bool(os.environ.get("CI"))  #: read once: a test that unsets CI escapes nothing
+
+
+HANDED_OUT = 10_000  #: port 0 gives one above this, on Windows and Linux; no broker listens there
+LOOPBACK = ("127.0.0.1", "::1", "localhost")
+
+
+def refused(address: object) -> str:
+    """Why a unit test may not connect to this address, else nothing (a unix path is no dial)."""
+    if not isinstance(address, tuple) or (address[0] in LOOPBACK and address[1] >= HANDED_OUT):
+        return ""
+    return f"a unit test may not dial {address[0]} port {address[1]} (RB-629): stub the call"
+
+
+def guarded(connect: Callable[..., object]) -> Callable[..., object]:
+    """The socket's own connect, refusing first: nothing is sent to a refused address."""
+
+    def dial(sock: socket.socket, address: object) -> object:
+        if said := refused(address):
+            raise RuntimeError(said)
+        return connect(sock, address)
+
+    return dial
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _no_test_dials_out() -> Generator[None]:
+    """Both of a socket's connects are guarded while the unit tests run."""
+    with pytest.MonkeyPatch.context() as patch:
+        for name in ("connect", "connect_ex"):
+            patch.setattr(socket.socket, name, guarded(getattr(socket.socket, name)))
+        yield
 
 
 def over(report: pytest.TestReport, ceiling: float = CEILING) -> str:
