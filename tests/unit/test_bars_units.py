@@ -39,3 +39,8 @@ def test_a_first_fill_is_judged_against_the_days_given_beside_it_not_only_those_
     with bars.writing(tmp_path / bars.LIVE, Source.ARCHIVE) as round_:
         round_.daily(split, tenth)
     assert len(bars.daily(tmp_path / bars.LIVE, split)) == len(days)
+    edge = replace(line, symbol="3SME", splits=frozenset({(days[1], Decimal(10))}))
+    ends = [_bar(days[0], "3.33"), _bar(days[1], "0.333"), _bar(days[2], "0.333")]
+    with bars.writing(tmp_path / bars.LIVE, Source.ARCHIVE) as round_:
+        round_.daily(edge, ends)
+    assert len(bars.daily(tmp_path / bars.LIVE, edge)) == 3
