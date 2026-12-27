@@ -18,24 +18,33 @@ from desk.store import FAR, Bar, Refused
 LEAP = Decimal(3)
 #: The nearest day held, not withdrawn, before a day or after it ({}: < DESC, > ASC).
 NEIGHBOUR = (
-    "SELECT close, source FROM bar WHERE venue = ? AND symbol = ? AND span = ? AND at {} ? AND at"
+    "SELECT close, source, at FROM bar WHERE venue = ? AND symbol = ? AND span = ?"
+    " AND at {} ? AND at"
     " NOT IN (SELECT at FROM withdrawn WHERE venue = ? AND symbol = ? AND span = ?)"
     " ORDER BY at {} LIMIT 1"
 )
 
 
 def refusal(
-    held: sqlite3.Connection, line: Line, key: tuple[str, ...], at: int, bar: Bar, source: Source
+    held: sqlite3.Connection,
+    line: Line,
+    key: tuple[str, ...],
+    at: int,
+    bar: Bar,
+    source: Source,
+    given: frozenset[int] = frozenset(),
 ) -> str:
     """Why a daily bar is not kept, or "" when it is. A day with no neighbour held is not judged.
     By the pound's rate is judged in `desk.bars_pound`. An
     archive day the old desk lacks, its days held on both sides, is another price basis: refused;
-    an archive day replacing one of the old desk's own is not in a hole."""
+    an archive day replacing one of the old desk's own is not in a hole. A neighbour the same
+    round gives anew (`given`) is no day to judge the pound's rate by."""
     rows = [
         held.execute(NEIGHBOUR.format(*side), (*key, at, *key)).fetchone()
         for side in (("<", "DESC"), (">", "ASC"))
     ]
     near: list[tuple[Decimal, str]] = [(Decimal(row[0]), row[1]) for row in rows if row]
+    stands = [Decimal(row[0]) for row in rows if row and row[2] not in given]
     if (
         source in (Source.ARCHIVE, Source.BACKFILL)
         and len(near) == 2
@@ -45,7 +54,7 @@ def refusal(
         return "in a hole among the old desk's days, whose closes are on another price basis"
     if near and all(not close / LEAP <= bar.close <= close * LEAP for close, _ in near):
         return "in another unit from the days held either side"
-    return by_the_pound(held, line, at, bar, [close for close, _ in near])
+    return by_the_pound(held, line, at, bar, stands)
 
 
 def alone(
