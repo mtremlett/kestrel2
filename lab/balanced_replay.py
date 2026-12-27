@@ -18,6 +18,7 @@ from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import NamedTuple
 
 from desk.balanced import equal_risk_shares
 from desk.command import CAPITAL
@@ -53,39 +54,57 @@ def _aim(lines: Mapping[str, Line], price: Prices, day: date, equity: Decimal) -
     return dict(equal_risk_shares(closes, stops, {}, equity, CAP, on).shares)
 
 
-def replay(
-    lines: Mapping[str, Line], bars: Mapping[str, Sequence[Bar]], rates: Rates
-) -> tuple[list[float], list[float], Decimal, tuple[date, date]]:
-    """Daily returns of the money in the lines and of the whole capital, from the day after the
-    first held, the pounds paid in costs, and the first day held and the last replayed. Days every
-    line traded alone; a dollar line's day with no rate is refused by name."""
+def _fee(line: Line, traded: Decimal) -> Decimal:
+    """The judge's one cost table for the line, in pounds, on a trade of `traded` pounds."""
+    return Decimal(Costs(*table(line)).of(round(traded * 100))) / 100 if traded else Decimal(0)
+
+
+class Run(NamedTuple):
+    """The replay's daily returns of the money in the lines and of the whole capital, from the
+    day after the first held; the pounds paid in costs; each line sold at its stop, by day; the
+    first day held and the last replayed."""
+
+    invested: list[float]
+    capital: list[float]
+    costs: Decimal
+    stopped: list[tuple[str, str]]
+    span: tuple[date, date]
+
+
+def replay(lines: Mapping[str, Line], bars: Mapping[str, Sequence[Bar]], rates: Rates) -> Run:
+    """The holding over the days every line traded, re-set at each month-end close, each line
+    bought carrying the desk's stop under that close: a day whose low reaches it sells there,
+    at the open when it opened under, and the money waits as cash for the next month end. A
+    dollar line's day with no rate is refused by name."""
     days = sorted(set.intersection(*({b.day for b in bars[s]} for s in lines)))
-    price = {
-        s: {b.day: b.close * rung.rate(line, rates, b.day) for b in bars[s] if b.day in days}
-        for s, line in lines.items()
-    }
-    shares, cash, costs = dict.fromkeys(lines, 0), CAPITAL, Decimal(0)
-    invested, capital, first = list[float](), list[float](), None
+    rate = {s: {d: rung.rate(line, rates, d) for d in days} for s, line in lines.items()}
+    bar = {s: {b.day: b for b in bars[s] if b.day in rate[s]} for s in lines}
+    price = {s: {d: b.close * rate[s][d] for d, b in bar[s].items()} for s in lines}
+    shares, stop, cash = dict.fromkeys(lines, 0), dict.fromkeys(lines, Decimal(0)), CAPITAL
+    run, first = Run([], [], Decimal(0), [], (days[0], days[-1])), None
     for n, day in enumerate(days):
         before = sum((shares[s] * price[s][days[n - 1]] for s in lines), Decimal(0)) if n else 0
-        worth, equity = sum((shares[s] * price[s][day] for s in lines), Decimal(0)), cash + before
-        paid = Decimal(0)
+        equity, sold, paid = cash + before, Decimal(0), Decimal(0)
+        for s in [s for s in lines if shares[s] and bar[s][day].low * rate[s][day] <= stop[s]]:
+            out = shares[s] * min(stop[s], bar[s][day].open * rate[s][day])
+            sold, paid, shares[s] = sold + out, paid + _fee(lines[s], out), 0
+            run.stopped.append((s, day.isoformat()))
+        cash += sold - paid
+        worth = sum((shares[s] * price[s][day] for s in lines), Decimal(0))
         if n + 1 < len(days) and days[n + 1].month != day.month:
             for s, held in _aim(lines, price, day, cash + worth).items():
-                traded = abs(held - shares[s]) * price[s][day]
-                fee = Decimal(Costs(*table(lines[s])).of(round(traded * 100)) if traded else 0)
-                cash -= (held - shares[s]) * price[s][day] + fee / 100
-                paid, shares[s] = paid + fee / 100, held
+                fee = _fee(lines[s], abs(held - shares[s]) * price[s][day])
+                cash -= (held - shares[s]) * price[s][day] + fee
+                paid, shares[s], stop[s] = paid + fee, held, stop_under(lines[s], price[s][day])
         if before:
-            invested.append(float((worth - paid) / before - 1))
+            run.invested.append(float((worth + sold - paid) / before - 1))
             after = cash + sum((shares[s] * price[s][day] for s in lines), Decimal(0))
-            capital.append(float(after / equity - 1))
-        if first is None and any(shares.values()):
-            first = day
-        costs += paid
+            run.capital.append(float(after / equity - 1))
+        first = first or (day if any(shares.values()) else None)
+        run = run._replace(costs=run.costs + paid)
     if first is None:
         raise ValueError(f"{', '.join(lines)}: no month end with a year of closes; nothing held")
-    return invested, capital, costs, (first, days[-1])
+    return run._replace(span=(first, days[-1]))
 
 
 def _swing(returns: list[float]) -> float:
@@ -104,12 +123,14 @@ def main(argv: Sequence[str], door: Door | None = None, rates: Rates | None = No
     for s in missing:
         sys.stdout.write(f"{s}: no history with its dividends in; replayed on its traded prices\n")
     bars = {s: r[0] for s, r in read.items()}
-    invested, capital, costs, (first, last) = replay(lines, bars, rates)
+    run = replay(lines, bars, rates)
+    (first, last), costs = run.span, run.costs
     answer = {
-        "yearly_swing_of_invested": _swing(invested),
-        "yearly_swing_of_capital": _swing(capital),
+        "yearly_swing_of_invested": _swing(run.invested),
+        "yearly_swing_of_capital": _swing(run.capital),
         "costs_pounds": float(round(costs, 2)),
         "dividends_missing": missing,
+        "stopped": [list(each) for each in run.stopped],
         "first": first.isoformat(),
         "last": last.isoformat(),
         "made": date.today().isoformat(),
