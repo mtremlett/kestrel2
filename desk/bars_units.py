@@ -4,12 +4,14 @@ unit, or does it stand from them by the pound's own rate (a dollar day among a p
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Mapping, Sequence
 from decimal import Decimal
+from statistics import median_low
 
 from desk.bars_schema import Source
 from desk.lines import POUND, Line
-from desk.spans import DAILY
-from desk.store import Bar
+from desk.spans import DAILY, Timed
+from desk.store import FAR, Bar, Refused
 from desk.store_parts import FX_STEP, same_as_pound
 
 #: A day's close over this many times, or under its share, of a day held beside it is refused.
@@ -43,3 +45,22 @@ def refusal(held: sqlite3.Connection, line: Line, key: tuple[str, ...], at: int,
     ):
         return "the days held beside it moved by the pound's own rate"
     return ""
+
+
+def alone(
+    answers: Mapping[Line, Sequence[Timed] | Refused],
+) -> tuple[dict[Line, list[Timed]], list[str]]:
+    """Each answered line's minutes within a hundredfold of its middle close (a refused line's:
+    none), and each other minute named: pence among pounds is no price of the line."""
+    kept: dict[Line, list[Timed]] = {}
+    named: list[str] = []
+    for line, answer in answers.items():
+        got = [] if isinstance(answer, Refused) else list(answer)
+        middle = median_low([b.close for b in got] or [Decimal(1)])
+        kept[line] = [b for b in got if middle / FAR < b.low and b.high < middle * FAR]
+        named += [
+            f"{line.symbol}: {b.start:%H:%M} is a hundredfold off its line"
+            for b in got
+            if b not in kept[line]
+        ]
+    return kept, named

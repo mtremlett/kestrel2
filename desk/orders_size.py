@@ -25,6 +25,9 @@ RISK = Decimal("0.005")
 #: traded value over the last TRADED_DAYS sessions, so the desk never is the market.
 LIQUIDITY = Decimal("0.01")
 TRADED_DAYS = 20
+#: His 22 Dec ruling on five-times funds: at most 2% of the pot in one.
+FIVE_TIMES = 5
+FIVE_TIMES_SHARE = Decimal("0.02")
 
 
 @dataclass(frozen=True)
@@ -55,7 +58,9 @@ def risk_cap(risk: Decimal, settings: Settings, loss: Decimal, fx: Decimal) -> i
 
 def room(line: Line, settings: Settings) -> Decimal:
     """Pounds one holding in the line may cost: a fifth of the capital, counted at what the
-    line controls."""
+    line controls; a five-times line's holding costs at most FIVE_TIMES_SHARE of the capital."""
+    if line.leverage >= FIVE_TIMES:
+        return settings.capital * FIVE_TIMES_SHARE
     return settings.capital / settings.holdings / line.leverage
 
 
