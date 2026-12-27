@@ -80,7 +80,7 @@ def _trades(earn_before: bool, earn_after: bool) -> list[tuple[int, int, str, st
     return made
 
 
-def _plant(folder: Path, bars: Sequence[Bar], later_30_earns: bool) -> None:
+def _plant(folder: Path, bars: Sequence[Bar | Timed], later_30_earns: bool) -> None:
     """The grind's kept file for VUSA: a key line, then a line a setting holding its three stops."""
     folder.mkdir(exist_ok=True)
     key = f"{FAMILY} {hashlib.sha256(repr(tuple(bars)).encode()).hexdigest()}"
