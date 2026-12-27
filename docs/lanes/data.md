@@ -797,3 +797,4 @@ unknown note is left as it was, guessing refused); the VIX page goes UNSURE, its
 store raises, never "not held". Broker-silence, by his "always go with recommended": the
 coordinator writes pattern 15's twin; the box reopens from 1b68873b on desk/backfill.py.
 Check: `test_a_page_whose_series_is_now_kept_stops_waiting_and_a_half_landed_one_does_not`.
+Dividend twins (RB-857, his "always go with recommended"): every held Nasdaq 100/MidCap 400 share added.
