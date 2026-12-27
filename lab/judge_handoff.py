@@ -7,8 +7,9 @@ A strategy holds the United States fund the board judged; the desk buys that kin
 (`universe_parts.BROAD`), which a UK retail customer may hold, and refuses by name a twin it does
 not trade. A strategy no longer named here has lost its standing, so the desk sells what it holds.
 Prices a session behind, or a store that is locked (`judge_fresh.faults`), leave the file as it was:
-the desk buys nothing on an old one. So it runs when the night's price refresh has ENDED, never at a
-time of the clock. Nothing here sends."""
+the desk buys nothing on an old one. A strategy with no death lines has them written here, once,
+after that night's file is kept (`_record`), and its ticket from the next session. So it runs when
+the night's price refresh has ENDED, never at a time of the clock. Nothing here sends."""
 
 from __future__ import annotations
 
@@ -18,6 +19,9 @@ import sys
 from collections.abc import Callable, Collection, Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import Any
+
+import numpy as np
 
 from desk import tickets
 from desk.book_parts import rate
@@ -26,11 +30,16 @@ from desk.lines import Line
 from desk.orders import Refused
 from desk.store import Bar
 from lab import (
+    batch,
     card_board,
+    history_bars,
+    judge,
     judge_board,
+    judge_book,
     judge_catalogue,
     judge_counted,
     judge_fresh,
+    judge_job,
     judge_results,
     judge_ticket,
     judge_top,
@@ -38,9 +47,11 @@ from lab import (
     kill_board,
 )
 from lab.judge_final import Verdict
+from lab.judge_holdings import Holdings
 from lab.judge_kept import Store
 from lab.universe_parts import BROAD
 from lab.verdict_parts import _keep
+from lab.worlds import YEAR
 
 Door = Callable[[Line], Sequence[Bar]]
 TWIN = dict(BROAD.values())  #: a kind's United States fund -> its London one
@@ -65,13 +76,65 @@ def _unkept(root: Path, name: str, day: date) -> str:
     return ""
 
 
-def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], list[str]]:
+def _record(name: str, door: Door, judged: date) -> kill_board.Record:
+    """The strategy's own backtest, as its death lines read it: prepared by the board's command and
+    booked as the judge books it, on bars up to the sealed last year alone. A trade is one line
+    bought or sold on one day, at the price it was done at. ValueError, in the board's words, when
+    the board gives it no book."""
+    got: list[Holdings] = []
+
+    def take(names: tuple[str, ...], closes: Any, days: Any, *_: Any, **__: Any) -> tuple[str, ...]:
+        got.append(Holdings(names[0], closes, days))
+        return ()
+
+    def sealed(line: Line) -> Sequence[Bar]:
+        return [bar for bar in door(line) if bar.day <= history_bars.SEALED_TO]
+
+    said = judge_board.command(sealed, judged, only=name, take=take)
+    if not got:
+        raise ValueError(" ".join(said))
+    own, costs = got[0], judge_book.Costs()
+    book, prices, fund = own.book(judge.CAPITAL, costs), own.closes, own.closes[:, 0]
+    if own.how is not None and own.how.fills is not None:
+        prices = np.where(own.how.fills > 0, own.how.fills, prices)
+    traded = np.abs(np.diff(np.array(book.held), axis=0, prepend=0)) * prices
+    pence = traded[traded > 0].tolist()
+    return kill_board.Record(
+        closes=book.equity,
+        costs=[costs.of(paid) / paid for paid in pence],
+        yearly_turnover=sum(pence) / float(np.mean(book.equity)) / (len(own.days) / YEAR),
+        moves=book.returns[1:].tolist(),  #: the first day has no close before it
+        index_moves=(fund[1:] / fund[:-1] - 1).tolist(),
+    )
+
+
+def _written(root: Path, name: str, door: Door, judged: date, day: date) -> str:
+    """Write a strategy's four death lines from its own backtest, dated the last finished session,
+    and say so; "" when it has some: lines once kept are never made again. Or say why none could be
+    made: one strategy's fault, its read and write too, ends only its own."""
+
+    def write() -> str:
+        if kill_board.kept(root, name) is not None:
+            return ""
+        file = kill_board.death_file(name, _record(name, door, judged), day)
+        lines = kill_board.Board(file.fall, file.cost, file.turnover, file.index)
+        kill_board.keep(root, name, lines)
+        return f"its death lines were written tonight, dated {day}: a ticket from the next session"
+
+    said = batch.attempt(write)
+    if isinstance(said, Exception):
+        return f"no death lines could be made for it: {type(said).__name__}: {said}"
+    return said
+
+
+def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], dict[str, str]]:
     """The file's words: the last finished session, and a row for each strategy in standing at it,
     a pass first, then a trial, then the weather's best, each once and each its own ticket's lines
     (`judge_ticket.make`, sized at the dollar the desk last kept). A HALT NEVER DELAYS A SALE
     (RB-387): under one, or a NO-GO, no ticket is made and the file says why, its lines there only
     so the desk sells what a strategy has left. A machinery test has none, nor has a faithful
     card's row, whose own funds no ticket reads yet: it stops no other strategy's.
+    With it, each strategy its death lines do not clear, and why.
     ValueError, by name, on prices not fresh or not whole, or a store that is locked."""
     if found := judge_fresh.faults(door, now):
         raise ValueError("; ".join(found))
@@ -96,18 +159,17 @@ def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], list
         lines = [TWIN[line.symbol] for line in wanted]
         row = {"strategy": name, "tier": tier, "symbols": lines, "answer": sound[name]}
         rows.append(row | {"judged": _judged(name, whole)})
-    return {"day": day.isoformat(), "no_buys": no_buys, "tickets": rows}, [
-        f"{name}: no ticket, {why}" for name, why in out.items()
-    ]
+    return {"day": day.isoformat(), "no_buys": no_buys, "tickets": rows}, out
 
 
-def ask_again(data: Path, door: Door, now: datetime) -> list[str]:
+def ask_again(data: Path, now: datetime) -> list[str]:
     """Each strategy whose newest answer is a paper trial or a pass given by an older ladder is
-    asked again, alone, through the board's one door and kept by its one writer (RB-787): the new
-    answer alone decides its ticket. Every kind is asked (RB-853), a named strategy, a month-end
-    form, a faithful card's row and a machinery test alike, never passed over in silence; those
-    whose asking fails, or keeps no answer of this ladder (a card not yet held, a rule unfed), are
-    named with the board's words, and stop no other."""
+    asked again, alone, through the board's one door and kept by its one writer (RB-787), on the
+    store's prices with the last year sealed, as every judging run is (RB-999): the new answer alone
+    decides its ticket. Every kind is asked (RB-853), a named strategy, a month-end form, a faithful
+    card's row and a machinery test alike, never passed over in silence; those whose asking fails,
+    or keeps no answer of this ladder (a card not yet held, a rule unfed), are named with the
+    board's words, and stop no other."""
     now_ladder = judge_counted.standing(data)
     if not now_ladder.proven:
         return []
@@ -117,12 +179,13 @@ def ask_again(data: Path, door: Door, now: datetime) -> list[str]:
         for name, row in judge_results.newest(data).items()
         if row["verdict"] in ours and row.get("ladder") != now_ladder.ladder
     ]
+    bars = judge_job.Once(history_bars.reader(data, sealed=True))
     failed, said = [], dict[str, str]()
     for name in old:
         try:
             said[name] = "; ".join(
                 judge_board.command(
-                    door, now.date(), store=Store(data / "judge_kept"), only=name, keep=data
+                    bars, now.date(), store=Store(data / "judge_kept"), only=name, keep=data
                 )
             )
         except (judge_board.Refused, ValueError) as why:
@@ -134,11 +197,16 @@ def ask_again(data: Path, door: Door, now: datetime) -> list[str]:
 
 def hand(data: Path, door: Door, now: datetime) -> list[str]:
     """Ask again the strategies of an older ladder, then write the file into the desk's root, whole
-    and swapped in, so the desk never reads half. What could not be asked again is returned."""
-    failed = ask_again(data, door, now)
+    and swapped in, so the desk never reads half; then the death lines of each strategy that has
+    none, which a halt does not stop and the file does not wait for. What could not be asked again
+    is returned, and each strategy with no ticket, and why."""
+    failed = ask_again(data, now)
     file, left_out = made(data, door, now)
     _keep(data / ROOT / tickets.TICKETS_ON, json.dumps(file))
-    return failed + left_out
+    root, day = data / ROOT, date.fromisoformat(str(file["day"]))
+    for name, why in left_out.items():
+        left_out[name] = _written(root, name, door, now.date(), day) or why
+    return failed + [f"{name}: no ticket, {why}" for name, why in left_out.items()]
 
 
 def main(data: Path, door: Door, now: datetime) -> int:
