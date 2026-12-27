@@ -415,6 +415,8 @@ def _said_of(at: Path, patterns: str, changes: dict[str, str]) -> str:
 def test_the_guard_list_has_one_home_naming_every_guard_the_rulebook_names() -> None:
     patterns = (ROOT / GUARD_LIST).read_text(encoding="utf-8").splitlines()
     assert all(p.startswith("^") for p in patterns), "a blank or open line would match any path"
+    for line in patterns:
+        re.compile(line)  # one line grep cannot read fails the workflow's step for every change
     rule = re.search(r"\*\*A guard\*\* \((.*?)\)", (ROOT / "CLAUDE.md").read_text("utf-8"))
     assert rule
     for path in [*re.findall(r"`([^`]+)`", rule[1]), "pyproject.toml", GUARD_LIST]:
@@ -438,3 +440,19 @@ def test_the_guard_step_names_what_the_one_list_says(
         assert "TOUCHES A GUARD" in said and named in said.splitlines()
     else:
         assert "No guard touched." in said
+
+
+@pytest.mark.parametrize(
+    ("listed", "changes"),
+    [
+        ("^check\\.py\n", {"check.py": "x\n", GUARD_LIST: "^check\\.py\n^[\n"}),
+        ("^[\n", {"check.py": "x\n", GUARD_LIST: "^check\\.py\n"}),
+    ],
+    ids=["in-the-change", "in-main"],
+)
+def test_an_unreadable_line_fails_the_guard_step_and_never_says_no_guard(
+    tmp_path: Path, listed: str, changes: dict[str, str]
+) -> None:
+    with pytest.raises(subprocess.CalledProcessError) as failed:
+        _said_of(tmp_path, listed, changes)
+    assert "No guard touched." not in failed.value.stdout
