@@ -15,7 +15,7 @@ from typing import NamedTuple
 import numpy as np
 from numpy.typing import NDArray
 
-from lab import judge_book, judge_survival
+from lab import judge_book, judge_one_bet, judge_survival
 
 MOVED_DAYS_NEEDED = 20
 SPREAD_FLOOR = 1e-6
@@ -62,7 +62,8 @@ def together(
 
 def weights(books: Sequence[judge_book.Book], insample: int) -> NDArray[np.float64]:
     """Each book's share of the combined book, from its first `insample` days alone: the less it
-    moves the more it gets, and the more it moves with the others the less (shares sum to 1)."""
+    moves the more it gets, and the more it moves with the others the less (shares sum to 1).
+    Books that are one bet (`judge_one_bet.groups`) take together one share, split evenly."""
     days = np.array([book.returns[:insample] for book in books])
     if days.ndim != 2 or days.shape[0] < 1 or days.shape[1] < 2:
         raise ValueError(f"every book needs at least two in-sample days: {insample}")
@@ -80,12 +81,17 @@ def weights(books: Sequence[judge_book.Book], insample: int) -> NDArray[np.float
                 f"book {number} barely moves (daily spread {size:.3g}, under {SPREAD_FLOOR}): "
                 "it cannot be weighted by how much it moves"
             )
-    apart = np.zeros(len(books))
-    if len(books) > 1:
-        link = np.corrcoef(days)
-        apart = np.clip((link.sum(axis=1) - 1) / (len(books) - 1), 0.0, None)
-    raw: NDArray[np.float64] = 1 / (spread * (1 + apart))
-    share: NDArray[np.float64] = raw / raw.sum()
+    named = {str(number): row for number, row in enumerate(days)}
+    bets = [[int(name) for name in group] for group in judge_one_bet.groups(named)]
+    lead = [group[0] for group in bets]
+    apart = np.zeros(len(lead))
+    if len(lead) > 1:
+        link = np.corrcoef(days[lead])
+        apart = np.clip((link.sum(axis=1) - 1) / (len(lead) - 1), 0.0, None)
+    raw = 1 / (spread[lead] * (1 + apart))
+    share = np.zeros(len(books))
+    for group, bet in zip(bets, raw / raw.sum(), strict=True):
+        share[group] = bet / len(group)
     return share
 
 
