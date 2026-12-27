@@ -755,3 +755,7 @@ as on 11 and 26 Dec: the job's clone is the runner's, a lane may not touch it, a
 is never a lane's file (the train sends it back), so neither step is within a lane's claim.
 - grid-combo-search: a family's answers not one row a setting, one answer a day of the gains,
   are refused by the family's name before any combination is judged, as the card says.
+- 27 Dec (grid-finished-line-known-from-its-note session), the restart ruling once more (his words:
+  "please always go with recommended to avoid waiting for me to attend"): (b) again, left to the
+  runner; the job's clone and docs/PLAN.md are outside a lane's claim. A finished line now keeps a
+  note of each asking beside its file, so a walk over finished lines opens no kept rows (RB-994).

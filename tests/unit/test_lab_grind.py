@@ -180,3 +180,30 @@ def test_the_grind_tells_every_try_counted_across_lines_and_families(tmp_path: P
     assert grind.tries(tmp_path) == 72
     again = grind.walk(ranges, lines, lambda _: walk, tmp_path, 100).splitlines()
     assert again[-1].startswith("tries counted: 72"), again
+
+
+def test_a_line_with_nothing_left_is_known_without_opening_its_kept_rows(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A finished line's note gives its day and tries; other bars still open its rows, refused."""
+    from lab import grind
+
+    lines, walk = grind.order(universe.UNIVERSE[:4])[:2], _walk(3, 400)
+    ranges = {"ema_cross": SETTINGS[:2]}
+    grind.walk(ranges, lines, lambda _: walk, tmp_path, 100)
+    opened: list[str] = []
+    real = Path.open
+
+    def watched(self: Path, *args: object, **kwargs: object) -> object:
+        if self.suffix == ".jsonl":
+            opened.append(self.name)
+        return real(self, *args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(Path, "open", watched)
+    said = grind.walk(ranges, lines, lambda _: walk, tmp_path, 100).splitlines()
+    assert opened == [], f"kept rows opened again: {opened}"
+    assert said[0].startswith("ema_cross: 2 of 2 lines done, 4 settings tried, 0 left"), said
+    assert said[-1].startswith("tries counted: 12"), said
+    other = _walk(4, 400)
+    with pytest.raises(ValueError, match="carry on refused"):
+        grind.walk(ranges, lines, lambda ln: other if ln == lines[1] else walk, tmp_path, 100)
