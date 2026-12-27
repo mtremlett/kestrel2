@@ -42,7 +42,7 @@ from typing import Any
 import numpy as np
 
 from desk.lines import Line
-from desk.spans import DAILY, SPANS
+from desk.spans import DAILY, SPANS, Timed
 from desk.store import Bar
 from desk.strategy import ARITHMETIC, STRATEGIES, Action, Rule, _run
 from lab import (
@@ -475,7 +475,7 @@ def _stopped(rule: tuple[grid.Bools, grid.Bools], p: grid.Prices, stop: Overlay)
 
 
 def family(
-    name: str, bars: Sequence[Bar], settings: Sequence[tuple[int, ...]]
+    name: str, bars: Sequence[Bar | Timed], settings: Sequence[tuple[int, ...]]
 ) -> list[dict[Overlay, Decided]]:
     """Each setting's trades under each of his stops, from the fast engine, the one reader of its
     arrays (canon B2); a batch floating point cannot call is tried one by one."""
