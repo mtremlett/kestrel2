@@ -422,26 +422,34 @@ def filed_before(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _falling(changed: bool = False, flat: bool = False) -> judge_fresh.Door:
     """Weekdays from January 2022 to DAY, US and developed shares rising but for three days in every
-    twenty; `changed`, only the bars after the sealed day differ; `flat`, no fund ever moves."""
+    twenty, each its own three, and opening under their close; `changed`, only the bars after the
+    sealed day differ; `flat`, no fund ever moves."""
     days = [d for d in (date(2022, 1, 3) + timedelta(n) for n in range(2000)) if d <= DAY]
     days = [d for d in days if d.weekday() < 5]
     moving = [fund.symbol for fund in judge_board.funds()[:2]]
 
     def door(line: Line) -> Sequence[Bar]:
-        price, out = Decimal(100), list[Bar]()
+        price, out, symbol = Decimal(100), list[Bar](), line.symbol.removesuffix(TAG)
+        own = 7 if symbol == moving[1] else 0
         for k, on in enumerate(days):
-            if line.symbol.removesuffix(TAG) in moving and not flat:
+            if symbol in moving and not flat:
                 after = changed and on > history_bars.SEALED_TO
-                price += Decimal("-0.9") if k % 20 >= 17 else Decimal("0.6" if after else "0.3")
-            out.append(Bar(on, price, price, price, price, 0))
+                price += (
+                    Decimal("-0.9") if (k + own) % 20 >= 17 else Decimal("0.6" if after else "0.3")
+                )
+            out.append(Bar(on, price - Decimal("0.5"), price, price - 1, price, 0))
         return out
 
     return door
 
 
+@pytest.mark.parametrize("name", [BLEND, "dual_momentum"], ids=["at the close", "at the next open"])
 @pytest.mark.usefixtures("filed_before")
 def test_a_strategy_in_standing_has_its_death_lines_written_from_its_own_backtest_and_a_ticket_the_next_session(  # noqa: E501
-    home: Path, tmp_path_factory: pytest.TempPathFactory, capsys: pytest.CaptureFixture[str]
+    home: Path,
+    name: str,
+    tmp_path_factory: pytest.TempPathFactory,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """RB-992: the night it has none, they are written from its backtest up to the sealed day, dated
     that session, and it has no ticket; the next session it has one, its lines never made again. The
@@ -449,36 +457,41 @@ def test_a_strategy_in_standing_has_its_death_lines_written_from_its_own_backtes
     root, door = home / ROOT, _falling()
     lines = root / kill_board.DEATH_LINES_FILE
     lines.unlink()
-    _answer(home, Verdict.PAPER_TRIAL, ("luck",), 3.2)
+    _answer(home, Verdict.PAPER_TRIAL, ("luck",), 3.2, name)
     assert judge_handoff.main(home, door, AFTER) == 0
     assert tickets.handed(root).tickets == ()
-    assert f"{BLEND}: no ticket, its death lines were written tonight" in capsys.readouterr().out
-    kept, before = kill_board.kept(root, BLEND), lines.read_bytes()
+    assert f"{name}: no ticket, its death lines were written tonight" in capsys.readouterr().out
+    kept, before = kill_board.kept(root, name), lines.read_bytes()
     assert kept is not None
     assert {x.written for x in (kept.fall, kept.cost, kept.turnover, kept.index)} == {DAY}
 
     def sealed(line: Line) -> Sequence[Bar]:
         return [bar for bar in door(line) if bar.day <= history_bars.SEALED_TO]
 
-    own = judge_backtest.one(BLEND, judge_backtest.Read(sealed))
+    own = judge_backtest.one(name, judge_backtest.Read(sealed))
     assert kept.fall.fall == 1.5 * kill_board.deepest_fall(own["equity"])
     fund = judge_board.funds()[0]
     twin = [float(bar.close) for bar in sealed(replace(fund, symbol=fund.symbol + TAG))]
     index = [new / old - 1 for old, new in pairwise(twin)]
     want = statistics.correlation(own["returns"][1:], index)
     assert kept.index.backtest_correlation == pytest.approx(want)
-    prices = [[float(b.close) * 100 for b in sealed(f)] for f in judge_board.funds()]
+    done = "close" if name == BLEND else "open"  #: the price its own rule trades at
+    prices = [[float(getattr(b, done)) * 100 for b in sealed(f)] for f in judge_board.funds()]
     pence = [round(abs(shares) * prices[n][d]) for d, n, shares in own["trades"]]
     paid = [judge_book.Costs().of(p) / p for p in pence]
     assert kept.cost.backtest_cost == pytest.approx(statistics.mean(paid))
     a_year = sum(pence) / statistics.mean(own["equity"]) / (len(own["days"]) / 252)
     assert kept.turnover.backtest_turnover == pytest.approx(a_year)
 
+    judge_handoff.main(home, _falling(changed=True), AFTER)  #: the same night again: not made anew
+    assert f"{name}: no ticket, death lines written {DAY}, not before" in capsys.readouterr().out
+    assert lines.read_bytes() == before
+
     other = tmp_path_factory.mktemp("halted")
     _count(other)
     (other / ROOT).mkdir()
     halt.call(other / ROOT, AFTER, "stopped")
-    _answer(other, Verdict.PAPER_TRIAL, ("luck",), 3.2)
+    _answer(other, Verdict.PAPER_TRIAL, ("luck",), 3.2, name)
     judge_handoff.hand(other, _falling(changed=True), AFTER)
     assert (other / ROOT / kill_board.DEATH_LINES_FILE).read_bytes() == before
 
@@ -490,7 +503,7 @@ def test_a_strategy_in_standing_has_its_death_lines_written_from_its_own_backtes
     book.record_rates(root, after, {"GBP": Decimal(1), "USD": Decimal("0.8")})
     night = datetime(after.year, after.month, after.day, tzinfo=UTC) + timedelta(days=1, hours=2)
     assert judge_handoff.main(home, next_door, night) == 0
-    assert [t.strategy for t in tickets.handed(root).tickets] == [BLEND]
+    assert [t.strategy for t in tickets.handed(root).tickets] == [name]
     assert lines.read_bytes() == before
 
 
@@ -506,12 +519,12 @@ def test_a_backtest_that_gives_no_death_lines_is_named_and_stops_no_other_strate
     for name in (refused, broken, BLEND):
         _answer(home, Verdict.PAPER_TRIAL, ("luck",), 3.2, name)
 
-    def ask(*args: Any, only: str, **more: Any) -> tuple[str, ...]:
+    def ask(door: judge_fresh.Door, judged: date, *, only: str, **more: Any) -> tuple[str, ...]:
         if only == refused:
             raise judge_board.Refused("too short a history")
         if only == broken:
             raise KeyError("a column")
-        return command(*args, only=only, **more)
+        return command(door, judged, only=only, **more)
 
     with monkeypatch.context() as patched:
         patched.setattr(judge_board, "command", ask)
@@ -523,3 +536,34 @@ def test_a_backtest_that_gives_no_death_lines_is_named_and_stops_no_other_strate
     told = {x.split(":")[0]: x for x in judge_handoff.hand(home, _falling(flat=True), AFTER)}
     assert "death lines" in told[BLEND] and "never fell" in told[BLEND]
     assert not (root / kill_board.DEATH_LINES_FILE).exists()
+
+
+@pytest.mark.usefixtures("filed_before")
+def test_death_lines_that_cannot_be_read_or_written_stop_no_other_strategys(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One strategy's lines not read once the night's file is made, and another's not written, are
+    each named with why; the strategy after them has its own."""
+    unread, unwritten, root = "dual momentum", "ten-month average", home / ROOT
+    keep, kept, read = kill_board.keep, kill_board.kept, list[str]()
+    (root / kill_board.DEATH_LINES_FILE).unlink()
+    for name in (unread, unwritten, BLEND):
+        _answer(home, Verdict.PAPER_TRIAL, ("luck",), 3.2, name)
+
+    def reads(folder: Path, strategy: str) -> kill_board.Board | None:
+        read.append(strategy)
+        if strategy == unread and read.count(unread) > 1:
+            raise OSError("the file is held")
+        return kept(folder, strategy)
+
+    def writes(folder: Path, strategy: str, board: kill_board.Board) -> None:
+        if strategy == unwritten:
+            raise OSError("the disk is full")
+        keep(folder, strategy, board)
+
+    monkeypatch.setattr(kill_board, "kept", reads)
+    monkeypatch.setattr(kill_board, "keep", writes)
+    told = {x.split(":")[0]: x for x in judge_handoff.hand(home, _falling(), AFTER)}
+    assert "OSError: the file is held" in told[unread]
+    assert "OSError: the disk is full" in told[unwritten]
+    assert kept(root, unwritten) is None and kept(root, BLEND) is not None

@@ -109,9 +109,12 @@ def _record(name: str, door: Door, judged: date) -> kill_board.Record:
 
 def _written(root: Path, name: str, door: Door, judged: date, day: date) -> str:
     """Write a strategy's four death lines from its own backtest, dated the last finished session,
-    and say so; or say why none could be made: one strategy's fault ends only its own."""
+    and say so; "" when it has some: lines once kept are never made again. Or say why none could be
+    made: one strategy's fault, its read and write too, ends only its own."""
 
     def write() -> str:
+        if kill_board.kept(root, name) is not None:
+            return ""
         file = kill_board.death_file(name, _record(name, door, judged), day)
         lines = kill_board.Board(file.fall, file.cost, file.turnover, file.index)
         kill_board.keep(root, name, lines)
@@ -198,9 +201,8 @@ def hand(data: Path, door: Door, now: datetime) -> list[str]:
     file, left_out = made(data, door, now)
     _keep(data / ROOT / tickets.TICKETS_ON, json.dumps(file))
     root, day = data / ROOT, date.fromisoformat(str(file["day"]))
-    for name in left_out:
-        if kill_board.kept(root, name) is None:  #: lines once kept are never made again
-            left_out[name] = _written(root, name, door, now.date(), day)
+    for name, why in left_out.items():
+        left_out[name] = _written(root, name, door, now.date(), day) or why
     return failed + [f"{name}: no ticket, {why}" for name, why in left_out.items()]
 
 
