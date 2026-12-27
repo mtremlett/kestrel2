@@ -52,3 +52,15 @@ def test_the_forty_two_hourly_pairs_are_searched_on_a_line_after_costs_with_ever
     late_hours, late_days, late_closes = _line(history_bars.SEALED_TO - timedelta(days=40))
     with pytest.raises(ValueError, match="sealed"):
         grid_mtf_search.search(late_hours, late_days, late_closes)
+
+
+def test_an_hourly_buy_fills_after_the_hour_that_decided_it_and_a_daily_one_at_its_first() -> None:
+    """The hour's own close decides an hourly buy; a daily answer is yesterday's, known earlier."""
+    import numpy as np
+
+    from lab import grid_mtf_search
+
+    buy = np.array([False, False, True, True, False, False])
+    sell = np.zeros(6, dtype=np.bool_)
+    assert grid_mtf_search._decided(buy, sell, 0) == [(2, None)]
+    assert grid_mtf_search._decided(buy, sell, 1) == [(1, None)]

@@ -26,8 +26,9 @@ class Searched(NamedTuple):
     tried: int
 
 
-def _decided(buy: grid_mtf.Bools, sell: grid_mtf.Bools) -> list[tuple[int, int | None]]:
-    """(deciding hour of the buy, of the sell): in on a turn to buy, out on a sell."""
+def _decided(buy: grid_mtf.Bools, sell: grid_mtf.Bools, lag: int) -> list[tuple[int, int | None]]:
+    """(deciding hour of the buy, of the sell). A daily rule is known the hour before `at`; an
+    hourly one, read from the hour's own close, decides at `at`, so its fill is the next open."""
     out: list[tuple[int, int | None]] = []
     inside = False
     for at in range(len(buy)):
@@ -36,7 +37,7 @@ def _decided(buy: grid_mtf.Bools, sell: grid_mtf.Bools) -> list[tuple[int, int |
                 out[-1] = (out[-1][0], at)
             inside = False
         elif not inside and buy[at] and (at == 0 or not buy[at - 1]):
-            out.append((at - 1, None))
+            out.append((at - lag, None))
             inside = True
     return out
 
@@ -51,7 +52,7 @@ def search(hours: Sequence[Timed], days: Sequence[date], daily_close: Sequence[f
     made = grid_mtf.signals(hours, days, daily_close)
     rows = []
     for pair in grid_mtf.PAIRS:
-        trades = trades_of(_decided(*made[pair]), opens)
+        trades = trades_of(_decided(*made[pair], 0 if pair[0].startswith("strength") else 1), opens)
         grown = 1.0
         for _, sold, paid, got in trades:
             if sold is not None and got is not None:
