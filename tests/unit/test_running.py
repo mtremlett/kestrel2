@@ -337,7 +337,7 @@ def test_a_line_only_the_zoo_holds_under_its_own_stop_is_left_as_it_is_after_a_r
 ) -> None:
     zoo = "20261113-zoo_rsi2-IITU"
     zoo_stop = _order("9", "SELL STP", f"{zoo}-stop", "PreSubmitted", 1, "224")
-    desk_stop = _order("7", "SELL STP", f"{ID}-stop", "PreSubmitted", 24)
+    desk_stop = _order("7", "SELL STP 32400", f"{ID}-stop", "PreSubmitted", 24)
     bought = Fill("e2", zoo, "IITU", 1, Decimal(36), MON.date())
     desk = Fill("e1", ID, "IITU", 24, Decimal(36), MON.date())
     # the zoo's one share under its own stop; and 24 of the desk's beside the zoo's one
