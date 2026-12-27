@@ -5,7 +5,9 @@ lines in his order (`universe.WATCHLIST`, then the list's others, no line twice)
 in its own file, and called again carries on from the first setting not yet tried. It reads no
 model and spends no token. Each call ends with one line: the family, the lines done of those
 asked, the settings tried, the settings left and the hours left at the speed it just ran, and
-each line passed over because it has no prices before the sealed year (RB-946).
+each line passed over because it has no prices before the sealed year (RB-946) or because the
+store holds no daily bars for it at all (RB-1069), asked again next call and taking none of
+its settings.
 
 RB-994: a line that has tried all it was asked keeps a small note beside its file, one entry an
 asking (a digest of the family, the settings, the close look and the bars): what it held, whether
@@ -169,9 +171,9 @@ def _day(
         if most - tried_now <= 0 and not file.is_file():
             total += len(settings)
             continue
-        bars = bars_of(line)
+        bars, why = _bars(bars_of, line)
         if not bars:
-            passed.append(f"; passed over {line.symbol}{suffix}: no prices before the seal")
+            passed.append(f"; passed over {line.symbol}{suffix}: {why}")
             continue
         asked = hashlib.sha256(repr((family, settings, close_of, tuple(bars))).encode()).hexdigest()
         if (note := _notes(file).get(asked)) is None:
@@ -198,6 +200,15 @@ def _day(
             f"{hours} hours left at this speed{kept}{''.join(passed)}"
         ),
     )
+
+
+def _bars(bars_of: Callable[[Line], Sequence[Bar]], line: Line) -> tuple[Sequence[Bar], str]:
+    """The line's bars and, where it has none to search, why. Only the store's "never held" is
+    taken (RB-1069); any other fault stops the grind."""
+    try:
+        return bars_of(line), "no prices before the seal"
+    except history_bars.NeverHeld:
+        return (), "the store holds no daily bars"
 
 
 def _kept(

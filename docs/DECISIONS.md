@@ -909,14 +909,9 @@ are the operator's sessions' decisions about the lanes.
 
 ## 2026-11-13 — every requirement of his spec has a home; 31 dropped, 11 added, 3 lines swapped
 
-**Found.** An independent trace on 13 November read all 226 rows of his spec, `DESK_REQUIREMENTS_V2`, against main:
-65 delivered or standing, 71 half delivered, 50 with nothing planned, 9 replaced, 31 not worth building (git keeps the detail).
+**Found.** Of the 226 rows of his spec 65 stood, 71 half, 50 had no plan, 9 were replaced, 31 not worth building (git keeps the detail).
 
-**Decided, first: every gap into the books, the kill switch first.** Each half-delivered or
-missing row is now a step in a lane's book or a phase in `docs/PLAN.md`, its ids beside it.
-The kill switch and its drill head the money lane's new steps, and the paper lane sends no
-order until it is drilled. The 65 standing rows are listed under "The requirements" in the
-plan. A guard, `tests/guards/test_requirements.py`, holds all 237 ids (the 226 and the 11
+**Decided, first: every gap into the books, the kill switch first.** A guard, `tests/guards/test_requirements.py`, holds all 237 ids (the 226 and the 11
 below) and fails the check when any id has no home: a step, the standing list, or this
 entry. His words: "All gaps into the lanes, kill switch first (Recommended)".
 
@@ -3653,3 +3648,7 @@ Check: tests/unit/test_command_preflight_died.py::test_a_red_simcity_night_is_to
 ## 2026-12-27 - A plan edit landing on main skips the unit tests that do not read it
 His words, 27 Dec: "yes", to 'May plan-only edits landing on main skip the tests that don't read the plan?' Measured from main's last green commit, so unproven code still brings every test. About 50 machine-minutes a landing become 10.
 Check: tests/unit/test_check.py::test_a_landing_of_docs_alone_since_mains_last_green_check_runs_their_readers_alone, seen failing first.
+
+## 2026-12-27 - twenty lines on paper, ten ladder trials
+His words, 27 Dec, to 'raising the desk's paper limit from 5 to 20 holdings': "ok", and "i am happy with a limit of 100 if it helps us mitigate bugs and make a robust desk". On paper only; each line stays at most a fifth of the capital, and open risk, the market cap, the loss limits and real money's five are unchanged.
+Check: gate: money-paper-holds-twenty-lines-and-ten-trials
