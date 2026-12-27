@@ -1,10 +1,4 @@
-"""grid_mtf_search - HIS FORTY-TWO HOURLY PAIRINGS TRIED ON ONE LINE, AFTER COSTS (RB-830).
-
-Each pairing (`grid_mtf.PAIRS`) is walked over the line's hourly bars: out of the market, a buy
-answer on an hour buys at the next hour's open; in it, a sell answer sells at the next hour's open
-(a sell wins an hour that also buys). Every leg pays the desk's one leg cost (`grid_search.LEG`).
-A trade still open at the last hour is marked at that hour's close, paying both legs. A decision
-on the last hour is never made. The daily parts read only the day before (`grid_mtf.signals`)."""
+"""His forty-two hourly pairs searched over one line, after costs (RB-830)."""
 
 from __future__ import annotations
 
@@ -12,50 +6,55 @@ from collections.abc import Sequence
 from datetime import date
 from typing import NamedTuple
 
-import numpy as np
-from numpy.typing import NDArray
-
 from desk.spans import Timed
-from lab import grid_mtf
-from lab.grid_search import LEG
+from lab import grid_mtf, history_bars
+from lab.grid_search import LEG, Trade, trades_of
 
 
-class Tried(NamedTuple):
-    """One pairing's trades, and what a pound became, less one, before and after costs."""
+class Row(NamedTuple):
+    """One pair: its trades (an open one listed, not counted) and what a pound became, less one."""
 
-    trades: int
-    gross: float
+    pair: grid_mtf.Pair
+    trades: tuple[Trade, ...]
     gain: float
 
 
-def _walk(
-    buy: NDArray[np.bool_], sell: NDArray[np.bool_], opens: NDArray[np.float64], last: float
-) -> Tried:
-    """The trades of one pairing on one line, each priced at the next hour's open."""
-    gross, net, count, entry = 1.0, 1.0, 0, 0.0
+class Searched(NamedTuple):
+    """A row for each pair in their written order, and how many pairs were tried."""
+
+    rows: tuple[Row, ...]
+    tried: int
+
+
+def _decided(buy: grid_mtf.Bools, sell: grid_mtf.Bools) -> list[tuple[int, int | None]]:
+    """(deciding hour of the buy, of the sell): in on a turn to buy, out on a sell."""
+    out: list[tuple[int, int | None]] = []
     inside = False
-    for at in range(len(opens) - 1):
-        if inside and sell[at]:
-            ratio = opens[at + 1] / entry
-            gross, net, inside = gross * ratio, net * ratio * (1 - LEG) ** 2, False
-        elif not inside and buy[at] and not sell[at]:
-            entry, inside, count = opens[at + 1], True, count + 1
-    if inside:
-        ratio = last / entry
-        gross, net = gross * ratio, net * ratio * (1 - LEG) ** 2
-    return Tried(count, gross - 1, net - 1 if count else 0.0)
+    for at in range(len(buy)):
+        if sell[at]:
+            if inside:
+                out[-1] = (out[-1][0], at)
+            inside = False
+        elif not inside and buy[at] and (at == 0 or not buy[at - 1]):
+            out.append((at - 1, None))
+            inside = True
+    return out
 
 
-def search(
-    hours: Sequence[Timed], days: Sequence[date], daily_close: Sequence[float]
-) -> dict[grid_mtf.Pair, Tried]:
-    """Every one of his pairings tried on the line's hourly bars, each with its trades and its
-    gain before and after costs."""
-    if not hours:
-        raise ValueError("no hourly bars to try the pairings on")
-    opens = np.array([float(bar.open) for bar in hours])
-    last = float(hours[-1].close)
-    return {
-        pair: _walk(buy, sell, opens, last)
-        for pair, (buy, sell) in grid_mtf.signals(hours, days, daily_close).items()
-    }
+def search(hours: Sequence[Timed], days: Sequence[date], daily_close: Sequence[float]) -> Searched:
+    """Each pair's trades at the open of the hour after the deciding one, both legs paying `LEG`."""
+    if len(days) != len(daily_close):
+        raise ValueError(f"{len(days)} days but {len(daily_close)} daily closes")
+    if sealed := [bar.start.date() for bar in hours if bar.start.date() > history_bars.SEALED_TO]:
+        raise ValueError(f"{sealed[0]}: sealed last year, after {history_bars.SEALED_TO}")
+    opens = [bar.open for bar in hours]
+    made = grid_mtf.signals(hours, days, daily_close)
+    rows = []
+    for pair in grid_mtf.PAIRS:
+        trades = trades_of(_decided(*made[pair]), opens)
+        grown = 1.0
+        for _, sold, paid, got in trades:
+            if sold is not None and got is not None:
+                grown *= (1 - LEG) ** 2 * float(got / paid)
+        rows.append(Row(pair, trades, grown - 1))
+    return Searched(tuple(rows), len(rows))

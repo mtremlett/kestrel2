@@ -1,16 +1,19 @@
-"""His forty-two hourly pairings tried on a line's hourly bars, after costs (RB-830)."""
+"""His forty-two hourly pairs searched over one line, after costs (RB-830)."""
 
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
+import pytest
+
 from desk.spans import Timed
-from lab import grid_mtf
+from lab import grid_mtf, history_bars
+from lab.grid_search import LEG
 
 
 def _session(day: date, close: float) -> list[Timed]:
-    """Four hourly bars of one US session, each at the day's close."""
+    """Four hourly bars of one session, each at the day's close."""
     c = Decimal(str(close))
     return [
         Timed("1h", datetime(day.year, day.month, day.day, h, tzinfo=UTC), c, c, c, c, 1)
@@ -18,29 +21,34 @@ def _session(day: date, close: float) -> list[Timed]:
     ]
 
 
-def _line(closes: list[float]) -> tuple[list[Timed], list[date]]:
-    """The hourly bars and days of a line closing at these prices, a day each."""
-    first = date(2026, 1, 5)
+def _line(first: date) -> tuple[list[Timed], list[date], list[float]]:
+    """Sixty days rising by one from 100, then twenty falling by five."""
+    closes = [100.0 + i for i in range(60)] + [159.0 - 5 * (i + 1) for i in range(20)]
     days = [first + timedelta(days=i) for i in range(len(closes))]
-    return [bar for d, c in zip(days, closes, strict=True) for bar in _session(d, c)], days
+    hours = [bar for day, close in zip(days, closes, strict=True) for bar in _session(day, close)]
+    return hours, days, closes
 
 
-def test_every_hourly_pairing_is_tried_after_costs_and_reads_only_yesterdays_daily_close() -> None:
-    """All 42 come back; a rising line is bought and pays its costs; a flat one is never bought;
-    the last day's daily close moves nothing its hours did."""
+def test_the_forty_two_hourly_pairs_are_searched_on_a_line_after_costs_with_every_try_told() -> (
+    None
+):
+    """A row a pair in the written order, costs on both legs, yesterday's daily figures only."""
     from lab import grid_mtf_search
 
-    rising = [100.0 + i for i in range(60)]
-    hours, days = _line(rising)
-    rows = grid_mtf_search.search(hours, days, rising)
-    assert set(rows) == set(grid_mtf.PAIRS)
-    first = rows[("over_daily_9", "under_hourly_21")]
-    assert first.trades >= 1
-    assert 0 < first.gain < first.gross
-    flat_hours, flat_days = _line([100.0] * 60)
-    flat = grid_mtf_search.search(flat_hours, flat_days, [100.0] * 60)
-    assert all(row.trades == 0 and row.gain == 0 for row in flat.values())
-    moved = grid_mtf_search.search(hours, days, [*rising[:-1], 1.0])
-    assert moved == rows
-    flat_then_spike = grid_mtf_search.search(flat_hours, flat_days, [*[100.0] * 59, 200.0])
-    assert flat_then_spike[("over_daily_9", "under_hourly_21")].trades == 0
+    hours, days, closes = _line(date(2024, 1, 1))
+    found = grid_mtf_search.search(hours, days, closes)
+    assert found.tried == 42
+    assert [row.pair for row in found.rows] == list(grid_mtf.PAIRS)
+    row = dict(zip(grid_mtf.PAIRS, found.rows, strict=True))[("over_daily_9", "under_hourly_21")]
+    assert len(row.trades) == 1
+    bought, sold, paid, got = row.trades[0]
+    assert (paid, got) == (Decimal("109.0"), Decimal("154.0"))
+    assert sold is not None and bought < sold
+    assert row.gain == pytest.approx((1 - LEG) ** 2 * 154 / 109 - 1)
+    moved = grid_mtf_search.search(hours, days, [*closes[:-1], 1.0])
+    assert [(r.trades, r.gain) for r in moved.rows] == [(r.trades, r.gain) for r in found.rows]
+    with pytest.raises(ValueError, match="80 days but 79"):
+        grid_mtf_search.search(hours, days, closes[:-1])
+    late_hours, late_days, late_closes = _line(history_bars.SEALED_TO - timedelta(days=40))
+    with pytest.raises(ValueError, match="sealed"):
+        grid_mtf_search.search(late_hours, late_days, late_closes)
