@@ -43,7 +43,10 @@ SIX = [
 
 def _days(rows: Sequence[tuple[str, str, str, str]]) -> list[Bar]:
     first = date(2024, 3, 4)
-    return [Bar(first + timedelta(k), *map(D, row), 1000) for k, row in enumerate(rows)]
+    return [
+        Bar(first + timedelta(k), D(o), D(h), D(lo), D(c), 1000)
+        for k, (o, h, lo, c) in enumerate(rows)
+    ]
 
 
 def test_a_share_is_bought_the_day_after_its_breakout_and_sold_at_that_days_low(
