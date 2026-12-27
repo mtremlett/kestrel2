@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -353,3 +354,24 @@ def test_ship_without_a_body_file_opens_claim_title_and_the_ticks_line() -> None
     body = pr[pr.index("--body") + 1]
     assert body.startswith("Claim: desk/keeper.py\n") and "feat(keeper): x" in body
     assert "Ticks: money-x" in body and "--label" not in pr
+
+
+def test_a_step_never_sees_the_setting_of_a_landing_on_main(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Main's check is given its last green commit and a pull request's is not, so a test that read
+    it was green on every pull request and red on main (27 Dec 2026, #7935). A step runs the same
+    on both: check.py keeps the setting to itself."""
+    monkeypatch.setenv("KESTREL2_GREEN", "a-green-commit")
+    monkeypatch.setenv("KESTREL2_WEIGHTS", "handed-on")
+    seen: list[dict[str, str]] = []
+
+    def started(*_: object, env: dict[str, str], **__: object) -> subprocess.CompletedProcess[str]:
+        seen.append(env)
+        return subprocess.CompletedProcess([], 0)
+
+    monkeypatch.setattr(subprocess, "run", started)
+    assert _check_py().run("unit", ["pytest", "tests/unit"])[1] == 0
+    planted = dict(os.environ)  #: the breach: a step handed everything, as before
+    assert ["KESTREL2_GREEN" in env for env in (*seen, planted)] == [False, True]
+    assert seen[0]["KESTREL2_WEIGHTS"] == "handed-on"
