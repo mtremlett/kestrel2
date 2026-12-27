@@ -27,10 +27,7 @@ Settled: the keeper names lines parked live; pulled broker bars are written to t
 Settled: a refused line is kept and parked, never wiped (withdrawal a table beside `bar`, R-RUNNER-309); arrival time lives in the receipt, no schema change (DQ-10, DQ-12); an unfillable short-timeframe gap is named red; six store rules (whole writes, `rollup:<from>` sources, HOURS_YEARS and SESSION_YEARS, volume 50%, one price grid, fault window 400 sessions). Git keeps every word.
 
 ### 2026-11-23 to 29 — withdraw rule, unmeasured members, keeper checks, folded (#2088-#2587)
-Settled: a refused day is withdrawn only when the stored bar is the refused bar (#2088); unmeasured
-member sources are named UNMEASURED, never bought (#2098); only held-but-behind spans are stale, a
-missing old bar is named, the live-day copy silent (#2201-#2208); the keeper receipt is append-only,
-a torn line skipped and said again, never lost (#2587). Git keeps every word.
+Settled: a refused day is withdrawn only when the stored bar is the refused bar (#2088); unmeasured member sources are named UNMEASURED, never bought (#2098); only held-but-behind spans are stale, a missing old bar is named, the live-day copy silent (#2201-#2208); the keeper receipt is append-only, a torn line skipped and said again, never lost (#2587). Git keeps every word.
 
 ## LADDER (until 13 November; since then GRID and RUNGS)
 
@@ -796,3 +793,8 @@ silence: held for the coordinator's pattern-15 twin naming `desk/backfill.py`; t
 reopens from 1b68873b on desk/backfill.py and its test. His words: "please always go with
 recommended to avoid waiting for me to attend". Check:
 `test_the_minute_run_says_each_traded_lines_age_and_a_stopped_feed_once`.
+
+### 2026-12-27 — a no-trade hour counts fresh in the table and the light (RB-987)
+(data-no-trade-cell-counts-fresh-in-table-and-light) Options: count a no-trade cell fresh and say how many (chosen: the card's words, none hidden), or drop it from the count (it would hide the cell).
+One test, `_red`, decides for the table's rows, its golden list and the light; a traded line's stale cell and the newest-bar age that guards a buy are untouched. Check:
+`test_a_no_trade_cell_counts_fresh_in_the_table_and_the_light_and_a_stale_one_a_fault`.

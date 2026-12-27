@@ -264,7 +264,9 @@ ANSWERS_KEPT = Path("judge", "known_answers.jsonl")  #: that record, under the d
 ANSWERS_FRESH = timedelta(hours=24)  #: an older run is named as not run
 CANARY = "a canary bar across two sources"  #: the last session's closes beside a second source
 SUMS = "the lines' checksums"  #: every price database checked whole: broken a NO-GO, busy NOT READY
-JOB_RECORDS = (("the last deep run", "deep.record"), ("the quality record", "quality.record"))
+QUALITY = "the quality record"  #: the nightly price check's, the one of these that can halt
+#: Each nightly record told here. A red SimCity night is TOLD, never a halt (his 27 Dec 2026).
+JOB_RECORDS = (("the last deep run", "deep.record"), (QUALITY, "quality.record"))
 #: each record the pre-flight reads -> its writer's folder in the data home ("" the home itself)
 RECORD_HOMES = {"deep.record": ROOT, "quality.record": "", "trades": tape.RUNS_HOME}
 UNCHECKED = "prices unchecked for over one trading day"
@@ -300,13 +302,13 @@ PREFLIGHT = "pre-flight"  #: who the pre-flight is when it halts buying, and lif
 CLEARED = "the pre-flight's NO-GO cause is gone"  #: why it lifts its own halt, READY or NOT
 ORDER_TEST = "the order test"  #: stale or none: no buy till one has run
 REDS = (
-    *dict(JOB_RECORDS),
+    QUALITY,
     UNHEARD,
     THE_CODE,
     ORDER_TEST,
     *(f"{n}: {audit.Broken.__name__}" for n in (SUMS, CANARY)),
 )
-CLEARS = (PHONE, ORDER_TEST, SUMS, CANARY, *dict(JOB_RECORDS))  #: ready or HARMLESS lifts
+CLEARS = (PHONE, ORDER_TEST, SUMS, CANARY, QUALITY)  #: ready or HARMLESS lifts
 PREFLIGHTS = "preflight.record"  #: every pre-flight's line, one a row, only ever added to
 
 
@@ -431,15 +433,17 @@ def halts(name: str, why: Exception) -> bool:
 
 
 def _asked(name: str, probe: Callable[[], object], ready: list[str], wrong: list[str]) -> bool:
-    """Ask one probe, its answer to `ready` or its error to `wrong`: whether it halts buying."""
+    """Ask one probe, its answer to `ready` or its error to `wrong`, one that halts first: whether
+    it halts buying."""
     try:
         said = probe()
         if said == "not run" and name in dict(JOB_RECORDS):  # not on file is never ready
             raise Stale("not run: a record not on file is never ready")
         ready.append(f"{name}: {said}")
     except NAMED as why:
-        wrong.append(f"{name}: {type(why).__name__}: {why}")
-        return halts(name, why)
+        red = halts(name, why)
+        wrong.insert(0 if red else len(wrong), f"{name}: {type(why).__name__}: {why}")
+        return red
     return False
 
 

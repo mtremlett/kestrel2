@@ -4,20 +4,38 @@ A find, and only a find, is put on the list with its family, setting, line, bar 
 count of tries it was picked from. The same find put on twice is kept once; a lead or a refusal is
 refused by name, and a find with no tries is refused, since its luck could not be judged. The file
 holds one line a find, in the order put on, and reading it back gives exactly what was put on.
+
+`judge_kept` is the one caller from the per-ticker grind: each line's kept file is judged for each
+of his stops apart, picking on the earlier two thirds of the line's bars and testing on the last
+third, every trade after both legs' costs by the first rung's own rule; the plateau rule names the
+centre, and a find goes on the list with the count of every row the file holds. A trade still open,
+or straddling the cut, is counted in neither third. Only daily files are read: an hour's is a lead.
 """
 
 from __future__ import annotations
 
+import copy
+import hashlib
 import json
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 
+from desk.lines import Line
+from desk.orders import Charges
+from desk.store import Bar
+from lab import grid_finds, grid_search, rung, universe
+from lab.cell import Cell, Key, Trade
 from lab.grid_finds import Found, Kind
-from lab.plateau import Setting, Value
+from lab.plateau import Grid, Setting, Value
+from lab.rung import Priced, Verdict
 
 #: The waiting list's file name in the data folder.
 WAITING_FILE = "ladder_waiting.jsonl"
+
+#: A closed trade: the bar it was bought on, the bar it was sold on, the two prices.
+Made = tuple[int, int, Decimal, Decimal]
 
 
 @dataclass(frozen=True)
@@ -68,3 +86,99 @@ def waiting(path: Path) -> tuple[Entry, ...]:
 def _value_back(values: list[Value | str]) -> Setting:
     """A written setting's values: whole numbers stay whole, a quoted one is a decimal."""
     return tuple(Decimal(v) if isinstance(v, str) else v for v in values)
+
+
+def _key(family: str, bars: Sequence[Bar]) -> str:
+    """The key line the grind wrote at the head of its file (`grid_search.search`)."""
+    return f"{family} {hashlib.sha256(repr(tuple(bars)).encode()).hexdigest()}"
+
+
+def _verdict(
+    base: Cell,
+    key: str,
+    setting: Setting,
+    trades: Sequence[Made],
+    bars: Sequence[Bar],
+) -> Verdict:
+    """The first rung's verdict on trades, each priced at both opens less both legs' costs. The
+    cell is the family's own, named by the setting (`copy`: a name off the rule book's ranges
+    is no rule the cell's constructor knows, and only its name tells a setting's cell apart)."""
+    cell = copy.copy(base)
+    object.__setattr__(cell, "strategy", f"{base.strategy}{setting}")
+    costs = Charges(2 * Decimal(str(grid_search.LEG)), *(Decimal(0),) * 4)
+    priced = tuple(
+        Priced(
+            Trade(bars[b].day, bars[s].day),
+            1,
+            Decimal(1),
+            sold / bought,
+            costs,
+            (bars[b].day, bars[s].day),
+            None,
+        )
+        for b, s, bought, sold in trades
+    )
+    return rung.verdict(Key(cell, "grid_queue", key), priced)
+
+
+def _rows(file: Path, key: str) -> list[tuple[Setting, str, list[Made]]]:
+    """The kept rows of a file written for these bars, each trade still open dropped; a file
+    written for any other bars is refused."""
+    with file.open(encoding="utf-8") as lines:
+        if (head := json.loads(next(lines))) != key:
+            raise ValueError(f"{file}: written for {head}, not {key}: not judged")
+        return [
+            (tuple(setting), stop, [_made(*trade) for trade in trades if trade[1] is not None])
+            for line in lines
+            for setting, stop, trades, *_ in json.loads(line)
+        ]
+
+
+def _made(bought: int, sold: int, paid: str, got: str) -> Made:
+    """One closed trade as the grind kept it: its two bar numbers and its two prices."""
+    return bought, sold, Decimal(paid), Decimal(got)
+
+
+def _judge_file(file: Path, line: Line, bars: Sequence[Bar], path: Path) -> None:
+    """Judge each stop of one line's kept file apart and put each find on the list once."""
+    family = file.stem.split("-")[0]
+    grid_search.refuse_sealed(bars)
+    key = _key(family, bars)
+    rows = _rows(file, key)
+    cut = len(bars) * 2 // 3
+    base = Cell(family, line, bars[0].day, bars[-1].day)
+    for stop in dict.fromkeys(stop for _, stop, _ in rows):
+        picking: dict[Setting, Verdict] = {}
+        later: dict[Setting, Verdict] = {}
+        for setting, kept, trades in rows:
+            if kept != stop:
+                continue
+            picking[setting] = _verdict(base, key, setting, [t for t in trades if t[1] < cut], bars)
+            later[setting] = _verdict(base, key, setting, [t for t in trades if t[0] >= cut], bars)
+        grid: Grid = [
+            sorted({setting[n] for setting in picking}) for n in range(len(next(iter(picking))))
+        ]
+        found = grid_finds.judge(grid, picking, later, "daily")
+        if found.kind is Kind.FIND:
+            add(
+                path,
+                found,
+                family=family,
+                line=f"{line.venue}-{line.symbol}",
+                timeframe="daily",
+                stop=stop,
+                tries=len(rows),
+            )
+
+
+def judge_kept(folder: Path, bars_of: Callable[[Line], Sequence[Bar]], path: Path) -> None:
+    """Judge every daily file the grind kept in the folder, and put each find on the list."""
+    lines = {(each.venue, each.symbol): each for each in universe.UNIVERSE}
+    for file in sorted(folder.glob("*.jsonl")):
+        family, *where = file.stem.split("-")
+        if len(where) != 2:
+            continue
+        if (venue_symbol := (where[0], where[1])) not in lines:
+            raise ValueError(f"{file}: {venue_symbol} is no line of the universe")
+        line = lines[venue_symbol]
+        _judge_file(file, line, bars_of(line), path)

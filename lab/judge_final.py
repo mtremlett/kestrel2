@@ -9,6 +9,7 @@ pounds (`judge_told`). No mark moves here."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from collections.abc import Iterable, Mapping
@@ -37,6 +38,7 @@ from lab import (
     judge_tries,
     judge_walk,
 )
+from lab.judge_kept import Store
 from lab.judge_planted import (
     FIRST_CLOSE,
     HELD,
@@ -69,6 +71,7 @@ SHORT_RATES = {  #: of SHORT_SEEDS: (most reaching PASSED, most reaching the tri
     "edge": (2, 40),  #: a true 1.0 edge: at least two PASSED (a floor)
 }  #: measured 18 Dec, never copied
 HOLDS = (HELD - 6, HELD, HELD + 6)  #: the walk's settings: sessions held a trip
+PLANTED_KINDS = {"flat": (0.0, False), "rides": (0.0, True), "edge": (1.0, False)}  #: sharpe, rides
 
 
 class Silent(ValueError):
@@ -427,3 +430,41 @@ def answer_on_one_market(seed: int, sharpe: float, years: int = PLANTED_YEARS) -
     """The whole ladder's answer for one seeded strategy on its one market, crash named."""
     strategy, named = crashed(seed, sharpe, years)
     return answer(strategy, named, seed)
+
+
+def _sources() -> list[Path]:
+    """Every module of `lab` and `desk`: the code an answer can reach, whatever it imports."""
+    here = Path(__file__).parent
+    return sorted([*here.glob("*.py"), *(here.parent / "desk").glob("*.py")])
+
+
+def _code_hash() -> str:
+    """A digest of every source's name and bytes, and of numpy's version: a count's code."""
+    digest = hashlib.sha256(np.__version__.encode())
+    for f in _sources():
+        digest.update(f.name.encode() + f.read_bytes())  # bounded: one source file
+    return digest.hexdigest()
+
+
+def short_counts(store: Store, kind: str) -> tuple[int, int]:
+    """(passed, reaching the trial or better) of the `SHORT_SEEDS` markets of one `PLANTED_KINDS`
+    kind: answered once for the code and markets that made it, read back after."""
+    sharpe, ride = PLANTED_KINDS[kind]
+    parts = {
+        "kind": kind,
+        "code": _code_hash(),
+        "years": str(SHORT_YEARS),
+        "seeds": str(SHORT_SEEDS),
+    }
+
+    def make() -> bytes:
+        got = []
+        for seed in SHORT_SEEDS:
+            strategy, named = crashed(seed, sharpe, SHORT_YEARS)
+            strategy = riding(seed, SHORT_YEARS) if ride else strategy
+            got.append(answer(strategy, named, seed).verdict)
+        better = (Verdict.PASSED, Verdict.PAPER_TRIAL)
+        return json.dumps([got.count(Verdict.PASSED), sum(v in better for v in got)]).encode()
+
+    passed, trial = json.loads(store.keep(parts, make).data)
+    return passed, trial

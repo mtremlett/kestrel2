@@ -10,6 +10,7 @@ from desk import backfill, bars, quality
 from desk.lines import POLLED_LINES, TRADED, Line
 from desk.quality_kinds import TREAT, Kind
 from desk.spans import Timed
+from desk.store_parts import Bar
 
 TODAY = date(2026, 11, 17)
 NOW = datetime.combine(TODAY, time(), UTC)
@@ -56,3 +57,28 @@ def test_no_trade_needs_the_markets_other_bars_of_that_session_and_never_greens_
         assert behind is not None and behind.kind is Kind.STALE  # nothing made fresh
     still = quality.behind(proved, STUDIED, "1h", NOW)
     assert still is not None and still.kind is Kind.STALE
+
+
+def _hover_store(tmp: Path, other_holds: bool) -> dict[str, Path]:
+    path = _store(tmp, STUDIED, other_holds, backfill.PULL_SOURCES)
+    with bars.writing(path, bars.Source.IBKR) as held:
+        held.daily(STUDIED, [Bar(date(2026, 11, 16), ONE, ONE, ONE, ONE, 5)])
+    return {"db": path}
+
+
+def _row(paths: dict[str, Path]) -> str:
+    rows = quality.table(paths, [STUDIED], NOW).splitlines()
+    return next(row for row in rows if row.startswith("db/1h:"))
+
+
+def test_a_no_trade_cell_counts_fresh_in_the_table_and_the_light_and_a_stale_one_a_fault(
+    tmp_path: Path,
+) -> None:
+    proved = _hover_store(tmp_path / "proved", True)
+    row, (light, _) = _row(proved), quality.hover(proved, [STUDIED], NOW)
+    assert row.startswith("db/1h: 100% fresh, 0 faults, 0 gaps") and "1 no trade" in row, row
+    assert "1 no trade" in light and "db/1h" not in light, light
+    outage = _hover_store(tmp_path / "outage", False)
+    row, (light, _) = _row(outage), quality.hover(outage, [STUDIED], NOW)
+    assert row.startswith("db/1h: 0% fresh, 1 faults, 0 gaps") and "no trade" not in row, row
+    assert "stale spans db/1h" in light and "no trade" not in light, light

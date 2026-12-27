@@ -45,7 +45,8 @@ def test_a_nightly_record_not_on_file_lifts_no_halt_and_is_named_not_ready(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """A nightly record the pre-flight cannot find is NOT READY and named, never ready and never
-    a NO-GO; its own halt is lifted only on records it read green, never on a missing one."""
+    a NO-GO; its own halt is lifted only on a price check it read green, never on a missing one,
+    and a missing SimCity night keeps none."""
     tc._world(monkeypatch)
     desk, names = tmp_path / "desk", [name for name, _ in command.JOB_RECORDS]
     assert tc._bare(tmp_path, tc.MON, "--preflight", **tc.KEYS) == 1, "no nightly record: READY"
@@ -54,19 +55,23 @@ def test_a_nightly_record_not_on_file_lifts_no_halt_and_is_named_not_ready(
     wrong = line.partition(" Ready: ")[0]
     assert all(f"{name}: " in wrong for name in names), f"a missing record unnamed: {line}"
     assert not halt.in_force(desk), "a record not on file is no NO-GO"
-    (desk / "deep.record").write_text("RED: BROKEN\n", encoding="utf-8")
+    (tmp_path / "quality.record").write_text("RED: BROKEN\n", encoding="utf-8")
     assert tc._bare(tmp_path, tc.MON, "--preflight", **tc.KEYS) == 1
     assert "NO-GO" in capsys.readouterr().out
     (own,) = (h for h in halt.in_force(desk) if h.by == command.PREFLIGHT)
-    (desk / "deep.record").unlink()
-    tue = tc.MON + timedelta(days=1)
-    (tmp_path / "quality.record").write_text("ok at 2026-11-17T07:00Z\n", encoding="utf-8")
-    assert tc._bare(tmp_path, tue, "--preflight", **tc.KEYS) == 1, "a missing deep run: READY"
+    (tmp_path / "quality.record").unlink()
+    tue, green = tc.MON + timedelta(days=1), "SIMCITY GREEN, 2026-11-17 07:00 UTC"
+    (desk / "deep.record").write_text(f"{green}\n", encoding="utf-8")
+    assert tc._bare(tmp_path, tue, "--preflight", **tc.KEYS) == 1, "a missing price check: READY"
     line = capsys.readouterr().out
     wrong, _, ready = line.partition(" Ready: ")
-    assert "NOT READY, BUT NO BUY GOES" in wrong and f"{names[0]}: " in wrong, line
-    assert f"{names[1]}: ok at 2026-11-17T07:00Z" in ready, line
-    assert halt.in_force(desk) == (own,), "a red deep run halt lifted once its record went"
+    assert "NOT READY, BUT NO BUY GOES" in wrong and f"{names[1]}: " in wrong, line
+    assert f"{names[0]}: {green}" in ready, line
+    assert halt.in_force(desk) == (own,), "a red price check's halt lifted once its record went"
+    (desk / "deep.record").unlink()
+    (tmp_path / "quality.record").write_text("ok at 2026-11-17T07:00Z\n", encoding="utf-8")
+    assert tc._bare(tmp_path, tue, "--preflight", **tc.KEYS) == 1, "a missing deep run: READY"
+    assert not halt.in_force(desk), "a missing SimCity night kept a halt"
 
 
 def _kept(data: Path, faults: list[str], ago: timedelta) -> None:

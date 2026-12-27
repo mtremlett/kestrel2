@@ -4,16 +4,19 @@ written. No real prices start while an answer is empty or wrong."""
 
 from __future__ import annotations
 
+import os
 import sys
 from collections import Counter
 from collections.abc import Callable, Mapping
 from datetime import date
+from pathlib import Path
 from typing import NamedTuple
 
 import numpy as np
 from numpy.typing import NDArray
 
 from lab import judge_book, judge_final, judge_parity, judge_rung
+from lab.judge_kept import Store
 from lab.judge_rung import BOOK_PENCE as CAPITAL  #: the account in pence, read by the board
 from lab.judge_rung import Answer as Answer
 from lab.judge_rung import Column as Column
@@ -64,7 +67,7 @@ def faults(rung: Rung, col: Column | None) -> list[str]:
 
 
 Finals = dict[str, tuple[judge_final.Final, ...]]  #: a kind of planted strategy -> its answers
-SHORT_KINDS = {"flat": (0.0, False), "rides": (0.0, True), "edge": (1.0, False)}  #: sharpe, a ride
+SHORT_KINDS = judge_final.PLANTED_KINDS  #: sharpe, a ride
 
 
 Ask = Callable[[str, int], judge_final.Final]  #: a kind of planted strategy, a seed -> its answer
@@ -381,6 +384,9 @@ def main(argv: list[str]) -> int:
         sys.stdout.write(show(name, WRITTEN, DOOR_COLUMNS, probed(plant)) + chr(10))
     got = whole()
     sys.stdout.write(chr(10).join(told(got)) + chr(10))
+    kept = Store(Path(os.environ["KESTREL2_DATA"]) / "judge" / "short_counts")
+    for kind in SHORT_KINDS:  #: read back when the code and markets are as they were
+        sys.stdout.write(f"{kind} kept count {judge_final.short_counts(kept, kind)}" + chr(10))
     go(
         WRITTEN,
         DOOR_COLUMNS,
