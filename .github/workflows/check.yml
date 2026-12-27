@@ -23,12 +23,15 @@ jobs:
   weights:
     # Once a run, the latest green main run's seconds per unit test file, merged into one map
     # for every shard. None to fetch (first run, expired, an error) gives {} and check.py
-    # then weighs by file size and says so.
+    # then weighs by file size and says so. Then the unit tests this run owes (his 27 Dec: "only
+    # test what was touched") and the machines they need, chosen once for every share.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       seconds: ${{ steps.fetch.outputs.seconds }}
       green: ${{ steps.fetch.outputs.green }}
+      tests: ${{ steps.plan.outputs.tests }}
+      machines: ${{ steps.plan.outputs.machines }}
     steps:
       - id: fetch
         env:
@@ -44,36 +47,38 @@ jobs:
           [ -n "$merged" ] || merged='{}'
           echo "seconds=$merged" >> "$GITHUB_OUTPUT"
 
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - id: plan
+        env:
+          WEIGHTS: ${{ steps.fetch.outputs.seconds }}
+          KESTREL2_WEIGHTS: ${{ runner.temp }}/measured
+          KESTREL2_GREEN: ${{ github.event_name == 'push' && steps.fetch.outputs.green || '' }}
+        run: |
+          mkdir -p "$KESTREL2_WEIGHTS" && printf '%s' "$WEIGHTS" > "$KESTREL2_WEIGHTS/main.json"
+          python check.py --plan > "$RUNNER_TEMP/plan.txt"
+          tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/plan.txt"
+          grep -E '^(tests|machines)=' "$RUNNER_TEMP/plan.txt" >> "$GITHUB_OUTPUT"
+
   step:
     needs: weights
     # THE ONE CHECK, ITS STEPS SIDE BY SIDE: each runs `python check.py --only <step>`, the
-    # unit tests in eight shares, the five short steps one after another on one machine: a machine
-    # takes some 18 s to set up, and one run asked for 24 of the about 20 GitHub gives (O812).
-    # tests/guards/test_workflow.py holds this list to check.py's.
+    # unit tests in one to eight shares, the five short steps one after another on one machine or
+    # two: a machine takes some 18 s to set up, and GitHub gives about 20 (O812). check.py's
+    # `machines` writes the list; tests/guards/test_workflow.py holds it to check.py's steps.
     name: step (${{ matrix.step }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - step: format lint guards types scenes
-          - step: unit
-            shard: 1/8
-          - step: unit
-            shard: 2/8
-          - step: unit
-            shard: 3/8
-          - step: unit
-            shard: 4/8
-          - step: unit
-            shard: 5/8
-          - step: unit
-            shard: 6/8
-          - step: unit
-            shard: 7/8
-          - step: unit
-            shard: 8/8
+        include: ${{ fromJSON(needs.weights.outputs.machines) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -89,7 +94,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check -r requirements.txt
 
       - name: the seconds main's own unit shards measured
-        # Every shard reads the ONE map the weights job fetched, so all eight cut the same
+        # Every shard reads the ONE map the weights job fetched, so all of them cut the same
         # shares: no file in two shares, none in none. Written OUTSIDE the checkout: a file in it
         # is a changed path to check.py, and made every plan-only pull request run every unit test
         # (O545: 17-19 Dec no share ever printed "plan-only change"; #6184 took 4 min on share 1).
@@ -125,6 +130,7 @@ jobs:
           KESTREL2_PROOFS_KEPT: ${{ steps.proofs.outputs.cache-hit }}
           #: a landing alone is measured from main's last green commit (his 27 Dec "yes")
           KESTREL2_GREEN: ${{ github.event_name == 'push' && needs.weights.outputs.green || '' }}
+          KESTREL2_TESTS: ${{ needs.weights.outputs.tests }}
         run: |
           rc=0
           for step in ${{ matrix.step }}; do
@@ -160,14 +166,24 @@ jobs:
 
   check:
     # The required check: green only when every step above passed. Skipped, cancelled or
-    # failed is red; nothing here can be green by default.
-    needs: step
+    # failed is red; nothing here can be green by default. The list the machines came from must
+    # hold every short step and unit shares 1 to N: a run that asked for too few is red too.
+    needs: [weights, step]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: every step passed
-        run: test "${{ needs.step.result }}" = "success"
+        run: test "${{ needs.weights.result }} ${{ needs.step.result }}" = "success success"
+      - name: every step was asked for, and every unit share
+        env:
+          MACHINES: ${{ needs.weights.outputs.machines }}
+        run: |
+          jq -en 'env.MACHINES | fromjson
+            | ([.[] | select(.step != "unit") | .step | split(" ")[]] | sort) as $short
+            | [.[] | select(.step == "unit") | .shard] as $unit | ($unit | length) as $n
+            | $short == ["format", "guards", "lint", "scenes", "types"]
+              and $n > 0 and $unit == [range(1; $n + 1) | "\(.)/\($n)"]'
 
   guards-cannot-be-loosened:
     # A change to a guard, a budget or the manifest is allowed, but it is never quiet:
