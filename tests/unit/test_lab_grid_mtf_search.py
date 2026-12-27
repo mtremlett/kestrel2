@@ -64,3 +64,16 @@ def test_an_hourly_buy_fills_after_the_hour_that_decided_it_and_a_daily_one_at_i
     sell = np.zeros(6, dtype=np.bool_)
     assert grid_mtf_search._decided(buy, sell, 0) == [(2, None)]
     assert grid_mtf_search._decided(buy, sell, 1) == [(1, None)]
+
+
+def test_a_sell_wins_its_hour_and_a_buy_that_stays_true_is_not_bought_again() -> None:
+    """As `grid_mtf.held`: entry only on a turn to buy, and a sell in that hour loses the turn."""
+    import numpy as np
+
+    from lab import grid_mtf_search
+
+    buy = np.array([True, True, True, True, True, True])
+    sell = np.array([False, False, True, False, False, False])
+    assert grid_mtf_search._decided(buy, sell, 0) == [(0, 2)]
+    turn = np.array([False, True, True, False])
+    assert grid_mtf_search._decided(turn, np.array([False, True, False, False]), 0) == []
