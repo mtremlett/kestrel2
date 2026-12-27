@@ -164,7 +164,7 @@ def test_the_worlds_are_built_from_the_keepers_store_and_not_the_old_desk_store(
         Bar(d, p, p + 1, p - 1, p, 1000 + n)
         for n, (d, p) in enumerate(zip(days, prices, strict=True))
     )
-    keeper.keep(tmp_path, NOW, (line,), lambda _line, _day: bars, lambda _l, _n: (), lambda: 0.0)
+    keeper.keep(tmp_path, NOW, (line,), lambda *_: bars, lambda *_: (), lambda: 0.0, series=())
     monkeypatch.setattr(simcitycmd, "TRADED", (line,))
     monkeypatch.setattr(
         command,
