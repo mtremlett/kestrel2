@@ -47,7 +47,9 @@ jobs:
   step:
     needs: weights
     # THE ONE CHECK, ITS STEPS SIDE BY SIDE: each runs `python check.py --only <step>`, the
-    # unit tests in sixteen shares. tests/guards/test_workflow.py holds this list to check.py's.
+    # unit tests in eight shares, the five short steps one after another on one machine: a machine
+    # takes some 18 s to set up, and one run asked for 24 of the about 20 GitHub gives (O812).
+    # tests/guards/test_workflow.py holds this list to check.py's.
     name: step (${{ matrix.step }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -55,43 +57,23 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - step: format
-          - step: lint
-          - step: guards
-          - step: types
+          - step: format lint guards types scenes
           - step: unit
-            shard: 1/16
+            shard: 1/8
           - step: unit
-            shard: 2/16
+            shard: 2/8
           - step: unit
-            shard: 3/16
+            shard: 3/8
           - step: unit
-            shard: 4/16
+            shard: 4/8
           - step: unit
-            shard: 5/16
+            shard: 5/8
           - step: unit
-            shard: 6/16
+            shard: 6/8
           - step: unit
-            shard: 7/16
+            shard: 7/8
           - step: unit
-            shard: 8/16
-          - step: unit
-            shard: 9/16
-          - step: unit
-            shard: 10/16
-          - step: unit
-            shard: 11/16
-          - step: unit
-            shard: 12/16
-          - step: unit
-            shard: 13/16
-          - step: unit
-            shard: 14/16
-          - step: unit
-            shard: 15/16
-          - step: unit
-            shard: 16/16
-          - step: scenes
+            shard: 8/8
     steps:
       - uses: actions/checkout@v4
         with:
@@ -107,7 +89,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check -r requirements.txt
 
       - name: the seconds main's own unit shards measured
-        # Every shard reads the ONE map the weights job fetched, so all sixteen cut the same
+        # Every shard reads the ONE map the weights job fetched, so all eight cut the same
         # shares: no file in two shares, none in none. Written OUTSIDE the checkout: a file in it
         # is a changed path to check.py, and made every plan-only pull request run every unit test
         # (O545: 17-19 Dec no share ever printed "plan-only change"; #6184 took 4 min on share 1).
@@ -134,7 +116,12 @@ jobs:
           KESTREL2_PROOFS_KEPT: ${{ steps.proofs.outputs.cache-hit }}
           #: a landing alone is measured from main's last green commit (his 27 Dec "yes")
           KESTREL2_GREEN: ${{ github.event_name == 'push' && needs.weights.outputs.green || '' }}
-        run: python check.py --only ${{ matrix.step }} ${{ matrix.shard && format('--shard {0}', matrix.shard) || '' }}
+        run: |
+          rc=0
+          for step in ${{ matrix.step }}; do
+            python check.py --only "$step" ${{ matrix.shard && format('--shard {0}', matrix.shard) || '' }} || rc=1
+          done
+          exit "$rc"
 
       - name: whether this shard proved every rung (main only)
         # A name is written once, so a share that proved only some must not take it.
