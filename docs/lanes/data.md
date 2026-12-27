@@ -789,3 +789,11 @@ the coordinator writes pattern 15's twin naming `desk/backfill.py`, then the box
 1b68873b on desk/backfill.py and its test; nothing of it is this lane's to write. His words:
 "please always go with recommended to avoid waiting for me to attend". Check:
 `test_a_pound_funds_daily_close_given_in_dollars_is_refused_on_entry_and_a_real_move_kept`.
+
+### 2026-12-27 — #7831 restored: its test's helper kept named for the types check
+(data-archive-bar-of-an-open-session-never-kept-live) A lambda through `list.extend` failed
+mypy's func-returns-value; the named helper calls `Rig.plan` direct, so the file stays under its
+line cap. data-quality-broker-silence: held for the coordinator's pattern-15 twin naming
+`desk/backfill.py`; the box then reopens from 1b68873b on desk/backfill.py and its test. His
+words: "please always go with recommended to avoid waiting for me to attend". Check:
+`test_no_archive_bar_of_a_session_still_open_enters_the_live_store_and_a_closed_ones_does`.

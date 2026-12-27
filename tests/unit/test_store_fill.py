@@ -499,11 +499,12 @@ def test_a_span_filled_in_the_live_database_is_fresh_and_next_day_asked_from_the
     rig.run()
     filled = store_fill.scan(rig.home, due)["LSE", "IITU"]
     assert filled["30m"] == filled["15m"] == (NIGHT.date(), True)
-    real = rig.plan
 
-    monkeypatch.setattr(
-        rig, "plan", lambda given, now: [wants.extend(given), *real(given, now)][1:]
-    )
+    def seen(given: Any, now: datetime) -> list[Ask]:
+        wants.extend(given)
+        return Rig.plan(rig, given, now)
+
+    monkeypatch.setattr(rig, "plan", seen)
     rig.put(rig.long, "daily", TR, NIGHT.date() + timedelta(days=1))  # the next daily came
     rig.run(NIGHT + timedelta(days=1))
     assert {w.since for w in wants if w.line == TR and w.frame != "roll"} == {NIGHT.date()}
@@ -685,11 +686,10 @@ def test_a_one_minute_span_fresh_at_its_end_but_held_only_from_its_last_day_is_a
     rig.lines = {("LSE", "IITU"): TR}
     rig.put(rig.hot, "1m", TR, NIGHT.replace(hour=15))  # fresh at its end, nothing before
     wants: list[store_fill.Want] = []
-    real = rig.plan
 
     def seen(given: Any, now: datetime) -> list[Ask]:
         wants.extend(given)
-        return real(given, now)
+        return Rig.plan(rig, given, now)
 
     monkeypatch.setattr(rig, "plan", seen)
     rig.run()
@@ -706,11 +706,10 @@ def test_a_line_whose_current_one_minute_bars_start_short_of_their_sources_depth
     for day in (24, 25):
         rig.put(rig.long, "1m", A, datetime(2026, 11, day, 14, 30, tzinfo=UTC))
     wants: list[store_fill.Want] = []
-    real = rig.plan
 
     def seen(given: Any, now: datetime) -> list[Ask]:
         wants.extend(given)
-        return real(given, now)
+        return Rig.plan(rig, given, now)
 
     monkeypatch.setattr(rig, "plan", seen)
     rig.run()
@@ -797,11 +796,10 @@ def test_a_line_asked_for_its_newest_bars_by_a_small_batch_is_asked_back_to_its_
     for day in (23, 24):  # one session behind, begun two days before: a month of older bars owed
         rig.put(rig.long, "1m", W, datetime(2026, 11, day, 14, 30, tzinfo=UTC))
     wants: list[store_fill.Want] = []
-    real = rig.plan
 
     def seen(given: Any, now: datetime) -> list[Ask]:
         wants.extend(given)
-        return real(given, now)
+        return Rig.plan(rig, given, now)
 
     monkeypatch.setattr(rig, "plan", seen)
     monkeypatch.setattr(store_fill, "PAGES_PER_MINUTE", 0)  # a batch of one page
