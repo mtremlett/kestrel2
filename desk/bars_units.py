@@ -25,14 +25,23 @@ NEIGHBOUR = (
 POUND_CLOSE = "SELECT close FROM bar WHERE venue = ? AND symbol = ? AND span = ? AND at = ?"
 
 
-def refusal(held: sqlite3.Connection, line: Line, key: tuple[str, ...], at: int, bar: Bar) -> str:
+def refusal(
+    held: sqlite3.Connection, line: Line, key: tuple[str, ...], at: int, bar: Bar, source: Source
+) -> str:
     """Why a daily bar is not kept, or "" when it is. A day with no neighbour held is not judged.
-    By the pound's rate is judged only against the broker's days, on a plain pound line."""
+    By the pound's rate is judged only against the broker's days, on a plain pound line. An
+    archive day with the old desk's days held on both sides is another price basis: refused."""
     rows = [
         held.execute(NEIGHBOUR.format(*side), (*key, at, *key)).fetchone()
         for side in (("<", "DESC"), (">", "ASC"))
     ]
     near: list[tuple[Decimal, str]] = [(Decimal(row[0]), row[1]) for row in rows if row]
+    if (
+        source in (Source.ARCHIVE, Source.BACKFILL)
+        and len(near) == 2
+        and all(src.startswith("old desk") for _, src in near)
+    ):
+        return "in a hole among the old desk's days, whose closes are on another price basis"
     if near and all(not close / LEAP <= bar.close <= close * LEAP for close, _ in near):
         return "in another unit from the days held either side"
     if not near or line.currency != "GBP" or line.leverage != 1:

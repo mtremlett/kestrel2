@@ -375,3 +375,28 @@ def test_a_pound_funds_daily_close_given_in_dollars_is_refused_on_entry_and_a_re
             assert bool(held.astray) == (not kept), (line.symbol, close)
             if not kept:
                 assert line.symbol in held.astray[0] and str(day) in held.astray[0]
+
+
+def test_an_archive_day_in_a_hole_of_the_old_desks_days_is_refused_by_name_and_the_broker_fills_it(
+    tmp_path: Path,
+) -> None:
+    day, line = NOON.date(), DOLLARS
+    before, after, later = day - timedelta(1), day + timedelta(1), day + timedelta(2)
+    cases = (
+        (bars.Source.ARCHIVE, day, 0),
+        (bars.Source.IBKR, day, 1),
+        (bars.Source.ARCHIVE, later, 1),
+    )
+    for n, (source, when, kept) in enumerate(cases):
+        store = tmp_path / str(n) / bars.LIVE
+        store.parent.mkdir()
+        with bars.writing(store, bars.Source.DATABASE) as held:
+            old = [replace(_bar(c), day=d) for d, c in ((before, "40.42"), (after, "40.74"))]
+            assert held.days(line, old) == 2
+        with bars.writing(store, source) as held:
+            assert held.days(line, [replace(_bar("50.79"), day=when)]) == kept, (source, when)
+            assert bool(held.astray) == (not kept), (source, when)
+            if not kept:
+                told = held.astray[0]
+                assert line.symbol in told and str(when) in told, told
+                assert "archive" in told and "old desk" in told, told
