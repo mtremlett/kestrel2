@@ -1,0 +1,60 @@
+card = "reversal/g614-old-code-money-flow-index-30-70.md"
+card_sha256 = "0a1ed3848d23d993f1f2fa18e372c0b6d5ec3be55cd581d5c0fc2f7920234ac2"
+variant = "the old house code's rule on SPY alone, ISF.L not judged on New York days; no figure printed"
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "with_dividends"
+sum = "fixed"
+entry = "house_money_flow_falls_under"
+exit = "house_money_flow_over"
+stop = "no_stop"
+filters = ["bar_or_later"]
+params = { entry = { n = 14, level = 30 }, exit = { n = 14, level = 70 }, filters = [{ n = 121 }] }
+
+[[cases]] # ours: the first fall, on day 121, is bought; the index is 75.4 on day 124
+before = { bars = 120, close = 100 }
+closes = [99, 100, 101, 102]
+wants = [1, 1, 1, 0]
+
+[[cases]] # ours: the same fall on day 120 is no trade
+before = { bars = 119, close = 100 }
+closes = [99, 100, 101, 102]
+wants = [0, 0, 0, 0]
+
+[[cases]] # ours: pins the buy's 15 days and 29, and the sale's 13 and 15 days
+before = { bars = 120, close = 100 }
+closes = [
+    100.5, 101, 101.5, 102, 102.5, 103, 102, 101, 100, 99, 98, 97, 96, 95, 94, 93, 92, 93,
+    94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0,
+]
+
+[[cases]] # ours: pins the buy's 13 days and 31
+before = { bars = 120, close = 100 }
+closes = [
+    100.5, 101, 101.5, 102, 102.5, 103, 101, 99, 97, 95, 93, 91, 89, 87, 85, 83, 81,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+]
+
+[[cases]] # ours: pins the sale's 71
+before = { bars = 120, close = 100 }
+closes = [
+    99.5, 99, 98.5, 99, 99.5, 100, 100.5, 101, 101.5, 102, 102.5, 103,
+]
+wants = [
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0,
+]
+
+[[cases]] # ours: pins the sale's 69
+before = { bars = 120, close = 100 }
+closes = [
+    98, 96, 94, 94.5, 95, 95.5, 96, 96.5, 97, 97.5, 98, 98.5,
+]
+wants = [
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0,
+]

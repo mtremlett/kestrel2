@@ -190,6 +190,9 @@ def test_the_pooled_commands_finds_join_the_ladders_waiting_list_once_with_their
     assert pooled_run.main(["ema_cross", "funds", split.isoformat()], env) == 0
     assert not path.exists(), "a pooled run with no find wrote a waiting list"
 
+    env = {"KESTREL2_DATA": str(tmp_path / "rising")}
+    (tmp_path / "rising").mkdir()
+    path = tmp_path / "rising" / grid_queue.WAITING_FILE
     walks.update({line: _line(n, 0.001) for n, line in enumerate(lines)})
     got = pooled_run.run("ema_cross", {line.symbol: walks[line] for line in lines}, split)
     assert got.finds, "four rising lines gave no pooled find"
@@ -210,6 +213,39 @@ def test_the_pooled_commands_finds_join_the_ladders_waiting_list_once_with_their
         assert entry.timeframe == "daily"
         assert entry.tries == got.tries
     assert sorted(f"{e.setting} {e.stop}" for e in waiting) == sorted(got.finds)
+
+
+def test_a_familys_later_years_are_read_once_and_a_second_asking_says_the_kept_line(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """RB-858: a second look at the later years is a second try nobody counts."""
+    split = START + timedelta(SPLIT_AT)
+    lines = universe.LISTS["funds"][:4]
+    walks = {line: _line(n, 0.001) for n, line in enumerate(lines)}
+    reads: list[Line] = []
+
+    class Door:
+        def __init__(self, *_: object, sealed: bool = False) -> None:
+            assert sealed
+
+        def __call__(self, line: Line) -> Sequence[Bar]:
+            reads.append(line)
+            return walks[line]
+
+    monkeypatch.setattr(history_bars, "lines", lambda *_: tuple(lines))
+    monkeypatch.setattr(history_bars, "Daily", Door)
+    env = {"KESTREL2_DATA": str(tmp_path)}
+    assert pooled_run.main(["ema_cross", "funds", split.isoformat()], env) == 0
+    first = capsys.readouterr().out.strip()
+    assert reads, "the first asking read no line"
+    waiting = (tmp_path / grid_queue.WAITING_FILE).read_bytes()
+    for day in (split, split + timedelta(30)):
+        reads.clear()
+        assert pooled_run.main(["ema_cross", "funds", day.isoformat()], env) == 0
+        said = capsys.readouterr().out
+        assert not reads, "the later years were read a second time"
+        assert first in said and "read before" in said, said
+        assert (tmp_path / grid_queue.WAITING_FILE).read_bytes() == waiting
 
 
 ENGINE_FIRST = {

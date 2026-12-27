@@ -30,6 +30,7 @@ from desk import (
     history,
     history_write,
     keeper,
+    quality_listed,
     quality_rolloff,
     venues,
 )
@@ -632,6 +633,10 @@ def table(paths: dict[str, Path], lines: Iterable[Line], now: datetime) -> str:
         rows.append(_leaps(db, path, held))
         counts, replaced = register(path, held)
         rows.append(f"{db} sources: {counts}; replaced: {', '.join(replaced) or 'none'}")
+    if paths:
+        root = next(iter(paths.values())).parent
+        lost = [w.split(":")[0] for w in quality_listed.unlisted(root, tuple(held), now.date())]
+        rows.append(f"no kept listing: {len(lost)}" + (f", the first {lost[0]}" if lost else ""))
     return "\n".join(rows)
 
 

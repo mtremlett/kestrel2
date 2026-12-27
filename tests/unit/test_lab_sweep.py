@@ -295,8 +295,23 @@ def _git(where: Path, *words: str) -> str:
         check=True,
         capture_output=True,
         text=True,
+        timeout=300,
     )
     return done.stdout
+
+
+def test_each_program_the_sweep_and_worlds_tests_run_has_a_time_limit() -> None:
+    """A program that never ends is ended and named, so it cannot hang a share (RB-1081)."""
+    import ast
+
+    bare = []
+    for file in ("test_lab_sweep.py", "test_lab_worlds.py"):
+        source = Path(__file__).with_name(file).read_text(encoding="utf-8")
+        for call in (n for n in ast.walk(ast.parse(source)) if isinstance(n, ast.Call)):
+            limited = "timeout" in {word.arg for word in call.keywords}
+            if ast.unparse(call.func) == "subprocess.run" and not limited:
+                bare.append(f"{file}: {ast.unparse(call.args[0])[:60]}")
+    assert not bare, f"programs started with no time limit: {bare}"
 
 
 def test_the_week_clone_runs_mains_code(tmp_path: Path) -> None:
