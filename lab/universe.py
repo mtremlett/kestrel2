@@ -394,6 +394,8 @@ REFERENCE_SERIES = _lines(
     "EURUSD=X JPYUSD=X CHFUSD=X AUDUSD=X CADUSD=X NZDUSD=X SEKUSD=X NOKUSD=X",
 )
 REFERENCE_SERIES += _lines("US", "^VIX ^VIX3M ^VVIX ^GSPC")
+#: Nine continuous front-contract futures (S&P 500, note, gold, soybeans, five currencies).
+REFERENCE_SERIES += _lines("US", "ES=F ZN=F GC=F ZS=F 6A=F 6B=F 6C=F 6E=F 6S=F")
 
 
 def keep_series(root: Path, day: date, ask: Callable[[Line, date], tuple[Bar, ...]]) -> str:
