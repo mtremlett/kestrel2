@@ -415,6 +415,31 @@ def test_a_junit_report_becomes_seconds_per_file(tmp_path: Path) -> None:
     assert json.loads(out.read_text(encoding="utf-8")) == {"test_a.py": 14.0, **long}
 
 
+@pytest.mark.parametrize(("kept", "proof"), [("true", 1500.0), ("", 2.0)])
+def test_a_proof_read_back_keeps_the_weight_of_the_run_that_made_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kept: str, proof: float
+) -> None:
+    """RB-975: on kept proofs the slow test looks light, and the next change of code, which makes
+    them again, would get a share already full. Only the files that prove are held so."""
+    board = "test_lab_judge_board_market"
+    assert all((check.ROOT / "tests" / "unit" / name).is_file() for name in check.PROVES)
+    cases = ((board, "t_proves", 2.0), (board, "t_new", 6.0), ("test_a", "t1", 3.0))
+    rows = "".join(
+        f'<testcase classname="tests.unit.{f}" name="{n}" time="{s}"/>' for f, n, s in cases
+    )
+    report, out = tmp_path / "r.xml", tmp_path / "seconds.json"
+    report.write_text(f"<testsuite>{rows}</testsuite>", encoding="utf-8")
+    was = {f"{board}.py": 1500.0, f"{board}.py::t_proves": 1500.0, "test_a.py::t1": 90.0}
+    (tmp_path / "measured").mkdir()
+    (tmp_path / "measured" / "main.json").write_text(json.dumps(was), encoding="utf-8")
+    monkeypatch.setenv("KESTREL2_WEIGHTS", str(tmp_path / "measured"))
+    monkeypatch.setenv("KESTREL2_PROOFS_KEPT", kept)
+    check.write_seconds(report, out)
+    told = json.loads(out.read_text(encoding="utf-8"))
+    assert told[f"{board}.py"] == proof + 6.0 and told["test_a.py"] == 3.0
+    assert told.get(f"{board}.py::t_proves") == (proof if kept else None)
+
+
 def test_a_green_share_that_ran_no_pytest_writes_no_seconds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
