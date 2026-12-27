@@ -1201,11 +1201,6 @@ the runner sit behind one door so they can be swapped.
 
 ## 2026-11-14 — one merge train, and the check on GitHub split into parallel steps
 
-**Why.** At 11:05 eleven pull requests sat behind main. main merges only a change that is up
-to date, so each landing put every other one behind; the runner then re-ran the full check on
-this PC for each (about 9 minutes, ten at once), and those checks timed out. Nine changes
-landed between 08:00 and 11:00, against about six an hour before.
-
 **Decided.** The runner keeps one merge train: the oldest armed pull request that is not red,
 not in conflict and not being pushed to, brought up to date (main merged in, no local check),
 landed by auto-merge on GitHub's own check, then the next. On GitHub the check's steps run side
@@ -1213,11 +1208,6 @@ by side, `python check.py --only <step>`, the unit tests in three shares, and th
 `check`, the one main requires, is green only when every step passed. A run superseded by a
 newer push to the same branch gives way, except on main. Nothing is loosened: every step of
 the full check still runs on every change.
-
-**The guard, driven.** `tests/guards/test_workflow.py` holds the workflow to `check.py`. Eight
-planted breaks were each caught: a step dropped, a unit share dropped, `if: always()` dropped,
-the success test weakened, `fail-fast` dropped, `needs: step` dropped, a share that loses one
-file, and every share given the same files.
 
 ## 2026-11-14 — two databases, 1-minute hot data, and the reset kept for Monday
 
@@ -3640,7 +3630,10 @@ Check: tests/unit/test_check.py::test_a_landing_of_docs_alone_since_mains_last_g
 His words, 27 Dec, typed in chat: "GitHub still runs all 3,553 every time"......we must stop this functionality asap." And: "can any re-work only test the updates and not re-run the whole list of tests because most will have not changed? i.e. only test what was touched?"
 A pull request and a train's batch run the unit test files that can read what they change (`check.affected`), on as many machines as those need. Format, lint, types, guards and scenes run every time. Main still runs every test after each landing, so a wrong choice is red there and undone. What the choice does not know (a setting, the workflow, check.py, a conftest.py, a table with no reader found) brings every test. `lab/cell.py` reads all of lab/ as it loads, only to key kept results: that read alone brings no test.
 Check: tests/unit/test_check_affected.py::test_a_change_brings_every_test_that_can_read_it_and_no_other, seen failing first, and tests/guards/test_workflow.py::test_the_required_check_is_green_only_when_every_step_is.
-Room: the 29 Nov entry "the unit tests in eight measured shares" is removed: its table by hand is long gone, and test_check.py holds the shares even. Git keeps it.
+The 24 real reds of 26 and 27 Dec replayed, each pull request with the test files run of about 480: #7533 170, #7536 383, #7549 171, #7573 41, #7588 18 NOT CHOSEN, #7601 357, #7614 356, #7631 77, #7667 358, #7666 42, #7718 431, #7736 431, #7736 432, #7771 432, #7773 432, #7783 85, #7736 432, #7736 432, #7848 433, #7877 363, #7941 20, #7959 367, #7961 176, #7982 490. 23 chosen. #7588 was a test racing a 3 second sleep on a full machine (mended by 738975cf4); it never opens the changed lab/grind.py. Seat #1112 let 23 of 24 stand.
+A file over half a share is handed out test by test, so test_lab_judge.py's heavy tests no longer fight for one machine.
+Room: the 29 Nov entry "the unit tests in eight measured shares" is removed: its table by hand is long gone, and test_check.py holds the shares even. Git keeps it, and the 14 Nov train entry's reasons and planted breaks.
+
 ## 2026-12-27 - twenty lines on paper, ten ladder trials
 His words, 27 Dec, to 'raising the desk's paper limit from 5 to 20 holdings': "ok", and "i am happy with a limit of 100 if it helps us mitigate bugs and make a robust desk". On paper only; each line stays at most a fifth of the capital, and open risk, the market cap, the loss limits and real money's five are unchanged.
 Check: gate: money-paper-holds-twenty-lines-and-ten-trials

@@ -255,6 +255,26 @@ def test_a_run_of_a_choice_never_passes_for_mains_measured_seconds(
         assert json.loads(out.read_text(encoding="utf-8")) == (kept or {"test_doc.py": 3.0})
 
 
+def test_the_heavy_tests_of_a_file_lighter_than_a_share_are_parted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """27 Dec, eight shares after sixteen: test_lab_judge.py's 850 s were just under a share's
+    portion, so its eight heavy tests ran on one machine, each half as slow again as apart (100 to
+    151 s, 114 to 154 s), and two went over the 200 s ceiling."""
+    unit = tmp_path / "tests" / "unit"
+    unit.mkdir(parents=True)
+    names = [f"test_{i}" for i in range(8)]
+    (unit / "test_judge.py").write_text("".join(f"def {n}() -> None:\n    pass\n" for n in names))
+    seen = {"test_judge.py": 800.0} | {f"test_judge.py::{n}": 100.0 for n in names}
+    for n in range(70):
+        (unit / f"test_light{n}.py").write_text("def test_a() -> None:\n    pass\n")
+        seen[f"test_light{n}.py"] = 100.0
+    monkeypatch.setattr(check, "ROOT", tmp_path)
+    shares = [check.shard([check.UNIT_DIR], part, 8, seen) for part in range(1, 9)]
+    heavy = [[a for a in share if "test_judge.py" in a] for share in shares]
+    assert all(len(h) == 1 and "::" in h[0] for h in heavy), f"fighting for a machine: {heavy}"
+
+
 def test_a_file_run_in_part_is_not_kept_as_passed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

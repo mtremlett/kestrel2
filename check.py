@@ -978,14 +978,15 @@ def shard(
 ) -> list[str]:
     """The unit step's command for the `part`-th of `parts` shares, slowest first, each to the
     lightest share so far: every test (of `only`, when given) in exactly one share. A file stays
-    whole unless it weighs more than one share's portion; then its tests are handed out, each at
+    whole unless it weighs more than half of one share's portion: then its tests are handed out,
+    so that its heavy ones do not fight for one machine (27 Dec: five reds for time alone), each at
     its own seconds."""
     seen = load_weights() if seen is None else seen
     every = [f.relative_to(ROOT).as_posix() for f in (ROOT / UNIT_DIR).glob("test_*.py")]
     weights = _weigh(every if only is None else only, seen)
     portion = sum(weights.values()) / parts
     for path, weight in list(weights.items()):
-        if weight > portion and (tests := _split(path, weight, seen)):
+        if parts > 1 and weight > portion / 2 and (tests := _split(path, weight, seen)):
             del weights[path]
             weights |= tests
     shares: list[list[str]] = [[] for _ in range(parts)]
