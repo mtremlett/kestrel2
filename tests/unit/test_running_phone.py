@@ -93,9 +93,9 @@ def test_every_trading_step_is_done_whatever_his_phone_does_and_each_message_goe
             told = [
                 *(w.removeprefix("🔁 Repeat, it may have reached you at 09:05: ") for w in told)
             ]
-            told = [*told[2:], *told[:2]] if len(told) == 3 else ["🌅 Morning", *told]
+            told = [*told[2:], *told[:2]] if len(told) == 3 else ["✅ Desk", *told]
         morning, filled, said = told
-        assert morning.startswith("🌅 Morning") and "26 shares · 37.55" in filled
+        assert morning.startswith(("✅ Desk", "⛔ Desk")) and "26 shares · 37.55" in filled
         assert said == orders.words
 
 
@@ -151,7 +151,7 @@ def test_a_week_of_alarms_never_taken_goes_as_one_line_and_todays_go_in_full(
     seen = {f"watch {MON:%F} blind": "blind today"}
     for later in (MON, MON + FIVE, MON + timedelta(days=1)):
         running._say(desk, later, READY, seen if later == MON else None)
-        told = [words for words in _told(post) if words[0] not in "🌅🚨"]
+        told = [words for words in _told(post) if words[0] not in "✅⛔🚨"]
         line = "📭 14 older messages were never delivered, from Mon 09 Nov: see the record"
         assert told == ["blind today", line, "the book differs today"]
 
@@ -191,7 +191,9 @@ def test_the_whole_command_ends_well_with_his_phone_dead_and_the_hours_profit_go
         assert _run(tmp_path, later, **KEYS) == 0
     told = [call.args[0] for call in door.call_args_list[3:]]
     assert sum(words.startswith("the day so far") for words in told) == 1
-    assert len(told) == len(set(told)) and any(words.startswith("🌅") for words in told)
+    assert len(told) == len(set(told)) and any(
+        words.startswith(("✅ Desk", "⛔ Desk")) for words in told
+    )
     # a door shut at the hour's own message alone fails nothing either
     door.side_effect = Undelivered("down")
     desk = command._desk(tmp_path / "desk", door, tmp_path)
@@ -265,7 +267,7 @@ def test_a_note_record_that_cannot_be_read_holds_back_no_word_of_the_crash_watch
     with pytest.raises((ValueError, csv.Error), match="not the record|field larger"):
         running._say(desk, MON, READY, {"watch now": "a crash"})
     told = _told(post)
-    assert told[0] == "a crash" and any(words.startswith("🌅") for words in told)
+    assert told[0] == "a crash" and any(words.startswith(("✅ Desk", "⛔ Desk")) for words in told)
     assert not any("older" in words for words in told), "a line that missed the unread notes"
 
 
