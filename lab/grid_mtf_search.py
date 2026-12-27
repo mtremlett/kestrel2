@@ -12,7 +12,7 @@ from lab.grid_search import LEG, Trade, trades_of
 
 
 class Row(NamedTuple):
-    """One pair: its trades (an open one listed, not counted) and what a pound became, less one."""
+    """One pair: its trades (open one marked at last close), what a pound became less one."""
 
     pair: grid_mtf.Pair
     trades: tuple[Trade, ...]
@@ -48,14 +48,13 @@ def search(hours: Sequence[Timed], days: Sequence[date], daily_close: Sequence[f
         raise ValueError(f"{len(days)} days but {len(daily_close)} daily closes")
     if sealed := [bar.start.date() for bar in hours if bar.start.date() > history_bars.SEALED_TO]:
         raise ValueError(f"{sealed[0]}: sealed last year, after {history_bars.SEALED_TO}")
-    opens = [bar.open for bar in hours]
+    opens, last = [bar.open for bar in hours], hours[-1].close
     made = grid_mtf.signals(hours, days, daily_close)
     rows = []
     for pair in grid_mtf.PAIRS:
         trades = trades_of(_decided(*made[pair], 0 if pair[0].startswith("strength") else 1), opens)
         grown = 1.0
         for _, sold, paid, got in trades:
-            if sold is not None and got is not None:
-                grown *= (1 - LEG) ** 2 * float(got / paid)
+            grown *= (1 - LEG) ** 2 * float((last if sold is None or got is None else got) / paid)
         rows.append(Row(pair, trades, grown - 1))
     return Searched(tuple(rows), len(rows))

@@ -49,6 +49,13 @@ def test_the_forty_two_hourly_pairs_are_searched_on_a_line_after_costs_with_ever
     assert [(r.trades, r.gain) for r in moved.rows] == [(r.trades, r.gain) for r in found.rows]
     with pytest.raises(ValueError, match="80 days but 79"):
         grid_mtf_search.search(hours, days, closes[:-1])
+    rising = _line(date(2024, 1, 1))
+    cut = len(rising[0]) - 80
+    open_ = grid_mtf_search.search(rising[0][:cut], rising[1][: cut // 4], rising[2][: cut // 4])
+    pair = dict(zip(grid_mtf.PAIRS, open_.rows, strict=True))[("over_daily_9", "under_hourly_21")]
+    assert pair.trades[-1][1] is None
+    last = float(rising[0][cut - 1].close)
+    assert pair.gain == pytest.approx((1 - LEG) ** 2 * last / float(pair.trades[-1][2]) - 1)
     late_hours, late_days, late_closes = _line(history_bars.SEALED_TO - timedelta(days=40))
     with pytest.raises(ValueError, match="sealed"):
         grid_mtf_search.search(late_hours, late_days, late_closes)
