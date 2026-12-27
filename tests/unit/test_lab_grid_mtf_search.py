@@ -29,9 +29,7 @@ def _line(first: date) -> tuple[list[Timed], list[date], list[float]]:
     return hours, days, closes
 
 
-def test_the_forty_two_hourly_pairs_are_searched_on_a_line_after_costs_with_every_try_told() -> (
-    None
-):
+def test_every_hourly_pairing_is_tried_after_costs_and_reads_only_yesterdays_daily_close() -> None:
     """A row a pair in the written order, costs on both legs, yesterday's daily figures only."""
     from lab import grid_mtf_search
 
