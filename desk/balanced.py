@@ -15,9 +15,9 @@ from pathlib import Path
 
 from desk import book, venues
 from desk.book_parts2 import at_risk
-from desk.broker import Broker
+from desk.broker import Broker, Disconnected
 from desk.day_parts import _due, _watch, standing
-from desk.day_send import _answer, _send, rule_refusal, sold_refusal
+from desk.day_send import _answer, _send, resting, resting_since, rule_refusal, sold_refusal
 from desk.halt import Blocker
 from desk.lines import TRADED, Line
 from desk.orders import Order, Refused, Settings, size, stop_under, traded_value
@@ -88,6 +88,7 @@ def equal_risk_shares(
 
 #: the shares aimed at, or each line not sized and why
 Aims = dict[str, int] | list[tuple[Line, str]]
+_Why = tuple[Line, str, Blocker]  #: a line not bought, why, and what stood in its way
 
 
 def trade(
@@ -99,25 +100,34 @@ def trade(
     sent: list[book.Sent],
     settings: Settings,
 ) -> None:
-    """THE FOUR LINES' BUYS (RB-1008): each line the desk's own side does not hold is sized at its
+    """THE FOUR LINES' BUYS (RB-1008): each line the desk's own side does not hold, nor has a buy
+    still working at the broker (resting: the line is held, never bought twice), is sized at its
     equal-risk shares (_aims) and refused by every rule's refusals (_sized), then sent once through
     the one send under every check of its gate: the book's standing, the pounds each market
     controls, the daily moves and the pounds the line traded. Each answer goes on the morning's
     list and into sent. A line short of bars, not due on the day or without a rate is named on the
-    list under UNREAD, and then none of the four is bought."""
+    list under UNREAD, a link lost reading the buys still working under BROKER, and then none of
+    the four is bought."""
     day, tell = told
     eve = [
         d
         for d in venues.sessions(BALANCED_LINES[0].venue, day - timedelta(days=14), day)
         if d < day
     ][-1]
-    held = book.own(root, book.positions(root), book.Side.DESK)
-    aims = _aims(root, saved, rates, (day, eve), settings)
-    if not isinstance(aims, dict):
-        for line, why in aims:
-            sent.append(_answer(root, day, book.Sent(_name(eve, line), 0, why, Blocker.UNREAD)))
+    try:  #: a buy still working at the broker is held: never sent twice, nor past the lines cap
+        earlier = resting(root, broker, day)  #: the earlier days', read once
+        aims = _aims(root, saved, rates, (day, eve), settings)
+        why = [] if isinstance(aims, dict) else [(ln, w, Blocker.UNREAD) for ln, w in aims]
+    except Disconnected as lost:  #: a resting buy not read: none of the four is bought past it
+        earlier, aims, why = {}, {}, [(ln, str(lost), Blocker.BROKER) for ln in BALANCED_LINES]
+    if why or not isinstance(aims, dict):
+        _none(root, (day, eve), sent, why)
         return
-    for line in (ln for ln in BALANCED_LINES if not held.get(ln.symbol)):
+    for line in BALANCED_LINES:  #: read again at each buy: this pass's own working buys are held
+        late = {**earlier, **resting_since(sent)}
+        held = {**late, **book.own(root, book.positions(root), book.Side.DESK)}
+        if line.symbol in late or held.get(line.symbol):
+            continue
         bars, fx = saved[line], rates[line.currency]
         made = book.intend(root, _name(eve, line), (BALANCED_WORD, line.symbol, eve), bars[-1])
         answer = _sized(root, (line, bars, fx, aims[line.symbol]), (eve, day), held, settings)
@@ -127,6 +137,13 @@ def trade(
             answer = _send(root, broker, answer, settings, tell, *limits)
         sent.append(_answer(root, day, answer))
         book.chain(root, made, answer)  #: signal, intent, answer: traced end to end (canon B5)
+
+
+def _none(root: Path, days: tuple[date, date], sent: list[book.Sent], why: Sequence[_Why]) -> None:
+    """None of the four is bought: each named on the morning's list and in sent, and why."""
+    day, eve = days
+    for line, said, kind in why:
+        sent.append(_answer(root, day, book.Sent(_name(eve, line), 0, said, kind)))
 
 
 def _name(eve: date, line: Line) -> str:
@@ -161,7 +178,9 @@ def _aims(
         ln.symbol: [(b.day, b.close * rates[ln.currency]) for b in saved[ln]]
         for ln in BALANCED_LINES
     }
-    stops = {ln.symbol: stop_under(ln, closes[ln.symbol][-1][1]) for ln in BALANCED_LINES}
+    upto = _month_end(day)  #: each stop under the close its shares are priced at, never a later one
+    month = {ln: [p for d, p in closes[ln.symbol] if d <= upto] for ln in BALANCED_LINES}
+    stops = {ln.symbol: stop_under(ln, c[-1]) for ln, c in month.items() if c}  #: none: short
     mine = book.own(root, book.positions(root), book.Side.DESK)
     others = {s: n for s, n in mine.items() if n and s not in {ln.symbol for ln in BALANCED_LINES}}
     one, price = BALANCED_LINES[0], Decimal(1)  #: at_risk reads a buy's side alone

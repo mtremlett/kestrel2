@@ -93,18 +93,21 @@ def _planted() -> dict[Line, list[Bar]]:
 class _World:
     """The desk's folder, a pretend broker open on the day, and one line the desk holds."""
 
-    def __init__(self, root: Path, owns: str, on: date, faults: Mapping[str, Fault]) -> None:
+    def __init__(
+        self, root: Path, owns: str, on: date, faults: Mapping[str, Fault], slow: str = ""
+    ) -> None:
         root.mkdir()
         self.root, prices = root, _planted()
         self.saved = {ln: [b for b in bars if b.day < OPEN] for ln, bars in prices.items()}
-        self.broker = Pretend(prices, faults)
+        self.broker = Pretend(prices, faults, lagging={slow} - {""})
         book.record_rates(root, OPEN, RATES)
         self.broker.open(on)
-        line = LINE[owns]
-        price = next(b.close for b in prices[line] if b.day == on)
-        name = f"{EVE:%Y%m%d}-rsi2_pullback-{owns}"
-        order = Order(name, line, 100, price, Decimal(1), stop_under(line, price), session=EVE)
-        assert book.send(root, self.broker, order, ROOM).filled == 100
+        for own in owns.split():
+            line = LINE[own]
+            price = next(b.close for b in prices[line] if b.day == on)
+            name = f"{EVE:%Y%m%d}-rsi2_pullback-{own}"
+            order = Order(name, line, 100, price, Decimal(1), stop_under(line, price), session=EVE)
+            assert book.send(root, self.broker, order, ROOM).filled == 100
         if on < OPEN:
             self.broker.open(OPEN)
 
@@ -149,6 +152,7 @@ def test_four_buys_go_once_across_two_rounds_and_a_fifth_new_line_is_refused_by_
     assert dict(lost.broker.stops()) == book.positions(lost.root)
     chained = {link.order_id: link.filled for link in book.chains(lost.root)}  #: signal to fill
     assert chained == {IDS[s]: n for s, n in book.positions(lost.root).items() if s in IDS}
+    assert asked
     for one in asked:  #: no check of the one gate is handed None, and each is about this line
         assert None not in [one.get(k) for k in ("standing", "exposure", "moves", "traded")]
         assert one["order"].line.symbol in one["moves"] and one["traded"] > 0
@@ -176,3 +180,20 @@ def test_four_buys_go_once_across_two_rounds_and_a_fifth_new_line_is_refused_by_
     short.round(balanced.trade)
     assert short.broker.submitted() == before  #: a line short of bars: nothing at all is bought
     assert any("CMOD" in reason for _, _, reason in short.listed())
+
+    slow = _World(tmp_path / "d", "IITU ISF", EVE, {}, slow="VUAG")
+    working, capped = [s for s in slow.round(balanced.trade) if not s.filled]
+    assert (working.order_id, capped.order_id) == (IDS["VUAG"], IDS["IDTL"])
+    assert "5 holdings already" in str(capped.reason)  #: a buy still working is held
+    assert IDS["VUAG"] not in [s.order_id for s in slow.round(balanced.trade)]  #: never twice
+
+
+def test_lines_up_twelve_per_cent_since_the_month_end_are_sized_at_its_close_and_stop(
+    tmp_path: Path,
+) -> None:
+    from desk.balanced import BALANCED_LINES, _aims
+
+    up = {ln: _bar(date(2027, 1, 5), b[-1].close * Decimal("1.12")) for ln, b in _planted().items()}
+    saved = {ln: [*b, up[ln]] for ln, b in _planted().items()}
+    aims = _aims(tmp_path, saved, RATES, (date(2027, 1, 6), up[LINE["VUAG"]].day), ROOM)
+    assert isinstance(aims, dict) and set(aims) == {ln.symbol for ln in BALANCED_LINES}
