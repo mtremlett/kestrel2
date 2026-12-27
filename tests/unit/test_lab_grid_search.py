@@ -376,6 +376,9 @@ def test_a_family_is_searched_on_hourly_bars_with_its_year_counted_in_days(
     for row in got.rows:
         assert not row.refused and row.gain is not None and row.yearly is not None, row
         assert row.yearly == pytest.approx((1 + row.gain) ** (252 / 504) - 1), row
+        each = grid_search.daily_gains(row.trades, hours)
+        sharpe = each.mean() / each.std() * (252 * 7) ** 0.5 if each.std() else None
+        assert row.sharpe == pytest.approx(sharpe), row
     assert grid_search.search("ema_cross", hours, hourly, file) == got
 
     after = history_bars.SEALED_TO + timedelta(1)
