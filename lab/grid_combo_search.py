@@ -3,18 +3,32 @@
 Each family hands its in-or-out answer for every day at each of its settings, one row a
 setting. The combinations are listed by `grid_combo.variants` under the phase budget, each is
 judged by `grid_combo.earned` on the days from the cut on, and only those whose every part
-earns are kept, with how many were tried and how many there were in all."""
+earns are kept, with how many were tried and how many there were in all.
+
+`python -m lab.grid_combo_search VUSA [family ...]` runs it over a line's sealed daily bars:
+each family's best setting and stop after costs, of a spread of its range, is picked on the
+first half alone, then the sets of those settings are judged on the second half, each day's
+gain from its open to the next, before costs (the ladder charges them)."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import json
+import os
+import sys
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
 
 import numpy as np
 from numpy.typing import NDArray
 
-from lab import grid_combo
-from lab.grid_combo import PHASE_CAP, Part, Variant
+from desk.store import Bar
+from lab import cell, grid_combo, history_bars, universe
+from lab.grid_combo import FEWEST_PARTS, PHASE_CAP, Part, Variant
+from lab.grid_search import WHOLE_RANGES, daily_gains, trades_of
+
+SPACED = 40  #: settings of a family's range tried on the early years, evenly spaced
 
 
 @dataclass(frozen=True)
@@ -51,3 +65,79 @@ def run(
 def _parts(variant: Variant, blocks: Mapping[str, NDArray[np.bool_]]) -> tuple[Part, ...]:
     """The variant's parts, each named for its family and setting."""
     return tuple(Part(f"{f}[{at}]", f, blocks[f][at]) for f, at in variant)
+
+
+Pick = tuple[tuple[int, ...], str]  #: a family's setting and the stop it trades under
+
+
+def _pick(family: str, early: Sequence[Bar]) -> Pick:
+    """The setting and stop of a spread of the family's range that grew most after costs."""
+    whole = WHOLE_RANGES[family]
+    settings = whole[:: max(1, len(whole) // SPACED)]
+    opens, best = [bar.open for bar in early], None
+    for setting, stops in zip(settings, cell.family(family, early, settings), strict=True):
+        for stop, decided in stops.items():
+            if not isinstance(decided, str):
+                grew = float(np.prod(1 + daily_gains(trades_of(decided, opens), early)))
+                best = max(best or (grew, setting, stop.value), (grew, setting, stop.value))
+    if best is None:
+        raise ValueError(f"{family}: no setting of its spread could be called on the early years")
+    return best[1], best[2]
+
+
+def _held(family: str, pick: Pick, bars: Sequence[Bar]) -> NDArray[np.bool_]:
+    """Each day the picked setting holds from its open to the next open, over every bar."""
+    (stops,) = cell.family(family, bars, [pick[0]])
+    decided = next(d for s, d in stops.items() if s.value == pick[1])
+    if isinstance(decided, str):
+        raise ValueError(f"{family} {pick}: not called on the whole line: {decided}")
+    held = np.zeros(len(bars) - 1, dtype=np.bool_)
+    for bought, sold, _, _ in trades_of(decided, [bar.open for bar in bars]):
+        held[bought : sold if sold is not None else len(held)] = True
+    return held
+
+
+def _day(bars: Sequence[Bar], at: int) -> str:
+    """The day of bar `at`, as text."""
+    day: date = bars[at].day
+    return day.isoformat()
+
+
+def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
+    """`python -m lab.grid_combo_search VUSA [family ...]`: every family when none is named;
+    its file in the data folder's grid_search, named for the line."""
+    symbol, *families = argv
+    families = families or sorted(WHOLE_RANGES)
+    if len(families) < FEWEST_PARTS:
+        raise ValueError(f"{len(families)} families: a combination needs {FEWEST_PARTS}")
+    home = Path(env["KESTREL2_DATA"])
+    line = {each.symbol: each for each in universe.UNIVERSE}[symbol]
+    bars = history_bars.Daily(history_bars.database(home), sealed=True)(line)
+    cut = len(bars) // 2
+    picks = {f: _pick(f, bars[:cut]) for f in families}
+    opens = np.array([float(bar.open) for bar in bars])
+    blocks = {f: _held(f, p, bars)[None, :] for f, p in picks.items()}
+    found = run(blocks, opens[1:] / opens[:-1] - 1, cut)
+    file = home / "grid_search" / f"combinations-{line.venue}-{symbol}.json"
+    file.parent.mkdir(exist_ok=True)
+    kept = [[f for f, _ in variant] for variant in found.kept]
+    written = {
+        "settings": {f: {"setting": list(s), "stop": stop} for f, (s, stop) in picks.items()},
+        "first": _day(bars, 0),
+        "cut": _day(bars, cut),
+        "last": _day(bars, -1),
+        "kept": kept,
+        "tried": found.tried,
+        "total": found.total,
+        "gains": "before costs: the ladder charges them",
+    }
+    file.write_text(json.dumps(written, indent=1), encoding="utf-8")
+    sys.stdout.write(
+        f"{found.tried} combinations tried of {found.total}, {len(kept)} kept, gains before"
+        f" costs (the ladder charges them), in {file}\n"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:], os.environ))

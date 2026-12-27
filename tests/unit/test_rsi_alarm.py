@@ -143,8 +143,8 @@ def test_an_alarm_refused_again_keeps_its_bars_age_and_one_told_in_a_bundle_is_n
 def test_alarms_his_phone_missed_go_again_as_one_message(tmp_path: Path) -> None:
     first = datetime(2026, 12, 22, 8, 0, tzinfo=UTC)
     for at, key, words in (
-        (first, "B@202612220800", "B overbought RSI 71.2 at 08:00 London"),
-        (first + timedelta(minutes=15), "C@202612220815", "C oversold RSI 38.5 at 08:15 London"),
+        (first, "B@202612220800", "RSI overbought (London): B 71.2 at 08:00"),
+        (first + timedelta(minutes=15), "C@202612220815", "RSI oversold (London): C 38.5 at 08:15"),
     ):
         with pytest.raises(messenger.Undelivered):
             messenger.send(tmp_path, at, rsi_alarm.RSI_NAME + key, words, _refuse)
@@ -157,6 +157,9 @@ def test_alarms_his_phone_missed_go_again_as_one_message(tmp_path: Path) -> None
     now = first + timedelta(minutes=20)
     assert rsi_alarm.tell(tmp_path, tmp_path, now, post) is not None
     assert len(sent) == 1, sent
-    assert "B overbought" in sent[0] and "C oversold" in sent[0], sent
+    assert sent[0].splitlines() == [
+        "RSI overbought (London): B 71.2 at 08:00",
+        "RSI oversold (London): C 38.5 at 08:15",
+    ], sent
     assert rsi_alarm.tell(tmp_path, tmp_path, now + timedelta(minutes=5), post) is None
     assert len(sent) == 1, sent
