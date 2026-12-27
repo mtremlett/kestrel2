@@ -3,19 +3,34 @@ desk's own step against one scripted broker built on the paper tests' gateway fa
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from typing import BinaryIO
 
 import pytest
-from test_paper import ACCOUNTS, ENDS, FLAT, HELLO, NEXT, _but, _order, _wire
-from test_reports import AAPL, END, LISTED, SOLD
+from test_paper import ACCOUNTS, ENDS, FLAT, HELD, HELLO, NEXT, _but, _order, _wire
+from test_reports import AAPL, BOUGHT, END, LISTED, SOLD
 from test_running import DIP, ID, MON, _desk
 
 from desk import book, clearance, listing, paper, rehearse
 from desk.broker import Disconnected
+
+PART = 10  #: the shares of the 26 the scripted broker fills when it fills in part
+
+Said = list[Sequence[str]]  # the messages the gateway sends in one conversation
+
+
+def _part_filled(ref: str) -> tuple[Said, tuple[Said, Said], Said]:
+    """What the broker says of a buy of ref it fills PART shares of and then ends: its answer
+    to the buy, its fills and account once the buy has gone, and the stop it then holds."""
+    got = _but(_but(_but(_but(BOUGHT, 26, ref), 19, str(PART)), 24, str(PART)), 14, "p1")
+    held = _but(_but(_but(_but(HELD, 3, "212969319"), 4, "IITU"), 11, "GBP"), 14, str(PART))
+    ended = _but(_order("41", "BUY MKT", ref, "Cancelled", 26 - PART)[1], 3, str(PART))
+    resting = _order("42", "SELL STP 3240.0", f"{ref}-stop", "PreSubmitted", PART)
+    stop = _order("41", "SELL STP 3240.0", f"{ref}-stop", "PreSubmitted", PART)[1]
+    return [ended], ([got, END], [held, ENDS[0], *resting, ENDS[1]]), [stop]
 
 
 def scripted(
@@ -36,8 +51,8 @@ def scripted(
     then, the buy is sent and every later conversation is cut: the link dropped, as dial tells;
     with silent too, the broker answers nothing at all (a timeout) instead. With holds, the buy
     is answered by that warning (code 399) and stands unfilled, as in the account. With held,
-    the broker keeps the buy back as PreSubmitted, never working at the market."""
-    assert not fills, "only the broker that never fills is told yet"
+    the broker keeps the buy back as PreSubmitted, never working at the market. With fills, it
+    fills PART shares of the buy, holds them, and leaves the rest working until cancelled."""
     word = "PreSubmitted" if held else "Submitted"
     standing, status = _order("41", "BUY MKT", accepts, word)
     stop = _order("42", "SELL STP 3240.0", f"{accepts}-stop", "PreSubmitted")
@@ -54,8 +69,13 @@ def scripted(
         refusal = [("4", "2", "41", "399", holds, ""), status]
     if rejects:  # nothing of the order stands in the account
         account = [line, ENDS[0], ENDS[1]]
+    later, rested = None, []  # what the broker says once the buy has gone, where that changes it
+    if fills:  # PART shares done: told as the order's fills and held, the rest left working
+        refusal, later, rested = _part_filled(accepts)
+        account = [line, ENDS[0], ENDS[1]]
 
     sent: list[object] = []
+    placed: list[object] = []  # once the buy went, the broker's account may be another
 
     def dial(
         talk: Callable[[BinaryIO, paper.Send], object], *_: float | None, **__: float | None
@@ -69,8 +89,12 @@ def scripted(
             if silent:
                 raise TimeoutError(f"no answer from the broker: {then}")
             raise Disconnected(f"the link dropped mid-conversation: {then}")
-        said = account if talk.__module__ != "desk.reports" else told
-        said = refusal if (rejects or holds) and "_place" in asked else said
+        now = later if placed and later else (told, account)
+        said = now[0] if talk.__module__ == "desk.reports" else now[1]
+        said = rested if rested and "_rest" in asked else said  # the stop it holds at once
+        said = refusal if (rejects or holds or fills) and "_place" in asked else said
+        if "_place" in asked:
+            placed.append(1)
         said = [("102",)] if "finished" in asked else cancelled if "cancel" in asked else said
         return talk(_wire(HELLO, ACCOUNTS, NEXT, *said), lambda _: None)
 
@@ -185,3 +209,14 @@ def test_an_order_the_broker_holds_back_books_nothing_and_tells_him_the_brokers_
     assert book.fills(tmp_path) == () and not any(lived.booked.values())
     told = [w for w in lived.told if f"{ID}, 0 shares done" in w]
     assert any("PreSubmitted" in w for w in told), "\n".join(lived.told)
+
+
+def test_an_order_the_broker_fills_in_part_books_only_the_filled_shares_and_tells_him_so(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    desk, _ = _desk(tmp_path, IITU=DIP, AAPL=DIP, SMGB=DIP)
+    scripted(monkeypatch, accepts=ID, fills=True)
+    lived = rehearse.lived(desk, MON, MON + timedelta(minutes=5))
+    assert lived.faults == () and ID in lived.sent
+    assert book.positions(tmp_path) == {"IITU": PART}
+    assert any(f"{ID}, {PART} shares done" in w for w in lived.told), "\n".join(lived.told)
