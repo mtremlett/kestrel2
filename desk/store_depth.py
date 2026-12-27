@@ -58,7 +58,8 @@ def asked(
                 unanswered.append((name, series, span))
             else:
                 first[(series, span)][name] = day
-    short, reaches = [], []
+    short: list[tuple[str, str]] = []
+    reaches: list[tuple[str, str]] = []
     for key, days in first.items():
         if days:
             (reaches if _whole_years(min(days.values()), today) >= years else short).append(key)
