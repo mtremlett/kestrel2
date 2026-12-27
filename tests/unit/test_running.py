@@ -181,7 +181,7 @@ def test_at_each_open_the_step_checks_the_account_and_sends_the_days_orders_once
     )
     assert filled.endswith("then the desk's own stop")
     kept = next(d.text for d in messenger.deliveries(tmp_path) if d.name.startswith("morning"))
-    assert morning.startswith("✅ Desk ready (Mon 16 Nov)") and len(morning.splitlines()) == 2
+    assert morning.startswith("🌅 Morning ready (Mon 16 Nov)") and len(morning.splitlines()) == 2
     assert kept.startswith("🌅 Morning Mon 16 Nov 09:05 UK\n✅ Ready for today (paper)")
     assert "📒 Held: IITU 26" in kept and orders == words
     # the next step sends nothing: while a market is open the broker's fills are read, no more
@@ -559,7 +559,7 @@ def test_a_step_that_fails_tells_him_once_and_is_an_error_and_a_silent_gateway_i
         with pytest.raises(ConnectionError, match="hung up"):
             _step(monkeypatch, night, now, [END], [])
         assert door.call_count == told_by_then
-    assert [words[:6] for words in _told(door)] == ["⛔ NOT ", "A step", "A step"]
+    assert [words[:6] for words in _told(door)] == ["🌅 Morn", "A step", "A step"]
     # a gateway the desk cannot trust is an error too, told as one that did not say it is ready
     monkeypatch.setattr(paper, "dial", Mock(side_effect=paper.NotPaper("account 'U1' is live")))
     live, door = _desk(tmp_path / "live")

@@ -440,10 +440,10 @@ def _short(root: Path, now: datetime, causes: list[str]) -> str:
         else:
             made = f"{'lost' if last.profit < 0 else 'made'} £{abs(last.profit):,.2f}"
         day_ = f"{last.day:%a %d %b}: " if last else ""
-        return f"✅ Desk ready ({local:%a %d %b})\n📅 Last day {day_}{made}"
+        return f"🌅 Morning ready ({local:%a %d %b})\n📅 Last day {day_}{made}"
     shown = causes[:4] if len(causes) <= 4 else causes[:3]
     more = [f"… and {len(causes) - 3} more on the desk's record"] if len(causes) > 4 else []
-    return f"{NOT_READY}\n" + "\n".join(f"• {c}" for c in (*shown, *more))
+    return f"🌅 Morning {NOT_READY}\n" + "\n".join(f"• {c}" for c in (*shown, *more))
 
 
 def evening(root: Path, now: datetime, known: Known, post: Post, late: int = 0) -> Delivery | None:
