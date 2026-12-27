@@ -502,3 +502,18 @@ def test_no_two_strategy_modules_share_a_function_body() -> None:
                 if sum(1 for s in body for _ in ast.walk(s)) >= 20:
                     key = "".join(ast.dump(s, annotate_fields=False) for s in body)
                     assert seen.setdefault(key, f"{p}:{fn.name}") == f"{p}:{fn.name}", fn.name
+
+
+def test_each_of_the_five_names_its_author_and_source_apart_from_the_desks_own_stop() -> None:
+    """S1 and RB-489: each of the five says whose rule it is and where it was published, and
+    names the author's signal apart from the stop the desk adds; the wiring rule has no credit."""
+    credits = {name: strategy.credit(name) for name in strategy.STRATEGIES}
+    assert "Connors" in credits["rsi2_pullback"].author
+    assert "Bollinger" in credits["bollinger_pullback"].author
+    for name, credit in credits.items():
+        assert credit.author.strip() and credit.source.strip(), name
+        said = credit.said()
+        assert said.startswith(f"{credit.author}'s signal ({credit.source}"), name
+        assert said.endswith("; the desk's own stop"), name
+    with pytest.raises(KeyError):
+        strategy.credit("ema_9_21")
