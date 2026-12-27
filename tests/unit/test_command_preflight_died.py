@@ -32,6 +32,7 @@ def morning(
 ) -> Callable[..., str]:
     """A pre-flight on the rows given of one nightly record: its one line."""
     tc._world(monkeypatch)
+    tc._elsewhere(monkeypatch)
     (tmp_path / "desk").mkdir()
 
     def asked(*rows: str, file: str = "desk/deep.record", days: int = 0) -> str:
