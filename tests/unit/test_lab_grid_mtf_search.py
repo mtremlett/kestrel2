@@ -29,7 +29,9 @@ def _line(first: date) -> tuple[list[Timed], list[date], list[float]]:
     return hours, days, closes
 
 
-def test_every_hourly_pairing_is_tried_after_costs_and_reads_only_yesterdays_daily_close() -> None:
+def test_the_forty_two_hourly_pairs_are_searched_on_a_line_after_costs_with_every_try_told() -> (
+    None
+):
     """A row a pair in the written order, costs on both legs, yesterday's daily figures only."""
     from lab import grid_mtf_search
 
@@ -43,8 +45,6 @@ def test_every_hourly_pairing_is_tried_after_costs_and_reads_only_yesterdays_dai
     assert (paid, got) == (Decimal("109.0"), Decimal("154.0"))
     assert sold is not None and bought < sold
     assert row.gain == pytest.approx((1 - LEG) ** 2 * 154 / 109 - 1)
-    moved = grid_mtf_search.search(hours, days, [*closes[:-1], 1.0])
-    assert [(r.trades, r.gain) for r in moved.rows] == [(r.trades, r.gain) for r in found.rows]
     with pytest.raises(ValueError, match="80 days but 79"):
         grid_mtf_search.search(hours, days, closes[:-1])
     rising = _line(date(2024, 1, 1))
@@ -62,6 +62,16 @@ def test_every_hourly_pairing_is_tried_after_costs_and_reads_only_yesterdays_dai
     late_hours, late_days, late_closes = _line(history_bars.SEALED_TO - timedelta(days=40))
     with pytest.raises(ValueError, match="sealed"):
         grid_mtf_search.search(late_hours, late_days, late_closes)
+
+
+def test_every_hourly_pairing_is_tried_after_costs_and_reads_only_yesterdays_daily_close() -> None:
+    """Today's daily close is never read: moving the last one changes no trade."""
+    from lab import grid_mtf_search
+
+    hours, days, closes = _line(date(2024, 1, 1))
+    found = grid_mtf_search.search(hours, days, closes)
+    moved = grid_mtf_search.search(hours, days, [*closes[:-1], 1.0])
+    assert [(r.trades, r.gain) for r in moved.rows] == [(r.trades, r.gain) for r in found.rows]
 
 
 def test_an_hourly_buy_fills_after_the_hour_that_decided_it_and_a_daily_one_at_its_first() -> None:
