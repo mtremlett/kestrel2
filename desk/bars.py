@@ -210,7 +210,7 @@ class Round:
         move or change of quote, and a day with no neighbour held, are not judged."""
         known = {d for d, _ in line.splits} | {d for d, _ in line.real_moves} | line.requoted
         kept = []
-        order = sorted((at, b.close) for at, b in given if b.day not in known)
+        order = sorted((at, b.close, b.day in known) for at, b in given)
         for at, bar in given:
             why = "" if bar.day in known else refusal(held, line, key, at, bar, self._source)
             if not why and bar.day not in known and over_given(order, at, bar.close):
