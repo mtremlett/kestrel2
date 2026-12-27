@@ -14,7 +14,7 @@ import pytest
 
 from desk.lines import TAG
 from desk.store import Bar
-from lab import history_bars, judge, judge_kept, judge_trial
+from lab import history_bars, judge_kept, judge_trial
 from lab import judge_board as jb
 from lab.judge_kept import Store
 from lab.judge_strategies import THE_FOUR
@@ -59,7 +59,7 @@ def test_one_strategy_on_forty_lines_of_twenty_years_is_answered_within_two_minu
         store.keep({"strategy": f"old{n}", "rung": "costs"}, lambda: b"1")
     one = next(iter(THE_FOUR))
     with monkeypatch.context() as earlier:  # its planted proofs, minutes long, are stood in for:
-        earlier.setattr(judge, "standing", lambda rungs, _columns: rungs)  # none is proved again
+        earlier.setattr(jb, "_stands", lambda _rung: True)  # none is proved again
         every = jb.command(door, RUN, store=store)  # all four strategies' answers are now on file
     jb._up.cache_clear()  # a fresh start: a new process remembers nothing
     asked.clear()
