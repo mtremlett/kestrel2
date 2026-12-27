@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import sqlite3
 import sys
+from bisect import bisect_left
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import closing, contextmanager, suppress
 from dataclasses import replace
@@ -24,6 +25,7 @@ from typing import TypeVar
 
 from desk import venues
 from desk.bars_schema import SCHEMA
+from desk.bars_units import LEAP
 from desk.lines import Line
 from desk.spans import Five, Timed
 from desk.store import FAR, JUMP, STRETCH
@@ -196,3 +198,12 @@ def named(file: Path, seconds: float) -> Iterator[None]:
             f"{waiter} waited {seconds} seconds for {file}, held by another "
             f"({holder(file)}): {refusal}"
         ) from refusal
+
+
+def over_given(order: Sequence[tuple[int, Decimal]], at: int, close: Decimal) -> bool:
+    """Is `close` over three times, or under a third, of every day given either side of `at`
+    in the same write (ascending (day, close))? No neighbour given: not judged."""
+    i = bisect_left(order, (at,))
+    after = i + 1 if i < len(order) and order[i][0] == at else i
+    beside = [order[j][1] for j in (i - 1, after) if 0 <= j < len(order)]
+    return bool(beside) and all(not c / LEAP <= close <= c * LEAP for c in beside)
