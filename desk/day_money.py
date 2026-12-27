@@ -83,12 +83,14 @@ def beside(
     archive: Mapping[Line, Sequence[Bar]],
     day: date,
     rate: book.Rate,
-    capital: tuple[Decimal, Decimal],
+    capital: Decimal,
+    banked: Sequence[tuple[date, Decimal]],
 ) -> tuple[Decimal | None, Decimal | None, Decimal | None]:
     """WHAT A RECORD KEEPS BESIDE ITS PROFIT, each to the penny: the heat, the currency's gain
-    (BIC-04) and the idle interest (BIC-03: capital and the yearly rate), at the caller's rate."""
+    (BIC-04) and the idle interest (BIC-03: kept_interest at the Bank Rates kept), at the
+    caller's rate."""
     split = fx_split(root, archive, day, rate)
-    earned = idle_interest(root, archive, day, rate, *capital)
+    earned = kept_interest(root, archive, day, rate, capital, banked)
     fx = None if split is None else pennies(split[0] + split[2])
     return heat(root, archive, day, rate), fx, None if earned is None else pennies(earned)
 
@@ -188,6 +190,31 @@ def idle_interest(
     if not _all_rated(root, rate, lines, ledger):
         return None
     return book.interest(root, lines, capital, annual, min(f.day for f in ledger), day)
+
+
+def kept_interest(
+    root: Path,
+    archive: Mapping[Line, Sequence[Bar]],
+    day: date,
+    rate: book.Rate,
+    capital: Decimal,
+    kept: Sequence[tuple[date, Decimal]],
+) -> Decimal | None:
+    """BIC-03: what idle cash earned from the first fill to day, each stretch at the Bank Rate
+    kept for it (from its date, oldest first); the one sum the record keeps and he is told. None
+    with no Bank Rate kept, nothing traded or a fill's day unrated: never an assumed rate."""
+    if not kept or idle_interest(root, archive, day, rate, capital, Decimal(0)) is None:
+        return None
+    lines, start = tuple(archive), max(min(f.day for f in book.fills(root)), kept[0][0])
+    ends = [k[0] - timedelta(days=1) for k in kept[1:]] + [day]
+    return sum(
+        (
+            book.interest(root, lines, capital, r, max(start, d), end)
+            for (d, r), end in zip(kept, ends, strict=True)
+            if end >= max(start, d)
+        ),
+        Decimal(0),
+    )
 
 
 def _all_rated(
