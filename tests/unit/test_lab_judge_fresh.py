@@ -241,3 +241,21 @@ def test_no_module_that_judges_reads_the_fresh_prices() -> None:
     reached = {path.stem for path in judge_counted.sources(["lab.judge_board", *judges])}
     assert "judge_board" in reached
     assert "judge_fresh" not in reached
+
+
+def test_a_fund_whose_history_starts_years_after_the_others_is_refused_by_name() -> None:
+    """One fund cut to 2023 beside nine from 2020 is named; one 15 months late is not."""
+    whole = list(venues.sessions("US", date(2020, 1, 2), date(2026, 12, 18)))
+
+    def door(cut: str, start: date) -> judge_fresh.Door:
+        def read(line: Line) -> Sequence[Bar]:
+            days = [d for d in whole if line.symbol.removesuffix(TAG) != cut or d >= start]
+            at = [Decimal(100) + Decimal(k) / 10 for k in range(len(days))]
+            return [Bar(d, c, c, c, c, 0) for d, c in zip(days, at, strict=True)]
+
+        return read
+
+    late = judge_fresh.faults(door("GLD", date(2023, 1, 3)), MONDAY)
+    assert len(late) == 1, late
+    assert late[0].startswith("GLD") and "2023-01-03" in late[0]
+    assert judge_fresh.faults(door("GLD", date(2021, 4, 1)), MONDAY) == ()
