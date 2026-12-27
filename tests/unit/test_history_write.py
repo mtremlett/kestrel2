@@ -9,6 +9,7 @@ from contextlib import closing, contextmanager
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -20,6 +21,7 @@ from desk import (
     collector,
     conformance_tape,
     history,
+    history_write,
     listing,
     paper,
     venues,
@@ -708,3 +710,38 @@ def test_one_roll_builds_hourly_bars_from_the_half_hours_it_rolls_from_five_minu
     assert len(bars.timed(live, line, "1h", EPOCH, end)) == 9
     assert len(bars.timed(live, line, "4h", EPOCH, end)) == 3
     assert roll(live, line, end) == 0  # a second roll adds nothing
+
+
+def test_the_greenkeeper_job_asks_no_deep_page_once_its_one_deadline_is_spent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The job's pull, roll-up and deep pages share one deadline from the job's start: a pull
+    and a roll-up that spend it leave the deep pages unasked and named, never run past it."""
+    lines, now, asked = POLLED_LINES[:6], [0.0], list[str]()
+    sat, step = datetime(2026, 11, 14, 12, tzinfo=UTC), ((Decimal(0), Decimal("0.01")),)
+    fake = SimpleNamespace(monotonic=lambda: now[0], sleep=lambda s: now.__setitem__(0, now[0] + s))
+    monkeypatch.setattr(history_write, "clocks", fake)
+
+    def read(wanted: Iterable[Line], *_: Any, **__: Any) -> dict[str, Any]:
+        return {x.symbol: listing.Listing(x, "1", "SMART", 1, step) for x in wanted if x in lines}
+
+    def spend(*_: Any, **__: Any) -> Any:
+        now[0] += history_write.PASS_SECONDS * 0.6
+        return 0
+
+    def green_(*_: Any, **__: Any) -> tuple[int, list[str]]:
+        spend()
+        return 0, []
+
+    def page(line: Line, *_: Any) -> Any:
+        asked.append(line.symbol)
+        return ()
+
+    monkeypatch.setattr(listing, "read", read)
+    monkeypatch.setattr(history, "run", spend)
+    monkeypatch.setattr(history_write, "green", green_)
+    monkeypatch.setattr(history, "page", page)
+    assert main(tmp_path, sat, []) == 0
+    told = capsys.readouterr()
+    assert asked == []
+    assert "not reached" in told.out + told.err
