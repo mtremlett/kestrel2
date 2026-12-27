@@ -15,8 +15,8 @@ from test_strategy import _walk
 
 from desk.lines import Line
 from desk.store import Bar
-from lab import grid_queue, grid_search, history_bars, pooled_run, pooled_sets, universe
-from lab.presets import STOP_BLOCKS
+from lab import cell, grid_queue, grid_search, history_bars, pooled_run, pooled_sets, universe
+from lab.presets import STOP_BLOCKS, Overlay
 
 START = date(2010, 1, 4)
 DAYS, SPLIT_AT, LINES = 1500, 750, 8
@@ -210,3 +210,42 @@ def test_the_pooled_commands_finds_join_the_ladders_waiting_list_once_with_their
         assert entry.timeframe == "daily"
         assert entry.tries == got.tries
     assert sorted(f"{e.setting} {e.stop}" for e in waiting) == sorted(got.finds)
+
+
+ENGINE_FIRST = {
+    "williams_r": (10, 5, 5),
+    "keltner_breakout": (5, 15, 15),
+    "bb_squeeze_breakout": (10, 25, 15),
+    "macd_zero_cross": (5, 20, 103),
+    "cci_trend": (20, 50, 5),
+    "cci_mean_revert": (20, 100, 50),
+    "ema_distance_revert": (5, 5),
+    "rsi_mean_revert": (14, 103, 20, 65),
+    "rsi_momentum_ema": (45, 5, 14, 45, 65),
+}
+
+
+def test_each_written_setting_reaches_the_engine_in_its_own_order_and_units(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    split = START + timedelta(SPLIT_AT)
+    lines = universe.UNIVERSE[:4]
+    walks = {line: _line(n, 0.001) for n, line in enumerate(lines)}
+    seen: dict[str, tuple[object, ...]] = {}
+    engine = cell.family
+
+    def watched(
+        name: str, bars: Sequence[Bar], settings: Sequence[tuple[int, ...]]
+    ) -> list[dict[Overlay, cell.Decided]]:
+        seen.setdefault(name, tuple(settings[0]))
+        assert seen[name] == ENGINE_FIRST[name], f"{name} handed {seen[name]}"
+        return engine(name, bars, settings)
+
+    monkeypatch.setattr(cell, "family", watched)
+    told = pooled_run.every(lines, walks.__getitem__, split, tuple(ENGINE_FIRST)).splitlines()
+    for family, row in zip(ENGINE_FIRST, told, strict=False):
+        assert row.startswith(f"{family}: pooled over 4 of 4 lines"), row
+    assert told[-1].startswith("pooled 9 of 9 written families"), told[-1]
+    assert seen == ENGINE_FIRST
+    with pytest.raises(ValueError, match="tenths"):
+        pooled_run.handed("keltner_breakout", (5, Decimal("2.25")))
