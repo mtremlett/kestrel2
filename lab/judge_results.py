@@ -149,13 +149,34 @@ def figures(
     return out
 
 
+def told(h: Holdings) -> dict[str, float]:
+    """After costs, as a share of the account a year: the strategy's gain, half of it (what the
+    survival question sizes on), and the gain of its own funds bought in equal parts on the first
+    day and never traded."""
+    years = max((h.days[-1] - h.days[0]).days, 1) / 365.25
+    equity = h.book(BOOK_PENCE, judge_book.Costs()).equity
+    gain = (equity[-1] / equity[0] - 1) / years
+    own = (h.held() > 0).any(axis=0)
+    own[-1] = not own[:-1].any()  #: no other fund held: its funds are the cash fund
+    grown = h.closes[-1, own] / h.closes[0, own] - 1
+    return {"gain": gain, "half": gain / 2, "holding": float(grown.mean()) / years}
+
+
 def keep(
-    data: Path, strategy: str, verdict: str, rungs: dict[str, list[object]], judged: date, code: str
+    data: Path,
+    strategy: str,
+    verdict: str,
+    rungs: dict[str, list[object]],
+    judged: date,
+    code: str,
+    gain: Mapping[str, float] | None = None,
 ) -> bool:
     """THE ONE WRITER of `RESULTS`: one line a strategy's answer under the ladder's `code` mark,
     written only when it says something new; True when written."""
     path = data / RESULTS
     row = {"strategy": strategy, "verdict": verdict, "rungs": rungs, "ladder": code}
+    if gain is not None:
+        row["told"] = dict(gain)
     mine = [old for old in judge_final._rows(path) if old["strategy"] == strategy]
     if mine and {k: mine[-1].get(k) for k in row} == row:
         return False
@@ -188,6 +209,17 @@ def _rung(name: str, answer: list[Any]) -> str:
     return f"{name} {said} ({RUNG_WORDS.get(name, 'mark')} {mark:.4g})"
 
 
+def _gain(row: Mapping[str, Any]) -> str:
+    """The gain a year, half of it and holding the same funds, or that it was not kept."""
+    one = row.get("told")
+    if not one:
+        return "gain not kept"
+    return (
+        f"gain a year {one['gain']:.1%}, half {one['half']:.1%}, "
+        f"holding its funds {one['holding']:.1%}"
+    )
+
+
 def line(row: Mapping[str, Any]) -> str:
     """One strategy's plain line: its verdict, the rungs it failed on, then those it passed."""
     failed = [_rung(n, a) for n, a in row["rungs"].items() if not a[0]]
@@ -195,7 +227,8 @@ def line(row: Mapping[str, Any]) -> str:
     return (
         f"{row['strategy']}: {str(row['verdict']).upper()}"
         f"; FAILED ON {', '.join(failed) or 'no rung'}; passed {', '.join(passed) or 'no rung'}"
-        f"; judged {str(row['judged'])[:10]}, ladder {str(row.get('ladder') or 'not kept')[:12]}"
+        f"; {_gain(row)}; judged {str(row['judged'])[:10]}"
+        f", ladder {str(row.get('ladder') or 'not kept')[:12]}"
     ) + judge_catalogue.label(str(row["strategy"]))
 
 

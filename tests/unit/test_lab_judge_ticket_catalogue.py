@@ -34,6 +34,7 @@ from lab import (
     judge_rates,
     judge_ticket,
     judge_trial,
+    kill_board,
     promotion,
 )
 from lab import judge_board as jb
@@ -167,6 +168,15 @@ def test_a_rule_the_board_passes_ends_in_a_placed_paper_order_and_its_recorded_c
     door = judge_fresh.reader(planted, night)
     rates = {"GBP": Decimal(1), "USD": FX}
     book.record_rates(root, door(jb.funds()[0])[-1].day, rates)
+    record = kill_board.Record(
+        [10_000, 12_000, 9_000, 13_000],
+        [0.001, 0.003],
+        3.0,
+        [0.015, 0.0, 0.005, 0.0125, 0.0, -0.01, 0.0025, -0.0075],
+        [0.01, -0.02, 0.015, -0.005, 0.02, -0.01, 0.005, -0.015],
+    )
+    file = kill_board.death_file(EDGE, record, door(jb.funds()[0])[-1].day - timedelta(1))
+    kill_board.keep(root, EDGE, kill_board.Board(file.fall, file.cost, file.turnover, file.index))
     judge_handoff.hand(planted, door, night)
     given = tickets.handed(root)
     assert [(t.strategy, t.tier) for t in given.tickets] == [(EDGE, "passed")]

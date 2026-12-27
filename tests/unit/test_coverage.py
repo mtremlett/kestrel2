@@ -47,3 +47,17 @@ def test_a_line_short_in_the_store_is_covered_from_the_second_source(tmp_path: P
     assert bars.sources(path, spy, bars.DAILY) == {bars.Source.IBKR: 20, bars.Source.BACKFILL: 480}
     said = quality.covered(path, [spy], datetime(2026, 11, 17, tzinfo=UTC))
     assert said == (f"coverage {Decimal(coverage.NEED) / coverage.A_GATE:.2f}", True)
+
+
+def test_every_gap_is_named_by_ticker_and_timeframe_and_a_whole_line_is_named_nowhere() -> None:
+    since, until = date(2016, 1, 4), date(2026, 12, 24)
+    held = {
+        "IEF": {"1d": (date(2006, 1, 3), until), "5m": (date(2026, 1, 5), date(2026, 12, 18))},
+        "SPY": {s: (since, until) for s in ("1m", "5m", "1d")},
+    }
+    got = coverage.gaps(held, ("1m", "5m", "1d"), since, until)
+    assert [(g.symbol, g.span, g.what) for g in got] == [
+        ("IEF", "1m", "none held"),
+        ("IEF", "5m", "starts 2026-01-05"),
+        ("IEF", "5m", "ends 2026-12-18"),
+    ]

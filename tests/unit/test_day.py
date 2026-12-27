@@ -357,14 +357,32 @@ def _run(root: Path, broker: Pretend, on: date) -> day.Record:
     return day.run(root, MARKET, broker, FIVE, on, {"GBP": Decimal(1)})
 
 
+def test_the_days_kept_interest_is_worked_at_the_kept_bank_rate_and_none_kept_keeps_none(
+    tmp_path: Path,
+) -> None:
+    """RB-774: the record keeps interest at the kept Bank Rate, as he is told; none kept, none."""
+
+    def lived(root: Path) -> day.Record:
+        broker = Pretend(MARKET, {})
+        return [_run(root, broker, on) for on in (DAYS[21], DAYS[22])][-1]
+
+    rated, bare = tmp_path / "rated", tmp_path / "bare"
+    rated.mkdir()
+    bare.mkdir()
+    (rated / "bank-rate.txt").write_text(f"{date(2025, 1, 2)} 2.00\n", encoding="utf-8")
+    last = lived(rated)
+    owed = book.interest(rated, tuple(MARKET), FIVE.capital, Decimal("0.02"), DAYS[21], DAYS[22])
+    assert last.interest == pennies(owed) > 0, "the kept interest is not at the kept Bank Rate"
+    none = lived(bare)
+    assert none.interest is None, "an interest figure kept with no Bank Rate kept"
+    assert last.profit == none.profit, "the interest leaked into the profit"
+
+
 def test_interest_is_its_own_column_beside_profit_at_risk_free(tmp_path: Path) -> None:
+    (tmp_path / "bank-rate.txt").write_text(f"{date(2025, 1, 2)} 4.00\n", encoding="utf-8")
     broker = Pretend(MARKET, {})
-    first, last = _run(tmp_path, broker, DAYS[21]), _run(tmp_path, broker, DAYS[22])
-    lines = tuple(MARKET)
-    owed = book.interest(tmp_path, lines, FIVE.capital, day.RISK_FREE, DAYS[21], DAYS[22])
-    assert (first.interest, last.interest) == (Decimal("0.00"), Decimal("1.06"))
-    assert last.interest == pennies(owed) > 0, "interest not told at RISK_FREE"
-    assert last.profit == Decimal("-253.95"), "the interest leaked into the profit"
+    last = [_run(tmp_path, broker, on) for on in (DAYS[21], DAYS[22])][-1]
+    assert (last.interest, last.profit) == (Decimal("1.06"), Decimal("-253.95"))
 
 
 def test_the_days_record_is_the_books_gain_after_every_cost_beside_the_markets(
@@ -382,7 +400,7 @@ def test_the_days_record_is_the_books_gain_after_every_cost_beside_the_markets(
         0,
         Decimal("1127.10"),
         Decimal("0.00"),
-        Decimal("0.00"),
+        None,  #: no Bank Rate kept, so no interest is kept
         Decimal("-30.78"),
         Decimal("0.00"),
         Decimal("0.00"),
@@ -402,7 +420,7 @@ def test_the_days_record_is_the_books_gain_after_every_cost_beside_the_markets(
         0,
         0,
         Decimal("0.00"),
-        Decimal("1.06"),
+        None,
         Decimal("-253.95"),
         Decimal("0.00"),
         Decimal("0.00"),

@@ -29,6 +29,7 @@ from desk.lines import (
     WATCHED,
     Line,
 )
+from desk.lines import REFERENCE as DESK_REFERENCE
 from desk.store import Bar
 from lab import universe
 
@@ -211,6 +212,29 @@ def test_a_share_left_out_of_the_research_list_still_reads_and_keeps_the_day_it_
     universe.nightly(tmp_path, later + timedelta(1), (stays,), _ask)
     assert universe.leavers(tmp_path) == {name: later}  # the day it left is never moved
     assert database.daily(tmp_path / database.LIVE, leaves) == _ask(leaves, DAY)
+
+
+def test_the_nightly_refresh_keeps_eight_currencies_and_four_us_indexes_as_reference_never_studied(  # noqa: E501
+    tmp_path: Path,
+) -> None:
+    asked: list[str] = []
+
+    def ask(line: Line, day: date) -> tuple[Bar, ...]:
+        asked.append(line.symbol)
+        if line.symbol == "NOKUSD=X":
+            raise ValueError("no such rate")
+        return _ask(line, day)
+
+    said = universe.nightly(tmp_path, DAY, (universe.SP500[0],), ask)
+    wanted = {
+        "EURUSD=X", "JPYUSD=X", "CHFUSD=X", "AUDUSD=X", "CADUSD=X", "NZDUSD=X", "SEKUSD=X",
+        "NOKUSD=X", "^VIX", "^VIX3M", "^VVIX", "^GSPC",
+    }  # fmt: skip
+    assert sorted(wanted - set(asked)) == []
+    assert not wanted & {ln.symbol for ln in universe.UNIVERSE}  # never a line to study
+    vix = Line("^VIX", "US", "USD", 1)
+    assert database.daily(tmp_path / database.LIVE, vix) == _ask(vix, DAY)
+    assert "NOKUSD=X" in said  # a refused series is named, the rest kept
 
 
 MMM = universe.SP500[0]
@@ -439,7 +463,8 @@ def test_the_ten_scored_funds_are_kept_with_dividends_beside_their_prices_as_tra
 
     def adjusted(by: Decimal, refuse: str = "") -> Callable[..., tuple[Bar, ...]]:
         def ask(line: Line, day: date, since: date) -> tuple[Bar, ...]:
-            assert (line.symbol.endswith("-ADJUSTED"), since) == (True, archive.REFERENCE_SINCE)
+            own = line in universe.REFERENCE_SERIES or line.symbol.endswith("-ADJUSTED")
+            assert (own, since) == (True, archive.REFERENCE_SINCE)
             if line.symbol == refuse + "-ADJUSTED":
                 raise TimeoutError("the archive did not answer")
             return tuple(_scaled(bar, by) for bar in _ask(line, day))
@@ -462,7 +487,8 @@ def test_the_ten_scored_funds_are_kept_with_dividends_beside_their_prices_as_tra
     assert twins["GLD-ADJUSTED"][0].close == traded[universe.FUNDS_SCORED[6]][0].close * Decimal(
         "0.9"
     )
-    assert sum(len(h) > 0 for h in twins.values()) == 71 and said.count("ADJUSTED") == 1
+    assert sum(len(h) > 0 for h in twins.values()) == len(universe.FUNDS_ADJUSTED)
+    assert said.count("ADJUSTED") == 1
     night = universe.nightly(tmp_path, DAY, (MMM,), _ask, whole=adjusted(Decimal("0.7"), "TLT"))
     assert "refused: TLT-ADJUSTED" in night and "VTI" not in night
 
@@ -584,3 +610,42 @@ EWQ EWS EWW EZA EPI EIS ECH TUR THD BWX RPV""".split()
     twins = [ln.symbol for ln in universe.FUNDS_ADJUSTED]
     assert {s + TAG for s in wanted} <= set(twins)
     assert len(twins) == len(set(twins))
+
+
+def test_every_held_plain_us_fund_is_asked_with_dividends_added_back() -> None:
+    """RB-857 part 1: every held unleveraged US fund is on the dividend list, once."""
+    twinned = {ln.symbol for ln in DESK_REFERENCE}
+    read = {ln.symbol for ln in (*universe.FUNDS_SCORED, *universe.FUNDS_READ)}
+    plain = [
+        ln.symbol
+        for ln in universe.ETFS
+        if ln.venue == "US" and ln.leverage == 1 and ln.symbol not in twinned
+    ]
+    absent = [s for s in plain if s not in read]
+    assert not absent, f"held plain US funds not asked with dividends: {' '.join(absent)}"
+    assert not [ln.symbol for ln in universe.FUNDS_READ if ln.leverage != 1]
+    assert not twinned & {ln.symbol for ln in universe.FUNDS_READ}
+    twins = [ln.symbol for ln in universe.FUNDS_ADJUSTED]
+    assert len(twins) == len(set(twins))
+
+
+def test_the_vix_index_and_eight_currencies_against_the_dollar_are_kept_whole_each_night_and_never_studied(  # noqa: E501
+    tmp_path: Path,
+) -> None:
+    """RB-857 part 5: the free daily series the VIX and currency pages need, kept."""
+    asked: dict[str, Line] = {}
+
+    def whole(line: Line, day: date, since: date) -> tuple[Bar, ...]:  # noqa: ARG001
+        asked[archive._name(line)] = line  # noqa: SLF001  # the archive's own name for a line
+        return tuple(Bar(b.day, b.open, b.high, b.low, b.close, 0) for b in _ask(line, day))
+
+    universe.nightly(tmp_path, DAY, (universe.SP500[0],), _ask, whole=whole)
+    wanted = ["^VIX"] + [f"{c}USD=X" for c in "EUR JPY CHF AUD NZD CAD NOK SEK".split()]
+    missing = [name for name in wanted if name not in asked]
+    assert not missing, f"not asked of the archive each night: {' '.join(missing)}"
+    kept = {name: asked[name] for name in wanted}
+    facts = {name: (ln.venue, ln.currency, ln.leverage) for name, ln in kept.items()}
+    assert {n: f for n, f in facts.items() if f != ("US", "USD", 1)} == {}
+    empty = [n for n, ln in kept.items() if not database.daily(tmp_path / database.LIVE, ln)]
+    assert not empty, f"asked but not kept: {' '.join(empty)}"
+    assert not set(kept.values()) & set(universe.UNIVERSE)

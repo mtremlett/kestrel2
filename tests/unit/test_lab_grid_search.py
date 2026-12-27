@@ -1,5 +1,9 @@
 """One command searches a whole family of settings over one line and carries on where stopped."""
 
+import importlib
+import importlib.util
+import pkgutil
+import types
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -9,12 +13,14 @@ import numpy as np
 import pytest
 from test_strategy import _walk
 
+import lab
 from desk.store import Bar
 from lab import (
     cell,
     grid,
     grid_ichimoku,
     grid_money_flow,
+    grid_relvolume,
     grid_roc,
     grid_rsi_range,
     grid_sar,
@@ -236,3 +242,66 @@ def test_four_mean_reversion_families_in_their_own_files_are_answered_ranged_and
         settings = grid_search.WHOLE_RANGES[name][:2]
         found = grid_search.search(name, bars, settings, tmp_path / name)
         assert found.tried == len(found.rows) == 2 * 3, f"{name} not searched under his stops"
+
+
+def test_every_grid_file_with_a_family_is_answered_by_the_cell_and_ranged(tmp_path: Path) -> None:
+    """Each of the lab's grid files that holds a family is read by the cell; his RSI mean
+    reversion, EMA pullback and reclaim, RSI momentum over an average and Bollinger band mean
+    reversion are answered, listed at no more than 100,000 settings, and searched."""
+    own = sorted(
+        m.name
+        for m in pkgutil.iter_modules(lab.__path__)
+        if m.name.startswith("grid_")
+        and callable(getattr(importlib.import_module(f"lab.{m.name}"), "family", None))
+    )
+    assert len(own) >= 8, f"the grid files holding a family went missing: {own}"
+    unread = [m for m in own if not isinstance(getattr(cell, m, None), types.ModuleType)]
+    assert not unread, f"grid files holding a family the cell does not answer: {unread}"
+    bars = _walk(3, 800)
+    for name in (
+        "rsi_mean_revert",
+        "ema_pullback_reclaim",
+        "rsi_momentum_ema",
+        "bbands_mean_revert",
+    ):
+        assert name in cell.FAMILIES, f"{name}: the cell does not answer it"
+        listed = grid_search.WHOLE_RANGES.get(name, ())
+        assert 0 < len(listed) <= 100_000, f"{name}: {len(listed)} settings listed"
+        found = grid_search.search(name, bars, listed[:2], tmp_path / name)
+        assert found.tried == len(found.rows) == 2 * 3, f"{name} not searched under his stops"
+
+
+def test_heavy_volume_breakout_is_searched_under_his_stops_and_its_twin_file_is_gone(
+    tmp_path: Path,
+) -> None:
+    """`search` takes "rel_volume_breakout" (volume length, multiple in tenths, high length):
+    a buy only on the bar after one where the breakout fires, sold by his stops; a bar with
+    volume below nothing refuses the line; one file answers the rule, not two."""
+    assert "rel_volume_breakout" in cell.FAMILIES, "the search knows no heavy-volume breakout"
+    listed = grid_search.WHOLE_RANGES.get("rel_volume_breakout", ())
+    assert 0 < len(listed) <= 100_000, f"{len(listed)} settings listed"
+    assert importlib.util.find_spec("lab.grid_relvol") is None, "two files answer one rule"
+    walk = tuple(replace(b, volume=5000) if n % 25 == 0 else b for n, b in enumerate(_walk(3, 800)))
+    settings = ((10, 15, 20), (20, 20, 40))
+    high = np.array([float(b.high) for b in walk])
+    close = np.array([float(b.close) for b in walk])
+    volume = np.array([float(b.volume) for b in walk])
+    found = grid_search.search("rel_volume_breakout", walk, settings, tmp_path / "rv")
+    assert found.tried == len(settings) * 3
+    made = 0
+    for row in found.rows:
+        n, tenths, h = row.setting
+        fires = grid_relvolume.breakout_fires("XYZ", high, close, volume, [(n, tenths / 10, h)])[0]
+        for bought, _, _, _ in row.trades:
+            assert (
+                bought >= 1 and fires[bought - 1]
+            ), f"{row.setting} {row.stop} bought with no breakout"
+            assert (
+                volume[bought - 1] > 0
+                and close[bought - 1] > high[bought - 1 - h : bought - 1].max()
+            )
+            made += 1
+    assert made, "the heavy-volume breakout made no trade"
+    bad = (*walk[:400], replace(walk[400], volume=-1), *walk[401:])
+    with pytest.raises(ValueError, match="volume"):
+        grid_search.search("rel_volume_breakout", bad, settings, tmp_path / "bad")

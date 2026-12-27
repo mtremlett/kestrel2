@@ -114,6 +114,7 @@ def _world(
 
     patch.setattr(messenger, "telegram", phone)
     patch.setattr(command, "_git", _git_says())
+    patch.setattr(command, "_rungs", lambda _root, _now: "run, every planted answer right")
     return answers
 
 
@@ -241,7 +242,7 @@ def test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_chec
         "the lines' checksums: 2 price databases whole; a canary bar across two sources: "
         "canary green: 3 lines agree on 2026-11-13; "
         + "; ".join(f"{name}: not built" for name in command.UNBUILT)
-        + ".\n"
+        + "; the rungs' known answers: run, every planted answer right.\n"
     )
     assert clearance.checks(desk)[-1].found == () and len(running_notes.notes(desk)) == 1
     assert book.rate(desk, "USD", MON.date()) == Decimal("0.8")  # the pound is kept
