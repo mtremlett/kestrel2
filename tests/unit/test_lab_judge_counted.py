@@ -5,12 +5,15 @@ from __future__ import annotations
 import json
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from desk import orders
 from lab import history_bars, judge, judge_counted, judge_final, judge_path, judge_rates, judge_rung
 from lab import judge_board as jb
 from lab.judge_final import Final, Verdict
+from lab.judge_kept import Store
 
 AT = datetime(2026, 12, 21, 14, 0)
 
@@ -140,3 +143,25 @@ def test_a_count_that_asked_fewer_rungs_than_stand_proves_no_ladder(
     monkeypatch.setattr(judge_rates, "answered", lambda *_: part)
     assert judge_rates.main([]) == 1
     assert "years" in judge_counted.standing(tmp_path).why
+
+
+def test_a_change_to_a_desk_fee_file_makes_the_proofs_that_charge_it_made_again(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """RB-979: a proof's name covers the desk files its making imports, the fees among them; a
+    desk file none reads renames none, so the tree it leaves reads every proof back."""
+    made: list[str] = []
+    monkeypatch.setattr(jb, "_stands", lambda rung: made.append(rung.name) or True)
+    store, real, fees = Store(tmp_path), Path.read_text, Path(str(orders.__file__)).parts[-2:]
+    jb._proved(store)
+    assert sorted(made) == sorted(r.name for r in jb.BOARD_RUNGS)
+    for changed, remade in (((fees[0], "golive.py"), set()), (fees, {"costs", "walk", "survival"})):
+
+        def planted(self: Path, *args: Any, edit: tuple[str, ...] = changed, **kw: Any) -> str:
+            text = real(self, *args, **kw)
+            return text + "\n# a planted change\n" if self.parts[-2:] == edit else text
+
+        monkeypatch.setattr(Path, "read_text", planted)
+        made.clear()
+        jb._proved(store)
+        assert remade <= set(made) if remade else not made, f"{changed} remade: {made}"
