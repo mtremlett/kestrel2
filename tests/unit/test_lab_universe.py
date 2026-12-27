@@ -694,3 +694,23 @@ def test_the_vix_index_and_eight_currencies_against_the_dollar_are_kept_whole_ea
     empty = [n for n, ln in kept.items() if not database.daily(tmp_path / database.LIVE, ln)]
     assert not empty, f"asked but not kept: {' '.join(empty)}"
     assert not set(kept.values()) & set(universe.UNIVERSE)
+
+
+def test_the_us_yield_curve_from_three_months_to_thirty_years_is_kept_each_night_and_never_studied(  # noqa: E501
+    tmp_path: Path,
+) -> None:
+    """RB-857: the four free daily Treasury yields, kept as reference series."""
+    asked: dict[str, Line] = {}
+
+    def whole(line: Line, day: date, since: date) -> tuple[Bar, ...]:  # noqa: ARG001
+        asked[archive._name(line)] = line  # noqa: SLF001  # the archive's own name for a line
+        return _ask(line, day)
+
+    universe.nightly(tmp_path, DAY, (universe.SP500[0],), _ask, whole=whole)
+    kept = {name: asked.get(name) for name in ["^IRX", "^FVX", "^TNX", "^TYX"]}
+    assert all(kept.values()), f"not asked of the archive each night: {kept}"
+    assert {(ln.venue, ln.currency, ln.leverage) for ln in kept.values() if ln} == {
+        ("US", "USD", 1)
+    }
+    assert all(database.daily(tmp_path / database.LIVE, ln) for ln in kept.values() if ln)
+    assert not set(kept.values()) & set(universe.UNIVERSE)
