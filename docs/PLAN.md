@@ -363,6 +363,12 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Seen failing: 27 Dec 2026, the night's dividend list holds the S&P 500's shares and the plain funds only; the 25 Dec count of researched strategies left 197 waiting on single shares, and none outside the S&P 500 can be judged on total returns.
   Done when: the test finds every held American Nasdaq 100 and MidCap 400 share with a dividend twin on the fetch list, each twin plain and American, and no twin named twice.
   {id: data-every-held-midcap-and-nasdaq-share-fetched-with-dividends; outcome: ag; goal: AG; files: lab/universe.py, tests/unit/test_lab_universe.py; evidence: his-2026-12-26; check: tests/unit/test_lab_universe.py::test_every_held_nasdaq_100_and_midcap_400_share_is_fetched_with_dividends_added_back}
+- [ ] **The greenkeeper job's deep pages stop at one deadline set when the job starts, so the job ends itself inside the runner's kill instead of being killed at 3,300 seconds** root-blocker row 1045 (RB-1045). Re-cut of the set-aside job-greenkeeper red: the job failed three times in a day by running past the runner's kill.
+  Must be true: the job reads its clock once as it starts and the broker pull, the roll-up and the deep pages all spend only what is left of that one time; once it is spent no deep page is asked, each line left is named as not reached, and every page already kept stays; with time left the deep pages are asked as fast as today.
+  Seen failing: 27 Dec 2026, the greenkeeper job ended three times in 24 hours with no end after 3,300 seconds; read on main the same day, the roll-up is given a fresh 2,400 seconds whatever the pull spent and the deep pages after it have no limit of time at all, so a slow broker adds pages until the runner kills the job with nothing said.
+  Measured on main: deep pages unlimited in time after a 2,400 second roll-up, at ed4bc83b9.
+  Done when: the test runs the deep pages over six lines, each page taking three minutes, with a deadline of under seven minutes, and sees three lines asked, no page asked after the deadline, and the other three lines named as not reached.
+  {id: data-greenkeeper-deep-pages-stop-at-the-jobs-one-deadline; outcome: fl; goal: FL; files: desk/history_write.py, tests/unit/test_history_write.py; evidence: job-greenkeeper; check: tests/unit/test_history_write.py::test_the_greenkeepers_deep_pages_ask_nothing_past_the_jobs_one_deadline_and_name_the_lines_left}
 
 ## Phase 2 — the money path, in simulation
 
