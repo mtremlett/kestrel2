@@ -318,10 +318,11 @@ def false_stops(seed: int, strategies: int, sharpe: float) -> float:
     return stopped / strategies
 
 
-def _pulled(rng: np.random.Generator, index: np.ndarray, pull: float) -> list[float]:
+def _pulled(rng: np.random.Generator, index: np.ndarray[Any, Any], pull: float) -> list[float]:
     """Daily gains whose correlation with the index is the pull, at the planted daily vol."""
     own = rng.normal(0.0, 1.0, len(index))
-    return (DAILY_VOL * (pull * index + (1 - pull**2) ** 0.5 * own)).tolist()
+    gains = DAILY_VOL * (pull * index + (1 - pull**2) ** 0.5 * own)
+    return [float(g) for g in gains]
 
 
 def index_false_stops(seed: int, strategies: int, pull: float, paper_pull: float) -> float:
