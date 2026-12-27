@@ -90,6 +90,16 @@ def dollar_days(store: Path, line: Line) -> tuple[date, ...]:
     )
 
 
+def dollar_lines(store: Path) -> dict[tuple[str, str], tuple[date, ...]]:
+    """Every held daily line the instrument master names a pound line, with its dollar days: one
+    scan over the whole store, naming only the lines that have any. Nothing is changed."""
+    query = "SELECT DISTINCT venue, symbol FROM bar WHERE span = ? ORDER BY venue, symbol"
+    with closing(bars.opened(bars.files(store)[bars.DAILY], reader=True)) as one:
+        names = [(row[0], row[1]) for row in one.execute(query, (bars.DAILY,))]
+    found = {name: dollar_days(store, held(*name)) for name in names if name[0] in CURRENCY}
+    return {name: days for name, days in found.items() if days}
+
+
 def dollar_stretches(store: Path, line: Line) -> tuple[tuple[date, date], ...]:
     """Each stretch of days a pound line was kept in dollars, first day to last: from its first
     held day when its first pound move is a fall, else from a rise by the day's pound rate to the
@@ -203,6 +213,10 @@ def main(store: Path, argv: Sequence[str], ask: Ask) -> int:
     printed with its old and new close; written only when told WRITE. 1 on a symbol the store
     holds in no venue or two (before anything is asked), an empty
     answer or a refusal, the store unchanged."""
+    if list(argv) == ["SCAN"]:
+        for (venue, symbol), days in dollar_lines(store).items():
+            sys.stdout.write(f"DOLLAR DAYS {venue} {symbol}: {' '.join(map(str, days))}\n")
+        return 0
     if len(argv) not in (3, 4) or (len(argv) == 4 and argv[3] != "WRITE"):
         sys.stderr.write("USAGE: SYMBOL FIRST LAST [WRITE]\n")
         return 1
