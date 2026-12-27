@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import TypeVar, overload
 
 from desk import bars
+from desk.bars_read import NeverHeld as StoreNeverHeld
 from desk.lines import Line
 from desk.spans import EPOCH, SPANS, Five, Timed
 from desk.store import Bar
@@ -44,6 +45,11 @@ def lines(home: Path, among: Sequence[Line] = universe.UNIVERSE) -> tuple[Line, 
     with closing(sqlite3.connect(file)) as held:
         kept = set(held.execute(HELD, (bars.DAILY,)).fetchall())
     return tuple(line for line in among if (line.venue, line.symbol) in kept)
+
+
+class NeverHeld(ValueError):
+    """The store's "never held" for a line or span: a cell's failure like any lack (`_named`),
+    told apart so a walk over many lines can name that one and go on."""
 
 
 class Daily:
@@ -115,6 +121,8 @@ def _named(read: Callable[[], T]) -> T:
     """What a read gives, the store's word for a line or span it never held a ValueError."""
     try:
         return read()
+    except StoreNeverHeld as lacked:
+        raise NeverHeld(str(lacked)) from lacked
     except LookupError as lacked:
         raise ValueError(str(lacked)) from lacked
 
