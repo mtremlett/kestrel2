@@ -293,7 +293,13 @@ def test_heavy_volume_breakout_is_searched_under_his_stops_and_its_twin_file_is_
         n, tenths, h = row.setting
         fires = grid_relvolume.breakout_fires("XYZ", high, close, volume, [(n, tenths / 10, h)])[0]
         for bought, _, _, _ in row.trades:
-            assert fires[bought - 1], f"{row.setting} {row.stop} bought with no breakout"
+            assert (
+                bought >= 1 and fires[bought - 1]
+            ), f"{row.setting} {row.stop} bought with no breakout"
+            assert (
+                volume[bought - 1] > 0
+                and close[bought - 1] > high[bought - 1 - h : bought - 1].max()
+            )
             made += 1
     assert made, "the heavy-volume breakout made no trade"
     bad = (*walk[:400], replace(walk[400], volume=-1), *walk[401:])
