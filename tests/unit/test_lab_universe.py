@@ -237,6 +237,32 @@ def test_the_nightly_refresh_keeps_eight_currencies_and_four_us_indexes_as_refer
     assert "NOKUSD=X" in said  # a refused series is named, the rest kept
 
 
+def test_the_continuous_futures_the_researched_pages_name_are_kept_each_night_and_never_studied(  # noqa: E501
+    tmp_path: Path,
+) -> None:
+    """RB-857 part 5: the free daily futures the researched pages need."""
+    asked: dict[str, Line] = {}
+
+    def whole(line: Line, day: date, since: date) -> tuple[Bar, ...]:  # noqa: ARG001
+        asked[archive._name(line)] = line  # noqa: SLF001  # the archive's own name for a line
+        return tuple(Bar(b.day, b.open, b.high, b.low, b.close, 0) for b in _ask(line, day))
+
+    def ask(line: Line, day: date) -> tuple[Bar, ...]:
+        asked[archive._name(line)] = line  # noqa: SLF001
+        return _ask(line, day)
+
+    universe.nightly(tmp_path, DAY, (universe.SP500[0],), ask, whole=whole)
+    wanted = "ES=F ZN=F GC=F ZS=F 6A=F 6B=F 6C=F 6E=F 6S=F".split()
+    missing = [name for name in wanted if name not in asked]
+    assert not missing, f"not asked of the archive each night: {' '.join(missing)}"
+    kept = {name: asked[name] for name in wanted}
+    facts = {name: (ln.venue, ln.currency, ln.leverage) for name, ln in kept.items()}
+    assert {n: f for n, f in facts.items() if f != ("US", "USD", 1)} == {}
+    empty = [n for n, ln in kept.items() if not database.daily(tmp_path / database.LIVE, ln)]
+    assert not empty, f"asked but not kept: {' '.join(empty)}"
+    assert not set(kept.values()) & set(universe.UNIVERSE)
+
+
 MMM = universe.SP500[0]
 AT = 60
 
