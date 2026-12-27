@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import date, timedelta
 
 from desk.spans import FIVE
@@ -27,3 +28,44 @@ def owed_back(first: Mapping[str, date], today: date) -> dict[str, tuple[date, d
 def reach(span: str, today: date) -> date:
     """The furthest day a timeframe is owed back to: the broker's depth, else the free source's."""
     return BROKER_FROM if span in BROKER_DEEP else today - timedelta(HELD_BACK[span])
+
+
+@dataclass(frozen=True)
+class Asked:
+    """What the sources said of their first days, on the day asked, and what it means."""
+
+    on: date
+    first: dict[tuple[str, str], dict[str, date]]
+    unanswered: list[tuple[str, str, str]]  #: (source, series, span) that gave no first day
+    short: list[tuple[str, str]]  #: held back over fewer whole calendar years than asked
+    reaches: list[tuple[str, str]]  #: held back over at least the years asked
+
+
+def asked(
+    sources: Mapping[str, Callable[[str, str], date | None]],
+    wanted: Sequence[tuple[str, str]],
+    today: date,
+    years: int,
+) -> Asked:
+    """Ask each source once for the first day it holds of each (series, span), fetching nothing.
+    A series with no answer at all is neither short nor reaching: it is only unanswered."""
+    first: dict[tuple[str, str], dict[str, date]] = {w: {} for w in wanted}
+    unanswered = []
+    for name, ask in sources.items():
+        for series, span in wanted:
+            day = ask(series, span)
+            if day is None:
+                unanswered.append((name, series, span))
+            else:
+                first[(series, span)][name] = day
+    short, reaches = [], []
+    for key, days in first.items():
+        if days:
+            (reaches if _whole_years(min(days.values()), today) >= years else short).append(key)
+    return Asked(today, first, unanswered, short, reaches)
+
+
+def _whole_years(first: date, today: date) -> int:
+    """Whole calendar years from the first day to the end of the year before today's."""
+    start = first.year if (first.month, first.day) == (1, 1) else first.year + 1
+    return today.year - start
