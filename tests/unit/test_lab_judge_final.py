@@ -172,6 +172,11 @@ def test_the_short_rates_count_is_answered_once_for_its_code_and_read_back_after
     assert len(answered) == 40, f"the short markets were answered {len(answered)} times"
     judge_final.short_counts(judge_kept.Store(tmp_path), "flat")
     assert len(answered) == 80, "a kind of its own is counted on its own"
+    monkeypatch.setattr(judge_final, "_code_hash", lambda: "changed code")
+    judge_final.short_counts(judge_kept.Store(tmp_path), "edge")
+    assert len(answered) == 120, "changed code is counted again"
+    names = {f.name for f in judge_final._sources()}
+    assert {"worlds.py", "ladder.py", "store.py"} <= names, "the key reaches beyond judge_*"
 
 
 def test_the_vault_is_read_once_by_the_final_judge_and_never_by_a_search(tmp_path: Path) -> None:

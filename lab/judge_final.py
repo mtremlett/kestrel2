@@ -432,12 +432,18 @@ def answer_on_one_market(seed: int, sharpe: float, years: int = PLANTED_YEARS) -
     return answer(strategy, named, seed)
 
 
-def _code_hash() -> str:
-    """A digest of every `lab` judge module and the worlds: the code a short count reaches."""
+def _sources() -> list[Path]:
+    """Every module of `lab` and `desk`: the code an answer can reach, whatever it imports."""
     here = Path(__file__).parent
-    files = sorted([*here.glob("judge_*.py"), here / "worlds.py"])
-    parts = [f.read_bytes() for f in files]  # bounded: the judge's own sources
-    return hashlib.sha256(b"".join(parts)).hexdigest()
+    return sorted([*here.glob("*.py"), *(here.parent / "desk").glob("*.py")])
+
+
+def _code_hash() -> str:
+    """A digest of every source's name and bytes, and of numpy's version: a count's code."""
+    digest = hashlib.sha256(np.__version__.encode())
+    for f in _sources():
+        digest.update(f.name.encode() + f.read_bytes())  # bounded: one source file
+    return digest.hexdigest()
 
 
 def short_counts(store: Store, kind: str) -> tuple[int, int]:
