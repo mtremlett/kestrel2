@@ -12,6 +12,7 @@ import re
 import sqlite3
 import sys
 from collections.abc import Iterator
+from contextlib import closing
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -21,6 +22,8 @@ from urllib.error import HTTPError
 import pytest
 
 from desk import bars, collector
+from desk.lines import LINES
+from desk.store import Bar
 
 NOW = datetime(
     2026, 11, 16, 22, 15, tzinfo=UTC
@@ -463,3 +466,34 @@ def test_us_inflation_is_kept_as_first_printed_with_its_release_day_and_never_se
     assert collector.first_prints(tmp_path, "CPIAUCSL", date(2026, 11, 12)) == (september,)
     assert collector.first_prints(tmp_path, "CPIAUCSL", date(2026, 11, 13)) == (september, october)
     assert collector.macro(tmp_path, "CPIAUCSL", now)[-1] == (date(2026, 10, 1), Decimal("325.0"))
+
+
+def test_a_vendor_close_a_hundredfold_off_the_stores_close_of_its_day_is_not_entered_and_is_named(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """27 Dec: the evening collection entered every vendor close judged by its unit alone, so a
+    close in pence for a line kept in pounds stood as the canary's second opinion. A close about a
+    hundred times above or below the store's close of that day is not entered, and is named with
+    both figures; one beside it, or one with no held close that day, is entered as today."""
+    monday, friday = date(2026, 11, 16), date(2026, 11, 13)
+    with bars.writing(tmp_path / bars.LIVE, bars.Source.IBKR) as held:
+        for symbol in ("SPY", "AAPL", "QQQ"):
+            line = next(x for x in LINES if x.symbol == symbol)
+            held.days(line, [Bar(monday, *(Decimal(600),) * 4, 1000)])
+    told = {"SPY": 600.2, "AAPL": 60000, "QQQ": 6}
+
+    def ask(_: str) -> bytes:
+        return json.dumps({"results": [{"T": s, "c": c} for s, c in told.items()]}).encode()
+
+    now = datetime(2026, 11, 16, 22, 15, tzinfo=UTC)
+    collector.run(tmp_path, {"MASSIVE_API_KEY": "k"}, now, ask)
+    with closing(sqlite3.connect(tmp_path / bars.HISTORY)) as db:
+        rows = db.execute("SELECT subject, at FROM price").fetchall()
+    entered = {day: {s for s, at in rows if at == str(day)} for day in (monday, friday)}
+    assert entered == {monday: {"SPY"}, friday: {"SPY", "AAPL", "QQQ"}}, entered
+    said = capsys.readouterr().err
+    for symbol, figure in (("AAPL", "60000"), ("QQQ", "6")):
+        named = [x for x in said.splitlines() if x.startswith(f"{symbol} 2026-11-16")]
+        tail = f"massive's {figure} refused: a hundredfold off the store's 600.0000"
+        assert named and named[0].endswith(tail), said
+    assert not [x for x in said.splitlines() if x.startswith("SPY")], said
