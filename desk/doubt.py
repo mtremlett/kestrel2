@@ -1,42 +1,58 @@
-"""doubt - THE PRICES IN DOUBT (O848). On paper a red price check halts no buying; what it found is
-kept here by the pre-flight, whole, until one reads the check green. While it stands each buy is
-asked, alone: a line the check found wrong is not bought; one with no live price waits and is owed
-once more; one priced over a tenth under the live price is refused (orders.gate refuses one as far
-over it on any day). A sale is never asked."""
+"""doubt - WHAT A RED PRICE CHECK FOUND, on paper (O848): kept for its day or until a green check.
+A buy of a line it names is refused, and one priced far under its live price; all else goes."""
 
-from __future__ import annotations
-
+import csv
 import re
+from collections.abc import Callable
+from contextlib import suppress
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from desk.halt import Blocker, Stopped
-from desk.orders import Order, is_intraday
+from desk.orders import Order
 
-DOUBTED = "prices_in_doubt.txt"  #: in the desk's records: what the red price check found
+DOUBTED = "prices_in_doubt-{}.txt"  #: in the desk's records, a day's: a row each red check
+ROW_FRONT = "the quality record: "  #: how each row begins, as the pre-flight names that check
 
 
-def keep(root: Path, found: str) -> None:
-    """Keep what the price check found wrong; nothing found ends the doubt."""
+def _today() -> date:
+    return datetime.now(UTC).date()
+
+
+def keep(root: Path, day: date, found: str) -> None:
+    """Add what a red check found to the day's; nothing found is a green check, which ends it."""
+    path = root / DOUBTED.format(day)
     if found:
-        (root / DOUBTED).write_text(found, encoding="utf-8")
+        with path.open("a", encoding="utf-8") as kept:
+            kept.write(f"{' '.join(found.split())}\n")
     else:
-        (root / DOUBTED).unlink(missing_ok=True)
+        path.unlink(missing_ok=True)
 
 
-def ask(root: Path, order: Order) -> None:
-    """Refuse a buy the doubt reaches (Stopped). An intraday order's own price is the broker's
-    newest five-minute bar, so it is its live price."""
-    path, symbol = root / DOUBTED, order.line.symbol
+def _named(path: Path, symbol: str) -> str:
+    """Why the line is not bought, each cause the day's red checks gave; "" for one not named."""
+    rows = path.read_text(encoding="utf-8").splitlines()  # bounded: one day's checks
+    if not rows or not all(row.startswith(ROW_FRONT) for row in rows):
+        raise ValueError(f"{path}: not the desk's record of prices in doubt")
+    word = re.compile(rf"(?<![\w.]){re.escape(symbol)}(?![\w.])")
+    causes = dict.fromkeys(c for row in rows for c in row.split("; ") if word.search(c))
+    return f"{symbol} is not bought today: {'; '.join(causes)}" if causes else ""
+
+
+def ask(root: Path, order: Order, tell: Callable[[str, str], None]) -> None:
+    """Refuse a buy the doubt reaches (Stopped). A named line is told once, and so is a record that
+    cannot be read, which refuses nothing; neither telling ever fails the round."""
+    path, symbol, live, lost = root / DOUBTED.format(_today()), order.line.symbol, order.market, ""
     if not path.exists():
         return
-    found = path.read_text(encoding="utf-8")  # bounded: one price check's findings
-    if re.search(rf"(?<![\w.]){re.escape(symbol)}(?![\w.])", found):
-        why = f"the price check found {symbol} wrong; it waits for a green one"
-        raise Stopped(Blocker.GATE, f"{order.order_id}: {why}")
-    live = order.price if is_intraday(order.order_id) else order.market
-    if live is None:
-        why = f"prices are in doubt and {symbol} has no live price yet"
-        raise Stopped(Blocker.CARRIED, f"{order.order_id}: waits, {why}")
-    if live - order.price > live / 10:
-        why = f"{symbol} sized on {order.price}, more than a tenth under its live price {live:.2f}"
+    try:
+        why = _named(path, symbol)
+    except (OSError, ValueError) as unread:
+        why, lost = "", f"the prices in doubt cannot be read, which holds back no buy: {unread}"
+    if why or lost:
+        with suppress(OSError, ValueError, csv.Error):  #: the round's own note then fails by name
+            tell(f"trouble price check {symbol if why else 'unread'}", why or lost)
+    elif live is not None and live - order.price > live / 10:
+        why = f"{symbol} sized on {order.price}, more than a tenth under the live {live}"
+    if why:
         raise Stopped(Blocker.GATE, f"{order.order_id}: {why}")

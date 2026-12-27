@@ -287,6 +287,8 @@ MUTE = (
     rf"Refused\(reason=['\"](?:{UNHEARD_BAR})['\"], holds_none=False\)"
 )
 MUTE_RE = re.compile(MUTE)
+#: an age or a run's time in a red's words: no part of what makes two of them one cause
+AGE = re.compile(r"\d+ (hours|days) (old|ago)|\d{4}-\d\d-\d\d[ T]\d\d:\d\d(Z| UTC)?")
 NO_VERDICT = re.compile(
     rf"RED: (SIMCITY DIED, [-\d]+ [:\d]+ UTC: ({MACHINE}): .*|{MUTE}(; {MUTE})*( at \S+)?)"
 )
@@ -466,14 +468,16 @@ def on_paper(desk: Desk, wrong: Sequence[str]) -> bool:
     return type(desk.door) is paper.Door and not live
 
 
-def _tell(root: Path, now: datetime, reds: Sequence[str]) -> list[str]:
-    """On paper, what the reds leave: a price check's findings kept for each buy to be asked
-    (doubt.ask; the broker's mere silence on a line is none of them), and a note of each cause for
-    his phone, once a day. What cannot be kept is given back, one more red by name."""
-    found = next((MUTE_RE.sub("", red) for red in reds if red.startswith(QUALITY)), "")
-    keeps = [partial(doubt.keep, root, found)]
+def _tell(root: Path, now: datetime, reds: Sequence[str], green: bool) -> list[str]:
+    """On paper, what the reds leave: a red price check's findings kept for the day's buys
+    (doubt.ask; the broker's mere silence on a line is none of them) until a green one, and a note
+    of each cause for his phone, once a day. What cannot be kept is given back, one more red."""
+    found = [MUTE_RE.sub("", red) for red in reds if red.startswith(QUALITY)]
+    keeps = [partial(doubt.keep, root, now.date(), said) for said in found or [""] * green]
     for red in reds:
-        what = f"{TROUBLE} pre-flight {red.partition(':')[0]} {crc32(red.encode()):08x}"
+        what = (
+            f"{TROUBLE} pre-flight {red.partition(':')[0]} {crc32(AGE.sub('', red).encode()):08x}"
+        )
         keeps.append(partial(_note, root, now, what, RED_TOLD.format(red)))
     failed = list[str]()
     for keep in keeps:
@@ -493,7 +497,7 @@ def _judge(desk: Desk, now: datetime, ready: list[str], wrong: list[str], reds: 
     if red:  # the desk's own checks are red, or his phone unheard: no buy until they are not
         halt.call(root, now, f"the pre-flight is NO-GO: {'; '.join(wrong)}", PREFLIGHT, his=False)
     if warns:
-        wrong[reds:reds] = _tell(root, now, wrong[:reds])
+        wrong[reds:reds] = _tell(root, now, wrong[:reds], any(r.startswith(QUALITY) for r in ready))
     greens = {said.partition(":")[0]: now for said in ready}
     greens |= {
         w.partition(":")[0]: on for w in wrong if (m := HARMLESS.match(w)) and (on := _run_at(m[1]))

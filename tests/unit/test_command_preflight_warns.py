@@ -10,28 +10,38 @@ from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
 import test_command as tc
 from test_book import MON as OPEN
-from test_book import ROOM, SIX, WEEK
+from test_book import ROOM, SIX, TUE, WEEK
+from test_incubation import BAR, _In
+from test_rounds_again import _a_desk
 
 from desk import (
     audit,
     book,
     command,
+    day,
     doubt,
     halt,
+    incubation,
+    intraday,
     messenger,
     paper,
+    restop,
+    rounds,
     running,
     running_notes,
     running_say,
+    strategy,
     tickets,
 )
 from desk.broker import Pretend
 from desk.halt import Blocker, Stopped
+from desk.lines import YARDSTICK
 from desk.orders import Order, Refused, Sale
 from desk.risk import Standing
 
@@ -157,7 +167,7 @@ def test_a_damaged_record_of_notes_is_one_more_named_red_and_the_line_is_still_k
     assert f"{command.NOTES_KEPT}: ValueError: " in wrong and running_notes.NOTES in wrong, line
     assert (desk / command.PREFLIGHTS).read_text(encoding="utf-8").strip() == line
     assert not halt.in_force(desk), "a damaged record of notes kept the desk halted"
-    assert (desk / doubt.DOUBTED).exists(), "the doubt was lost with the notes"
+    assert (desk / doubt.DOUBTED.format(tc.MON.date())).exists(), "the doubt was lost"
 
 
 def test_a_second_cause_of_the_same_check_is_told_too_and_the_same_cause_once(
@@ -169,8 +179,15 @@ def test_a_second_cause_of_the_same_check_is_told_too_and_the_same_cause_once(
     for minutes, cause in ((0, "VUSA's close is wrong"), (30, "SMGB pence for pounds")) * 2:
         record.write_text(f"RED: {cause}\n", encoding="utf-8")
         tc._run(tmp_path, tc.MON + timedelta(minutes=minutes), "--preflight", **tc.KEYS)
-    told = [n.words for n in running_notes.notes(tmp_path / "desk") if "WARNING" in n.words]
-    assert len(told) == 2 and "VUSA" in told[0] and "SMGB" in told[1], told
+    notes = [n.words for n in running_notes.notes(tmp_path / "desk") if "WARNING" in n.words]
+    assert len(notes) == 2 and "VUSA" in notes[0] and "SMGB" in notes[1], notes
+
+
+def test_the_same_cause_an_hour_older_is_one_cause(tmp_path: Path) -> None:
+    said = "the quality record: ValueError: {} hours old with no verdict at 2026-11-16T{}Z"
+    for n in (144, 145):
+        assert not command._tell(tmp_path, tc.MON, [said.format(n, f"0{n - 137}:15")], green=False)
+    assert len(running_notes.notes(tmp_path)) == 1
 
 
 @pytest.fixture
@@ -179,6 +196,7 @@ def warned(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Callable[..., boo
     tc._world(monkeypatch)
     _redden(monkeypatch, tmp_path, command.QUALITY)
     tc._run(tmp_path, tc.MON, "--preflight", **tc.KEYS)
+    monkeypatch.setattr(doubt, "_today", tc.MON.date)
     broker = Pretend(WEEK, {})
     broker.open(OPEN)
 
@@ -221,42 +239,97 @@ def test_after_a_warning_his_halt_and_the_kill_switch_still_stop_every_buy(
     assert refusal.value.blocker is Blocker.KILL
 
 
-def test_while_the_prices_are_in_doubt_a_buy_waits_for_a_live_price_and_one_far_below_it_is_refused(
-    warned: Callable[..., book.Sent],
+def test_a_red_price_check_refuses_the_line_it_names_and_a_buy_far_under_its_live_price_alone(
+    warned: Callable[..., book.Sent], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Blind read of 27 Dec: 1,000 shares at 0.50 of a 50 pound line filled. With no live price
-    the order alone waits, owed once more; far under the live price it is refused, and a sound
-    one goes. An intraday order is priced at the broker's own newest bar, so it needs no other."""
-    pence = {"quantity": 1000, "price": Decimal("0.5"), "stop": Decimal("0.45")}
-    with pytest.raises(Stopped, match="no live price") as waits:
-        warned("o-blind", **pence, market=None)
-    assert waits.value.blocker is Blocker.CARRIED
-    with pytest.raises(Stopped, match="more than a tenth under") as refused:
-        warned("o-low", **pence)
-    assert refused.value.blocker is Blocker.GATE
-    assert warned("o-sound").filled == 10
-    assert warned("20251110-rule-A-0935B", market=None).filled == 10
-
-
-def test_a_line_the_red_record_names_is_not_bought_its_sale_goes_and_a_silent_one_is_not_named(
-    warned: Callable[..., book.Sent], tmp_path: Path
-) -> None:
-    """The line the record found wrong waits alone; one the broker was only silent on is not
-    named by it; and the pre-flight that reads the record green ends the doubt."""
+    """The line found wrong is refused that day, its sale goes, one the broker was only silent on
+    is not named; 1,000 shares at 0.50 beside a live 50 are refused. A green check or a new day
+    ends it, and a check that says neither does not."""
     assert warned("o-held").filled == 10
     quiet = (
         "B 2026-11-13: the broker gave no bar to check against: "
         "Refused(reason='B: no 1d bars heard in 45 s of asking', holds_none=False)"
     )
-    record = tmp_path / "quality.record"
-    record.write_text(f"RED: {quiet}; A 2026-11-13: held close 5, broker's 50\n", encoding="utf-8")
-    tc._run(tmp_path, tc.MON, "--preflight", **tc.KEYS)
-    with pytest.raises(Stopped, match="the price check found A wrong"):
+    record, wrong = tmp_path / "quality.record", "A 2026-11-13: held close 5, broker's 50"
+
+    def check(said: str) -> None:
+        record.write_text(f"{said}\n", encoding="utf-8")
+        tc._run(tmp_path, tc.MON, "--preflight", **tc.KEYS)
+
+    check(f"RED: {quiet}; {wrong}")
+    check("green, no date")
+    with pytest.raises(Stopped, match=f"not bought today: .*{wrong}") as named:
         warned("o-named")
-    assert warned("o-other", line=SIX[1]).filled == 10
+    assert named.value.blocker is Blocker.GATE
+    pence = {"quantity": 1000, "price": Decimal("0.5"), "stop": Decimal("0.45")}
+    with pytest.raises(Stopped, match="more than a tenth under"):
+        warned("o-low", line=SIX[1], **pence)
+    assert warned("o-other", line=SIX[1], market=None).filled == 10
     broker = warned.broker  # type: ignore[attr-defined]
     assert book.send(tmp_path / "desk", broker, Sale("s-1", SIX[0], 10), ROOM).filled == 10
-    record.write_text(f"ok at {tc.MON:%Y-%m-%dT%H:%M}Z\n", encoding="utf-8")
-    tc._run(tmp_path, tc.MON, "--preflight", **tc.KEYS)
-    assert not (tmp_path / "desk" / doubt.DOUBTED).exists()
-    assert warned("o-again", line=SIX[2], market=None).filled == 10
+    monkeypatch.setattr(doubt, "_today", lambda: tc.MON.date() + timedelta(days=1))
+    assert warned("o-new-day").filled == 10
+    monkeypatch.setattr(doubt, "_today", tc.MON.date)
+    check(f"ok at {tc.MON:%Y-%m-%dT%H:%M}Z")
+    assert warned("o-green").filled == 10
+
+
+def _doubted(patch: pytest.MonkeyPatch, root: Path, found: str) -> None:
+    """The desk of 11 Nov 2025 whose price check that morning was red, finding this."""
+    patch.setattr(doubt, "_today", lambda: TUE)
+    root.mkdir(parents=True, exist_ok=True)
+    doubt.keep(root, TUE, f"{command.QUALITY}: ValueError: RED: {found}")
+
+
+def test_over_twelve_steps_a_named_line_is_refused_once_and_told_once(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    desk, broker, now = _a_desk(tmp_path, monkeypatch)
+    _doubted(monkeypatch, desk.root, "A 2025-11-10: held close 5, broker's 50")
+    phone, made = Mock(return_value=1), 0
+    for n in range(12):
+        at = now + n * timedelta(minutes=5)
+        if not n or rounds._again(desk.root, at, SimpleNamespace()):  # type: ignore[arg-type]
+            rounds._round(desk, broker, "LSE", at)  # type: ignore[arg-type]
+            made += 1
+        running_say._say(replace(desk, post=phone), at, running.UNASKED)
+    said = [c.args[0] for c in phone.call_args_list if c.args[0].count("A is not bought today")]
+    alone = [words for words in said if "today's orders" not in words]
+    assert made == 1 and not broker.submitted(), f"{made} rounds made"
+    assert len(alone) == 1 and "held close 5, broker's 50" in alone[0], said
+
+
+@pytest.mark.parametrize("damage", [b"\xff\xfe A", b"no record of this desk's\n", None])
+def test_a_damaged_record_of_doubt_holds_back_no_buy_is_told_once_and_the_stops_still_move(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, damage: bytes | None
+) -> None:
+    """None: a folder in its place, which cannot be opened (PermissionError on this PC)."""
+    desk, broker, now = _a_desk(tmp_path, monkeypatch)
+    monkeypatch.setattr(doubt, "_today", lambda: TUE)
+    moved = Mock(return_value={})
+    monkeypatch.setattr(restop, "move", moved)
+    path = desk.root / doubt.DOUBTED.format(TUE)
+    path.mkdir() if damage is None else path.write_bytes(damage)
+    for n in range(2):
+        rounds._round(desk, broker, "LSE", now + n * timedelta(minutes=5))  # type: ignore[arg-type]
+    assert len(broker.submitted()) == 1 and moved.called
+    told = [n for n in running_notes.notes(desk.root) if "holds back no buy" in n.words]
+    assert len(told) == 1, told
+
+
+def test_the_zoos_and_an_incubating_rules_buys_go_on_a_red_that_names_another_line(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Second blind read: neither is given a live price, so each was held back all day."""
+    bars = {YARDSTICK: tuple(replace(BAR, day=on) for on in (OPEN, TUE))}
+    monkeypatch.setattr(strategy, "STRATEGIES", {})
+    monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo_in": _In})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: (YARDSTICK,))
+    rule = (incubation.Incubated("r", _In, frozenset({YARDSTICK.symbol})),)
+    for name, on in (("zoo", {"zoo": True}), ("inc", {"incubating": rule})):
+        _doubted(monkeypatch, tmp_path / name, "A 2025-11-10: held close 5, broker's 50")
+        broker = Pretend(bars, {})
+        broker.open(TUE)
+        given = {YARDSTICK: bars[YARDSTICK][:1]}, broker, ROOM, TUE, {"GBP": Decimal(1)}
+        (sent,) = day.trade(tmp_path / name, *given, **on)
+        assert name in sent.order_id and sent.filled, sent

@@ -250,7 +250,7 @@ def send(
     judged = partial(collect, lines=(*TRADED, order.line), settings=settings, tell=tell)
     try:  #: every broker read before the place: nothing placed by this send, it ends alone
         limits = standing, exposure, moves, traded
-        order, report = _cleared(root, broker, order, settings, *limits, judged)
+        order, report = _cleared(root, broker, order, settings, *limits, judged, tell)
     except Disconnected as lost:
         return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
     if report is None:
@@ -278,6 +278,7 @@ def _cleared(
     moves: Mapping[str, tuple[float, ...]] | None,
     traded: Decimal | None,
     judged: Callable[[Path, Broker], None],
+    tell: Tell | None,
 ) -> tuple[Order | Sale, Report | None]:
     """Every broker read before the place: the order's report, the account; the gate and the kill
     switch. A refusal raises Stopped; a report found means nothing is to be sent."""
@@ -292,7 +293,7 @@ def _cleared(
             words = f"{order.order_id}: not sent, the book is not the broker's on {list(differ)}"
             raise Stopped(Blocker.BOOK, words)
         if isinstance(order, Order) and not below:  #: a buy-back to flat is asked nothing
-            doubt.ask(root, order)
+            doubt.ask(root, order, tell or (lambda *_: None))
         try:
             mine = held if isinstance(order, Sale) else side(root, held, order.order_id)
             risk = at_risk(root, mine, order, kind)
