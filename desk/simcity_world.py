@@ -143,11 +143,14 @@ class _Life:
         self.promise("a line held with no stop is on that day's list, with its stop", not untold)
         named = odd and held == stopped == mine
         self.promise("no line is named on a day the book is the broker's", not named)
+        apart = {m.partition(":")[0] for m in record.mismatches}
+        strangers = bool(apart) and apart <= adopted  #: apart only for shares it took in
+        strangers = strangers and all(held.get(s) == mine.get(s) for s in apart)
         faults = sorted(f.name for f, n in self.pretend.met.items() if f and n > met[f])
+        faults = [] if strangers else faults  #: the stranger's appearance, whatever its sale met
         from desk.simcity import DAY
 
         itself = ", ".join(faults) or ("" if (scenario or DAY) == DAY else scenario or "")
-        apart = {m.partition(":")[0] for m in record.mismatches}
         self.open += tuple(Planted(itself, s, on) for s in sorted(apart) if itself)
         shut = {p.line for p in self.open if (p.line, on) not in self.pretend._bars}
         blocked = shut | {p.line for p in self.open if any(f"-{p.line}-" in g for g in gaps)}
