@@ -12,6 +12,7 @@ not write read from its rule book row, a decimal in tenths; finds and tries keep
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from collections import Counter
@@ -156,14 +157,32 @@ def join(path: Path, listed: str, family: str, got: pooled_search.Pooled) -> Non
         )
 
 
+KEPT_FILE = "pooled_kept.json"
+
+
+def _kept_key(listed: str, family: str) -> str:
+    """The three that name an asking: list, family, written set; never the first day."""
+    return f"{listed} | {family} | {pooled_sets.chosen(family)}"
+
+
 def over(
     family: str,
     lines: Sequence[Line],
     bars_of: Callable[[Line], Sequence[Bar]],
     first: date,
     joined: Callable[[str, pooled_search.Pooled], None] | None = None,
+    keep: tuple[Path, str] | None = None,
 ) -> str:
-    """Read each line's bars, leave out one whose later days are unlike the rest's, say it all."""
+    """Read each line's bars, leave out one whose later days are unlike the rest's, say it all.
+
+    With `keep` (the file, the list's name) a family asked before says its kept line, marked
+    "read before", and reads no price: the later years are read once."""
+    store: dict[str, str] = {}
+    if keep is not None:
+        if keep[0].exists():
+            store = json.loads(keep[0].read_text(encoding="utf-8"))  # bounded: one line a family
+        if (said := store.get(_kept_key(keep[1], family))) is not None:
+            return f"{said} (read before)"
     read = {line.symbol: bars_of(line) for line in lines}
     later = {name: _later(name, bars, first) for name, bars in read.items()}
     usual = Counter(later.values()).most_common(1)[0][0] if later else ()
@@ -178,6 +197,9 @@ def over(
     )
     if left:
         out += f"; left out (later days unlike the others'): {', '.join(left)}"
+    if keep is not None:
+        store[_kept_key(keep[1], family)] = out
+        keep[0].write_text(json.dumps(store, indent=1), encoding="utf-8")
     return out
 
 
@@ -187,6 +209,7 @@ def every(
     first: date,
     families: Sequence[str] = tuple(pooled_sets.POOLED_MARKS),
     joined: Callable[[str, pooled_search.Pooled], None] | None = None,
+    keep: tuple[Path, str] | None = None,
 ) -> str:
     """Pool each written family the engine answers, name the rest, and total the tries."""
     for family in families:
@@ -194,7 +217,7 @@ def every(
     rows, done, total = [], 0, 0
     for family in families:
         if family in cell.FAMILIES:
-            rows.append(over(family, lines, bars_of, first, joined))
+            rows.append(over(family, lines, bars_of, first, joined, keep))
             done, total = done + 1, total + tries(family)
         else:
             rows.append(f"{family}: not answered, the engine cannot yet run it, not run")
@@ -228,10 +251,11 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     door = history_bars.Daily(history_bars.database(home), sealed=True)
     start = date.fromisoformat(first)
     joined = partial(join, home / grid_queue.WAITING_FILE, name)
+    kept = (home / KEPT_FILE, name)
     told = (
-        every(held, door, start, joined=joined)
+        every(held, door, start, joined=joined, keep=kept)
         if every_one
-        else over(family, held, door, start, joined)
+        else over(family, held, door, start, joined, kept)
     )
     sys.stdout.write(told + "\n")
     return 0
