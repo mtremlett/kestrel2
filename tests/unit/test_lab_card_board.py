@@ -23,6 +23,7 @@ from lab import (
     card_rows,
     history_bars,
     judge_board,
+    judge_board_crash,
     judge_book,
     judge_catalogue_tries,
     judge_results,
@@ -538,7 +539,7 @@ def test_a_card_judged_from_2013_still_answers_for_what_it_lost_in_2008(
     fed, h = _held("g5", _through_2008(0.3))
     assert fed.days[0] == date(2013, 1, 2) and h.whole.days[0] == date(2003, 1, 2)
     assert fed.said.endswith("crash and stress read from 2003-01-02")
-    assert "untested" not in judge_board._untested(h.whole)
+    assert "untested" not in judge_board_crash.said(h.whole.days, h.whole.warm)
     crash = next(rung for rung in judge_board.BOARD_RUNGS if rung.name == "crash")
     assert judge_board._asked("g5", crash, fed.closes, fed.days) is stands
     assert len(h.own_book()[0].returns) == len(h.closes) == len(fed.days)
@@ -549,7 +550,7 @@ def test_a_card_asked_over_all_its_years_is_its_own_whole_history(
 ) -> None:
     """Nothing is kept beside it, and a crash before its fund began is untested, never survived."""
     _, h = _held("g1", store)
-    assert cards and h.whole is h and "the 2008 crash" in judge_board._untested(h)
+    assert cards and h.whole is h and "the 2008 crash" in judge_board_crash.said(h.days, h.warm)
 
 
 def _named(folder: Path, name: str, more: str, fund: str = "GLD", fill: str = "next_open") -> None:

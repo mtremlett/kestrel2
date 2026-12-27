@@ -206,8 +206,8 @@ def _whole(read: dict[str, list[Bar]], lines: Sequence[Line]) -> NDArray[np.int6
     odd = [f"{f} {got}" for f, line in asked if (got := command.jump(f, days, line, True))]
     odd += [f"{funds[int(x.line[5:])]} {x.why}" for x in command.read_histories(world).left]
     if odd or np.isnan(pence).any():
-        whole = f"the board needs all {len(lines)} lines whole on one set of sessions"
-        raise ValueError(": ".join((whole, *odd[:1])))
+        whole = f"the board needs all {len(lines)} lines whole on one set of sessions: "
+        raise ValueError(whole + "".join(odd[:1]))
     return np.asarray(np.round(pence.T), dtype=np.int64)
 
 
@@ -273,7 +273,7 @@ def _rows(
             else _cells(name, up, kept[name])
             + _costed(name, closes, days)
             + _luck_figure(name, closes, days, mark)
-            + _untested(Holdings(name, closes, days).whole)
+            + judge_board_crash.said((h := Holdings(name, closes, days).whole).days, h.warm)
             + said
             + told[name]
             + f"; judged {judged}"
@@ -566,12 +566,12 @@ def _luck_figure(name: str, closes: NDArray[np.int64], days: tuple[date, ...], m
         f"{kind} mark {m:.2f} {'cleared' if got.figure >= m else 'not cleared'}"
         for kind, m in marks
     )
-    odd = f", but {PAPER_FIRST}" if RUNG_FILES["luck"].paper_only(book) else ""
+    held = "too good on the days it is held: no real money until its paper record has shown it"
+    odd = f", but {held}" * RUNG_FILES["luck"].paper_only(book)
     odd = ", but stopped as too good to be true" if RUNG_FILES["luck"].too_good(book) else odd
     return f"; luck figure {got.figure:.2f} (mark {mark}); {each}{odd}"
 
 
-PAPER_FIRST = "too good on the days it is held: no real money until its paper record has shown it"
 NOT_YET, EVERY = "; no verdict yet", "; passes every rung"  #: the cells' own close, its place
 FINAL = "; final: "  #: taken by the final judge's one answer, said last before the day
 #: a row's final words: one of these, or "refused by" and each refusing rung named
@@ -740,8 +740,8 @@ def _cells(name: str, up: tuple[judge.Rung, ...], cells: dict[str, Cell]) -> str
     """The row's cells and rungs still to come, the cells' own close left for the final answer. The
     walk's label for a rule of one setting is not said of one whose setting it chose."""
     said = judge.row(name, judge.WRITTEN, up, partial(_kept_answer, cells=cells))
-    rule = judge_strategies.REGISTERED.get(name)
-    if rule and rule.again and rule.again.searched and name not in rule.again.searched:
+    again = getattr(judge_strategies.REGISTERED.get(name), "again", None)
+    if again and again.searched and name not in again.searched:
         said = said.replace(judge.WEAK_SAID.get("walk", ""), "")
     return said.removesuffix(NOT_YET).removesuffix(EVERY)
 
@@ -749,11 +749,6 @@ def _cells(name: str, up: tuple[judge.Rung, ...], cells: dict[str, Cell]) -> str
 def _kept_answer(rung: judge.Rung, cells: dict[str, Cell]) -> bool:
     """A rung's kept answer in one strategy's row."""
     return cells[rung.name].answer
-
-
-def _untested(h: Holdings) -> str:
-    """The row's words for the named crashes its strategy's whole history cannot test."""
-    return judge_board_crash.said(h.days, h.warm)
 
 
 def _crash(name: str, closes: NDArray[np.int64], days: tuple[date, ...], _: object) -> bool:
