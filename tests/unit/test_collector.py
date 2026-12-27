@@ -494,6 +494,6 @@ def test_a_vendor_close_a_hundredfold_off_the_stores_close_of_its_day_is_not_ent
     said = capsys.readouterr().err
     for symbol, figure in (("AAPL", "60000"), ("QQQ", "6")):
         named = [x for x in said.splitlines() if x.startswith(f"{symbol} 2026-11-16")]
-        assert named and "hundredfold" in named[0] and figure in named[0], said
-        assert "600" in named[0] and "massive" in named[0], said
+        tail = f"massive's {figure} refused: a hundredfold off the store's 600.0000"
+        assert named and named[0].endswith(tail), said
     assert not [x for x in said.splitlines() if x.startswith("SPY")], said
