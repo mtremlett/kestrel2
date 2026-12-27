@@ -286,23 +286,20 @@ def test_every_one_of_the_five_is_kept_each_night_and_one_with_no_fill_reads_not
 def test_each_kept_fill_cost_names_the_last_trading_day_its_fills_reach(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    line, day, close = LINES[0], date(2026, 11, 10), Decimal(100)
-    later = day + timedelta(days=1)
-    at = datetime(2026, 11, 10, 14, 30, tzinfo=UTC)
-    fills = [Fill(str(n), f"o-rsi2-{n}", line.symbol, 10, close, day) for n in range(5)]
-    fills.append(Fill("x", "o-donchian-1", line.symbol, 10, close, later))
+    """Each kept record and the pot name the last day their fills reach; none filled, None."""
+    later = DAY + timedelta(days=1)
+    rsi, brk = (f"20261110-{n}-{LINE.symbol}" for n in ("rsi2_pullback", "breakout_20_10"))
+    fills = [Fill(f"r{n}", f"{rsi}-{n}", LINE.symbol, 10, CLOSE, DAY) for n in range(5)]
+    fills.append(Fill("b", f"{brk}-1", LINE.symbol, 10, CLOSE, later))
     monkeypatch.setattr(book, "fills", lambda _root: fills)
-    monkeypatch.setattr(order_times, "first_fills", lambda _root: {f.order_id: at for f in fills})
-    monkeypatch.setattr(slippage, "stored", lambda _home: lambda _l, _m: close)
+    monkeypatch.setattr(order_times, "first_fills", lambda _root: {f.order_id: AT for f in fills})
+    monkeypatch.setattr(slippage, "stored", lambda _home: lambda _l, _m: CLOSE)
     assert slippage.main({"KESTREL2_DATA": str(tmp_path)}) == 0
-    kept = tmp_path / "desk" / "fill_costs.jsonl"
-    by = {
-        r["strategy"]: r
-        for r in (json.loads(s) for s in kept.read_text("utf-8").splitlines() if s.strip())
-    }
-    assert by["rsi2"].get("through") == day.isoformat(), by["rsi2"]
-    assert by["donchian"].get("through") == later.isoformat(), by["donchian"]
+    kept = (tmp_path / "desk" / "fill_costs.jsonl").read_text("utf-8").splitlines()
+    by = {r["strategy"]: r for r in (json.loads(s) for s in kept if s.strip())}
+    assert by["rsi2_pullback"]["through"] == DAY.isoformat(), by["rsi2_pullback"]
+    assert by["breakout_20_10"]["through"] == later.isoformat(), by["breakout_20_10"]
     pot = json.loads((tmp_path / "desk" / "fill_costs_pot.json").read_text("utf-8"))
-    assert pot.get("through") == later.isoformat(), pot
-    for name in STRATEGIES:
+    assert pot["through"] == later.isoformat(), pot
+    for name in set(STRATEGIES) - {"rsi2_pullback", "breakout_20_10"}:
         assert "through" in by[name] and by[name]["through"] is None, by[name]
