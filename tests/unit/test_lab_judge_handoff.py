@@ -33,6 +33,7 @@ from lab import (
     judge_board,
     judge_book,
     judge_catalogue,
+    judge_counted,
     judge_fresh,
     judge_handoff,
     judge_results,
@@ -106,6 +107,26 @@ def test_only_a_pass_or_a_paper_trial_is_handed_over_with_its_london_twins(
     label = "" if tier == "passed" else "; last year not seen"
     assert all(t.judged == "judged in dollars only" + label for t in given.tickets)
     assert all(given.newest[t.strategy] == t.answer for t in given.tickets)
+
+
+def test_a_file_made_with_no_count_for_the_ladders_mark_keeps_every_ticket_and_buys_nothing(
+    home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A pass handed over, then the ladder's mark moved with no count kept for it: the next file
+    carries the same ticket, buys nothing, and both it and the report name the missing count."""
+    _answer(home, Verdict.PASSED)
+    answered(home, BLEND)
+    assert judge_handoff.main(home, _door, AFTER) == 0
+    root = home / ROOT
+    before = [(t.strategy, t.tier, t.symbols) for t in tickets.handed(root).tickets]
+    assert before == [(BLEND, "passed", ("VUSA", "XMWX"))]
+    capsys.readouterr()
+    monkeypatch.setattr(judge_counted, "mark", lambda: "a ladder never counted")
+    assert judge_handoff.main(home, _door, AFTER) == 0
+    after = tickets.handed(root)
+    assert [(t.strategy, t.tier, t.symbols) for t in after.tickets] == before
+    assert "not counted" in after.no_buys
+    assert "not counted" in capsys.readouterr().out
 
 
 def test_a_card_the_desk_cannot_trade_gets_no_ticket_and_stops_no_other_strategys(
