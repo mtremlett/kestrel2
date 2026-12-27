@@ -17,7 +17,13 @@ from numpy.typing import NDArray
 
 from desk.orders import LIQUIDITY
 from desk.store import Bar
-from lab import card_board, judge_catalogue_tries, judge_rung_command, judge_rung_market
+from lab import (
+    card_board,
+    judge_catalogue_tries,
+    judge_rung_command,
+    judge_rung_market,
+    judge_rung_walk,
+)
 from lab.judge_book import Book
 from lab.judge_holdings import Holdings
 from lab.rung_cpcv import EMBARGO, HELD_OUT, STRETCHES, _split
@@ -35,6 +41,7 @@ class Told(NamedTuple):
     faults: tuple[str, ...]
     edge_gone: float | None = None  #: pounds of account at which costs take all of its gain
     market: tuple[float, float] | None = None  #: the market rung's errors left, and a year's gain
+    walk: str = ""  #: what the walk chose, and whether the rule was asked for peeking
 
     def words(self) -> str:
         """The figures as the board's row says them, each fault named."""
@@ -49,7 +56,9 @@ class Told(NamedTuple):
             left = f"{errors:.2f} errors against a mark of {mark:.2f}, {gain:+.2%} a year"
         return (
             f"; told: worst fold {fold}, capacity {pounds}, edge gone at {gone}, "
-            f"left after the market {left}" + "".join(f" ({fault})" for fault in self.faults)
+            f"left after the market {left}"
+            + f"; {self.walk}" * bool(self.walk)
+            + "".join(f" ({fault})" for fault in self.faults)
         )
 
 
@@ -83,7 +92,7 @@ def told(h: Holdings, traded: Grid | None) -> Told:
     if market is None:
         faults.append("left after the market: nothing to read")
     faults += [f"{fund.line}: {fund.why}" for fund in judge_rung_command.refused(h)]
-    return Told(worst, capacity, tuple(faults), edge, market)
+    return Told(worst, capacity, tuple(faults), edge, market, judge_rung_walk.words(h))
 
 
 def _worst_fold(book: Book) -> float | None:

@@ -31,7 +31,7 @@ def too_good(book: judge_book.Book) -> bool:
         return False
     held = r[r != 0]
     over = held - TOO_GOOD * float(held.std()) / year
-    sure = len(held) >= 3 and float(np.ptp(held)) > 0 and judge_luck.stand(over) > SURE
+    sure = len(held) >= 3 and float(np.ptp(held)) > 1e-12 and judge_luck.stand(over) > SURE
     return float(r.mean()) / spread * year > TOO_GOOD or sure
 
 

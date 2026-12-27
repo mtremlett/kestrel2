@@ -1,7 +1,10 @@
 """judge_rung_walk - the walk-forward rung of the new ladder: each year after the fifth of a market
 of settings taken on the years before it alone, the years joined passed only at the luck mark raised
 by every setting tried. Placed after the alive rung, its column frozen in `placed()`, asked on its
-own markets of settings; a strategy's holdings are walked at its one setting, which is no proof."""
+own markets of settings. A strategy picked from settings has each such year judged at the setting
+its own days before it would have chosen; one of a single setting chose nothing, is told so, and
+that is no proof. Either is decided again on its first days alone, cut at `CUTS` days drawn at
+random, and one that answers otherwise had read a later day and is refused by name (RB-1059)."""
 
 from __future__ import annotations
 
@@ -13,7 +16,16 @@ from pathlib import Path
 
 import numpy as np
 
-from lab import judge_book, judge_luck, judge_rung_luck, judge_tries, judge_walk, rulebook, worlds
+from lab import (
+    judge_book,
+    judge_luck,
+    judge_rung_luck,
+    judge_strategies,
+    judge_tries,
+    judge_walk,
+    rulebook,
+    worlds,
+)
 from lab.judge_holdings import Holdings
 from lab.judge_kept import Store
 from lab.judge_rung import BOOK_PENCE, Answer, Placed, Rung
@@ -101,7 +113,7 @@ def planted_passes(store: Store, edge: float) -> int:
 
 def told(settings: tuple[int, ...]) -> str:
     """What the row says of a walk: with one setting nothing was chosen, so it is no proof."""
-    return "" if len(settings) > 1 else " [walk: nothing was chosen, no proof]"
+    return "" if len(settings) > 1 else " [walk: of one setting nothing was chosen, no proof]"
 
 
 @dataclass(frozen=True)
@@ -127,26 +139,102 @@ def judged(world: World, marks: dict[str, float]) -> bool:
 WALK = Rung("walk", WALK_MARKS, judged, {f"settings-{k}": Settings(k) for k in ("none", "stretch")})
 
 
+CUTS, CUT_SEED = 20, 0  #: the days a rule is decided again up to, and the draw they come from
+
+
+def _again(h: Holdings) -> judge_strategies.Again | None:
+    """How a strategy is decided again, where it was registered with one."""
+    rule = judge_strategies.REGISTERED.get(h.name)
+    return None if rule is None else rule.again
+
+
+def cut_days(sessions: int) -> list[int]:
+    """The sessions a rule is decided again on the first of, drawn at random after the fifth year: a
+    peek at the next day shows on the last day of any cut, not at year ends alone."""
+    drawn = np.random.default_rng(CUT_SEED).integers(OWN_YEARS * YEAR + 1, sessions + 1, CUTS)
+    return sorted({int(day) for day in drawn})
+
+
+def peeks(h: Holdings) -> int | None:
+    """The first of `cut_days` on whose sessions alone a strategy decides otherwise than it did with
+    the later ones known, or None. The four decide on whatever closes they are given; a registered
+    rule is asked through its `again`, and one with none, a planted book, cannot be asked."""
+    rule, again = judge_strategies.REGISTERED.get(h.name), _again(h)
+    if rule is not None and again is None:
+        return None
+    whole = h.held() if rule is None else rule.decided
+    for day in cut_days(len(h.closes)):
+        known = again.cut(day) if again else Holdings(h.name, h.closes[:day], h.days[:day]).held()
+        if not np.array_equal(known, whole[:day]):
+            return day
+    return None
+
+
+def chosen(h: Holdings, again: judge_strategies.Again) -> judge_book.Book:
+    """The book of a strategy that takes, each year after the fifth, the setting its own days before
+    that year would have chosen, by the walk's one rule (`judge_walk`) over any number of ranges:
+    the one whose own mean day, or that of the worst beside it, is the best (the first on a tie), an
+    end of a range never, so no lone peak wins. Every setting pays its own costs, and the changes
+    from one to another are paid in the one book."""
+    if again.at is None:
+        raise ValueError(f"{h.name}: {len(again.searched)} settings and no way to ask one")
+    rule = judge_strategies.REGISTERED[h.name]
+    held = {n: judge_strategies.as_held(again.at(n), rule.same_close) for n in again.searched}
+    gains = {name: h.own_book(grid)[0].returns for name, grid in held.items()}
+    most = max(map(len, again.searched.values()))
+    inside = [name for name, beside in again.searched.items() if len(beside) == most]
+    taken = np.zeros_like(h.closes)
+    for start in range(OWN_YEARS * YEAR, len(h.closes), YEAR):
+        past = {name: float(days[:start].mean()) for name, days in gains.items()}
+        worst = {n: min(past[n], *(past[m] for m in again.searched[n])) for n in inside}
+        best = max(inside, key=worst.__getitem__)
+        first = 0 if start == OWN_YEARS * YEAR else start
+        taken[first : start + YEAR] = held[best][first : start + YEAR]
+    return h.own_book(taken)[0]
+
+
 def read(h: Holdings, marks: dict[str, float]) -> tuple[float | None, float]:
-    """The years after the fifth of a strategy's one own book, idle money paid cash and cash taken
-    off as the luck rung reads it, joined and read at the rung's mark; the figure (none if unread,
-    or too few years) and the mark. Nothing is chosen at one setting, so no year starts afresh.
-    Refused by name when a year's holdings change with days after it: they were decided on them."""
-    years = len(h.closes) // YEAR
+    """The years after the fifth of a strategy's own book, idle money paid cash and cash taken off
+    as the luck rung reads it, joined and read at the rung's mark; the figure (none if unread, or
+    too few years) and the mark. Picked from settings, it is the book of the setting each year's
+    past would have `chosen`, and the mark is raised by every one tried; at one setting, its one
+    book. Refused by name when it decides otherwise on its first days alone: it `peeks`."""
+    again, years = _again(h), len(h.closes) // YEAR
+    if again is None:
+        return _read(h, marks["mark"], years, None)
+    if "walk" not in again.said:
+        mark = max(marks["mark"], judge_tries.mark(max(1, len(again.searched))))
+        again.said["walk"] = _read(h, mark, years, again if again.searched else None)
+    got: tuple[float | None, float] = again.said["walk"]
+    return got
+
+
+def _read(
+    h: Holdings, mark: float, years: int, again: judge_strategies.Again | None
+) -> tuple[float | None, float]:
+    """`read`, the mark settled and the settings, if any, to choose from."""
     if years <= OWN_YEARS:
-        return None, marks["mark"]
-    held = h.held()
-    for end in range((OWN_YEARS + 1) * YEAR, years * YEAR + 1, YEAR):
-        known = Holdings(h.name, h.closes[:end], h.days[:end]).held()
-        if not np.array_equal(known, held[:end]):
-            raise ValueError(f"{h.name}: holdings by day {end} are decided on later days")
-    book, _ = h.own_book()
+        return None, mark
+    if (day := peeks(h)) is not None:
+        raise ValueError(f"{h.name}: holdings by day {day} are decided on later days")
+    book = h.own_book()[0] if again is None else chosen(h, again)
     part = slice(OWN_YEARS * YEAR, years * YEAR)
     joined = judge_book.Book(book.equity[part], book.returns[part])
-    said = judge_luck.read(joined, 0.0, years - OWN_YEARS, marks["mark"])
+    said = judge_luck.read(joined, 0.0, years - OWN_YEARS, mark)
     stopped = too_good(joined)  #: too good to be true: never a pass or a trial
     figure = said.figure if isinstance(said, judge_luck.Read) and not stopped else None
-    return figure, marks["mark"]
+    return figure, mark
+
+
+def words(h: Holdings) -> str:
+    """What the walk of one strategy was, for its row: what was chosen, and whether it was decided
+    again on its first days alone."""
+    again = _again(h)
+    many = len(again.searched) if again else 0
+    none = "one setting, none chosen" if fixed(h.name) else "at its one setting, no other on file"
+    chose = f"chosen again each year from {many} settings" if many else none
+    asked = again is not None or h.name not in judge_strategies.REGISTERED
+    return f"walk {chose}, " + ("asked for peeking" if asked else "not asked for peeking")
 
 
 def fixed(name: str) -> bool:

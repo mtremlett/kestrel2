@@ -407,7 +407,7 @@ def test_the_board_asks_each_strategys_own_holdings_whether_they_keep_the_accoun
     assert "stress yes (most 0.65)" in built.rows["strong"]
     assert "alive yes (sessions 252.0)" in built.rows["strong"]
     assert "command yes (refused 0.0)" in built.rows["strong"]
-    assert "(mark 3.16) [walk: nothing was chosen, no proof]" in built.rows["strong"]
+    assert "(mark 3.16) [walk: of one setting nothing was chosen, no proof]" in built.rows["strong"]
     assert "0 rungs still to come" in built.rows["strong"]
 
 
