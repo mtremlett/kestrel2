@@ -139,7 +139,7 @@ def test_the_day_tells_each_venues_index_over_or_under_its_200_day_average_befor
         told: list[tuple[str, str]] = []
         day.trade(
             tmp_path / str(n), past, broker, Settings(Decimal(10_000)), on,
-            {"GBP": Decimal(1)}, lambda name, words, t=told: t.append((name, words)),
+            {"GBP": Decimal(1)}, lambda name, words: told.append((name, words)),
         )  # fmt: skip
         weather = [words for name, words in told if name == f"weather {on}"]
         assert len(weather) == 1, f"the day's weather told {len(weather)} times: {told}"
