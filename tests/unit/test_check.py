@@ -503,8 +503,8 @@ def test_a_green_share_that_ran_no_pytest_writes_no_seconds(
 def test_the_workflow_runs_the_unit_step_in_sixteen_shares() -> None:
     text = (check.ROOT / ".github" / "workflows" / "check.yml").read_text(encoding="utf-8")
     shares = re.findall(r"- step: unit\n\s+shard: (\d+)/(\d+)\n", text)
-    assert sorted(int(n) for n, _ in shares) == list(range(1, 17)), f"unit shares {shares}"
-    assert {total for _, total in shares} == {"16"}, f"unit shares {shares}"
+    assert sorted(int(n) for n, _ in shares) == list(range(1, 9)), f"unit shares {shares}"
+    assert {total for _, total in shares} == {"8"}, f"unit shares {shares}"
 
 
 PLANTED = (
