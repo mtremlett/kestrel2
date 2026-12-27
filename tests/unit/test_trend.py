@@ -120,3 +120,28 @@ def test_a_buy_by_the_five_under_a_falling_index_is_sent(
         {"GBP": Decimal(1)}, sent,
     )  # fmt: skip
     assert any("ISF, the LSE index line, closed under" in str(s.reason) for s in sent)
+
+
+def test_the_day_tells_each_venues_index_over_or_under_its_200_day_average_before_its_orders(
+    tmp_path: Path,
+) -> None:
+    """Tenet 179: the paper day reads the market's weather as its buy filter reads it, and tells
+    it once, before any order: the London index over or under its 200-day average, and a venue's
+    index the day was not handed is said not judged, never guessed."""
+    days = venues.sessions("LSE", date(2024, 1, 2), date(2025, 6, 30))[:212]
+    line, index = Line("A", "LSE", "GBP", 1), Line("ISF", "LSE", "GBP", 1)
+    for n, (closes, said) in enumerate(((UP, "ISF over"), (DOWN, "ISF under"))):
+        archive = {line: _bars([10] * 212, days), index: _bars(closes + [closes[-1]] * 12, days)}
+        on = days[-1]
+        past = {k: tuple(b for b in v if b.day < on) for k, v in archive.items()}
+        broker = Pretend(archive, {})
+        broker.open(on)
+        told: list[tuple[str, str]] = []
+        day.trade(
+            tmp_path / str(n), past, broker, Settings(Decimal(10_000)), on,
+            {"GBP": Decimal(1)}, lambda *pair, sink=told: sink.append(pair),
+        )  # fmt: skip
+        weather = [words for name, words in told if name == f"weather {on}"]
+        assert len(weather) == 1, f"the day's weather told {len(weather)} times: {told}"
+        assert f"{said} its 200-day average" in weather[0], weather[0]
+        assert "SPY" in weather[0] and "not judged" in weather[0], weather[0]
