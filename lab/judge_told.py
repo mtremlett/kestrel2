@@ -17,10 +17,11 @@ from numpy.typing import NDArray
 
 from desk.orders import LIQUIDITY
 from desk.store import Bar
-from lab import card_board, card_rows
+from lab import card_board, card_rows, judge_rung_market
 from lab.card_board import CASH, MARKET
 from lab.judge_book import Book
 from lab.judge_holdings import Holdings
+from lab.judge_rung_market import BATCH_MARK, MARKET_MARKS
 from lab.rung_cpcv import EMBARGO, HELD_OUT, STRETCHES, _split
 from lab.worlds import YEAR
 
@@ -35,14 +36,22 @@ class Told(NamedTuple):
     capacity: float | None  #: pounds of account, the strategy at its full size
     faults: tuple[str, ...]
     edge_gone: float | None = None  #: pounds of account at which costs take all of its gain
+    market: tuple[float, float] | None = None  #: the market rung's errors left, and a year's gain
 
     def words(self) -> str:
         """The figures as the board's row says them, each fault named."""
         fold = "unread" if self.worst_fold is None else f"{self.worst_fold:+.2%} a year"
         pounds = "unread" if self.capacity is None else f"about {self.capacity:,.0f} pounds"
         gone = "unread" if self.edge_gone is None else f"about {self.edge_gone:,.0f} pounds"
-        return f"; told: worst fold {fold}, capacity {pounds}, edge gone at {gone}" + "".join(
-            f" ({fault})" for fault in self.faults
+        mark = max(dict(MARKET_MARKS)["left"], BATCH_MARK)
+        if self.market is None:
+            left = "unread"
+        else:
+            errors, gain = self.market
+            left = f"{errors:.2f} errors against a mark of {mark:.2f}, {gain:+.2%} a year"
+        return (
+            f"; told: worst fold {fold}, capacity {pounds}, edge gone at {gone}, "
+            f"left after the market {left}" + "".join(f" ({fault})" for fault in self.faults)
         )
 
 
@@ -73,7 +82,10 @@ def told(h: Holdings, traded: Grid | None) -> Told:
     edge = None if traded is None else cost_capacity(book, np.array(h.closes), traded)
     if edge is None and traded is not None:
         faults.append("edge gone: a trade with no volume read")
-    return Told(worst, capacity, tuple(faults), edge)
+    market = judge_rung_market.left(h)
+    if market is None:
+        faults.append("left after the market: nothing to read")
+    return Told(worst, capacity, tuple(faults), edge, market)
 
 
 def _worst_fold(book: Book) -> float | None:

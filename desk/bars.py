@@ -211,7 +211,7 @@ class Round:
         known = {d for d, _ in line.splits} | {d for d, _ in line.real_moves} | line.requoted
         kept = []
         for at, bar in given:
-            why = "" if bar.day in known else refusal(held, line, key, at, bar)
+            why = "" if bar.day in known else refusal(held, line, key, at, bar, self._source)
             if not why:
                 kept.append((at, bar))
                 continue
