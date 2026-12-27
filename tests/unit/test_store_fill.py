@@ -25,10 +25,7 @@ from desk.store import Bar, Refused
 
 NIGHT = datetime(2026, 11, 25, 22, 0, tzinfo=UTC)  # a Wednesday, both sessions ended: due the 25th
 OLD = datetime(2026, 11, 2, 14, 30, tzinfo=UTC)
-DAY_TIME, SATURDAY = (
-    datetime(2026, 11, 25, 10, 0, tzinfo=UTC),
-    datetime(2026, 11, 28, 10, tzinfo=UTC),
-)
+DAY_TIME, SATURDAY = datetime(2026, 11, 25, 10, tzinfo=UTC), datetime(2026, 11, 28, 10, tzinfo=UTC)
 
 
 def line(symbol: str, venue: str = "US") -> Line:
@@ -80,10 +77,8 @@ class Rig:
         self.refuse: dict[str, str] = {}
         self.units: dict[str, int] = {}
         self.lines = {(x.venue, x.symbol): x for x in (TR, A, B, C, W, U, R)}
-        self.tiers: list[set[tuple[str, str]]] = [
-            {("LSE", "IITU")},
-            {(x.venue, x.symbol) for x in (A, B, C, W, U)},
-        ]
+        mine = {(x.venue, x.symbol) for x in (A, B, C, W, U)}
+        self.tiers: list[set[tuple[str, str]]] = [{("LSE", "IITU")}, mine]
         self.answer: Callable[[Ask], Any] = self.broker
         self.archive: Callable[[Line, str], Any] = lambda _ln, _sp: Refused("not reached")
         self.archived: list[tuple[str, str]] = []
@@ -109,14 +104,8 @@ class Rig:
         for ln in (A, B, C, W, U):
             for day in week:
                 self.put(self.long, "daily", ln, day)
-        for ln, spans in (
-            (TR, ("30m", "1h", "15m")),
-            (A, ("1h",)),
-            (B, ("30m", "4h")),
-            (C, ("15m",)),
-            (U, ("1h",)),
-            (R, ("1h",)),
-        ):
+        held = ((TR, ("30m", "1h", "15m")), (A, ("1h",)), (B, ("30m", "4h")), (C, ("15m",)))
+        for ln, spans in (*held, (U, ("1h",)), (R, ("1h",))):
             for span in spans:
                 for path in (self.long, self.hot) if span in ("30m", "15m") else (self.long,):
                     self.put(path, span, ln, OLD)
@@ -169,7 +158,7 @@ class Rig:
 
     def given(self) -> store_fill.Given:
         notes = self.home / "greenkeeper-store.json"
-        return store_fill.Given(
+        args = (
             self.lines,
             self.tiers,
             self.plan,
@@ -178,9 +167,8 @@ class Rig:
             self.read,
             self.rows.append,
             notes,
-            self.ask_archive,
-            lambda: self.clock[0],
         )
+        return store_fill.Given(*args, self.ask_archive, lambda: self.clock[0])
 
     def ask_archive(self, ln: Line, span: str) -> Any:
         self.archived.append((ln.symbol, span))
@@ -369,19 +357,14 @@ def test_the_bars_land_the_hour_is_rolled_and_a_line_with_no_weekly_has_one_roll
 def test_each_page_is_counted_and_what_the_broker_refuses_or_leaves_empty_is_kept_by_line_and_span(
     rig: Rig,
 ) -> None:
-    rig.empty, rig.refuse = (
-        {"III"},
-        {"AOS": "the broker's 200: No security definition has been found"},
-    )
+    why = "the broker's 200: No security definition has been found"
+    rig.empty, rig.refuse = {"III"}, {"AOS": why}
     rig.run()
     row = rig.rows[-1]
     assert (row["pages"], row["with_bars"], row["empty"], row["refused"]) == (6, 4, 1, 1)
     kept = rig.notes()["refused"]
     assert kept["LSE/III/15m"] == {"why": store_fill.NONE_GIVEN, "on": "2026-11-25"}
-    assert kept["US/AOS/30m"] == {
-        "why": "the broker's 200: No security definition has been found",
-        "on": "2026-11-25",
-    }
+    assert kept["US/AOS/30m"] == {"why": why, "on": "2026-11-25"}
     assert rig.notes()["quiet"]["LSE/III/15m"]["on"] == "2026-11-25"
 
 
@@ -518,11 +501,9 @@ def test_a_span_filled_in_the_live_database_is_fresh_and_next_day_asked_from_the
     assert filled["30m"] == filled["15m"] == (NIGHT.date(), True)
     real = rig.plan
 
-    def seen(given: Any, now: datetime) -> list[Ask]:
-        wants.extend(given)
-        return real(given, now)
-
-    monkeypatch.setattr(rig, "plan", seen)
+    monkeypatch.setattr(
+        rig, "plan", lambda given, now: [wants.extend(given), *real(given, now)][1:]
+    )
     rig.put(rig.long, "daily", TR, NIGHT.date() + timedelta(days=1))  # the next daily came
     rig.run(NIGHT + timedelta(days=1))
     assert {w.since for w in wants if w.line == TR and w.frame != "roll"} == {NIGHT.date()}
@@ -569,11 +550,8 @@ def test_a_roll_that_holds_the_writer_over_two_seconds_ends_the_batch_and_that_l
     monkeypatch.setattr(history_write, "roll", slow)
     rig.run()
     first = rolled[0]
-    assert (
-        len(rolled) == 1
-        and "roll of" in rig.rows[-1]["ended"]
-        and rig.rows[-1]["slowest_roll"] == 3.0
-    )
+    assert len(rolled) == 1 and "roll of" in rig.rows[-1]["ended"]
+    assert rig.rows[-1]["slowest_roll"] == 3.0
     assert [k for k in rig.notes()["quiet"] if k.endswith(f"{first}/roll")]
     rolled.clear()
     rig.run(NIGHT + timedelta(days=1))
@@ -661,6 +639,27 @@ def test_a_span_the_broker_cannot_give_is_filled_from_the_archive_under_its_own_
     assert refused["US/AOS/30m/archive"]["why"] == "429"  # kept with why and the date
     assert refused["US/AOS/30m/archive"]["on"] == NIGHT.date().isoformat()
     assert archive.SHORT_REACH["15m"] < archive.SHORT_REACH["1h"]  # how far back each span is asked
+
+
+def test_no_archive_bar_of_a_session_still_open_enters_the_live_store_and_a_closed_ones_does(
+    rig: Rig,
+) -> None:
+    now = datetime(2026, 11, 25, 18, 0, tzinfo=UTC)  # the US session of the 25th still open
+
+    def bar(day: int) -> Timed:
+        start, price = datetime(2026, 11, day, 16, tzinfo=UTC), Decimal(100)
+        return Timed("30m", start, price, price, price, price, 5)
+
+    rig.refuse = {"MMM": "no permission"}  # the broker gives MMM nothing: the archive is asked
+    rig.put(rig.hot, "30m", A, datetime(2026, 11, 23, 15, tzinfo=UTC), 100)
+    past, today = bar(24), bar(25)  # both ended by now, only one session closed
+    rig.archive = lambda ln, _sp: (past, today) if ln == A else Refused("429")
+    rig.run(now)
+    assert ("MMM", "30m") in rig.archived
+    with closing(sqlite3.connect(rig.hot)) as db:
+        sql = "SELECT at FROM bar WHERE symbol='MMM' AND span='30m' AND source != 'IBKR paper'"
+        kept = sorted(at for (at,) in db.execute(sql))
+    assert kept == [int(past.start.timestamp())]  # the closed session's bar, never today's
 
 
 def test_a_known_line_that_holds_no_bar_is_counted_and_named_beside_the_fresh_figure(
