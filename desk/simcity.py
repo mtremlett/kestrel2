@@ -269,10 +269,33 @@ def _row(night: Night) -> tuple[object, ...]:
     return (*head, *night.met.values(), *money, *said)
 
 
+def _free(life: _Life, on: date) -> list[str]:
+    """The lines no open record of a planted fault explains: only on one can a break be nobody's."""
+    return [x.symbol for x in life.begun(on) if x.symbol not in {p.line for p in life.open}]
+
+
+def _first_stops(life: _Life) -> None:
+    """The first fit morning's stop is moved and a sale weighed against the gap limit, once."""
+    life.census.now(STOPS)
+    _stops(life)
+    life.done.add(STOPS)
+    life.census.now(DAY)
+
+
+def _break(life: _Life, on: date, fit: bool) -> bool:
+    """The weekend's break of the book, on the first fit morning with a line no fault explains: a
+    stranger's share, with no random fault in the world to hide it. True: the day is lived."""
+    free = _free(life, on)
+    if not (fit and life.planted == NO_FAULT and NO_FAULT not in life.done and free):
+        return False
+    life.done.add(NO_FAULT)
+    life.pretend.inject(free[0], 1)
+    life.live(on)
+    return True
+
+
 def _plain(life: _Life, on: date) -> None:
-    """A day with no scenario; on the weekend's break of the book, a stranger's share is there."""
-    if life.planted == NO_FAULT:
-        life.pretend.inject(life.begun(on)[0].symbol, 1)
+    """A day with no scenario."""
     life.live(on)
 
 
@@ -291,16 +314,16 @@ def _sessions(life: _Life) -> Iterable[tuple[int, date]]:
 def _live(life: _Life) -> None:
     """The life, day by day, and its reckoning; on one in EVENTFUL mornings, a thing is done."""
     census, pretend, todo = life.census, life.pretend, list[Event]()
+    pretend.quiet = life.planted == NO_FAULT  #: no random fault from the first morning
     for left, on in _sessions(life):
         census.now(DAY)
         morning(life, on)
         fit = life.records and not life.records[-1].mismatches and pretend.stops()
         if fit and STOPS not in life.done:
-            census.now(STOPS)
-            _stops(life)
-            life.done.add(STOPS)
-            census.now(DAY)
-        weekend = life.planted and THROUGH not in life.done  #: the break waits for no draw
+            _first_stops(life)
+        if _break(life, on, bool(fit)):
+            continue
+        weekend = life.planted not in ("", NO_FAULT) and THROUGH not in life.done  #: no draw
         if fit and (weekend or eventful(life.rng, left, len(todo) or len(EVENTS))):
             todo = todo or life.rng.sample(EVENTS, len(EVENTS))
             scenario, happen = (THROUGH, _through) if weekend else todo.pop()
