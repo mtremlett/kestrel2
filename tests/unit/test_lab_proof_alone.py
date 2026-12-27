@@ -132,6 +132,13 @@ def test_a_wrong_answer_is_said(tree: Path) -> None:
     assert proof_alone.ask("span", root=tree)[-1] == "0"
 
 
+def test_the_name_is_one_digest_and_nothing_else_is_said() -> None:
+    """GitHub's kept proofs and the board's are both named by the first word said: a word printed by
+    a file on loading would be one name for every tree, an old proof read back as this code's."""
+    said = proof_alone.ask()
+    assert len(said) == 1 and re.fullmatch("[0-9a-f]{64}", said[0]), said
+
+
 def test_the_board_beside_the_ladder_changes_nothing_in_it() -> None:
     """The board's other modules, loaded beside the ladder, leave every name of it as it was: what
     is proved alone is what judges on the board."""
