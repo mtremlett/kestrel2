@@ -40,7 +40,28 @@ def message(one: One, age: tuple[str, str]) -> str:
     """What he is sent of a holding: the instruction, the age of its price, what happened, what is
     so. What did not reach him before comes with its own time, below what is true now."""
     happened = _happened(one.events, one.seen.at)
-    return "\n".join([_head(one, age[0]), age[1], *happened, *_facts(one)])
+    facts, stop = _facts(one), one.mind.stop
+    if (
+        len(facts) == 2
+        and facts[0].startswith("Its stop: ")
+        and stop is not None
+        and facts[1].startswith("Your own stop: ")
+        and one.seen.stops is not None
+    ):
+        short = _short(one, stop, facts)
+        if not happened and len(short) + len(age[1]) < 90:
+            return "\n".join([_head(one, age[0]), f"{age[1]} {short}"])
+        if len(happened) > 1:  # what happened keeps its lines; the stops share one
+            facts = [" ".join(facts)]
+    return "\n".join([_head(one, age[0]), age[1], *happened, *facts])
+
+
+def _short(one: One, stop: Decimal, facts: list[str]) -> str:
+    """The stop that counts and his own, in one short line."""
+    own = facts[1].removeprefix("Your own stop: ").removesuffix(".")
+    lose = (one.seen.price - stop) * one.seen.held.shares  #: store prices are pounds, any unit
+    cost = f", losing £{lose:,.2f} from the price" if lose > 0 else ""
+    return f"Stop {shown(stop, one.seen.held.unit)}{cost}; yours {own}."
 
 
 def _happened(events: Sequence[tuple[datetime, str]], at: datetime) -> list[str]:
