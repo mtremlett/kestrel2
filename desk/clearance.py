@@ -70,6 +70,7 @@ def differences(
     settling: frozenset[str] = frozenset(),
     owners: Mapping[str, book.Side] = MappingProxyType({}),
     mid_run: str | None = None,
+    levels: Mapping[str, Decimal] = MappingProxyType({}),
 ) -> tuple[str, ...]:
     """Every way the paper account is not the desk's book, each named in words; none, and
     nothing but the desk trades it and each line held is under the desk's own stop. held is
@@ -108,7 +109,40 @@ def differences(
         if not (_working(o) and o.symbol in waiting)
     )
     others = (*(_order(o, ADRIFT) for o in adrift), *(_order(o, NOT_OURS) for o in told.others))
-    return (*holdings, *stops, *idle, *others)
+    return (*holdings, *stops, *_off_level(ours, listings, levels), *idle, *others)
+
+
+def _off_level(
+    ours: Iterable[Resting],
+    listings: Mapping[str, Listing | Unlisted],
+    levels: Mapping[str, Decimal],
+) -> tuple[str, ...]:
+    """Each desk's own resting stop whose level is not the one the desk kept for it (by its
+    reference), the kept level first rounded onto the broker's price step and unit; a stop the
+    desk kept no level for is not judged. Both levels are named, as the broker states them."""
+    found: list[str] = []
+    for order in ours:
+        if not (reports.stop_to_sell(order) and order.state in reports.HELD):
+            continue
+        if order.level is None or order.ref not in levels:
+            continue
+        listed = next(
+            (
+                x
+                for x in listings.values()
+                if isinstance(x, Listing) and x.contract == order.contract
+            ),
+            None,
+        )
+        if listed is None:
+            continue
+        want = listed.floor(levels[order.ref])
+        if order.level != want:
+            found.append(
+                f"{order.symbol}: the desk's own stop resting at the broker is at {order.level}, "
+                f"the level the desk kept is {want} ({order.ref})"
+            )
+    return tuple(found)
 
 
 def _adrift(
@@ -280,7 +314,16 @@ def check(root: Path, now: datetime, door: paper.Door) -> Check:
     market = tape.running(root.parent / BESIDE, now) if door.client == paper.DESK else None
     going = dict(zip(tape.MARKETS, CONFORMANCE, strict=True)).get(market or "")
     found = differences(
-        account, listings, held, TRADED, door, theirs, settling, book.owners(root), going
+        account,
+        listings,
+        held,
+        TRADED,
+        door,
+        theirs,
+        settling,
+        book.owners(root),
+        going,
+        book.levels(root),
     )
     record = checks(root)
     if record[-1:] != (begun,):
