@@ -755,3 +755,25 @@ def test_the_greenkeeper_job_asks_no_deep_page_once_its_one_deadline_is_spent(
     assert asked == [] and "not reached" in words
     asked, words = _job(tmp_path, monkeypatch, capsys, 0.1)
     assert asked and "not reached" not in words
+
+
+def test_the_greenkeepers_deep_pages_ask_nothing_past_the_jobs_one_deadline_and_name_the_lines_left(  # noqa: E501 (the named check's own name)
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Past the job's one deadline no deep page is asked; each line left is named as not reached."""
+    lines, asked, gone = list(POLLED_LINES[:6]), list[str](), [0.0]
+
+    def page(line: Line, *_: Any) -> Any:
+        asked.append(line.symbol)
+        gone[0] += 180.0  # three minutes a page
+        return ()
+
+    monkeypatch.setattr(history, "page", page)
+    units = {x.symbol: 1 for x in lines}
+    sat = datetime(2026, 11, 14, 12, tzinfo=UTC)
+    told = deep_pass(
+        tmp_path / bars.LIVE, lines, units, ("5m",), sat, lambda _: None,
+        clock=lambda: gone[0], ends=400.0,
+    )  # fmt: skip
+    assert asked == [x.symbol for x in lines[:3]]
+    assert told[3:] == [f"not reached: {x.symbol} 5m" for x in lines[3:]]
