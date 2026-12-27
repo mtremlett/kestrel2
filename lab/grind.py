@@ -110,7 +110,7 @@ def _day(
     close_of: int = 0,
 ) -> tuple[int, int, str]:
     """(settings tried now, lines done, the day line) of one family."""
-    tried_now, tried, done, total = 0, 0, 0, 0
+    tried_now, tried, done, total, sampled = 0, 0, 0, 0, 0
     passed: list[str] = []
     started = time.monotonic()
     for line in lines:
@@ -126,9 +126,12 @@ def _day(
         before = _kept(file, tried_now, most, family, line, todo, bars)
         tried_now += before[0]
         tried += before[1]
-        total += len(todo)
-        done += before[1] == len(todo)
+        total += len(settings)
+        full = before[1] == len(settings)
+        done += full
+        sampled += before[1] == len(todo) and not full
     left = total - tried
+    kept = f"; {sampled} lines sampled, never called full" if sampled else ""
     seconds = max(time.monotonic() - started, 1e-9)
     hours = f"{left * seconds / tried_now / 3600:.1f}" if tried_now else "not known"
     return (
@@ -136,7 +139,7 @@ def _day(
         done,
         (
             f"{family}: {done} of {len(lines)} lines done, {tried} settings tried, {left} left, "
-            f"{hours} hours left at this speed{''.join(passed)}"
+            f"{hours} hours left at this speed{kept}{''.join(passed)}"
         ),
     )
 

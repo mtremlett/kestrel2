@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import pytest
 from test_strategy import _walk
 
 from lab import universe
@@ -143,3 +144,22 @@ def test_the_close_look_tries_only_between_two_neighbouring_spaced_settings_that
     assert tuple(grind.close(settings, 4, rows({(2,), (8,)}))) == ()
     every = tuple(s for s in settings if s not in spaced)
     assert tuple(grind.close(settings, 4, rows(set(spaced)))) == every
+
+
+def test_a_line_given_only_its_spaced_look_is_sampled_never_done(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-962 (4): a line holding only some of a family's range is sampled, never done."""
+    from lab import grind
+
+    monkeypatch.setattr(grind, "close", lambda *_: ())
+    lines, walk = grind.order(universe.UNIVERSE[:4])[:3], _walk(3, 400)
+    ranges = {
+        "ema_cross": ((5, 21), (9, 21), (12, 50), (20, 100)),
+        "roc": ((10, 0), (20, 0), (30, 0), (40, 0)),
+    }
+    said = grind.walk(ranges, lines, lambda _: walk, tmp_path, 100, wide=2).splitlines()
+    for family in ranges:
+        (day,) = [s for s in said if s.startswith(f"{family}: ")]
+        assert day.startswith(f"{family}: 0 of 3 lines done"), day
+        assert "3 lines sampled, never called full" in day, day
