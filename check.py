@@ -118,8 +118,10 @@ def readers_only(paths: list[str], part: int) -> list[Step]:
 
 
 def share(command: list[str], part: int, parts: int) -> list[Step]:
-    """One unit share: on a plan-only pull request its docs' readers alone; on main, every test."""
-    if os.environ.get("GITHUB_BASE_REF") and plan_only(paths := changed()):
+    """One unit share: on a plan-only change its docs' readers alone, else every test. A pull
+    request is measured from main, a landing (his 27 Dec "yes") from main's last GREEN commit."""
+    green = os.environ.get("KESTREL2_GREEN")
+    if (green or os.environ.get("GITHUB_BASE_REF")) and plan_only(paths := changed(green)):
         return readers_only(paths, part)
     return [("unit", shard(command, part, parts))]
 
@@ -506,10 +508,10 @@ def _git(*args: str) -> list[str]:
     return done.stdout.split()
 
 
-def changed() -> list[str]:
-    """Every path changed against origin/main: committed since the branch left it, in the
-    working tree, and new files not yet added."""
-    base = _git("merge-base", "origin/main", "HEAD")[0]
+def changed(base: str | None = None) -> list[str]:
+    """Every path changed against `base`, or origin/main where the branch left it: committed, in
+    the working tree, and new files not yet added."""
+    base = base or _git("merge-base", "origin/main", "HEAD")[0]
     return [*_git("diff", "--name-only", base), *_git("ls-files", "--others", "--exclude-standard")]
 
 
@@ -536,9 +538,15 @@ NO_WEIGHTS = "unit shares: no measured seconds from main, weighing by file size 
 LONG = 5.0  #: seconds from which a test is also written by its own name, for a split file's shares
 
 
+#: Files whose time is mostly the rungs' proofs: read back, they look light (RB-975).
+PROVES = ("test_lab_judge_board_market.py", "test_lab_judge_rung_walk.py")
+
+
 def write_seconds(report: Path, out: Path) -> None:
     """Seconds per test file (setup, call and teardown summed) from a pytest junit report, and per
-    test function (its cases summed) of `LONG` or more, so a split file's parts weigh their own."""
+    test function (its cases summed) of `LONG` or more, so a split file's parts weigh their own.
+    A test whose proofs were read back keeps the weight it had when it made them: the next change
+    of code makes them again, and its share must have the room."""
     seconds: dict[str, float] = {}
     for case in ElementTree.parse(report).getroot().iter("testcase"):  # noqa: S314
         parts = case.get("classname", "").split(".")
@@ -547,6 +555,12 @@ def write_seconds(report: Path, out: Path) -> None:
             test = "::".join([name, *parts[3:], case.get("name", "").partition("[")[0]])
             for key_ in (name, test):
                 seconds[key_] = seconds.get(key_, 0.0) + float(case.get("time", "0"))
+    if os.environ.get("KESTREL2_PROOFS_KEPT") == "true":
+        was = load_weights()
+        for test in [n for n in seconds if "::" in n and n.startswith(PROVES)]:
+            more = max(0.0, was.get(test, 0.0) - seconds[test])
+            seconds[test] += more
+            seconds[test.partition("::")[0]] += more
     seconds = {n: took for n, took in seconds.items() if "::" not in n or took >= LONG}
     out.write_text(json.dumps(seconds, indent=0, sort_keys=True), encoding="utf-8")
 
@@ -758,7 +772,9 @@ def run(name: str, command: list[str]) -> tuple[str, int, float]:
     report = PASSED.with_suffix(f".{os.getpid()}.xml")
     remembered = command[: len(CHANGED_UNIT)] == CHANGED_UNIT
     tool = [*tool, f"--junitxml={report}"] if remembered else tool
-    result = subprocess.run(tool, cwd=ROOT, check=False)  # noqa: S603
+    #: main's landing setting is this check's own: a test that saw it turned main red (27 Dec)
+    env = {k: v for k, v in os.environ.items() if k != "KESTREL2_GREEN"}
+    result = subprocess.run(tool, cwd=ROOT, env=env, check=False)  # noqa: S603
     part = {a.partition("::")[0] for a in command if "::" in a}
     if remembered and report.is_file():
         PASSED.write_text(json.dumps(keep(report, _kept(), part)), encoding="utf-8")
@@ -866,12 +882,17 @@ def main(argv: list[str] | None = None) -> int:
 def _keep_seconds(shard_given: str | None, results: list[tuple[str, int, float]]) -> None:
     """A green unit shard writes its seconds per file to KESTREL2_SECONDS_OUT, for the next run.
 
-    A plan-only share runs no pytest, so it has no junit report and writes nothing (#6284).
+    A plan-only share has no junit report and writes nothing (#6284), but on main the first hands
+    on the seconds it was given: the next run adds up the files of the last green one.
     """
     report = os.environ.get("KESTREL2_SECONDS_OUT")
-    junit = Path(f"{report}.xml")
-    if shard_given and report and junit.exists() and all(rc == 0 for _, rc, _ in results):
+    if not (shard_given and report and all(rc == 0 for _, rc, _ in results)):
+        return
+    if (junit := Path(f"{report}.xml")).exists():
         write_seconds(junit, Path(report))
+    elif os.environ.get("KESTREL2_GREEN"):
+        given = load_weights() if shard_given.startswith("1/") else {}
+        Path(report).write_text(json.dumps(given), encoding="utf-8")
 
 
 def _until_red(steps: list[Step], results: list[tuple[str, int, float]]) -> None:

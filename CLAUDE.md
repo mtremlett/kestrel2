@@ -16,7 +16,7 @@ its line beneath. Boxes, cards, commits, sessions and PRs are activity, never pr
 ## Who works here
 
 **The bottleneck gets work first, then every card left** (his 12 Dec, over his 10 Dec "only"): the stall causes, the written cards, the put-off requirements. **A card is timed phase by phase** (his 17 Dec): hand-out to merged, a median under 10 minutes, made faster at its slowest phase, never cut smaller to pass: one `--ship` a card (`drive_fastcheck`), a lane over 10 told (`drive_slowlane`); a merged card frees the next at once, never on a tick or a clock (`drive_flow`). Lanes build: MONEY and
-PAPER (DATA for its faults) for FIRST-LIGHT, RUNGS for the A-GATE, one session each; GRID 0 (17 Dec), RUNNER 0
+PAPER (DATA for its faults) for FIRST-LIGHT, RUNGS for the A-GATE, each at its places in `BUDGET.json`, RUNNER 0
 (`test_each_lane_runs_one_session`). A runner on his PC starts each on one card of its lane's book in
 `docs/PLAN.md`, any file its lane owns (`manifest/<lane>.toml`), and lands PRs through one merge train. A lane's
 returned PR is its next session, before any new box. No standing seats; a chat seat answers him, changes the

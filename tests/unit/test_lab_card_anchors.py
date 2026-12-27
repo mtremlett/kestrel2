@@ -167,3 +167,35 @@ def test_a_window_to_the_next_anchor_holds_nothing_in_a_month_too_short_for_it()
     for wrong in ({"to_next": 1}, {"to_next": 0}, {"to": 5}):
         with pytest.raises(ValueError, match="window"):
             Window.parse(twentieth | wrong)
+
+
+BEFORE = (date(2024, 1, 31), date(2024, 6, 14))
+AFTER = (*BEFORE, date(2024, 6, 21))
+
+
+def test_a_listed_day_added_later_never_moves_an_answer_already_given(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A window bought ten sessions before each listed day: every day it answers for with the list
+    as it stood is answered the same once a later day joins the list, or is refused."""
+    window = Window.parse({"anchor": "gold_holidays", "from": -10, "to": -8})
+    days = venues.sessions("US", date(2024, 1, 2), date(2024, 12, 31))
+    answers = []
+    for listed in (BEFORE, AFTER):
+        monkeypatch.setattr(card_anchors, "listed", lambda _, made=listed: made)
+        given = []
+        for day in days:
+            try:
+                given.append(bool(window.held(tuple(d for d in days if d <= day))[-1]))
+            except ValueError:
+                break
+        answers.append(given)
+    old, new = answers
+    assert len(old) == len([d for d in days if d <= date(2024, 6, 5)])
+    _made(monkeypatch, *BEFORE)
+    assert card_anchors.last_known("gold_holidays", -10) == date(2024, 6, 5)
+    _made(monkeypatch, date(2023, 12, 1), date(2024, 1, 3))  # a list ending just after a new year
+    assert card_anchors.last_known("gold_holidays", -10) == date(2023, 12, 25)
+    with pytest.raises(ValueError, match="not counted"):
+        card_anchors.last_known("gold_holidays", -800)
+    assert old == new[: len(old)]

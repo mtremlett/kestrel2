@@ -770,3 +770,6 @@ is never a lane's file (the train sends it back), so neither step is within a la
 - *An hour's day.* Options: the UTC date of its start; the venue's local date. Chosen UTC: every bar is UTC inside
   (B3), the seal is a date, and no line trades across midnight UTC, so the two never differ. The yearly return
   counts the distinct days the bars cover, the Sharpe's year the bars those days make (daily figures unchanged).
+- 27 Dec 10:49 (the grind's kept rows, #7923 restored on types), the restart ruling again (his words:
+  "please always go with recommended to avoid waiting for me to attend"): (b), left to the runner;
+  the week job's clone and docs/PLAN.md lie outside this lane's claim, so neither step was taken.
