@@ -734,3 +734,21 @@ def test_the_us_yield_curve_from_three_months_to_thirty_years_is_kept_each_night
     }
     assert all(database.daily(tmp_path / database.LIVE, ln) for ln in kept.values() if ln)
     assert not set(kept.values()) & set(universe.UNIVERSE)
+
+
+def test_every_held_nasdaq_100_and_midcap_400_share_is_fetched_with_dividends_added_back() -> None:
+    """RB-857 part 1, then every held share: the next two lists after the S&P 500."""
+    shares = {
+        ln.symbol: ln for ln in (*universe.NASDAQ100, *universe.MIDCAP400) if ln.venue == "US"
+    }
+    twins = {ln.symbol: ln for ln in universe.SHARES_ADJUSTED}
+    absent = sorted(s for s in shares if s + TAG not in twins)
+    assert not absent, f"held shares not fetched with dividends: {len(absent)}, {absent[:10]}"
+    facts = {s: (ln.venue, ln.currency, ln.leverage) for s, ln in shares.items()}
+    kept = {
+        s: (twins[s + TAG].venue, twins[s + TAG].currency, twins[s + TAG].leverage) for s in shares
+    }
+    assert {s: f for s, f in kept.items() if f != facts[s]} == {}
+    assert all(twins[s + TAG].adjusted for s in shares)
+    names = [ln.symbol for ln in (*universe.FUNDS_ADJUSTED, *universe.SHARES_ADJUSTED)]
+    assert len(names) == len(set(names))

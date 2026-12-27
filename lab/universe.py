@@ -372,9 +372,13 @@ FUNDS_ADJUSTED = tuple(
     replace(ln, symbol=ln.symbol + TAG, adjusted=True)
     for ln in (*FUNDS_SCORED, *FUNDS_READ, *INVERSE_READ)
 )
-#: And every S&P 500 share the same way, so single-share strategies are judged on total returns.
+#: And every held S&P 500, Nasdaq 100 and MidCap 400 share the same way, once each, so
+#: single-share strategies are judged on total returns.
 SHARES_ADJUSTED = tuple(
-    replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in SP500 if ln.venue == "US"
+    replace(ln, symbol=ln.symbol + TAG, adjusted=True)
+    for ln in {
+        ln.symbol: ln for ln in (*MIDCAP400, *NASDAQ100, *SP500) if ln.venue == "US"
+    }.values()
 )
 
 
