@@ -299,7 +299,10 @@ def _closes(gains: Sequence[float]) -> list[float]:
 
 
 def false_stops(seed: int, strategies: int, sharpe: float) -> float:
-    """Share of planted strategies of a true Sharpe whose next year falls past their own line."""
+    """Share of planted strategies of a true Sharpe whose next year falls past their own line.
+
+    The index line tells its own beside this one: index_false_stops.
+    """
     if strategies < 1:
         raise ValueError(f"strategies must be at least one, got {strategies}")
     rng = np.random.default_rng(seed)
@@ -311,5 +314,28 @@ def false_stops(seed: int, strategies: int, sharpe: float) -> float:
         year = rng.normal(mean, DAILY_VOL, NEXT_YEAR_DAYS).tolist()
         line = written(_closes(backtest), date(2026, 12, 26))
         if deepest_fall(_closes(year)) > line.fall:
+            stopped += 1
+    return stopped / strategies
+
+
+def _pulled(rng: np.random.Generator, index: np.ndarray, pull: float) -> list[float]:
+    """Daily gains whose correlation with the index is the pull, at the planted daily vol."""
+    own = rng.normal(0.0, 1.0, len(index))
+    return (DAILY_VOL * (pull * index + (1 - pull**2) ** 0.5 * own)).tolist()
+
+
+def index_false_stops(seed: int, strategies: int, pull: float, paper_pull: float) -> float:
+    """Share of planted strategies, backtest pull with the index `pull`, stopped by next year's."""
+    if strategies < 1:
+        raise ValueError(f"strategies must be at least one, got {strategies}")
+    rng = np.random.default_rng(seed)
+    stopped = 0
+    for _ in range(strategies):
+        index = rng.normal(0.0, 1.0, BACKTEST_DAYS)
+        backtest = _pulled(rng, index, pull)
+        line = index_written(backtest, (DAILY_VOL * index).tolist(), date(2026, 12, 26))
+        year = rng.normal(0.0, 1.0, NEXT_YEAR_DAYS)
+        paper = _pulled(rng, year, paper_pull)
+        if index_broken(line, paper, (DAILY_VOL * year).tolist()):
             stopped += 1
     return stopped / strategies
