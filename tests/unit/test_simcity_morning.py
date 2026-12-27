@@ -26,6 +26,7 @@ from desk import (
     simcity,
     simcity_world,
 )
+from desk.broker import Fault
 from desk.running_notes import RECOVERED, notes
 from desk.running_parts import UNRESTED
 from desk.simcity_census import Census
@@ -298,3 +299,27 @@ def test_a_stray_held_over_its_shut_market_carries_its_planted_cause_and_a_new_s
     assert "L01" in life.records[2].mismatches, life.records[2]
     want = simcity.DAY if new_stray else simcity.BEHIND
     assert life.caused[2] == want, life.caused
+
+
+def test_a_day_apart_only_for_a_strangers_shares_names_the_stranger_though_their_sale_stranded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """World 84, MSTR, 25 Jun 2019 (deep night of 26 Dec 2026): the desk took in a stranger's 40
+    shares and sold them, the sale stranded, the desk restarted and sold them again, ending the
+    day flat as the broker was; the day was apart only for the shares it took in, and the night
+    named it STRAND, a new row, and went red."""
+    monkeypatch.setattr(simcity_world, "FAULTY", 10**9)
+    life = simcity._Life(tmp_path, SHORT, ROOM, RATES, 0, Census(simcity.PATH))
+    days = [on for _, on in simcity._sessions(life)]
+    for d in days[:2]:
+        life.census.now(simcity.DAY)
+        simcity_world.morning(life, d)
+        if d == days[1]:
+            life.census.now(simcity.BEHIND)
+            life.pretend.inject("L01", 21)
+            life.pretend._faults["L01"] = Fault.STRAND  #: the stranger's sale is left working
+        life.live(d)
+    assert life.pretend.met[Fault.STRAND] == 1, "the stranger's sale never stranded"
+    assert book.positions(life.desk).get("L01", 0) == dict(life.pretend.holdings()).get("L01", 0)
+    assert "L01" in life.records[1].mismatches, life.records[1]
+    assert life.caused[1] == simcity.BEHIND, life.caused

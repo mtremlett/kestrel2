@@ -1,0 +1,14 @@
+card = "calendar/g2444-currency-funds-turn-of-month.md"
+card_sha256 = "15a947964ad6cbaf4d8b91212238a87ed74d133498f3b8bfe0306641c78be43f"
+variant = "FXY alone; the author's data run to mid July 2026, so an answer waits years"
+tried = ["UUP", "FXE"] # the page's other funds, each judged alone
+judged_from = "2026-08-01"
+lines = ["FXY"]
+when = { window = { anchor = "month_end", from = -5, to = 4 } }
+fill = "same_close"
+prices = "with_dividends"
+
+[[cases]] # the page's: in at the fifth session before the month's end, out at the next one's fourth
+from = "2026-01-12"
+to = "2026-02-13"
+trades = ["2026-01-26", "2026-02-05"]
