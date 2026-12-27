@@ -81,3 +81,30 @@ def test_a_stop_sold_on_its_buys_day_finds_the_runs_own_rates(
     assert not {s: n for s, n in book.positions(tmp_path).items() if n}
     left = said["the account left as found"]
     assert not left.startswith(conformance.FAILED), left
+
+
+@pytest.mark.parametrize("fault", [Fault.STRAND, Fault.CRASH])
+def test_a_put_back_sale_lost_as_the_desk_dies_leaves_nothing_working_and_the_book_the_brokers(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, fault: Fault
+) -> None:
+    run, said = _plan(monkeypatch), dict[str, str]()
+    broker = _market(run, VUAG)
+    place = broker.place
+
+    def dying(order: Order | Sale) -> Report:  #: the desk dies as the put-back sale goes in
+        if isinstance(order, Sale) and "-conf9" in order.order_id:
+            monkeypatch.setitem(broker._faults, "VUAG", fault)
+        try:
+            return place(order)
+        finally:
+            broker._faults.pop("VUAG", None)
+
+    monkeypatch.setattr(broker, "place", dying)
+    side = conformance.Side(tmp_path, broker, lambda: (), lambda _: None)
+    conformance.live(side, run, said.__setitem__)
+    held = dict(broker.holdings())
+    told = said["the account left as found"]
+    assert broker.working() == (), told
+    assert book.positions(tmp_path) == held, told
+    assert dict(broker.stops()) == held, told
+    assert told.startswith(conformance.FAILED) or not held, told
