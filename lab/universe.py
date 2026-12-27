@@ -559,7 +559,9 @@ def nightly(
     home = data / "grid" / "store"
     said = refresh(data / bars.LIVE, day, lines, ask, second)
     said += keep_scored_adjusted(data, day, whole) if whole else ""
-    said += keep_series(data, day, ask)
+    said += keep_series(
+        data, day, functools.partial(whole, since=archive.REFERENCE_SINCE) if whole else ask
+    )
     names = sorted(f"{line.venue}:{line.symbol}" for line in lines)
     finger = hashlib.sha256(" ".join(names).encode()).hexdigest()[:12]
     sizes = " ".join(f"{name}={len(found)}" for name, found in LISTS.items())
