@@ -301,11 +301,8 @@ RUNGS = rungs(ROOT, _WALK)
 
 
 def _data_version(bars: Sequence[Bar]) -> str:
-    digest = hashlib.sha256()
-    for bar in bars:
-        row = (bar.day, bar.open, bar.high, bar.low, bar.close, bar.volume)
-        digest.update((",".join(str(field) for field in row) + "\n").encode())
-    return digest.hexdigest()
+    rows = [f"{b.day!s},{b.open!s},{b.high!s},{b.low!s},{b.close!s},{b.volume!s}\n" for b in bars]
+    return hashlib.sha256("".join(rows).encode()).hexdigest()
 
 
 #: Each (line, end) hashed once: the bars object it was hashed from, its length, the digest.
@@ -362,11 +359,11 @@ def _held(cell: Cell, bars: Sequence[Bar], fed: bool = False, prices: Priced = N
     #: the desk's engine: an eponymous rule has no array form, and one of the five is built as
     #: `decide` builds it, with no rule book read
     make = STRATEGIES.get(cell.strategy) or _rule(cell, fed)
-    held = []
+    held, now = [], False
     with localcontext(ARITHMETIC):
         for decision in _run(cell.strategy, make(), cell.line.symbol, bars):
-            was = held[-1] if held else False
-            held.append({Action.BUY: True, Action.SELL: False}.get(decision.action, was))
+            now = decision.action is Action.BUY or (now and decision.action is not Action.SELL)
+            held.append(now)
     return held
 
 

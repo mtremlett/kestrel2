@@ -316,7 +316,8 @@ def size(
     counted = max(price, market or price)
 
     space, fees = room(line, settings), settings.fees
-    fits = most(space, counted * fx, lambda n: cost(replace(order(n), price=counted), fees))
+    asked = order if counted is price else lambda n: replace(order(n), price=counted)
+    fits = most(space, counted * fx, lambda n: cost(asked(n), fees))
     if fits == 0:
         raise Refused(f"{order_id}: one share costs more than the room of {space} pounds")
     at_risk = None if bars is None else risk_cap(risk, settings, counted - stop, fx)

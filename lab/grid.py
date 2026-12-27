@@ -39,6 +39,7 @@ LINEAR = 30000
 MARGIN = 1e-9
 #: The desk keeps 28 digits. Its sums of a line's prices are exact below this.
 DESK = 10**28
+LONG = "prices too long for the desk's own sums to be exact"
 
 
 class TooClose(Exception):
@@ -60,16 +61,18 @@ class Prices:
 
 def prices(bars: Sequence[Bar | Timed]) -> Prices:
     """The bars' highs, lows and closes as arrays, each price told apart from every other."""
-    ratios = [
-        [value.as_integer_ratio() for value in column]
-        for column in ([b.high for b in bars], [b.low for b in bars], [b.close for b in bars])
-    ]
+    ratios: list[list[tuple[int, int]]] = [[], [], []]
+    for bar in bars:
+        for column, value in zip(ratios, (bar.high, bar.low, bar.close), strict=True):
+            column.append(value.as_integer_ratio())
+        if column[-1][0] * 200 >= DESK:  #: a step is no smaller: too long at its first long close
+            raise TooClose(LONG)
     step = math.lcm(*(bottom for column in ratios for _, bottom in column))
     place = next(10**n for n in range(step.bit_length() + 1) if 10**n % step == 0)
     steps = [[top * (place // bottom) for top, bottom in column] for column in ratios]
     distinct = {number for column in steps for number in column}
     if max(distinct, default=0) * 200 >= DESK:
-        raise TooClose("prices too long for the desk's own sums to be exact")
+        raise TooClose(LONG)
     table = np.array(steps, dtype=np.float64).reshape(3, len(bars))
     if len(distinct) != len(set(table.ravel().tolist())):
         raise TooClose("two prices too close for floating point to tell apart")
