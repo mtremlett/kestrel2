@@ -530,3 +530,31 @@ def test_every_ticket_shows_its_currency_cost_and_every_close_a_reason(
             f"{apple_id},dual momentum,passed,{tickets.DOLLARS},{paid}",
         ]
     )
+
+
+def test_a_ticket_names_when_its_strategy_fills_and_an_unmeetable_moment_is_refused(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "desk"
+    root.mkdir()
+
+    def row(name: str, **more: object) -> dict[str, object]:
+        base: dict[str, object] = {
+            "strategy": name,
+            "tier": "paper trial",
+            "symbols": ["GLD"],
+            "answer": {"verdict": "paper trial"},
+            "judged": tickets.DOLLARS,
+        }
+        return base | more
+
+    def write(*rows: dict[str, object]) -> None:
+        kept = {"day": "2026-12-24", "tickets": list(rows)}
+        (root / tickets.TICKETS_ON).write_text(json.dumps(kept), encoding="utf-8")
+
+    write(row("closer", fills_at="close"), row("opener"))
+    got = {t.strategy: t.fills_at for t in tickets.handed(root).tickets}
+    assert got == {"closer": "close", "opener": "next open"}
+    write(row("noon buyer", fills_at="noon"))
+    with pytest.raises(ValueError, match="noon buyer.*noon"):
+        tickets.handed(root)
