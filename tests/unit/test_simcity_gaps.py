@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from test_simcity import BRIEF, MARKET, NOW, RATES, ROOM, SHORT, busy
+from test_simcity import BRIEF, LATE, MARKET, NOW, RATES, ROOM, SHORT, busy
 
 from desk import book, day, halt, orders, simcity, simcity_checks, simcity_night
 from desk.broker import Fill
@@ -160,6 +160,26 @@ def test_a_gap_still_owed_at_a_worlds_end_is_named_and_one_lived_is_not_within_t
     assert _owed(monkeypatch, tmp_path / "a", 10**6, days), "owed passed"
     assert not _owed(monkeypatch, tmp_path / "b", 2, days), "a gap lived was named owed"
     assert days[0] <= 24, f"the two lives lived {days[0]} desk days for one gap promise"
+
+
+def test_each_planted_break_turns_only_its_own_promise_red_on_a_world_of_five_lived_days(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Part of RB-891, his 22 Dec tests in seconds: each gap promise and the weekend's break of the
+    book are planted wrong alone on the five-day world, and only that one turns red; the world
+    with nothing planted turns none red, and all five lives together are 25 days or fewer."""
+    monkeypatch.setattr(simcity, "EVENTS", ((THROUGH, _through),))
+    monkeypatch.setattr(simcity_checks, "BELOW", Decimal("0.2"))
+    planted = (SELLS_AT_OPEN, RECORDED, HALTS, simcity.NO_FAULT)
+    plain = busy(monkeypatch, tmp_path / "plain", (0,), LATE)
+    assert not [b for b in plain.broken if any(p in b for p in planted)], "a kept world was red"
+    lived = plain.days
+    for at, plant in enumerate(planted):
+        night = simcity.run(tmp_path / str(at), LATE, ROOM, RATES, NOW, (0,), planted=plant)
+        lived += night.days
+        red = {p for p in planted if any(p in b for b in night.broken)}
+        assert red == {plant}, f"{plant!r} planted wrong turned {red or 'nothing'} red"
+    assert lived <= 25, f"the planted breaks lived {lived} days, over 25"
 
 
 def test_each_gap_promise_turns_red_under_its_own_planted_break(
