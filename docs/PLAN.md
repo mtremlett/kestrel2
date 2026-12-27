@@ -604,6 +604,9 @@ day's trading and reconciliation are built, and any broker can stand behind them
   Seen failing: 27 Dec 2026, on main one number, five, is both the parts the money is cut in and the most lines held, and the ladder's trials stop at two, so the four-asset holding beside one other line shuts every strategy out.
   Done when: the test finds twenty lines, ten trials and five for real money, with the fifth, the open risk and the new lines a day unchanged.
   {id: money-paper-holds-twenty-lines-and-ten-trials; outcome: fl; goal: FL; files: desk/orders.py, desk/incubation.py, tests/unit/test_orders.py, tests/unit/test_incubation.py; evidence: his-2026-12-27; check: tests/unit/test_orders.py::test_on_paper_the_desk_holds_twenty_lines_and_ten_trials_each_line_still_a_fifth}
+- [ ] **A five-times buy whose market's recent moves hold a not-a-number is refused by name, never let through** Part of RB-1047: the blind review found a close that is not a number lets the five-times buy through the swing refusal.
+  Must be true: a five-times buy is refused by name when any of its market's last twenty daily moves is missing or not a number; a calm, whole run still passes. Seen failing: 27 Dec, the blind review of the set-aside five-times box found a not-a-number close passes the buy, since a not-a-number swing is never at or over the limit. Done when: the test hands the refusal twenty calm moves with one not a number and sees a refusal naming it, while twenty calm numbers still pass.
+  {id: money-five-times-refuses-a-not-a-number-move; outcome: fl; goal: FL; files: desk/risk.py, tests/unit/test_risk.py; evidence: his-2026-12-22; check: tests/unit/test_risk.py::test_a_five_times_buy_whose_moves_hold_a_not_a_number_is_refused_by_name}
 
 ## Phase 3 — the money path, on paper
 
