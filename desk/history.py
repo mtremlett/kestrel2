@@ -15,7 +15,7 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal
 from pathlib import Path
-from typing import BinaryIO, TypeVar, cast
+from typing import Any, BinaryIO, TypeVar, cast
 
 from desk import conformance_tape, listing, paper
 from desk.lines import POLLED_LINES, POUND, Line
@@ -116,13 +116,15 @@ def firsts(lines: Sequence[Line], now: datetime, door: paper.Door) -> dict[str, 
     return paper.dial(paper.Slow(talk, ANSWER_SECONDS * (len(lines) + 1)), ANSWER_SECONDS)
 
 
-def request(line: Line, day: date, since: date, timeframe: str = "1d", ident: int = ID) -> bytes:
+def request(
+    line: Line, day: date, since: date, timeframe: str = "1d", ident: int = ID, what: str = ""
+) -> bytes:
     """The ask for a line's daily bars from since to the end of the day before day (every bar
     of a session still open, or not yet begun, is left out), of the trades (the pound's: a
     forex pair's midpoint), in the line's own currency, in the bars of the
     timeframe (daily unless said), their times as epoch seconds for an intraday one. A year or
     more is asked in whole years. A timeframe the database does not keep is a KeyError.
-    It carries its own request id (ident)."""
+    It carries its own request id (ident); what names the broker's bid and ask instead."""
     span = (day - since).days
     length = f"{span} D" if span <= 365 else f"{span // 365 + 1} Y"
     end = f"{day:%Y%m%d} 00:00:00 UTC"
@@ -137,7 +139,7 @@ def request(line: Line, day: date, since: date, timeframe: str = "1d", ident: in
         SIZES[timeframe],
         length,
         1,
-        "MIDPOINT" if line == POUND else "TRADES",
+        what or ("MIDPOINT" if line == POUND else "TRADES"),
         1 if timeframe in DAILY else 2,
         0,
         "",
@@ -491,3 +493,61 @@ def recent(
         ]
 
     return pull
+
+
+Quote = tuple[
+    datetime, Decimal, Decimal
+]  #: one minute: its start, the bid (open) and the ask (close)
+WEEK = 7  #: days one ask of the minutes' bids and asks goes back
+
+
+def _quote_rows(fields: list[str], since: date, day: date) -> tuple[Quote, ...]:
+    """The minutes of an answer of bids and asks, from since and before day: the bar's open is
+    the minute's bid and its close its ask."""
+    body = fields[5:]
+    if len(fields) < 5 or not fields[4].isdigit() or len(body) != int(fields[4]) * WIDTH:
+        raise ValueError(f"the broker's quotes of a shape the desk does not read: {fields}")
+    found = []
+    for at in range(0, len(body), WIDTH):
+        stamp, bid, _, _, ask = body[at : at + 5]
+        if not stamp.isdigit():
+            raise ValueError(f"a quote time that is no epoch seconds ({stamp}): {fields}")
+        start = datetime.fromtimestamp(int(stamp), UTC)
+        if since <= start.date() < day:
+            found.append((start, paper.number(bid, fields), paper.number(ask, fields)))
+    return tuple(found)
+
+
+def quotes(asks: Sequence[tuple[Line, date]], now: datetime) -> dict[tuple[Line, date], Any]:
+    """Each line's bid and ask of every minute of the week before its day, read-only, over one
+    conversation as the history reader, one ask at a time; a line the broker refuses or does not
+    answer is Refused in its words and costs no other its answer. Nothing is written to the
+    price store. Not asked in a desk round: it raises Busy, and nothing is sent."""
+    if not quiet(now):
+        raise Busy(_busy())
+    door = paper.Door(CLIENT)
+
+    def talk(wire: BinaryIO, send: paper.Send) -> dict[tuple[Line, date], Any]:
+        paper.start(wire, send, door)
+        out: dict[tuple[Line, date], Any] = {}
+        for line, day in asks:
+            since = day - timedelta(WEEK)
+            send(request(line, day, since, "1m", what="BID_ASK"))
+            try:
+                out[(line, day)] = _heard(wire, since, day)
+            except TimeoutError as silent:
+                out[(line, day)] = Refused(f"{line.symbol}: no quotes heard: {silent}")
+        return out
+
+    return paper.dial(paper.Slow(talk, ANSWER_SECONDS * (len(asks) + 1)))
+
+
+def _heard(wire: BinaryIO, since: date, day: date) -> tuple[Quote, ...] | Refused:
+    """The answer to the one ask of quotes in flight: its minutes, or the broker's refusal."""
+    while True:
+        fields = paper.receive(wire)
+        if fields[0] == BARS and fields[1] == str(ID):
+            return _quote_rows(fields, since, day)
+        if fields[0] == NEWS and fields[2] == str(ID):
+            return Refused(f"the broker's {fields[3]}: {fields[4]}")
+        paper.other(fields)
