@@ -31,6 +31,7 @@ from pathlib import Path
 from desk import bars, book, keeper, order_times, orders
 from desk.broker import Fill
 from desk.lines import TRADED, Line
+from desk.strategy import STRATEGIES
 
 G2_COST_LIMIT = Decimal(
     "1.25"
@@ -255,7 +256,12 @@ def main(env: Mapping[str, str]) -> int:
     for name, got in judged.items():
         sys.stdout.write(say(name, got, LEAST_FILLS) + "\n")
     whole = judge(fills, moments, prices, dict.fromkeys(sent_by, "pot"), LEAST_FILLS)
-    keep(root / "fill_costs.jsonl", judged, whole.get("pot", Verdict(0, "unjudged", None, None)))
+    unfilled = {name: Verdict(0, "not known", None, None) for name in STRATEGIES}
+    keep(
+        root / "fill_costs.jsonl",
+        unfilled | judged,
+        whole.get("pot", Verdict(0, "unjudged", None, None)),
+    )
     return 0
 
 
