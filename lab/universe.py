@@ -20,6 +20,7 @@ from __future__ import annotations
 import functools
 import hashlib
 import importlib
+import itertools
 import os
 import sys
 from collections.abc import Callable, Iterable, Sequence
@@ -30,6 +31,7 @@ from pathlib import Path
 
 from desk import archive, bars, store
 from desk.bars import Source
+from desk.bars_read import BROKERS_ONLY
 from desk.lines import (
     CURRENCY,
     LINES,
@@ -393,6 +395,57 @@ def keep_scored_adjusted(
     return f"; with dividends refused: {', '.join(refused)}" if refused else ""
 
 
+#: The FTSE 100 fund again with its dividends in, kept only where the broker's own prices agree.
+LONDON_ADJUSTED = tuple(
+    replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in YARDSTICKS if ln.symbol == "ISF"
+)
+#: A day's move may differ from the broker's by this much (rounding); a dividend adds up to a tenth.
+AGREE, DIVIDEND = Decimal("0.001"), Decimal("1.1")
+
+
+def _false_falls(answer: Sequence[Bar], broker: Sequence[Bar]) -> list[date]:
+    """The days the answer moves otherwise than the broker's price: a fall the broker never had,
+    or a rise more than a dividend explains, between two days both hold."""
+    mine = {bar.day: bar.close for bar in broker}
+    both = [(bar.day, bar.close, mine[bar.day]) for bar in answer if bar.day in mine]
+    fault = []
+    for (_, was, base), (day, now, price) in itertools.pairwise(both):
+        if not 1 - AGREE <= (now / was) / (price / base) <= DIVIDEND:
+            fault.append(day)
+    return fault
+
+
+def keep_london_adjusted(
+    root: Path, day: date, ask: Callable[..., tuple[Bar, ...]] = archive.fetch
+) -> str:
+    """Ask the archive for each London fund with its dividends in and keep the answer under its
+    twin's name only when, on the days the desk holds the broker's own price, its moves match
+    the broker's but for a rise a dividend explains. A false move is named by its day, and no
+    broker price to check on is said: in either, nothing of the answer is kept."""
+    said = ""
+    answers = archive.gather(
+        LONDON_ADJUSTED, day, functools.partial(ask, since=archive.REFERENCE_SINCE)
+    )
+    for line, answer in answers.items():
+        if isinstance(answer, store.Refused):
+            said += f"; with dividends refused: {line.symbol} ({answer.reason})"
+            continue
+        plain = replace(line, symbol=line.symbol.removesuffix(TAG), adjusted=False)
+        try:
+            broker = bars.daily(root / bars.LIVE, plain, BROKERS_ONLY)
+        except (LookupError, FileNotFoundError):
+            broker = ()
+        false = _false_falls(answer, broker)
+        if len({b.day for b in answer} & {b.day for b in broker}) < 2:
+            said += f"; {line.symbol} not kept: no broker price of {plain.symbol} to check it on"
+        elif false:
+            said += f"; {line.symbol} not kept: moves the broker's price never had on "
+            said += ", ".join(map(str, false))
+        else:
+            archive.keep_reference(root / bars.LIVE, line, answer)
+    return said
+
+
 #: Eight currencies' dollar rates and eight US index closes, as the archive names them: kept
 #: nightly as reference series, never in UNIVERSE, so no study or trade reads them as a line.
 REFERENCE_SERIES = _lines(
@@ -549,6 +602,28 @@ def _note_leavers(home: Path, day: date, names: list[str]) -> None:
     listed.write_text(chr(10).join((*names, "")), encoding="utf-8")
 
 
+def _leavers_told(home: Path, day: date, names: list[str]) -> str:
+    """Once a week, the first night that runs: how many of the shares that left the list still
+    read from the database, naming each that holds none. Nothing on other nights, or when none
+    has left. No price is touched."""
+    told = home / "LEAVERS_TOLD.txt"
+    week = day.isocalendar()[:2]
+    if told.exists():
+        said = told.read_text(encoding="utf-8").strip()  # bounded: one date
+        last = date.fromisoformat(said)
+        if last.isocalendar()[:2] == week:
+            return ""
+    gone = [name for name in leavers(home.parent.parent) if name not in names]
+    if not gone:
+        return ""
+    every = {f"{ln.venue}:{ln.symbol}": ln for found in LISTS.values() for ln in found}
+    path = home.parent.parent / bars.LIVE
+    bare = [name for name in gone if name not in every or not _held(path, every[name])]
+    told.write_text(f"{day}{chr(10)}", encoding="utf-8")
+    kept = f"{len(gone) - len(bare)} of {len(gone)} leavers keep their prices"
+    return f"; {kept}" + "".join(f", none held of {name}" for name in bare)
+
+
 def nightly(
     data: Path,
     day: date,
@@ -569,6 +644,7 @@ def nightly(
     home = data / "grid" / "store"
     said = refresh(data / bars.LIVE, day, lines, ask, second)
     said += keep_scored_adjusted(data, day, whole) if whole else ""
+    said += keep_london_adjusted(data, day, whole) if whole else ""
     said += keep_series(
         data, day, functools.partial(whole, since=archive.REFERENCE_SINCE) if whole else ask
     )
@@ -578,9 +654,59 @@ def nightly(
     held = (f"day {day}", f"lines {len(names)} {sizes}", f"fingerprint {finger}")
     home.mkdir(parents=True, exist_ok=True)
     _note_leavers(home, day, names)
+    said += _leavers_told(home, day, names)
     (home / "REFLECTS.txt").write_text(chr(10).join((*held, "")), encoding="utf-8")
     said = f"{said}; {noon(data / bars.LIVE)}{pound_gaps(data / bars.LIVE, day)}" if noon else said
     return f"{said}; {listed(day)}" if listed else said
+
+
+#: A page's note lacking only named funds' dividend-added series (RB-857), around their names.
+LACKS_ONLY = ("no dividend-adjusted bars for ", "; every other part is there")
+#: A page's note waiting on one reference series alone, word for word, and the series it names.
+WAITS_ON = {"VIX index": "^VIX"}
+
+
+def _first_held(live: Path, symbol: str) -> date | None:
+    """The first day the store holds the American series; None when it holds none of it. No store
+    there at all is a FileNotFoundError: that is not knowing, never a no."""
+    try:
+        kept = bars.daily(live, Line(symbol, "US", CURRENCY["US"], 1))
+    except LookupError:
+        return None
+    return kept[0].day if kept else None
+
+
+def _read_again(live: Path, needs: str) -> tuple[str, str] | None:
+    """A waiting page's new class and need, read against the series kept now; None: as it was."""
+    start, end = LACKS_ONLY
+    names = needs[len(start) : -len(end)].split() if needs.startswith(start) else []
+    if needs.endswith(end) and names and all(_first_held(live, s + TAG) for s in names):
+        return "RUNS TODAY", ""
+    series = WAITS_ON.get(needs)
+    first = _first_held(live, series) if series else None
+    return ("UNSURE", f"{series} held from {first}: read the page again") if first else None
+
+
+def landed(data: Path, old: Path, new: Path) -> str:
+    """Read the list's pages waiting for data (class DATA) again against the series kept at data,
+    write the list to new (old is never written over) and say how many waited, how many still
+    wait and which were freed. A note the reading does not know is left word for word."""
+    if new.resolve() == old.resolve():
+        raise ValueError(f"{old}: the list read is never written over; name a new list")
+    waited, freed = 0, []
+    with old.open(encoding="utf-8") as given, new.open("w", encoding="utf-8") as out:
+        head = given.readline().rstrip("\n").split("\t")
+        ident, kind, need = (head.index(n) for n in ("id", "class", "what it needs"))
+        out.write("\t".join(head) + chr(10))
+        for row in (ln.rstrip("\n").split("\t") for ln in given):
+            waited += row[kind] == "DATA"
+            again = _read_again(data / bars.LIVE, row[need]) if row[kind] == "DATA" else None
+            if again:
+                row[kind], row[need] = again
+                freed.append(row[ident])
+            out.write("\t".join(row) + chr(10))
+    still, named = waited - len(freed), ", ".join(freed) or "none"
+    return f"{waited} pages waited for data, {still} still wait; freed: {named}"
 
 
 def import_history(data: Path, day: date) -> str:
@@ -614,6 +740,8 @@ if __name__ == "__main__":
         listed = {(ln.symbol, ln.venue): ln for ln in UNIVERSE}
         found = stand(DATA / bars.LIVE, TODAY, pounds, listed)
         sys.stdout.write(chr(10).join(s.says() for s in found) + chr(10))
+    elif sys.argv[1:2] == ["landed"] and len(sys.argv) == 4:
+        sys.stdout.write(landed(DATA, Path(sys.argv[2]), Path(sys.argv[3])) + chr(10))
     elif sys.argv[1:] == ["noon"]:
         sys.stdout.write(universe_history.noon(DATA / bars.LIVE) + chr(10))
     else:

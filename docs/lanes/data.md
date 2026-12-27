@@ -775,26 +775,25 @@ the coordinator writes pattern 15's twin naming `desk/backfill.py`, then the box
 "please always go with recommended to avoid waiting for me to attend". Check:
 `test_a_pound_funds_daily_close_given_in_dollars_is_refused_on_entry_and_a_real_move_kept`.
 
-### 2026-12-27 — #7831 restored: its test's helper kept named for the types check
-(data-archive-bar-of-an-open-session-never-kept-live) A lambda through `list.extend` failed
-mypy's func-returns-value; the named helper calls `Rig.plan` direct, so the file stays under its
-line cap. data-quality-broker-silence: held for the coordinator's pattern-15 twin naming
-`desk/backfill.py`; the box then reopens from 1b68873b on desk/backfill.py and its test. His
-words: "please always go with recommended to avoid waiting for me to attend". Check:
-`test_no_archive_bar_of_a_session_still_open_enters_the_live_store_and_a_closed_ones_does`.
-
-### 2026-12-27 — the one-minute run names each traded line's age and a stopped feed once
-(data-minute-run-says-each-lines-age-and-stale-once) `--live` now adds the same feed line the
-five-minute run prints, from one helper (`_fed`): the same watch, limits and kept alarm record,
-so a line is said stale once across both runs. Options: one shared helper (chosen: one home), or
-a second watch in the minute path (refused: two paths for one job). Its test narrows the polled
-lines to its own: the receipt's newest-bar read of 110 lines cost 270 s. data-quality-broker-
-silence: held for the coordinator's pattern-15 twin naming `desk/backfill.py`; the box then
-reopens from 1b68873b on desk/backfill.py and its test. His words: "please always go with
-recommended to avoid waiting for me to attend". Check:
+### 2026-12-27 — #7831 restored; the minute run names each line's age and a stale feed once
+#7831: a lambda through `list.extend` failed mypy, so the helper is named. The minute run's
+feed line comes from one helper (`_fed`: one home; a second watch refused). Checks:
+`test_no_archive_bar_of_a_session_still_open_enters_the_live_store_and_a_closed_ones_does`,
 `test_the_minute_run_says_each_traded_lines_age_and_a_stopped_feed_once`.
 
 ### 2026-12-27 — a no-trade hour counts fresh in the table and the light (RB-987)
 (data-no-trade-cell-counts-fresh-in-table-and-light) Options: count a no-trade cell fresh and say how many (chosen: the card's words, none hidden), or drop it from the count (it would hide the cell).
 One test, `_red`, decides for the table's rows, its golden list and the light; a traded line's stale cell and the newest-bar age that guards a buy are untouched. Check:
 `test_a_no_trade_cell_counts_fresh_in_the_table_and_the_light_and_a_stale_one_a_fault`.
+
+### 2026-12-27 — the greenkeeper's deep pull stops at a desk round (RB-988)
+(data-greenkeeper-pass-stops-at-a-desk-round) Each page asked at start plus time gone (chosen), not
+at the start's moment (refused: the bug); broker-silence box as above. Check:
+`test_a_greenkeeper_pass_that_runs_into_a_desk_round_asks_no_page_in_it`.
+
+### 2026-12-27 — old "not held" notes read again against the series kept (RB-857, part 2)
+`python -m lab.universe landed <old> <new>` frees only notes it knows word for word (chosen; an
+unknown note is left as it was, guessing refused); the VIX page goes UNSURE, its rest unread. No
+store raises, never "not held". Broker-silence, by his "always go with recommended": the
+coordinator writes pattern 15's twin; the box reopens from 1b68873b on desk/backfill.py.
+Check: `test_a_page_whose_series_is_now_kept_stops_waiting_and_a_half_landed_one_does_not`.

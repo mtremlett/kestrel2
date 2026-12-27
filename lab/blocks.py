@@ -18,6 +18,7 @@ from operator import gt, le, lt
 
 from desk.store import Bar
 from desk.strategy import ZERO, _Window
+from lab.block_aroon import AROON_BLOCKS
 from lab.block_bands import (
     CloseOverBandAfterSqueeze,
     CloseOverEmas,
@@ -365,6 +366,7 @@ BLOCKS: Mapping[str, Spot] = {
     "no_filter": Spot(Kind.FILTER, Always, {}),
     "every_close": Spot(Kind.ENTRY, Always, {}),  #: row 101's overnight baseline, the control
     "trend_template": Spot(Kind.FILTER, TrendTemplate, {}),
+    **AROON_BLOCKS,  #: the Aroon cross, lab.block_aroon
     **PNF_BLOCKS,  #: point-and-figure's double top breakout, lab.block_pnf
     **_either(_Average, CloseUnderEma, TimeStop),  #: whichever exit comes first
     **_vwap(DAYS_RANGE),  #: the VWAP family, its own table in lab.block_vwap

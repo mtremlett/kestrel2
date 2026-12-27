@@ -9,8 +9,9 @@ from pathlib import Path
 from desk import book, day_money, venues
 from desk.broker import Fill, Pretend
 from desk.day import HEADER, RECORDS, Record, _row, publish, records
-from desk.lines import YARDSTICK, Line
+from desk.lines import LINES, YARDSTICK, Line
 from desk.orders import Order, Sale, Settings
+from desk.risk import Unrated
 from desk.store import Bar
 
 DAYS = venues.sessions("LSE", date(2025, 1, 6), date(2025, 1, 10))[:4]
@@ -155,3 +156,25 @@ def test_the_days_record_keeps_the_incubating_rules_profit_and_worth_apart(
     last = publish(tmp_path, archive, broker, Settings(POUND), on[4])  #: both at 13
     parts = (last.own, last.zoo, last.inc, last.inc_worth, last.profit)  #: profit: own + zoo + inc
     assert parts == tuple(map(Decimal, (10, 0, 20, 130, 40))), "V's two days, never lost"
+
+
+def test_a_held_line_missing_from_the_rounds_bars_still_counts_toward_its_markets_cap(
+    tmp_path: Path,
+) -> None:
+    """RB-1004: 10 shares of the London S&P 500 line held, bought at 50, exposure asked in the US
+    round with Apple's bars alone: the S&P 500 is counted at the fill's price, today's rate and
+    its leverage, Apple's own as before, and with no rate for the pound it reads Unrated."""
+    vusa, apple = (next(x for x in LINES if x.symbol == s) for s in ("VUSA", "AAPL"))
+    ten = Decimal(10)
+    bars = {apple: (Bar(DAYS[0], ten, ten, ten, ten, 10**7),)}
+    book._record(
+        tmp_path,
+        [
+            Fill("1", "a", "VUSA", 10, Decimal(50), DAYS[0]),
+            Fill("2", "b", "AAPL", 3, ten, DAYS[0]),
+        ],
+    )
+    rates = {"GBP": Decimal(1), "USD": Decimal("0.8")}
+    total = day_money.exposure(tmp_path, bars, rates)
+    assert total == {"S&P 500": Decimal(500) * vusa.leverage, "AAPL": Decimal(24)}
+    assert isinstance(day_money.exposure(tmp_path, bars, {"USD": Decimal(1)})["S&P 500"], Unrated)

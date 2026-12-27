@@ -18,6 +18,8 @@ from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
+from unittest.mock import patch
+from urllib.error import URLError
 
 from desk import (
     bars,
@@ -34,11 +36,13 @@ from desk import (
     keeper_live,
     listing,
     live,
+    messenger,
     paper,
     placing,
     placing_parts,
     pnl,
     running,
+    running_notes,
     store,
     store_parts,
     venues,
@@ -737,4 +741,61 @@ def keeper_roll_wait(life: _Life, on: date) -> None:
     finally:
         bars.WAIT = wait
     life.promise(ROLL_WAIT, named)
+    life.live(on)
+
+
+DIED_NIGHT = "a deep run dead of a file error is told as no verdict, never a NO-GO on its own"
+
+
+def died_night(life: _Life, on: date) -> None:
+    """14 December, preflight: NO-GO on ValueError 'RED: SIMCITY DIED, 2026-12-13 23:00 UTC:
+    PermissionError: [WinError 5] Access is denied'. A night dead of a file error judged nothing:
+    the record read must say Stale (NOT READY), never the error that halts buying."""
+    file, died = "deep.record", datetime.combine(on - timedelta(days=1), time(23), UTC)
+    home = life.desk / f"died-night-{on}" / "desk"
+    record_dir = home.parent / command.RECORD_HOMES[file]
+    record_dir.mkdir(parents=True, exist_ok=True)
+    words = "PermissionError: [WinError 5] Access is denied: 'data\\desk\\wor"
+    green = f"SIMCITY GREEN, {died - timedelta(days=1):%Y-%m-%d %H:%M} UTC"
+    rows = (green, f"RED: SIMCITY DIED, {died:%Y-%m-%d %H:%M} UTC: {words}")
+    (record_dir / file).write_text("\n".join(rows) + "\n", encoding="utf-8")
+    try:
+        command._fresh(home, file, datetime.combine(on, time(7, 15), UTC))
+        told = False
+    except command.Stale:
+        told = True
+    except ValueError:  #: the NO-GO of that morning
+        told = False
+    life.promise(DIED_NIGHT, told)
+    life.live(on)
+
+
+NO_ANSWER = "a phone the network cuts off is a message that waits, named; the key is never shown"
+_KEY = "123456:SECRETpart_of-the-key"
+_RESET = ConnectionResetError(
+    10054, "An existing connection was forcibly closed by the remote host"
+)
+
+
+def phone_cut_off(life: _Life, on: date) -> None:
+    """22 December, desk-day, Undelivered: api.telegram.org's connection was forcibly closed
+    (WinError 10054) as the day's messages went. His phone not taking one is a wait, noted by
+    name, never an error: the step ends, the message stays asked and the key is never shown."""
+    root, env = life.desk / f"cut-off-{on}", {"TELEGRAM_BOT_TOKEN": _KEY, "TELEGRAM_CHAT_ID": "7"}
+    desk = running_notes.Desk(
+        root, life.room, messenger.telegram(env), lambda _on: life.rates,
+        root / "hot.db", lambda _on: ({}, set()), paper.Door(paper.DESK),
+    )  # fmt: skip
+    sent = len(life.pretend.submitted())
+    at = datetime.combine(on, time(6), UTC)
+    try:
+        with patch.object(messenger, "urlopen", side_effect=URLError(_RESET)):
+            running._say(desk, at, running.UNASKED)
+    except messenger.Undelivered:  #: the fault the desk must not raise at a phone's cut line
+        kept = False
+    else:
+        asked = messenger.waiting(root)
+        words = " ".join(n.words for n in running_notes.notes(root))
+        kept = bool(asked) and "10054" in words and _KEY.partition(":")[2] not in words
+    life.promise(NO_ANSWER, kept and len(life.pretend.submitted()) == sent)
     life.live(on)

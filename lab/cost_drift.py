@@ -1,0 +1,43 @@
+"""cost_drift - HOW FAR THE PAPER FILLS' COST HAS DRIFTED FROM THE COST TABLE, MONTH BY MONTH
+(NORTH_STAR M4, RB-1013).
+
+Reads the pot's fill-cost record the nightly measure keeps (`slippage.keep`) and says the month
+its fills reach, how many fills it holds and the drift: what the fills cost over what the table
+said, less one. A drift over a fifth reads over, a fifth or less within; too few fills read too
+few, never within. It changes no rate and writes nothing.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from decimal import Decimal
+from pathlib import Path
+
+from lab import slippage
+
+DRIFT_LIMIT = Decimal("0.2")  #: the most the fills' cost may differ from the table, as a part
+
+
+@dataclass(frozen=True)
+class Drift:
+    """The pot's fills of one month beside the cost table."""
+
+    month: str | None  #: YYYY-MM of the last day its fills reach; None with no fills
+    fills: int
+    verdict: str  #: over, within or too few
+    drift: Decimal | None  #: measured over model, less one; None when too few
+
+
+def drift(pot: Path) -> Drift:
+    """The drift of the kept pot record at `pot`; a missing record is an error, never within."""
+    kept = json.loads(pot.read_text(encoding="utf-8"))  # bounded: one record line
+    month = None if kept["through"] is None else kept["through"][:7]
+    fills = int(kept["fills"])
+    if fills < slippage.LEAST_FILLS or kept["measured_pct"] is None or not kept["model_pct"]:
+        return Drift(month, fills, "too few", None)
+    model = Decimal(kept["model_pct"])
+    if model == 0:
+        return Drift(month, fills, "too few", None)
+    got = Decimal(kept["measured_pct"]) / model - 1
+    return Drift(month, fills, "over" if got > DRIFT_LIMIT else "within", got)

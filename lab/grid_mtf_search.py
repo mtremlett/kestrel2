@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from datetime import date
+import json
+import os
+import sys
+from collections.abc import Mapping, Sequence
+from datetime import UTC, date, datetime, time, timedelta
+from pathlib import Path
 from typing import NamedTuple
 
-from desk.spans import Timed
-from lab import grid_mtf, history_bars
+from desk import bars as store
+from desk.spans import EPOCH, Timed
+from lab import grid_mtf, history_bars, universe
 from lab.grid_search import LEG, Trade, trades_of
 
 
@@ -58,3 +63,35 @@ def search(hours: Sequence[Timed], days: Sequence[date], daily_close: Sequence[f
             grown *= (1 - LEG) ** 2 * float((last if sold is None or got is None else got) / paid)
         rows.append(Row(pair, trades, grown - 1))
     return Searched(tuple(rows), len(rows))
+
+
+def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
+    """`python -m lab.grid_mtf_search VUSA`: the forty-two pairs over the line's hours and its daily
+    closes as traded, none after `SEALED_TO`, every pair's trades and gain in one file."""
+    (symbol,) = argv
+    named = [each for each in universe.UNIVERSE if each.symbol == symbol]
+    if not named:
+        raise ValueError(f"{symbol}: not on the research list")
+    home, line = Path(env["KESTREL2_DATA"]), named[0]
+    path = history_bars.database(home)
+    sealed = datetime.combine(history_bars.SEALED_TO + timedelta(1), time(), UTC)
+    hours = store.timed(path, line, "1h", EPOCH, sealed)
+    daily = history_bars.Daily(path, sealed=True).traded(line)
+    if not hours or not daily:
+        raise ValueError(f"{symbol}: {len(hours)} hours, {len(daily)} days before the sealed year")
+    found = search(hours, [b.day for b in daily], [float(b.close) for b in daily])
+    file = home / "grid_search" / f"hourly-pairs-{line.venue}-{symbol}.jsonl"
+    file.parent.mkdir(exist_ok=True)
+    file.write_text(
+        "".join(
+            json.dumps({"pair": row.pair, "trades": len(row.trades), "gain": row.gain}) + "\n"
+            for row in found.rows
+        ),
+        encoding="utf-8",
+    )
+    sys.stdout.write(f"{found.tried} pairs tried to {daily[-1].day}, kept in {file}\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:], os.environ))
