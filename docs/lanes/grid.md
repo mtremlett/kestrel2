@@ -794,3 +794,12 @@ is never a lane's file (the train sends it back), so neither step is within a la
   recommended"): it is runner ops and a PLAN edit, neither in this lane's claim; left for the runner.
 - *Hours on the page.* Options: (a) yearly figures on hours; (b) days only. Chosen (b), as the card
   says: an hour's file has no `.txt` page. The day line names the time frames only when hours are given.
+- 27 Dec 2026: the fast opening range breakout now sells under the range low as the lab rule does (RB-1065). The grid-week restart is runner ops outside this lane's files; his "always go with recommended" ruling stands, left to the runner.
+
+- 27 Dec 15:56 (#8005 restored over main), the restart ruling again (his words: "please always go
+  with recommended to avoid waiting for me to attend"): (b), left to the runner; the clone and
+  docs/PLAN.md lie outside this claim, so neither step was taken.
+
+- 27 Dec, runner ops ruling (his standing "always go with recommended"): the grid-week job's
+  restart with a clone at current main, and re-dating its wait to the restart date plus seven
+  days in PLAN.md, are the runner's; recommended and taken: left to it, PLAN.md not a lane file.
