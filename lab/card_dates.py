@@ -134,7 +134,7 @@ class Window:
             raise ValueError(
                 f"window {self.anchor}: its dates begin on {self.known}, not {days[0]}"
             )
-        if days[-1] > (known := last_known(self.anchor)):
+        if days[-1] > (known := last_known(self.anchor, self.first)):
             raise ValueError(f"window {self.anchor}: its dates end on {known}, before {days[-1]}")
         inside, trades = set[date](), set[date]()
         for bought, sold in self._runs(range(days[0].year - 1, days[-1].year + 2)):
