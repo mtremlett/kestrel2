@@ -770,12 +770,12 @@ is never a lane's file (the train sends it back), so neither step is within a la
 - *An hour's day.* Options: the UTC date of its start; the venue's local date. Chosen UTC: every bar is UTC inside
   (B3), the seal is a date, and no line trades across midnight UTC, so the two never differ. The yearly return
   counts the distinct days the bars cover, the Sharpe's year the bars those days make (daily figures unchanged).
-- 27 Dec 10:49 (the grind's kept rows, #7923 restored on types), the restart ruling again (his words:
-  "please always go with recommended to avoid waiting for me to attend"): (b), left to the runner;
-  the week job's clone and docs/PLAN.md lie outside this lane's claim, so neither step was taken.
-- 27 Dec 13:26 (grid-kept-files-judged-by-one-command), the restart ruling again (his words: "please
-  always go with recommended to avoid waiting for me to attend"): (b), left to the runner; the
-  clone and docs/PLAN.md lie outside this claim, so neither step was taken.
+- The restart ruling again on 27 Dec at 10:49, 13:26, 14:0x, 15:56, 16:0x, 16:2x and 19:1x (his
+  words: "please always go with recommended to avoid waiting for me to attend"): (b) each time, left
+  to the runner; the week job's clone is in the runner's folder and docs/PLAN.md is never a lane's.
+- The ADX search (grid-adx-filter-search-through-the-family-runner) spaces its range, every k-th
+  setting, so settings by 12 filters by 3 stops stay within `PHASE_CAP`; options: spacing, or the
+  first settings only (one corner). Chosen spacing.
 
 ### 2026-12-27 — the combination search's one command (RB-830, grid-combination-search-run-by-one-command)
 
@@ -789,7 +789,3 @@ is never a lane's file (the train sends it back), so neither step is within a la
   the last bar has no next open and is not judged. Gains are before costs; the file says so.
 
 - 27 Dec 2026: the fast opening range breakout now sells under the range low as the lab rule does (RB-1065). The grid-week restart is runner ops outside this lane's files; his "always go with recommended" ruling stands, left to the runner.
-
-- 27 Dec 15:56 (#8005 restored over main), the restart ruling again (his words: "please always go
-  with recommended to avoid waiting for me to attend"): (b), left to the runner; the clone and
-  docs/PLAN.md lie outside this claim, so neither step was taken.
