@@ -22,7 +22,7 @@ EMERGENCIES = {
     "desk/book.py 'send path'": "the broker's word, fills and account do not agree",
     "desk/book.py halt.GAP_CALLER": "a stop's sale gapped past the loss limit",
     "desk/day.py halt.GAP_CALLER": "the same gap, found the morning after",
-    "desk/command.py PREFLIGHT": "a red check of the desk's own before the open",
+    "desk/command.py PREFLIGHT": "a red check before the open, at any door but the paper one",
     "desk/goflat.py BY": "his go-flat flag appeared",
     "desk/watch.py WATCH": "the market's fall past the crash or black swan figure",
     "desk/watch.py goflat.BY": "a black swan's fall, read twice",
