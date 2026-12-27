@@ -128,8 +128,8 @@ def rule_refusal(
     if last and max(last) >= WRONG_UNIT_TIMES * min(last):
         why = f"its newest price is {last[-1]} after {last[0]}: its unit looks wrong"
         return f"{name}: not sent, {line.symbol} {why}", Blocker.GATE
-    if line.leverage == 5 and (why := _unclear_trend(bars)):
-        said = f"{name}: not sent, {line.symbol} five times needs a clear trend: {why}"
+    if line.leverage == 5 and (murk := _unclear_trend(bars)):
+        said = f"{name}: not sent, {line.symbol} five times needs a clear trend: {murk}"
         return said, Blocker.GATE
     return None
 
