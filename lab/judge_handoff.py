@@ -97,11 +97,12 @@ def _record(name: str, door: Door, judged: date) -> kill_board.Record:
     book, prices, fund = own.book(judge.CAPITAL, costs), own.closes, own.closes[:, 0]
     if own.how is not None and own.how.fills is not None:
         prices = np.where(own.how.fills > 0, own.how.fills, prices)
-    traded = np.abs(np.diff(np.array(book.held), axis=0, prepend=0)) * prices
+    moved = np.abs(np.diff(np.array(book.held), axis=0, prepend=0))
+    traded = moved * prices
     pence = traded[traded > 0].tolist()
     return kill_board.Record(
         closes=book.equity,
-        costs=[costs.of(paid) / paid for paid in pence],
+        costs=kill_board.one_share_costs(prices[moved > 0].tolist(), costs),
         yearly_turnover=sum(pence) / float(np.mean(book.equity)) / (len(own.days) / YEAR),
         moves=book.returns[1:].tolist(),  #: the first day has no close before it
         index_moves=(fund[1:] / fund[:-1] - 1).tolist(),
