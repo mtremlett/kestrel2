@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -68,6 +69,53 @@ def test_the_shares_hold_every_unit_test_file_exactly_once() -> None:
             if a.startswith("tests/")
         ]
         assert sorted(got) == every, f"{parts} shares do not hold every unit test file exactly once"
+
+
+#: The whole of what gives a rung's proof back and keeps one, word for word: any other form is red.
+PROOF_LINES = (
+    "key: rung-proofs-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-"
+    "${{ hashFiles('lab/**', 'desk/**', 'requirements.txt') }}",
+    "if: matrix.step == 'unit' && github.event_name == 'push' && "
+    "steps.proofs.outputs.cache-hit != 'true'\n        id: proved",
+    "made=$(find /tmp/kestrel2_rung_proofs -maxdepth 1 -name '*.piece' 2>/dev/null | wc -l)",
+    'rungs=$(python -c "from lab.judge_board import BOARD_RUNGS; print(len(BOARD_RUNGS))")',
+    'if [ "$made" -ge "$rungs" ]; then echo "all=true" >> "$GITHUB_OUTPUT"; fi',
+    "if: steps.proved.outputs.all == 'true'\n        uses: actions/cache/save@v4",
+    "key: ${{ steps.proofs.outputs.cache-primary-key }}",
+    "KESTREL2_PROOFS_KEPT: ${{ steps.proofs.outputs.cache-hit }}",
+)
+
+
+def _loose_proofs(job: str) -> list[str]:
+    """How the kept rung proofs could excuse a proof of other code, each by name (RB-975)."""
+    found = [f"changed or gone: {line}" for line in PROOF_LINES if job.count(line + "\n") != 1]
+    found += ["a near name is given back"] * ("restore-keys" in job)
+    return found + ["another cache step"] * (job.count("uses: actions/cache") != 2)
+
+
+def test_kept_rung_proofs_are_only_ever_of_the_same_code() -> None:
+    """A proof is taken from an earlier run only when lab/, desk/, the libraries and Python are the
+    same, and only a green main run that made every one keeps them; each way to loosen it is
+    planted and named."""
+    job = _job("step")
+    assert _loose_proofs(job) == []
+    planted = {
+        "hashFiles('lab/**', ": "hashFiles(",
+        "'desk/**', ": "",
+        "-py${{ steps.python.outputs.python-version }}": "",
+        "rung-proofs-${{ runner.os }}": "rung-proofs",
+        "        id: proofs\n": "        id: proofs\n        # restore-keys: rung-proofs-\n",
+        "matrix.step == 'unit' && github.event_name == 'push' && steps.proofs": "steps.proofs",
+        "cache-hit != 'true'\n": "cache-hit != 'true' || true\n",
+        "if: steps.proved.outputs.all == 'true'": "if: always()",
+        "steps.proofs.outputs.cache-primary-key": "github.sha",
+        '"$made" -ge "$rungs"': '"$made" -ge 1',
+        "print(len(BOARD_RUNGS))": "print(1)",
+        "        uses: actions/cache/save@v4\n": "        uses: actions/cache@v4\n",
+        "          KESTREL2_PROOFS_KEPT: ${{ steps.proofs.outputs.cache-hit }}\n": "",
+    }
+    for old, new in planted.items():
+        assert job.count(old) == 1 and len(_loose_proofs(job.replace(old, new))) == 1, old
 
 
 def test_the_required_check_is_green_only_when_every_step_is() -> None:
@@ -138,6 +186,9 @@ def test_a_plan_only_pull_request_runs_every_reader_of_the_plan_and_only_those_u
     whole; any other path makes every unit test run."""
     step = _job("step")
     assert "KESTREL2_WEIGHTS: ${{ runner.temp }}/measured" in step, "weights inside the checkout"
+    #: a landing, never a pull request, is measured from main's last green commit (his 27 Dec)
+    told = "KESTREL2_GREEN: ${{ github.event_name == 'push' && needs.weights.outputs.green || '' }}"
+    assert told in step and "green: ${{ steps.fetch.outputs.green }}" in _job("weights")
     made = re.findall(r"run: (mkdir .*)", step)
     assert made, "the step job writes the weights nowhere"
     for line in made:
@@ -235,7 +286,10 @@ def test_ship_refuses_a_path_outside_the_claim_and_a_red_fast_check() -> None:
     assert did == []  # refused: nothing committed, pushed or opened
 
 
-def test_a_unit_test_over_the_ceiling_fails_and_the_ceiling_only_falls() -> None:
+def test_a_unit_test_over_the_ceiling_fails_and_the_ceiling_only_falls(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("CI", "true")  # judged on GitHub, told on the PC (O655)
     spec = importlib.util.spec_from_file_location("unit_conftest", ROOT / "tests/unit/conftest.py")
     assert spec is not None and spec.loader is not None
     conftest = importlib.util.module_from_spec(spec)
@@ -300,3 +354,24 @@ def test_ship_without_a_body_file_opens_claim_title_and_the_ticks_line() -> None
     body = pr[pr.index("--body") + 1]
     assert body.startswith("Claim: desk/keeper.py\n") and "feat(keeper): x" in body
     assert "Ticks: money-x" in body and "--label" not in pr
+
+
+def test_a_step_never_sees_the_setting_of_a_landing_on_main(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Main's check is given its last green commit and a pull request's is not, so a test that read
+    it was green on every pull request and red on main (27 Dec 2026, #7935). A step runs the same
+    on both: check.py keeps the setting to itself."""
+    monkeypatch.setenv("KESTREL2_GREEN", "a-green-commit")
+    monkeypatch.setenv("KESTREL2_WEIGHTS", "handed-on")
+    seen: list[dict[str, str]] = []
+
+    def started(*_: object, env: dict[str, str], **__: object) -> subprocess.CompletedProcess[str]:
+        seen.append(env)
+        return subprocess.CompletedProcess([], 0)
+
+    monkeypatch.setattr(subprocess, "run", started)
+    assert _check_py().run("unit", ["pytest", "tests/unit"])[1] == 0
+    planted = dict(os.environ)  #: the breach: a step handed everything, as before
+    assert ["KESTREL2_GREEN" in env for env in (*seen, planted)] == [False, True]
+    assert seen[0]["KESTREL2_WEIGHTS"] == "handed-on"

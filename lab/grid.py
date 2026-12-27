@@ -23,6 +23,7 @@ from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import NDArray
 
 from desk import strategy
+from desk.spans import Timed
 from desk.store import Bar
 from lab.presets import STOP_BLOCKS, Overlay
 
@@ -54,9 +55,10 @@ class Prices:
     whole: bool  #: every price, and every sum of them a rule forms, is held exactly
     largest: Floats  #: the largest price of each bar and of every bar before it
     place: int  #: whole numbers of the last decimal place in one unit of the line's currency
+    volume: Floats  #: each bar's volume, NaN where a bar has none
 
 
-def prices(bars: Sequence[Bar]) -> Prices:
+def prices(bars: Sequence[Bar | Timed]) -> Prices:
     """The bars' highs, lows and closes as arrays, each price told apart from every other."""
     ratios = [
         [value.as_integer_ratio() for value in column]
@@ -72,8 +74,15 @@ def prices(bars: Sequence[Bar]) -> Prices:
     if len(distinct) != len(set(table.ravel().tolist())):
         raise TooClose("two prices too close for floating point to tell apart")
     whole = max(distinct, default=0) * LINEAR < EXACT
+    volume = np.array([np.nan if b.volume is None else float(b.volume) for b in bars])
     return Prices(
-        table[0], table[1], table[2], whole, np.maximum.accumulate(table.max(axis=0)), place
+        table[0],
+        table[1],
+        table[2],
+        whole,
+        np.maximum.accumulate(table.max(axis=0)),
+        place,
+        volume,
     )
 
 

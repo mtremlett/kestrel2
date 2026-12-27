@@ -108,21 +108,18 @@ REPLAYS = {
         ),
     ),
     command.ORDER_TEST: Replay(_order_test, lambda: (command._tested, command._last)),
-    **{
-        name: Replay(
-            partial(_record, file),
-            lambda: (
-                command._fresh,
-                command._record,
-                command._run_at,
-                command._unjudged,
-                command._unchecked,
-                command.CADENCE,
-                command.NO_VERDICT.pattern,
-            ),
-        )
-        for name, file in command.JOB_RECORDS
-    },
+    command.QUALITY: Replay(
+        partial(_record, dict(command.JOB_RECORDS)[command.QUALITY]),
+        lambda: (
+            command._fresh,
+            command._record,
+            command._run_at,
+            command._unjudged,
+            command._unchecked,
+            command.CADENCE,
+            command.NO_VERDICT.pattern,
+        ),
+    ),
 }
 
 

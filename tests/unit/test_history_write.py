@@ -565,6 +565,30 @@ def test_a_greenkeeper_pass_asks_every_line_a_page_when_the_broker_answers_at_on
     assert sorted(asked) == sorted(x.symbol for x in lines)
 
 
+def test_a_greenkeeper_pass_that_runs_into_a_desk_round_asks_no_page_in_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each deep page is asked at the pass's true moment: the first one due inside a desk
+    round is not sent, the pass ends there in the reader's own words."""
+    lines, asked, gone = list(POLLED_LINES[:6]), list[str](), [0.0]
+
+    def page(line: Line, _: str, __: date, at: datetime, *___: Any) -> Any:
+        if not history.quiet(at):
+            raise history.Busy(history._busy())
+        asked.append(line.symbol)
+        gone[0] += 180.0  # three minutes a page
+        return ()
+
+    monkeypatch.setattr(history, "page", page)
+    units = {x.symbol: 1 for x in lines}
+    began = datetime(2026, 11, 16, 14, 25, tzinfo=UTC)
+    told = deep_pass(
+        tmp_path / bars.LIVE, lines, units, ("5m",), began, lambda _: None, clock=lambda: gone[0]
+    )
+    assert asked == [x.symbol for x in lines[:2]]
+    assert told[-1] == history._busy()
+
+
 @pytest.fixture(autouse=True)
 def _no_deep_page(monkeypatch: pytest.MonkeyPatch) -> None:
     """The pass's deep pages dial no gateway here: the broker answers every page empty."""
@@ -637,3 +661,50 @@ def test_a_greenkeeper_pass_opens_a_write_round_only_for_bars_it_lands(
     monkeypatch.setattr(bars, "writing", counted)
     assert green(live, lines, datetime(2026, 11, 20, 18, tzinfo=UTC)) == (2, [])
     assert opened == [bars.Source.ROLLUP_1D] * 2
+
+
+LINE = next(line for line in LINES if line.symbol == "VUAG")
+PRICE = Decimal("110.5")
+
+
+def test_a_pulled_five_or_thirty_minute_bar_in_pence_among_pounds_never_lands_and_is_named(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """26 Dec (RB-703): a pulled day in pence is refused at the writer, but the broker's five and
+    thirty minute bars land unjudged: a bar a hundredfold off the line's held bars is not kept."""
+    live, keep = tmp_path / bars.LIVE, keeper(tmp_path / bars.LIVE, {"VUAG": 1})
+    start, end = datetime(2026, 11, 12, 9, 30, tzinfo=UTC), datetime(2026, 11, 13, tzinfo=UTC)
+    big = PRICE * 100
+    for frame, step in (("5m", 5), ("30m", 30)):
+        at = [start + timedelta(minutes=step * k) for k in range(4)]
+        pounds = tuple(Candle(t, PRICE, PRICE, PRICE, PRICE, 3, "ibkr") for t in at[:3])
+        assert keep(LINE, frame, pounds) == 3
+        assert keep(LINE, frame, (Candle(at[3], big, big, big, big, 3, "ibkr"),)) == 0, frame
+        held = (
+            bars.five(live, LINE, start, end)
+            if frame == "5m"
+            else bars.timed(live, LINE, frame, start, end)
+        )
+        assert [b.close for b in held] == [PRICE] * 3, frame
+        told = capsys.readouterr().err
+        assert "VUAG" in told and f"{at[3]:%Y-%m-%d %H:%M}" in told, told
+
+
+def test_one_roll_builds_hourly_bars_from_the_half_hours_it_rolls_from_five_minute_bars(
+    tmp_path: Path,
+) -> None:
+    """A line held only in five-minute bars gets its hours in that one roll."""
+    line = next(x for x in LINES if x.symbol == "VUAG")
+    price = Decimal("110.5")
+    live, keep = tmp_path / bars.LIVE, keeper(tmp_path / bars.LIVE, {"VUAG": 1})
+    open_ = datetime(2026, 11, 12, 8, 0, tzinfo=UTC)  # a London session, 08:00 to 16:30
+    fives = tuple(
+        Candle(open_ + timedelta(minutes=5 * n), price, price, price, price, 1, "ibkr")
+        for n in range(102)
+    )
+    keep(line, "5m", fives)
+    end = open_ + timedelta(days=1)
+    assert roll(live, line, end) == 34 + 17 + 9 + 3  # quarter, half, whole and four hours
+    assert len(bars.timed(live, line, "1h", EPOCH, end)) == 9
+    assert len(bars.timed(live, line, "4h", EPOCH, end)) == 3
+    assert roll(live, line, end) == 0  # a second roll adds nothing

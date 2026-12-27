@@ -56,7 +56,7 @@ def test_every_kind_of_cell_the_hover_names_says_once_whether_it_is_pulled_and_w
     for kind in Kind:
         said = Finding(MISLEADING, kind)
         monkeypatch.setattr(quality, "monitor", lambda *_a, held=said, **_k: held)
-        assert quality.run(tmp_path, NOW) == (0 if kind is Kind.FRESH else 1)
+        assert quality.run(tmp_path, NOW) == (0 if kind in (Kind.FRESH, Kind.NO_TRADE) else 1)
 
 
 def test_a_studied_line_no_source_prices_is_named_apart_and_a_traded_one_still_turns_the_light_red(

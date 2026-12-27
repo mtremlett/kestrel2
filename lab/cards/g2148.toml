@@ -1,6 +1,6 @@
 card = "reversal/g2148-back-to-back-outside-days.md"
 card_sha256 = "a71ab7c8590fa17219595edfdcf43a44d8faa350ee7500caef246b0ab8b4cce7"
-tried = ["its trial run of 22 Dec"] # judged once, by hand, the last year sealed: lab/cards_frozen.toml tells it
+tried = ["its trial run of 22 Dec", "its judged run of 23 Dec"] # lab/cards_frozen.toml tells them
 sum = "fixed" # the author: $100k a trade
 lines = ["SPY"]
 when = "every_close"

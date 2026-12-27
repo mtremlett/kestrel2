@@ -11,10 +11,11 @@ does not count)."""
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from desk import book, running
+from desk.book_fills import positions
 from desk.command import EVERY  #: how often the runner asks the desk for a step
 from desk.day_parts import records
 from desk.running_notes import Desk
@@ -28,6 +29,8 @@ class Lived:
     faults: tuple[tuple[datetime, str], ...]  #: each failed step's moment and "Kind: words"
     sent: tuple[str, ...]  #: the order ids the book says may have reached the broker, in order
     counted: bool  #: the start's day has a record and it counts; no record does not count
+    told: tuple[str, ...]  #: every message the desk sent him in the stretch, in order
+    booked: dict[str, int]  #: the shares its book holds by line once the stretch is over
 
 
 def lived(desk: Desk, start: datetime, end: datetime) -> Lived:
@@ -35,6 +38,13 @@ def lived(desk: Desk, start: datetime, end: datetime) -> Lived:
     if end <= start:
         raise ValueError(f"a rehearsal from {start} to {end} lives no step: its end must be later")
     faults: list[tuple[datetime, str]] = []
+    told: list[str] = []
+
+    def post(text: str) -> int:
+        told.append(text)
+        return real.post(text)
+
+    real, desk = desk, replace(desk, post=post)
     before, steps, now = book.reached(desk.root), 0, start
     while now < end:
         try:
@@ -46,4 +56,6 @@ def lived(desk: Desk, start: datetime, end: datetime) -> Lived:
     went = [x.order_id for x in book.chains(desk.root) if x.order_id not in before]
     sent = tuple(name for name in went if name in book.reached(desk.root))
     day = [r for r in records(desk.root) if r.day == start.date()]
-    return Lived(steps, tuple(faults), sent, bool(day) and day[-1].counts)
+    return Lived(
+        steps, tuple(faults), sent, bool(day) and day[-1].counts, tuple(told), positions(desk.root)
+    )

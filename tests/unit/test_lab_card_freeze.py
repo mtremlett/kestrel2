@@ -80,6 +80,23 @@ def test_the_batch_on_file_names_only_rows_that_are_written() -> None:
     assert set(frozen) <= set(card_rows.rows())
 
 
+def test_no_row_of_the_batch_on_file_is_refused_as_the_code_stands() -> None:
+    """RB-941: all 35 stood refused on 26 Dec, some since 25 Dec, and nothing said so."""
+    frozen = tomllib.loads(card_freeze.FROZEN_ROWS.read_text(encoding="utf-8"))["rows"]
+    assert frozen, "no row is frozen: nothing can be judged"
+    whys = {name: card_freeze.refusal(name) for name in frozen}
+    refused = [f"{n}: {why.removeprefix(f'{n}: ')}" for n, why in whys.items() if why]
+    assert not refused, (
+        f"{len(refused)} of {len(frozen)} frozen rows can no longer be judged:\n"
+        + "\n".join(refused)
+        + "\nLooking at no result, compare each row's holdings (lab.card_board.read, its `decided`)"
+        " on the same bars, by the code it was frozen on and by this. The same: write its new"
+        " lab.card_freeze.mark in lab/cards_frozen.toml with a dated note. Different: take it out"
+        " of [rows] and name it in the note with its first differing session and the commit; put"
+        " back later, it is a new try."
+    )
+
+
 def test_a_card_no_second_reader_confirmed_or_changed_since_they_did_is_never_judged(
     batch: Path,
 ) -> None:
@@ -93,12 +110,134 @@ def test_a_card_no_second_reader_confirmed_or_changed_since_they_did_is_never_ju
     assert "changed since" in (card_freeze.refusal("g2344") or "")
 
 
-def test_the_mark_covers_everything_a_daily_row_is_run_by() -> None:
-    """A block or the spec book changed after the freeze would be another rule under one mark."""
-    names = {path.name for path in card_freeze.ENGINE}
-    assert names >= {"card_rows.py", "blocks.py", "block_cards.py", "block_stops.py", "spec.py"}
-    assert names >= {"strategy.py", "card_board.py", "block_base.py", "search_sums.py"}
-    assert all(path.exists() for path in card_freeze.ENGINE)
+def test_a_rows_mark_holds_the_blocks_it_names_and_no_other() -> None:
+    """A new block no row names moves no mark; a block a row names, and what it reads, moves its."""
+    held = getattr(card_freeze, "held", None)
+    assert held is not None, "card_freeze has no held(name): every mark still holds every block"
+    gold = {path.name for path in held("g2344")}
+    assert {"g2344.toml", "card_rows.py", "spec.py", "search_sums.py", "card_dates.py"} <= gold
+    assert not gold & {"block_pnf.py", "block_weekly.py", "block_cards.py"}
+    averages = {path.name for path in held("g72")}
+    assert {"g72.toml", "block_cards.py", "block_base.py", "strategy.py", "spec.py"} <= averages
+    assert not averages & {"block_pnf.py", "block_weekly.py"}
+    assert {n for n in averages if n.startswith("block")} == {
+        *(f"block_{part}.py" for part in ("base", "oscillators", "vwap", "cards")),
+        "blocks.py",
+    }
+    for name in ("g2344", "g72"):
+        files = held(name)
+        assert files[0] == card_rows.CARDS / f"{name}.toml"
+        #: every file whole, but of the book, which g72 reads, its own blocks' lines alone
+        whole = card_freeze.mark(name) == card_freeze.digest(*files)
+        assert whole == ("blocks.py" not in {path.name for path in files})
+
+
+def test_a_block_set_up_in_the_book_holds_the_book_with_its_own_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its parameters are written where its spot is: `lab/blocks.py`, though its class is not."""
+    (tmp_path / "g1.toml").write_text('entry = "percent_b_under_run"\n', encoding="utf-8")
+    monkeypatch.setattr(card_freeze, "CARDS", tmp_path)
+    names = {path.name for path in card_freeze.held("g1")}
+    assert {"block_bands.py", "blocks.py"} <= names
+    assert not names & {"block_cards.py", "block_pnf.py"}
+
+
+def _book_reads(monkeypatch: pytest.MonkeyPatch, *edits: tuple[str, str]) -> None:
+    """The block book read as it would be with these words changed, the file itself untouched."""
+    read = Path.read_text
+
+    def edited(path: Path, encoding: str | None = None, errors: str | None = None) -> str:
+        text = read(path, encoding, errors)
+        for old, new in edits if path.name == "blocks.py" else ():
+            assert text.count(old) == 1, old
+            text = text.replace(old, new)
+        return text
+
+    monkeypatch.setattr(Path, "read_text", edited)
+
+
+def _batch_on_file() -> list[str]:
+    """The desk's own frozen rows, by id."""
+    return list(tomllib.loads(card_freeze.FROZEN_ROWS.read_text(encoding="utf-8"))["rows"])
+
+
+def test_a_block_added_to_the_list_leaves_every_frozen_mark_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """RB-944: its import, class, range and line are all another block's, and stop no row."""
+    marks = {name: card_freeze.mark(name) for name in _batch_on_file()}
+    read = [n for n in marks if any(path.name == "blocks.py" for path in card_freeze.held(n))]
+    assert len(read) > 1, "no frozen row reads the list: nothing is shown"
+    _book_reads(
+        monkeypatch,
+        (
+            "from lab.block_daily import",
+            "import math\nfrom lab.block_new import Newer\nfrom lab.block_daily import",
+        ),
+        ("\nclass Always(Block):", "\nclass Newest(Always):\n    pass\n\n\nclass Always(Block):"),
+        ("_AGO = Param(int, 1, 50)\n", "_AGO = Param(int, 1, 50)\n_NEW = Param(int, 2, 3)\n"),
+        (
+            '    "no_exit": Spot(',
+            '    "newest": Spot(Kind.ENTRY, Newest, {"n": _NEW}),\n'
+            '    "newer": Spot(Kind.EXIT, Newer, {}),\n    "no_exit": Spot(',
+        ),
+    )
+    moved = [name for name, mark in marks.items() if card_freeze.mark(name) != mark]
+    assert not moved, f"{len(moved)} of {len(marks)} marks moved by a block no row names"
+
+
+#: a row, and a change to something the block it names is made of, however far down the book
+CHANGED = {
+    "its own line": ("T5-4b", "PercentBUnderRun, {", 'PercentBUnderRun, {"m": _AGO, '),
+    "a range its line reads": ("T5-4b", "Param(int, 1, 49)", "Param(int, 1, 48)"),
+    "where its class comes from": (
+        "T5-4b",
+        "    PercentBUnderRun,\n",
+        "    X as PercentBUnderRun,\n",
+    ),
+    "its class": ("g1417", "self._test(bar.close, self._closes)\n\n\ndef", "False\n\n\ndef"),
+    "a sum its line hands its class": ("g1417", "close <= closes.low()", "close < closes.low()"),
+    "a class made by another name": ("T5-1b", "_above = partial(_Average, test=gt)", "_above = 1"),
+    "a decorator on its class": ("T5-5b", "\nclass LowerRun(", "\n@final\nclass LowerRun("),
+    "a line that belongs to no block": (
+        "T5-5b",
+        "_PCT = Param(int, 1, 50)",
+        "LowerRun.see = Always.see\n_PCT = Param(int, 1, 50)",
+    ),
+}
+
+
+@pytest.mark.parametrize("what", CHANGED)
+def test_a_change_to_a_block_a_row_names_stops_that_row_until_compared(
+    what: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The row is refused; g2344, which reads nothing of the book, is not."""
+    row, old, new = CHANGED[what]
+    kept = card_freeze.FROZEN_ROWS.read_text(encoding="utf-8").partition("[confirmed]")[2]
+    marks = "\n".join(f'{name} = "{card_freeze.mark(name)}"' for name in (row, "g2344"))
+    frozen = tmp_path / "frozen.toml"
+    frozen.write_text(f"[rows]\n{marks}\n[confirmed]{kept}", encoding="utf-8")
+    monkeypatch.setattr(card_freeze, "FROZEN_ROWS", frozen)
+    assert card_freeze.refusal(row) is None
+    _book_reads(monkeypatch, (old, new))
+    assert "changed since it was frozen" in (card_freeze.refusal(row) or ""), what
+    assert card_freeze.refusal("g2344") is None
+
+
+def test_a_family_made_in_the_list_holds_its_line_there_and_the_file_that_makes_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The trend family's ranges are the book's, its table `lab/block_trend.py`'s, whoever wrote
+    the class; a change to one family's line leaves the other's blocks alone."""
+    (tmp_path / "g1.toml").write_text('exit = "close_under_ema_stop"\n', encoding="utf-8")
+    (tmp_path / "g2.toml").write_text('entry = "lower_run"\n', encoding="utf-8")
+    monkeypatch.setattr(card_freeze, "CARDS", tmp_path)
+    assert {"block_bands.py", "block_trend.py"} <= {path.name for path in card_freeze.held("g1")}
+    family, other = card_freeze.mark("g1"), card_freeze.mark("g2")
+    _book_reads(monkeypatch, ("**_trend(DAYS_RANGE, _PCT)", "**_trend(DAYS_RANGE, _AGO)"))
+    assert card_freeze.mark("g1") != family
+    assert card_freeze.mark("g2") == other
 
 
 #: imported by the engine and no part of a rule: prices, the calendar, the ladder's own (its mark
@@ -107,16 +246,19 @@ NO_RULE = {"lines", "store", "store_parts", "venues", "judge_book", "judge_strat
 NO_RULE |= {"universe", "universe_parts", "bills", "card_freeze"}
 
 
-def test_no_module_the_engine_imports_is_left_out_of_the_mark() -> None:
-    """Read off the engine's own imports, so sums moved to another file are still under the mark."""
-    named: set[str] = set()
-    for path in card_freeze.ENGINE:
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.ImportFrom) and node.module in ("desk", "lab"):
-                named |= {alias.name for alias in node.names}
-            elif isinstance(node, ast.ImportFrom) and str(node.module).startswith(
-                ("desk.", "lab.")
-            ):
-                named.add(str(node.module).split(".")[1])
-    assert named > {"strategy_parts", "block_cards"}
-    assert named - NO_RULE <= {path.stem for path in card_freeze.ENGINE}
+def test_no_module_a_row_is_run_by_is_left_out_of_its_mark() -> None:
+    """Read off every row's own files' imports, so sums moved to another file stay under the mark;
+    the block book's (`lab.blocks`) are its other blocks, held only by the rows that name them."""
+    for name in card_rows.rows():
+        files = card_freeze.held(name)
+        named: set[str] = set()
+        for path in (path for path in files if path.suffix == ".py" and path.name != "blocks.py"):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.ImportFrom) and node.module in ("desk", "lab"):
+                    named |= {alias.name for alias in node.names}
+                elif isinstance(node, ast.ImportFrom) and str(node.module).startswith(
+                    ("desk.", "lab.")
+                ):
+                    named.add(str(node.module).split(".")[1])
+        assert named - NO_RULE - {"blocks"} <= {path.stem for path in files}, name
+        assert all(path.exists() for path in files)

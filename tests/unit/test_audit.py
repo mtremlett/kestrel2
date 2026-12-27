@@ -30,7 +30,7 @@ from desk import (
 )
 from desk import store as store_module
 from desk.bars_parts import StoreWait
-from desk.lines import LINES, POLLED_LINES, Line
+from desk.lines import LINES, POLLED_LINES, POUND, Line
 from desk.snapshot import DATABASES
 from desk.spans import Timed
 from desk.store import Bar
@@ -469,3 +469,100 @@ def test_a_number_held_only_as_a_default_or_class_attribute_moves_the_key(
         return audit._judging_code((module,), (module.__dict__["_near"],))
 
     assert key(1) != key(2)
+
+
+def test_an_audit_stopped_short_keeps_its_answers_names_the_lines_unanswered_and_the_next_run_finishes_it(  # noqa: E501 - the box's named check
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """26 Dec: 17 audits since 17 Dec killed at their three hours with no report (RB-877). A run
+    out of time stops itself, keeps what it judged and names the lines left; the next run judges
+    only those, and the two give the report one whole run gives."""
+    ten = Decimal(10)
+    days = [Bar(DAY - timedelta(n), ten, ten + 1, ten - 1, ten, 5) for n in range(4)]
+    stores = []
+    for name in ("cut", "whole"):
+        (tmp_path / name).mkdir()
+        store = tmp_path / name / "bars.db"
+        with bars.writing(store) as round_:
+            for line in LINES[:3]:
+                round_.daily(line, days)
+        stores.append(store)
+    cut, whole = stores
+    whole_report = audit.audit(whole)
+    assert "not yet answered" not in whole_report
+    read: list[Line] = []
+
+    def spy(path: Path, line: Line) -> tuple[Bar, ...]:
+        read.append(line)
+        return bars.daily(path, line)
+
+    monkeypatch.setattr("desk.audit.daily", spy)
+    first = audit.audit(cut, stop=lambda: len(read) >= 2)
+    assert len(read) == 2
+    assert "1 lines not yet answered" in first, first
+    assert first != whole_report
+    assert audit.audit(cut) == whole_report
+    assert sorted(line.symbol for line in read) == sorted(line.symbol for line in LINES[:3])
+
+
+def test_the_audit_names_a_pound_lines_day_that_moves_by_the_days_pound_rate(
+    tmp_path: Path,
+) -> None:
+    """IITU, 24 Nov 2015: a pound fund's close falls by the day's pound rate, 1.51, a day kept
+    in dollars (RB-919). The whole-store audit names that day; a pound fund's real fall of a
+    fifth is not named a dollar day."""
+    days = [d for d in (date(2015, 11, 16) + timedelta(n) for n in range(14)) if d.weekday() < 5]
+    tick = Decimal("0.001")
+
+    def bar(day: date, close: str) -> store_module.Bar:
+        price = Decimal(close)
+        return store_module.Bar(day, price, price + tick, price - tick, price, 1000)
+
+    dollars, fifth = Line("ZZDL", "LSE", "GBP", 1), Line("ZZFF", "LSE", "GBP", 1)
+    store = tmp_path / "bars.db"
+    with bars.writing(store, bars.Source.ARCHIVE) as round_:
+        round_.days(POUND, [bar(d, "1.5100") for d in days])
+    with bars.writing(store, bars.Source.STOOQ_DAILY) as round_:
+        round_.days(dollars, [bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+        round_.days(fifth, [bar(d, "5.00" if n < 4 else "4.00") for n, d in enumerate(days)])
+    _, found = audit._audited(store, "LSE", "ZZDL", bars.DAILY)
+    named = [w for w in found if days[4].isoformat() in w and "pound" in w.lower()]
+    assert len(named) == 1, found
+    _, real = audit._audited(store, "LSE", "ZZFF", bars.DAILY)
+    assert not [w for w in real if "pound" in w.lower()], real
+
+
+def test_the_audit_names_dollar_days_by_the_stores_one_rule_and_its_number_moves_the_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-919: the audit's dollar days are the store's own (store_parts.pound_days and its
+    POUND_DAY), so a day the line records as a change of quote is not named, and a change to
+    that one number moves the key that keeps each line's answer."""
+    days = [d for d in (date(2015, 11, 16) + timedelta(n) for n in range(14)) if d.weekday() < 5]
+    tick = Decimal("0.001")
+
+    def bar(day: date, close: str) -> store_module.Bar:
+        price = Decimal(close)
+        return store_module.Bar(day, price, price + tick, price - tick, price, 1000)
+
+    plain = Line("ZZDL", "LSE", "GBP", 1)
+    store = tmp_path / "bars.db"
+    with bars.writing(store, bars.Source.ARCHIVE) as round_:
+        round_.days(POUND, [bar(d, "1.5100") for d in days])
+    with bars.writing(store, bars.Source.STOOQ_DAILY) as round_:
+        round_.days(plain, [bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+    on_day = days[4].isoformat()
+
+    monkeypatch.setattr(audit, "line_of", lambda *_: plain)
+    _, found = audit._audited(store, "LSE", "ZZDL", bars.DAILY)
+    assert len([w for w in found if on_day in w and "dollar" in w.lower()]) == 1, found
+
+    requoted = Line("ZZDL", "LSE", "GBP", 1, requoted=frozenset({days[4]}))
+    monkeypatch.setattr(audit, "line_of", lambda *_: requoted)
+    _, found = audit._audited(store, "LSE", "ZZDL", bars.DAILY)
+    assert not [w for w in found if on_day in w and "dollar" in w.lower()], found
+
+    assert not hasattr(audit, "DOLLAR_DAY"), "one home for the dollar-day number"
+    before = audit._rules()
+    monkeypatch.setattr(store_parts, "POUND_DAY", Decimal("0.05"))
+    assert audit._rules() != before

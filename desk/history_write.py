@@ -12,8 +12,10 @@ import time as clocks
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
+from typing import Any
 
 from desk import backfill, bars, history, listing, paper, rollup, venues
+from desk.bars_units import LEAP
 from desk.history import Ask, Got
 from desk.lines import DEEP_LINES, POLLED_LINES, Line
 from desk.rollup import Candle
@@ -35,6 +37,37 @@ def _timed(frame: str, one: Bar | Candle) -> Timed:
     return Timed(frame, one.start, one.open, one.high, one.low, one.close, one.volume)
 
 
+def _in_unit(path: Path, line: Line, frame: str, got: tuple[Bar | Candle, ...]) -> tuple[Any, ...]:
+    """A short frame's pulled bars less those whose close is over three times, or under a third,
+    of the held bar before and of the one after it (a day's own rule, desk.bars_units): each
+    is named on stderr with its line and moment. A bar with no neighbour held is not judged."""
+    short = [b for b in got if isinstance(b, Candle)]
+    if frame == "1d" or not short:
+        return got
+    lo, hi = min(b.start for b in short) - timedelta(days=1), max(b.start for b in short)
+    hi += timedelta(days=1)
+    try:
+        read = bars.five(path, line, lo, hi) if frame == "5m" else None
+        near = read if read is not None else bars.timed(path, line, frame, lo, hi)
+    except (LookupError, FileNotFoundError):  # nothing held for the line: nothing to judge by
+        return got
+    kept: list[Any] = []
+    for one in got:
+        if not isinstance(one, Candle):
+            kept.append(one)
+            continue
+        side = [h.close for h in near if h.start < one.start][-1:]
+        side += [h.close for h in near if h.start > one.start][:1]
+        if side and all(not c / LEAP <= one.close <= c * LEAP for c in side):
+            sys.stderr.write(
+                f"{line.symbol} on {line.venue}: {one.start:%Y-%m-%d %H:%M} {frame} bar is in"
+                " another unit from the bars held beside it: not kept\n"
+            )
+            continue
+        kept.append(one)
+    return tuple(kept)
+
+
 def keeper(path: Path, units: Mapping[str, int]) -> Keep:
     """The `keep` a pull takes: each answer written to the store at path as it comes, its prices
     turned into the line's currency by the unit the broker lists the line in (units, by symbol;
@@ -45,6 +78,7 @@ def keeper(path: Path, units: Mapping[str, int]) -> Keep:
         if not isinstance(got, tuple):
             return 0
         got = tuple(history.scaled(b, units[line.symbol]) for b in got)
+        got = _in_unit(path, line, frame, got)
         with bars.writing(path, bars.Source.IBKR) as round_:
             if frame == "1d":
                 return round_.days(line, (b for b in got if isinstance(b, Bar)))
@@ -117,9 +151,12 @@ def _made(path: Path, line: Line, now: datetime, since: datetime) -> dict[str, l
     halves, fives, days, ones = (
         _held(path, line, s, now, since) for s in ("30m", "5m", "1d", "1m")
     )
-    made = {f: built(line.venue, halves, f) for f in HOURLY}
-    made |= {f: rollup.rollup(line.venue, ones, f, "1m") for f in (*FROM_ONE, "5m")}
+    made = {f: rollup.rollup(line.venue, ones, f, "1m") for f in (*FROM_ONE, "5m")}
     made |= {f: rollup.rollup(line.venue, fives, f, "5m") for f in FROM_FIVE}
+    held = {c.start for c in halves}  # a half hour held stays; the ones rolled just now fill gaps
+    halves = sorted([*halves, *(c for c in made["30m"] if c.start not in held)],
+                    key=lambda c: c.start)  # fmt: skip
+    made |= {f: built(line.venue, halves, f) for f in HOURLY}
     return {**made, "1wk": rollup.weekly(line.venue, days)}
 
 
@@ -280,25 +317,24 @@ def _walk(
     return f"{name}: stopped at its page limit", asked
 
 
+def _asker(now: datetime, wait: history.Wait, clock: history.Clock) -> Page:
+    """Each deep page asked at its true moment, now plus the time gone since: a round refuses it."""
+    began = clock()
+    return lambda x, f, e: history.page(x, f, e, now + timedelta(seconds=clock() - began), wait)
+
+
 def deep(
     path: Path, lines: Sequence[Line], units: Mapping[str, int], frame: str, year: int,
     now: datetime, wait: history.Wait, pages: int | None = None,
-    clock: Callable[[], float] = clocks.monotonic,
+    clock: history.Clock = clocks.monotonic,
 ) -> list[str]:  # fmt: skip
     """THE DEEP PULL: each line's frame of bars walked back to the first of year, a page at a time
     as the pages go on from the store's oldest broker bar; says how each line ended, in words.
     Not in a desk round: the run ends there, no page asked."""
-    began, left = clock(), pages
-    told: list[str] = []
-
-    def page(line: Line, frame: str, end: date) -> Got:
-        return history.page(line, frame, end, now + timedelta(seconds=clock() - began), wait)
-
+    ways, left, told = (_asker(now, wait, clock), keeper(path, units)), pages, list[str]()
     for line in lines:
         try:
-            ended, used = _walk(
-                path, line, frame, date(year, 1, 1), now, (page, keeper(path, units)), left
-            )
+            ended, used = _walk(path, line, frame, date(year, 1, 1), now, ways, left)
         except history.Busy as busy:
             return [*told, str(busy)]
         told.append(ended)
@@ -309,19 +345,17 @@ def deep(
 def deep_pass(
     path: Path, lines: Sequence[Line], units: Mapping[str, int], frames: Sequence[str],
     now: datetime, wait: history.Wait, pages: int | None = None,
+    clock: history.Clock = clocks.monotonic,
 ) -> list[str]:  # fmt: skip
     """THE GREENKEEPER'S DEEP PAGES: one a line a frame, each from the line's oldest broker bar
-    (a walked line costs none), asked until the broker's pacing (Busy) or `pages`, if given."""
-    told: list[str] = []
+    (a walked line costs none), asked until a round or the broker's pacing (Busy) or `pages`."""
+    told, ways = list[str](), (_asker(now, wait, clock), keeper(path, units))
     for frame in frames:
         for line in lines:
             if pages is not None and pages <= 0:
                 return told
             try:
-                ended, used = _walk(
-                    path, line, frame, EPOCH.date(), now,
-                    (lambda x, f, e: history.page(x, f, e, now, wait), keeper(path, units)), 1,
-                )  # fmt: skip
+                ended, used = _walk(path, line, frame, EPOCH.date(), now, ways, 1)
             except history.Busy as busy:
                 return [*told, str(busy)]
             told.append(ended)

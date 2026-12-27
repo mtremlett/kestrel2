@@ -17,7 +17,7 @@ from desk.broker import Crash, Fault, Pretend
 from desk.command import PREFLIGHTS
 from desk.halt import Blocker
 from desk.lines import LINES, Line
-from desk.orders import Order, Sale, Settings, stop_under
+from desk.orders import Leg, Order, Sale, Settings, charges, pennies, stop_under
 from desk.store import Bar
 
 RATES, ROOM = {"GBP": Decimal(1), "USD": Decimal("0.8")}, Settings(Decimal(234_000))
@@ -287,6 +287,34 @@ def test_it_is_sold_when_the_strategy_loses_its_standing(home: Home, how: str) -
     _sound(home)
 
 
+@pytest.mark.parametrize(
+    ("how", "why"),
+    [
+        ("dropped", "no longer names SGLN"),
+        ("refused", "refused"),
+        ("file gone", "no tickets file"),
+        ("lapsed", "lapsed"),
+    ],
+)
+def test_every_sale_of_a_ticket_keeps_its_reason_once(home: Home, how: str, why: str) -> None:
+    home.round(DAYS[1])
+    if how == "dropped":
+        home.hand(DAYS[1], (ANSWER, "passed", ["ISF"]))
+    elif how == "refused":
+        home.answer(ANSWER | {"verdict": "refused"})
+    elif how == "file gone":
+        (home.root / tickets.TICKETS_ON).unlink()
+    else:
+        home.hand(DAYS[0] - timedelta(14), (ANSWER, "passed", ["SGLN"]))
+    sold, *_ = _next(home, DAYS[2])
+    assert sold.filled == 1
+    rows = (home.root / tickets.SOLD_ON).read_text(encoding="utf-8").splitlines()
+    assert rows[0] == "order,strategy,why"
+    (row,) = rows[1:]
+    assert row.startswith(f"{sold.order_id},dual momentum,")
+    assert why in row
+
+
 def test_a_file_a_day_or_two_old_or_answered_again_alike_sells_nothing(home: Home) -> None:
     home.round(DAYS[1])
     home.answer(ANSWER | {"judged": "later"})
@@ -383,7 +411,10 @@ def test_every_ticket_sent_is_kept_once_with_what_its_strategy_was_judged_in(hom
     for _ in range(3):  #: lost, sent again, then held
         home.round(DAYS[1])
     rows = (home.root / tickets.SENT_ON).read_text(encoding="utf-8").splitlines()
-    assert rows == ["order,strategy,tier,judged", f"{ID},dual momentum,passed,{tickets.DOLLARS}"]
+    assert rows == [
+        "order,strategy,tier,judged,currency",
+        f"{ID},dual momentum,passed,{tickets.DOLLARS},0.00",
+    ]
 
 
 def test_a_ticket_that_does_not_say_what_it_was_judged_in_is_refused(home: Home) -> None:
@@ -449,3 +480,29 @@ def test_a_ticket_on_a_line_that_trades_too_little_or_nothing_known_is_refused_b
     """One share at 50 pounds is over 1% of 99 shares traded."""
     home.prices[GOLD][0] = replace(_bar(DAYS[0]), volume=volume)
     _refused(home, DAYS[1], "1% of the")
+
+
+def test_every_ticket_shows_its_currency_cost_and_every_close_a_reason(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A ticket on a dollar line keeps the pounds its conversion costs, one on a pound line none."""
+    monkeypatch.setattr(strategy, "STRATEGIES", {})
+    apple = next(x for x in LINES if x.symbol == "AAPL")
+    made = Home(tmp_path)
+    made.prices[apple] = [_bar(d) for d in DAYS]
+    made.broker = Pretend(made.prices, made.faults)
+    _ready(made)
+    made.hand(DAYS[0], (ANSWER, "passed", ["SGLN", "AAPL"]))
+    sent = made.round(DAYS[1])
+    assert sorted(s.filled for s in sent) == [1, 1], sent
+    paid = pennies(charges(apple, Leg.BUY, 1, Decimal(50), RATES["USD"]).currency)
+    assert paid > 0
+    rows = (made.root / tickets.SENT_ON).read_text(encoding="utf-8").splitlines()
+    apple_id = ID.replace("SGLN", "AAPL")
+    assert rows[0] == "order,strategy,tier,judged,currency"
+    assert sorted(rows[1:]) == sorted(
+        [
+            f"{ID},dual momentum,passed,{tickets.DOLLARS},0.00",
+            f"{apple_id},dual momentum,passed,{tickets.DOLLARS},{paid}",
+        ]
+    )

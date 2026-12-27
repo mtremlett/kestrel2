@@ -69,6 +69,14 @@ def given(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(jb, "_up", lambda: jb.BOARD_RUNGS)
 
 
+def test_every_rung_is_placed_so_the_path_keeps_no_list_of_rungs_still_to_come() -> None:
+    """Every rung that owns a planted market is placed and asked by the door, so the path check
+    keeps no list of rungs still to come: an always-empty list is dead code."""
+    placed = {p.rung.name for p in judge.PLACED} | {s.name for s in judge.SIDED}
+    assert set(judge.OWNER.values()) <= placed, set(judge.OWNER.values()) - placed
+    assert not hasattr(judge_path, "TO_COME"), "every rung is placed: no list of rungs to come"
+
+
 @pytest.mark.usefixtures("given")
 def test_the_path_check_prints_its_answer_for_the_real_steps_and_ends_cleanly(
     capsys: pytest.CaptureFixture[str],
@@ -76,7 +84,6 @@ def test_the_path_check_prints_its_answer_for_the_real_steps_and_ends_cleanly(
     """Run as a command on its planted market, the real path says one answer: with every rung on
     the board, none still to come, the planted strategy is passed and every real step answers, to
     its paper ticket; exit 0."""
-    assert judge_path.TO_COME == {}, "a rung still to come: its box is named by the final step"
     assert judge_path.main() == 0
     said = json.loads(capsys.readouterr().out)
     assert (said["ok"], said["first_broken"]) == (True, None), said
@@ -86,15 +93,12 @@ def test_the_path_check_prints_its_answer_for_the_real_steps_and_ends_cleanly(
 
 @pytest.mark.usefixtures("given")
 def test_the_path_check_walks_a_strategy_the_board_passes_through_every_real_step_to_the_ticket(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """With no rung still to come, the planted strategy passes every rung the board asks; the
     final judge's answer on the board's row is passed, kept for the sealed prices and for its year
     opened, counted by the A-GATE, named by
     promotion, and made into its paper ticket, sending nothing."""
-    to_come = set(judge_path.TO_COME)
-    monkeypatch.setattr(judge, "OWNER", {w: n for w, n in judge.OWNER.items() if n not in to_come})
-    monkeypatch.setattr(judge, "WRITTEN", tuple(r for r in judge.WRITTEN if r.name not in to_come))
     answer = judge_path.walk(judge_path.STEPS, tmp_path)
     assert [r.name for r in answer.asked] == [s.name for s in judge_path.STEPS]
     assert all(r.answered for r in answer.asked[:-1]), answer.asked

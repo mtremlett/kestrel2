@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -200,3 +201,28 @@ def test_a_kept_answer_names_the_code_that_gave_it_and_the_luck_figure_and_mark_
     again = (home / judge_final.VERDICTS).read_text(encoding="utf-8").splitlines()
     assert [json.loads(text)["luck"] for text in again] == [[4.5, 3.16], [4.5, 3.9]]
     assert judge_final.passed_strategies(home / judge_final.VERDICTS) == ("planted",)
+
+
+def test_each_rung_proof_is_said_as_it_lands_made_then_kept(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Each rung's planted proof is said on its own line as it lands: the rung, whether it
+    stands, whether it was made or kept, and its seconds, so a run cut short says how far it got."""
+    two = judge.WRITTEN[:2]
+    monkeypatch.setattr(judge_board, "BOARD_RUNGS", two)
+    monkeypatch.setattr(judge_board, "_stands", lambda rung: rung.name == two[0].name)
+    store = Store(tmp_path)
+    for came in ("made", "kept"):
+        capsys.readouterr()
+        judge_board._proved(store)
+        said = capsys.readouterr()
+        lines = [ln for ln in (said.out + said.err).splitlines() if ln.strip()]
+        assert len(lines) == 2, lines
+        for line, rung, stands in zip(lines, two, (True, False), strict=True):
+            assert re.search(rf"\b{re.escape(rung.name)}\b", line), line
+            if stands:
+                assert re.search(r"\bstands\b", line) and "not" not in line, line
+            else:
+                assert re.search(r"\bdoes not stand\b", line), line
+            assert re.search(rf"\b{came}\b", line), line
+            assert re.search(r"\d+(\.\d+)? s\b", line), line

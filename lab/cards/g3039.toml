@@ -1,5 +1,6 @@
 card = "calendar/g3039-seven-days-around-month-end-payment-cycle.md"
 card_sha256 = "fe7b054268afdc4df319af9075b220875640feaa6c2e9fb0408a17b58b8f2417"
+tried = ["its judged run of 26 Dec"] # lab/cards_frozen.toml tells it
 variant = "seven sessions around the month end on SPY"
 judged_from = "2014-01-01" # the card's KILL IT IF
 lines = ["SPY"]

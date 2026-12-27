@@ -15,7 +15,7 @@ from typing import Any
 
 from desk import bars, history, paper
 from desk.bars_form import HOLDING, same
-from desk.lines import POLLED_LINES, POUND, Line
+from desk.lines import CURRENCY, POUND, Line, held
 from desk.store import Bar, Refused
 
 
@@ -60,6 +60,56 @@ def spliced(store: Path, line: Line) -> tuple[tuple[date, date], ...]:
         for run in runs
         if far(run[0], run[0] - 1) or far(run[-1], run[-1] + 1)
     )
+
+
+def _closes(store: Path, line: Line) -> dict[date, Decimal]:
+    """Every held daily close of a line, by day."""
+    key = (line.venue, line.symbol, bars.DAILY, 0, date.max.toordinal())
+    with closing(bars.opened(bars.files(store)[bars.DAILY], reader=True)) as one:
+        held = sorted(one.execute(HOLDING, key))
+    return {date.fromordinal(row[0]): Decimal(row[4]) for row in held}
+
+
+def dollar_days(store: Path, line: Line) -> tuple[date, ...]:
+    """Each day of a pound line whose close moves from the held day before by that day's stored
+    pound rate, up or down, within 2 in 100: a day kept in dollars. None for any other line or a
+    day with no rate. Nothing is changed by asking."""
+    if line.currency != "GBP":
+        return ()
+    rates, closes = _closes(store, POUND), _closes(store, line)
+    days = sorted(closes)
+    return tuple(
+        day
+        for before, day in zip(days, days[1:], strict=False)
+        if day in rates
+        and closes[day] > 0
+        and any(
+            abs(ratio - rates[day]) <= Decimal("0.02") * rates[day]
+            for ratio in (closes[before] / closes[day], closes[day] / closes[before])
+        )
+    )
+
+
+def dollar_stretches(store: Path, line: Line) -> tuple[tuple[date, date], ...]:
+    """Each stretch of days a pound line was kept in dollars, first day to last: from its first
+    held day when its first pound move is a fall, else from a rise by the day's pound rate to the
+    day before the fall back. A stretch never closed by a fall is not named. Nothing is changed."""
+    closes, rates = _closes(store, line), _closes(store, POUND)
+    days = sorted(closes)
+    moves = dollar_days(store, line)
+    found: list[tuple[date, date]] = []
+    start: date | None = None
+    for n, day in enumerate(moves):
+        previous = days[days.index(day) - 1]
+        falls = closes[previous] > closes[day]
+        if falls and start is None and n == 0:
+            start = days[0]
+        if falls and start is not None:
+            found.append((start, previous))
+            start = None
+        elif not falls and rates[day] > 0:
+            start = day
+    return tuple(found)
 
 
 class _Trial(Exception):
@@ -150,16 +200,17 @@ def _broker(home: Path, now: datetime) -> Ask:
 
 def main(store: Path, argv: Sequence[str], ask: Ask) -> int:
     """`SYMBOL FIRST LAST [WRITE]`: the stretch asked of the source and each day it would change
-    printed with its old and new close; written only when told WRITE. 1 on an unknown line (before
-    anything is asked), an empty answer or a refusal, the store unchanged."""
+    printed with its old and new close; written only when told WRITE. 1 on a symbol the store
+    holds in no venue or two (before anything is asked), an empty
+    answer or a refusal, the store unchanged."""
     if len(argv) not in (3, 4) or (len(argv) == 4 and argv[3] != "WRITE"):
         sys.stderr.write("USAGE: SYMBOL FIRST LAST [WRITE]\n")
         return 1
-    lines = {line.symbol: line for line in POLLED_LINES}
-    if argv[0] not in lines:
-        sys.stderr.write(f"UNKNOWN SYMBOL: {argv[0]} is not a line the keeper polls\n")
+    homes = [held(venue, argv[0]) for venue in CURRENCY if _closes(store, held(venue, argv[0]))]
+    if len(homes) != 1:
+        sys.stderr.write(f"UNKNOWN SYMBOL: {argv[0]} is held in {len(homes)} venues, not one\n")
         return 1
-    line, first, last = lines[argv[0]], date.fromisoformat(argv[1]), date.fromisoformat(argv[2])
+    line, first, last = homes[0], date.fromisoformat(argv[1]), date.fromisoformat(argv[2])
     try:
         answers = list(ask(line, first, last))
         if not answers:

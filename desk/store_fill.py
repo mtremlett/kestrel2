@@ -98,7 +98,6 @@ def scan(home: Path, due: Mapping[str, date]) -> Seen:
     seen: Seen = {}
     for venue, symbol, span, at in sorted(r for r in rows if r[0] in due):  # the newest is last
         day = date.fromordinal(at) if span == DAILY else (EPOCH + timedelta(seconds=at)).date()
-        # a weekly as desk.quality judges it: a week's grace from its Monday
         fresh = due[venue] - timedelta(due[venue].weekday() + 7 if span == "1wk" else 0)
         seen.setdefault((venue, symbol), {})[span] = day, day >= fresh
     return seen
@@ -193,7 +192,7 @@ def owed(
         tier = next((n for n, t in enumerate(given.tiers) if key in t), len(given.tiers))
         last = reach(got, due[key[0]])
         deep = store_depth.owed_back((first or {}).get(key, {}), today)
-        reach_of = {s: today - timedelta(store_depth.HELD_BACK[s]) for s in deep}  # else 1m's
+        reach_of = {s: store_depth.reach(s, today) for s in deep}  # else 1m's
         wants = {(3, d, s if d == reach_of[s] else "roll", d) for s, (d, _) in deep.items()}
         owes = _owes(got) + [(3, d, s, d) for s, d in (gaps or {}).get(key, {}).items()]
         for kind, day, frame, since in owes + list(wants) if key in given.known else ():
@@ -393,7 +392,8 @@ class Batch:
             with bars.writing(self.home / bars.LIVE, bars.Source.BACKFILL) as round_:
                 return round_.timed(one, span, bits)
 
-        new = [b for b in got if b.start.date() >= page.since]
+        live = venues.open_at(line.venue, self.now)  # a session still trading is never kept
+        new = [b for b in got if page.since <= b.start.date() and (not live or b.start < live.open)]
         self.put(page, new, 1, keep, (page.since, (self.now + timedelta(1)).date()), "archived")
 
     def sight(self) -> None:
@@ -493,8 +493,8 @@ def _fetch(b: Batch, asks: list[Page], open_: int) -> None:
 
 
 def _holes_kept(home: Path, notes: dict[str, Any], now: datetime) -> dict[Key, dict[str, date]]:
-    """The holes owed: the earlier passes' kept in the notes, plus those found after the day before
-    the last pass's; that day is kept, so no pass re-walks the whole history."""
+    """The holes owed: the earlier passes' kept in the notes (each checked again), plus those found
+    after the last pass's day; the next search starts from yesterday, whatever is still owed."""
     kept = notes.get("holes") or {"day": None, "found": []}
     since = date.fromisoformat(kept["day"]) if kept["day"] else None
     out: dict[Key, dict[str, date]] = {}
@@ -503,14 +503,14 @@ def _holes_kept(home: Path, notes: dict[str, Any], now: datetime) -> dict[Key, d
         low = (date.fromisoformat(day).toordinal() - 719163) * 86400
         if not _both(home, sql, venue, symbol, span, low, low + 86400):  # else it was filled
             out.setdefault((venue, symbol), {})[span] = date.fromisoformat(day)
+        else:  # filled: the line's later holes are searched for from that day
+            back = date.fromisoformat(day) - timedelta(1)
+            since = None if kept["day"] is None else min(since or back, back)
     for key, spans in holes(home, since).items():
         for span, day in spans.items():
             out.setdefault(key, {})[span] = min(day, out.get(key, {}).get(span, day))
     found = [[*k, s, d.isoformat()] for k, spans in out.items() for s, d in spans.items()]
-    cursor = min(
-        [now.date() - timedelta(1)] + [d - timedelta(1) for v in out.values() for d in v.values()]
-    )
-    notes["holes"] = {"day": cursor.isoformat(), "found": found}
+    notes["holes"] = {"day": (now.date() - timedelta(1)).isoformat(), "found": found}
     return out
 
 

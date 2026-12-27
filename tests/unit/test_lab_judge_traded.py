@@ -59,7 +59,13 @@ def _planted(
         pounds = [float(rates[d]) if london.currency == "GBP" else 1.0 for d in days]
         worth = [100 * yearly ** _years(d) * r for d, r in zip(days, pounds, strict=True)]
         held[london.symbol] = _bars(days, worth)
-    return lambda line: held[line.symbol], rates
+
+    def door(line: Line) -> Sequence[Bar]:
+        if line.symbol not in held:
+            raise ValueError(f"the store holds no {line.symbol}")
+        return held[line.symbol]
+
+    return door, rates
 
 
 def test_a_dollar_edge_the_currency_eats_is_seen_beside_it_and_gets_no_ticket() -> None:
@@ -214,7 +220,8 @@ def test_every_printed_figure_is_the_one_worked_by_hand(monkeypatch: pytest.Monk
     assert free.words() == (
         f"2017-02-01 to 2025-12-31, after costs: on the US funds in dollars {got.dollars:.2%} a"
         f" year, on the London lines in pounds {yearly(vusa, 0):.2%} a year (doubled costs"
-        f" {yearly(vusa, 0):.2%}, dividends not counted, the dollar moved {move:.2%} a year"
+        f" {yearly(vusa, 0):.2%}, {jt.london()[0].symbol}'s dividends not counted, the dollar moved"
+        f" {move:.2%} a year"
         f" against the pound), priced by {orders.BROKER}"
     )
 
@@ -326,3 +333,38 @@ def test_the_boards_own_command_prints_both_figures_on_the_strategys_one_row(
     row, holding = capsys.readouterr().out.splitlines()
     assert row.startswith(f"{HOLDS}: ") and row.endswith(jt.read(HOLDS, door, rates).words())
     assert holding.startswith("holding US shares: ")
+
+
+def test_a_london_line_kept_with_its_dividends_is_judged_with_them_and_one_without_is_named() -> (
+    None
+):
+    """The pound figure reads a London line's dividend twin when the store keeps one: 3% a year
+    paid out lifts a 6% line to about 9%, and no word says its dividends are missing; a line whose
+    twin is not kept is judged as traded and named as not counted, never the whole row."""
+    planted, rates = _planted(fall=0.0)
+    vusa = jt.london()[0]
+    paid = {
+        vusa.symbol + TAG: [
+            replace(bar, close=bar.close * Decimal(str(round(1.03 ** _years(bar.day), 8))))
+            for bar in planted(vusa)
+        ]
+    }
+
+    def door(line: Line, twins: dict[str, list[Bar]]) -> Sequence[Bar]:
+        try:
+            return twins.get(line.symbol) or planted(line)
+        except KeyError:
+            raise ValueError(f"the store holds no {line.symbol}") from None
+
+    kept = jt.read(HOLDS, lambda line: door(line, paid), rates)
+    assert isinstance(kept, jt.Traded)
+    assert kept.pounds == pytest.approx(1.06 * 1.03 - 1, abs=0.004)
+    assert "not counted" not in kept.words()
+    bare = jt.read(HOLDS, lambda line: door(line, {}), rates)
+    assert isinstance(bare, jt.Traded)
+    assert bare.pounds == pytest.approx(0.06, abs=0.004)
+    assert f"{vusa.symbol}'s dividends not counted" in bare.words()
+    stale = {vusa.symbol + TAG: paid[vusa.symbol + TAG][:-5]}
+    old = jt.read(HOLDS, lambda line: door(line, stale), rates)
+    assert isinstance(old, jt.Traded)
+    assert f"{vusa.symbol}'s dividends not counted" in old.words()

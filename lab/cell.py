@@ -37,18 +37,50 @@ from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal, localcontext
 from pathlib import Path
+from typing import Any
+
+import numpy as np
 
 from desk.lines import Line
-from desk.spans import DAILY, SPANS
+from desk.spans import DAILY, SPANS, Timed
 from desk.store import Bar
 from desk.strategy import ARITHMETIC, STRATEGIES, Action, Rule, _run
-from lab import grid, rulebook
+from lab import (
+    grid,
+    grid_bands_revert,
+    grid_ema_reclaim,
+    grid_ichimoku,
+    grid_money_flow,
+    grid_relvolume,
+    grid_roc,
+    grid_rsi_momentum,
+    grid_rsi_range,
+    grid_rsi_revert,
+    grid_sar,
+    grid_stoch_rsi,
+    grid_volume,
+    grid_zscore,
+    rulebook,
+)
+from lab.block_trend import AdxOver
 from lab.intraday_names import INTRADAY_NAMES
 from lab.presets import STOP_BLOCKS, Overlay
 from lab.spec import Holding, Reads, SpecRule
 
 ROOT = Path(__file__).parents[1]
 CELL = "lab.cell"  #: this module, the foot of the ladder
+
+
+def searched(name: str) -> tuple[str, tuple[int, ...]] | None:
+    """A searched family with one setting after it, `family[1,2,3]`, as the family and its whole
+    numbers; any other name (a plain one, an unknown family, a setting not whole) is None."""
+    head, bracket, rest = name.partition("[")
+    if not bracket or head not in FAMILIES or not rest.endswith("]"):
+        return None
+    parts = rest[:-1].split(",")
+    if not all(p.isascii() and p.isdigit() for p in parts):
+        return None
+    return head, tuple(int(p) for p in parts)
 
 
 @dataclass(frozen=True, init=False)
@@ -64,7 +96,11 @@ class Cell:
     ) -> None:
         if not isinstance(line, Line):
             raise TypeError(f"a cell names a Line, not {type(line).__name__} {line!r}")
-        if strategy not in STRATEGIES and not (span != DAILY and strategy in INTRADAY_NAMES):
+        if (
+            strategy not in STRATEGIES
+            and searched(strategy) is None
+            and not (span != DAILY and strategy in INTRADAY_NAMES)
+        ):
             rulebook.rule(strategy)  #: refuses a name the rule book does not know
         if span not in SPANS:
             raise ValueError(f"{span!r} is no span the store holds: one of {', '.join(SPANS)}")
@@ -335,7 +371,113 @@ def _held(cell: Cell, bars: Sequence[Bar], fed: bool = False, prices: Priced = N
 
 
 #: The families the fast engine answers for many settings at once, searched by `grid_search`.
-FAMILIES = {"ema_cross": grid.ema_cross}
+def _turned(held: grid.Bools) -> tuple[grid.Bools, grid.Bools]:
+    """Enter on the bar a rule first turns in; stay while it stays in."""
+    return held & ~np.c_[np.zeros(len(held), dtype=np.bool_), held[:, :-1]], held
+
+
+def _roc(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bools, grid.Bools]:
+    """Rate of change: (length, level)."""
+    return _turned(grid_roc.held(p.close, [(n, level) for n, level in settings]))
+
+
+def _ichimoku(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bools, grid.Bools]:
+    """Ichimoku: (short, middle, long)."""
+    spans = [(a, b, c) for a, b, c in settings]
+    return _turned(grid_ichimoku.held(p.high, p.low, p.close, spans))
+
+
+def _sar(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bools, grid.Bools]:
+    """Parabolic SAR: (step, ceiling), each in hundredths."""
+    step, ceiling = (np.array([s[k] / 100 for s in settings]) for k in (0, 1))
+    return _turned(grid_sar.parabolic_long(p.high, p.low, p.close, step, ceiling).T)
+
+
+def _obv(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bools, grid.Bools]:
+    """On-balance volume: (average length). Volume missing or below nothing is refused."""
+    return _turned(grid_volume.obv_held("line", p.close, p.volume, [n for (n,) in settings]))
+
+
+Family = Callable[[grid.Prices, Any], tuple[grid.Bools, grid.Bools]]
+
+
+def _called(answer: tuple[grid.Bools, grid.Bools, grid.Bools]) -> tuple[grid.Bools, grid.Bools]:
+    """A file's buy, stay and doubt: a bar floating point cannot call goes to the desk's engine."""
+    enter, stay, unsure = answer
+    if unsure.any():
+        raise grid.TooClose("a bar floating point cannot call")
+    return enter, stay
+
+
+def _z_score(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bools, grid.Bools]:
+    """Z-score: (length, entry, exit), both deviations in tenths."""
+    tenths = [(n, Decimal(i).scaleb(-1), Decimal(o).scaleb(-1)) for n, i, o in settings]
+    return _called(grid_zscore.family(p.close, tenths))
+
+
+def _closes(own: Callable[..., tuple[grid.Bools, grid.Bools, grid.Bools]]) -> Family:
+    """A family of its own file that reads the closes alone, its settings as the file takes them."""
+
+    def run(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bools, grid.Bools]:
+        return _called(own(p.close, settings))
+
+    return run
+
+
+def _money_flow(
+    p: grid.Prices, settings: Sequence[tuple[int, ...]]
+) -> tuple[grid.Bools, grid.Bools]:
+    """Money flow: (length, buy, sell). Volume missing or below nothing is refused."""
+    spans = [(n, a, b) for n, a, b in settings]
+    return _called(grid_money_flow.family(p.high, p.low, p.close, p.volume, spans, line="line"))
+
+
+def _heavy_volume(
+    p: grid.Prices, settings: Sequence[tuple[int, ...]]
+) -> tuple[grid.Bools, grid.Bools]:
+    """Heavy-volume breakout: (volume length, multiple in tenths, high length); his stops sell.
+    Volume missing or below nothing is refused."""
+    spans = [(n, tenths / 10, h) for n, tenths, h in settings]
+    fires = grid_relvolume.breakout_fires("line", p.high, p.close, p.volume, spans)
+    return fires, np.ones_like(fires)
+
+
+def _tenths(rule: Family, at: int) -> Family:
+    """A family whose setting number `at` is a decimal: the search lists it in tenths."""
+
+    def run(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bools, grid.Bools]:
+        return rule(p, [(*s[:at], Decimal(s[at]).scaleb(-1), *s[at + 1 :]) for s in settings])
+
+    return run
+
+
+FAMILIES: dict[str, Family] = {
+    "obv": _obv,
+    "rel_volume_breakout": _heavy_volume,
+    "ema_cross": grid.ema_cross,
+    "triple_ema_stack": grid.triple_ema_stack,
+    "price_vs_ema_vs_time": grid.price_vs_ema_vs_time,
+    "donchian_breakout": grid.donchian_breakout,
+    "keltner_breakout": _tenths(grid.keltner_breakout, 2),
+    "bb_squeeze_breakout": _tenths(grid.bb_squeeze_breakout, 2),
+    "macd_zero_cross": grid.macd_zero_cross,
+    "cci_trend": grid.cci_trend,
+    "cci_mean_revert": grid.cci_mean_revert,
+    "rsi_trend_50": grid.rsi_trend_50,
+    "ema_distance_revert": _tenths(grid.ema_distance_revert, 1),
+    "williams_r": grid.williams_r,
+    "roc": _roc,
+    "ichimoku": _ichimoku,
+    "parabolic_sar": _sar,
+    "z_score_mean_revert": _z_score,
+    "rsi_range_grid": _closes(grid_rsi_range.family),
+    "stoch_rsi_revert": _closes(grid_stoch_rsi.family),
+    "mfi_revert": _money_flow,
+    "rsi_mean_revert": _closes(grid_rsi_revert.family),
+    "ema_pullback_reclaim": _closes(grid_ema_reclaim.family),
+    "rsi_momentum_ema": _closes(grid_rsi_momentum.family),
+    "bbands_mean_revert": _closes(grid_bands_revert.family),
+}
 Decided = (
     list[tuple[int, int | None]] | str
 )  #: the bars each buy and sale was decided on, or why not
@@ -349,18 +491,35 @@ def _stopped(rule: tuple[grid.Bools, grid.Bools], p: grid.Prices, stop: Overlay)
         return str(fault)
 
 
+def _strong(bars: Sequence[Bar | Timed], adx: tuple[int, int]) -> grid.Bools:
+    """Whether the lab's bar-by-bar trend-strength filter (length, level) holds after each bar."""
+    if adx[0] < 1:
+        raise ValueError(f"ADX length {adx[0]} is under one")
+    block = AdxOver(*adx)
+    seen = (Bar(date.min, b.open, b.high, b.low, b.close, 0) for b in bars)
+    return np.array([block.see(b, holding=False) for b in seen], dtype=np.bool_)
+
+
 def family(
-    name: str, bars: Sequence[Bar], settings: Sequence[tuple[int, ...]]
+    name: str,
+    bars: Sequence[Bar | Timed],
+    settings: Sequence[tuple[int, ...]],
+    adx: tuple[int, int] | None = None,
 ) -> list[dict[Overlay, Decided]]:
     """Each setting's trades under each of his stops, from the fast engine, the one reader of its
-    arrays (canon B2); a batch floating point cannot call is tried one by one."""
+    arrays (canon B2); a batch floating point cannot call is tried one by one. With `adx` (length,
+    level) it buys only after a bar whose trend strength stands over the level."""
+    strong = None if adx is None else _strong(bars, adx)
     p = grid.prices(bars)
     try:
         enter, stay = FAMILIES[name](p, settings)
     except grid.TooClose as fault:
         if len(settings) > 1:
-            return [row for one in settings for row in family(name, bars, [one])]
+            more = () if adx is None else (adx,)
+            return [row for one in settings for row in family(name, bars, [one], *more)]
         return [dict.fromkeys(STOP_BLOCKS, str(fault))]
+    if strong is not None:
+        enter = enter & strong
     return [
         {s: _stopped((enter[n], stay[n]), p, s) for s in STOP_BLOCKS} for n in range(len(settings))
     ]

@@ -46,7 +46,7 @@ def written() -> dict[str, object]:
     functions, have none, nor has the frozen list's, a file each. The zoo's daily rules are
     these under other names."""
     every: dict[str, object] = dict.fromkeys(EIGHT)
-    for home in (rulebook.rules(), GRIMES, WIRING, ZOO_RULES, intraday.RULES):
+    for home in (rulebook.rules(), GRIMES, WIRING, ZOO_RULES, intraday.RULES, intraday.UNSET_RULES):
         every.update(home)
     return every | dict.fromkeys(search_door.names())
 

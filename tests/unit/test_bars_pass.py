@@ -173,3 +173,28 @@ def test_a_read_that_never_ends_is_interrupted_in_a_pass_too(
     for worker in set(threading.enumerate()) - before:
         worker.join(5)
         assert not worker.is_alive()  # interrupted, so the given-up thread ends
+
+
+def test_a_read_a_pass_has_answered_with_nothing_committed_since_asks_the_store_one_question(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, opener = _store(tmp_path, 3), bars.opened
+    said: list[str] = []
+
+    def tracing(file: Path, reader: bool = False) -> sqlite3.Connection:
+        held = opener(file, reader)
+        if reader:
+            held.set_trace_callback(said.append)
+        return held
+
+    monkeypatch.setattr(bars, "opened", tracing)
+    with bars_read.one_pass():
+        assert bars.daily(store, LINE) == _days(3)
+        said.clear()
+        assert bars.daily(store, LINE) == _days(3)
+        assert len(said) == 1 and "data_version" in said[0], said  # no read begun for it
+        with bars.writing(store) as round_:  # the held answer no longer stands
+            round_.daily(LINE, _days(4))
+        assert bars.daily(store, LINE) == _days(4)
+        with pytest.raises(LookupError, match=f"daily bars for {OTHER.symbol}"):
+            bars.daily(store, OTHER)

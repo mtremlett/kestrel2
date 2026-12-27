@@ -7,7 +7,9 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import bars, keeper, keeper_receipt, venues
+import pytest
+
+from desk import bars, keeper, keeper_live, keeper_receipt, live, venues
 from desk.bars import Five, Source
 from desk.lines import Line
 from desk.store import Bar
@@ -47,23 +49,41 @@ def test_a_line_whose_newest_bar_ended_ten_minutes_ago_is_never_parked_as_late(
 def test_a_traded_line_whose_five_minute_feed_runs_twelve_minutes_late_is_named_late_never_green(
     tmp_path: Path,
 ) -> None:
-    """22 Dec from 08:43: London's five-minute bars came 10 to 14 minutes late in every round,
-    and the keeper's run read as well as on a timely day, since it parks a line only past 15
-    minutes (root-blocker row 614: LATE, MISSING and BLIND are three names; green under 7)."""
-    at = [_bar(m, 100) for m in (5, 10, 15, 20, 25, 30)]
-    hot, (timely, slow, later, none) = tmp_path / keeper.HOT, LINES
+    """22 Dec: bars came 10 to 14 minutes late and read as well; green under 7 (row 614)."""
+    hot, (_, slow, *_) = tmp_path / keeper.HOT, LINES
     with bars.writing(hot, Source.IBKR) as kept:
-        kept.five(timely, [at[1], at[0]])  # the newest ended at NOW
-        kept.five(slow, [at[3], at[2]])  # the newest ended 10 minutes before NOW
-        kept.five(later, [at[5], at[4]])  # the newest ended 20 minutes before NOW
-    told = keeper.watch(hot, [timely, slow, later, none], NOW + timedelta(minutes=2))
-    assert told["A"].startswith("green") and "2 minutes" in told["A"], told
-    assert told["B"].startswith("LATE") and "12 minutes" in told["B"], told
-    assert told["C"].startswith("LATE") and "22 minutes" in told["C"], told
-    assert told["D"].startswith("MISSING") and "minutes" not in told["D"], told
+        kept.five(slow, [_bar(15, 100)])  # ends 10 minutes before NOW
     six = keeper.watch(hot, [slow], NOW - timedelta(minutes=4))  # 6 minutes behind: green
     assert six["B"].startswith("green") and "6 minutes" in six["B"], six
     assert keeper.watch(hot, [slow], NOW - timedelta(minutes=115)) == {}  # London just opened
+
+
+def test_a_line_three_five_minute_bars_behind_is_named_blind_and_a_slower_one_late(
+    tmp_path: Path,
+) -> None:
+    """RB-887: LATE, MISSING and BLIND are three names; a feed three bars behind is BLIND."""
+    hot, (timely, slow, stopped, none) = tmp_path / keeper.HOT, LINES
+    with bars.writing(hot, Source.IBKR) as kept:
+        kept.five(timely, [_bar(5, 100)])  # ends at NOW
+        kept.five(slow, [_bar(15, 100)])  # ends 10 minutes before NOW
+        kept.five(stopped, [_bar(25, 100)])  # ends 20 minutes before NOW
+    told = keeper.watch(hot, [timely, slow, stopped, none], NOW + timedelta(minutes=2))
+    assert told["A"].startswith("green") and "2 minutes" in told["A"], told
+    assert told["B"].startswith("LATE") and "12 minutes" in told["B"], told
+    assert told["C"].startswith("BLIND") and "22 minutes" in told["C"], told
+    assert told["D"].startswith("MISSING") and "minutes" not in told["D"], told
+    edge = keeper.watch(hot, [slow], NOW + timedelta(minutes=4))
+    assert edge["B"].startswith("LATE") and "14 minutes" in edge["B"], edge
+    past = keeper.watch(hot, [slow], NOW + timedelta(minutes=5))
+    assert past["B"].startswith("BLIND") and "15 minutes" in past["B"], past
+    venue = keeper.watch(hot, [slow, stopped], NOW + timedelta(minutes=2))
+    assert "login" in venue["LSE"], venue
+    said = [
+        words
+        for minute in range(1, 31)
+        for words in keeper.alarms(hot, [slow], NOW + timedelta(minutes=minute))
+    ]
+    assert len(said) == 1 and "B" in said[0], said
 
 
 def test_a_venue_whose_every_line_runs_late_is_named_once_with_the_market_data_login_first(
@@ -185,3 +205,60 @@ def test_every_london_line_late_together_names_the_whole_feed_delayed_and_its_lo
     with bars.writing(hot, Source.IBKR) as kept:
         kept.five(first, [bar(5)])
     assert "LSE" not in keeper.watch(hot, [first, second], now), "one line on time is no delay"
+
+
+def test_a_feed_stopped_ten_minutes_is_one_stale_alarm_and_one_well_and_a_shut_market_none(
+    tmp_path: Path,
+) -> None:
+    """RB-887: a planted feed that stops for ten minutes gives one alarm, not ten; one message
+    when it is well again; a shut market gives none."""
+    hot, line = tmp_path / keeper.HOT, Line("FEEDX", "LSE", "GBP", 1)
+    with bars.writing(hot, Source.IBKR) as kept:
+        kept.five(line, [_bar(10, 100), _bar(5, 100)])  # the newest ends at NOW
+    said = [
+        told
+        for minute in range(1, 18)
+        for told in keeper.alarms(hot, [line], NOW + timedelta(minutes=minute))
+    ]
+    assert len(said) == 1 and "FEEDX" in said[0], said
+    with bars.writing(hot, Source.IBKR) as kept:
+        kept.five(line, [_bar(-15, 100)])  # ends at NOW + 20 minutes
+    well = keeper.alarms(hot, [line], NOW + timedelta(minutes=21))
+    assert len(well) == 1 and "FEEDX" in well[0] and well != said, well
+    assert keeper.alarms(hot, [line], NOW + timedelta(minutes=22)) == []
+    saturday = datetime(2026, 11, 14, 10, tzinfo=UTC)
+    shut = [
+        told
+        for minute in range(20)
+        for told in keeper.alarms(hot, [line], saturday + timedelta(minutes=minute))
+    ]
+    assert shut == []
+
+
+def test_the_minute_run_says_each_traded_lines_age_and_a_stopped_feed_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """RB-986: the one-minute run says each traded line's age and a stale feed once, not the
+    five-minute plain run alone; the round's own words stay first, a shut market adds nothing."""
+    line = Line("FEEDM", "LSE", "GBP", 1)
+    with bars.writing(tmp_path / keeper.HOT, Source.IBKR) as kept:
+        kept.five(line, [_bar(10, 100), _bar(5, 100)])  # the newest ends Mon 16 Nov 10:00
+    monkeypatch.setattr(keeper, "TRADED", (line,))
+    monkeypatch.setattr(keeper, "POLLED_LINES", (line,))  # the receipt reads this line alone
+    monkeypatch.setattr(live, "minutes", lambda *_, **__: None)
+    round_ = "live: one-minute bars asked for 1 lines, 0 stale"
+    monkeypatch.setattr(keeper_live, "minute_round", lambda *_: (round_, []))
+    runs: dict[int, list[str]] = {}
+    for minute in range(1, 18):
+        assert keeper.main(tmp_path, NOW + timedelta(minutes=minute), ["--live"]) == 0
+        runs[minute] = capsys.readouterr().out.splitlines()
+        assert runs[minute][0] == round_, runs[minute]
+        assert any("FEEDM" in words for words in runs[minute][1:]), (minute, runs[minute])
+    assert "green" in " ".join(runs[6][1:]) and "LATE" in " ".join(runs[7][1:]), runs
+    assert "BLIND" in " ".join(runs[15][1:]), runs[15]
+    gone = [w for said in runs.values() for w in said if "FEEDM feed has gone stale" in w]
+    assert len(gone) == 1, runs
+    assert keeper.alarms(tmp_path / keeper.HOT, [line], NOW + timedelta(minutes=17)) == []
+    saturday = datetime(2026, 11, 14, 10, 7, tzinfo=UTC)
+    assert keeper.main(tmp_path, saturday, ["--live"]) == 0
+    assert capsys.readouterr().out.splitlines() == [round_]

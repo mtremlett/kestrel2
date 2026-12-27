@@ -6,21 +6,81 @@ are kept for the later years alone, a row a line. Each setting and stop is score
 the luck mark the count of tries sets. The tries are every setting times every stop; one the
 arithmetic cannot call (never in a trade, or flat) is counted but not scored. A line with a bar
 of the sealed last year, or
-with later days unlike the other lines', is refused by its name."""
+with later days unlike the other lines', is refused by its name. A family written in the rule
+book's ranges is handed to the engine in the engine's order (`ENGINE_ORDER`), the numbers it does
+not write read from its rule book row, a decimal in tenths; finds and tries keep the written."""
 
 from __future__ import annotations
 
+import os
+import sys
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date
+from decimal import Decimal
+from functools import partial
+from pathlib import Path
 from typing import cast
 
 import numpy as np
 from numpy.typing import NDArray
 
+from desk.lines import Line
 from desk.store import Bar
-from lab import cell, grid_search, judge_luck, judge_tries, pooled_search, pooled_sets
+from lab import (
+    cell,
+    grid_finds,
+    grid_queue,
+    grid_search,
+    history_bars,
+    judge_luck,
+    judge_tries,
+    pooled_search,
+    pooled_sets,
+    rulebook,
+    universe,
+)
 from lab.presets import STOP_BLOCKS
+
+#: Each family whose written settings follow its rule book ranges, not the engine: the places and
+#: numbers the engine reads, in its order (RB-996). Any other family is handed as written.
+ENGINE_ORDER: dict[str, tuple[tuple[str, str], ...]] = {
+    "williams_r": (("entry", "n"), ("entry", "pct"), ("exit", "pct")),
+    "keltner_breakout": (("entry", "n"), ("entry", "atr"), ("entry", "mult")),
+    "bb_squeeze_breakout": (("entry", "n"), ("entry", "look"), ("entry", "k")),
+    "macd_zero_cross": (("entry", "n"), ("entry", "slow"), ("filter", "n")),
+    "cci_trend": (("entry", "n"), ("entry", "level"), ("filter", "n")),
+    "cci_mean_revert": (("entry", "n"), ("entry", "level"), ("exit", "level")),
+    "ema_distance_revert": (("entry", "n"), ("entry", "pct")),
+    "rsi_mean_revert": (("entry", "n"), ("filter", "n"), ("entry", "pct"), ("exit", "pct")),
+    "rsi_momentum_ema": (
+        *(("filter", "n"), ("stop", "n")),
+        *(("entry", "n"), ("entry", "pct"), ("exit", "pct")),
+    ),
+}
+
+
+def _tenths(value: int | Decimal) -> int:
+    """A whole number as it is; a decimal in tenths, one finer refused."""
+    if isinstance(value, int):
+        return value
+    if (tenths := value.scaleb(1)) != tenths.to_integral_value():
+        raise ValueError(f"{value} is finer than the tenths the engine reads")
+    return int(tenths)
+
+
+def handed(family: str, written: pooled_sets.Setting) -> tuple[int, ...]:
+    """The written setting as the engine reads it: in its order, the rest from the rule book."""
+    if family not in ENGINE_ORDER:
+        return cast("tuple[int, ...]", tuple(written))
+    spec = rulebook.specs()[family]
+    given = {
+        (place, param): value
+        for (places, param), value in zip(spec.ranges, written, strict=True)
+        for place in places.split("+")
+    }
+    read = (given.get((p, n), spec.params[p][n]) for p, n in ENGINE_ORDER[family])
+    return tuple(_tenths(value) for value in read)
 
 
 def _later(name: str, bars: Sequence[Bar], first: date) -> tuple[date, ...]:
@@ -36,14 +96,15 @@ def _gains(
     family: str, lines: Mapping[str, Sequence[Bar]], first: date
 ) -> dict[str, list[tuple[str, NDArray[np.float64] | None]]]:
     """Each line's later-day gains for each setting-and-stop key, None where it cannot be called."""
-    settings = [cast("tuple[int, ...]", tuple(s)) for s in pooled_sets.chosen(family)]
+    settings = pooled_sets.chosen(family)
+    engine = [handed(family, s) for s in settings]
     out: dict[str, list[tuple[str, NDArray[np.float64] | None]]] = {}
     for name, bars in lines.items():
         cut = sum(1 for bar in bars if bar.day < first)
         out[name] = []
-        for setting, stops in zip(settings, cell.family(family, bars, settings), strict=True):
+        for setting, stops in zip(settings, cell.family(family, bars, engine), strict=True):
             for stop, decided in stops.items():
-                key = f"{setting} {STOP_BLOCKS[stop][0]}"
+                key = f"{setting} {stop.value}"
                 if isinstance(decided, str):
                     out[name].append((key, None))
                     continue
@@ -78,6 +139,72 @@ def books(
     return out
 
 
+def join(path: Path, listed: str, family: str, got: pooled_search.Pooled) -> None:
+    """Put each find on the ladder's waiting list, once, with its stop, list and tries."""
+    written = {str(s): s for s in pooled_sets.chosen(family)}
+    for key in got.finds:
+        setting, stop = key.rsplit(" ", 1)
+        found = grid_finds.Found(grid_finds.Kind.FIND, written[setting], f"pooled over {listed}")
+        grid_queue.add(
+            path,
+            found,
+            family=family,
+            line=f"pooled {listed}",
+            timeframe="daily",
+            stop=stop,
+            tries=got.tries,
+        )
+
+
+def over(
+    family: str,
+    lines: Sequence[Line],
+    bars_of: Callable[[Line], Sequence[Bar]],
+    first: date,
+    joined: Callable[[str, pooled_search.Pooled], None] | None = None,
+) -> str:
+    """Read each line's bars, leave out one whose later days are unlike the rest's, say it all."""
+    read = {line.symbol: bars_of(line) for line in lines}
+    later = {name: _later(name, bars, first) for name, bars in read.items()}
+    usual = Counter(later.values()).most_common(1)[0][0] if later else ()
+    kept = {name: bars for name, bars in read.items() if later[name] == usual}
+    left = [name for name in read if name not in kept]
+    got = run(family, kept, first)
+    if joined is not None:
+        joined(family, got)
+    out = (
+        f"{family}: pooled over {len(kept)} of {len(read)} lines, {got.tries} tries, "
+        f"luck mark {got.mark:.2f}, {len(got.finds)} finds"
+    )
+    if left:
+        out += f"; left out (later days unlike the others'): {', '.join(left)}"
+    return out
+
+
+def every(
+    lines: Sequence[Line],
+    bars_of: Callable[[Line], Sequence[Bar]],
+    first: date,
+    families: Sequence[str] = tuple(pooled_sets.POOLED_MARKS),
+    joined: Callable[[str, pooled_search.Pooled], None] | None = None,
+) -> str:
+    """Pool each written family the engine answers, name the rest, and total the tries."""
+    for family in families:
+        pooled_sets.chosen(family)
+    rows, done, total = [], 0, 0
+    for family in families:
+        if family in cell.FAMILIES:
+            rows.append(over(family, lines, bars_of, first, joined))
+            done, total = done + 1, total + tries(family)
+        else:
+            rows.append(f"{family}: not answered, the engine cannot yet run it, not run")
+    rows.append(
+        f"pooled {done} of {len(families)} written families over {len(lines)} lines, "
+        f"{total} tries in all"
+    )
+    return "\n".join(rows)
+
+
 def run(family: str, lines: Mapping[str, Sequence[Bar]], first: date) -> pooled_search.Pooled:
     """Score every book against the luck mark the count of tries sets; the tries told are all."""
     scored = books(family, lines, first)
@@ -86,3 +213,29 @@ def run(family: str, lines: Mapping[str, Sequence[Bar]], first: date) -> pooled_
     days = {k: rows.mean(axis=0) for k, rows in scored.items()}
     finds = tuple(k for k, d in days.items() if d.std() > 0 and judge_luck.stand(d) >= mark)
     return pooled_search.Pooled(finds, count, mark)
+
+
+def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
+    """`python -m lab.pooled_run ema_cross funds 2018-01-02`: the family pooled over the held
+    lines of the named list, the sealed last year shut, its one line told; each find joins the
+    ladder's waiting list in the data folder."""
+    family, name, first = argv
+    every_one = family == "all"
+    if name not in universe.LISTS:
+        raise ValueError(f"{name!r} is no research list: one of {', '.join(universe.LISTS)}")
+    home = Path(env["KESTREL2_DATA"])
+    held = history_bars.lines(home, universe.LISTS[name])
+    door = history_bars.Daily(history_bars.database(home), sealed=True)
+    start = date.fromisoformat(first)
+    joined = partial(join, home / grid_queue.WAITING_FILE, name)
+    told = (
+        every(held, door, start, joined=joined)
+        if every_one
+        else over(family, held, door, start, joined)
+    )
+    sys.stdout.write(told + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:], os.environ))

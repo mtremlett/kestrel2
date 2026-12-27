@@ -14,6 +14,7 @@ import pkgutil
 import sys
 import tempfile
 import threading
+import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
@@ -30,6 +31,7 @@ from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import (
     card_board,
+    card_rows,
     cell,
     history_bars,
     judge,
@@ -59,7 +61,7 @@ from lab.judge_filed import agree as agree
 from lab.judge_filed import filed as filed
 from lab.judge_filed import live as live
 from lab.judge_holdings import AT_MONTH_ENDS_TAIL, Holdings
-from lab.judge_kept import Store
+from lab.judge_kept import Came, Store
 from lab.judge_rung import BOOK_PENCE
 from lab.judge_strategies import THE_FOUR
 from lab.universe_parts import BROAD
@@ -252,10 +254,11 @@ def _rows(
     keep: Path | None = None,
     said: str = "",
     volumes: NDArray[np.int64] | None = None,
+    searched: int = 1,
 ) -> tuple[str, ...]:
     """The named strategies' rows on closes and days already whole, then the holding row; `said`
-    is a card's or a rule's own words, put before its final answer; `volumes`, the shares each
-    line traded each day, are only told of."""
+    is a card's or a rule's own words, put before its final answer, joined under the `searched`
+    settings it was picked from; `volumes`, the shares each line traded each day, only told of."""
     mark = judge_tries.mark(max(1, judge_tries.count(tries)))  #: never under the rung's 3.16
     proved = _up() if store is None else _proved(store)
     up = _marked(proved, mark)
@@ -263,7 +266,7 @@ def _rows(
     kept = extend(
         {}, up, ask if store is None else remembered(store, closes, days, ask), judged, limit, names
     )
-    told = _told(up, kept, closes, days, keep, judged, volumes)
+    told = _told(up, kept, closes, days, keep, judged, volumes, searched)
     return (
         *(
             f"{name}: hung, stopped after {limit:g}s and given no answer"
@@ -289,8 +292,7 @@ def _costed(name: str, closes: NDArray[np.int64], days: tuple[date, ...]) -> str
 
 
 def _rung_files() -> dict[str, ModuleType]:
-    """Every rung's own file by its rung's name: each `lab/judge_rung_<name>.py`, found, never
-    named."""
+    """Every rung's own file by its rung's name: each `lab/judge_rung_<name>.py`, found."""
     found = (n for _, n, _ in pkgutil.iter_modules([str(Path(__file__).parent)]))
     rungs = sorted(n for n in found if n.startswith("judge_rung_"))
     files = (importlib.import_module(f"lab.{n}") for n in rungs)
@@ -322,32 +324,31 @@ def _stands(rung: judge.Rung) -> bool:
 
 
 def _proved(store: Store) -> tuple[judge.Rung, ...]:
-    """`_up`, each rung's proof kept in the store under all that made it, so a new start asks the
-    planted markets only of a rung whose code, column or market makers changed."""
+    """`_up`, each proof kept under every `lab` file its making runs, followed by import from the
+    rung, the judge and the command's mender as the judge finds it, and the board's own asking."""
 
     def stands(rung: judge.Rung) -> bool:
-        makers = (rung.judge.__module__, "lab.worlds", "lab.judge_inputs")
-        files = (*judge_counted.sources(makers), Path(judge.__file__))
+        makers = (rung.judge.__module__, judge.__name__, judge.MEND.__module__)
+        files, own = judge_counted.sources(makers), inspect.getsource(_stands)
+        text = "".join(f.read_text(encoding="utf-8") for f in files) + own  # bounded: source files
         parts = {
             "proof": rung.name,
             "code": _code_digest(rung.name),
-            "planted": _digest("".join(map(_source_text, files))),
+            "planted": _digest(text),
             "column": repr((rung.marks, rung.asked, judge.DOOR_COLUMNS.get(rung.name))),
             "owners": repr(sorted((w, judge.OWNER.get(w)) for w in rung.asked or judge.PLANTED)),
             "numpy": np.__version__,
         }
-
-        def make() -> bytes:
-            return b"1" if _stands(rung) else b"0"
-
-        return store.keep(parts, make).data == b"1"
+        began = time.monotonic()
+        piece = store.keep(parts, lambda: b"1" if _stands(rung) else b"0")
+        held = piece.data == b"1"
+        came = "kept" if piece.came is Came.GIVEN else "made"
+        says = "stands" if held else "does not stand"
+        sys.stderr.write(f"rung {rung.name} {says}, {came}, {time.monotonic() - began:.1f} s\n")
+        sys.stderr.flush()  # a run cut short still says how far it got
+        return held
 
     return tuple(r for r in BOARD_RUNGS if stands(r))
-
-
-def _source_text(source: Path) -> str:
-    """One source file's text."""
-    return source.read_text(encoding="utf-8")  # bounded: one source file
 
 
 def unasked(landed: Iterable[str], asked: Iterable[str]) -> tuple[str, ...]:
@@ -483,6 +484,7 @@ def _card(
     any other; one not confirmed, not frozen or not held for its years is one line saying so."""
     if why := card_board.gate(name):
         return (f"{name}: {why}",)
+    searched = 1 + len(card_rows.one(name, card_rows.CARDS).says["tried"])  #: RB-923: and its tried
     try:
         fed = card_board.read(name, door)
     except card_board.Waits as lacks:
@@ -498,12 +500,10 @@ def _card(
             keep=keep,
             said=fed.said,
             volumes=judge_told.card_volumes(name, door, fed.days),
+            searched=searched,
         )
     except ValueError as why:  #: too short a history for a rung
         raise Refused(str(why)) from why
-
-
-HOLDINGS_CODE = ("lab.judge_holdings",)
 
 
 def _code_digest(rung: str) -> str:
@@ -512,7 +512,7 @@ def _code_digest(rung: str) -> str:
     code = ("lab.judge_board_crash",) if rung == "crash" else (f"lab.judge_rung_{rung}",)
     if rung not in _BY_CLOSES and rung not in RUNG_FILES:
         raise KeyError(f"{rung}: no file of the rung's own to ask")
-    files = judge_counted.sources((*HOLDINGS_CODE, *code))
+    files = judge_counted.sources(("lab.judge_holdings", *code))
     text = "".join(f.read_text(encoding="utf-8") for f in files)  # bounded: source files
     own = inspect.getsource(_asked) + inspect.getsource(_crash)  #: the board's own part
     return _digest(text + own)
@@ -617,6 +617,7 @@ def answered(
     cells: dict[str, Cell],
     closes: NDArray[np.int64],
     days: tuple[date, ...],
+    searched: int = 1,
 ) -> Answered:
     """The final judge asked of one strategy's row: each rung's kept answer, with luck's and
     survival's figure and mark (and survival's size) read beside as the final judge reads them.
@@ -625,7 +626,7 @@ def answered(
     ask); else no answer yet."""
     said = {r.name: _said(name, r, cells[r.name].answer, closes, days) for r in up}
     owed = (set(judge.OWNER.values()) | {r.name for r in judge.WRITTEN}) - set(said)
-    got = judge_final.final(said, said)
+    got = judge_final.final(said, said, searched)  #: under the count its row was picked from
     if owed and got.verdict is not judge_final.Verdict.REFUSED:
         return Answered(None, said, tuple(sorted(owed)))
     return Answered(got, said, tuple(sorted(owed)))
@@ -683,6 +684,7 @@ def _told(
     keep: Path | None,
     judged: date,
     volumes: NDArray[np.int64] | None = None,
+    searched: int = 1,
 ) -> dict[str, str]:
     """Each answered strategy's closing words: its ladder's code mark, then its final answer, one
     given by a ladder not proven (`judge_counted.standing`, read under `keep`) reading UNPROVEN.
@@ -690,7 +692,7 @@ def _told(
     mark by `judge_results`' own, a strategy with none yet keeping nothing. The worst fold and the
     capacity (`judge_told`) are said and kept beside the answer, never read by it."""
     ladder = judge_counted.standing(keep)
-    told = {name: answered(name, up, cells, closes, days) for name, cells in kept.items()}
+    told = {name: answered(name, up, cells, closes, days, searched) for name, cells in kept.items()}
     if not ladder.proven:
         told = {name: one.unproven() for name, one in told.items()}
     beside = {name: judge_told.told(Holdings(name, closes, days), volumes) for name in told}
@@ -698,11 +700,11 @@ def _told(
         if keep is not None and one.final is not None:
             at = datetime.combine(judged, datetime.min.time())
             sha = cell.code_version(module="lab.judge_board")
-            figures = beside[name]._asdict()
-            judge_final.record(keep, name, one.final, one.said, at, sha, ladder.ladder, figures)
-            rungs = judge_results.figures(Holdings(name, closes, days), up, one.said)
-            verdict = one.final.verdict.value
-            judge_results.keep(keep, name, verdict, rungs, judged, ladder.ladder)
+            more = beside[name]._asdict()
+            judge_final.record(keep, name, one.final, one.said, at, sha, ladder.ladder, more)
+            hold, verdict = Holdings(name, closes, days), one.final.verdict.value
+            rungs, gain = judge_results.figures(hold, up, one.said), judge_results.told(hold)
+            judge_results.keep(keep, name, verdict, rungs, judged, ladder.ladder, gain)
     label = judge_catalogue.label  #: a machinery test's own words, or none
     return {
         name: label(name)

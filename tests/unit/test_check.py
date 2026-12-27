@@ -319,7 +319,7 @@ def _gate(monkeypatch: pytest.MonkeyPatch, paths: list[str]) -> list[str]:
     asked: list[check.Step] = []
     monkeypatch.setenv("GITHUB_BASE_REF", "main")
     monkeypatch.delenv("KESTREL2_SECONDS_OUT", raising=False)
-    monkeypatch.setattr(check, "changed", lambda: paths)
+    monkeypatch.setattr(check, "changed", lambda *_: paths)
     monkeypatch.setattr(check, "_steps", lambda steps, _: asked.extend(steps))
     for part in range(1, 17):
         check.main(["--only", "unit", "--shard", f"{part}/16"])
@@ -329,6 +329,56 @@ def _gate(monkeypatch: pytest.MonkeyPatch, paths: list[str]) -> list[str]:
 
 def _every_test() -> list[str]:
     return sorted(t for f in _unit_files() for t in check._tests(f))
+
+
+def _landing(monkeypatch: pytest.MonkeyPatch, home: Path, green: str) -> None:
+    """GitHub's check of a landing on main: no base branch, but main's last green commit."""
+    monkeypatch.delenv("GITHUB_BASE_REF", raising=False)
+    monkeypatch.setenv("KESTREL2_GREEN", green)
+    (home / "main.json").write_text('{"test_a.py": 7.5, "test_b.py": 2.0}', encoding="utf-8")
+    monkeypatch.setenv("KESTREL2_WEIGHTS", str(home))
+    monkeypatch.setenv("KESTREL2_SECONDS_OUT", str(home / "out" / "seconds.json"))
+    (home / "out").mkdir()
+
+
+DOC = "docs/DECISIONS.md"
+
+
+@pytest.mark.parametrize(
+    ("green", "since", "whole"),
+    [
+        ("abc", [DOC], False),
+        ("abc", [DOC, "desk/day.py"], True),
+        ("abc", [], True),
+        ("", [DOC], True),
+    ],
+)
+def test_a_landing_of_docs_alone_since_mains_last_green_check_runs_their_readers_alone(
+    green: str, since: list[str], whole: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """His 27 Dec "yes": a plan edit landing on main skips the unit tests that do not read it. It
+    is measured from main's last GREEN commit, so code landed since then unproven (its run red, or
+    set aside for a newer one) still brings every test, and so does no green commit to go by."""
+    _landing(monkeypatch, tmp_path, green)
+    monkeypatch.setattr(
+        check, "changed", lambda base=None: since if base == (green or None) else []
+    )
+    parts = [check.share([check.UNIT_DIR], part, 16) for part in range(1, 17)]
+    asked = [a.partition("::")[0] for steps in parts for _, command in steps for a in command]
+    tests = sorted(a for a in asked if a.startswith("tests/"))
+    assert (sorted(set(tests)) == _unit_files()) if whole else tests == check.changed_tests([DOC])
+
+
+def test_a_docs_landing_hands_on_the_seconds_main_measured_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The next run adds the shares' files up, so what was given is handed on from one share."""
+    _landing(monkeypatch, tmp_path, "abc")
+    kept = []
+    for part in range(1, 17):
+        check._keep_seconds(f"{part}/16", [])
+        kept.append(json.loads((tmp_path / "out" / "seconds.json").read_text(encoding="utf-8")))
+    assert kept == [{"test_a.py": 7.5, "test_b.py": 2.0}, *[{}] * 15]
 
 
 @pytest.mark.parametrize("path", ["desk/no_test_names_me.py", "check.py", "tests/unit/conftest.py"])
@@ -415,6 +465,31 @@ def test_a_junit_report_becomes_seconds_per_file(tmp_path: Path) -> None:
     assert json.loads(out.read_text(encoding="utf-8")) == {"test_a.py": 14.0, **long}
 
 
+@pytest.mark.parametrize(("kept", "proof"), [("true", 1500.0), ("", 2.0)])
+def test_a_proof_read_back_keeps_the_weight_of_the_run_that_made_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kept: str, proof: float
+) -> None:
+    """RB-975: on kept proofs the slow test looks light, and the next change of code, which makes
+    them again, would get a share already full. Only the files that prove are held so."""
+    board = "test_lab_judge_board_market"
+    assert all((check.ROOT / "tests" / "unit" / name).is_file() for name in check.PROVES)
+    cases = ((board, "t_proves", 2.0), (board, "t_new", 6.0), ("test_a", "t1", 3.0))
+    rows = "".join(
+        f'<testcase classname="tests.unit.{f}" name="{n}" time="{s}"/>' for f, n, s in cases
+    )
+    report, out = tmp_path / "r.xml", tmp_path / "seconds.json"
+    report.write_text(f"<testsuite>{rows}</testsuite>", encoding="utf-8")
+    was = {f"{board}.py": 1500.0, f"{board}.py::t_proves": 1500.0, "test_a.py::t1": 90.0}
+    (tmp_path / "measured").mkdir()
+    (tmp_path / "measured" / "main.json").write_text(json.dumps(was), encoding="utf-8")
+    monkeypatch.setenv("KESTREL2_WEIGHTS", str(tmp_path / "measured"))
+    monkeypatch.setenv("KESTREL2_PROOFS_KEPT", kept)
+    check.write_seconds(report, out)
+    told = json.loads(out.read_text(encoding="utf-8"))
+    assert told[f"{board}.py"] == proof + 6.0 and told["test_a.py"] == 3.0
+    assert told.get(f"{board}.py::t_proves") == (proof if kept else None)
+
+
 def test_a_green_share_that_ran_no_pytest_writes_no_seconds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -432,40 +507,47 @@ def test_the_workflow_runs_the_unit_step_in_sixteen_shares() -> None:
     assert {total for _, total in shares} == {"16"}, f"unit shares {shares}"
 
 
-def _over(node: str, seconds: str) -> str:
-    return (
-        f"{node} took {seconds} s, over the unit test ceiling of 200 s "
-        "(BUDGET.json max_seconds_per_unit_test): cut it, never raise it"
-    )
+PLANTED = (
+    "import time\n\n\ndef test_slow() -> None:\n    time.sleep(0.3)\n\n\n"
+    "def test_slow_and_wrong() -> None:\n    time.sleep(0.3)\n    assert 1 == 2\n\n\n"
+    "def test_quick() -> None:\n    pass\n"
+    "\n\ndef test_unsets(monkeypatch: object) -> None:\n    time.sleep(0.3)\n"
+    "    monkeypatch.delenv('CI', raising=False)\n"
+)
 
 
-def test_a_ship_red_only_on_the_ceiling_retimes_each_case_alone_and_says_both_times() -> None:
-    a = "tests/unit/test_lab_judge.py::test_a_slow_case"
-    b = "tests/unit/test_lab_walk.py::test_another_slow_case"
-    out = "\n".join(
-        [
-            "=================== FAILURES ===================",
-            _over(a, "221.4"),
-            _over(b, "411.0"),
-            "=========== short test summary info ============",
-            f"FAILED {a}",
-            f"FAILED {b}",
-            "2 failed, 90 passed in 430.2s",
-        ]
-    )
-    lines = check.retimed(out, {a: 61.0, b: 140.5}.__getitem__, 200.0)
-    assert lines is not None and len(lines) == 2
-    assert any(a in x and "221.4" in x and "61.0" in x for x in lines)
-    assert any(b in x and "411.0" in x and "140.5" in x for x in lines)
-    assert check.retimed(out, {a: 61.0, b: 205.0}.__getitem__, 200.0) is None
-    ran: list[str] = []
-    other = out + "\nFAILED tests/unit/test_lab_judge.py::test_a_wrong_answer"
+@pytest.mark.parametrize("workers", ["0", "1"])
+@pytest.mark.parametrize("ci", ["true", ""])
+def test_a_test_over_the_ceiling_is_red_on_github_and_only_told_on_the_pc(
+    ci: str, workers: str, tmp_path: Path
+) -> None:
+    """O655 (RB-566): the PC's load is not the test's fault; one that fails is red everywhere."""
+    unit = tmp_path / "tests" / "unit"
+    unit.mkdir(parents=True)
+    own = (check.ROOT / "tests" / "unit" / "conftest.py").read_text(encoding="utf-8")
+    (unit / "conftest.py").write_text(own, encoding="utf-8")
+    (unit / "test_planted.py").write_text(PLANTED, encoding="utf-8")
+    (tmp_path / "BUDGET.json").write_text('{"max_seconds_per_unit_test": 0.2}', encoding="utf-8")
 
-    def alone(node: str) -> float:
-        ran.append(node)
-        return 1.0
+    def ran(*asked: str) -> tuple[int, str]:
+        command = [sys.executable, "-m", "pytest", "tests/unit", "-q", "-n", workers, *asked]
+        done = subprocess.run(  # noqa: S603
+            command,
+            cwd=tmp_path,
+            env={**os.environ, "CI": ci},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return done.returncode, done.stdout
 
-    assert check.retimed(other, alone, 200.0) is None and ran == []
+    over = r"test_planted\.py::test_slow took [\d.]+ s, over the unit test ceiling of 0\.2 s"
+    code, out = ran("-k", "not wrong")
+    assert code == (1 if ci else 0), out
+    assert len(re.findall(over, out)) == 1, out
+    assert ran("-k", "unsets")[0] == (1 if ci else 0)  # a test that unsets CI escapes nothing
+    code, out = ran("-k", "wrong")
+    assert code == 1 and "assert 1 == 2" in out, out
 
 
 def test_a_passed_unit_file_whose_reads_are_unchanged_is_not_run_again_and_a_failed_one_is(
@@ -778,26 +860,6 @@ def test_a_test_that_hangs_on_the_old_code_is_red_there_and_its_run_is_ended(
     monkeypatch.setattr(check, "ROOT", tmp_path)
     monkeypatch.setattr(check, "OLD_CODE_SECONDS", 5)
     assert check.never_red(paths, base) == ([], 1)
-
-
-@pytest.mark.parametrize("scene_code", [0, 1])
-def test_the_steps_after_a_retimed_unit_step_still_run(
-    scene_code: int, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """#6698: unit was over its ceiling only for the PC's load, and the scenes were never run."""
-    ran: list[str] = []
-
-    def one(name: str, _: list[str]) -> tuple[str, int, float]:
-        ran.append(name)
-        return name, {"unit": 1, "scenes": scene_code}.get(name, 0), 0.0
-
-    monkeypatch.setattr(check, "run", one)
-    monkeypatch.setattr(check, "scenes", lambda command: one("scenes", command))
-    monkeypatch.setattr(check, "retimed", lambda *_: ["timed alone"])
-    monkeypatch.setattr(check, "RETIMED", [])
-    red = check._check([("lint", ["x"]), ("unit", ["x"]), ("scenes", ["x"])])
-    assert ran == ["lint", "unit", "scenes"]
-    assert bool(red) is bool(scene_code)
 
 
 def test_a_file_run_in_part_is_not_kept_as_passed(

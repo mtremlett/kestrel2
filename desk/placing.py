@@ -21,12 +21,12 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import BinaryIO
 
-from desk import clearance, gateway, kill, order_times, paper, reports, venues
+from desk import clearance, day_parts, gateway, kill, order_times, paper, reports, venues
 from desk import placing_parts as parts
 from desk.broker import Disconnected, Fill, Report
 from desk.listing import Listing, Unlisted
@@ -55,6 +55,23 @@ class Unprotected(Exception):
 #: how leaving one line under its one stop can fail, that line's fault alone (pattern 20): the link
 #: lost or the broker silent (OSError), no level to rest at (ValueError), refused either way
 UNMOVED = (OSError, ValueError, NotCancelled, Unprotected)
+
+
+def _unfigured(root: Path, today: date, order: Order) -> date | None:
+    """The day of this week's last record when it has no profit figure for the side that orders
+    (RB-409): the week's loss limit is then judged on incomplete figures. None: it has one, or no
+    record of this week stands (an earlier week's never stops a buy)."""
+    kept = day_parts.records(root)
+    last = kept[-1] if kept else None
+    if last is None or last.day.isocalendar()[:2] != today.isocalendar()[:2]:
+        return None
+    if last.own is None and last.zoo is None:
+        figure = last.profit
+    elif is_zoo(order.order_id):
+        figure = last.zoo
+    else:
+        figure = last.profit if last.own is None else last.own
+    return last.day if figure is None else None
 
 
 def _working(order: Resting) -> bool:
@@ -334,6 +351,8 @@ class Paper:
             why = f"the kill switch was not drilled in the last {kill.DRILL_DAYS} days"
             raise Refused(f"{order.order_id}: not sent, {why}")
         clearance.require(self._root, now, order.order_id, order.line.symbol)
+        if isinstance(order, Order) and (bare := _unfigured(self._root, now.date(), order)):
+            raise Refused(f"{order.order_id}: not sent, {bare} has no profit figure for its side")
         if not (known := gateway.known(now, door=self._door)):
             raise Disconnected(f"{order.order_id}: not sent, {known.words}")
         return listed, new

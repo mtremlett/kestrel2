@@ -239,25 +239,25 @@ def test_a_session_its_fund_lacks_stops_the_row_by_date(name: str) -> None:
 
 
 TOLD = {  #: a row: what its answer must say beside its figures, and the tries it counts for
-    "g2390": ("judged on years its author had already seen", 7),
-    "g673": ("our 0.5%, next-open form", 5),
-    "g2346": ("g2715's bet again", 11),
+    "g2390": ("judged on years its author had already seen", 8),
+    "g673": ("our 0.5%, next-open form", 6),
+    "g2346": ("g2715's bet again", 12),
     "g3053": (
         "over SHY's and pays idle money nothing in pounds; its first judged trade is joined",
-        8,
+        9,
     ),
     "g2706": (
         "no trade in September 2001, when that one was shut without warning, which helps it",
-        7,
+        8,
     ),
-    "g3473b": ("two of the card's own three kill tests, new days against full and 28 shifted", 9),
+    "g3473b": ("two of the card's own three kill tests, new days against full and 28 shifted", 10),
 }
 
 
 @pytest.mark.parametrize("name", TOLD)
 def test_what_would_make_a_pass_worth_less_is_said_beside_the_answer(name: str) -> None:
     """In the words the board prints, with every version its card or its source shows a try,
-    and its trial run of 22 Dec one more."""
+    and its trial run of 22 Dec and its judged run of 23 Dec one more each."""
     words, tries = TOLD[name]
     assert words in card_board.read(name, _any(name)).said
     assert sum(one.rule == name for one in judge_catalogue_tries.tried()) == tries

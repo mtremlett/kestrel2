@@ -18,7 +18,7 @@ import pytest
 
 from desk import archive, bars, collector, history, keeper_live, listing, live, paper, reports
 from desk.bars import Five
-from desk.lines import LINES, POLLED_LINES, Line
+from desk.lines import LINES, POLLED_LINES, POUND, Line
 from desk.store import Bar
 from desk.t212_track import fills as his_fills
 
@@ -322,3 +322,82 @@ def test_a_price_is_turned_once_on_entry_and_a_later_change_of_unit_leaves_it(
     kept.unlink()
     (one,), _ = collector.prices(tmp_path, day)
     assert (one.told, one.unit, one.close) == ("5534", 100, Decimal("55.34"))
+
+
+def test_a_pound_funds_day_moved_by_the_pounds_rate_is_refused_by_the_writer_and_named(
+    tmp_path: Path,
+) -> None:
+    day = datetime(2026, 12, 8, 15, 0, tzinfo=UTC).date()
+
+    def bar(close: str, on: int = 0) -> Bar:
+        return Bar(day + timedelta(on), *(Decimal(close),) * 4, 1000)
+
+    cases = (
+        (POUNDS, "150", True, 0),
+        (POUNDS, "66.67", True, 0),
+        (POUNDS, "105", True, 1),
+        (DOLLARS, "150", True, 1),
+        (POUNDS, "150", False, 1),
+    )
+    for n, (line, close, rated, kept) in enumerate(cases):
+        store = tmp_path / str(n) / bars.LIVE
+        store.parent.mkdir()
+        with bars.writing(store, bars.Source.IBKR) as held:
+            held.days(line, [bar("100", -1), bar("100", 1)])
+            if rated:
+                held.days(POUND, [bar("1.5", on) for on in (-1, 0, 1)])
+        with bars.writing(store, bars.Source.ARCHIVE) as held:
+            assert held.days(line, [bar(close)]) == kept, (line.symbol, close, rated)
+            assert bool(held.astray) == (not kept), (line.symbol, close, rated)
+            if not kept:
+                told = held.astray[0]
+                assert line.symbol in told and str(day) in told and "archive" in told
+
+
+def test_a_pound_funds_daily_close_given_in_dollars_is_refused_on_entry_and_a_real_move_kept(
+    tmp_path: Path,
+) -> None:
+    day = date(2026, 12, 8)  # a Tuesday, both venues open, one day held before it only
+    before = day - timedelta(1)
+
+    def bar(on: date, price: str) -> Bar:
+        return Bar(on, *(Decimal(price),) * 4, 1000)
+
+    cases = ((POUNDS, "125", 0), (POUNDS, "80", 0), (POUNDS, "110", 1), (DOLLARS, "125", 1))
+    for n, (line, close, kept) in enumerate(cases):
+        store = tmp_path / str(n) / bars.LIVE
+        store.parent.mkdir()
+        with bars.writing(store, bars.Source.IBKR) as held:
+            held.days(POUND, [bar(before, "1.25"), bar(day, "1.25")])
+            held.days(line, [bar(before, "100")])
+        with bars.writing(store, bars.Source.ARCHIVE) as held:
+            assert held.days(line, [bar(day, close)]) == kept, (line.symbol, close)
+            assert bool(held.astray) == (not kept), (line.symbol, close)
+            if not kept:
+                assert line.symbol in held.astray[0] and str(day) in held.astray[0]
+
+
+def test_an_archive_day_in_a_hole_of_the_old_desks_days_is_refused_by_name_and_the_broker_fills_it(
+    tmp_path: Path,
+) -> None:
+    day, line = NOON.date(), DOLLARS
+    before, after, beyond = (day + timedelta(n) for n in (-1, 1, 3))
+    cases = (
+        (bars.Source.ARCHIVE, day, 0),
+        (bars.Source.IBKR, day, 1),
+        (bars.Source.ARCHIVE, after, 1),  # replaces an old day: no hole
+        (bars.Source.ARCHIVE, beyond + timedelta(1), 1),
+    )
+    for n, (source, when, kept) in enumerate(cases):
+        store = tmp_path / str(n) / bars.LIVE
+        store.parent.mkdir()
+        with bars.writing(store, bars.Source.DATABASE) as held:
+            old = [replace(_bar("40.42"), day=d) for d in (before, after, beyond)]
+            assert held.days(line, old) == 3
+        with bars.writing(store, source) as held:
+            assert held.days(line, [replace(_bar("50.79"), day=when)]) == kept, (source, when)
+            assert bool(held.astray) == (not kept), (source, when)
+            if not kept:
+                told = held.astray[0]
+                assert line.symbol in told and str(when) in told, told
+                assert "archive" in told and "old desk" in told, told

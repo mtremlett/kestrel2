@@ -84,10 +84,10 @@ def test_the_table_names_each_rung_a_strategy_failed_with_its_figure_and_mark(
     assert judge_results.main([], tmp_path) == 0
     assert capsys.readouterr().out.splitlines() == [
         "new: REFUSED; FAILED ON luck 3.4 (errors above nothing, at least 3.87), crash nothing to "
-        "read (worst fall in a named crash, at most 0.2); passed no rung; judged 2026-12-21, "
-        "ladder aaaaaaaaaaaa",
+        "read (worst fall in a named crash, at most 0.2); passed no rung; gain not kept; "
+        "judged 2026-12-21, ladder aaaaaaaaaaaa",
         "old: REFUSED; FAILED ON luck 1.5 (errors above nothing, at least 3.16); passed walk "
-        "(figure not kept); judged 2026-12-20, ladder not kept",
+        "(figure not kept); gain not kept; judged 2026-12-20, ladder not kept",
         "RESULTS 2 strategies: 2 refused",
         "RUNGS crash 0 yes 1 no, luck 0 yes 2 no, walk 1 yes 0 no",
     ]
@@ -95,3 +95,37 @@ def test_the_table_names_each_rung_a_strategy_failed_with_its_figure_and_mark(
     assert capsys.readouterr().out.count("\n") == 1
     assert judge_results.main(["none"], tmp_path) == 1
     assert capsys.readouterr().out == "refused: none has no answer kept\n"
+
+
+def test_each_answer_tells_its_gain_beside_half_of_it_and_beside_holding_its_funds() -> None:
+    """On a planted rising market a strategy's answer keeps its gain a year, half of it, and its
+    own funds held from the first day; its line tells all three, an older answer says not kept."""
+    span = (judge_path.FIRST + timedelta(n) for n in range(judge_path.PLANTED_DAYS))
+    days = tuple(d for d in span if d.weekday() < 5)
+    steps = np.random.default_rng(1).normal(0.0006, 0.01, (len(days), judge_strategies.KINDS))
+    steps[:, -1] = 0.0001 + steps[:, -1] / 100
+    closes = np.round(10_000 * np.exp(np.cumsum(steps, axis=0))).astype(np.int64)
+    told = judge_results.told(Holdings("trend blend", closes, days))
+    assert set(told) == {"gain", "half", "holding"}
+    assert told["half"] == pytest.approx(told["gain"] / 2)
+    assert told["holding"] > 0
+    row = {"strategy": "trend blend", "verdict": "refused", "rungs": {}, "judged": "2026-12-25"}
+    words = judge_results.line(row | {"told": told})
+    assert "gain a year" in words and "half" in words and "holding its funds" in words
+    assert "gain not kept" in judge_results.line(row)
+    assert date(2026, 12, 25).isoformat() in words
+
+
+def test_a_strategy_holding_only_cash_or_nothing_holds_the_cash_fund(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its own funds are then the cash fund: a figure, never nan."""
+    days = tuple(judge_path.FIRST + timedelta(n) for n in range(400))
+    closes = np.full((400, judge_strategies.KINDS), 10_000, dtype=np.int64)
+    closes[:, -1] = np.round(10_000 * 1.0001 ** np.arange(400))
+    for cash in (True, False):
+        held = np.zeros_like(closes)
+        held[:, -1] = 10 if cash else 0
+        monkeypatch.setattr(judge_strategies, "held", lambda *_a, held=held: held)
+        got = judge_results.told(Holdings("trend blend", closes, days))
+        assert np.isfinite(got["holding"]) and got["holding"] > 0

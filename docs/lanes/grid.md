@@ -734,3 +734,42 @@ go with recommended to avoid waiting for me to attend".
 - The one-engine guard (`test_lab_blocks`) lets only the cell read the fast engine's arrays, and
   #7349 went red reading them from the search. Options: loosen the guard (his alone, refused), or
   read them through the cell. Chosen: `cell.family` gives each setting's decided trades a stop.
+
+### 2026-12-26 — the grid week's restart ruling, held back (grid-week waits on 2026-12-06)
+
+Ruling taken for him ("please always go with recommended to avoid waiting for me to attend"):
+restart the week job on a clone brought to current main, and re-date grid-week's wait to the
+restart plus seven days. Found: `grid/week.pid` names 41976, no such process; week-out and
+week-err are empty since 14 Nov. Options: (a) start the week from this lane session; (b) leave
+the restart and the PLAN re-date to the runner. Chosen (b): the clone and its restart are the
+runner's to supply (R-GRID-8), a lane may not touch the runner or a scheduled task, and
+docs/PLAN.md is never a lane's to edit. The runner restarts the week and re-dates the wait.
+- RB-946 (1): the grind passes over a line with no bar before the seal, naming it in its day,
+  and leaves it out of the settings left; before, the search raised IndexError and the walk stopped.
+
+### 2026-12-27 — the grid week's restart ruling, held back again (grid-week waits on 2026-12-06)
+Ruling taken for him ("please always go with recommended to avoid waiting for me to attend"):
+restart the week job on a clone of current main and re-date grid-week's wait to the restart
+plus seven days. Options: (a) restart from this lane; (b) leave both to the runner. Chosen (b),
+as on 11 and 26 Dec: the job's clone is the runner's, a lane may not touch it, and docs/PLAN.md
+is never a lane's file (the train sends it back), so neither step is within a lane's claim.
+- grid-combo-search: a family's answers not one row a setting, one answer a day of the gains,
+  are refused by the family's name before any combination is judged, as the card says.
+- 27 Dec (grid-finished-line-known-from-its-note session), the restart ruling once more (his words:
+  "please always go with recommended to avoid waiting for me to attend"): (b) again, left to the
+  runner; the job's clone and docs/PLAN.md are outside a lane's claim. A finished line now keeps a
+  note of each asking beside its file, so a walk over finished lines opens no kept rows (RB-994).
+
+### 2026-12-27 — grid-week's restart ruling, and an hour's day (RB-995, grid-search-on-hourly-bars-year-in-days)
+
+- *The runner's ruling "restart the grid week job with its clone brought up to date with current main, then re-date
+  grid-week's wait to the restart date plus seven days"*, taken for him by "please always go with recommended to avoid
+  waiting for me to attend". Not acted on in this lane: no week job runs on the PC (process list, 27 Dec 07:55), its
+  clone is the runner's (R-GRID-8) and a lane may not touch the runner's folder nor edit docs/PLAN.md. Options: (a)
+  this lane restarts it, refused by its brief; (b) the runner restarts it and re-dates the wait. Recommended (b).
+- *An hour's day.* Options: the UTC date of its start; the venue's local date. Chosen UTC: every bar is UTC inside
+  (B3), the seal is a date, and no line trades across midnight UTC, so the two never differ. The yearly return
+  counts the distinct days the bars cover, the Sharpe's year the bars those days make (daily figures unchanged).
+- 27 Dec 10:49 (the grind's kept rows, #7923 restored on types), the restart ruling again (his words:
+  "please always go with recommended to avoid waiting for me to attend"): (b), left to the runner;
+  the week job's clone and docs/PLAN.md lie outside this lane's claim, so neither step was taken.

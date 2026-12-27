@@ -38,6 +38,10 @@ from lab import headstart, universe
 ROWS = "SELECT ts, open, high, low, close, volume FROM ohlcv WHERE ticker = ? AND timeframe = '1d'"
 YARDSTICKS = ("SPY", "QQQ", "ISF", "VUAG")
 PENCE = Decimal("0.01")
+BESIDE = 7  #: days apart that an old row and an archive row still stand beside each other
+QUARTER_APART = Decimal(
+    "0.25"
+)  #: a replaced line's old and archive closes may not be further apart
 PRICED = ("ts", "open", "high", "low", "close", "volume", "row_state")  #: stooq_store's columns
 ROWS_TAKEN = "old_rows_done.txt"  #: the research lines `research` has taken, beside the store
 Rows = Callable[[Line, Path], list[Bar]]
@@ -253,6 +257,53 @@ def one(line: Line, old: Path, path: Path, day: date) -> str:
     return f"{line.symbol}: {filled} days filled from {kept[0].day}; {_differ(scaled, have_days)}"
 
 
+def _pending(path: Path, lines: list[Line]) -> list[Line]:
+    """The research lines not yet taken that still hold old-desk days."""
+    note = path.parent / ROWS_TAKEN
+    held = note.read_text() if note.is_file() else ""  # bounded: one line a symbol
+    done = set(held.splitlines())
+    return [
+        line
+        for line in lines
+        if line not in LINES
+        and f"{line.venue} {line.symbol}" not in done
+        and backfill.old_days(path, line)
+    ]
+
+
+def _half_replaced(path: Path, line: Line) -> bool:
+    """An old row and an archive row within BESIDE days, next held days, over a quarter apart."""
+    kinds = bars.by_day(path, line)
+    closes = {bar.day: bar.close for bar in bars.daily(path, line)}
+    days = sorted(kinds)
+    return any(
+        (kinds[a] in backfill.OLD_KINDS) != (kinds[b] in backfill.OLD_KINDS)
+        and Source.ARCHIVE in (kinds[a], kinds[b])
+        and (b - a).days <= BESIDE
+        and abs(closes[b] / closes[a] - 1) > QUARTER_APART
+        for a, b in zip(days, days[1:], strict=False)
+    )
+
+
+def old_run(
+    path: Path, lines: list[Line], whole: Callable[[Line], Answer], limit: int
+) -> tuple[str, int]:
+    """`research`, told whole: what it replaced and named, a FAULT for each line left half
+    replaced, and a last line counting the lines still holding old-desk days and those taken.
+    Red (1) only for a half-replaced line; a day the archive lacks or a refusal ends green."""
+    before = _pending(path, lines)
+    answered, named = research(path, lines, whole, limit)
+    after = _pending(path, lines)
+    faults = [
+        f"FAULT: {line.symbol}: an old row stands beside an archive row over a quarter apart"
+        for line in before
+        if line not in after and _half_replaced(path, line)
+    ]
+    last = f"{len(after)} lines still hold old-desk days; {len(before) - len(after)} taken this run"
+    said = [*answered, *(f"NOT REPLACED: {x}" for x in named), *faults, last]
+    return "\n".join(said), int(bool(faults))
+
+
 def research(
     path: Path, lines: list[Line], whole: Callable[[Line], Answer], limit: int
 ) -> tuple[list[str], list[str]]:
@@ -260,15 +311,7 @@ def research(
     trades, replaced by the archive's as-traded days (`backfill.adopt`). Each line taken is
     written to ROWS_TAKEN beside the store, a refused one too: a run goes on where one ended."""
     note = path.parent / ROWS_TAKEN
-    held = note.read_text() if note.is_file() else ""  # bounded: one line a research symbol
-    done = set(held.splitlines())
-    todo = [
-        line
-        for line in lines
-        if line not in LINES
-        and f"{line.venue} {line.symbol}" not in done
-        and backfill.old_days(path, line)
-    ][:limit]
+    todo = _pending(path, lines)[:limit]
     answered = backfill.adopt(path, todo, whole, limit)
     with note.open("a") as kept:
         kept.writelines(f"{line.venue} {line.symbol}\n" for line in todo)
@@ -301,10 +344,9 @@ if __name__ == "__main__":
         if sys.argv[1:2] == ["old"]:
             ASKED = partial(backfill.archive_whole, today=datetime.now(UTC).date())
             LIMIT = int(sys.argv[2]) if sys.argv[2:] else backfill.LINES_A_RUN
-            DONE_NOW, NAMED = research(DATA / bars.LIVE, order(), ASKED, LIMIT)
-            sys.stdout.write("".join(f"{x}\n" for x in DONE_NOW))
-            sys.stderr.write("".join(f"NOT REPLACED: {x}\n" for x in NAMED))
-            sys.exit(int(bool(NAMED)))
+            SAID, CODE = old_run(DATA / bars.LIVE, order(), ASKED, LIMIT)
+            sys.stdout.write(SAID + "\n")
+            sys.exit(CODE)
         if sys.argv[1:] == ["gaps"]:
             sys.exit(gaps(DATA, REGISTER, datetime.now(UTC)))
         FOUND = headstart.imports(REGISTER)
