@@ -787,3 +787,10 @@ is never a lane's file (the train sends it back), so neither step is within a la
   the card asks for a spread, and the whole of ema_cross (19,306) would take the run past minutes.
 - *A day's gain.* Its open to the next open, held where the setting's trade is in from that open;
   the last bar has no next open and is not judged. Gains are before costs; the file says so.
+
+## 27 Dec 2026 — the grind walks each line's hours (RB-962)
+
+- *Held-back ruling (grid-week restart, re-date its wait).* Taken as recommended ("always go with
+  recommended"): it is runner ops and a PLAN edit, neither in this lane's claim; left for the runner.
+- *Hours on the page.* Options: (a) yearly figures on hours; (b) days only. Chosen (b), as the card
+  says: an hour's file has no `.txt` page. The day line names the time frames only when hours are given.

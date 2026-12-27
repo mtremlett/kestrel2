@@ -20,10 +20,14 @@ import os
 import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
+from datetime import UTC, datetime, timedelta
+from datetime import time as clock
 from pathlib import Path
 from typing import NamedTuple
 
+from desk import bars as store
 from desk.lines import Line
+from desk.spans import EPOCH
 from desk.store import Bar
 from lab import grid_search, history_bars, ticker_page, universe
 from lab.presets import STOP_BLOCKS
@@ -37,6 +41,10 @@ class Note(NamedTuple):
     sampled: bool  #: all it was asked tried, the range not
     tries: int  #: rows the file holds, each setting under each stop
     size: int  #: the file's size in bytes when the note was written
+
+
+HOURLY_FILE = "-1h"  #: the file name's ending for a line's hourly bars; the daily files have none
+Priced = grid_search.Priced
 
 
 def order(among: Sequence[Line]) -> tuple[Line, ...]:
@@ -63,23 +71,32 @@ def walk(
     folder: Path,
     most: int,
     wide: int = 0,
+    hours: Callable[[Line], Sequence[Priced]] | None = None,
 ) -> str:
     """Walk each family in the order given over every line, sharing `most`; one day line each.
 
     RB-962 (1): with `wide` above 0, every line first gets `wide` settings spread from the first
-    to the last of each family's range, and only then the rest, line after line."""
+    to the last of each family's range, and only then the rest, line after line. Given `hours`,
+    each line is walked on its hourly bars too, in a file named with the hour (`-1h`)."""
     said: list[str] = []
+    frames: list[tuple[str, Callable[[Line], Sequence[Priced]]]] = [("", bars_of)]
+    if hours is not None:
+        frames.append((HOURLY_FILE, hours))
     if wide > 0:
         reached = len(lines)
         for family, settings in ranges.items():
-            spent, done, _ = _day(family, _spread(settings, wide), lines, bars_of, folder, most)
-            reached = min(reached, done)
-            most -= spent
-        said.append(f"wide pass: {len(ranges)} families, {reached} of {len(lines)} lines")
+            for suffix, read in frames:
+                few = _spread(settings, wide)
+                spent, done, _ = _day(family, few, lines, read, folder, most, 0, suffix)
+                reached = min(reached, done)
+                most -= spent
+        shown = f"{len(frames)} time frames, " if hours is not None else ""
+        said.append(f"wide pass: {len(ranges)} families, {shown}{reached} of {len(lines)} lines")
     for family, settings in ranges.items():
-        spent, _, text = _day(family, settings, lines, bars_of, folder, most, wide)
-        said.append(text)
-        most -= spent
+        for suffix, read in frames:
+            spent, _, text = _day(family, settings, lines, read, folder, most, wide, suffix)
+            said.append(text)
+            most -= spent
     said.append(f"tries counted: {tries(folder)}, every setting under each of his stops")
     return "\n".join(said)
 
@@ -124,7 +141,7 @@ def close(
 
 
 def _todo(
-    settings: Sequence[tuple[int, ...]], wide: int, file: Path, family: str, bars: Sequence[Bar]
+    settings: Sequence[tuple[int, ...]], wide: int, file: Path, family: str, bars: Sequence[Priced]
 ) -> Sequence[tuple[int, ...]]:
     """What a line looks at: all of `settings`, or the spaced ones and the close ones."""
     if wide <= 0:
@@ -137,23 +154,24 @@ def _day(
     family: str,
     settings: Sequence[tuple[int, ...]],
     lines: Sequence[Line],
-    bars_of: Callable[[Line], Sequence[Bar]],
+    bars_of: Callable[[Line], Sequence[Priced]],
     folder: Path,
     most: int,
     close_of: int = 0,
+    suffix: str = "",
 ) -> tuple[int, int, str]:
     """(settings tried now, lines done, the day line) of one family."""
     tried_now, tried, done, total, sampled = 0, 0, 0, 0, 0
     passed: list[str] = []
     started = time.monotonic()
     for line in lines:
-        file = folder / f"{family}-{line.venue}-{line.symbol}.jsonl"
+        file = folder / f"{family}-{line.venue}-{line.symbol}{suffix}.jsonl"
         if most - tried_now <= 0 and not file.is_file():
             total += len(settings)
             continue
         bars = bars_of(line)
         if not bars:
-            passed.append(f"; passed over {line.symbol}: no prices before the seal")
+            passed.append(f"; passed over {line.symbol}{suffix}: no prices before the seal")
             continue
         asked = hashlib.sha256(repr((family, settings, close_of, tuple(bars))).encode()).hexdigest()
         if (note := _notes(file).get(asked)) is None:
@@ -189,14 +207,15 @@ def _kept(
     family: str,
     line: Line,
     settings: Sequence[tuple[int, ...]],
-    bars: Sequence[Bar],
+    bars: Sequence[Priced],
 ) -> tuple[int, int, int]:
     """(settings tried by this call, settings the file holds, rows it holds) for one line."""
     held = _held(file, family, bars)
     room = max(most - spent, 0)
     found = grid_search.search(family, bars, settings, file, room)
-    words = ticker_page.page(family, line.symbol, ticker_page.best(found, bars, 3))
-    file.with_suffix(".txt").write_text(words + "\n", encoding="utf-8")
+    if days := [b for b in bars if isinstance(b, Bar)]:  # the page's yearly figures: days only
+        words = ticker_page.page(family, line.symbol, ticker_page.best(found, days, 3))
+        file.with_suffix(".txt").write_text(words + "\n", encoding="utf-8")
     kept = found.tried // len(STOP_BLOCKS)
     return kept - held, kept, found.tried
 
@@ -217,7 +236,7 @@ def _write_note(file: Path, asked: str, note: Note) -> None:
     file.with_suffix(".note").write_text(json.dumps(notes), encoding="utf-8")
 
 
-def _held(file: Path, family: str, bars: Sequence[Bar]) -> int:
+def _held(file: Path, family: str, bars: Sequence[Priced]) -> int:
     """How many settings the line's file holds before this call: none where it has no file."""
     if not file.is_file():
         return 0
@@ -231,9 +250,15 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     daily = history_bars.Daily(history_bars.database(home), sealed=True)
     folder = home / "grind"
     folder.mkdir(exist_ok=True)
+    path = history_bars.database(home)
+    sealed = datetime.combine(history_bars.SEALED_TO + timedelta(1), clock(), UTC)
     lines = order(universe.UNIVERSE)
     ranges = {f: grid_search.WHOLE_RANGES[f] for f in named or grid_search.WHOLE_RANGES}
-    sys.stdout.write(walk(ranges, lines, daily, folder, most, wide=3) + "\n")
+
+    def hours(line: Line) -> Sequence[Priced]:
+        return store.timed(path, line, "1h", EPOCH, sealed)
+
+    sys.stdout.write(walk(ranges, lines, daily, folder, most, 3, hours) + "\n")
     return 0
 
 
