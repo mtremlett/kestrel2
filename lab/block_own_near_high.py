@@ -38,9 +38,9 @@ def _under(n: int, pct: int) -> CloseNearHigh:
     return CloseNearHigh(n, pct, under=True)
 
 
-_PCT = Param(int, 1, 50)  #: per cent under the high: the page's 5 in, 10 out
-
 NEAR_HIGH_BLOCKS = {
-    "close_near_year_high": Spot(Kind.ENTRY, _near, {"n": DAYS_RANGE, "pct": _PCT}),
-    "close_far_under_year_high": Spot(Kind.EXIT, _under, {"n": DAYS_RANGE, "pct": _PCT}),
+    "close_near_year_high": Spot(Kind.ENTRY, _near, {"n": DAYS_RANGE, "pct": Param(int, 1, 50)}),
+    "close_far_under_year_high": Spot(
+        Kind.EXIT, _under, {"n": DAYS_RANGE, "pct": Param(int, 1, 50)}
+    ),
 }
