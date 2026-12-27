@@ -31,6 +31,7 @@ def _commit(root: Path, day: str) -> None:
         subprocess.run(  # noqa: S603 - fixed git arguments, no shell
             ["git", *args],  # noqa: S607
             cwd=root,
+            timeout=120,
             check=True,
             env={**os.environ, **env},
         )
@@ -109,3 +110,17 @@ def test_a_card_with_no_one_place_in_the_plan_is_refused_by_name(
 ) -> None:
     with pytest.raises(ValueError, match=path):
         plan_cards.render(plan, {path: text})
+
+
+def test_each_program_the_plan_progress_and_proof_tests_run_has_a_time_limit() -> None:
+    """A program that never ends is ended and named, so it cannot hang a share (RB-1081)."""
+    import ast
+
+    bare = []
+    for file in ("test_lab_plan_cards.py", "test_progress.py", "test_lab_proof_alone.py"):
+        source = Path(__file__).with_name(file).read_text(encoding="utf-8")
+        for call in (n for n in ast.walk(ast.parse(source)) if isinstance(n, ast.Call)):
+            limited = "timeout" in {word.arg for word in call.keywords}
+            if ast.unparse(call.func) == "subprocess.run" and not limited:
+                bare.append(f"{file}: {ast.unparse(call.args[0])[:60]}")
+    assert not bare, f"programs started with no time limit: {bare}"
