@@ -6,7 +6,7 @@ name: affected-time-count
 
 on:
   push:
-    branches: [count/affected-time]
+    branches: [count/affected-time2]
 
 permissions:
   contents: read
