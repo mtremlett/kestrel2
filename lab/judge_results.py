@@ -30,6 +30,7 @@ from lab import (
     judge_rung_command,
     judge_rung_crash,
     judge_rung_market,
+    judge_rung_span,
     judge_rung_stress,
     judge_years,
 )
@@ -48,7 +49,7 @@ def _prices(h: Holdings) -> np.ndarray[Any, np.dtype[np.float64]]:
 
 
 def _span(h: Holdings, marks: Marks) -> Figure:
-    return float(np.isnan(_prices(h)).all(axis=0).sum()), marks["lacked"]
+    return float(judge_rung_span.lacked(h)), marks["lacked"]
 
 
 def _costs(h: Holdings, marks: Marks) -> Figure:
@@ -118,7 +119,7 @@ RUNG_FIGURES: dict[str, Callable[[Holdings, Marks], Figure]] = {
     "crash": _crash,
 }
 RUNG_WORDS = {
-    "span": "sessions no fund has, at most",
+    "span": "sessions its funds lack, at most",
     "costs": "pence a day at double costs, over",
     "luck": "errors above nothing, at least",
     "years": "errors in the last five years, over",
