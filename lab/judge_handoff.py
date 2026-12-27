@@ -273,8 +273,7 @@ def main(data: Path, door: Door, now: datetime) -> int:
         for t in given.tickets
     ]
     head = f"TICKETS handed to the desk on the close of {given.day}: {len(told)} strategies"
-    told += failed
-    told += [f"no buy of these goes: {given.no_buys}"] * bool(given.no_buys)
+    told += failed + [f"no buy of these goes: {given.no_buys}"] * bool(given.no_buys)
     sys.stdout.write("\n".join((head, *told)) + "\n")
     return 0
 
