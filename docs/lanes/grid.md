@@ -787,3 +787,5 @@ is never a lane's file (the train sends it back), so neither step is within a la
   the card asks for a spread, and the whole of ema_cross (19,306) would take the run past minutes.
 - *A day's gain.* Its open to the next open, held where the setting's trade is in from that open;
   the last bar has no next open and is not judged. Gains are before costs; the file says so.
+
+- 27 Dec 2026: the fast opening range breakout now sells under the range low as the lab rule does (RB-1065). The grid-week restart is runner ops outside this lane's files; his "always go with recommended" ruling stands, left to the runner.
