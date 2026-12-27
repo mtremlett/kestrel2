@@ -44,10 +44,9 @@ class Sizing:
 def most(room: Decimal, one: Decimal, paid: Callable[[int], Decimal]) -> int:
     """The most whole shares whose cost (paid) fits the room, 0 if one does not; one is the
     pounds of a share, which bounds the search."""
-    fits, over = 0, int(room / one) + 2
-    while over - fits > 1:  #: cost grows with the shares, so halve the gap until it closes
-        middle = (fits + over) // 2
-        fits, over = (middle, over) if paid(middle) <= room else (fits, middle)
+    fits = int(room / one)  #: more cost over the room before any fee, and fees are small beside it
+    while fits > 0 and paid(fits) > room:  #: one at a time: right whatever step the fees take
+        fits -= 1
     return fits
 
 

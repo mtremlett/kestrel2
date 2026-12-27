@@ -5,18 +5,22 @@ November 2026, docs/DECISIONS.md)."""
 from __future__ import annotations
 
 import ast
+import itertools
+import math
+import random
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from desk import orders, orders_parts, orders_size, orders_stop
 from desk.broker import Fill
-from desk.lines import STAMP_DUTY, TRADED, Line
+from desk.lines import LINES, STAMP_DUTY, TRADED, Line
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
@@ -613,3 +617,56 @@ def test_a_five_times_buy_with_under_twenty_market_moves_is_refused_by_name_neve
             orders.gate(buy5, settings, {}, moves=moves)
     assert not orders.gate(buy5, settings, {}, moves={"F5": calm})
     assert not orders.gate(buy3, settings, {}, moves={})
+
+
+def _halved(room: Decimal, one: Decimal, paid: Callable[[int], Decimal]) -> int:
+    """The search `most` made until 27 December: right while cost grows with every share."""
+    fits, over = 0, int(room / one) + 2
+    while over - fits > 1:
+        middle = (fits + over) // 2
+        fits, over = (middle, over) if paid(middle) <= room else (fits, middle)
+    return fits
+
+
+def test_the_sizes_are_the_halving_searchs_own_on_every_line_at_the_desks_fees() -> None:
+    """1,320 or more seeded prices and rooms over every line, dear and penny shares, each size the
+    old search's, and one share more does not fit; a share at 20 or more is found in a few asks."""
+    rng, sized = random.Random(1), 0  # noqa: S311 - a repeatable draw
+    for line, _ in itertools.product(LINES, range(60)):
+        fx = Decimal(1 if line.currency == "GBP" else "0.79")
+        price = Decimal(str(round(math.exp(rng.uniform(-1, 9)), 4)))
+        room, asked = Decimal(rng.randrange(1, 50_000)), list[int]()
+
+        def paid(
+            n: int, line: Line = line, price: Decimal = price, fx: Decimal = fx, a: Any = asked
+        ) -> Decimal:
+            a.append(n)
+            return orders.cost(orders.Order("o", line, n, price, fx, price / 2))
+
+        fits = orders_size.most(room, price * fx, paid)
+        asks, sized = len(asked), sized + 1
+        assert fits == _halved(room, price * fx, paid), (line, price, room)
+        assert paid(fits + 1) > room and (price < 20 or asks <= 20), (line, price, room, asks)
+    assert sized >= 1320
+
+
+@pytest.mark.parametrize(
+    "fee",
+    [
+        lambda n: 0 if n < 90 else 15,  #: rises at a step
+        lambda n: 15 if n < 95 else 3,  #: falls at one: 85 fit, 86 to 94 do not, 95 to 97 do
+        lambda n: 15 if n % 10 else 1,  #: falls at every ten: 90 fits, over 85, and no other over
+    ],
+    ids=["up at a step", "down at a step", "down at every ten"],
+)
+def test_fees_that_jump_at_a_step_still_give_the_most_shares_that_fit(
+    fee: Callable[[int], int],
+) -> None:
+    """The largest number that fits is not the first a halving finds where a fee falls at a step."""
+    room = Decimal(100)
+
+    def asks(n: int) -> Decimal:
+        return Decimal(n + fee(n))
+
+    most = max(n for n in range(200) if asks(n) <= room)
+    assert orders_size.most(room, Decimal(1), asks) == most

@@ -3,7 +3,10 @@ published lists."""
 
 from __future__ import annotations
 
+import random
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta, timezone
+from typing import Any
 
 import pytest
 
@@ -230,3 +233,49 @@ def test_every_traded_venue_has_its_spoken_name() -> None:
 
     assert set(venues.SPOKEN) == set(venues.CALENDAR_YEARS) == set(running_notes.VENUES)
     assert venues.SPOKEN == {"LSE": "London", "US": "New York"}
+
+
+@pytest.mark.parametrize("venue", sorted(venues.RULES))
+def test_the_sessions_of_a_year_kept_are_the_days_walked_one_by_one(venue: str) -> None:
+    """Each year's sessions are worked out once a process: a span of any length, over a year's end,
+    a weekend, backwards or in a year unknown, gives what walking its days did."""
+    years = venues.CALENDAR_YEARS[venue]
+    whole = venues.sessions(venue, date(years.start, 1, 1), date(years.stop - 1, 12, 31))
+    walked = [date(years.start, 1, 1) + timedelta(n) for n in range(366 * len(years))]
+    assert whole == tuple(
+        d
+        for d in walked
+        if d.year in years and d.weekday() < 5 and d not in venues._shut(venue, d.year)
+    )
+    for n, day in enumerate(walked[7:12000:97]):
+        last = day + timedelta(n % 40 - 2)
+        assert venues.sessions(venue, day, last) == tuple(d for d in whole if day <= d <= last)
+    with pytest.raises(ValueError, match="no calendar"):
+        venues.sessions(venue, date(years.stop - 1, 12, 20), date(years.stop, 1, 9))
+
+
+def _said(ask: Callable[[str, date, date], tuple[date, ...]], *span: Any) -> object:
+    """The sessions, or the words a span is refused in."""
+    try:
+        return ask(*span)
+    except ValueError as refusal:
+        return str(refusal)
+
+
+def test_forty_thousand_seeded_spans_answer_or_are_refused_as_walking_their_days_does() -> None:
+    """Known venues and an unknown one, spans of a day to over a year, some backwards, years before
+    and after the calendars: the same days, or the same words of refusal."""
+
+    def walked(venue: str, first: date, last: date) -> tuple[date, ...]:
+        days = (first + timedelta(n) for n in range((last - first).days + 1))
+        return tuple(d for d in days if d.weekday() < 5 and d not in venues._shut(venue, d.year))
+
+    rng, refused = random.Random(3), 0  # noqa: S311 - a repeatable draw
+    for _ in range(40_000):
+        first = date(1980, 1, 1) + timedelta(rng.randrange(19_000))
+        last = first + timedelta(rng.choice([0, 0, 1, 2, 3, -1, -5, 9, 40, 400]))
+        span = rng.choice(["LSE", "US", "XX"]), first, last
+        said = _said(venues.sessions, *span)
+        assert said == _said(walked, *span), span
+        refused += isinstance(said, str)
+    assert 10_000 < refused < 20_000

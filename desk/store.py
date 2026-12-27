@@ -7,7 +7,7 @@ line comes back out by itself on the first clean day."""
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import astuple, dataclass, replace
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from itertools import groupby
@@ -83,7 +83,10 @@ def _entered(line: Line, bar: Bar, open_days: set[date], faults: list[Fault]) ->
         return f"{bar.day} has a bar, yet {line.symbol} records it as suspended"
     if bar.day not in open_days:
         return f"{bar.day} is not a closed session on the {line.venue} calendar, or too early"
-    if not all(p.is_finite() and p > 0 for p in astuple(bar)[1:5]) or bar.volume < 0:
+    if (
+        not all(p.is_finite() and p > 0 for p in (bar.open, bar.high, bar.low, bar.close))
+        or bar.volume < 0
+    ):
         return f"{bar.day} has a price or volume that cannot be"
     ends, reach = (bar.open, bar.close), (bar.low * (1 - STRETCH), bar.high * (1 + STRETCH))
     if not bar.low <= bar.high or not reach[0] <= min(ends) <= max(ends) <= reach[1]:
