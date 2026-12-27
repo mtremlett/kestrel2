@@ -134,7 +134,7 @@ def test_a_wrong_answer_is_said(tree: Path) -> None:
 
 def test_the_name_is_one_digest_and_nothing_else_is_said() -> None:
     """GitHub's kept proofs and the board's are both named by the first word said: a word printed by
-    a file on loading would be one name for every tree, and an old proof read back as this code's."""
+    a file on loading would be one name for every tree, an old proof read back as this code's."""
     said = proof_alone.ask()
     assert len(said) == 1 and re.fullmatch("[0-9a-f]{64}", said[0]), said
 
