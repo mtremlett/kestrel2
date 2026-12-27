@@ -353,6 +353,36 @@ def test_a_paper_trial_of_an_older_ladder_is_asked_again_and_its_new_answer_alon
     assert asked == [broken]
 
 
+def test_a_strategy_asked_again_is_judged_with_the_last_year_sealed_and_its_ticket_on_fresh_prices(
+    store: Path,  # noqa: F811 - the fixture above
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """RB-999: a rule on trial while US shares stand under 110, which they pass in the last year
+    alone, keeps its trial when asked again: no price past the sealed day is served it, with
+    dividends in or as traded. Its ticket is still made at the last finished session."""
+    fund, root = judge_board.funds()[0], store / ROOT
+    book.record_rates(root, date(2026, 12, 18), {"GBP": Decimal(1), "USD": Decimal("0.8")})
+    _keep(root, BLEND, date(2026, 12, 17))
+    _answer(store, Verdict.PAPER_TRIAL, ("luck",), 3.2, ladder="an older ladder")
+    fresh = judge_fresh.reader(store, MONDAY)
+    assert fresh(fund)[-1].close > 110
+
+    def ask(door: Any, *_: object, **__: object) -> tuple[str, ...]:
+        served = (
+            door(replace(fund, symbol=fund.symbol + TAG)),
+            getattr(door, "traded", door)(fund),
+        )
+        turned = any(bars_[-1].close > 110 for bars_ in served)
+        _answer(store, Verdict.REFUSED if turned else Verdict.PAPER_TRIAL, ("luck",), 3.2)
+        return (f"{BLEND}: answered",)
+
+    monkeypatch.setattr(judge_board, "command", ask)
+    assert judge_handoff.main(store, fresh, MONDAY) == 0
+    given = tickets.handed(root)
+    assert [(t.strategy, t.tier) for t in given.tickets] == [(BLEND, "paper trial")]
+    assert given.day == date(2026, 12, 18)
+
+
 def test_every_kind_of_paper_answer_of_an_older_ladder_is_asked_again_or_named_with_why(
     home: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -370,7 +400,7 @@ def test_every_kind_of_paper_answer_of_an_older_ladder_is_asked_again_or_named_w
         return (f"{only}: not yet held",)
 
     monkeypatch.setattr(judge_board, "command", ask)
-    told = judge_handoff.ask_again(home, _door, AFTER)
+    told = judge_handoff.ask_again(home, AFTER)
     for name in kinds:
         named = [
             line for line in told if line.startswith(f"{name}: ") and len(line) > len(name) + 2

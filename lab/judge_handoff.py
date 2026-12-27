@@ -39,6 +39,7 @@ from lab import (
     judge_catalogue,
     judge_counted,
     judge_fresh,
+    judge_job,
     judge_results,
     judge_ticket,
     judge_top,
@@ -161,13 +162,14 @@ def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], dict
     return {"day": day.isoformat(), "no_buys": no_buys, "tickets": rows}, out
 
 
-def ask_again(data: Path, door: Door, now: datetime) -> list[str]:
+def ask_again(data: Path, now: datetime) -> list[str]:
     """Each strategy whose newest answer is a paper trial or a pass given by an older ladder is
-    asked again, alone, through the board's one door and kept by its one writer (RB-787): the new
-    answer alone decides its ticket. Every kind is asked (RB-853), a named strategy, a month-end
-    form, a faithful card's row and a machinery test alike, never passed over in silence; those
-    whose asking fails, or keeps no answer of this ladder (a card not yet held, a rule unfed), are
-    named with the board's words, and stop no other."""
+    asked again, alone, through the board's one door and kept by its one writer (RB-787), on the
+    store's prices with the last year sealed, as every judging run is (RB-999): the new answer alone
+    decides its ticket. Every kind is asked (RB-853), a named strategy, a month-end form, a faithful
+    card's row and a machinery test alike, never passed over in silence; those whose asking fails,
+    or keeps no answer of this ladder (a card not yet held, a rule unfed), are named with the
+    board's words, and stop no other."""
     now_ladder = judge_counted.standing(data)
     if not now_ladder.proven:
         return []
@@ -177,12 +179,13 @@ def ask_again(data: Path, door: Door, now: datetime) -> list[str]:
         for name, row in judge_results.newest(data).items()
         if row["verdict"] in ours and row.get("ladder") != now_ladder.ladder
     ]
+    bars = judge_job.Once(history_bars.reader(data, sealed=True))
     failed, said = [], dict[str, str]()
     for name in old:
         try:
             said[name] = "; ".join(
                 judge_board.command(
-                    door, now.date(), store=Store(data / "judge_kept"), only=name, keep=data
+                    bars, now.date(), store=Store(data / "judge_kept"), only=name, keep=data
                 )
             )
         except (judge_board.Refused, ValueError) as why:
@@ -197,7 +200,7 @@ def hand(data: Path, door: Door, now: datetime) -> list[str]:
     and swapped in, so the desk never reads half; then the death lines of each strategy that has
     none, which a halt does not stop and the file does not wait for. What could not be asked again
     is returned, and each strategy with no ticket, and why."""
-    failed = ask_again(data, door, now)
+    failed = ask_again(data, now)
     file, left_out = made(data, door, now)
     _keep(data / ROOT / tickets.TICKETS_ON, json.dumps(file))
     root, day = data / ROOT, date.fromisoformat(str(file["day"]))
