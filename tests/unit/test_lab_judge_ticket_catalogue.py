@@ -44,6 +44,7 @@ from lab.judge_results import RESULTS
 
 EDGE, LOSER = "ema_cross", "cci_mean_revert"  #: neither an author's rule nor the board's own
 SPELL, UP, DOWN = 250, 0.0013, -0.0010  #: each risky fund trends up, then down, a year each
+TOO_GOOD, STEEP = "donchian_breakout", (0.0020, -0.0016)  #: too good to be true on steeper trends
 FX = Decimal("0.8")
 #: promotion, then the ticket, as another process does them: nothing of the board's is in it
 FRESH = """
@@ -66,9 +67,13 @@ def _plan(name: str) -> str:
 
 @pytest.fixture(scope="module")
 def planted(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The market every test here but one is asked on."""
+    return _market(tmp_path_factory.mktemp("planted"), UP, DOWN)
+
+
+def _market(home: Path, up: float, down: float) -> Path:
     """The ten funds' dividend-in twins, a true trend in each risky one, its turns spread over the
     funds; each fund as traded is half its twin's price."""
-    home = tmp_path_factory.mktemp("planted")
     rng = np.random.default_rng(1)
     span = (judge_path.FIRST + timedelta(n) for n in range(judge_path.PLANTED_DAYS))
     days = [d for d in span if d.weekday() < 5]
@@ -76,7 +81,7 @@ def planted(tmp_path_factory: pytest.TempPathFactory) -> Path:
         for i, fund in enumerate(jb.funds()):
             cash = i == len(jb.funds()) - 1
             at = (np.arange(len(days)) + i * SPELL / 4.5) // SPELL % 2
-            drift = 0.0001 if cash else np.where(at == 0, UP, DOWN)
+            drift = 0.0001 if cash else np.where(at == 0, up, down)
             steps = rng.normal(drift, 0.001 if cash else 0.01, len(days))
             closes = [Decimal(f"{c:.2f}") for c in 100 * np.exp(np.cumsum(steps))]
             for line, share in ((replace(fund, symbol=fund.symbol + TAG), 1), (fund, 2)):
@@ -215,6 +220,12 @@ def test_a_catalogue_rule_the_board_refuses_gets_no_ticket(planted: Path) -> Non
     row = _judge(planted, LOSER)  #: it buys what falls, on funds that fall for a year at a time
     assert f"{jb.FINAL}refused by costs, " in row and ", walk, market" in row, row
     _no_ticket(planted, LOSER)
+
+
+def test_a_catalogue_rule_too_good_to_be_true_is_refused_and_gets_no_ticket(tmp_path: Path) -> None:
+    row = _judge(_market(tmp_path, *STEEP), TOO_GOOD)
+    assert f"{jb.FINAL}refused by luck, walk; judged" in row, row  #: both, as too good to be true
+    _no_ticket(tmp_path, TOO_GOOD)
 
 
 def test_a_catalogue_rule_a_ladder_not_proven_judged_gets_no_ticket_even_if_passed_before(

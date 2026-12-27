@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import inspect
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
@@ -211,6 +211,76 @@ def test_a_registered_rule_that_peeks_a_day_ahead_is_caught_by_deciding_again_on
         )
     _ruled(decide(closes, 1), closes, None)
     assert judge_rung_walk.words(h).endswith("not asked for peeking")
+
+
+@pytest.mark.parametrize("rate", [0.1, 0.03, 0.01])
+def test_a_rule_that_peeks_and_seldom_buys_is_caught_on_the_days_it_changes_its_mind(
+    rate: float,
+) -> None:
+    """RB-1118: a peek shows only on a cut that ends on a day it bought, and cuts on any day missed
+    one that buys 10, 3 or 1 days in 100. The same rule on a rise already seen is never refused."""
+
+    def decide(closes: NDArray[np.int64], least: float, ahead: int, upto: int) -> NDArray[np.int64]:
+        rose = np.flatnonzero(closes[1:upto, 0] / closes[: upto - 1, 0] > least) + 1 - ahead
+        out = np.zeros((upto, closes.shape[1]), dtype=np.int64)
+        out[rose, 0] = 9_000
+        return out
+
+    for seed in range(300, 310):
+        closes = _walked_market(seed)
+        least = float(np.quantile(closes[1:, 0] / closes[:-1, 0], 1 - rate))
+        for ahead in (0, 1):
+            asked = partial(decide, closes, least, ahead)
+            h = _ruled(asked(len(closes)), closes, judge_strategies.Again(asked))
+            assert (judge_rung_walk.peeks(h) is not None) is bool(ahead), seed
+
+
+def _picked(name: str, seed: int, pays: Mapping[str, float]) -> Holdings:
+    """A name on 25 years, each setting it was searched over holding a line of its own, a yearly
+    Sharpe of `pays` or nothing; the name itself holds its own setting's, or the grid's first."""
+    near = judge_again.searched(name)
+    edge = np.array([*(pays.get(n, 0.0) for n in near), 0.0]) / np.sqrt(YEAR)
+    swing = np.array([0.01] * len(near) + [0.0])
+    noise = np.random.default_rng(seed).standard_normal((25 * YEAR, len(edge)))
+    closes = np.rint(1e6 * np.exp(np.cumsum(swing * (noise + edge), axis=0))).astype(np.int64)
+    held = {n: np.zeros_like(closes) for n in near}
+    for line, grid in enumerate(held.values()):
+        grid[:, line] = 9_000
+    own = held.get(name, next(iter(held.values())))
+    again = judge_strategies.Again(lambda k: own[:k], near, held.__getitem__)
+    judge_strategies.register(name, closes, own, warm=1, again=again)
+    return Holdings(name, closes, ())
+
+
+def test_a_rule_filed_at_one_setting_stands_or_falls_on_its_own_book_never_its_parents() -> None:
+    """RB-1118: a variant filed beside its base was judged on the base's book: a worthless one
+    passed on its parent's edge, a true one fell for want of it. Its row says none was chosen."""
+    name, marks = "trend_50_200[slow=250]", dict(judge_rung_walk.WALK_MARKS)
+    for seed in range(400, 405):
+        for pays in (name, "trend_50_200"):
+            h = _picked(name, seed, {pays: 1.5})
+            assert judge_rung_walk.holdings(h, marks) is (pays == name), (seed, pays)
+    assert "at its own setting, one of 5 on file, none chosen" in judge_rung_walk.words(h)
+
+
+def test_a_grid_of_three_by_three_is_chosen_from_and_not_always_at_its_middle() -> None:
+    """RB-1118: only its middle had most neighbours, so nothing was chosen. Now a stretch at its
+    corner is walked and passes; a peak alone among settings that lose does not."""
+    near, marks = judge_again.searched("cci_trend"), dict(judge_rung_walk.WALK_MARKS)
+    middle, corner = max(near, key=lambda n: len(near[n])), next(iter(near))
+    assert len(near) == 9 and len(near[middle]) == 4
+    for seed, peak in ((500, corner), (501, middle)):
+        stretch = _picked("cci_trend", seed, dict.fromkeys((corner, *near[corner]), 1.5))
+        assert judge_rung_walk.holdings(stretch, marks), seed
+        h = _picked("cci_trend", seed, dict.fromkeys(near, -1.0) | {peak: 1.5})
+        assert not judge_rung_walk.holdings(h, marks), (seed, peak)
+    assert "chosen again each year from 9 settings" in judge_rung_walk.words(h)
+
+
+def test_a_walk_asked_again_at_another_mark_answers_at_that_mark() -> None:
+    """RB-1118: the answer kept was the first mark's, whatever mark was asked next."""
+    h = _picked("trend_50_200", 600, {"trend_50_200": 1.0})
+    assert [judge_rung_walk.read(h, {"mark": m})[1] for m in (3.16, 9.0, 3.16)] == [3.16, 9.0, 3.16]
 
 
 def test_each_year_is_judged_at_the_setting_its_own_past_would_have_chosen() -> None:
