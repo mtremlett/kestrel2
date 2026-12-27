@@ -41,3 +41,18 @@ def test_a_rehearsal_says_what_the_desk_told_him_and_what_its_book_holds_after_t
     assert "NOT ready" in morning and "NotPaper: account 'U1' is live" in failed
     assert "not trading" in idle
     assert lived.booked == {}
+
+
+def test_a_rehearsal_says_which_halts_stand_when_the_stretch_ends(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """RB-903: each scene says what the desk booked, stopped and told."""
+    from desk import halt
+
+    monkeypatch.setattr(paper, "dial", Mock(side_effect=paper.NotPaper("account 'U1' is live")))
+    desk, _post = _desk(tmp_path)
+    start = MON.replace(hour=9, minute=0, second=0, microsecond=0)
+    assert rehearse.lived(desk, start, start + timedelta(minutes=5)).stopped == ()
+    halt.call(desk.root, start, "a planted halt")
+    lived = rehearse.lived(desk, start, start + timedelta(minutes=10))
+    assert lived.stopped == ("a planted halt",)
