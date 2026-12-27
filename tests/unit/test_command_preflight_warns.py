@@ -5,9 +5,9 @@ the paper one it halts as before; his halt, the kill switch and the risk gate st
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -22,6 +22,7 @@ from test_rounds_again import _a_desk
 
 from desk import (
     audit,
+    bars,
     book,
     command,
     day,
@@ -31,6 +32,7 @@ from desk import (
     intraday,
     messenger,
     paper,
+    quality,
     restop,
     rounds,
     running,
@@ -41,10 +43,13 @@ from desk import (
 )
 from desk.broker import Pretend
 from desk.halt import Blocker, Stopped
-from desk.lines import YARDSTICK
+from desk.lines import YARDSTICK, Line
 from desk.orders import Order, Refused, Sale
 from desk.risk import Standing
+from desk.store import Bar
+from desk.store import Refused as Refusal
 
+DOUBT = doubt.DOUBTED.format(tc.MON.date())
 NAMES = (
     command.QUALITY,
     command.PHONE,
@@ -279,6 +284,40 @@ def _doubted(patch: pytest.MonkeyPatch, root: Path, found: str) -> None:
     patch.setattr(doubt, "_today", lambda: TUE)
     root.mkdir(parents=True, exist_ok=True)
     doubt.keep(root, TUE, f"{command.QUALITY}: ValueError: RED: {found}")
+
+
+def test_a_line_the_broker_only_refused_is_not_named_and_one_whose_held_price_is_wrong_is(
+    warned: Callable[..., book.Sent], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Third blind read: the broker's own 162, said of all 22 lines, refused each for the day. Only
+    the price check's two findings on a price name a line, in the words its own code writes."""
+    refused = Refusal(
+        "the broker's 162: Historical Market Data Service error message:Trading TWS session is "
+        "connected from a different IP address; A: held elsewhere"
+    )
+    on, desk = date(2026, 11, 13), tmp_path / "desk"
+    hot, bar = tmp_path / "hot.db", replace(BAR, day=on)
+    monkeypatch.setattr(quality, "_last_session", lambda *_: on)
+
+    def check(answers: dict[Line, Sequence[Bar] | Refusal]) -> None:
+        red = quality.check_records(hot, answers, lambda line, _: answers[line], tc.MON)
+        assert len(red) == 22, red
+        doubt.keep(desk, tc.MON.date(), "")
+        doubt.keep(desk, tc.MON.date(), f"{command.QUALITY}: ValueError: RED: {'; '.join(red)}")
+
+    lines = [*SIX, *(Line(f"L{n}", "LSE", "GBP", 1) for n in range(16))]
+    with bars.writing(hot) as store:
+        store.daily(SIX[1], [replace(bar, close=bar.close * 2, high=bar.high * 2)])
+        store.daily(SIX[2], [replace(bar, day=on - timedelta(days=1))])
+    check(dict.fromkeys(lines, refused))
+    assert not [x.symbol for x in lines if doubt._named(desk / DOUBT, x.symbol)]
+    assert warned("o-a").filled == 10
+    check(dict.fromkeys(lines, refused) | {SIX[1]: [bar], SIX[2]: [bar]})
+    assert [x.symbol for x in lines if doubt._named(desk / DOUBT, x.symbol)] == ["B", "C"]
+    for line, words in ((SIX[1], "B 2026-11-13: held close"), (SIX[2], "C: no daily bar held")):
+        with pytest.raises(Stopped, match=f"not bought today: {words}"):
+            warned(f"o-{line.symbol}", line=line)
+    assert warned("o-d", line=SIX[3]).filled == 10
 
 
 def test_over_twelve_steps_a_named_line_is_refused_once_and_told_once(

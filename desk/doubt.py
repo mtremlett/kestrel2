@@ -13,6 +13,8 @@ from desk.orders import Order
 
 DOUBTED = "prices_in_doubt-{}.txt"  #: in the desk's records, a day's: a row each red check
 ROW_FRONT = "the quality record: "  #: how each row begins, as the pre-flight names that check
+#: a finding on a price, as quality.against_record words it: nothing else said names a line
+FOUND = "(?:held close|no daily bar held) "
 
 
 def _today() -> date:
@@ -34,8 +36,8 @@ def _named(path: Path, symbol: str) -> str:
     rows = path.read_text(encoding="utf-8").splitlines()  # bounded: one day's checks
     if not rows or not all(row.startswith(ROW_FRONT) for row in rows):
         raise ValueError(f"{path}: not the desk's record of prices in doubt")
-    word = re.compile(rf"(?<![\w.]){re.escape(symbol)}(?![\w.])")
-    causes = dict.fromkeys(c for row in rows for c in row.split("; ") if word.search(c))
+    wrong = re.compile(rf"(?<= ){re.escape(symbol)}(?: [-\d]+)?: {FOUND}[^;]*")
+    causes = dict.fromkeys(cause for row in rows for cause in wrong.findall(row))
     return f"{symbol} is not bought today: {'; '.join(causes)}" if causes else ""
 
 

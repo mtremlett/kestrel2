@@ -286,7 +286,6 @@ MUTE = (
     r"\S+ \S+: the broker gave no bar to check against: "
     rf"Refused\(reason=['\"](?:{UNHEARD_BAR})['\"], holds_none=False\)"
 )
-MUTE_RE = re.compile(MUTE)
 #: an age or a run's time in a red's words: no part of what makes two of them one cause
 AGE = re.compile(r"\d+ (hours|days) (old|ago)|\d{4}-\d\d-\d\d[ T]\d\d:\d\d(Z| UTC)?")
 NO_VERDICT = re.compile(
@@ -470,9 +469,9 @@ def on_paper(desk: Desk, wrong: Sequence[str]) -> bool:
 
 def _tell(root: Path, now: datetime, reds: Sequence[str], green: bool) -> list[str]:
     """On paper, what the reds leave: a red price check's findings kept for the day's buys
-    (doubt.ask; the broker's mere silence on a line is none of them) until a green one, and a note
-    of each cause for his phone, once a day. What cannot be kept is given back, one more red."""
-    found = [MUTE_RE.sub("", red) for red in reds if red.startswith(QUALITY)]
+    (doubt.ask) until a green one, and a note of each cause for his phone, once a day. What cannot
+    be kept is given back, one more red."""
+    found = [red for red in reds if red.startswith(QUALITY)]
     keeps = [partial(doubt.keep, root, now.date(), said) for said in found or [""] * green]
     for red in reds:
         what = (
