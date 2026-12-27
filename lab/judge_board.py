@@ -737,8 +737,12 @@ def keep_last_year(data: Path, name: str, board: Sequence[str], judged: date) ->
 
 
 def _cells(name: str, up: tuple[judge.Rung, ...], cells: dict[str, Cell]) -> str:
-    """The row's cells and rungs still to come, the cells' own close left for the final answer."""
+    """The row's cells and rungs still to come, the cells' own close left for the final answer. The
+    walk's label for a rule of one setting is not said of one whose setting it chose."""
     said = judge.row(name, judge.WRITTEN, up, partial(_kept_answer, cells=cells))
+    rule = judge_strategies.REGISTERED.get(name)
+    if rule and rule.again and rule.again.searched and name not in rule.again.searched:
+        said = said.replace(judge.WEAK_SAID.get("walk", ""), "")
     return said.removesuffix(NOT_YET).removesuffix(EVERY)
 
 

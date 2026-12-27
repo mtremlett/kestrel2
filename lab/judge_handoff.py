@@ -160,10 +160,10 @@ def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], dict
     for name, tier in tier_of.items():
         lines, late = list[str](), dict[str, str]()
         try:
-            jumped = judge_ticket.doubt(name, door)
+            jumped = judge_ticket.doubt(name, door)  #: lines for the sales alone, as if late
             lines = _lines(data, name, door, now, None if jumped else fx)
-            if jumped:  #: its lines are for the sales alone, as a late price's are
-                out[name], late = jumped, {"late": day.isoformat()}
+            out |= {name: jumped} if jumped else {}
+            late = {"late": day.isoformat()} if jumped else {}
         except (ValueError, Refused) as why:
             if name not in card_board.names():
                 raise

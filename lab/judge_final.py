@@ -438,12 +438,6 @@ def crashed(
     return PlantedMarket(closes, m.weights, book), named
 
 
-def answer_on_one_market(seed: int, sharpe: float, years: int = PLANTED_YEARS) -> Final:
-    """The whole ladder's answer for one seeded strategy on its one market, crash named."""
-    strategy, named = crashed(seed, sharpe, years)
-    return answer(strategy, named, seed)
-
-
 def _sources() -> list[Path]:
     """Every module of `lab` and `desk`: the code an answer can reach, whatever it imports."""
     here = Path(__file__).parent

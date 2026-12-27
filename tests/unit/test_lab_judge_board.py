@@ -411,6 +411,21 @@ def test_the_board_asks_each_strategys_own_holdings_whether_they_keep_the_accoun
     assert "0 rungs still to come" in built.rows["strong"]
 
 
+def test_a_rule_whose_setting_the_walk_chose_is_not_said_to_have_chosen_nothing() -> None:
+    up = tuple(r for r in jb.BOARD_RUNGS if r.name == "walk")
+    closes = np.full((3, 2), 100, dtype=np.int64)
+    asked, label = np.zeros_like(closes), "of one setting nothing was chosen"
+    near = {"r[a]": ("r[b]",), "r[b]": ("r[a]",)}
+    try:
+        for name, chose in (("r", True), ("r[a]", False)):
+            again = judge_strategies.Again(lambda k: asked[:k], near, lambda _: asked)
+            judge_strategies.register(name, closes, asked, again=again)
+            said = jb._cells(name, up, {"walk": jb.Cell(True, RUN)})
+            assert "walk yes (" in said and (label in said) is not chose, said
+    finally:
+        judge_strategies.REGISTERED.clear()
+
+
 def test_each_strategys_board_row_ends_with_its_final_answer_or_names_the_rungs_still_to_come(
     built: Built, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
