@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from lab import pooled_sets, rulebook
+from lab import cell, grid_search, pooled_sets, rulebook
 
 
 def test_each_familys_pooled_settings_are_written_down_small_and_a_changed_set_is_refused(
@@ -14,10 +14,11 @@ def test_each_familys_pooled_settings_are_written_down_small_and_a_changed_set_i
     range values and order rules; a set changed without its mark, or an unknown row, is refused."""
     specs = rulebook.specs()
     assert pooled_sets.POOLED_PER_FAMILY == 20
-    assert set(pooled_sets.POOLED_FAMILY_SETS) == {
-        name for name, spec in specs.items() if spec.ranges
-    }
+    ranged = {name for name, spec in specs.items() if spec.ranges}
+    assert set(pooled_sets.POOLED_FAMILY_SETS) == ranged | set(cell.FAMILIES)
     for family, chosen in pooled_sets.POOLED_FAMILY_SETS.items():
+        if family not in ranged:
+            continue
         spec = specs[family]
         assert 2 <= len(chosen) <= pooled_sets.POOLED_PER_FAMILY, family
         assert len(set(chosen)) == len(chosen), family
@@ -35,3 +36,15 @@ def test_each_familys_pooled_settings_are_written_down_small_and_a_changed_set_i
     )
     with pytest.raises(ValueError, match=family):
         pooled_sets.chosen(family)
+
+
+def test_every_family_the_engine_answers_has_its_pooled_settings_written_down() -> None:
+    """RB-858: a family with no written set is never searched pooled."""
+    missing = [f for f in cell.FAMILIES if f not in pooled_sets.POOLED_MARKS]
+    assert missing == [], f"no pooled settings are written for: {', '.join(missing)}"
+    specs = rulebook.specs()
+    for family in cell.FAMILIES:
+        chosen = pooled_sets.chosen(family)
+        assert 2 <= len(set(chosen)) == len(chosen) <= pooled_sets.POOLED_PER_FAMILY, family
+        if not (family in specs and specs[family].ranges):
+            assert set(chosen) <= set(grid_search.WHOLE_RANGES[family]), family
