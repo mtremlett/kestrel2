@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from lab import judge_book, judge_survival, judge_together
+from lab import judge_book, judge_one_bet, judge_survival, judge_together
 
 
 def _book(days: NDArray[np.float64]) -> judge_book.Book:
@@ -95,3 +95,27 @@ def test_a_near_idle_book_is_refused_not_given_the_whole_weight() -> None:
     assert share.sum() == pytest.approx(1.0) and (share > 0.3).all()
     with pytest.raises(ValueError, match="barely moves"):
         judge_together.weights([*ordinary, idle], 250)
+
+
+def test_strategies_that_are_one_bet_share_one_weight_and_each_names_its_nearest() -> None:
+    """RB-790: copies of one strategy beside an unlike one take together the share one of them
+    alone would, split evenly; a near twin is named as nearest at about 0.98, the unlike one's
+    nearest is small, a still book names none and a short series is refused by its name."""
+    rng = np.random.default_rng(11)
+    small = rng.normal(0.0003, 0.005, 1000)
+    large = rng.normal(0.0006, 0.010, 1000)
+    twin = small + rng.normal(0.0, 0.001, 1000)
+    alone = judge_together.weights([_book(small), _book(large)], 500)
+    copies = judge_together.weights([*(_book(small.copy()) for _ in range(5)), _book(large)], 500)
+    assert copies[:5].sum() == pytest.approx(alone[0], abs=1e-9)
+    assert copies[:5] == pytest.approx(np.full(5, alone[0] / 5), abs=1e-9)
+    pair = judge_together.weights([_book(small), _book(twin), _book(large)], 500)
+    assert pair[:2].sum() == pytest.approx(alone[0], rel=0.05)
+    near = judge_one_bet.nearest(
+        {"a": small, "twin": twin, "other": large, "still": np.zeros(1000)}
+    )
+    assert near["a"][0] == "twin" and near["twin"][0] == "a"
+    assert near["a"][1] == pytest.approx(0.98, abs=0.01)
+    assert abs(near["other"][1]) < 0.1 and "still" not in near
+    with pytest.raises(ValueError, match="twin"):
+        judge_one_bet.nearest({"a": small, "twin": twin[:-1]})
