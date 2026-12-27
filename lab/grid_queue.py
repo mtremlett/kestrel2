@@ -34,6 +34,9 @@ from lab.rung import Priced, Verdict
 #: The waiting list's file name in the data folder.
 WAITING_FILE = "ladder_waiting.jsonl"
 
+#: A closed trade: the bar it was bought on, the bar it was sold on, the two prices.
+Made = tuple[int, int, Decimal, Decimal]
+
 
 @dataclass(frozen=True)
 class Entry:
@@ -94,7 +97,7 @@ def _verdict(
     base: Cell,
     key: str,
     setting: Setting,
-    trades: Sequence[tuple[int, int, Decimal, Decimal]],
+    trades: Sequence[Made],
     bars: Sequence[Bar],
 ) -> Verdict:
     """The first rung's verdict on trades, each priced at both opens less both legs' costs. The
@@ -118,16 +121,22 @@ def _verdict(
     return rung.verdict(Key(cell, "grid_queue", key), priced)
 
 
-def _rows(file: Path, key: str) -> list[tuple[Setting, str, list[list[object]]]]:
-    """The kept rows of a file written for these bars; one written for any other is refused."""
+def _rows(file: Path, key: str) -> list[tuple[Setting, str, list[Made]]]:
+    """The kept rows of a file written for these bars, each trade still open dropped; a file
+    written for any other bars is refused."""
     with file.open(encoding="utf-8") as lines:
         if (head := json.loads(next(lines))) != key:
             raise ValueError(f"{file}: written for {head}, not {key}: not judged")
         return [
-            (tuple(setting), stop, trades)
+            (tuple(setting), stop, [_made(*trade) for trade in trades if trade[1] is not None])
             for line in lines
             for setting, stop, trades, *_ in json.loads(line)
         ]
+
+
+def _made(bought: int, sold: int, paid: str, got: str) -> Made:
+    """One closed trade as the grind kept it: its two bar numbers and its two prices."""
+    return bought, sold, Decimal(paid), Decimal(got)
 
 
 def _judge_file(file: Path, line: Line, bars: Sequence[Bar], path: Path) -> None:
@@ -144,9 +153,8 @@ def _judge_file(file: Path, line: Line, bars: Sequence[Bar], path: Path) -> None
         for setting, kept, trades in rows:
             if kept != stop:
                 continue
-            made = [(b, s, Decimal(p), Decimal(g)) for b, s, p, g in trades if s is not None]
-            picking[setting] = _verdict(base, key, setting, [t for t in made if t[1] < cut], bars)
-            later[setting] = _verdict(base, key, setting, [t for t in made if t[0] >= cut], bars)
+            picking[setting] = _verdict(base, key, setting, [t for t in trades if t[1] < cut], bars)
+            later[setting] = _verdict(base, key, setting, [t for t in trades if t[0] >= cut], bars)
         grid: Grid = [
             sorted({setting[n] for setting in picking}) for n in range(len(next(iter(picking))))
         ]

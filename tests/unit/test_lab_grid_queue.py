@@ -59,7 +59,8 @@ def test_each_find_joins_the_ladders_list_once_with_its_rule_line_bars_stop_and_
 
 def _days(n: int) -> list[date]:
     """n weekdays ending on the last Friday of October 2025, before the seal."""
-    out, day = [], date(2025, 10, 31)
+    out: list[date] = []
+    day = date(2025, 10, 31)
     while len(out) < n:
         if day.weekday() < 5:
             out.append(day)
