@@ -43,7 +43,6 @@ class Param:
 
 
 DAYS_RANGE = Param(int, 2, 400)  #: the one range of a block's days (`n`), 2 to 400 bars
-PCT_RANGE = Param(int, 1, 50)  #: the one range of a block's per cent (`pct`), 1 to 50
 
 
 @dataclass(frozen=True)

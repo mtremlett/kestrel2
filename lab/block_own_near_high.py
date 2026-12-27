@@ -9,7 +9,7 @@ from collections import deque
 from decimal import Decimal
 
 from desk.store import Bar
-from lab.block_base import DAYS_RANGE, PCT_RANGE, Block, Kind, Spot
+from lab.block_base import DAYS_RANGE, Block, Kind, Param, Spot
 
 
 class CloseNearHigh(Block):
@@ -38,7 +38,9 @@ def _under(n: int, pct: int) -> CloseNearHigh:
     return CloseNearHigh(n, pct, under=True)
 
 
+_PCT = Param(int, 1, 50)  #: per cent under the high: the page's 5 in, 10 out
+
 NEAR_HIGH_BLOCKS = {
-    "close_near_year_high": Spot(Kind.ENTRY, _near, {"n": DAYS_RANGE, "pct": PCT_RANGE}),
-    "close_far_under_year_high": Spot(Kind.EXIT, _under, {"n": DAYS_RANGE, "pct": PCT_RANGE}),
+    "close_near_year_high": Spot(Kind.ENTRY, _near, {"n": DAYS_RANGE, "pct": _PCT}),
+    "close_far_under_year_high": Spot(Kind.EXIT, _under, {"n": DAYS_RANGE, "pct": _PCT}),
 }
