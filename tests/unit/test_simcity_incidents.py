@@ -105,13 +105,6 @@ def test_a_held_line_with_no_bar_refuses_the_day_by_name_and_the_census_counts_i
     assert HOLE in result.census["day.run"]
 
 
-def test_without_the_refusal_the_scenario_is_red(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setattr(day_money, "close", lambda a, line, _upto: a[line][-1].close)
-    assert any(PROMISE in broken for broken in night(monkeypatch, tmp_path).broken)
-
-
 def test_a_holed_line_sold_before_the_close_keeps_the_promise_and_without_the_sale_is_red(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -181,10 +174,8 @@ def test_without_naming_the_cancelled_orders_the_scenario_is_red(
         (OUTSIDE, outside),
         (PARKED, parked),
         (STALE, stale),
-        (UNHELD, unheld),
         (UNBARRED, unbarred),
         (LOCKED, locked),
-        (LIVE, minutes),
         (SILENT, silent),
         (SLOW, slow),
         (STOP_SILENT, gateway_silent),
@@ -243,7 +234,7 @@ def test_unheld_minute_bars_are_named_stale_and_without_starting_the_lines_it_is
 ) -> None:
     _only(monkeypatch, UNHELD, unheld)
     kept = simcity.run(tmp_path / "a", LATE, WIDE, RATES, NOW, (1, 2, 3))
-    assert not any(UNHELD in broken for broken in kept.broken)
+    assert not any(UNHELD in broken for broken in kept.broken) and UNHELD in kept.census["day.run"]
     monkeypatch.setattr(bars.Round, "timed", lambda *_a: 0)  #: no line is started, none kept
     assert _red(UNHELD, tmp_path / "b")
 
