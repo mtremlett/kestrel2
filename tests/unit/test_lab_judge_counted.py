@@ -151,7 +151,12 @@ def test_a_change_to_a_desk_fee_file_makes_the_proofs_that_charge_it_made_again(
     """RB-979: a proof's name covers the desk files its making imports, the fees among them; a
     desk file none reads renames none, so the tree it leaves reads every proof back."""
     made: list[str] = []
-    monkeypatch.setattr(jb, "_stands", lambda rung: made.append(rung.name) or True)
+
+    def stands(rung: judge.Rung) -> bool:
+        made.append(rung.name)
+        return True
+
+    monkeypatch.setattr(jb, "_stands", stands)
     store, real, fees = Store(tmp_path), Path.read_text, Path(str(orders.__file__)).parts[-2:]
     jb._proved(store)
     assert sorted(made) == sorted(r.name for r in jb.BOARD_RUNGS)
