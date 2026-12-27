@@ -314,11 +314,17 @@ def fetch_five(
     return _kept(kept, address_five(line, now, back), lambda raw: parse_five(line, raw, now))
 
 
-def fetch_timed(line: Line, now: datetime, span: str) -> tuple[Timed, ...]:
-    """A line's bars of a quarter, half or whole hour up to now, read on entry, as far back as the
-    archive keeps them (the same days as five-minute bars); not kept raw."""
+def fetch_timed(
+    line: Line, now: datetime, span: str, home: Path | None = None
+) -> tuple[Timed, ...]:
+    """A line's bars of a minute, quarter, half or whole hour up to now, read on entry, as far back
+    as the archive keeps them. With a home, the raw answer is kept there, one file to a line and
+    moment, and read instead of asked again; a refused answer is never kept."""
+    home = home or _data()
+    name = f"{line.symbol}{SUFFIX[line.venue]}-{span}"
+    kept = None if home is None else home / STORE / span / now.strftime("%Y%m%dT%H%M") / name
     return _kept(
-        None,
+        kept,
         address_five(line, now, SHORT_REACH[span], span),
         lambda raw: parse_timed(line, raw, now, span),
     )
