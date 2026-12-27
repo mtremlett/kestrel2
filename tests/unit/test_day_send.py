@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import Mock
@@ -252,3 +252,34 @@ def test_a_buy_still_resting_unfilled_counts_toward_the_five_lines(tmp_path: Pat
         day.run(tmp_path, saved, broker, Settings(Decimal(10_000)), on, rates)
         taken = {s for s, _ in broker.holdings()} | {i.rsplit("-", 1)[1] for i in broker.working()}
         assert len(taken) <= 5, f"{on}: {sorted(taken)} held or resting"
+
+
+def test_a_five_times_buy_passes_only_on_a_clear_trend_of_its_200_closes_at_the_one_refusal(
+    tmp_path: Path,
+) -> None:
+    """His 22 Dec ruling, the trend clear, asked of every five-times buy at the one refusal
+    every buyer asks: 200 rising closes pass; too few, a fall, a 50-day under the 200-day or a
+    close that is not a number refuse by name; a three-times line is never asked."""
+    five = next(line for line in LINES if line.leverage == 5)
+    three = replace(five, leverage=3)
+
+    def bars(closes: list[Decimal]) -> list[Bar]:
+        start = date(2025, 1, 1)
+        return [Bar(start + timedelta(n), c, c, c, c, 10**7) for n, c in enumerate(closes)]
+
+    rising = [Decimal(100) + Decimal("0.1") * n for n in range(200)]
+    not_a_number = [*rising]
+    not_a_number[100] = Decimal("NaN")
+    refused = {
+        "too few": rising[1:],
+        "a fall": [*rising[:-1], Decimal(90)],
+        "a 50-day under the 200-day": [Decimal(100)] * 150 + [Decimal(50)] * 49 + [Decimal(150)],
+        "a close not a number": not_a_number,
+    }
+    assert day_send.rule_refusal(tmp_path, "buy-1", five, {}, bars(rising)) is None
+    for why, closes in refused.items():
+        answer = day_send.rule_refusal(tmp_path, "buy-1", five, {}, bars(closes))
+        assert answer is not None, f"a five-times buy on {why} was let through"
+        assert five.symbol in answer[0], f"the refusal on {why} does not name the line"
+        assert answer[1] is Blocker.GATE
+        assert day_send.rule_refusal(tmp_path, "buy-2", three, {}, bars(closes)) is None, why

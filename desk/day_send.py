@@ -128,6 +128,23 @@ def rule_refusal(
     if last and max(last) >= WRONG_UNIT_TIMES * min(last):
         why = f"its newest price is {last[-1]} after {last[0]}: its unit looks wrong"
         return f"{name}: not sent, {line.symbol} {why}", Blocker.GATE
+    if line.leverage == 5 and (why := _unclear_trend(bars)):
+        said = f"{name}: not sent, {line.symbol} five times needs a clear trend: {why}"
+        return said, Blocker.GATE
+    return None
+
+
+def _unclear_trend(bars: Sequence[Bar]) -> str | None:
+    """Why a five-times line's last 200 closes are not a clear trend (his 22 Dec: last close over
+    its 50-day and 200-day averages, the 50-day over the 200-day), or None when they are."""
+    closes = [bar.close for bar in bars[-200:]]
+    if len(closes) < 200:
+        return f"only {len(closes)} closes of the 200 it needs"
+    if not all(c.is_finite() for c in closes):
+        return "a close among its last 200 is not a number"
+    fifty, two_hundred = sum(closes[-50:]) / 50, sum(closes) / 200
+    if not closes[-1] > fifty > two_hundred or not closes[-1] > two_hundred:
+        return f"last close {closes[-1]}, 50-day {fifty:.4f}, 200-day {two_hundred:.4f}"
     return None
 
 
