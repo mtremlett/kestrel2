@@ -770,3 +770,12 @@ is never a lane's file (the train sends it back), so neither step is within a la
 - *An hour's day.* Options: the UTC date of its start; the venue's local date. Chosen UTC: every bar is UTC inside
   (B3), the seal is a date, and no line trades across midnight UTC, so the two never differ. The yearly return
   counts the distinct days the bars cover, the Sharpe's year the bars those days make (daily figures unchanged).
+
+### 2026-12-27 — the ADX search restored (s3, RB-997, grid-family-searched-under-the-adx-filter)
+
+- The restart ruling again (his words: "please always go with recommended to avoid waiting for me
+  to attend"): (b), runner ops; the week job's clone is the runner's folder, docs/PLAN.md no lane's.
+- #7872 went red on canon B2: it read the price grid's arrays outside the cell. Options: (a) the
+  search reads the arrays itself, refused by the guard; (b) the cell's `family` takes his filter.
+  Chosen (b): the filter holds only the family's buys; a setting floating point cannot call is one
+  refused row a filter and stop, counted as tried.

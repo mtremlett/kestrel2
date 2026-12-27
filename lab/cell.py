@@ -47,6 +47,7 @@ from desk.store import Bar
 from desk.strategy import ARITHMETIC, STRATEGIES, Action, Rule, _run
 from lab import (
     grid,
+    grid_adx,
     grid_bands_revert,
     grid_ema_reclaim,
     grid_ichimoku,
@@ -475,17 +476,23 @@ def _stopped(rule: tuple[grid.Bools, grid.Bools], p: grid.Prices, stop: Overlay)
 
 
 def family(
-    name: str, bars: Sequence[Bar | Timed], settings: Sequence[tuple[int, ...]]
+    name: str,
+    bars: Sequence[Bar | Timed],
+    settings: Sequence[tuple[int, ...]],
+    adx: tuple[int, int] | None = None,
 ) -> list[dict[Overlay, Decided]]:
     """Each setting's trades under each of his stops, from the fast engine, the one reader of its
-    arrays (canon B2); a batch floating point cannot call is tried one by one."""
+    arrays (canon B2); a batch floating point cannot call is tried one by one. Under his ADX
+    filter (length, level) a buy is kept only after a bar whose ADX is over the level."""
     p = grid.prices(bars)
     try:
         enter, stay = FAMILIES[name](p, settings)
     except grid.TooClose as fault:
         if len(settings) > 1:
-            return [row for one in settings for row in family(name, bars, [one])]
+            return [row for one in settings for row in family(name, bars, [one], adx)]
         return [dict.fromkeys(STOP_BLOCKS, str(fault))]
+    if adx is not None:
+        enter = enter & grid_adx.held(p.high, p.low, [adx])[0]
     return [
         {s: _stopped((enter[n], stay[n]), p, s) for s in STOP_BLOCKS} for n in range(len(settings))
     ]
