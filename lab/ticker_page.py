@@ -136,13 +136,40 @@ def write_every(
     return out
 
 
+def find(name: str) -> universe.Line:
+    """The line a typed name means: any case, `.L` for London, a bare name New York's when both
+    exist; every line he holds or watches counts as well as the research list."""
+    base = name.upper()
+    london = base.endswith(".L")
+    base = base.removesuffix(".L")
+    lists = (universe.SP500, universe.NASDAQ100, universe.MIDCAP400, universe.SMALLCAP600)
+    every = (
+        *(each for one in lists for each in one),
+        *universe.RUSSELL,
+        *universe.FTSE350,
+        *universe.ETFS,
+        *universe.BROADS,
+        *universe.UNIVERSE,
+        *universe.WATCHLIST,
+        *universe.STUDIED,
+        *universe.LINES,
+    )
+    kinds = ("LSE",) if london else ("US", "LSE")
+    for venue in kinds:
+        for each in every:
+            if each.symbol == base and each.venue == venue:
+                return each
+    raise ValueError(f"{name}: no line of that name is held, watched or on the research list")
+
+
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     """`python -m lab.ticker_page [ema_cross] VUSA`: the line's sealed daily bars, the earlier
     two thirds choosing and the last third unused, the page in the data folder; a ticker alone
     gives one page of every family the search knows."""
     *named, symbol = argv
     home = Path(env["KESTREL2_DATA"])
-    line = {each.symbol: each for each in universe.UNIVERSE}[symbol]
+    line = find(symbol)
+    symbol = symbol.upper().removesuffix(".L") + (".L" if line.venue == "LSE" else "")
     bars = history_bars.Daily(history_bars.database(home), sealed=True)(line)
     first = bars[len(bars) * 2 // 3].day
     ranges = grid_search.WHOLE_RANGES
