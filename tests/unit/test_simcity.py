@@ -134,7 +134,7 @@ def lived(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, simcity.Night
 def sound(tmp_path_factory: pytest.TempPathFactory) -> simcity.Night:
     """Two busy worlds of the desk as it stands, nothing in it broken by a test."""
     with pytest.MonkeyPatch.context() as patch:
-        return busy(patch, tmp_path_factory.mktemp("sound"), (2, 3), begun(28))  #: as the broken
+        return busy(patch, tmp_path_factory.mktemp("sound"), (2, 3), SHORT)  #: as the broken
 
 
 def test_a_world_of_the_fourteen_months_is_lived_with_every_fault_and_the_night_is_recorded(
@@ -640,7 +640,7 @@ def test_the_nights_events_live_the_four_data_faults(
     assert all(e in simcity.EVENTS for e in simcity_incidents.DATA_EVENTS)
     monkeypatch.setattr(simcity, "EVENTS", simcity_incidents.DATA_EVENTS)
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    result = simcity.run(tmp_path / "named", begun(44), ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "named", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     for words in simcity_incidents.DATA_FAULTS:
         assert words not in str(result.broken), "GREEN: each fault is named by the desk"
         assert words in result.census["day.run"], f"the census names: {words}"
@@ -650,7 +650,8 @@ def test_the_nights_events_live_the_four_data_faults(
     monkeypatch.setattr(pnl, "_base", lambda _s, c, _b, _f, since: (c, since))
     result = simcity.run(tmp_path / "red", begun(44), ROOM, RATES, NOW, (1, 2, 3))
     for words in simcity_incidents.DATA_FAULTS:
-        assert any(words in broken for broken in result.broken), f"RED without: {words}"
+        caught = [b for b in result.broken if words in b and not b.startswith("never happened")]
+        assert caught, f"RED without: {words}"
 
 
 def test_a_buy_waiting_under_a_stop_sized_for_it_passes_the_preflight_and_without_that_is_red(

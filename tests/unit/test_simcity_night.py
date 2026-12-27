@@ -15,20 +15,10 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
-from test_simcity import LATE, NOW, RATES, ROOM, SHORT, begun
+from test_simcity import NOW, RATES, ROOM, SHORT
 from test_simcity_load_drill import load_drill
 
-from desk import (
-    book,
-    book_fills,
-    intraday,
-    kill,
-    orders,
-    simcity,
-    simcity_night,
-    simcity_world,
-    venues,
-)
+from desk import book, intraday, kill, orders, simcity, simcity_night, simcity_world, venues
 from desk.broker import RANDOM_FAULTS, Fill, Pretend, Report
 from desk.day_parts import Clause, Record
 from desk.halt import Stopped
@@ -96,7 +86,7 @@ def test_a_clean_week_holds_every_first_light_clause_and_each_drill_turns_exactl
     monkeypatch.setattr(simcity_world, "FAULTY", 10**9)
     #: a clean week: nothing done to the desk
     monkeypatch.setattr(simcity, "eventful", lambda rng, *_: rng.randrange(10**9) < 0)
-    night = simcity.run(tmp_path, LATE, ROOM, RATES, NOW, (3,))
+    night = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (3,))
     assert sum(map(len, night.weeks.values())) == night.days and set(night.weeks) == {3}
     assert not any(night.lapsed().values())
 
@@ -500,13 +490,11 @@ def test_one_world_is_lived_from_its_seed_alone_and_hands_back_an_account_that_c
     those accounts is the night the one command makes."""
     from desk.simcity import Account, live_world, night  # noqa: PLC0415 - the card's own
 
-    book_fills._kind.cache_clear()  #: a cold start, or the census misses a call kept before
-    whole = simcity.run(tmp_path / "whole", LATE, ROOM, RATES, NOW, worlds=(0, 1))
-    book_fills._kind.cache_clear()  #: a cold start, or the census misses a call kept before
-    accounts = [live_world(tmp_path / "apart" / str(s), LATE, ROOM, RATES, s) for s in (0, 1)]
+    whole = simcity.run(tmp_path / "whole", SHORT, ROOM, RATES, NOW, worlds=(0, 1))
+    accounts = [live_world(tmp_path / "apart" / str(s), SHORT, ROOM, RATES, s) for s in (0, 1)]
     crossed = [pickle.loads(pickle.dumps(a)) for a in accounts]  # noqa: S301 - our own bytes
     assert all(isinstance(a, Account) for a in crossed) and crossed == accounts
-    assert night(NOW, crossed, LATE) == replace(whole, alarms=())
+    assert night(NOW, crossed, SHORT) == replace(whole, alarms=())
 
 
 def test_the_nights_worlds_are_lived_by_spawned_processes_across_cores_and_give_the_same_night(
@@ -526,10 +514,9 @@ def test_the_nights_worlds_are_lived_by_spawned_processes_across_cores_and_give_
         real(self, *args, **kwargs)
 
     monkeypatch.setattr(futures.ProcessPoolExecutor, "__init__", spy)
-    book_fills._kind.cache_clear()  #: a cold start, or the census misses a call kept before
-    alone = simcity.run(tmp_path / "alone", LATE, ROOM, RATES, NOW, worlds=(0, 1), cores=1)
+    alone = simcity.run(tmp_path / "alone", SHORT, ROOM, RATES, NOW, worlds=(0, 1), cores=1)
     assert opened == []  #: one core lives the worlds here, as before
-    apart = simcity.run(tmp_path / "apart", LATE, ROOM, RATES, NOW, worlds=(0, 1), cores=2)
+    apart = simcity.run(tmp_path / "apart", SHORT, ROOM, RATES, NOW, worlds=(0, 1), cores=2)
     assert opened == ["spawn"] and apart == alone
 
 
@@ -627,7 +614,7 @@ def test_a_world_with_no_fault_tells_ten_counted_days_in_a_row_and_one_whose_day
     #: no morning is done anything to
     monkeypatch.setattr(simcity, "eventful", lambda rng, *_: rng.randrange(10**9) < 0)
     monkeypatch.setattr(simcity_world, "FAULTY", 10**9)  #: no order meets a fault
-    night = simcity.run(tmp_path, begun(38), ROOM, RATES, NOW, (0,))
+    night = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (0,))
     assert night.days >= 10 and all(held == frozenset(Clause) for held in night.weeks[0])
     assert "Worlds that held ten counted days in a row: 1 of 1." in night.words(), night.words()
     failed = replace(night, weeks={0: tuple(frozenset() for _ in night.weeks[0])})
