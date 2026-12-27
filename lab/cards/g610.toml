@@ -1,0 +1,54 @@
+card = "reversal/g610-old-code-stochastic-rsi-20-80.md"
+card_sha256 = "e05610d922906199a06a661bd99725ebe747f0cafce5d6c47c7291c686f7172b"
+variant = "the old house code's rule on SPY alone, ISF.L not judged on New York days; no figure printed"
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "with_dividends"
+sum = "fixed"
+entry = "house_stoch_rsi_falls_under"
+exit = "house_stoch_rsi_over"
+stop = "no_stop"
+filters = ["bar_or_later"]
+params = { entry = { n = 14, pct = 20 }, exit = { n = 14, pct = 80 }, filters = [{ n = 121 }] }
+
+[[cases]] # ours: the first fall, on day 121, is bought; the next day's rise is over 0.8
+before = { bars = 120, close = 100 }
+closes = [99, 100]
+wants = [1, 0]
+
+[[cases]] # ours: the same fall on day 120 is no trade
+before = { bars = 119, close = 100 }
+closes = [99, 100]
+wants = [0, 0]
+
+[[cases]] # ours: pins the buy's 13 days and 0.21, and the sale's 13 and 15 days
+before = { bars = 120, close = 100 }
+closes = [
+    101, 102, 103, 104, 105, 106, 107, 108, 109, 108.5, 108, 107.5, 107, 106.5, 106, 105.5,
+    105, 104.5, 105, 105.5, 106, 106.5, 107, 107.5, 108, 108.5, 109,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0,
+]
+
+[[cases]] # ours: pins the buy's 15 days and 0.19, and the sale's 0.81
+before = { bars = 120, close = 100 }
+closes = [
+    101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 114.5, 114,
+    113.5, 113, 112.5, 112, 111.5, 111, 110.5, 111, 111.5, 112, 112.5, 113, 113.5, 114,
+    114.5, 115,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1,
+    1, 1, 0, 0,
+]
+
+[[cases]] # ours: pins the sale's 0.79
+before = { bars = 120, close = 100 }
+closes = [
+    100.5, 101, 101.5, 99.5, 100, 100.5, 101,
+]
+wants = [
+    0, 0, 0, 1, 1, 0, 0,
+]
