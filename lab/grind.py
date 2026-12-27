@@ -202,7 +202,7 @@ def _day(
     )
 
 
-def _bars(bars_of: Callable[[Line], Sequence[Bar]], line: Line) -> tuple[Sequence[Bar], str]:
+def _bars(bars_of: Callable[[Line], Sequence[Priced]], line: Line) -> tuple[Sequence[Priced], str]:
     """The line's bars and, where it has none to search, why. Only the store's "never held" is
     taken (RB-1069); any other fault stops the grind."""
     try:
