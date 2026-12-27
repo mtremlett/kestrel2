@@ -76,6 +76,8 @@ BOTH = tp._msg({16: "BUY", 26: ID, 27: "0"}) + tp._msg(
     tp.AT_STOP | {1: "42", 20: "3240.00", 26: f"{ID}-stop", 28: "41"}
 )
 CHILD = _order("42", "SELL STP 3240.0", f"{ID}-stop", "PreSubmitted")
+MOVED = _order("43", "SELL STP 3379.0", f"{ID}-stop", "PreSubmitted")
+AFTER = _account([tp.HELD, FLAT], *MOVED)  # the stop where the book kept it once moved
 UNDER, ENDED = _account([tp.HELD, FLAT], *CHILD), [_but(DONE, 22, ID), ("102",)]
 MADE = _but(_but(BOUGHT, 26, ID), 15, "20261116 09:05:06 MET")
 FILL = Fill(BOUGHT[14], ID, "IITU", 26, Decimal("37.55"), MON.date())
@@ -174,7 +176,10 @@ def test_at_each_open_the_step_checks_the_account_and_sends_the_days_orders_once
     words = f"London, today's orders: {ID}, 26 shares done. {OUT.format('Fri 13', 'SMGB')}"
     assert running_notes.notes(tmp_path) == (Note(MON, "orders LSE", words),)
     morning, filled, orders = _told(post)  # he is told, each thing once, each fill in a line
-    assert filled == "09:05 UK · IITU · bollinger_pullback · BUY · 26 shares · 37.55"
+    assert filled.startswith(
+        "09:05 UK · IITU · bollinger_pullback · BUY · 26 shares · 37.55 · Bollinger"
+    )
+    assert filled.endswith("then the desk's own stop")
     assert morning.startswith("🌅 Morning Mon 16 Nov 09:05 UK\n✅ Ready for today (paper)")
     assert "📒 Held: IITU 26" in morning and orders == words
     # the next step sends nothing: while a market is open the broker's fills are read, no more
@@ -183,7 +188,7 @@ def test_at_each_open_the_step_checks_the_account_and_sends_the_days_orders_once
     # New York opens, the kill switch on: the account is checked again, and its round is done
     # with every order refused in the switch's words. Nothing of it is asked for again today
     book.turn(tmp_path, Switch.ON, later, "his word")
-    answers: list[Said] = [[MADE, END], UNDER, [MADE, END], UNDER, [("102",)], [MADE, END]]
+    answers: list[Said] = [[MADE, END], AFTER, [MADE, END], AFTER, [("102",)], [MADE, END]]
     assert _step(monkeypatch, desk, OPEN, *answers) == [FILLS, ACCOUNT, FILLS, *ASKED]
     said = running_notes.notes(tmp_path)[-1]
     assert said[:2] == (OPEN, "orders US") and len(clearance.checks(tmp_path)) == 2
@@ -598,7 +603,10 @@ def test_a_step_that_fails_tells_him_once_and_is_an_error_and_a_silent_gateway_i
     assert book.fills(broken.root) == (FILL,) and len(book.switch(broken.root)) == 2
     assert not (clearance.checks(broken.root) or day.records(broken.root))
     _, fill, failed, _ = _told(bell)  # the morning, its fill, one line in his words, the evening's
-    assert fill == "09:05 UK · IITU · bollinger_pullback · BUY · 26 shares · 37.55"
+    assert fill.startswith(
+        "09:05 UK · IITU · bollinger_pullback · BUY · 26 shares · 37.55 · Bollinger"
+    )
+    assert fill.endswith("then the desk's own stop")
     assert "Failed: today's rehearsal of the kill switch did not pass, so the desk" in failed
     assert "NOT kept: the kill switch's drill at 2026-11-16 09:05 UTC broke: ['the ord" in failed
 
