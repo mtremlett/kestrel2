@@ -28,12 +28,14 @@ jobs:
     timeout-minutes: 5
     outputs:
       seconds: ${{ steps.fetch.outputs.seconds }}
+      green: ${{ steps.fetch.outputs.green }}
     steps:
       - id: fetch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          id=$(gh run list --repo "${{ github.repository }}" --workflow check --branch main --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId' || true)
+          read -r id green < <(gh run list --repo "${{ github.repository }}" --workflow check --branch main --event push --status success --limit 1 --json databaseId,headSha --jq '.[] | "\(.databaseId) \(.headSha)"') || true
+          echo "green=$green" >> "$GITHUB_OUTPUT"
           echo "latest green main run: ${id:-none}"
           if [ -n "$id" ]; then
             gh run download "$id" --repo "${{ github.repository }}" --pattern 'unit-seconds-*' --dir measured || echo "run $id has no measured seconds (expired?)"
@@ -130,6 +132,8 @@ jobs:
           KESTREL2_WEIGHTS: ${{ runner.temp }}/measured
           KESTREL2_SECONDS_OUT: ${{ runner.temp }}/seconds.json
           KESTREL2_PROOFS_KEPT: ${{ steps.proofs.outputs.cache-hit }}
+          #: a landing alone is measured from main's last green commit (his 27 Dec "yes")
+          KESTREL2_GREEN: ${{ github.event_name == 'push' && needs.weights.outputs.green || '' }}
         run: python check.py --only ${{ matrix.step }} ${{ matrix.shard && format('--shard {0}', matrix.shard) || '' }}
 
       - name: whether this shard proved every rung (main only)
