@@ -755,3 +755,14 @@ as on 11 and 26 Dec: the job's clone is the runner's, a lane may not touch it, a
 is never a lane's file (the train sends it back), so neither step is within a lane's claim.
 - grid-combo-search: a family's answers not one row a setting, one answer a day of the gains,
   are refused by the family's name before any combination is judged, as the card says.
+
+### 2026-12-27 — grid-week's restart ruling, and an hour's day (RB-995, grid-search-on-hourly-bars-year-in-days)
+
+- *The runner's ruling "restart the grid week job with its clone brought up to date with current main, then re-date
+  grid-week's wait to the restart date plus seven days"*, taken for him by "please always go with recommended to avoid
+  waiting for me to attend". Not acted on in this lane: no week job runs on the PC (process list, 27 Dec 07:55), its
+  clone is the runner's (R-GRID-8) and a lane may not touch the runner's folder nor edit docs/PLAN.md. Options: (a)
+  this lane restarts it, refused by its brief; (b) the runner restarts it and re-dates the wait. Recommended (b).
+- *An hour's day.* Options: the UTC date of its start; the venue's local date. Chosen UTC: every bar is UTC inside
+  (B3), the seal is a date, and no line trades across midnight UTC, so the two never differ. The yearly return
+  counts the distinct days the bars cover, the Sharpe's year the bars those days make (daily figures unchanged).

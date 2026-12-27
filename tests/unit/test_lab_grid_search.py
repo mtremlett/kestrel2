@@ -6,7 +6,7 @@ import pkgutil
 import types
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -16,6 +16,7 @@ import pytest
 from test_strategy import _walk
 
 import lab
+from desk.spans import Timed
 from desk.store import Bar
 from lab import (
     cell,
@@ -342,3 +343,47 @@ def test_stochastic_rsi_and_money_flow_are_searched_at_his_ranges_under_his_stop
     bad = (*walk[:400], replace(walk[400], volume=-1), *walk[401:])
     with pytest.raises(ValueError, match="volume"):
         grid_search.search("mfi_revert", bad, settings["mfi_revert"], tmp_path / "bad")
+
+
+def _hours() -> tuple[Timed, ...]:
+    """504 made-up weekdays from January 2020 of seven hourly bars rising, falling by turns."""
+    days: list[date] = []
+    day = date(2020, 1, 6)
+    while len(days) < 504:
+        if day.weekday() < 5:
+            days.append(day)
+        day += timedelta(1)
+    out: list[Timed] = []
+    price = 10000
+    for n, each in enumerate(days):
+        for hour in range(7):
+            price += (3 if (n // 126) % 2 == 0 else -2) + hour % 2
+            close = Decimal(price) / 100
+            start = datetime(each.year, each.month, each.day, 14 + hour, tzinfo=UTC)
+            prices = (close - Decimal("0.01"), close + Decimal("0.05"), close - Decimal("0.05"))
+            out.append(Timed("1h", start, *prices, close, 1000))
+    return tuple(out)
+
+
+def test_a_family_is_searched_on_hourly_bars_with_its_year_counted_in_days(
+    tmp_path: Path,
+) -> None:
+    hours, hourly = _hours(), SETTINGS[:2]
+    file = tmp_path / "ema_cross-LSE-VUSA-1h.jsonl"
+    got = grid_search.search("ema_cross", hours, hourly, file)
+    assert got.tried == 6 == len(got.rows)
+    assert any(row.gain for row in got.rows), "no planted trade was sold"
+    for row in got.rows:
+        assert not row.refused and row.gain is not None and row.yearly is not None, row
+        assert row.yearly == pytest.approx((1 + row.gain) ** (252 / 504) - 1), row
+    assert grid_search.search("ema_cross", hours, hourly, file) == got
+
+    after = history_bars.SEALED_TO + timedelta(1)
+    last = hours[-1]
+    late = Timed(
+        "1h",
+        datetime(after.year, after.month, after.day, 14, tzinfo=UTC),
+        *(last.open, last.high, last.low, last.close, 1000),
+    )
+    with pytest.raises(ValueError, match=str(after)):
+        grid_search.search("ema_cross", (*hours, late), hourly, tmp_path / "late.jsonl")
