@@ -1,8 +1,16 @@
 """Each researched strategy page counted in exactly one state, the furthest it has reached."""
 
+import os
+import sys
+import tomllib
 from collections import Counter
 from dataclasses import dataclass
 from enum import Enum
+from pathlib import Path
+from typing import Any
+
+from lab import judge_results
+from lab.judge_final import Verdict
 
 
 class State(Enum):
@@ -90,3 +98,55 @@ def next_block(pages: list[Page]) -> str | None:
     if not wanted:
         return None
     return min(wanted, key=lambda b: (-wanted[b], b))
+
+
+CARD_FOLDER = Path(__file__).parent / "cards"
+FROZEN_BATCH = Path(__file__).parent / "cards_frozen.toml"
+LIST_COLUMNS = ("id", "class", "what it needs")
+
+
+def _listed(listing: Path) -> list[dict[str, str]]:
+    """The list's rows by column; a list lacking a column is refused by its name."""
+    with listing.open(encoding="utf-8") as fh:
+        lines = [ln.rstrip("\n") for ln in fh]
+    head = lines[0].split("\t") if lines else []
+    for column in LIST_COLUMNS:
+        if column not in head:
+            raise ValueError(f"{listing} lacks the column {column!r}")
+    return [dict(zip(head, ln.split("\t"), strict=False)) for ln in lines[1:] if ln.strip()]
+
+
+def _page(row: dict[str, str], frozen: set[str], kept: dict[str, dict[str, Any]]) -> Page:
+    """One listed page with its card row, frozen mark and newest kept answer read in."""
+    name = row["id"]
+    said = kept.get(name)
+    verdict = str(said["verdict"]) if said else ""
+    failed = [n for n, a in said["rungs"].items() if not a[0]] if said else []
+    return Page(
+        name,
+        sort=row["class"],
+        needs=row["what it needs"],
+        row=name if (CARD_FOLDER / f"{name}.toml").exists() else "",
+        frozen=name in frozen or verdict == Verdict.UNPROVEN.value,
+        judged=verdict in (Verdict.PASSED.value, Verdict.PAPER_TRIAL.value),
+        refused_at=(failed[0] if failed else "refused") if verdict == Verdict.REFUSED.value else "",
+    )
+
+
+def main(argv: list[str], data: Path) -> int:
+    """Count the list's pages by state, name each in none and the freeing block; 1 while any."""
+    with FROZEN_BATCH.open("rb") as batch:
+        frozen = set(tomllib.load(batch).get("rows", {}))
+    kept = judge_results.newest(data)
+    pages = [_page(r, frozen, kept) for r in _listed(Path(argv[0]))]
+    tally = sort_pages(pages)
+    out = [f"{s.value}: {tally.counts.get(s, 0)}" for s in State]
+    out.append(f"{sum(tally.counts.values()) + len(tally.stateless)} of {len(pages)} pages")
+    out.extend(f"in no state: {name}" for name in tally.stateless)
+    out.append(f"the block that frees the most pages: {next_block(pages) or 'none'}")
+    sys.stdout.write("\n".join(out) + "\n")
+    return 1 if tally.stateless else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:], Path(os.environ["KESTREL2_DATA"])))
