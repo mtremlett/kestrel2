@@ -3,21 +3,26 @@ strategy that passed, is on paper trial (`judge_trial`) or is among the best fiv
 (`judge_top`), with the lines of its own ticket (`judge_ticket.make`) at the last
 finished session, written whole as the one file the desk reads (`desk.tickets`).
 
-A strategy holds the United States fund the board judged; the desk buys that kind's London twin
-(`universe_parts.BROAD`), which a UK retail customer may hold, and refuses by name a twin it does
+A strategy holds the United States fund the board judged; the desk buys that fund's London twin
+(`judge_ticket.TWIN`), which a UK retail customer may hold, and refuses by name a twin it does
 not trade. A strategy no longer named here has lost its standing, so the desk sells what it holds.
 Prices a session behind, or a store that is locked (`judge_fresh.faults`), leave the file as it was:
 the desk buys nothing on an old one. A strategy with no death lines has them written here, once,
 after that night's file is kept (`_record`), and its ticket from the next session. So it runs when
-the night's price refresh has ENDED, never at a time of the clock. Nothing here sends."""
+the night's price refresh has ENDED, never at a time of the clock. Nothing here sends.
+
+A faithful card's row is handed over by its own funds and prices (`judge_ticket.wanted`). One
+refused is named and stops no other; one whose own prices are late keeps the lines it was last
+handed, dated as they were, so nothing is sold for want of a price and nothing bought."""
 
 from __future__ import annotations
 
 import json
 import os
 import sys
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -49,12 +54,10 @@ from lab import (
 from lab.judge_final import Verdict
 from lab.judge_holdings import Holdings
 from lab.judge_kept import Store
-from lab.universe_parts import BROAD
 from lab.verdict_parts import _keep
 from lab.worlds import YEAR
 
 Door = Callable[[Line], Sequence[Bar]]
-TWIN = dict(BROAD.values())  #: a kind's United States fund -> its London one
 
 
 def _judged(name: str, whole: Collection[str]) -> str:
@@ -87,9 +90,9 @@ def _record(name: str, door: Door, judged: date) -> kill_board.Record:
         got.append(Holdings(names[0], closes, days))
         return ()
 
-    def sealed(line: Line) -> Sequence[Bar]:
-        return [bar for bar in door(line) if bar.day <= history_bars.SEALED_TO]
-
+    sealed = judge_fresh.Until(
+        door, getattr(door, "traded", door), lambda _: history_bars.SEALED_TO
+    )
     said = judge_board.command(sealed, judged, only=name, take=take)
     if not got:
         raise ValueError(" ".join(said))
@@ -133,53 +136,81 @@ def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], dict
     a pass first, then a trial, then the weather's best, each once and each its own ticket's lines
     (`judge_ticket.make`, sized at the dollar the desk last kept). A HALT NEVER DELAYS A SALE
     (RB-387): under one, or a NO-GO, no ticket is made and the file says why, its lines there only
-    so the desk sells what a strategy has left. A machinery test has none, nor has a faithful
-    card's row, whose own funds no ticket reads yet: it stops no other strategy's.
-    With it, each strategy its death lines do not clear, and why.
+    so the desk sells what a strategy has left. A machinery test has none.
+    With it, each strategy its death lines do not clear, each card's row refused, and why.
     ValueError, by name, on prices not fresh or not whole, or a store that is locked."""
     if found := judge_fresh.faults(door, now):
         raise ValueError("; ".join(found))
     root, sound, funds = data / ROOT, judge_trial.sound(data), judge_board.funds()
     day = judge_ticket._last(door, funds)[0].day
     tiers = (judge_trial.passed(data), judge_trial.on_trial(data), judge_top.on_trial(data, day))
-    tier_of, cards = dict[str, str](), card_board.names()
+    tier_of = dict[str, str]()
     for tier, names in zip(tickets.TIERS, tiers, strict=True):
-        real = (n for n in names if n not in cards and not judge_catalogue.machinery_test(n))
+        real = (n for n in names if not judge_catalogue.machinery_test(n))
         tier_of |= {name: tier for name in real if name not in tier_of}
     no_buys = next((why for name in tier_of if (why := judge_ticket._stopped(root, name))), "")
-    out = {n: why for n in tier_of if (why := _unkept(root, n, day))}
+    out = {n: why for n in tier_of if (why := judge_ticket.barred(n) or _unkept(root, n, day))}
     tier_of = {n: t for n, t in tier_of.items() if n not in out}
+    fx = rate(root, "USD", day) if tier_of and not no_buys else None
     rows, whole = [], judge_trial.seen_whole(data, judge_trial.last_years(data))
     for name, tier in tier_of.items():
-        if no_buys:
-            held = zip(funds, judge_ticket._decided(name, door, funds, day), strict=True)
-            wanted = [fund for fund, weight in held if weight > 0]
-        else:
-            fx = rate(root, "USD", day)
-            wanted = [buy.line for buy in judge_ticket.make(name, door, root, fx, data, now)]
-        lines = [TWIN[line.symbol] for line in wanted]
+        lines, late = list[str](), dict[str, str]()
+        try:
+            lines = _lines(data, name, door, now, fx)
+        except (ValueError, Refused) as why:
+            if name not in card_board.names():
+                raise
+            out[name] = str(why).removeprefix(f"{name}: no paper ticket, ")
+            held = _last_handed(root, name) if isinstance(why, judge_ticket.Late) else None
+            if held is None:
+                continue
+            lines, late = list(held[1]), {"late": held[0].isoformat()}
         row = {"strategy": name, "tier": tier, "symbols": lines, "answer": sound[name]}
-        rows.append(row | {"judged": _judged(name, whole)})
+        rows.append(row | {"judged": _judged(name, whole)} | late)
     return {"day": day.isoformat(), "no_buys": no_buys, "tickets": rows}, out
 
 
+def _lines(data: Path, name: str, door: Door, now: datetime, fx: Decimal | None) -> list[str]:
+    """The London lines the strategy wants held: its made ticket's, or with no `fx`, as when nothing
+    may be bought, only what it holds."""
+    if fx is None:
+        funds = [fund for fund, _, _ in judge_ticket.wanted(name, door, data, now)]
+    else:
+        made = judge_ticket.make(name, door, data / ROOT, fx, data, now)
+        funds = [buy.line for buy in made]
+    return [judge_ticket.TWIN[fund.symbol] for fund in funds]
+
+
+def _last_handed(root: Path, name: str) -> tuple[date, tuple[str, ...]] | None:
+    """The lines the file there now names for a strategy and the close they were decided on; None
+    when it names none, or cannot be read and so hands the desk nothing either."""
+    try:
+        given = tickets.handed(root)
+    except ValueError:  # reason: a file the desk refuses too holds no line for anyone
+        return None
+    mine = (t for t in given.tickets if t.strategy == tickets.said(name))
+    return next(((t.late or given.day, t.symbols) for t in mine if given.day), None)
+
+
 def ask_again(data: Path, now: datetime) -> list[str]:
-    """Each strategy whose newest answer is a paper trial or a pass given by an older ladder is
-    asked again, alone, through the board's one door and kept by its one writer (RB-787), on the
-    store's prices with the last year sealed, as every judging run is (RB-999): the new answer alone
-    decides its ticket. Every kind is asked (RB-853), a named strategy, a month-end form, a faithful
-    card's row and a machinery test alike, never passed over in silence; those whose asking fails,
-    or keeps no answer of this ladder (a card not yet held, a rule unfed), are named with the
-    board's words, and stop no other."""
+    """Each strategy whose newest answer is a paper trial or a pass given by an older ladder, or of
+    a card's row changed since (`judge_ticket.same_row`), is asked again, alone, through the
+    board's one door and kept by its one writer (RB-787), on the store's prices with the last
+    year sealed, as every judging run is (RB-999): the new answer alone decides its ticket. Every
+    kind is asked (RB-853), a named strategy, a month-end form, a faithful card's row and a
+    machinery test alike, never passed over in silence; those whose asking fails, or keeps no
+    answer of this ladder (a card not yet held, a rule unfed), are named with the board's words,
+    and stop no other."""
     now_ladder = judge_counted.standing(data)
     if not now_ladder.proven:
         return []
     ours = tuple(v.value for v in (Verdict.PAPER_TRIAL, Verdict.PASSED))
-    old = [
-        name
-        for name, row in judge_results.newest(data).items()
-        if row["verdict"] in ours and row.get("ladder") != now_ladder.ladder
-    ]
+
+    def stale(name: str, row: Mapping[str, Any]) -> bool:
+        return row.get("ladder") != now_ladder.ladder or not judge_ticket.same_row(name, row)
+
+    newest = judge_results.newest(data)
+    old = [name for name, row in newest.items() if row["verdict"] in ours and stale(name, row)]
     bars = judge_job.Once(history_bars.reader(data, sealed=True))
     failed, said = [], dict[str, str]()
     for name in old:
@@ -192,8 +223,8 @@ def ask_again(data: Path, now: datetime) -> list[str]:
         except (judge_board.Refused, ValueError) as why:
             failed.append(f"{name}: asked again and not answered: {why}")
     newest = judge_results.newest(data)
-    stale = (n for n in said if newest[n].get("ladder") != now_ladder.ladder)
-    return failed + [f"{name}: asked again, no new answer kept: {said[name]}" for name in stale]
+    still = (n for n in said if stale(n, newest[n]))
+    return failed + [f"{name}: asked again, no new answer kept: {said[name]}" for name in still]
 
 
 def hand(data: Path, door: Door, now: datetime) -> list[str]:
@@ -206,7 +237,8 @@ def hand(data: Path, door: Door, now: datetime) -> list[str]:
     _keep(data / ROOT / tickets.TICKETS_ON, json.dumps(file))
     root, day = data / ROOT, date.fromisoformat(str(file["day"]))
     for name, why in left_out.items():
-        left_out[name] = _written(root, name, door, now.date(), day) or why
+        if not judge_ticket.barred(name):
+            left_out[name] = _written(root, name, door, now.date(), day) or why
     return failed + [f"{name}: no ticket, {why}" for name, why in left_out.items()]
 
 
