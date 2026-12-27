@@ -22,7 +22,7 @@ def test_a_preflight_that_lifts_its_own_halt_says_lifted_and_one_of_his_still_st
     tc._world(monkeypatch)
     desk = tmp_path / "desk"
     desk.mkdir()
-    record = desk / "deep.record"
+    record = tmp_path / "quality.record"
     record.write_text("RED: BROKEN", encoding="utf-8")
     assert tc._run(tmp_path, tc.MON, "--preflight", **tc.KEYS) == 1
     assert "NO-GO" in capsys.readouterr().out
