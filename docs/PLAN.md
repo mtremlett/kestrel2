@@ -1581,6 +1581,12 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
   Seen failing: 27 Dec 2026, batch 8093 hung at 87 per cent from 19:57 and was cancelled at 20:05; on main three of this lane's test files start a program with no limit.
   Done when: the test named in check: reads the three test files and finds no program started without a time limit.
   {id: rungs-tests-start-no-program-without-a-time-limit; outcome: ag; goal: enabler; files: tests/unit/test_lab_plan_cards.py, tests/unit/test_lab_proof_alone.py, tests/unit/test_lab_judge_backtest.py; evidence: records-batch-8093; check: tests/unit/test_lab_judge_backtest.py::test_every_program_this_lanes_tests_start_is_given_a_time_limit}
+- [ ] **Two lab modules nothing runs are deleted: the judge of the old wide search's winners and the trial "second judge", freeing 186 lines of lab room for the ladder's mends** Part of RB-1089. Re-cut of the set-aside box room-lab. Lab has 131 lines of room under its ceiling and the rung mends need more. The wide search whose winners file one module reads was deleted on 22 Dec (his "yes remove it", root-blocker row 621 (RB-621)), so nothing writes that file now. The other module, a trade-sizing judge, has no caller and no job. Neither is a command, and only its own test imports it.
+  Must be true: both modules, their two tests and their two lines in the lane's list of modules are gone; no other module, job, command or standing test named them; lab is 186 lines smaller; no mark, rung or seed moves.
+  Seen failing: 27 Dec 2026, lab stood 39,685 lines against its 40,000 ceiling with 184 more lines in open pull requests, and the room-lab box was set aside for want of room.
+  Done when: the test named in check: finds neither module in lab and neither in the lane's module list.
+  Deletes: the two modules' own test files, no other test.
+  {id: rungs-delete-old-trawl-judge-and-second-judge; outcome: ag; goal: enabler; files: lab/judge_trawl.py, lab/meta_label.py, manifest/rungs.toml, tests/unit/test_lab_judge_trawl.py, tests/unit/test_lab_meta_label.py, tests/unit/test_lab_judge_final_methods.py; evidence: his-2026-12-10; check: tests/unit/test_lab_judge_final_methods.py::test_no_module_judges_the_deleted_wide_searchs_winners_or_sizes_by_a_second_judge}
 
 ## Phase 5 — the edge
 
