@@ -25,6 +25,19 @@ def by_symbol(
     return {**(market or {}), **{line.symbol: bars for line, bars in archive.items()}}
 
 
+def weather(archive: Mapping[str, Sequence[Bar]]) -> str:
+    """Tenet 179: each venue's index over or under its 200-day average as the buy filter reads
+    it, or not judged when the day was not handed it or it has too few closes."""
+    said = []
+    for index in INDEX.values():
+        bars = archive.get(index, ())
+        state = (
+            "not judged" if len(bars) < TREND_SESSIONS else "over" if not _under(bars) else "under"
+        )
+        said.append(f"{index} {state}" + ("" if state == "not judged" else " its 200-day average"))
+    return "WEATHER: " + ", ".join(said) + "."
+
+
 def _under(bars: Sequence[Bar]) -> bool:
     """Whether the last close is under the mean of the last sessions; False if too young."""
     if len(bars) < TREND_SESSIONS:

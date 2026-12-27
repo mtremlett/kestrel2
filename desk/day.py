@@ -20,6 +20,7 @@ from desk import (
     restop,
     strategy,
     tickets,
+    trend,
     venues,
 )
 from desk.broker import Broker, Crash, Disconnected, Fill, Restopping
@@ -213,6 +214,8 @@ def trade(
     due, dropped = _priced(root, tuple(archive), every := due, rates, day, archive, live or {})
     decided = _decide(archive, due, holders, day)
     _hand_back(judged, len(every), decided, dropped, killed)
+    if tell:
+        tell(f"weather {day}", trend.weather(trend.by_symbol(archive, market)))
     try:
         _buy_back(root, broker, settings, (day, tell), every, archive, rates, sent)
         shown = (decided, due, archive, rates, sent, live)
