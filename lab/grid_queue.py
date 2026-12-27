@@ -155,7 +155,6 @@ def _both(
             _verdict(base, key, setting, _part(trades, cut, 1), bars),
         )
         for setting, stop, trades in rows
-        if not any(_unvarying(_part(trades, cut, n)) for n in (0, 1))
     }
 
 
@@ -178,12 +177,18 @@ def halves(
     whose trades all gained the same) is left out. The cell
     is the caller's, or the first family's on the first line of the universe."""
     cell = base or Cell(NAMING_FAMILY, universe.UNIVERSE[0], bars[0].day, bars[-1].day)
+    cut = len(bars) * 2 // 3
     kept = [
-        (r.setting, r.stop, [_made_of(t) for t in r.trades if t[1] is not None])
+        (r.setting, r.stop, _closed(r))
         for r in rows
-        if not r.refused
+        if not r.refused and not any(_unvarying(_part(_closed(r), cut, n)) for n in (0, 1))
     ]
     return {k: (a.answer, b.answer) for k, (a, b) in _both(cell, "halves", kept, bars).items()}
+
+
+def _closed(row: grid_search.Row) -> list[Made]:
+    """The closed trades of a row, each still open dropped."""
+    return [_made_of(t) for t in row.trades if t[1] is not None]
 
 
 def _made_of(trade: grid_search.Trade) -> Made:
