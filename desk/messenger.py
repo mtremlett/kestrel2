@@ -45,6 +45,7 @@ from desk.messenger_parts import SECONDS as SECONDS
 from desk.messenger_parts import Undelivered as Undelivered
 from desk.messenger_parts import smtp as smtp
 from desk.orders import Leg, Refused, leg_of, strategy_of
+from desk.strategy_credits import said
 from desk.supervisor import WAIT
 
 MESSAGES = "messages.db"
@@ -522,7 +523,8 @@ def _fill(local: datetime, fill: Fill) -> str:
         rule = ""
     side, shares = ("BUY" if fill.quantity > 0 else "SELL"), abs(fill.quantity)
     many = f"{shares} share{'s' if shares != 1 else ''}"
-    return f"{local:%H:%M} UK · {fill.symbol} · {rule}{side} · {many} · {fill.price}"
+    told = f"{local:%H:%M} UK · {fill.symbol} · {rule}{side} · {many} · {fill.price}"
+    return told + said(rule.partition(" · ")[0])
 
 
 def remind(root: Path, now: datetime, post: Post) -> Delivery | None:

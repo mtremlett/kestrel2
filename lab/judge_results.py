@@ -20,6 +20,8 @@ from typing import Any
 import numpy as np
 
 from lab import (
+    card_board,
+    card_freeze,
     judge,
     judge_board_crash,
     judge_book,
@@ -174,11 +176,14 @@ def keep(
     gain: Mapping[str, float] | None = None,
 ) -> bool:
     """THE ONE WRITER of `RESULTS`: one line a strategy's answer under the ladder's `code` mark,
-    written only when it says something new; True when written."""
+    written only when it says something new; True when written. A faithful card's row is kept with
+    its own mark, so an answer is never read for a row changed since."""
     path = data / RESULTS
     row = {"strategy": strategy, "verdict": verdict, "rungs": rungs, "ladder": code}
     if gain is not None:
         row["told"] = dict(gain)
+    if strategy in card_board.names():
+        row["row"] = card_freeze.mark(strategy)
     mine = [old for old in judge_final._rows(path) if old["strategy"] == strategy]
     if mine and {k: mine[-1].get(k) for k in row} == row:
         return False

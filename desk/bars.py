@@ -36,7 +36,7 @@ from desk.bars_read import OFF_IBKR as OFF_IBKR
 from desk.bars_read import UNDER as UNDER
 from desk.bars_read import files as files
 from desk.bars_schema import ADD as ADD
-from desk.bars_schema import FILL, MARK, MARK_ALL, MARKED, SOURCED
+from desk.bars_schema import FILL, MARK, MARK_ALL, MARKED, PUT_OVER, SOURCED
 from desk.bars_schema import HOLD as HOLD
 from desk.bars_schema import MADE as MADE
 from desk.bars_schema import PUT as PUT
@@ -192,8 +192,8 @@ class Round:
         held.execute("SAVEPOINT line")
         try:
             held.execute(HOLD, key)
-            if span == DAILY and put == PUT:
-                rows = restated(held, self._source.value, key, prices, rows)
+            if span == DAILY and put in (PUT, PUT_OVER):
+                rows = restated(held, self._source.value, key, prices, rows, put == PUT_OVER)
             landed = self._landed(held, put, key, rows, SPANS[span].home == FIVE)
         except BaseException:
             if held.in_transaction:
@@ -247,21 +247,27 @@ class Round:
         bars: Iterable[Bar],
         withdrawn: Iterable[date] = (),
         restored: Iterable[date] = (),
+        over_broker: Iterable[date] = (),
     ) -> None:
         """A line's daily bars from this source, joined by day into what the store holds, and
         none held is ever deleted (B3): a fresh source's bar takes the day of another's, the old
         value kept in `correction` if it differs. A day in `withdrawn` was judged untrue: its row
         stays, marked, unread until a bar given for it lands or it is `restored`: its mark
-        lifted, its bar and source as held. A day given twice is refused."""
+        lifted, its bar and source as held. A day given twice is refused.
+        The archive takes a day of the broker's only when named in `over_broker`."""
         if not self._source.fresh:
             raise ValueError(f"{self._source.value} is no fresh source: it restates nothing")
-        given = [(b.day.toordinal(), b) for b in bars]
-        if len({at for at, _ in given}) < len(given):
+        over = {day.toordinal() for day in over_broker}
+        every = [(b.day.toordinal(), b) for b in bars]
+        given = [(at, b) for at, b in every if at not in over]
+        if len({at for at, _ in every}) < len(every):
             what = f"{line.symbol} on {line.venue}: its history gives a day twice; none kept"
             raise ValueError(what)
         key, held = (line.venue, line.symbol, DAILY), self._db(DAILY)
         refused = barred(held, self._source.value, key, [at for at, _ in given])
         self._write(PUT, line, DAILY, given)
+        self._write(PUT_OVER, line, DAILY, [(at, b) for at, b in every if at in over])
+        given = every
         refused = set(refused) | {at for turned, at in self._turned if turned == key}
         held.execute("SAVEPOINT marks")
         try:  # a day the writer refused keeps its mark: only a bar that lands lifts it

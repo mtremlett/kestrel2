@@ -555,6 +555,7 @@ def test_every_ending_of_a_time_limited_store_read_reaches_its_caller_once_with_
 def test_two_writers_taking_turns_on_one_store_each_find_the_note_naming_the_round_that_holds_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(bars, "WAIT", 0.05)  #: the note is asked, not the desk's patience
     store = tmp_path / bars.LIVE
     seen: list[str] = []
     for pid, source in ((1, Source.ARCHIVE), (2, Source.IBKR), (3, Source.ARCHIVE)):

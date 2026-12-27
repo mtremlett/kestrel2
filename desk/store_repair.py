@@ -90,6 +90,16 @@ def dollar_days(store: Path, line: Line) -> tuple[date, ...]:
     )
 
 
+def dollar_lines(store: Path) -> dict[tuple[str, str], tuple[date, ...]]:
+    """Every held daily line the instrument master names a pound line, with its dollar days: one
+    scan over the whole store, naming only the lines that have any. Nothing is changed."""
+    query = "SELECT DISTINCT venue, symbol FROM bar WHERE span = ? ORDER BY venue, symbol"
+    with closing(bars.opened(bars.files(store)[bars.DAILY], reader=True)) as one:
+        names = [(row[0], row[1]) for row in one.execute(query, (bars.DAILY,))]
+    found = {name: dollar_days(store, held(*name)) for name in names if name[0] in CURRENCY}
+    return {name: days for name, days in found.items() if days}
+
+
 def dollar_stretches(store: Path, line: Line) -> tuple[tuple[date, date], ...]:
     """Each stretch of days a pound line was kept in dollars, first day to last: from its first
     held day when its first pound move is a fall, else from a rise by the day's pound rate to the
@@ -151,6 +161,7 @@ def repair(
     answers: Iterable[Bar],
     source: bars.Source = bars.Source.IBKR,
     dry: bool = False,
+    over_broker: bool = False,
 ) -> Repaired:
     """The stretch first to last of a line's daily bars made the source's answers, in one round:
     an answered day takes its bar, the old row kept (bars.Round.daily); another source's day left
@@ -169,7 +180,8 @@ def repair(
         gone = sorted(set(silent) - days)
         if len(gone) > MOST_SILENT:
             raise _refuse(line, gone, "unanswered")
-        round_.daily(line, given + fixed, withdrawn=gone)
+        over = [bar.day for bar in given] if over_broker else []
+        round_.daily(line, given + fixed, withdrawn=gone, over_broker=over)
         after = round_.held(line, first, last)
         refused = sorted(d for d in days if d not in after or after[d][5] != source.value)
         if refused:
@@ -198,28 +210,96 @@ def _broker(home: Path, now: datetime) -> Ask:
     return ask
 
 
+UNIT_GAP = Decimal(3)  #: a close over this many times, or under its Nth part, is in another unit
+
+
+def _off(close: Decimal, near: Iterable[Decimal]) -> bool:
+    """Whether a close stands over UNIT_GAP times, or under its Nth part, of every close in
+    `near`; false when `near` is empty."""
+    near = list(near)
+    high = bool(near) and all(close > UNIT_GAP * n for n in near)
+    return high or (bool(near) and all(close * UNIT_GAP < n for n in near))
+
+
+def in_archive_unit(store: Path, line: Line, answers: Sequence[Bar]) -> list[Bar]:
+    """The archive's answers for the days where the broker's held bar stands in another unit than
+    the archive's rows either side of it; an answer itself in another unit is refused by name. A
+    broker's day in the neighbours' unit, or a day the broker does not hold, is left out."""
+    key = (line.venue, line.symbol, bars.DAILY, 0, date.max.toordinal())
+    with closing(bars.opened(bars.files(store)[bars.DAILY], reader=True)) as one:
+        rows = sorted(one.execute(HOLDING, key))
+    sound = [(row[0], Decimal(row[4])) for row in rows if row[6] == bars.Source.ARCHIVE.value]
+    kept: list[Bar] = []
+    for bar in answers:
+        at = bar.day.toordinal()
+        mine = [row for row in rows if row[0] == at and row[6] != bars.Source.ARCHIVE.value]
+        near = [c for d, c in sound if d < at][-1:] + [c for d, c in sound if d > at][:1]
+        if mine and _off(Decimal(mine[0][4]), near):
+            if _off(bar.close, near):
+                raise _refuse(line, [bar.day], "in the archive stands in another unit itself")
+            kept.append(bar)
+    return kept
+
+
+def _put_back(
+    store: Path, line: Line, span: tuple[date, date], answers: list[Bar], archive: bool, write: bool
+) -> Repaired:
+    """The repair of a stretch; told ARCHIVE, only the broker's days in another unit, each day
+    alone so that no other day of the stretch is withdrawn."""
+    if not archive:
+        return repair(store, line, *span, answers, dry=not write)
+    ours = in_archive_unit(store, line, answers)
+    ones = [
+        repair(store, line, b.day, b.day, [b], bars.Source.ARCHIVE, not write, True) for b in ours
+    ]
+    return Repaired(tuple(c for one in ones for c in one.changed), ())
+
+
+def _asked(ask: Ask, line: Line, first: date, last: date) -> list[Bar]:
+    """The source's bars of the stretch; an empty answer is an error."""
+    answers = list(ask(line, first, last))
+    if not answers:
+        raise ValueError(f"{line.symbol}: the source answered no day from {first} to {last}")
+    return answers
+
+
+def _flags(argv: Sequence[str]) -> tuple[bool, bool] | None:
+    """(ARCHIVE told, WRITE told) of the words after the last day; None for any other words."""
+    words = list(argv[3:])
+    archive = words[:1] == ["ARCHIVE"]
+    words = words[archive:]
+    return (archive, bool(words)) if len(argv) >= 3 and words in ([], ["WRITE"]) else None
+
+
 def main(store: Path, argv: Sequence[str], ask: Ask) -> int:
-    """`SYMBOL FIRST LAST [WRITE]`: the stretch asked of the source and each day it would change
-    printed with its old and new close; written only when told WRITE. 1 on a symbol the store
-    holds in no venue or two (before anything is asked), an empty
+    """`SYMBOL FIRST LAST [ARCHIVE] [WRITE]`: the stretch asked of the source and each day it would
+    change printed with its old and new close; written only when told WRITE. ARCHIVE after the
+    last day puts back from the free archive only the broker's days in another unit. 1 on a symbol
+    the store holds in no venue or two (before anything is asked), an empty
     answer or a refusal, the store unchanged."""
-    if len(argv) not in (3, 4) or (len(argv) == 4 and argv[3] != "WRITE"):
-        sys.stderr.write("USAGE: SYMBOL FIRST LAST [WRITE]\n")
+    if list(argv) == ["SCAN"]:
+        for (venue, symbol), days in dollar_lines(store).items():
+            sys.stdout.write(f"DOLLAR DAYS {venue} {symbol}: {' '.join(map(str, days))}\n")
+        return 0
+    flags = _flags(argv)
+    if flags is None:
+        sys.stderr.write("USAGE: SYMBOL FIRST LAST [ARCHIVE] [WRITE]\n")
         return 1
+    archive, write = flags
     homes = [held(venue, argv[0]) for venue in CURRENCY if _closes(store, held(venue, argv[0]))]
     if len(homes) != 1:
         sys.stderr.write(f"UNKNOWN SYMBOL: {argv[0]} is held in {len(homes)} venues, not one\n")
         return 1
     line, first, last = homes[0], date.fromisoformat(argv[1]), date.fromisoformat(argv[2])
     try:
-        answers = list(ask(line, first, last))
-        if not answers:
-            raise ValueError(f"{line.symbol}: the source answered no day from {first} to {last}")
-        done = repair(store, line, first, last, answers, dry=len(argv) == 3)
+        answers = _asked(ask, line, first, last)
+        if archive:
+            answers = in_archive_unit(store, line, answers)
+        done = _put_back(store, line, (first, last), answers, archive, write)
     except (ValueError, OSError, history.Busy) as err:
         sys.stderr.write(f"NOT REPAIRED: {err}\n")
         return 1
-    verb = "CHANGED" if len(argv) == 4 else "WOULD CHANGE"
+    verb = "CHANGED" if write else "WOULD CHANGE"
     for day, was, now in done.changed:
         sys.stdout.write(f"{verb} {line.symbol} {day}: {was} -> {now}\n")
     sys.stdout.write("".join(f"WITHDRAWN {line.symbol} {day}\n" for day in done.unavailable))

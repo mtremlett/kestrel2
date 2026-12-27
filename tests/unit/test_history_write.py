@@ -9,6 +9,7 @@ from contextlib import closing, contextmanager
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -20,6 +21,7 @@ from desk import (
     collector,
     conformance_tape,
     history,
+    history_write,
     listing,
     paper,
     venues,
@@ -708,3 +710,70 @@ def test_one_roll_builds_hourly_bars_from_the_half_hours_it_rolls_from_five_minu
     assert len(bars.timed(live, line, "1h", EPOCH, end)) == 9
     assert len(bars.timed(live, line, "4h", EPOCH, end)) == 3
     assert roll(live, line, end) == 0  # a second roll adds nothing
+
+
+def _job(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+    share: float,
+) -> tuple[list[str], str]:  # fmt: skip
+    """The job run with a pull and a roll-up each spending `share` of its pass: pages, words."""
+    lines, now, asked = POLLED_LINES[:6], [0.0], list[str]()
+    sat, step = datetime(2026, 11, 14, 12, tzinfo=UTC), ((Decimal(0), Decimal("0.01")),)
+    fake = SimpleNamespace(monotonic=lambda: now[0], sleep=lambda s: now.__setitem__(0, now[0] + s))
+    monkeypatch.setattr(history_write, "clocks", fake)
+
+    def read(wanted: Iterable[Line], *_: Any, **__: Any) -> dict[str, Any]:
+        return {x.symbol: listing.Listing(x, "1", "SMART", 1, step) for x in wanted if x in lines}
+
+    def spend(*_: Any, **__: Any) -> Any:
+        now[0] += history_write.PASS_SECONDS * share
+        return 0
+
+    def green_(*_: Any, **__: Any) -> tuple[int, list[str]]:
+        spend()
+        return 0, []
+
+    def page(line: Line, *_: Any) -> Any:
+        asked.append(line.symbol)
+        return ()
+
+    monkeypatch.setattr(listing, "read", read)
+    monkeypatch.setattr(history, "run", spend)
+    monkeypatch.setattr(history_write, "green", green_)
+    monkeypatch.setattr(history, "page", page)
+    assert main(tmp_path, sat, []) == 0
+    told = capsys.readouterr()
+    return asked, told.out + told.err
+
+
+def test_the_greenkeeper_job_asks_no_deep_page_once_its_one_deadline_is_spent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A pull and a roll-up that together spend the job's one deadline leave the deep pages
+    unasked and named; with time left (the control) the pages are asked."""
+    asked, words = _job(tmp_path, monkeypatch, capsys, 0.6)
+    assert asked == [] and "not reached" in words
+    asked, words = _job(tmp_path, monkeypatch, capsys, 0.1)
+    assert asked and "not reached" not in words
+
+
+def test_the_greenkeepers_deep_pages_ask_nothing_past_the_jobs_one_deadline_and_name_the_lines_left(  # noqa: E501 (the named check's own name)
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Past the job's one deadline no deep page is asked; each line left is named as not reached."""
+    lines, asked, gone = list(POLLED_LINES[:6]), list[str](), [0.0]
+
+    def page(line: Line, *_: Any) -> Any:
+        asked.append(line.symbol)
+        gone[0] += 180.0  # three minutes a page
+        return ()
+
+    monkeypatch.setattr(history, "page", page)
+    units = {x.symbol: 1 for x in lines}
+    sat = datetime(2026, 11, 14, 12, tzinfo=UTC)
+    told = deep_pass(
+        tmp_path / bars.LIVE, lines, units, ("5m",), sat, lambda _: None,
+        clock=lambda: gone[0], ends=400.0,
+    )  # fmt: skip
+    assert asked == [x.symbol for x in lines[:3]]
+    assert told[3:] == [f"not reached: {x.symbol} 5m" for x in lines[3:]]

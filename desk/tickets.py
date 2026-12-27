@@ -52,6 +52,9 @@ class Ticket:
     symbols: tuple[str, ...]
     answer: Mapping[str, object]  #: the board's newest answer when the ticket was made
     judged: str  #: what the strategy's figures were judged in (DOLLARS)
+    #: the close its lines were decided on, where its own prices were late at the file's: what it
+    #: holds is kept until that close lapses, and nothing is bought
+    late: date | None = None
 
 
 @dataclass(frozen=True)
@@ -84,7 +87,8 @@ def _ticket(row: Mapping[str, object]) -> Ticket:
         raise ValueError(f"{name!r} names a line by {symbols}")
     if not isinstance(judged := row["judged"], str) or not judged:
         raise ValueError(f"{name!r} does not say what it was judged in")
-    return Ticket(said(name), str(tier), tuple(dict.fromkeys(symbols)), answer, judged)
+    late = None if "late" not in row else date.fromisoformat(str(row["late"]))
+    return Ticket(said(name), str(tier), tuple(dict.fromkeys(symbols)), answer, judged, late)
 
 
 def _newest(root: Path, names: set[str]) -> dict[str, Mapping[str, object]]:
@@ -122,13 +126,14 @@ def _closes(day: date) -> tuple[date, ...]:
 
 
 def _wants(given: Handed, name: str, symbol: str, day: date) -> bool:
-    """Whether the strategy still stands and wants the line held: in a file not LAPSE sessions
-    old, its verdict since then the same."""
-    if given.day is None or given.day < _closes(day)[-LAPSE]:
+    """Whether the strategy still stands and wants the line held: decided at a close not LAPSE
+    sessions old, its verdict since then the same."""
+    if given.day is None or given.day < (oldest := _closes(day)[-LAPSE]):
         return False
     return any(
         t.strategy == name
         and symbol in t.symbols
+        and (t.late or given.day) >= oldest
         and given.newest.get(name, {}).get("verdict") == t.answer.get("verdict")
         for t in given.tickets
     )
@@ -146,6 +151,16 @@ def _unready(root: Path, day: date) -> str | None:
     return "the pre-flight is NO-GO" if rows[-1].removeprefix(head).startswith("NO-GO") else None
 
 
+def _unpriced(root: Path, day: date) -> str | None:
+    """Why the tickets' loss cannot be judged (RB-1005): this week's newest record has no whole
+    profit and no figure for the tickets' side, so the desk's own figure must not stand for it."""
+    week = day.isocalendar()[:2]
+    kept = [r for r in day_parts.records(root) if r.day < day and r.day.isocalendar()[:2] == week]
+    if kept and kept[-1].profit is None and kept[-1].inc is None:
+        return f"the record of {kept[-1].day} has no profit for the tickets' side"
+    return None
+
+
 def _stopped(root: Path, given: Handed, day: date, room: Settings) -> tuple[str, Blocker] | None:
     """Why no ticket is bought at all this round, beside what the send path itself refuses."""
     if given.day != (last := _closes(day)[-1]):
@@ -154,7 +169,8 @@ def _stopped(root: Path, given: Handed, day: date, room: Settings) -> tuple[str,
     if given.no_buys:
         return f"no ticket was made for it, {given.no_buys}", Blocker.GATE
     stands = day_parts.standing(root, day)  #: the desk's own loss stops these as it stops its buys
-    why = _unready(root, day) or loss_limit(stands, room.capital, room.day_loss, room.week_loss)
+    why = _unready(root, day) or _unpriced(root, day)
+    why = why or loss_limit(stands, room.capital, room.day_loss, room.week_loss)
     why = why or fall_limit(stands, room.capital, room.peak_fall)
     return (why, Blocker.GATE) if why else None
 
@@ -207,7 +223,10 @@ def trade(
 
 
 def _unlike(given: Handed, one: Ticket) -> tuple[str, Blocker] | None:
-    """Why a strategy's ticket no longer stands: the board has answered it again since."""
+    """Why a strategy's ticket buys nothing: its own prices were late when it was made, or the board
+    has answered it again since."""
+    if one.late is not None:
+        return f"its own prices were late, its lines are those of {one.late}", Blocker.UNREAD
     if given.newest.get(one.strategy) == one.answer:
         return None
     return "its newest answer is not the one its ticket was made on", Blocker.GATE
@@ -274,11 +293,14 @@ def _sell(
 
 
 def _why_sold(given: Handed, name: str, symbol: str, day: date) -> str:
-    """In plain words why a line is no longer wanted, the first of _wants' four ways it fails."""
+    """In plain words why a line is no longer wanted, the first of the ways _wants fails."""
     if given.day is None:
         return "no tickets file"
     if given.day < _closes(day)[-LAPSE]:
         return f"the tickets file lapsed, decided on {given.day}"
-    if not any(t.strategy == name and symbol in t.symbols for t in given.tickets):
+    mine = [t for t in given.tickets if t.strategy == name and symbol in t.symbols]
+    if not mine:
         return f"its ticket no longer names {symbol}"
+    if mine[0].late is not None and mine[0].late < _closes(day)[-LAPSE]:
+        return f"its own prices are late, its lines decided on {mine[0].late}"
     return "the board's newest verdict refused it"

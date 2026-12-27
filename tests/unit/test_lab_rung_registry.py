@@ -8,7 +8,16 @@ import sys
 from pathlib import Path
 
 import pytest
-from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door, _rows, _set
+from test_lab_ladder import (  # noqa: F401 - used by name
+    EDGE,
+    ISF,
+    NOISE,
+    VUSA,
+    _door,
+    _rows,
+    _set,
+    shares_once,
+)
 
 from lab import ladder, ladder_map, rung
 

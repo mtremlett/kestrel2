@@ -735,7 +735,8 @@ def test_seeds_with_no_night_are_set_beside_their_own_baseline_on_the_same_bars_
         )
     ]  # fmt: skip
     lived = replace(others[0], at="2026-12-21", verdict="RED", rows={"apart": 16}, seeds=seeds)
-    simcity_night.keep_baseline(tmp_path, lived, "f1611aa8e", ("desk/lines.py",), bars)
+    approved = simcity_night.APPROVED
+    simcity_night.keep_baseline(tmp_path, lived, approved, ("desk/lines.py",), bars)
 
     def red(count: int, held: Mapping[str, tuple[Bar, ...]], asked: str = seeds, how: str = dealt,
             nights: list[simcity_night.Past] = others) -> tuple[tuple[str, ...], str]:  # fmt: skip
@@ -769,6 +770,27 @@ def test_seeds_with_no_night_are_set_beside_their_own_baseline_on_the_same_bars_
     own = [*others, replace(lived, at="2026-12-26", rows={"apart": 4}, bars=print_)]
     (rise,) = red(16, bars, nights=own)[0]
     assert rise.startswith("DOUBLED: apart (was 4, now 16"), "a night of its own comes first"
+
+
+def test_a_baseline_kept_under_code_he_did_not_approve_is_set_aside_by_name(
+    tmp_path: Path,
+) -> None:
+    """RB-943: only the desk he approved on 26 Dec may stand as SimCity's baseline."""
+    price = Decimal("90")
+    bars = {"VUSA": (Bar(date(2026, 12, 23), price, price, price, price, 100),)}
+    seeds, dealt = simcity_night.mark(range(40, 80), bars), "one way"
+    friday = simcity_night.Past("2026-12-25", 40, "RED", {"apart": 5}, seeds, dealt=dealt)
+    lived = replace(friday, at="2026-12-21", verdict="GREEN", rows={"apart": 16})
+
+    simcity_night.keep_baseline(tmp_path, lived, "0123abcd9", (), bars)
+    beside, said = simcity_night.with_baseline(tmp_path, [friday], seeds, dealt, bars)
+    assert lived not in beside, "a baseline of code he never approved is judged beside"
+    assert any("set aside" in s and "0123abcd9" in s for s in said), said
+
+    simcity_night.keep_baseline(tmp_path, lived, "f1611aa8e plus 77484cb1f", (), bars)
+    beside, said = simcity_night.with_baseline(tmp_path, [friday], seeds, dealt, bars)
+    assert beside[0] == lived, "the approved baseline is set beside the night, as today"
+    assert any("f1611aa8e plus 77484cb1f" in s for s in said), said
 
 
 def test_a_later_day_of_prices_deals_the_same_seed_the_same_world() -> None:

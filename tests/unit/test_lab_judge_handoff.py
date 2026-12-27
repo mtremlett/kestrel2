@@ -107,15 +107,15 @@ def test_only_a_pass_or_a_paper_trial_is_handed_over_with_its_london_twins(
     assert all(given.newest[t.strategy] == t.answer for t in given.tickets)
 
 
-def test_a_card_in_standing_gets_no_ticket_and_stops_no_other_strategys(
+def test_a_card_the_desk_cannot_trade_gets_no_ticket_and_stops_no_other_strategys(
     home: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A faithful card's row trades its own funds, which no ticket reads yet."""
+    """Gold at Christmas buys at the close it is decided on: no round of the desk's can."""
     _answer(home, Verdict.PAPER_TRIAL, ("luck",), 3.2)
     judge_handoff.hand(home, _door, AFTER)
     alone = tickets.handed(home / ROOT)
     given = judge_trial.on_trial(home)
-    monkeypatch.setattr(judge_trial, "on_trial", lambda _: ("g70", *given))
+    monkeypatch.setattr(judge_trial, "on_trial", lambda _: ("g2715", *given))
     (home / ROOT / tickets.TICKETS_ON).unlink()  #: so the file read next is the second one's own
     judge_handoff.hand(home, _door, AFTER)
     assert tickets.handed(home / ROOT) == alone and alone.tickets and not alone.no_buys
@@ -509,7 +509,8 @@ def test_a_strategy_in_standing_has_its_death_lines_written_from_its_own_backtes
     done = "close" if name == BLEND else "open"  #: the price its own rule trades at
     prices = [[float(getattr(b, done)) * 100 for b in sealed(f)] for f in judge_board.funds()]
     pence = [round(abs(shares) * prices[n][d]) for d, n, shares in own["trades"]]
-    paid = [judge_book.Costs().of(p) / p for p in pence]
+    at = [prices[n][d] for d, n, _ in own["trades"]]
+    paid = kill_board.one_share_costs(at, judge_book.Costs())
     assert kept.cost.backtest_cost == pytest.approx(statistics.mean(paid))
     a_year = sum(pence) / statistics.mean(own["equity"]) / (len(own["days"]) / 252)
     assert kept.turnover.backtest_turnover == pytest.approx(a_year)

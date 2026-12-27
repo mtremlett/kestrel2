@@ -15,6 +15,7 @@ from desk.lines import TRADED
 from desk.orders import Refused, Sale, Settings
 
 FLAG, BY = "GO_FLAT", "go flat"  #: the flag file, under the desk's folder; who calls the halt
+FLAT_SAID = "GO_FLAT_SAID"  #: under the desk's folder: the moment of the halt flat was said for
 UNKNOWN = "may have been sent; the broker is silent, so whether it took it is unknown"
 DAYS = timedelta(days=9)  #: how far back the venue's calendar is asked for its session before
 
@@ -33,10 +34,13 @@ def step(root: Path, broker: Broker, room: Settings, now: datetime, sell: bool =
     """One step: a flag calls the halt, each held line is sold; a line not sold is named."""
     if (root / FLAG).exists() and called(root) is None:
         halt.stop(root, broker, now, f"the {FLAG} flag appeared", BY)
-    if called(root) is None or not sell:
+    if (halt_ := called(root)) is None or not sell:
         return []
+    held = sorted((s, n) for s, n in book.positions(root).items() if n)
+    if not held:
+        return _left(root, broker, halt_)
     said: list[str] = []
-    for symbol, shares in sorted((s, n) for s, n in book.positions(root).items() if n):
+    for symbol, shares in held:
         if sum("silent" in t for t in said) < 2:  # the broker's silence: two strikes, no more asked
             try:
                 said += _held(root, broker, room, now, symbol, shares)
@@ -45,6 +49,24 @@ def step(root: Path, broker: Broker, room: Settings, now: datetime, sell: bool =
         else:
             said.append(f"{symbol}: not asked, the broker is silent: asked again at the next step")
     return said
+
+
+def _left(root: Path, broker: Broker, halt_: Halt) -> list[str]:
+    """The book empty: what the broker still holds and the desk's stops resting, by line and
+    shares, asked at every step; both empty is flat, said once for the halt. Nothing is sent."""
+    try:
+        left = [(s, n, "held") for s, n in broker.holdings() if n]
+        left += [(s, n, "under the desk's own stop") for s, n in broker.stops() if n]
+    except (TimeoutError, ConnectionError):  # silence is not flat: asked again next step
+        return ["the book is empty, the broker silent on what it holds: asked again"]
+    if left:
+        return [f"{s}: {n} shares still at the broker, {w}: no order sent" for s, n, w in left]
+    moment = halt_.at.isoformat()
+    kept = root / FLAT_SAID
+    if kept.exists() and kept.read_text(encoding="utf-8") == moment:  # bounded: one moment
+        return []
+    kept.write_text(moment, encoding="utf-8")  #: overwritten whole: one halt's moment
+    return ["the book is empty and the broker holds nothing and no stop of the desk's: flat"]
 
 
 def _held(

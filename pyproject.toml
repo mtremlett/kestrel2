@@ -43,4 +43,5 @@ files = ["desk", "lab", "tests", "check.py"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--strict-markers -q"
+faulthandler_timeout = 240  # a hung test is named in the log, and nothing is ended
 markers = ["scene: an end-to-end north-star scene (slow)"]

@@ -91,7 +91,11 @@ def last_known(anchor: str, bought: int = 0) -> date:
     named, _ = DATED.get(anchor, ("", None))
     if not named:
         return date.max
-    end = listed(named)[-1]
+    return answers_until(anchor, listed(named)[-1], bought)
+
+
+def answers_until(anchor: str, end: date, bought: int) -> date:
+    """`last_known` of a list that ends at `end`."""
     if bought >= 0:
         return end - A_WEEK
     sessions = [day for year in (end.year - 1, end.year, end.year + 1) for day in planned(year)]

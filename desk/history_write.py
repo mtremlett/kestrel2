@@ -345,15 +345,18 @@ def deep(
 def deep_pass(
     path: Path, lines: Sequence[Line], units: Mapping[str, int], frames: Sequence[str],
     now: datetime, wait: history.Wait, pages: int | None = None,
-    clock: history.Clock = clocks.monotonic,
+    clock: history.Clock = clocks.monotonic, ends: float | None = None,
 ) -> list[str]:  # fmt: skip
-    """THE GREENKEEPER'S DEEP PAGES: one a line a frame, each from the line's oldest broker bar
-    (a walked line costs none), asked until a round or the broker's pacing (Busy) or `pages`."""
+    """THE GREENKEEPER'S DEEP PAGES: one a line a frame, from the line's oldest broker bar, asked
+    until a round, the broker's pacing (Busy), `pages` or the job's deadline `ends` (rest named)."""
     told, ways = list[str](), (_asker(now, wait, clock), keeper(path, units))
     for frame in frames:
         for line in lines:
             if pages is not None and pages <= 0:
                 return told
+            if ends is not None and clock() >= ends:
+                told.append(f"not reached: {line.symbol} {frame}")
+                continue
             try:
                 ended, used = _walk(path, line, frame, EPOCH.date(), now, ways, 1)
             except history.Busy as busy:
@@ -388,24 +391,24 @@ def main(home: Path, now: datetime, wanted: Sequence[str]) -> int:
     if wanted[:1] == ["deep"]:
         return deep_main(home, now, wanted[1:])
     path, limit = home / bars.LIVE, int(wanted[0]) if wanted else LIMIT
+    ends = clocks.monotonic() + PASS_SECONDS  # the job's one deadline, read as it starts
     try:
         if not history.quiet(now):  # the gateway is not dialled, even for the units, in a round
             raise history.Busy("a desk round runs: history is not asked now")
         listed = listing.kept(home / "desk", now, POLLED_LINES, paper.Door(history.CLIENT))
         units = {s: one.magnifier for s, one in listed.items() if isinstance(one, listing.Listing)}
         lines = [line for line in POLLED_LINES if line.symbol in units]
-        unlisted = [
-            f"{u.line.symbol}: {u.reason}"
-            for u in listed.values()
-            if isinstance(u, listing.Unlisted)
-        ]
+        unlisted = [f"{u.line.symbol}: {u.reason}" for u in listed.values()
+                    if isinstance(u, listing.Unlisted)]  # fmt: skip
         rests = backfill.cells_empty(path, backfill.PULL_SOURCES, now.date())
         asks = [
             a for a in history.plan(lines, held(path, lines)) if (a[0].symbol, a[1]) not in rests
         ]
         made = history.run(asks, keeper(path, units), now.date(), now, limit=limit) if asks else 0
-        rolled, faults = green(path, lines, now)
-        deeper = deep_pass(path, lines, units, ("1m", "5m"), now, clocks.sleep)
+        rolled, faults = green(path, lines, now, max(ends - clocks.monotonic(), 0.0))
+        deeper = deep_pass(
+            path, lines, units, ("1m", "5m"), now, clocks.sleep, clock=clocks.monotonic, ends=ends
+        )
     except history.Busy as busy:
         sys.stderr.write(f"{busy}\n")
         return 1
@@ -414,11 +417,8 @@ def main(home: Path, now: datetime, wanted: Sequence[str]) -> int:
         sys.stderr.write(f"FAULT the gateway is down ({down}): {left} cells left untouched\n")
         return 0
     sys.stderr.writelines(f"FAULT {f}\n" for f in unlisted + faults)
-    resting = sorted(
-        f"{x.symbol}/{f}"
-        for x, f in history.plan(lines, held(path, lines))
-        if (x.symbol, f) in rests
-    )
+    resting = sorted(f"{x.symbol}/{f}" for x, f in history.plan(lines, held(path, lines))
+                     if (x.symbol, f) in rests)  # fmt: skip
     why = f"; {len(resting)} cells rest today, every source answered none: {', '.join(resting)}"
     sys.stdout.write(
         f"{made} asks made, {len(asks) - made} to go, {rolled} rolled{why if resting else ''}\n"

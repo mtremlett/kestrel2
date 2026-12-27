@@ -909,14 +909,9 @@ are the operator's sessions' decisions about the lanes.
 
 ## 2026-11-13 — every requirement of his spec has a home; 31 dropped, 11 added, 3 lines swapped
 
-**Found.** An independent trace on 13 November read all 226 rows of his spec, `DESK_REQUIREMENTS_V2`, against main:
-65 delivered or standing, 71 half delivered, 50 with nothing planned, 9 replaced, 31 not worth building (git keeps the detail).
+**Found.** Of the 226 rows of his spec 65 stood, 71 half, 50 had no plan, 9 were replaced, 31 not worth building (git keeps the detail).
 
-**Decided, first: every gap into the books, the kill switch first.** Each half-delivered or
-missing row is now a step in a lane's book or a phase in `docs/PLAN.md`, its ids beside it.
-The kill switch and its drill head the money lane's new steps, and the paper lane sends no
-order until it is drilled. The 65 standing rows are listed under "The requirements" in the
-plan. A guard, `tests/guards/test_requirements.py`, holds all 237 ids (the 226 and the 11
+**Decided, first: every gap into the books, the kill switch first.** A guard, `tests/guards/test_requirements.py`, holds all 237 ids (the 226 and the 11
 below) and fails the check when any id has no home: a step, the standing list, or this
 entry. His words: "All gaps into the lanes, kill switch first (Recommended)".
 
@@ -1206,11 +1201,6 @@ the runner sit behind one door so they can be swapped.
 
 ## 2026-11-14 — one merge train, and the check on GitHub split into parallel steps
 
-**Why.** At 11:05 eleven pull requests sat behind main. main merges only a change that is up
-to date, so each landing put every other one behind; the runner then re-ran the full check on
-this PC for each (about 9 minutes, ten at once), and those checks timed out. Nine changes
-landed between 08:00 and 11:00, against about six an hour before.
-
 **Decided.** The runner keeps one merge train: the oldest armed pull request that is not red,
 not in conflict and not being pushed to, brought up to date (main merged in, no local check),
 landed by auto-merge on GitHub's own check, then the next. On GitHub the check's steps run side
@@ -1218,11 +1208,6 @@ by side, `python check.py --only <step>`, the unit tests in three shares, and th
 `check`, the one main requires, is green only when every step passed. A run superseded by a
 newer push to the same branch gives way, except on main. Nothing is loosened: every step of
 the full check still runs on every change.
-
-**The guard, driven.** `tests/guards/test_workflow.py` holds the workflow to `check.py`. Eight
-planted breaks were each caught: a step dropped, a unit share dropped, `if: always()` dropped,
-the success test weakened, `fail-fast` dropped, `needs: step` dropped, a share that loses one
-file, and every share given the same files.
 
 ## 2026-11-14 — two databases, 1-minute hot data, and the reset kept for Monday
 
@@ -2597,19 +2582,6 @@ lines, never traded, as WATCHED is; chosen. `lab/universe.WATCHLIST` holds his 2
 each the master's or the list's own line, outside UNIVERSE so no study widens. Noted: BlackRock's
 UK page says one line of the Consumer Discretionary fund delists on 15 Dec 2026, not which (ICDU?).
 
-## 29 Nov - the unit tests in eight measured shares (TEST SPEED builder 1, his 13:2x "making the tests take seconds")
-**Why:** GitHub's whole check waited on its heaviest unit share: on run 46270255699 the five shares held
-124, 243, 241, 183 and 346 s of tests (each job adds ~15 s), because the 27 Nov table had gone stale (the
-pool's 459 s was 124 s, the noise kit's 340 s was 110 s). **Change:** `check.SECONDS` and the test's
-`MEASURED` re-measured from that run (draft #2668, `--durations=0`, every file at 10 s or more), and eight
-shares instead of five; runners cost no tokens. The balance test (no share over 1.25x the mean) is kept as
-it was and now judges eight shares; it was seen red on the old table (share 6 at 201 s, mean 134 s).
-**Seconds (predicted from the run):** heaviest share 346 s -> 159 s (`test_lab_ladder.py` alone; seven at
-134 s). **Measured** on this PR's run 46273234024: whole check 486 s -> 263 s wall (heaviest share
-259 s; runners vary ~1.5x on one file). The noise kit's seeds stay as they are (his order's item 3: fewer only
-if a test proves its power unchanged): at 110 s it sits under `test_lab_ladder.py`'s 159 s, so fewer seeds
-would save GitHub no time and would put its two-in-a-hundred false-pass bound at risk for nothing.
-
 ## 29 Nov - the plateau rung's variants are no trial (RUNGS builder 6, O95 I8)
 The box asked for the plateau's variants to be entered as trials before they run. Read first: all 20
 EPON rules have ranges, so each cell's plateau rung runs its row's other settings (about eight) on the
@@ -2937,11 +2909,8 @@ switch pulled at 15:25 stays on until released; the code never releases it for i
 
 ## 2026-12-03 — conformance beside the zoo: route (c) built in the claim, BLOCKED by blind review; route (b) is the way (R-PAPER-50)
 
-**Options.** (c) as carded: the run's door sees the desk's holding as shares (a `Share` apart that subtracts the
-desk's shares and drops the desk's and zoo's orders), a held line is traded beside it, a desk or zoo order that is
-no stop bars only its own line. Built and green (the run traded VUAG beside a desk holding it; a contract test through
-`placing.on`, `paper.read` and `clearance.differences` saw only the run's 18 of 23 shares). (b) a line the zoo never takes,
-carded to its owner.
+**Options.** (c) as carded: the run's door leaves the desk's shares out and trades a held line beside them; built and
+green. (b) a line the zoo never takes.
 
 **Decided: (c) is not landed; (b) is the route** (his "always go with recommended"; blind review, Fable, of 0e4b5e0e, BLOCK):
 1. A run that fails on a held line leaves the broker at desk + run shares against the run's own book: `tape.share` names
@@ -2958,9 +2927,7 @@ So the desk's shares and stops cannot be kept untouched from inside `conformance
 `reports.py`: both sides of one line share one account, one stop sizing and one open-order rule that live in
 `placing`. Nothing landed.
 
-**Next.** Route (b): the run trades a line the zoo never takes. Card for the zoo's owner (MONEY): the zoo's lines as one
-typed list the run reads, never a hand list in conformance (pattern 8); until it exists a market whose every plain line
-the zoo holds ends the run NOTHING-DONE with that reason in words, never a failed run.
+**Next.** Settled by 2026-12-04 below: (b) is closed, and (c) waits for the zoo's return.
 
 ## 2026-12-04 - MONEY: the zoo's stops measured (money-zoo-stops, step 1)
 
@@ -3652,3 +3619,16 @@ Check: tests/unit/test_check.py::test_a_landing_of_docs_alone_since_mains_last_g
 ## 2026-12-27 - Candidates by the false discovery count, real money by the strictest (O835, RB-1057)
 His words, 27 Dec about 15:40, to "should picking candidates use the fairer way of counting tries, with the strictest count kept for real money?": "yes". The 2.96 of 33 cards was fixed while 1,305 were tried: now Bonferroni over all, 3.95, and rising. Planted, of 200: a true 1.0 passes 141 (was 186), 0.7 26 (94), 0.4 2 (12), no edge and rides 0. Benjamini-Hochberg picks, opening no door. No mark falls. Room: 22 Dec's "2 of 200 riders", ended by O742.
 Check: tests/unit/test_lab_judge_catalogue_tries.py::test_the_real_money_mark_is_shared_over_every_strategy_tried_and_rises_with_each_one
+## 2026-12-27 - GitHub runs only the unit tests a change can alter
+His words, 27 Dec, typed in chat: "GitHub still runs all 3,553 every time"......we must stop this functionality asap." And: "can any re-work only test the updates and not re-run the whole list of tests because most will have not changed? i.e. only test what was touched?"
+A pull request and a train's batch run the unit test files that can read what they change (`check.affected`), on as many machines as those need. Format, lint, types, guards and scenes run every time. Main still runs every test after each landing, so a wrong choice is red there and undone. What the choice does not know (a setting, the workflow, check.py, a conftest.py, a table with no reader found) brings every test; a loader or a listing it cannot follow reads its whole package or folder. `lab/cell.py` walks the lab's code as it loads, only to key kept results: that one walk brings no test.
+Check: tests/unit/test_check_affected.py::test_a_change_brings_every_test_that_can_read_it_and_no_other, seen failing first, and tests/guards/test_workflow.py::test_the_required_check_is_green_only_when_every_step_is.
+The 24 real reds of 26 and 27 Dec replayed, each pull request with the test files run of about 480: #7533 174, #7536 384, #7549 175, #7573 54, #7588 32 NOT CHOSEN, #7601 358, #7614 357, #7631 89, #7667 359, #7666 55, #7718 432, #7736 432, #7736 433, #7771 433, #7773 433, #7783 98, #7736 433, #7736 433, #7848 434, #7877 364, #7941 35, #7959 368, #7961 181, #7982 490. 23 chosen. #7588 was a test racing a 3 second sleep on a full machine (mended by 738975cf4); it never opens the changed lab/grind.py. Seat #1112 let 23 of 24 stand.
+Room: the 29 Nov entry "the unit tests in eight measured shares" is removed: its table by hand is long gone, and test_check.py holds the shares even. Git keeps it, and the 14 Nov train entry's reasons and planted breaks.
+
+## 2026-12-27 - twenty lines on paper, ten ladder trials
+His words, 27 Dec, to 'raising the desk's paper limit from 5 to 20 holdings': "ok", and "i am happy with a limit of 100 if it helps us mitigate bugs and make a robust desk". On paper only; each line stays at most a fifth of the capital, and open risk, the market cap, the loss limits and real money's five are unchanged.
+Check: gate: money-paper-holds-twenty-lines-and-ten-trials
+## 2026-12-27 - The ladder's proof leaves the landing check where a change cannot affect the rungs
+His words, 27 Dec 13:47: "There's a clear cause: one test share, unit 1 of 16, takes 6 to 7.5 minutes while the others take about 3".....remove or swap it out. A change still proves, before it lands, every rung it can affect; the others' proofs are read back once main has kept them. No rung, mark, market or test is dropped.
+Check: tests/guards/test_workflow.py::test_kept_rung_proofs_are_only_ever_of_the_same_code, seen failing first.

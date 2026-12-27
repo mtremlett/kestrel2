@@ -22,9 +22,12 @@ def test_the_board_asks_what_is_left_of_each_strategy_after_the_market(
         assert least <= float(mark) < least + 0.01, name
 
 
-@pytest.fixture(scope="module")
-def proved() -> tuple[judge.Rung, ...]:
-    """Each rung's proof asked through the board's kept store: read back where its hash is kept."""
+@pytest.fixture
+def proved(rung: judge.Rung, monkeypatch: pytest.MonkeyPatch) -> tuple[judge.Rung, ...]:
+    """This rung's proof alone, asked through the board's kept store: read back where its name is
+    kept. All twelve were asked for each, so four workers side by side made every one four times
+    over, 427 s of GitHub's slowest share (RB-1044)."""
+    monkeypatch.setattr(jb, "BOARD_RUNGS", (rung,))
     return jb._proved(Store(jb.PROOFS))
 
 

@@ -200,7 +200,7 @@ def daily_gains(trades: Sequence[Trade], bars: Sequence[Priced]) -> NDArray[np.f
     return grows - 1
 
 
-def _row(setting: tuple[int, ...], stop: str, decided: cell.Decided, bars: Sequence[Priced]) -> Row:
+def row(setting: tuple[int, ...], stop: str, decided: cell.Decided, bars: Sequence[Priced]) -> Row:
     """The row of one setting's trades under one stop, its bars marked at each close, its year
     the days the bars cover, its Sharpe's year the bars those days make."""
     if isinstance(decided, str):
@@ -226,7 +226,7 @@ def _row(setting: tuple[int, ...], stop: str, decided: cell.Decided, bars: Seque
 def _rows(family: str, bars: Sequence[Priced], settings: Sequence[tuple[int, ...]]) -> list[Row]:
     """Each setting's rows, a stop each, in the order of his stops."""
     return [
-        _row(tuple(setting), stop.value, decided, bars)
+        row(tuple(setting), stop.value, decided, bars)
         for setting, stops in zip(settings, cell.family(family, bars, settings), strict=True)
         for stop, decided in stops.items()
     ]

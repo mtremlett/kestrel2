@@ -12,6 +12,8 @@ unread; no stop rests while the market is shut, so an open at or under its level
 sale at that open. A SAME_DAY trade is sized on the close it was decided on, bought at the next
 open and sold at that day's close, the rule's own sell unread; its stop rests from the buy, so a
 low at or under its level is the stop's sale there, or at the open when the day opened under it.
+A NEXT_OPEN row naming a resting stop (`lab.block_resting`) rests its own level each day, or the
+desk's where that is the tighter, and buys nothing that opens at or under its own.
 
 ITS COSTS WHOLE, by the desk's one cost model (`orders.charges`), none worked out here: commission,
 a sale's fees, half the spread and slippage on both legs (a stop's sale slips further), the
@@ -51,6 +53,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, localcontext
+from functools import partial
 from math import comb
 from types import ModuleType
 from typing import TYPE_CHECKING
@@ -64,6 +67,7 @@ from desk.store import NO_RATES as NO_RATES  #: a pound line's, which reads no r
 from desk.store import Bar
 from desk.strategy import ARITHMETIC, Action, Decision
 from lab import cell, published, rulebook
+from lab.block_resting import RESTING_STOPS, Resting
 from lab.cell import Cell, Key, Record, Trade
 from lab.spec import Holding
 
@@ -206,6 +210,10 @@ def _trades_priced(
         return ()  #: a row for one underlying buys no other's line, whatever its ticker
     done = [t for t in record.trades if at[t.bought] + 1 < len(read)]  #: its buy filled
     with localcontext(ARITHMETIC):
+        if spec is not None and spec.stop in RESTING_STOPS and price is _price:
+            levels = _levels(record.key.cell.strategy, read)
+            price = partial(_rested, levels=levels)
+            done = [t for t in done if read[at[t.bought] + 1].open > levels[t.bought]]
         return tuple(price(record.key.cell, t, read, at, settings, rates) for t in done)
 
 
@@ -283,6 +291,50 @@ def _price(
         sale = _at_open(read[out], order.stop)
     buy, marked = (Leg.BUY, bought.price, bought.day), out == len(read) and not stopped
     return _priced(line, rates, order, trade, buy, sale, marked)
+
+
+def _levels(strategy: str, read: Sequence[Bar]) -> dict[date, Decimal]:
+    """The level a row's resting stop stands at after each close, in the market or for a buy decided
+    there, by the rule run again on the bars its record was made from."""
+    rule, holding, levels = rulebook.rule(strategy)(), False, dict[date, Decimal]()
+    stop = vars(rule)["_stop"]
+    if not isinstance(stop, Resting):
+        raise TypeError(f"{strategy}: its stop {stop!r} rests at no level")
+    for bar in read:
+        holding = rule.step(bar, holding)
+        if stop.level is not None:
+            levels[bar.day] = stop.level
+    return levels
+
+
+def _rested(
+    c: Cell,
+    trade: Trade,
+    read: Sequence[Bar],
+    at: Mapping[date, int],
+    settings: Settings,
+    rates: Rates,
+    levels: Mapping[date, Decimal],
+) -> Priced:
+    """`_price` for a row whose own stop rests at the broker: each day from the buy's the level of
+    the close before it, or the desk's where higher, sells at the worse of it and the open."""
+    line, decided = c.line, at[trade.bought]
+    out = len(read) if trade.sold is None else at[trade.sold] + 1
+    first = read[decided + 1]
+    decision = Decision(c.strategy, line.symbol, trade.bought, Action.BUY)
+    own = level if (level := levels[trade.bought]) > 0 else None
+    sized_at = rate(line, rates, first.day)
+    order = orders.size(decision, line, read[decided].close, sized_at, settings, {}, level=own)
+    buy = (Leg.BUY, first.open, first.day)
+    for n in range(decided + 1, out):
+        bar, rests = read[n], max(order.stop, levels[read[n - 1].day])
+        if bar.low <= rests:
+            sale = (Leg.STOP, min(bar.open, rests), bar.day)
+            return _priced(line, rates, order, trade, buy, sale)
+    if out == len(read):  #: marked open: sold at the window's last close
+        return _priced(line, rates, order, trade, buy, (Leg.SALE, bar.close, bar.day), True)
+    sale = _at_open(read[out], max(order.stop, levels[bar.day]))
+    return _priced(line, rates, order, trade, buy, sale)
 
 
 def _overnight(

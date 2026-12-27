@@ -37,6 +37,7 @@ FINDINGS = "simcity_findings.json"  #: each night's rows, kept beside simcity.cs
 RISEN = re.compile(r"^((?:NEW|DOUBLED): (.*) \((?:was (\d+), now )?)\d+(, (first )?world (\w+)\))$")
 WORLD_RISE = 3  #: days a row must rise by in one world alone to count: under it, chance (O731)
 LINES_AFTER = " #"  #: parts a night's seeds from the hash of its tradable lines
+APPROVED = "f1611aa8e plus 77484cb1f"  #: the one desk code he approved on 26 Dec for a baseline
 NIGHTS_KEPT = 30  #: nights of rows kept
 BASELINE = "simcity_baseline.json"  #: seeds lived on an earlier commit, for a night with none
 
@@ -125,6 +126,8 @@ def with_baseline(
     base, commit, now = Past(**kept["night"]), kept["commit"], _prints(bars)
     if (base.seeds, base.dealt) != (seeds, dealt):
         return list(nights), ()
+    if commit != APPROVED:
+        return list(nights), (f"baseline of {commit} set aside, not the approved {APPROVED}",)
     if moved := sorted(k for k in now.keys() | kept["bars"] if now.get(k) != kept["bars"].get(k)):
         return list(nights), (f"baseline of {commit} set aside, bars moved: {', '.join(moved)}",)
     later, rest = ", ".join(kept["later"]) or "none", [n for n in nights if n not in mine]

@@ -236,3 +236,44 @@ def test_go_flat_names_a_line_the_broker_is_silent_on_and_still_sells_the_rest(
         deaf.clear()
         goflat.step(root, broker, room, noon)
         assert book.positions(root) == {}
+
+
+class Left(Pretend):
+    """A pretend broker still holding seven AAPL, under a stop of the desk's own for them."""
+
+    def holdings(self) -> tuple[tuple[str, int], ...]:
+        """Seven shares the desk's book does not hold."""
+        return (("AAPL", 7),)
+
+    def stops(self) -> tuple[tuple[str, int], ...]:
+        """The desk's own stop for them."""
+        return (("AAPL", 7),)
+
+
+class Mute(Pretend):
+    """A pretend broker that never answers what it holds."""
+
+    def holdings(self) -> tuple[tuple[str, int], ...]:
+        """Silent."""
+        raise TimeoutError("holdings")
+
+
+def test_go_flat_says_flat_once_or_names_what_the_broker_still_holds(tmp_path: Path) -> None:
+    """With the book empty the step asks the broker: flat is said once for the halt; anything
+    the broker still holds is named by line and shares at each step, never flat, nothing sent."""
+    flat, left, mute = tmp_path / "flat", tmp_path / "left", tmp_path / "mute"
+    for root in (flat, left, mute):
+        root.mkdir()
+        (root / goflat.FLAG).touch()
+    empty = Pretend({}, {})
+    said = goflat.step(flat, empty, ROOM, NOON)
+    assert len(said) == 1 and "flat" in said[0].lower(), f"no word that the account is flat: {said}"
+    assert goflat.step(flat, empty, ROOM, NOON) == [], "flat said twice for one halt"
+    holding = Left({}, {})
+    for _ in range(2):  # asked again at the next step, and named again
+        said = goflat.step(left, holding, ROOM, NOON)
+        assert any("AAPL" in s and "7" in s for s in said), f"the 7 AAPL left unnamed: {said}"
+        assert not any(s.lower().endswith("flat") for s in said), said
+        said = goflat.step(mute, Mute({}, {}), ROOM, NOON)  # a silent broker is never flat
+        assert len(said) == 1 and "silent" in said[0] and "is flat" not in said[0], said
+    assert holding.submitted() == (), "go flat sent an order for what the book does not hold"

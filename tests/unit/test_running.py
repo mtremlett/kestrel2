@@ -174,7 +174,10 @@ def test_at_each_open_the_step_checks_the_account_and_sends_the_days_orders_once
     words = f"London, today's orders: {ID}, 26 shares done. {OUT.format('Fri 13', 'SMGB')}"
     assert running_notes.notes(tmp_path) == (Note(MON, "orders LSE", words),)
     morning, filled, orders = _told(post)  # he is told, each thing once, each fill in a line
-    assert filled == "09:05 UK · IITU · bollinger_pullback · BUY · 26 shares · 37.55"
+    assert filled.startswith(
+        "09:05 UK · IITU · bollinger_pullback · BUY · 26 shares · 37.55 · Bollinger"
+    )
+    assert filled.endswith("then the desk's own stop")
     assert morning.startswith("🌅 Morning Mon 16 Nov 09:05 UK\n✅ Ready for today (paper)")
     assert "📒 Held: IITU 26" in morning and orders == words
     # the next step sends nothing: while a market is open the broker's fills are read, no more
@@ -337,7 +340,7 @@ def test_a_line_only_the_zoo_holds_under_its_own_stop_is_left_as_it_is_after_a_r
 ) -> None:
     zoo = "20261113-zoo_rsi2-IITU"
     zoo_stop = _order("9", "SELL STP", f"{zoo}-stop", "PreSubmitted", 1, "224")
-    desk_stop = _order("7", "SELL STP", f"{ID}-stop", "PreSubmitted", 24)
+    desk_stop = _order("7", "SELL STP 32400", f"{ID}-stop", "PreSubmitted", 24)
     bought = Fill("e2", zoo, "IITU", 1, Decimal(36), MON.date())
     desk = Fill("e1", ID, "IITU", 24, Decimal(36), MON.date())
     # the zoo's one share under its own stop; and 24 of the desk's beside the zoo's one
@@ -598,7 +601,10 @@ def test_a_step_that_fails_tells_him_once_and_is_an_error_and_a_silent_gateway_i
     assert book.fills(broken.root) == (FILL,) and len(book.switch(broken.root)) == 2
     assert not (clearance.checks(broken.root) or day.records(broken.root))
     _, fill, failed, _ = _told(bell)  # the morning, its fill, one line in his words, the evening's
-    assert fill == "09:05 UK · IITU · bollinger_pullback · BUY · 26 shares · 37.55"
+    assert fill.startswith(
+        "09:05 UK · IITU · bollinger_pullback · BUY · 26 shares · 37.55 · Bollinger"
+    )
+    assert fill.endswith("then the desk's own stop")
     assert "Failed: today's rehearsal of the kill switch did not pass, so the desk" in failed
     assert "NOT kept: the kill switch's drill at 2026-11-16 09:05 UTC broke: ['the ord" in failed
 

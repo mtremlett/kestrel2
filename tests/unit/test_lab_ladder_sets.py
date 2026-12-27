@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from test_lab_ladder import shares_once  # noqa: F401 - used by name
 
 from desk import collector, messenger
 from desk.lines import LINES, Line

@@ -210,5 +210,5 @@ def test_a_weekend_break_of_the_books_agreement_turns_its_promise_red(
     promise = simcity.NO_FAULT
     plain = simcity.run(tmp_path / "plain", SHORT, ROOM, RATES, NOW, (0,))
     assert not [b for b in plain.broken if promise in b], "a kept world was red"
-    night = simcity.run(tmp_path / "broken", SHORT, ROOM, RATES, NOW, (0,), planted=promise)
+    night = simcity.run(tmp_path / "broken", LATE, ROOM, RATES, NOW, (0,), planted=promise)
     assert [b for b in night.broken if promise in b], "the planted break turned nothing red"
