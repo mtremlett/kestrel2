@@ -133,7 +133,7 @@ def _card(strategy: str, door: judge_fresh.Door, data: Path, now: datetime) -> H
     read = [card_board._listed(f) for f in (card_board.MARKET, *row.lines, *row.reads)]
 
     def own(line: Line) -> Sequence[Bar]:
-        return (door if line.symbol.endswith(TAG) else traded)(line)
+        return (door if line.adjusted else traded)(line)
 
     if found := judge_fresh.faults(own, now, tuple(dict.fromkeys(read))):
         raise Late(head + found[0])

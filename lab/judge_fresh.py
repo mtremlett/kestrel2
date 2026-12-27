@@ -82,7 +82,7 @@ def _gap(fund: Line, series: Sequence[Bar], last: date) -> date | None:
 def _fund(door: Door, fund: Line, now: datetime) -> str:
     """Why one fund's prices may not be bought on; "" when they may."""
     last, moved = last_session(fund, now), []
-    for line in (fund, replace(fund, symbol=fund.symbol + TAG)):
+    for line in (fund, replace(fund, symbol=fund.symbol + TAG, adjusted=True)):
         held = door(line)
         if not held or held[-1].day != last:
             ends = f"end on {held[-1].day}, another day than" if held else "are none, not to"
