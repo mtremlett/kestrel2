@@ -9,10 +9,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:  # broker imports this module; the type is only named
-    pass
 
 
 @dataclass(frozen=True)
