@@ -566,10 +566,12 @@ def _luck_figure(name: str, closes: NDArray[np.int64], days: tuple[date, ...], m
         f"{kind} mark {m:.2f} {'cleared' if got.figure >= m else 'not cleared'}"
         for kind, m in marks
     )
-    odd = ", but stopped as too good to be true" if RUNG_FILES["luck"].too_good(book) else ""
+    odd = f", but {PAPER_FIRST}" if RUNG_FILES["luck"].paper_only(book) else ""
+    odd = ", but stopped as too good to be true" if RUNG_FILES["luck"].too_good(book) else odd
     return f"; luck figure {got.figure:.2f} (mark {mark}); {each}{odd}"
 
 
+PAPER_FIRST = "too good on the days it is held: no real money until its paper record has shown it"
 NOT_YET, EVERY = "; no verdict yet", "; passes every rung"  #: the cells' own close, its place
 FINAL = "; final: "  #: taken by the final judge's one answer, said last before the day
 #: a row's final words: one of these, or "refused by" and each refusing rung named
@@ -648,10 +650,7 @@ def _said(
         per = survival.per_year(trades, book)
         got = survival.read(book, survival.SURVIVAL_SEED, per, limit=marks["limit"])
         return judge_final.Said(answer, got.figure, got.mark, got.size)
-    luck = judge_luck.read(book, 0.0, trades, marks["mark"])
-    stopped = RUNG_FILES["luck"].too_good(book)  #: too good to be true: never a trial
-    figure = luck.figure if isinstance(luck, judge_luck.Read) and not stopped else None
-    return judge_final.Said(answer, figure, marks["mark"])
+    return judge_final.luck_said(answer, book, trades, marks["mark"])
 
 
 def _marked(rungs: Iterable[judge.Rung], mark: float, left: float = 0) -> tuple[judge.Rung, ...]:

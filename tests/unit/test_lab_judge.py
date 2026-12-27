@@ -522,9 +522,11 @@ def test_the_mark_rises_with_each_rule_tried_never_a_line_or_a_fold_and_a_sharpe
         on, 0.01 * (np.random.default_rng(7).standard_normal(len(on)) + 5 / 252**0.5), 0
     )
     assert float(rare.mean() / rare.std()) * 252**0.5 < 1.5
-    assert judge_rung_luck.too_good(judge_book.Book((), rare))
+    assert judge_rung_luck.paper_only(judge_book.Book((), rare))
+    assert not judge_rung_luck.stands(judge_book.Book((), rare), 9, marks)
     for seed in range(40):  #: a true 1.0 held half its days is 1.4 on them, never stopped by chance
-        assert not judge_rung_luck.too_good(planted_market(seed, 1.0).book), seed
+        book = planted_market(seed, 1.0).book
+        assert not judge_rung_luck.too_good(book) and not judge_rung_luck.paper_only(book), seed
 
 
 def test_an_edge_that_died_five_years_ago_is_refused_and_a_living_one_is_not(

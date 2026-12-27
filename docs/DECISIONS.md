@@ -3476,11 +3476,6 @@ Open debt: the other drives (R24) are not yet built.
 
 His words, 20 Dec 2026: "raise to 30,000 lines in this time of development." (O584, BUDGET.json lab_lines 27,000 -> 30,000)
 
-## 2026-12-21 - A paper trial by a strategy's own merit gets a one-share ticket (RB-382)
-His words, 21 Dec 2026, typed to the runner seat #987: "yes, loosen the luck rung to the per-strategy mark with a paper trial tier, as in RB-382". RB-382's terms: a strategy whose luck figure clears its own mark (3.16) and fails only the mark raised by how many rules were tried trades one share a line, a machinery test like the zoo, never one survival or the walk refused.
-Options: every PAPER TRIAL (from a figure of 2, the walk's and survival's near misses with it), or luck's alone from its own mark. The second is what he approved. No mark or verdict moves; a trial is no graduate and counts for no A-GATE. A pass and a trial alike now need an answer of the ladder as it is, counted, and neither gets a ticket under a halt or a NO-GO pre-flight.
-Check: tests/unit/test_lab_judge_trial.py::test_any_other_answer_gets_no_ticket
-
 ## 2026-12-21 - A judged strategy's ticket goes down the desk's own order path (RB-388)
 His words, 21 Dec 2026, typed to the runner seat #987: "i expect a list of strategies that i can paper trade by tomorrow morning". Options: a new sender (a second road to the broker, refused), the desk's own side at its full size, or the incubation's side and limits (two lines open, 250 pounds each). The third is built, one share a line even for a pass; the desk buys the London twin of each US fund, on lines it trades already. The 1% liquidity limit, asked until now only when a buy was sized, is asked of every trading round's buy at the gate.
 Check: tests/unit/test_tickets_door.py::test_a_ticket_reaches_the_paper_account_whole_as_one_share_under_its_stop
@@ -3619,6 +3614,10 @@ Check: tests/unit/test_check.py::test_a_landing_of_docs_alone_since_mains_last_g
 ## 2026-12-27 - Candidates by the false discovery count, real money by the strictest (O835, RB-1057)
 His words, 27 Dec about 15:40, to "should picking candidates use the fairer way of counting tries, with the strictest count kept for real money?": "yes". The 2.96 of 33 cards was fixed while 1,305 were tried: now Bonferroni over all, 3.95, and rising. Planted, of 200: a true 1.0 passes 141 (was 186), 0.7 26 (94), 0.4 2 (12), no edge and rides 0. Benjamini-Hochberg picks, opening no door. No mark falls. Room: 22 Dec's "2 of 200 riders", ended by O742.
 Check: tests/unit/test_lab_judge_catalogue_tries.py::test_the_real_money_mark_is_shared_over_every_strategy_tried_and_rises_with_each_one
+## 2026-12-27 - Too good on the days it is held bars real money, never paper (RB-1118)
+The coordinating seat, on two blind readings. A planted bug held 3 days in 100 (a Sharpe of 5 on them) and a true yearly 1.0 held as seldom read the same: no figure of the days parts them. Options: stop both everywhere (shut paper to true edges held seldom); stop neither (main, which gave both real money); bar both from real money alone until paper has shown the fills. The third is built. Paper's door is as it was: a yearly Sharpe over 2 on all days is refused there. Room: 21 Dec's own-merit ticket (RB-382), ended by O723.
+Check: tests/unit/test_lab_judge_own_book.py::test_too_good_on_the_days_it_is_held_bars_real_money_alone
+
 ## 2026-12-27 - GitHub runs only the unit tests a change can alter
 His words, 27 Dec, typed in chat: "GitHub still runs all 3,553 every time"......we must stop this functionality asap." And: "can any re-work only test the updates and not re-run the whole list of tests because most will have not changed? i.e. only test what was touched?"
 A pull request and a train's batch run the unit test files that can read what they change (`check.affected`), on as many machines as those need. Format, lint, types, guards and scenes run every time. Main still runs every test after each landing, so a wrong choice is red there and undone. What the choice does not know (a setting, the workflow, check.py, a conftest.py, a table with no reader found) brings every test; a loader or a listing it cannot follow reads its whole package or folder. `lab/cell.py` walks the lab's code as it loads, only to key kept results: that one walk brings no test.
