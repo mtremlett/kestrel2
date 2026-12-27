@@ -813,12 +813,12 @@ def _lived_with(life: _Life, on: date, fault: Fault, words: str) -> bool | None:
     it (still owed). Lived, the morning after's repair must put it right, as the desk's own does."""
     broker, met, quiet = life.pretend, life.pretend.met[fault], life.pretend.quiet
     broker.quiet = True  #: only the planted fault, no random one beside it
-    broker._faults.update(dict.fromkeys((x.symbol for x in life.begun(on)), fault))  # noqa: SLF001
+    broker.plant([x.symbol for x in life.begun(on)], fault)
     try:
         life.live(on)
     finally:
         broker.quiet = quiet
-        broker._faults.clear()  # noqa: SLF001 - what no order met is not left waiting
+        broker.plant((), None)  #: what no order met is not left waiting
     if broker.met[fault] == met:
         return False
     scenario = life.census.scenario
