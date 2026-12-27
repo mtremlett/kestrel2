@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
@@ -12,15 +13,22 @@ from lab import (
     judge_final,
     judge_luck,
     judge_rates,
+    judge_rung_luck,
     judge_rung_walk,
     known_answers,
     rulebook,
     variants,
+    worlds,
 )
 from lab.judge_kept import Store
 from lab.judge_planted import planted_market
 
 market = judge_rung_walk.planted_market
+
+
+def _live(lived: list[int]) -> bool:
+    lived.append(1)
+    return True
 
 
 @pytest.mark.parametrize(("edge", "least", "most"), [(1.0, 165, 200), (0.0, 0, 2)])
@@ -31,7 +39,8 @@ def test_the_walk_mark_lets_a_true_edge_through_at_the_frozen_rate_and_no_edge_n
     200 at most (the luck rung's own false passes), at the luck rung's own mark, never lowered:
     the walk is shown every year after the fifth, so a true edge's figure grows with them."""
     assert dict(judge_rung_walk.WALK_MARKS)["mark"] == 3.16 and judge_rung_walk.OWN_YEARS == 5
-    kept = Path(str(request.config.cache.mkdir("walk_planted")))  # type: ignore[union-attr]
+    assert request.config.cache is not None
+    kept = Path(str(request.config.cache.mkdir("walk_planted")))
     passed = judge_rung_walk.planted_passes(Store(kept), edge)
     assert least <= passed <= most, (edge, passed)
 
@@ -113,12 +122,12 @@ def test_the_walk_rungs_kept_count_is_made_again_when_code_it_reaches_changes(
 ) -> None:
     """RB-931 review: the too-good guard and the markets' maker are in the count's key."""
     lived: list[int] = []
-    monkeypatch.setattr(judge_rung_walk, "fitted", lambda *_: lived.append(1) or True)
+    monkeypatch.setattr(judge_rung_walk, "fitted", lambda *_: _live(lived))
     judge_rung_walk.planted_passes(Store(tmp_path), 1.0)
-    for module in (judge_rung_walk.judge_rung_luck, judge_rung_walk.worlds):
-        real = judge_rung_walk.inspect.getsource
+    for module in (judge_rung_luck, worlds):
+        real = inspect.getsource
         monkeypatch.setattr(
-            judge_rung_walk.inspect,
+            inspect,
             "getsource",
             lambda m, r=real, c=module: r(m) + ("#" if m is c else ""),
         )
@@ -126,4 +135,4 @@ def test_the_walk_rungs_kept_count_is_made_again_when_code_it_reaches_changes(
         judge_rung_walk.planted_passes(Store(tmp_path), 1.0)
         assert len(lived) == before + 200, module.__name__
         monkeypatch.undo()
-        monkeypatch.setattr(judge_rung_walk, "fitted", lambda *_: lived.append(1) or True)
+        monkeypatch.setattr(judge_rung_walk, "fitted", lambda *_: _live(lived))

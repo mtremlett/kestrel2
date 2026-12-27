@@ -81,8 +81,8 @@ def planted_market(seed: int, edge: float) -> SettingsMarket:
 def planted_passes(store: Store, edge: float) -> int:
     """How many of the planted markets of one `edge` pass the rung, lived once for the code that
     made the count (this rung's and what it walks with) and the markets, and read back after."""
-    reached = (sys.modules[__name__], judge_walk, judge_luck, judge_rung_luck, judge_book)
-    reached += (judge_tries, worlds)
+    reached = [sys.modules[__name__], judge_walk, judge_luck, judge_rung_luck, judge_book]
+    reached += [judge_tries, worlds]
     code = np.__version__ + "".join(inspect.getsource(m) for m in reached)
     parts = {
         "kind": "walk-planted",
