@@ -102,7 +102,7 @@ def _record(name: str, door: Door, judged: date) -> kill_board.Record:
     pence = traded[traded > 0].tolist()
     return kill_board.Record(
         closes=book.equity,
-        costs=kill_board.one_share_costs(prices[moved > 0].tolist(), costs),
+        costs=[kill_board.Trade(costs.of(p), costs.of(p)) for p in map(round, pence)],
         yearly_turnover=sum(pence) / float(np.mean(book.equity)) / (len(own.days) / YEAR),
         moves=book.returns[1:].tolist(),  #: the first day has no close before it
         index_moves=(fund[1:] / fund[:-1] - 1).tolist(),

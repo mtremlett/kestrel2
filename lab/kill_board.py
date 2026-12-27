@@ -12,7 +12,6 @@ from typing import Any, TypeVar
 
 import numpy as np
 
-from lab.judge_book import Costs
 from lab.verdict_parts import _keep
 
 LINE_TIMES = 1.5
@@ -90,37 +89,44 @@ COST_TIMES = 1.25
 
 
 @dataclass(frozen=True)
-class CostLine:
-    """The cost line written: a trade's cost that kills, the backtest's own average, the day."""
+class Trade:
+    """One trade: the pence it paid beside the pence the cost schedule charges at its own size."""
 
-    cost: float
-    backtest_cost: float
+    paid: int
+    schedule: int
+
+
+@dataclass(frozen=True)
+class CostLine:
+    """The cost line written: times the schedule a record may pay, the backtest's own, the day."""
+
+    times: float
+    backtest_times: float
     written: date
 
 
-def one_share_costs(prices: Sequence[float], costs: Costs) -> list[float]:
-    """Each trade's cost share done as one share at its price, the size a paper trial trades."""
-    return [costs.of(round(price)) / price for price in prices]
+def _times(trades: Sequence[Trade]) -> float:
+    """What the trades paid as a multiple of what the schedule charges them; 0 with none."""
+    charged = sum(trade.schedule for trade in trades)
+    return sum(trade.paid for trade in trades) / charged if charged > 0 else 0.0
 
 
-def cost_written(backtest: Sequence[float], on: date) -> CostLine:
-    """The cost line from each backtest trade's cost share; a backtest paying nothing is refused."""
-    average = sum(backtest) / len(backtest) if backtest else 0.0
+def cost_written(backtest: Sequence[Trade], on: date) -> CostLine:
+    """The cost line from the backtest's paid against schedule; one paying nothing is refused."""
+    average = _times(backtest)
     if average <= 0:
         raise ValueError("backtest paid no cost: a line of nothing would stop every strategy")
     return CostLine(COST_TIMES * average, average, on)
 
 
-def cost_broken(line: CostLine, paper: Sequence[float]) -> str:
-    """Empty with no trade or an average within the line, else the words naming it broken."""
-    if not paper:
-        return ""
-    average = sum(paper) / len(paper)
-    if average <= line.cost:
+def cost_broken(line: CostLine, paper: Sequence[Trade]) -> str:
+    """Empty with no trade or paid within the line, at the trades' own sizes, else the words."""
+    average = _times(paper)
+    if average <= line.times:
         return ""
     return (
-        f"broken: paper paid {average:.2%} a trade, past the line {line.cost:.2%} written "
-        f"{line.written} (backtest's {line.backtest_cost:.2%})"
+        f"broken: paper paid {average:.2f} times the schedule, past the line {line.times:.2f} "
+        f"written {line.written} (backtest's {line.backtest_times:.2f})"
     )
 
 
@@ -186,7 +192,7 @@ class Record:
     """A strategy's series: closes, each trade's cost, yearly turnover, daily moves, index moves."""
 
     closes: Sequence[float]
-    costs: Sequence[float]
+    costs: Sequence[Trade]
     yearly_turnover: float
     moves: Sequence[float]
     index_moves: Sequence[float]
@@ -260,6 +266,8 @@ def _read(path: Path) -> dict[str, dict[str, dict[str, object]]]:
 def _line(kind: type[_Line], data: dict[str, Any]) -> _Line:
     """One line rebuilt from its stored data."""
     day = date.fromisoformat(str(data["written"]))
+    if kind is CostLine and "backtest_cost" in data:
+        raise ValueError("cost line kept in the old sense (a share of each trade): not read")
     return kind(**{**data, "written": day})
 
 

@@ -31,7 +31,6 @@ from lab import (
     history_bars,
     judge_backtest,
     judge_board,
-    judge_book,
     judge_catalogue,
     judge_fresh,
     judge_handoff,
@@ -51,7 +50,7 @@ INDEX = [0.01, -0.02, 0.015, -0.005, 0.02, -0.01, 0.005, -0.015]
 OWN = [0.01, 0.01, -0.01, 0.02, -0.02, 0.0, 0.01, -0.01]
 RECORD = kill_board.Record(
     [10_000, 12_000, 9_000, 13_000],
-    [0.001, 0.003],
+    [kill_board.Trade(1, 1)],
     3.0,
     [i / 2 + o for i, o in zip(INDEX, OWN, strict=True)],
     INDEX,
@@ -508,9 +507,7 @@ def test_a_strategy_in_standing_has_its_death_lines_written_from_its_own_backtes
     done = "close" if name == BLEND else "open"  #: the price its own rule trades at
     prices = [[float(getattr(b, done)) * 100 for b in sealed(f)] for f in judge_board.funds()]
     pence = [round(abs(shares) * prices[n][d]) for d, n, shares in own["trades"]]
-    at = [prices[n][d] for d, n, _ in own["trades"]]
-    paid = kill_board.one_share_costs(at, judge_book.Costs())
-    assert kept.cost.backtest_cost == pytest.approx(statistics.mean(paid))
+    assert kept.cost.backtest_times == 1.0  #: the book paid the schedule at each trade's size
     a_year = sum(pence) / statistics.mean(own["equity"]) / (len(own["days"]) / 252)
     assert kept.turnover.backtest_turnover == pytest.approx(a_year)
 

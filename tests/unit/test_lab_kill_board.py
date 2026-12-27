@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-import inspect
+import json
 from datetime import date
 from pathlib import Path
 
 import pytest
 
-from lab import judge_handoff, kill_board
-from lab.judge_book import Costs
+from lab import judge_book, kill_board
+
+T = kill_board.Trade
 
 
 def test_a_paper_fall_past_one_and_a_half_times_its_backtests_deepest_is_named_and_one_short_of_it_is_not(  # noqa: E501 - the box's named check
@@ -45,19 +46,17 @@ def test_a_paper_turnover_past_twice_its_backtests_is_named_broken_and_one_short
 def test_a_paper_cost_a_trade_past_one_and_a_quarter_times_its_backtests_is_named_and_one_inside_it_is_not() -> (  # noqa: E501 - the box's named check
     None
 ):
-    """RB-788: the cost line is 1.25 times the backtest's average cost a trade."""
+    """RB-788: the cost line is 1.25 times the backtest's paid against schedule."""
     on = date(2026, 12, 26)
-    line = kill_board.cost_written([0.003, 0.005], on)
-    assert line.cost == pytest.approx(0.005)
-    assert line.backtest_cost == pytest.approx(0.004)
+    line = kill_board.cost_written([T(3, 2), T(5, 6)], on)
+    assert line.times == pytest.approx(1.25) and line.backtest_times == pytest.approx(1.0)
     assert line.written == on
-    words = kill_board.cost_broken(line, [0.006, 0.006])
-    assert words.startswith("broken")
-    assert "0.60%" in words and "0.50%" in words and "0.40%" in words
-    assert kill_board.cost_broken(line, [0.0048, 0.0048]) == ""
+    words = kill_board.cost_broken(line, [T(13, 10)])
+    assert words.startswith("broken") and "1.30" in words and "1.25" in words
+    assert kill_board.cost_broken(line, [T(12, 10)]) == ""
     assert kill_board.cost_broken(line, []) == ""
     with pytest.raises(ValueError, match="cost"):
-        kill_board.cost_written([0.0, 0.0], on)
+        kill_board.cost_written([T(0, 5)], on)
     with pytest.raises(ValueError, match="cost"):
         kill_board.cost_written([], on)
 
@@ -100,18 +99,16 @@ def test_the_four_death_lines_are_one_file_written_before_the_first_ticket_and_a
     moves = [i / 2 + o for i, o in zip(index, own, strict=True)]
     file = kill_board.death_file(
         "g1403",
-        kill_board.Record(
-            [10_000, 12_000, 9_000, 13_000, 11_700], [0.001, 0.003], 3.0, moves, index
-        ),
+        kill_board.Record([10_000, 12_000, 9_000, 13_000, 11_700], [T(1, 1)], 3.0, moves, index),
         on,
     )
     assert file.strategy == "g1403" and file.written == on
     calm = kill_board.lines_broken(
-        file, kill_board.Record([10_000, 11_000, 10_500], [0.002], 4.0, moves, index)
+        file, kill_board.Record([10_000, 11_000, 10_500], [T(1, 1)], 4.0, moves, index)
     )
     assert calm == ()
     said = kill_board.lines_broken(
-        file, kill_board.Record([10_000, 11_000, 6_820], [0.002], 4.0, [-i for i in index], index)
+        file, kill_board.Record([10_000, 11_000, 6_820], [T(1, 1)], 4.0, [-i for i in index], index)
     )
     assert len(said) == 1, said
     assert said[0].startswith("fall") and "g1403" in said[0] and "37.5%" in said[0]
@@ -141,7 +138,7 @@ def test_a_strategys_four_death_lines_are_kept_once_dated_and_read_back_and_a_di
     on = date(2026, 12, 26)
     board = kill_board.Board(
         kill_board.written([100.0, 80.0, 120.0], on),
-        kill_board.cost_written([0.002, 0.004], on),
+        kill_board.cost_written([T(2, 1)], on),
         kill_board.turnover_written(3.0, on),
         kill_board.index_written([0.01, -0.02, 0.03, 0.0], [0.02, -0.01, 0.01, 0.01], on),
     )
@@ -187,16 +184,33 @@ def test_the_index_line_tells_how_often_it_stops_a_strategy_still_its_own_and_on
     assert kill_board.index_stops(seed=7, strategies=200, correlation=0.2) < 0.1
 
 
-def test_a_one_share_trade_at_the_schedules_cost_breaks_no_cost_line_and_one_at_twice_it_does() -> (  # noqa: E501 - the box's named check
-    None
-):
-    """RB-1006: the cost line and the paper trial's cost are figures of one share."""
-    costs, on = Costs(), date(2026, 12, 27)
-    hundred, fifty = 10_000, 5_000  #: one share's price, in pence
-    shares = kill_board.one_share_costs([hundred, fifty], costs)
-    assert shares == [costs.of(hundred) / hundred, costs.of(fifty) / fifty]
-    line = kill_board.cost_written(shares, on)
-    assert line.backtest_cost > 0.01  #: a one-share trade costs over one per cent, not 0.2
-    assert kill_board.cost_broken(line, shares) == ""
-    assert kill_board.cost_broken(line, [2 * share for share in shares]).startswith("broken")
-    assert "kill_board.one_share_costs(" in inspect.getsource(judge_handoff._record)
+def test_one_share_at_the_schedules_cost_breaks_no_cost_line_and_one_at_twice_it_does(
+    tmp_path: Path,
+) -> None:
+    """RB-1006: the line is written from million pound trades; one share of 100 pounds is judged
+    against the schedule's charge at its own size, never against the big trade's share."""
+    schedule = judge_book.Costs()
+    big, one = 100_000_000, 10_000  #: a million pounds and one 100 pound share, in pence
+    backtest = [T(schedule.of(big), schedule.of(big))] * 3
+    line = kill_board.cost_written(backtest, date(2026, 12, 24))
+    fair = T(schedule.of(one), schedule.of(one))
+    dear = T(2 * schedule.of(one), schedule.of(one))
+    assert kill_board.cost_broken(line, [fair]) == ""
+    assert kill_board.cost_broken(line, [dear]).startswith("broken")
+    kill_board.keep(
+        tmp_path,
+        "s",
+        kill_board.Board(
+            kill_board.written([100.0, 80.0, 120.0], date(2026, 12, 24)),
+            line,
+            kill_board.turnover_written(3.0, date(2026, 12, 24)),
+            kill_board.index_written(
+                [0.01, -0.02, 0.03, 0.0], [0.02, -0.01, 0.01, 0.01], date(2026, 12, 24)
+            ),
+        ),
+    )
+    old = json.loads((tmp_path / kill_board.DEATH_LINES_FILE).read_text(encoding="utf-8"))
+    old["s"]["cost"] = {"cost": 0.003, "backtest_cost": 0.002, "written": "2026-12-24"}
+    (tmp_path / kill_board.DEATH_LINES_FILE).write_text(json.dumps(old), encoding="utf-8")
+    with pytest.raises(ValueError, match="old sense"):
+        kill_board.kept(tmp_path, "s")

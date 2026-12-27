@@ -170,7 +170,7 @@ def test_a_rule_the_board_passes_ends_in_a_placed_paper_order_and_its_recorded_c
     book.record_rates(root, door(jb.funds()[0])[-1].day, rates)
     record = kill_board.Record(
         [10_000, 12_000, 9_000, 13_000],
-        [0.001, 0.003],
+        [kill_board.Trade(1, 1)],
         3.0,
         [0.015, 0.0, 0.005, 0.0125, 0.0, -0.01, 0.0025, -0.0075],
         [0.01, -0.02, 0.015, -0.005, 0.02, -0.01, 0.005, -0.015],
