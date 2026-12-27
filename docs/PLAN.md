@@ -304,7 +304,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Seen failing: 27 Dec 2026, on main no company figure is kept.
   Measured on main: 0 companies kept at 62a6eacb8.
   Done when: the test keeps one of two companies, the other's file spoiled and named; the next run asks for that one alone, a third asks nobody and says two fresh, and the day after asks for both.
-  {id: data-company-accounts-kept-and-fresh; outcome: ag; goal: AG; after: data-company-accounts-read-by-the-day-filed, data-company-accounts-asked-within-the-published-limit; files: desk/accounts_store.py, manifest/data.toml, tests/unit/test_accounts_store.py; evidence: his-2026-12-27; check: tests/unit/test_accounts_store.py::test_the_accounts_are_kept_once_a_day_and_a_company_refused_is_named_and_owed}
+  {id: data-company-accounts-kept-and-fresh; outcome: ag; goal: AG; files: desk/accounts_store.py, manifest/data.toml, tests/unit/test_accounts_store.py; evidence: his-2026-12-27; check: tests/unit/test_accounts_store.py::test_the_accounts_are_kept_once_a_day_and_a_company_refused_is_named_and_owed}
 - [ ] **The hourly table of the price databases counts the London lines whose price unit no kept broker listing gives, and names the first** Part of RB-450. The reader of such lines is on main and no program calls it, so a line that loses its listing is first known by a stopped morning. Called by: desk.quality
   Must be true: the table ends with one row, once for both databases: no kept listing, the count, and the first line's name when there is one. A listing kept by either job counts, as that reader already has it; a dollar line never counts. The broker is not asked, and no other row changes.
   Seen failing: 27 Dec 2026, on main the table has no such row.
