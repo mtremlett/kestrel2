@@ -567,6 +567,19 @@ def test_the_sector_funds_and_the_oil_fund_cards_wait_for_are_asked_for_their_di
     assert not unasked, f"never asked with dividends: {unasked}"
 
 
+def test_every_s_and_p_500_share_is_asked_with_its_dividends_added_back(tmp_path: Path) -> None:
+    """Part of RB-857: every fetch refused, each S&P 500 share's dividend twin is named as asked."""
+
+    def refuse(line: Line, *_: object, **__: object) -> tuple[Bar, ...]:
+        raise TimeoutError(f"the archive did not answer for {line.symbol}")
+
+    said = universe.keep_scored_adjusted(tmp_path, date(2026, 11, 13), refuse)
+    shares = [ln.symbol for ln in universe.SP500 if ln.venue == "US"]
+    assert shares
+    unasked = [s for s in shares if f"{s}-ADJUSTED" not in said]
+    assert not unasked, f"{len(unasked)} of {len(shares)} S&P 500 shares never asked with dividends"
+
+
 def _disagreements(research: Iterable[Line], master: Iterable[Line]) -> tuple[str, ...]:
     """Each fact (venue, currency, leverage) a ticker held by both lists has differently."""
     held = {line.symbol: line for line in master}
