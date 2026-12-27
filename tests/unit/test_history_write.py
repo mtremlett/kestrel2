@@ -565,6 +565,30 @@ def test_a_greenkeeper_pass_asks_every_line_a_page_when_the_broker_answers_at_on
     assert sorted(asked) == sorted(x.symbol for x in lines)
 
 
+def test_a_greenkeeper_pass_that_runs_into_a_desk_round_asks_no_page_in_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each deep page is asked at the pass's true moment: the first one due inside a desk
+    round is not sent, the pass ends there in the reader's own words."""
+    lines, asked, gone = list(POLLED_LINES[:6]), list[str](), [0.0]
+
+    def page(line: Line, _: str, __: date, at: datetime, *___: Any) -> Any:
+        if not history.quiet(at):
+            raise history.Busy(history._busy())
+        asked.append(line.symbol)
+        gone[0] += 180.0  # three minutes a page
+        return ()
+
+    monkeypatch.setattr(history, "page", page)
+    units = {x.symbol: 1 for x in lines}
+    began = datetime(2026, 11, 16, 14, 25, tzinfo=UTC)
+    told = deep_pass(
+        tmp_path / bars.LIVE, lines, units, ("5m",), began, lambda _: None, clock=lambda: gone[0]
+    )
+    assert asked == [x.symbol for x in lines[:2]]
+    assert told[-1] == history._busy()
+
+
 @pytest.fixture(autouse=True)
 def _no_deep_page(monkeypatch: pytest.MonkeyPatch) -> None:
     """The pass's deep pages dial no gateway here: the broker answers every page empty."""
