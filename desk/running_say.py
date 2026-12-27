@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta
 from functools import partial
 from pathlib import Path
 
-from desk import book, gateway, messenger, rsi_alarm, venues
+from desk import book, gateway, keeper, messenger, rsi_alarm, venues
 from desk.gateway import Known, State
 from desk.messenger_parts import DOOR_SECONDS, SUMMARY_SECONDS, Mail, Patience, Unsure
 from desk.running_notes import DAY, RECOVERED, TROUBLE, UNCLEAN, ZOO_NOTE, Desk, Note, _note, notes
@@ -141,13 +141,17 @@ def _closed_review(desk: Desk, now: datetime, post: messenger.Post) -> None:
         shares[fill.symbol] = before + fill.quantity
         if not (before > 0 >= shares[fill.symbol] and fill.day == today):
             continue
-        lines = {k.symbol: (k, v) for k, v in desk.held(today)[0].items()}
+        try:  #: asked as the day's record asks (desk/running.py): the door gives days before
+            lines = {k.symbol: (k, v) for k, v in desk.held(today + DAY)[0].items()}
+        except keeper.Stale:
+            return  #: the closes are not yet held: the day's record notes it; reviews wait
         if fill.symbol not in lines:
             continue  #: no saved bars for it: nothing to review from, so nothing is told
         line, series = lines[fill.symbol]
         start = opened[fill.symbol]
         seen = [b for b in series if start <= b.day <= today]
-        if venues.open_at(line.venue, now) or not any(b.day == today for b in seen):
+        held = now >= venues.hours(line.venue, today).auction + keeper.HELD
+        if not held or not any(b.day == today for b in seen):
             continue  #: waits at a later step for today's whole bar: told once, never revised
         words = f"lowest {min(b.low for b in seen)}, highest {max(b.high for b in seen)}"
         text = f"🔎 {fill.symbol} closed, bought {start:%d %b}, sold {today:%d %b}: {words}"
