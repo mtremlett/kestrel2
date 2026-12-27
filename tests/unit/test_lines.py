@@ -12,9 +12,10 @@ from pathlib import Path
 
 import pytest
 
-from desk import collector, lines
+from desk import collector, intraday, lines
 from desk.lines import (
     ADJUSTED,
+    AWAITED,
     BOARD,
     BROKER_LISTINGS,
     FUNDS,
@@ -99,16 +100,16 @@ def test_uk_tax_is_a_fact_on_the_line_and_each_of_the_london_lines_pays_none() -
 
 
 def test_every_london_line_has_its_confirmed_stamp_duty() -> None:
-    london = [ln for ln in POLLED_LINES if ln.venue == "LSE"]
+    london = [ln for ln in (*POLLED_LINES, *AWAITED) if ln.venue == "LSE"]
     kinds = {ln.symbol: "fund" if ln.symbol in FUNDS else "note" for ln in london}
     assert not FUNDS & NOTES and {*FUNDS, *NOTES} == set(kinds), "each London line has one kind"
     assert {ln.uk_tax for ln in london} == {NO_TAX}, "a fund or a note pays nil"
-    assert len(london) == 40 and sum(k == "fund" for k in kinds.values()) == 21
+    assert len(london) == 57 and sum(k == "fund" for k in kinds.values()) == 25
 
 
 def test_every_london_share_and_irish_line_has_its_duty_by_name() -> None:
     #: a fund or a note named nil; a share by its ISIN's country: the UK's 0.5%, Ireland's 1%
-    assert all(named_duty(ln) == ln.uk_tax for ln in POLLED_LINES)
+    assert all(named_duty(ln) == ln.uk_tax for ln in (*POLLED_LINES, *AWAITED))
     assert SHARE_DUTY == {"GB": STAMP_DUTY, "IE": IRISH_DUTY} and Decimal("0.01") == IRISH_DUTY
     shares = {"GB0031348658": STAMP_DUTY, "IE0003864109": IRISH_DUTY, "IE0005042456": IRISH_DUTY}
     for isin, duty in shares.items():  #: an Irish fund not named a fund is charged as a share
@@ -349,3 +350,34 @@ def test_no_code_reads_a_tickers_facts_from_its_name_and_a_planted_reading_is_na
     planted = "def lev(line):\n    return 3 if line.symbol[0] == '3' else 1\n"
     named = _reads_a_name(planted, "planted.py")
     assert named and "planted.py:2" in named[0]
+
+
+def test_the_lines_strategies_wait_for_hold_their_currency_and_signed_factor() -> None:
+    """The archive's currency of each London line, read 27 Dec 2026 (pence is GBP here), and the
+    factor its issuer states: 17 London lines and 18 American funds, each once."""
+    london = {ln.symbol: ln for ln in AWAITED if ln.venue == "LSE"}
+    american = {ln.symbol: ln for ln in AWAITED if ln.venue == "US"}
+    assert (len(london), len(american), len(AWAITED)) == (17, 18, 35)
+    dollars = "QQQ3 CSPX CNDX COPA 3GOS".split()
+    assert {s for s, ln in london.items() if ln.currency == "USD"} == set(dollars)
+    assert all(ln.isin and ln.underlying and ln.source for ln in london.values())
+    assert {ln.currency for ln in american.values()} == {"USD"}
+    assert {ln.symbol: ln.factor for ln in AWAITED if ln.factor < 0} == {
+        **dict.fromkeys("3SGO 3GOS 3SSI SGDX 3BAS SPXS SOXS TZA FAZ".split(), -3),
+        "SDS": -2,
+        "1GIS": -1,
+    }
+    longs = "3LUS QQQ3 3XLF 3SLV 3PLT".split()
+    assert {ln.symbol: ln.factor for ln in AWAITED if ln.factor > 1} == {
+        **dict.fromkeys(longs, 3),
+        "2BUL": 2,
+    }
+    assert (held("LSE", "QQQ3").currency, held("LSE", "3GOS").factor) == ("USD", -3)
+
+
+def test_no_line_a_strategy_waits_for_is_traded_or_asked_in_market_hours() -> None:
+    """Data only: not in the traded list, the zoo's, nor the list the desk's rounds ask."""
+    waited = {(ln.venue, ln.symbol) for ln in AWAITED}
+    for others in (LINES, TRADED, POLLED_LINES, intraday.zoo_lines()):
+        assert waited.isdisjoint((ln.venue, ln.symbol) for ln in others)
+    assert waited.isdisjoint(("LSE", s) for s in BROKER_LISTINGS), "no listing, so untradable"

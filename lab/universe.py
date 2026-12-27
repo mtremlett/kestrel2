@@ -33,6 +33,7 @@ from desk import archive, bars, store
 from desk.bars import Source
 from desk.bars_read import BROKERS_ONLY
 from desk.lines import (
+    AWAITED,
     CURRENCY,
     LINES,
     NO_TAX,
@@ -330,7 +331,7 @@ BROADS += tuple(
 )
 #: Every ticker once: a share on two lists (most of the Nasdaq 100) is one line.
 UNIVERSE = one_each(
-    SP500, NASDAQ100, MIDCAP400, SMALLCAP600, RUSSELL, FTSE350, ETFS, YARDSTICKS, BROADS
+    SP500, NASDAQ100, MIDCAP400, SMALLCAP600, RUSSELL, FTSE350, ETFS, YARDSTICKS, BROADS, AWAITED
 )
 stand = functools.partial(_stand, missing=universe_history.missing)
 #: HIS LINES (his 29 Nov: "update all, greenkeeper to green them all"): the 22
@@ -462,6 +463,8 @@ REFERENCE_SERIES = _lines(
 REFERENCE_SERIES += _lines("US", "^VIX ^VIX3M ^VVIX ^GSPC ^IXIC ^NDX ^DJI ^RUT")
 #: Nine continuous front-contract futures (S&P 500, note, gold, soybeans, five currencies).
 REFERENCE_SERIES += _lines("US", "ES=F ZN=F GC=F ZS=F 6A=F 6B=F 6C=F 6E=F 6S=F")
+#: Brent's front contract, the dollar index and the nine-day VIX, which waiting cards read.
+REFERENCE_SERIES += _lines("US", "BZ=F DX-Y.NYB ^VIX9D")
 #: The US Treasury yield curve: three months, five, ten and thirty years, in percent.
 REFERENCE_SERIES += _lines("US", "^IRX ^FVX ^TNX ^TYX")
 
