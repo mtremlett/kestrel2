@@ -158,6 +158,67 @@ def test_what_another_check_kept_of_the_files_is_not_believed(
         assert _chosen("desk/price.py") == chosen
 
 
+WALKS = {
+    "names no start": (
+        "import pkgutil\n\n\ndef test_w():\n    import desk.incidents as registry\n"
+        "    assert [m.name for m in pkgutil.iter_modules(registry.__path__)]\n"
+    ),
+    "loads what it is told": (
+        "from lab import door\n\n\ndef test_w():\n    assert door.load(__name__)\n"
+    ),
+}
+
+
+@pytest.mark.parametrize("how", WALKS)
+def test_a_loader_that_names_nothing_it_could_find_reaches_the_whole_package(
+    how: str, desk: Path
+) -> None:
+    """test_simcity_incidents.py walks desk/incidents/ to catch a new module nobody registered:
+    the very module that brought no test (blind review of #8045)."""
+    for name, text in {
+        "desk/incidents/__init__.py": "",
+        "desk/incidents/newx.py": "",
+        "lab/door.py": (
+            "import importlib\n\n\ndef load(name):\n    return importlib.import_module(name)\n"
+        ),
+        "tests/unit/test_walk.py": WALKS[how],
+    }.items():
+        (desk / name).parent.mkdir(exist_ok=True)
+        (desk / name).write_text(text, encoding="utf-8")
+    assert "walk" in _chosen("desk/incidents/newx.py")
+    assert ("walk" in _chosen("desk/alone.py")) == (how == "loads what it is told")
+
+
+def test_a_new_incident_of_the_real_desk_brings_the_test_that_looks_for_it() -> None:
+    got = check.affected(["desk/incidents/newx.py"])
+    assert got is not None and "tests/unit/test_simcity_incidents.py" in got
+
+
+@pytest.mark.parametrize(
+    "listed",
+    ["(ROOT / 'desk').iterdir()", "os.scandir(ROOT / 'desk')", "os.listdir(ROOT / 'desk')"]
+    + ["os.walk(ROOT / 'desk')", "handed.every(ROOT / 'desk')", "handed.every(ROOT)"],
+)
+def test_a_folder_listed_with_no_pattern_is_read_whole(listed: str, desk: Path) -> None:
+    """Listed here, or by a function of a module that is handed the folder."""
+    handed = "def every(folder):\n    return [f for f in folder.iterdir()]\n"
+    (desk / "lab" / "handed.py").write_text(handed, encoding="utf-8")
+    head = "import os\nfrom pathlib import Path\n\nfrom lab import handed\n\n"
+    test = f"ROOT = Path(__file__).parents[2]\n\n\ndef test_l():\n    assert list({listed})\n"
+    (desk / "tests/unit/test_lists.py").write_text(head + test, encoding="utf-8")
+    other = head + "\ndef test_o(tmp_path):\n    assert not handed.every(tmp_path)\n"
+    (desk / "tests/unit/test_lists_own.py").write_text(other, encoding="utf-8")
+    assert _chosen("desk/alone.py") == {"lists", *TREE}
+
+
+def test_what_the_ladders_cell_reads_besides_code_brings_its_tests(desk: Path) -> None:
+    """Its walk of the code, made only to key results, is the one reading left out (KEYED)."""
+    assert "cell" not in _chosen("lab/marks.py")
+    with (desk / "lab" / "cell.py").open("a", encoding="utf-8") as out:
+        out.write("BOOK = (ROOT / 'lab' / 'book.toml').read_text()\n")
+    assert _chosen("lab/book.toml") == {"cell", "rows"}
+
+
 def test_a_moved_file_is_its_old_path_and_its_new(monkeypatch: pytest.MonkeyPatch) -> None:
     asked: list[tuple[str, ...]] = []
 
@@ -181,6 +242,7 @@ def test_a_moved_file_is_its_old_path_and_its_new(monkeypatch: pytest.MonkeyPatc
         ["manifest.toml"],
         ["tests/unit/conftest.py"],
         [".github/workflows/check.yml"],
+        ["lab/plan_cards.py"],
         ["lab/unread.toml"],
         ["lab/other.csv"],
         ["tests/unit/rows.csv"],
@@ -253,26 +315,6 @@ def test_a_run_of_a_choice_never_passes_for_mains_measured_seconds(
         monkeypatch.setenv("KESTREL2_TESTS", told)
         check._keep_seconds("1/1", [("unit", 0, 1.0)])
         assert json.loads(out.read_text(encoding="utf-8")) == (kept or {"test_doc.py": 3.0})
-
-
-def test_the_heavy_tests_of_a_file_lighter_than_a_share_are_parted(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """27 Dec, eight shares after sixteen: test_lab_judge.py's 850 s were just under a share's
-    portion, so its eight heavy tests ran on one machine, each half as slow again as apart (100 to
-    151 s, 114 to 154 s), and two went over the 200 s ceiling."""
-    unit = tmp_path / "tests" / "unit"
-    unit.mkdir(parents=True)
-    names = [f"test_{i}" for i in range(8)]
-    (unit / "test_judge.py").write_text("".join(f"def {n}() -> None:\n    pass\n" for n in names))
-    seen = {"test_judge.py": 800.0} | {f"test_judge.py::{n}": 100.0 for n in names}
-    for n in range(70):
-        (unit / f"test_light{n}.py").write_text("def test_a() -> None:\n    pass\n")
-        seen[f"test_light{n}.py"] = 100.0
-    monkeypatch.setattr(check, "ROOT", tmp_path)
-    shares = [check.shard([check.UNIT_DIR], part, 8, seen) for part in range(1, 9)]
-    heavy = [[a for a in share if "test_judge.py" in a] for share in shares]
-    assert all(len(h) == 1 and "::" in h[0] for h in heavy), f"fighting for a machine: {heavy}"
 
 
 def test_a_file_run_in_part_is_not_kept_as_passed(

@@ -189,6 +189,9 @@ class Part(NamedTuple):
     said: list[str]  #: its strings; a blank an f-string fills is BLANK
     globs: list[str]  #: the patterns it lists files by; ANY where they are not written in it
     kind: str  #: "def", "value" (a constant), or "run" (it reads a file as the module loads)
+    loads: str  #: "all" where it walks a package, "one" where it loads a name made as it runs
+    inside: list[str]  #: the modules imported within it
+    asked: dict[str, list[str]]  #: a name -> what it is asked of: `ladder` of `ladder.rungs`
 
 
 Facts = tuple[list[str], list[Part]]  #: the modules a file loads by name, and its parts
@@ -206,9 +209,14 @@ def _hash(file: Path) -> str:
     return _sha(file, (state.st_mtime_ns, state.st_size))
 
 
-BLANK, ANY = "\0", "?"
+BLANK, ANY, EVERY = "\0", "?", "*"
+#: a pattern listed in a folder its caller hands over: it is the caller who says which
+HANDED, HANDED_UP = "handed:", "handed up:"  #: the second lists a folder above it
+MAIN = "__main__"
 #: what lists or reads files, and what loads modules by a name made at run time
-LOADS = {"iter_modules", "walk_packages", "import_module", "run_module", "spec_from_file_location"}
+WALKS = {"iter_modules", "walk_packages"}  #: every module of a package
+LOADS = {*WALKS, "import_module", "run_module", "spec_from_file_location"}
+LISTS = {"iterdir", "scandir", "listdir"}  #: every file of a folder; and os.walk
 OPENS = {"glob", "rglob", "iterdir", "scandir", "listdir", "read_text", "read_bytes", "open"}
 HERE = {"__file__", "__path__"}  #: how a module finds the checkout it stands in
 
@@ -238,6 +246,22 @@ def _uses(node: ast.AST) -> list[str]:
     return [found] if isinstance(found, str) else []
 
 
+def _called(call: ast.Call) -> str:
+    return next(iter(_uses(call.func)), "")
+
+
+def _walks_folders(call: ast.Call) -> bool:
+    """os.walk alone: the desk's own `walk` functions step through bars."""
+    func = call.func
+    return isinstance(func, ast.Attribute) and func.attr == "walk" and _uses(func.value) == ["os"]
+
+
+def _word(node: ast.AST) -> str | None:
+    """A string with no blank in it, which _loaded has read; None for one made as it runs."""
+    text = _text(node)
+    return None if text is None or BLANK in text else text
+
+
 def _part(top: ast.stmt) -> Part:
     nodes = list(ast.walk(top))
     skip = {id(n.value) for n in nodes if isinstance(n, ast.Expr)}  # a docstring reads nothing
@@ -246,17 +270,32 @@ def _part(top: ast.stmt) -> Part:
     uses = {u for n in nodes for u in _uses(n)}
     uses |= {w for t in said if re.fullmatch(r"[\w.]+", t) for w in t.split(".")}
     calls = [n for n in nodes if isinstance(n, ast.Call) and n.args]
+    bare = [n for n in nodes if isinstance(n, ast.Call) and not n.args]
     globs = {
         _text(n.args[0]) or ANY
         for n in calls
         if isinstance(n.func, ast.Attribute) and n.func.attr in ("glob", "rglob")
     }
+    if any(_called(n) in LISTS or _walks_folders(n) for n in calls + bare):
+        globs.add(EVERY)
     names, kind = _named(top), "value"
-    if isinstance(top, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+    if isinstance(top, ast.If) and "__name__" in _uses(getattr(top.test, "left", top)):
+        names, kind = [MAIN], "def"  # run as a program only, by whoever says so
+    elif isinstance(top, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
         kind = "def"
     elif not names or uses & (LOADS | OPENS):
         kind = "run"
-    return Part(names, sorted(uses), sorted(said), sorted(globs), kind)
+    made = [n for n in calls if _called(n) in LOADS and any(_word(a) is None for a in n.args)]
+    loads = "all" if any(_called(n) in WALKS for n in calls + bare) else "one" if made else ""
+    inside = sorted({a.name for n in nodes if isinstance(n, ast.Import) for a in n.names})
+    inside += sorted({n.module for n in nodes if isinstance(n, ast.ImportFrom) and n.module})
+    asked: dict[str, set[str]] = {u: {""} for t in said for u in t.split(".")}
+    for n in nodes:
+        of = n.value.id if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) else ""
+        for u in _uses(n):
+            asked.setdefault(u, set()).add(of)
+    of_what = {u: sorted(of) for u, of in asked.items() if u in uses}
+    return Part(names, sorted(uses), sorted(said), sorted(globs), kind, loads, inside, of_what)
 
 
 def _loaded(tree: ast.Module, parts: list[Part]) -> list[str]:
@@ -399,8 +438,10 @@ def fetch_seconds() -> None:
 
 #: a file under one of these is on the map below; any other that changes brings every test
 MAPPED = ("desk", "lab", "tests", "manifest", "docs")
-#: lab/cell.py reads each file of lab/ as it loads, to key each rung's kept results by its code: a
-#: changed file changes its own rung's key alone, so this read by itself brings no test.
+#: THE ONE READING THAT BRINGS NO TEST. lab/cell.py, as it loads, lists lab/ and parses each file of
+#: it and all they import, for one thing alone: a digest of each rung's code, the key its results
+#: are kept under. A changed file changes that key, never what a test that loads lab/cell.py is
+#: told by it, and 143 test files load it. Its own tests, and what it reads besides code, count.
 KEYED = {"lab/cell.py"}
 
 
@@ -427,6 +468,10 @@ class Map:
                     self.folders.setdefault(folder, set()).add(file)
         self.matched: dict[str, set[str]] = {}  #: a pattern -> the files it lists, asked once
         self.code = {f: self._code(f) for f in self.facts}
+        #: what each file calls the modules it imports
+        self.tails = {
+            f: {m.rpartition(".")[2] for m in mods} for f, (mods, _) in self.facts.items()
+        }
 
     def _module(self, name: str) -> set[str]:
         """The files loaded for a dotted name: its package's own, and its file."""
@@ -443,16 +488,52 @@ class Map:
         said = {t for p in parts for t in p.said}
         if UNIT_DIR in said and file.startswith("tests/"):  # it starts pytest on every one
             found |= {f for f in self.files if f.startswith(f"{UNIT_DIR}/test_")}
-        if any(LOADS & set(p.uses) for p in parts):
-            starts = {t for t in said if re.fullmatch(r"\w+_", t)}
-            starts |= {g.rpartition("/")[2].partition("*")[0] for p in parts for g in p.globs}
-            starts = {s for s in starts if len(s) > 2}
-            found |= {
-                f
-                for f in self.files
-                if f.split("/")[0] in PACKAGES and f.endswith(".py") and _starts(f, starts)
-            }
+        for part in parts:
+            if part.loads:
+                found |= self._found(file, part)
         return found - {file}
+
+    def _found(self, file: str, part: Part) -> set[str]:
+        """The modules a loader finds as it runs: those whose names begin as a string it stands on
+        does, or that its pattern lists, or, where it walks no package, that its strings name."""
+        said, globs = set[str](), set[str]()
+        for one in self._stands_on(file, part):
+            said |= set(one.said)
+            globs |= self._patterns(file, one)
+        code = {f for f in self.files if f.split("/")[0] in PACKAGES and f.endswith(".py")}
+        starts = tuple(t for t in said if re.fullmatch(r"\w{2,}_", t))
+        found = {f for f in code if Path(f).name.startswith(starts)}
+        found |= {f for g in globs if re.search("[a-z]", g) for f in self._matching(g) & code}
+        if part.loads == "one":
+            named = {n for t in said for n in re.findall(r"\b(?:desk|lab)[./](\w+)", t)} | said
+            found |= {f for f in code if Path(f).stem in named}
+        return found
+
+    def _any(self, file: str, part: Part) -> set[str]:
+        """What a loader can load that names nothing it could find: the whole of each package it
+        walks, or of both. A program handed a module's name is one, for whoever calls it."""
+        if not part.loads or self._found(file, part):
+            return set()
+        code = {f for f in self.files if f.split("/")[0] in PACKAGES and f.endswith(".py")}
+        mods = set(part.inside) | {
+            m for m in self.facts[file][0] if m.rpartition(".")[2] in part.uses
+        }
+        homes = [h for m in mods if f"{(h := m.replace('.', '/'))}/__init__.py" in code]
+        return {f for f in code if f.startswith(tuple(f"{h}/" for h in homes or PACKAGES))}
+
+    def _stands_on(self, file: str, part: Part) -> list[Part]:
+        """A part and the parts of its own file that it names, through those they name."""
+        parts, seen = self.facts[file][1], [part]
+        for one in seen:  # it grows as it is read
+            seen += [p for p in parts if p not in seen and set(p.names) & set(one.uses)]
+        return seen
+
+    def _matching(self, pattern: str) -> set[str]:
+        """The files a pattern lists, whatever folder it is asked of."""
+        if pattern not in self.matched:
+            match = re.compile(fnmatch.translate(f"*/{pattern}")).match
+            self.matched[pattern] = {f for f in self.files if match(f"/{f}")}
+        return self.matched[pattern]
 
     @functools.cached_property
     def places(self) -> dict[str, dict[str, set[str]]]:
@@ -489,25 +570,55 @@ class Map:
             near |= {f for d in PACKAGES for f in self.folders.get(d, ())}
         return near
 
+    def _here(self, file: str, part: Part) -> bool:
+        """Whether a part says itself that it reads the checkout it stands in."""
+        return bool((HERE | set(self.places[file])) & set(part.uses))
+
     def _listed(self, file: str, part: Part) -> set[str]:
         """The files a part's patterns list, within the folders near it; a pattern with nothing to
-        say which checkout it lists is of a test's own folder."""
-        near = self._near(file, part)
-        here = bool((HERE | set(self.places[file])) & set(part.uses))
+        say which checkout it lists is left for its caller to say (HANDED)."""
+        near, here = self._near(file, part), self._here(file, part)
         found: set[str] = set()
         for pattern in self._patterns(file, part):
-            if not (here or near or "/" in pattern):
-                continue
-            if not re.search("[a-z]", pattern):
-                if not here:
-                    continue
-                pattern = "*"
-            if pattern not in self.matched:
-                match = re.compile(fnmatch.translate(f"*/{pattern}")).match
-                self.matched[pattern] = {f for f in self.files if match(f"/{f}")}
-            got = self.matched[pattern]
-            found |= (got & near) or got
+            if here or "/" in pattern or (near and re.search("[a-z]", pattern)):
+                got = self._matching(pattern if re.search("[a-z]", pattern) else EVERY)
+                found |= (got & near) or got
+            else:
+                up = {"parent", "parents"} & set(part.uses)
+                found.add((HANDED_UP if up else HANDED) + pattern)
         return found
+
+    def _taken(self, by: tuple[str, int], got: set[str]) -> set[str]:
+        """What a caller adds by calling a part that reads `got`: a pattern handed a folder is of
+        this checkout when the caller stands in it."""
+        file, n = by
+        part = self.facts[file][1][n]
+        handed = {g for g in got if g.startswith((HANDED, HANDED_UP))}
+        if not handed or not self._here(file, part):
+            return got
+        near, found = self._near(file, part), set(got)
+        for token in handed:
+            pattern = token.partition(":")[2]
+            all_of = self._matching(pattern if re.search("[a-z]", pattern) else EVERY)
+            beside = self._beside(file, part) if token.startswith(HANDED) and not near else None
+            found |= all_of & beside if beside is not None else (all_of & near) or all_of
+        return found
+
+    def _beside(self, file: str, part: Part) -> set[str] | None:
+        """Where all that ties a part to the checkout is constants that each name one file, what
+        it hands on is that file, and the one folder listed of a file is that of its own name
+        beside it (lab/catalogue/ of lab/catalogue.toml). None where a part stands on more."""
+        used = set(self.places[file]) & set(part.uses)
+        if HERE & set(part.uses) or not used:
+            return None
+        folders: set[str] = set()
+        for one in (p for p in self.facts[file][1] if used & set(p.names)):
+            leaves = [t for t in one.said if re.fullmatch(r"[\w-]+\.\w+", t)]
+            if len(leaves) != 1:
+                return None
+            homes = self.leaves.get(leaves[0], set()) or {leaves[0]}
+            folders |= {home.rpartition(".")[0] for home in homes}
+        return {f for f in self.files if f.startswith(tuple(f"{d}/" for d in folders))}
 
     def _patterns(self, file: str, part: Part) -> set[str]:
         """A part's patterns, each blank filled by every word its file says."""
@@ -524,6 +635,15 @@ class Map:
             globs = {g.replace(BLANK, w) for g in globs for w in (words if BLANK in g else ("",))}
         return {g.replace("**/", "").strip("/") for g in globs}
 
+    def _asks(self, file: str, part: Part, use: str, home: str) -> bool:
+        """Whether a name in a test file can be that of the module `home`: never when it is asked
+        of other modules alone (`ladder.rungs` is not lab/cell.py's). A name of a KEYED module
+        must be asked of it or imported from it by name: a local `rungs` is not its own."""
+        mods, stem, of = self.facts[file][0], Path(home).stem, set(part.asked.get(use, ()))
+        if home in KEYED:
+            return stem in of or f"{home[:-3].replace('/', '.')}.{use}" in mods
+        return stem in of or not of <= self.tails[file]
+
     def _callers(self) -> dict[tuple[str, int], set[tuple[str, int]]]:
         """Each part, and the parts that name it: of its own file, or of a test file loading it."""
         every = [(f, n, p) for f, (_, parts) in self.facts.items() for n, p in enumerate(parts)]
@@ -534,15 +654,18 @@ class Map:
         callers: dict[tuple[str, int], set[tuple[str, int]]] = {}
         for file, n, part in every:
             homes = (file, *self.code[file]) if file.startswith("tests/") else (file,)
-            for at in (at for u in part.uses for h in homes for at in named.get((h, u), ())):
-                callers.setdefault(at, set()).add((file, n))
+            for use in part.uses:
+                for home in (h for h in homes if (h, use) in named):
+                    if home == file or self._asks(file, part, use, home):
+                        for at in named[home, use]:
+                            callers.setdefault(at, set()).add((file, n))
         return callers
 
     @functools.cached_property
     def own(self) -> dict[tuple[str, int], set[str]]:
         """What each part of each file reads as a file by its own words."""
         return {
-            (file, n): self._data(file, part) | self._listed(file, part)
+            (file, n): self._data(file, part) | self._listed(file, part) | self._any(file, part)
             for file, (_, parts) in self.facts.items()
             for n, part in enumerate(parts)
         }
@@ -553,13 +676,14 @@ class Map:
         own file, or, for a test file, of a module it imports."""
         found = {at: set(got) for at, got in self.own.items()}
         callers = self._callers()
-        todo = [at for at, got in found.items() if got]
+        keys = {(f, n) for f, n in found if f in KEYED and self.facts[f][1][n].kind != "def"}
+        todo = [at for at, got in found.items() if got and at not in keys]
         while todo:
             at = todo.pop()
             for by in callers.get(at, ()):
-                if not found[at] <= found[by]:
-                    found[by] |= found[at]
-                    todo.append(by)
+                if not (got := self._taken(by, found[at])) <= found[by]:
+                    found[by] |= got
+                    todo += [by] if by not in keys else []
         return found
 
     @functools.cached_property
@@ -574,9 +698,13 @@ class Map:
                 if part.kind == "run":
                     got |= self.reads[file, at]
                 elif part.kind == "value":
-                    got |= {f for n in part.uses if n in defs for f in self.reads[file, defs[n]]}
+                    called = [self.reads[file, defs[n]] for n in part.uses if n in defs]
+                    got |= self._taken((file, at), set().union(*called))
                 if not any(n.startswith(("test_", "Test")) for n in part.names):
-                    got |= {f for f in self.own[file, at] if not f.endswith(".py")}
+                    mine = self.own[file, at]
+                    if self._matching(EVERY) <= mine:  # it lists the whole checkout: no table named
+                        mine = self._data(file, part)
+                    got |= {f for f in mine if not f.endswith(".py")}
         return lent
 
     def loads(self, test: str) -> set[str]:
@@ -595,9 +723,13 @@ class Map:
     def reached(self, test: str) -> set[str]:
         """Every file a test file can read, as code or as a file."""
         loaded = self.loads(test)
-        return (loaded | self.mine(test)).union(
-            *(self.lent.get(f, set()) for f in loaded - {test} - KEYED)
-        )
+        found = loaded | self.mine(test)
+        for file in loaded - {test}:
+            if file in KEYED:  # the tables it names, not the code it walks
+                found |= {f for p in self.facts[file][1] for f in self._data(file, p)}
+            else:
+                found |= self.lent.get(file, set())
+        return found
 
 
 #: what the map draws: code, and the tables of the lab and of the lanes
@@ -612,11 +744,11 @@ def affected(paths: list[str]) -> list[str] | None:
     """THE UNIT TEST FILES WHOSE RESULT A CHANGE CAN ALTER, or None: every one. A doc brings the
     tests that read it, by its name as ever (changed_tests) or by a pattern of their own; code, a
     row or a lane's list of modules, each file that can read it (Map). What the map does not know,
-    a setting, this file, the workflow, a conftest.py, an import by place, a table with no reader
-    found, no path at all, brings every test, never fewer."""
+    a setting, this file or the lab/plan_cards.py it loads, the workflow, a conftest.py, an import
+    by place, a table with no reader found, no path at all, brings every test, never fewer."""
     docs = {p for p in paths if re.fullmatch(r"docs/.+\.md", p)}
     rest = set(paths) - docs
-    known = all(re.fullmatch(KNOWN, p) for p in rest)
+    known = all(re.fullmatch(KNOWN, p) and p != "lab/plan_cards.py" for p in rest)
     if not paths or not known or any(Path(p).name == "conftest.py" for p in rest):
         return None
     drawn = Map(paths)
@@ -978,15 +1110,14 @@ def shard(
 ) -> list[str]:
     """The unit step's command for the `part`-th of `parts` shares, slowest first, each to the
     lightest share so far: every test (of `only`, when given) in exactly one share. A file stays
-    whole unless it weighs more than half of one share's portion: then its tests are handed out,
-    so that its heavy ones do not fight for one machine (27 Dec: five reds for time alone), each at
+    whole unless it weighs more than one share's portion; then its tests are handed out, each at
     its own seconds."""
     seen = load_weights() if seen is None else seen
     every = [f.relative_to(ROOT).as_posix() for f in (ROOT / UNIT_DIR).glob("test_*.py")]
     weights = _weigh(every if only is None else only, seen)
     portion = sum(weights.values()) / parts
     for path, weight in list(weights.items()):
-        if parts > 1 and weight > portion / 2 and (tests := _split(path, weight, seen)):
+        if weight > portion and (tests := _split(path, weight, seen)):
             del weights[path]
             weights |= tests
     shares: list[list[str]] = [[] for _ in range(parts)]
