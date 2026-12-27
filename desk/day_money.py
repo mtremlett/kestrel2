@@ -10,7 +10,7 @@ from pathlib import Path
 
 from desk import book, book_fills, store_parts, venues
 from desk.broker import Fill
-from desk.lines import YARDSTICK, Line
+from desk.lines import LINES, YARDSTICK, Line
 from desk.orders import pennies
 from desk.risk import Unrated
 from desk.store import Bar
@@ -141,16 +141,20 @@ def exposure(
     root: Path, archive: Mapping[Line, Sequence[Bar]], rates: Mapping[str, Decimal]
 ) -> dict[str, Decimal | Unrated]:
     """THE POUNDS THE BOOK CONTROLS PER UNDERLYING MARKET (risk.underlying_limit): each held
-    line's shares at its last close and the day's rate, counted at its leverage. A market holding
-    a line whose currency has no rate today is Unrated, never counted at a guessed rate."""
+    line's shares at its last close and the day's rate, counted at its leverage; one with no bars
+    in the round (another venue's) at its newest fill's price (RB-1004). A market holding a line
+    whose currency has no rate today is Unrated, never counted at a guessed rate. A line that has
+    left LINES is not looked up: the day's record names it (LEFT_LINES)."""
     held, total = book.positions(root), dict[str, Decimal | Unrated]()
-    for line, bars in ((x, b) for x, b in archive.items() if x.symbol in held):
-        key = line.underlying or line.symbol
+    known = {x.symbol: x for x in (*LINES, *archive)}  #: the round's own Line over LINES'
+    paid = {f.symbol: f.price for f in sorted(book.fills(root), key=lambda f: f.day)}
+    for line in (known[s] for s in held if s in known):
+        key, bars = line.underlying or line.symbol, archive.get(line)
         if line.currency not in rates:
             total[key] = Unrated(line.currency)
         elif not isinstance(so_far := total.get(key, Decimal(0)), Unrated):
-            rate = rates[line.currency]
-            total[key] = so_far + held[line.symbol] * bars[-1].close * rate * line.leverage
+            price = bars[-1].close if bars else paid[line.symbol]
+            total[key] = so_far + held[line.symbol] * price * rates[line.currency] * line.leverage
     return total
 
 
