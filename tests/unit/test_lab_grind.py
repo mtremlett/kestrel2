@@ -242,3 +242,30 @@ def test_a_ticker_the_store_holds_nothing_for_is_named_and_the_grind_walks_on(
     torn = history_bars.Daily(history_bars.database(broken), sealed=False)
     with pytest.raises(sqlite3.DatabaseError):
         grind.run("ema_cross", SETTINGS, (sound,), torn, kept, most=4)
+
+
+def test_every_line_gets_its_wide_look_on_its_hours_too_before_any_close_look(
+    tmp_path: Path,
+) -> None:
+    """RB-962 (1), the time frames: `walk(..., wide=n, hours=...)` gives every line on its days
+    and on its hours n spaced settings before any closer look; hours kept in a file named with
+    the hour; the day names the time frames; every try is counted."""
+    from test_lab_grid_search import _hours
+
+    from lab import grid_search, grind
+    from lab.presets import STOP_BLOCKS
+
+    lines, days, hours = grind.order(universe.UNIVERSE[:4])[:2], _walk(3, 400), _hours()
+    settings = ((5, 21), (9, 21), (12, 50), (20, 100))
+    said = grind.walk(
+        {"ema_cross": settings}, lines, lambda _: days, tmp_path, 8, wide=2, hours=lambda _: hours
+    )
+    for line in lines:
+        for suffix, bars in (("", days), ("-1h", hours)):
+            file = tmp_path / f"ema_cross-{line.venue}-{line.symbol}{suffix}.jsonl"
+            assert file.is_file(), file.name
+            held = {r.setting for r in grid_search.search("ema_cross", bars, (), file, 0).rows}
+            assert held == {settings[0], settings[-1]}, (file.name, held)
+    assert len(list(tmp_path.glob("*.jsonl"))) == 4
+    assert "2 time frames" in said and "2 of 2 lines" in said, said
+    assert grind.tries(tmp_path) == 8 * len(STOP_BLOCKS)
