@@ -146,6 +146,16 @@ def _unready(root: Path, day: date) -> str | None:
     return "the pre-flight is NO-GO" if rows[-1].removeprefix(head).startswith("NO-GO") else None
 
 
+def _unpriced(root: Path, day: date) -> str | None:
+    """Why the tickets' loss cannot be judged (RB-1005): this week's newest record has no whole
+    profit and no figure for the tickets' side, so the desk's own figure must not stand for it."""
+    week = day.isocalendar()[:2]
+    kept = [r for r in day_parts.records(root) if r.day < day and r.day.isocalendar()[:2] == week]
+    if kept and kept[-1].profit is None and kept[-1].inc is None:
+        return f"the record of {kept[-1].day} has no profit for the tickets' side"
+    return None
+
+
 def _stopped(root: Path, given: Handed, day: date, room: Settings) -> tuple[str, Blocker] | None:
     """Why no ticket is bought at all this round, beside what the send path itself refuses."""
     if given.day != (last := _closes(day)[-1]):
@@ -154,7 +164,8 @@ def _stopped(root: Path, given: Handed, day: date, room: Settings) -> tuple[str,
     if given.no_buys:
         return f"no ticket was made for it, {given.no_buys}", Blocker.GATE
     stands = day_parts.standing(root, day)  #: the desk's own loss stops these as it stops its buys
-    why = _unready(root, day) or loss_limit(stands, room.capital, room.day_loss, room.week_loss)
+    why = _unready(root, day) or _unpriced(root, day)
+    why = why or loss_limit(stands, room.capital, room.day_loss, room.week_loss)
     why = why or fall_limit(stands, room.capital, room.peak_fall)
     return (why, Blocker.GATE) if why else None
 
