@@ -1201,11 +1201,6 @@ the runner sit behind one door so they can be swapped.
 
 ## 2026-11-14 — one merge train, and the check on GitHub split into parallel steps
 
-**Why.** At 11:05 eleven pull requests sat behind main. main merges only a change that is up
-to date, so each landing put every other one behind; the runner then re-ran the full check on
-this PC for each (about 9 minutes, ten at once), and those checks timed out. Nine changes
-landed between 08:00 and 11:00, against about six an hour before.
-
 **Decided.** The runner keeps one merge train: the oldest armed pull request that is not red,
 not in conflict and not being pushed to, brought up to date (main merged in, no local check),
 landed by auto-merge on GitHub's own check, then the next. On GitHub the check's steps run side
@@ -1213,11 +1208,6 @@ by side, `python check.py --only <step>`, the unit tests in three shares, and th
 `check`, the one main requires, is green only when every step passed. A run superseded by a
 newer push to the same branch gives way, except on main. Nothing is loosened: every step of
 the full check still runs on every change.
-
-**The guard, driven.** `tests/guards/test_workflow.py` holds the workflow to `check.py`. Eight
-planted breaks were each caught: a step dropped, a unit share dropped, `if: always()` dropped,
-the success test weakened, `fail-fast` dropped, `needs: step` dropped, a share that loses one
-file, and every share given the same files.
 
 ## 2026-11-14 — two databases, 1-minute hot data, and the reset kept for Monday
 
@@ -2592,19 +2582,6 @@ lines, never traded, as WATCHED is; chosen. `lab/universe.WATCHLIST` holds his 2
 each the master's or the list's own line, outside UNIVERSE so no study widens. Noted: BlackRock's
 UK page says one line of the Consumer Discretionary fund delists on 15 Dec 2026, not which (ICDU?).
 
-## 29 Nov - the unit tests in eight measured shares (TEST SPEED builder 1, his 13:2x "making the tests take seconds")
-**Why:** GitHub's whole check waited on its heaviest unit share: on run 46270255699 the five shares held
-124, 243, 241, 183 and 346 s of tests (each job adds ~15 s), because the 27 Nov table had gone stale (the
-pool's 459 s was 124 s, the noise kit's 340 s was 110 s). **Change:** `check.SECONDS` and the test's
-`MEASURED` re-measured from that run (draft #2668, `--durations=0`, every file at 10 s or more), and eight
-shares instead of five; runners cost no tokens. The balance test (no share over 1.25x the mean) is kept as
-it was and now judges eight shares; it was seen red on the old table (share 6 at 201 s, mean 134 s).
-**Seconds (predicted from the run):** heaviest share 346 s -> 159 s (`test_lab_ladder.py` alone; seven at
-134 s). **Measured** on this PR's run 46273234024: whole check 486 s -> 263 s wall (heaviest share
-259 s; runners vary ~1.5x on one file). The noise kit's seeds stay as they are (his order's item 3: fewer only
-if a test proves its power unchanged): at 110 s it sits under `test_lab_ladder.py`'s 159 s, so fewer seeds
-would save GitHub no time and would put its two-in-a-hundred false-pass bound at risk for nothing.
-
 ## 29 Nov - the plateau rung's variants are no trial (RUNGS builder 6, O95 I8)
 The box asked for the plateau's variants to be entered as trials before they run. Read first: all 20
 EPON rules have ranges, so each cell's plateau rung runs its row's other settings (about eight) on the
@@ -3648,6 +3625,13 @@ Check: tests/unit/test_command_preflight_died.py::test_a_red_simcity_night_is_to
 ## 2026-12-27 - A plan edit landing on main skips the unit tests that do not read it
 His words, 27 Dec: "yes", to 'May plan-only edits landing on main skip the tests that don't read the plan?' Measured from main's last green commit, so unproven code still brings every test. About 50 machine-minutes a landing become 10.
 Check: tests/unit/test_check.py::test_a_landing_of_docs_alone_since_mains_last_green_check_runs_their_readers_alone, seen failing first.
+
+## 2026-12-27 - GitHub runs only the unit tests a change can alter
+His words, 27 Dec, typed in chat: "GitHub still runs all 3,553 every time"......we must stop this functionality asap." And: "can any re-work only test the updates and not re-run the whole list of tests because most will have not changed? i.e. only test what was touched?"
+A pull request and a train's batch run the unit test files that can read what they change (`check.affected`), on as many machines as those need. Format, lint, types, guards and scenes run every time. Main still runs every test after each landing, so a wrong choice is red there and undone. What the choice does not know (a setting, the workflow, check.py, a conftest.py, a table with no reader found) brings every test; a loader or a listing it cannot follow reads its whole package or folder. `lab/cell.py` walks the lab's code as it loads, only to key kept results: that one walk brings no test.
+Check: tests/unit/test_check_affected.py::test_a_change_brings_every_test_that_can_read_it_and_no_other, seen failing first, and tests/guards/test_workflow.py::test_the_required_check_is_green_only_when_every_step_is.
+The 24 real reds of 26 and 27 Dec replayed, each pull request with the test files run of about 480: #7533 174, #7536 384, #7549 175, #7573 54, #7588 32 NOT CHOSEN, #7601 358, #7614 357, #7631 89, #7667 359, #7666 55, #7718 432, #7736 432, #7736 433, #7771 433, #7773 433, #7783 98, #7736 433, #7736 433, #7848 434, #7877 364, #7941 35, #7959 368, #7961 181, #7982 490. 23 chosen. #7588 was a test racing a 3 second sleep on a full machine (mended by 738975cf4); it never opens the changed lab/grind.py. Seat #1112 let 23 of 24 stand.
+Room: the 29 Nov entry "the unit tests in eight measured shares" is removed: its table by hand is long gone, and test_check.py holds the shares even. Git keeps it, and the 14 Nov train entry's reasons and planted breaks.
 
 ## 2026-12-27 - twenty lines on paper, ten ladder trials
 His words, 27 Dec, to 'raising the desk's paper limit from 5 to 20 holdings': "ok", and "i am happy with a limit of 100 if it helps us mitigate bugs and make a robust desk". On paper only; each line stays at most a fifth of the capital, and open risk, the market cap, the loss limits and real money's five are unchanged.
