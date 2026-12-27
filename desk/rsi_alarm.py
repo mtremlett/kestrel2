@@ -144,7 +144,8 @@ def tell(root: Path, hot: Path, now: datetime, post: messenger.Post) -> Delivery
     if not fresh:
         return None
     rows = (
-        f"RSI {a.zone.value} (London): {a.symbol} {a.index:.1f} at {venues.uk_time(a.at):%H:%M}"
+        f"RSI {a.zone.value} (London): {a.symbol} {a.zone.value} {a.index:.1f}"
+        f" at {venues.uk_time(a.at):%H:%M}"
         for a in sorted(fresh, key=lambda a: a.zone is not Zone.OVERBOUGHT)
     )
     return messenger.send(root, now, RSI_NAME + " ".join(map(_key, fresh)), _join(rows), post)
