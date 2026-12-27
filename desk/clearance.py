@@ -126,7 +126,7 @@ def _off_level(
             continue
         if o.level is None or o.ref not in levels:
             continue
-        kept = listed.floor(levels[o.ref] / listed.magnifier)
+        kept = listed.floor(levels[o.ref])
         if o.level != kept:
             found.append(
                 f"{o.symbol}: the desk's own stop {o.ref} rests at {o.level}, "
