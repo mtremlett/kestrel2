@@ -56,6 +56,11 @@ def test_the_forty_two_hourly_pairs_are_searched_on_a_line_after_costs_with_ever
     assert pair.trades[-1][1] is None
     last = float(rising[0][cut - 1].close)
     assert pair.gain == pytest.approx((1 - LEG) ** 2 * last / float(pair.trades[-1][2]) - 1)
+    by = dict(zip(grid_mtf.PAIRS, found.rows, strict=True))
+    assert by[("over_daily_9", "under_hourly_21")].trades[0][0] == 36
+    weak = by[("strength_under_30", "strength_over_75")]
+    assert [t[:2] for t in weak.trades] == [(245, None)]
+    assert weak.gain == pytest.approx((1 - LEG) ** 2 * closes[-1] / float(weak.trades[0][2]) - 1)
     late_hours, late_days, late_closes = _line(history_bars.SEALED_TO - timedelta(days=40))
     with pytest.raises(ValueError, match="sealed"):
         grid_mtf_search.search(late_hours, late_days, late_closes)
