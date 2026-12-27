@@ -61,12 +61,14 @@ class Prices:
 
 def prices(bars: Sequence[Bar | Timed]) -> Prices:
     """The bars' highs, lows and closes as arrays, each price told apart from every other."""
-    ratios: list[list[tuple[int, int]]] = [[], [], []]
-    for bar in bars:
-        for column, value in zip(ratios, (bar.high, bar.low, bar.close), strict=True):
-            column.append(value.as_integer_ratio())
-        if column[-1][0] * 200 >= DESK:  #: a step is no smaller: too long at its first long close
-            raise TooClose(LONG)
+    #: a shuffled history's closes are long from its second bar, and a price's own whole numbers
+    #: are never more than its steps below: it is refused here, before every bar is read
+    if any(bar.close.as_integer_ratio()[0] * 200 >= DESK for bar in bars[:2]):
+        raise TooClose(LONG)
+    ratios = [
+        [value.as_integer_ratio() for value in column]
+        for column in ([b.high for b in bars], [b.low for b in bars], [b.close for b in bars])
+    ]
     step = math.lcm(*(bottom for column in ratios for _, bottom in column))
     place = next(10**n for n in range(step.bit_length() + 1) if 10**n % step == 0)
     steps = [[top * (place // bottom) for top, bottom in column] for column in ratios]

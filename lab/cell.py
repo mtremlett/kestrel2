@@ -31,7 +31,7 @@ import hashlib
 import os
 import sys
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import date
@@ -204,6 +204,16 @@ def _read(root: Path, path: str, walk: Walk) -> tuple[bytes, frozenset[str]]:
     return walk.texts[path]
 
 
+def _statements(tree: ast.AST) -> Iterator[ast.AST]:
+    """Every statement, however deep in blocks. An import is one, so no expression is walked: they
+    are nine nodes in ten, and each spawned worker reads the whole tree as it starts."""
+    waiting = [tree]
+    while waiting:
+        yield (node := waiting.pop())
+        for block in ("body", "orelse", "finalbody", "handlers", "cases"):
+            waiting += getattr(node, block, ())
+
+
 def _parsed(root: Path, path: str) -> tuple[bytes, frozenset[str]]:
     """The file's text, a Windows line ending not a change, and the dotted names it imports, read
     again only when its size or modified time moves. A file modified within RACY_NS is read every
@@ -214,7 +224,7 @@ def _parsed(root: Path, path: str) -> tuple[bytes, frozenset[str]]:
     if (seen := _SEEN.get(file)) is not None and seen[0] == stamp:
         return seen[1], seen[2]
     text, names = file.read_bytes(), set[str]()
-    for node in ast.walk(ast.parse(text, path) if path.endswith(".py") else ast.Module([], [])):
+    for node in _statements(ast.parse(text, path)) if path.endswith(".py") else ():
         if isinstance(node, ast.ImportFrom):
             if node.level:
                 raise ValueError(f"{path}: a relative import the code version cannot follow")
