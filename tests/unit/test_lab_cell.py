@@ -528,7 +528,7 @@ def test_the_five_close_only_families_are_answered_under_his_stops_and_ranged() 
         "rsi_mean_revert": (grid_rsi_revert, (14, 103, 30, 70)),
         "ema_pullback_reclaim": (grid_ema_reclaim, (165, 45, 14, 60)),
         "rsi_momentum_ema": (grid_rsi_momentum, (101, 21, 14, 50, 70)),
-        "stoch_rsi_mean_revert": (grid_stoch_rsi, (14, 20, 80)),
+        "stoch_rsi_revert": (grid_stoch_rsi, (14, 20, 80)),
         "bbands_mean_revert": (grid_bands_revert, (20, 20, 3, 80)),
     }
     bars = _walk(3, 400)
