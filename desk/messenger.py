@@ -453,6 +453,34 @@ def morning(
     return send(root, now, name, told, post, phone=brief)
 
 
+def _brief(root: Path, today: date, opens: str, known: Known, stopped: str) -> str:
+    """The evening as his phone gets it (RB-705): the day's profit and its gap from 100 pounds
+    in two lines of 60 characters; a stop filled, a halt, the kill switch, stops to put back,
+    no profit published and a gateway not ready add a line each, five lines at most."""
+    head = opens.split(" ", 2)[2].replace(" UK", "")
+    last = next((r for r in day.records(root)[-1:] if r.day == today), None)
+    causes = [f"🛑 {stopped.count('🛑')} stop(s) filled"] * bool(stopped)
+    if halt.in_force(root):
+        causes.append("⛔ Halt in force")
+    if book.killed(root):
+        causes.append("🔌 Kill switch on")
+    back = " ".join(_lost(root, today).split())
+    causes += [back] if back else []
+    if last is None or last.profit is None:
+        first, second = f"⏸️ {head}: no profit published", "🎯 £100 a day: not known"
+        causes += ["⏸️ Day not on record"] if last is None else []
+    else:
+        far = 100 - last.profit
+        first = f"{_made('', last.profit).strip()} after costs · {head}"
+        second = f"🎯 £{abs(far):,.2f} {'short of' if far > 0 else 'over'} £100 a day"
+    causes += [] if known else [f"⚠️ Gateway not ready: {known.words.rstrip('.')}"]
+    room = SHORT_LINES - 2
+    more = f"+{len(causes) - room + 1} more"
+    shown = causes if len(causes) <= room else [*causes[: room - 1], more]
+    rows = [first, second, *shown]
+    return "\n".join(row if len(row) <= 60 else f"{row[:59]}…" for row in rows)
+
+
 def evening(root: Path, now: datetime, known: Known, post: Post, late: int = 0) -> Delivery | None:
     """THE EVENING MESSAGE, once on each day a venue trades, five minutes after every market
     shuts: the day's fills, what is held, the last day on record; and, if the gateway was not
@@ -472,7 +500,8 @@ def evening(root: Path, now: datetime, known: Known, post: Post, late: int = 0) 
     waited = _missed(root, now) + (WAITED_LINE.format(late) if late else "")
     told = f"{opens}{stale}\n{fills}{_extras(root, today)}{waited}{_gate(root)}"
     told += f"\n{_state(root, today)}"
-    return send(root, now, name, told, post)
+    brief = _brief(root, today, opens, known, _stopped(root, today))
+    return send(root, now, name, told, post, phone=brief)
 
 
 def lost(root: Path, now: datetime, post: Post) -> Delivery | None:
