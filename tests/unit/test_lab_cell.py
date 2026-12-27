@@ -508,3 +508,40 @@ def test_every_family_the_engine_works_out_on_a_list_of_settings_is_answered_and
     for name in batch:
         answers = cell.family(name, bars, grid_search.WHOLE_RANGES[name][:1])
         assert len(answers) == 1 and len(answers[0]) == 3, f"{name}: not one answer a stop"
+
+
+def test_the_five_close_only_families_are_answered_under_his_stops_and_ranged() -> None:
+    """RB-956: the five families worked out from closes alone in their own files are answered by
+    the cell under each stop exactly as their own buy and stay give, and ranged for the search."""
+    import numpy as np
+
+    from lab import (
+        grid_bands_revert,
+        grid_ema_reclaim,
+        grid_rsi_momentum,
+        grid_rsi_revert,
+        grid_stoch_rsi,
+    )
+    from lab.presets import STOP_BLOCKS
+
+    own = {
+        "rsi_mean_revert": (grid_rsi_revert, (14, 103, 30, 70)),
+        "ema_pullback_reclaim": (grid_ema_reclaim, (165, 45, 14, 60)),
+        "rsi_momentum_ema": (grid_rsi_momentum, (101, 21, 14, 50, 70)),
+        "stoch_rsi_mean_revert": (grid_stoch_rsi, (14, 20, 80)),
+        "bbands_mean_revert": (grid_bands_revert, (20, 20, 3, 80)),
+    }
+    bars = _walk(3, 400)
+    p = grid.prices(bars)
+    for name, (module, setting) in own.items():
+        ranged = grid_search.WHOLE_RANGES.get(name, ())
+        assert 0 < len(ranged) <= 100_000, f"{name}: {len(ranged)} settings in its range"
+        assert all(len(s) == len(setting) for s in ranged), f"{name}: a setting of the wrong shape"
+        enter, stay, unsure = module.family(np.asarray(p.close, dtype=np.float64), [setting])
+        answer = cell.family(name, bars, [setting])[0]
+        for stop in STOP_BLOCKS:
+            if unsure[0].any():
+                assert isinstance(answer[stop], str), (name, stop)
+                continue
+            wanted = grid.trades(grid.overlaid((enter[0], stay[0]), p, stop))
+            assert answer[stop] == wanted, (name, stop)
