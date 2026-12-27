@@ -82,7 +82,7 @@ from desk.broker import Broker, Crash, Disconnected, Report
 from desk.halt import Blocker, Stopped
 from desk.lines import TRADED, Line
 from desk.orders import Order, Refused, Sale, Settings, gapped, gate, stop_under
-from desk.risk import Exposure, Standing
+from desk.risk import ORDERS_PER_MINUTE, Exposure, Standing, next_send_moment
 from desk.rollup import Candle
 from desk.store import Bar
 
@@ -137,6 +137,7 @@ __all__ = (
     "record_rates",
     "switch",
 )
+WENT_AT = "placed.csv"  #: the moment each order went to the broker (the orders-a-minute limit)
 GOING = "going.csv"  #: the order at the broker's door, until the desk has its answer
 
 
@@ -254,6 +255,8 @@ def send(
     except Disconnected as lost:
         return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
     if report is None:
+        if (wait := _rate_wait(root, order.order_id)) is not None:
+            return Sent(order.order_id, 0, wait, Blocker.GATE)
         try:
             report = _place(root, broker, order, tell, judged)
         except Disconnected as lost:  #: never received: stated, and sent again next time
@@ -266,6 +269,20 @@ def send(
     ) as lost:  #: placed and answered: the next send's collect judges its gap, whatever its line
         return Sent(order.order_id, filled, str(lost), Blocker.BROKER)
     return Sent(order.order_id, filled, report.reason, Blocker.BROKER if short else None)
+
+
+def _rate_wait(root: Path, order_id: str) -> str | None:
+    """Words naming the order and the orders-a-minute limit if sending now would break it, else
+    the moment is kept as sent. A held order is not kept: the caller sends it again later."""
+    path, now = root / WENT_AT, datetime.now(UTC)
+    sent = ()
+    if path.exists():
+        with path.open(encoding="utf-8", newline="") as kept:
+            sent = tuple(datetime.fromisoformat(row[0]) for row in csv.reader(kept))
+    if (free := next_send_moment(sent, now)) > now:
+        return f"{order_id}: held, {ORDERS_PER_MINUTE} orders went in one minute; goes at {free}"
+    keep(path, [*((t.isoformat(),) for t in sent), (now.isoformat(),)])
+    return None
 
 
 def _cleared(

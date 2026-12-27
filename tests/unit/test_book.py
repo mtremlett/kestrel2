@@ -6,11 +6,11 @@ from __future__ import annotations
 import csv
 from collections.abc import Callable, Iterable
 from dataclasses import astuple, replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, Any, Self
 from unittest.mock import Mock
 
 import pytest
@@ -248,6 +248,7 @@ def test_a_desk_that_died_mid_send_has_what_it_left_working_cancelled_before_it_
         book.LEDGER,
         book.STOPS,
         book.CANCELS,
+        book.WENT_AT,
         book_parts2.SIZE_FILE,
     }, "a note left"
 
@@ -798,3 +799,34 @@ def test_one_home_says_how_far_each_broker_fault_reaches() -> None:
     assert book.reach(RuntimeError("fate unknown"), sent=True) is book.Reach.DESK
     with pytest.raises(TypeError, match="no known reach"):
         book.reach(RuntimeError("unmet"), sent=False)
+
+
+def test_the_eleventh_order_inside_a_minute_is_held_named_and_sent_once_a_place_is_free(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    moment = [datetime(2025, 11, 10, 9, 30, tzinfo=UTC)]
+
+    class Clock(datetime):
+        """The send path's clock, set by the test."""
+
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> Self:
+            return cls.fromtimestamp(moment[0].timestamp(), tz=tz)
+
+    monkeypatch.setattr(book, "datetime", Clock)
+    broker = Pretend(WEEK, {})
+    broker.open(MON)
+    buys = [Order(f"o-{n}", A, 1, *map(Decimal, (50, 1, 45))) for n in range(1, 12)]
+    sent = []
+    for buy in buys:
+        sent.append(book.send(tmp_path, broker, buy, ROOM))
+        moment[0] += timedelta(seconds=2)
+    assert len(broker.submitted()) == 10, "an eleventh order went inside one minute"
+    held = sent[-1]
+    assert held.filled == 0 and held.reason and "o-11" in held.reason, "the held order unnamed"
+    assert "minute" in held.reason, "the held order does not say it waits on the rate limit"
+    moment[0] += timedelta(minutes=1)
+    book.send(tmp_path, broker, buys[-1], ROOM)
+    book.send(tmp_path, broker, buys[-1], ROOM)
+    assert broker.submitted().count("o-11") == 1, "the held order went never, or twice"
+    assert len(broker.submitted()) == 11
