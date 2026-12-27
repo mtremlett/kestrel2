@@ -31,6 +31,7 @@ from lab.block_base import DAYS_RANGE, Block, Kind, Param, Spot
 from lab.block_box import DarvasBreakout, DarvasStop
 from lab.block_breadth import BreadthThrust
 from lab.block_cards import CARD_BLOCKS
+from lab.block_cci import CCI_BLOCKS
 from lab.block_chaikin import CHAIKIN_BLOCKS
 from lab.block_daily import OverDailyEma
 from lab.block_either import table as _either
@@ -370,6 +371,7 @@ BLOCKS: Mapping[str, Spot] = {
     "trend_template": Spot(Kind.FILTER, TrendTemplate, {}),
     **AROON_BLOCKS,  #: the Aroon cross, lab.block_aroon
     **CHAIKIN_BLOCKS,  #: the Chaikin money flow, lab.block_chaikin
+    **CCI_BLOCKS,  #: the house CCI's falling through, lab.block_cci
     **PNF_BLOCKS,  #: point-and-figure's double top breakout, lab.block_pnf
     **_either(_Average, CloseUnderEma, TimeStop),  #: whichever exit comes first
     **_vwap(DAYS_RANGE),  #: the VWAP family, its own table in lab.block_vwap
