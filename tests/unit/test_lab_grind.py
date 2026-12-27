@@ -258,7 +258,13 @@ def test_every_line_gets_its_wide_look_on_its_hours_too_before_any_close_look(
     lines, days, hours = grind.order(universe.UNIVERSE[:4])[:2], _walk(3, 400), _hours()
     settings = ((5, 21), (9, 21), (12, 50), (20, 100))
     said = grind.walk(
-        {"ema_cross": settings}, lines, lambda _: days, tmp_path, 8, wide=2, hours=lambda _: hours
+        {"ema_cross": settings},
+        lines,
+        lambda _: days,
+        tmp_path,
+        8,
+        wide=2,
+        frames_of={"1h": lambda _: hours},
     )
     for line in lines:
         for suffix, bars in (("", days), ("-1h", hours)):
@@ -269,3 +275,33 @@ def test_every_line_gets_its_wide_look_on_its_hours_too_before_any_close_look(
     assert len(list(tmp_path.glob("*.jsonl"))) == 4
     assert "2 time frames" in said and "2 of 2 lines" in said, said
     assert grind.tries(tmp_path) == 8 * len(STOP_BLOCKS)
+
+
+def test_the_grind_command_walks_his_four_hour_bars_beside_the_day_and_the_hour(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Part of RB-829: the grind command searches each of his time frames the store holds bars
+    of, beyond the day and the hour, each in its own file named with its frame; a frame the store
+    holds none of for the line (the two-hour, the week) is passed over, the walk going on."""
+    from test_lab_grid_search import _hours
+
+    from desk import bars
+    from desk.spans import Timed
+    from lab import grind
+
+    line = next(ln for ln in universe.UNIVERSE if ln not in REFERENCE)
+    monkeypatch.setattr(universe, "WATCHLIST", (line,))
+    monkeypatch.setattr(universe, "UNIVERSE", (line,))
+    hours = _hours()
+    fours = tuple(
+        Timed("4h", b.start.replace(hour=12), b.open, b.high, b.low, b.close, b.volume)
+        for b in hours[::7]
+    )
+    with bars.writing(tmp_path / bars.LIVE) as opened:
+        opened.days(line, _walk(3, 400))
+        opened.timed(line, "1h", hours)
+        opened.timed(line, "4h", fours)
+    assert grind.main(["40", "ema_cross"], {"KESTREL2_DATA": str(tmp_path)}) == 0
+    kept = {p.name for p in (tmp_path / "grind").glob("*.jsonl")}
+    stem = f"ema_cross-{line.venue}-{line.symbol}"
+    assert {f"{stem}.jsonl", f"{stem}-1h.jsonl", f"{stem}-4h.jsonl"} <= kept, kept
