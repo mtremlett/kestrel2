@@ -83,6 +83,7 @@ NOT_READY = "⛔ NOT ready: the desk would send NO order today"
 PUT_BACK = "; put back "  #: where day._bare's reason names the stop to put back
 STALE = "⚠️ Paper Gateway not ready just now: ledger as last read ({})"
 Post = Callable[[str], int]  #: the door: words to his phone, Telegram's number for them back
+SHORT_LINES = 5  #: the most lines a morning that stops the day takes on his phone
 DOWN = 2  #: strikes
 MAIL_SECONDS = 3.0  #: the most the fallback email holds back the Telegram try after it
 AGAIN = timedelta(hours=1)  #: how long a message that may have arrived is not sent again
@@ -226,12 +227,19 @@ def plain(text: str) -> str:
 
 
 def send(
-    root: Path, now: datetime, name: str, text: str, post: Post, alarm: bool = False
+    root: Path,
+    now: datetime,
+    name: str,
+    text: str,
+    post: Post,
+    alarm: bool = False,
+    phone: str = "",
 ) -> Delivery:
     """A MESSAGE THROUGH THE ONE DOOR, ONCE. It is written on the record as asked first: a
     record that cannot be written stops it unsaid. Already delivered under its name, it is not
     sent again. Else it goes, cut where Telegram would refuse its length, and its number is
-    kept. Undelivered, it stays asked and goes at the next asking; one whose call was cut short
+    kept; phone, when given, is what his phone gets in its place, the record keeping text whole.
+    Undelivered, it stays asked and goes at the next asking; one whose call was cut short
     may have arrived, so it goes again saying so, an alarm at once, any other after AGAIN. A
     moment not in UTC, or no words, is refused."""
     sound(now, name, text)
@@ -241,7 +249,7 @@ def send(
         kept = "SELECT at, number, text FROM messages WHERE name = ?"
         at, number, words = record.execute(kept, (name,)).fetchone()
         if number is None:
-            said = opens + plain(words)
+            said = opens + plain(phone or words)
             try:
                 number = post(said if len(said) <= LIMIT else said[: LIMIT - len(CUT)] + CUT)
             except Unsure:
@@ -400,6 +408,26 @@ def _heat(root: Path, capital: Decimal) -> str:
     return f"\n🔥 Stops held at its end: heat £{heat:,.0f} ({heat / capital:.1%})"
 
 
+def _short(opens: str, causes: list[str], root: Path) -> str:
+    """The morning as his phone gets it: two lines on a clear morning, else the desk is not
+    ready and each cause follows, five lines at most, the rest counted."""
+    head = opens.split(" ", 2)[2].replace(" UK", "")
+    if not causes:
+        kept = day.records(root)
+        if not kept:
+            last = "none on record yet"
+        elif kept[-1].profit is None:
+            last = f"{kept[-1].day:%a %d %b}: no profit published"
+        else:
+            last = f"{kept[-1].day:%a %d %b}: {_made('', kept[-1].profit).strip()}"
+        return f"✅ Desk ready · {head}\n📅 Last day {last}"
+    room = SHORT_LINES - 1
+    shown = (
+        causes if len(causes) <= room else [*causes[: room - 1], f"+{len(causes) - room + 1} more"]
+    )
+    return "\n".join([f"⛔ Desk NOT ready · {head}", *shown])
+
+
 def morning(
     root: Path, now: datetime, known: Known, post: Post, capital: Decimal
 ) -> Delivery | None:
@@ -419,7 +447,10 @@ def morning(
     halts = f"\n{why}" if why else ""
     gate = f"{_lost(root, today)}{_gate(root)}{halts}"
     told = f"{opens}\n{said}\n{gate}\n{_state(root)}{_heat(root, capital)}"
-    return send(root, now, name, told, post)
+    lost_ = _lost(root, today).strip()
+    causes = [r.rstrip(".") for r in found] + ([why] if why else []) + ([lost_] if lost_ else [])
+    brief = _short(opens, [" ".join(c.split()) for c in causes], root)
+    return send(root, now, name, told, post, phone=brief)
 
 
 def evening(root: Path, now: datetime, known: Known, post: Post, late: int = 0) -> Delivery | None:
