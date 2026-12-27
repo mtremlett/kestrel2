@@ -1,0 +1,23 @@
+card = "calendar/g2318-oil-before-us-holidays.md"
+card_sha256 = "b07cb27864cea6fe1176f4ea1747a8242dabbb46278766f2cdc4ac6b80ca4c12"
+variant = "USO from the close of D-5 to the close of D-1 before each full-day US holiday"
+tried = ["the same on UGA"] # the author's other fund
+lines = ["USO"]
+when = { window = { anchor = "us_holidays", from = -5, to = -1 } }
+fill = "same_close"
+prices = "with_dividends"
+
+[[cases]] # the page: Thanksgiving, bought D-5 and sold D-1
+from = "2026-11-09"
+to = "2026-12-04"
+trades = ["2026-11-19", "2026-11-25"]
+
+[[cases]] # the page: Christmas and New Year's Day, windows that touch are one trade
+from = "2026-12-07"
+to = "2027-01-08"
+trades = ["2026-12-18", "2026-12-31"]
+
+[[cases]] # ours: Good Friday is left out of his list, so nothing is held round it
+from = "2026-03-09"
+to = "2026-04-17"
+trades = []

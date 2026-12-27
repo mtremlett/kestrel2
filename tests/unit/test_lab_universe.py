@@ -670,6 +670,13 @@ EWQ EWS EWW EZA EPI EIS ECH TUR THD BWX RPV""".split()
     assert len(twins) == len(set(twins))
 
 
+def test_the_plain_inverse_funds_are_each_asked_with_dividends_and_no_geared_one_is() -> None:
+    """RB-1040: a row's gains hold dividends, so SH, PSQ and TBF are judged only once kept so."""
+    twins = {ln.symbol for ln in universe.FUNDS_ADJUSTED}
+    assert {s + TAG for s in ("SH", "PSQ", "TBF")} <= twins
+    assert not {s + TAG for s in ("SPXU", "SQQQ")} & twins
+
+
 def test_every_held_plain_us_fund_is_asked_with_dividends_added_back() -> None:
     """RB-857 part 1: every held unleveraged US fund is on the dividend list, once."""
     twinned = {ln.symbol for ln in DESK_REFERENCE}

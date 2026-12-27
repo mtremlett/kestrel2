@@ -42,7 +42,7 @@ Grid = NDArray[np.int64]
 
 def _days(count: int) -> tuple[date, ...]:
     """The first US sessions from the start of 2020."""
-    return venues.sessions("US", date(2020, 1, 1), date(2022, 12, 31))[:count]
+    return venues.sessions("US", date(2020, 1, 1), date(2023, 12, 31))[:count]
 
 
 def _funds(closes: Grid) -> list[list[Bar]]:
@@ -171,17 +171,49 @@ def test_a_rule_that_reads_a_line_over_spy_is_refused_and_never_shown_another_fu
 def test_the_boards_other_four_decide_as_their_own_functions_say(name: str) -> None:
     """At every close, or, for one its author ran at month-ends, as last decided at a month's
     last session; the prices stopping mid-month are no month's end."""
-    closes = _wander(500)
+    closes = _wander(890)
     got = judge_catalogue.decided(name, _funds(closes))
-    dates = np.array(_days(500), dtype="datetime64[D]")
+    dates = np.array(_days(890), dtype="datetime64[D]")
     raw = judge_strategies.OTHER_FOUR[name](closes * 100, dates)
     if name != "risk-balanced holding":
         assert np.array_equal(got, raw) and got.any()
         return
     ends = np.flatnonzero(np.diff(dates.astype("datetime64[M]")).astype(int))
-    for day in range(ends[0], 500):
+    for day in range(ends[0], 890):
         assert np.array_equal(got[day], raw[ends[ends <= day][-1]])
-    assert got[-1].any() and not np.array_equal(got[-1], raw[-1])
+    assert got[-1].any()  #: held from the last month end, the prices stopping inside a month
+
+
+def test_the_other_four_are_shown_over_at_least_forty_month_ends(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """RB-741: a rule reading 36 monthly changes holds nothing on two years of prices; and the
+    check passes for a rule that changes at month ends alone, as well as for today's."""
+    asked, shown = judge_catalogue.decided, dict[str, int]()
+
+    def seen(name: str, funds: list[list[Bar]]) -> Grid:
+        """The decisions asked for, the month ends of their prices counted."""
+        months = [(bar.day.year, bar.day.month) for bar in funds[0]]
+        shown[name] = sum(a != b for a, b in zip(months, months[1:], strict=False))
+        return asked(name, funds)
+
+    monkeypatch.setattr(judge_catalogue, "decided", seen)
+    for name in judge_strategies.OTHER_FOUR:
+        test_the_boards_other_four_decide_as_their_own_functions_say(name)
+    assert set(shown) == set(judge_strategies.OTHER_FOUR)
+    assert min(shown.values()) >= 40, f"month ends shown: {shown}"
+
+    daily = judge_strategies.OTHER_FOUR["risk-balanced holding"]
+
+    def monthly(closes: Grid, dates: NDArray[np.datetime64]) -> Grid:
+        """The same rule moving at month ends alone, as last decided at one."""
+        held, months = daily(closes, dates), dates.astype("datetime64[M]")
+        last = np.append(months[1:] != months[:-1], False)
+        at = np.maximum.accumulate(np.where(last, np.arange(len(dates)), -1))
+        return np.where(at[:, None] < 0, 0, held[at])
+
+    monkeypatch.setitem(judge_strategies.OTHER_FOUR, "risk-balanced holding", monthly)
+    test_the_boards_other_four_decide_as_their_own_functions_say("risk-balanced holding")
 
 
 def test_no_newly_fed_rule_reads_a_later_day() -> None:
