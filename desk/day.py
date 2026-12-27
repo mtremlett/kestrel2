@@ -45,11 +45,11 @@ from desk.day_send import resting as resting
 from desk.day_send import resting_since as resting_since
 from desk.day_send import rule_refusal
 from desk.day_send import sold_refusal as sold_refusal
-from desk.day_told import RISK_FREE as RISK_FREE
 from desk.day_told import _blocked_week as _blocked_week
 from desk.day_told import _currency as _currency
 from desk.day_told import _interest as _interest
 from desk.day_told import _peak_fall as _peak_fall
+from desk.day_told import bank_rates
 from desk.day_zoo import _stand_down as _stand_down_zoo
 from desk.day_zoo import _yields as _yields
 from desk.day_zoo import _zoo as _zoo
@@ -139,7 +139,7 @@ def publish(
     profit = None if differ else pennies(worth - opened + cash - costs.total)
     held = day_money.market(archive, settings.capital, since, day)
     halts = tuple(h.at for h in halt.costing(root, day, archive)), halt.stopped(root, day)
-    beside = day_money.beside(root, archive, day, rate, (settings.capital, RISK_FREE))
+    beside = day_money.beside(root, archive, day, rate, settings.capital, bank_rates(root, day))
     sides = day_parts.sides(root, archive, day, kept, unlike, set(owed.values()))
     record = Record(
         day,

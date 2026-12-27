@@ -494,6 +494,13 @@ def behind(path: Path, line: Line, span: str, now: datetime) -> Finding | None:
     if got is None:
         return Finding("holds no bar", Kind.GAP)
     due = _due(line, name, now)
+    if name in ("1h", "4h"):  # owed only a session its held half hours can make
+        try:
+            half = bars.newest(path, line, "30m")
+        except LookupError:  # no half-hour bars held: judged as now
+            half = None
+        if half is not None:
+            due = min(due, (EPOCH + timedelta(seconds=half[0])).date())
     at = date.fromordinal(got[0]) if name == "daily" else (EPOCH + timedelta(seconds=got[0])).date()
     if at < due:
         return Finding(f"newest {at}, last session {due}", Kind.STALE, at)

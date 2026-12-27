@@ -42,6 +42,7 @@ from desk.lines import (
     Line,
     one_each,
 )
+from desk.lines import REFERENCE as _KEPT_ELSEWHERE
 from desk.store import Bar, Parked
 from lab import universe_history
 from lab.universe_parts import BROAD as BROAD
@@ -351,15 +352,16 @@ _READ_MORE = "XLB XLE XLF XLI XLK XLP XLU XLV XLY USO ACWI AGG GSG EMB SLV ICF R
 #: The other plain US funds held ten years: commodity, currency, euro, country, bond, value.
 _TEN_YEARS = """DBA DBB DBE DBP FXF FXY FXE UUP FEZ PALL UGA EWA EWD EWH EWK EWL EWM EWN EWO EWP
 EWQ EWS EWW EZA EPI EIS ECH TUR THD BWX RPV"""
-#: Plus the sector, oil, world, bond, commodity, silver and property funds strategies wait for.
+#: Plus every other held plain US fund (RB-857), and the funds strategies wait for.
 FUNDS_READ = tuple(
     _US[s]
     for s in dict.fromkeys(
         "BIL HYG JNK TIP IWM DIA VNQ LQD EWJ VGK BND VWO".split()
         + _READ_MORE.split()
         + _TEN_YEARS.split()
+        + [ln.symbol for ln in ETFS if ln.venue == "US" and ln.leverage == 1]
     )
-    if _US[s] not in FUNDS_SCORED
+    if _US[s] not in FUNDS_SCORED and _US[s] not in _KEPT_ELSEWHERE
 )
 #: Each of them again with its dividends in, kept under its own name beside the price as traded.
 FUNDS_ADJUSTED = tuple(
@@ -557,7 +559,9 @@ def nightly(
     home = data / "grid" / "store"
     said = refresh(data / bars.LIVE, day, lines, ask, second)
     said += keep_scored_adjusted(data, day, whole) if whole else ""
-    said += keep_series(data, day, ask)
+    said += keep_series(
+        data, day, functools.partial(whole, since=archive.REFERENCE_SINCE) if whole else ask
+    )
     names = sorted(f"{line.venue}:{line.symbol}" for line in lines)
     finger = hashlib.sha256(" ".join(names).encode()).hexdigest()[:12]
     sizes = " ".join(f"{name}={len(found)}" for name, found in LISTS.items())

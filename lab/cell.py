@@ -51,6 +51,7 @@ from lab import (
     grid_ema_reclaim,
     grid_ichimoku,
     grid_money_flow,
+    grid_relvolume,
     grid_roc,
     grid_rsi_momentum,
     grid_rsi_range,
@@ -414,6 +415,16 @@ def _money_flow(
     return _called(grid_money_flow.family(p.high, p.low, p.close, p.volume, spans, line="line"))
 
 
+def _heavy_volume(
+    p: grid.Prices, settings: Sequence[tuple[int, ...]]
+) -> tuple[grid.Bools, grid.Bools]:
+    """Heavy-volume breakout: (volume length, multiple in tenths, high length); his stops sell.
+    Volume missing or below nothing is refused."""
+    spans = [(n, tenths / 10, h) for n, tenths, h in settings]
+    fires = grid_relvolume.breakout_fires("line", p.high, p.close, p.volume, spans)
+    return fires, np.ones_like(fires)
+
+
 def _tenths(rule: Family, at: int) -> Family:
     """A family whose setting number `at` is a decimal: the search lists it in tenths."""
 
@@ -425,6 +436,7 @@ def _tenths(rule: Family, at: int) -> Family:
 
 FAMILIES: dict[str, Family] = {
     "obv": _obv,
+    "rel_volume_breakout": _heavy_volume,
     "ema_cross": grid.ema_cross,
     "triple_ema_stack": grid.triple_ema_stack,
     "price_vs_ema_vs_time": grid.price_vs_ema_vs_time,

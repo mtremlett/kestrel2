@@ -15,7 +15,7 @@ from test_strategy import _walk
 
 from desk.lines import Line
 from desk.store import Bar
-from lab import grid_search, history_bars, pooled_run, pooled_sets, universe
+from lab import grid_queue, grid_search, history_bars, pooled_run, pooled_sets, universe
 from lab.presets import STOP_BLOCKS
 
 START = date(2010, 1, 4)
@@ -161,3 +161,52 @@ def test_one_call_pools_every_written_family_over_the_lines_and_names_each_the_e
     assert rows[-1] == f"pooled 1 of 2 written families over 4 lines, {tries} tries in all", told
     with pytest.raises(KeyError, match="no_such_family"):
         pooled_run.every(lines, walks.__getitem__, split, ("no_such_family",))
+
+
+def test_the_pooled_commands_finds_join_the_ladders_waiting_list_once_with_their_tries(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The pooled command puts each find on the ladder's list once, whole; no find, no list."""
+    split = START + timedelta(SPLIT_AT)
+    lines = universe.LISTS["funds"][:4]
+    walks: dict[Line, tuple[Bar, ...]] = {}
+
+    def held(*_: object) -> tuple[Line, ...]:
+        return tuple(lines)
+
+    class Door:
+        def __init__(self, *_: object, sealed: bool = False) -> None:
+            assert sealed
+
+        def __call__(self, line: Line) -> Sequence[Bar]:
+            return walks[line]
+
+    monkeypatch.setattr(history_bars, "lines", held)
+    monkeypatch.setattr(history_bars, "Daily", Door)
+    env = {"KESTREL2_DATA": str(tmp_path)}
+    path = tmp_path / grid_queue.WAITING_FILE
+
+    walks.update({line: _line(100 + n, -0.001) for n, line in enumerate(lines)})
+    assert pooled_run.main(["ema_cross", "funds", split.isoformat()], env) == 0
+    assert not path.exists(), "a pooled run with no find wrote a waiting list"
+
+    walks.update({line: _line(n, 0.001) for n, line in enumerate(lines)})
+    got = pooled_run.run("ema_cross", {line.symbol: walks[line] for line in lines}, split)
+    assert got.finds, "four rising lines gave no pooled find"
+    assert pooled_run.main(["ema_cross", "funds", split.isoformat()], env) == 0
+    kept = path.read_bytes()
+    assert pooled_run.main(["ema_cross", "funds", split.isoformat()], env) == 0
+    assert path.read_bytes() == kept, "a find asked again was put on twice"
+
+    waiting = grid_queue.waiting(path)
+    assert len(waiting) == len(got.finds)
+    written = {tuple(s) for s in pooled_sets.chosen("ema_cross")}
+    stops = {stop.value for stop in STOP_BLOCKS}
+    for entry in waiting:
+        assert entry.family == "ema_cross"
+        assert tuple(entry.setting) in written
+        assert entry.stop in stops
+        assert entry.line == "pooled funds"
+        assert entry.timeframe == "daily"
+        assert entry.tries == got.tries
+    assert sorted(f"{e.setting} {e.stop}" for e in waiting) == sorted(got.finds)

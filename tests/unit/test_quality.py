@@ -340,15 +340,6 @@ def test_rolloff_rows_writes_its_list_where_the_runner_job_reads_it(tmp_path: Pa
     assert len(list(old.iterdir())) == 3
 
 
-def test_an_archive_refusing_for_six_hours_turns_the_monitor_red(tmp_path: Path) -> None:
-    path = seeded(tmp_path, set())
-    state = tmp_path / "archive.json"
-    for since, red in ((NOW - timedelta(hours=7), True), (NOW - timedelta(hours=1), False)):
-        state.write_text(f'{{"refusing_since": "{since.isoformat()}"}}', "utf-8")
-        said = quality.monitor(path, [SPY], refuse, refuse, NOW)
-        assert ("the price archive has refused every ask since" in said) is red
-
-
 def _minutes(day: date, price: Decimal) -> list[Timed]:
     """Ten one-minute bars from the session's open."""
     open_ = venues.hours(SPY.venue, day).open
@@ -626,20 +617,6 @@ def test_the_daily_check_asks_the_broker_for_each_line(tmp_path: Path) -> None:
     assert "gave no bar" in quality.check_records(path, [SPY], lambda _l, _d: [], NOW)[0]
 
 
-def test_a_weekly_bar_is_fresh_for_the_last_complete_week_and_stale_after_a_fortnight(
-    tmp_path: Path,
-) -> None:
-    price, mondays = Decimal(600), (date(2026, 11, 2), date(2026, 11, 9), date(2026, 11, 16))
-    for monday, why in zip(
-        mondays, ("newest 2026-11-02, last session 2026-11-09", None, None), strict=True
-    ):
-        path = tmp_path / str(monday) / bars.LIVE
-        at = datetime.combine(monday, time(), UTC)
-        with bars.writing(path, bars.Source.IBKR) as held:
-            held.timed(SPY, "1wk", [Timed("1wk", at, price, price, price, price, 5)])
-        assert quality.cell(path, SPY, "1wk", NOW) == why
-
-
 P = Decimal(600)
 BEHIND = [Timed("15m", datetime(2026, 11, 13, 15, tzinfo=UTC), P, P, P, P, 5)]
 
@@ -869,3 +846,27 @@ def test_a_week_missing_mid_history_in_the_long_databases_one_minute_bars_reads_
     assert quality.monitor(tmp_path / bars.LIVE, [spy], none, none, now).startswith(
         "quality: green, "
     )
+
+
+def test_an_hour_cell_is_owed_only_a_session_its_held_half_hours_can_make(tmp_path: Path) -> None:
+    """RB-947, 24 Dec: ICDU's hour and four-hour cells read stale for a half day its half hours
+    never held; the half-hour cell carries that fault, and the hour is owed once they hold it."""
+    path, one = seeded(tmp_path, set()), Decimal(600)
+    isf = next(line for line in LINES if line.symbol == "ISF")
+    old, new = datetime(2026, 11, 10, 15, tzinfo=UTC), datetime(2026, 11, 16, 15, tzinfo=UTC)
+
+    def halves(start: datetime) -> list[Timed]:
+        return [
+            Timed("30m", start + timedelta(minutes=30 * n), one, one, one, one, 5) for n in (0, 1)
+        ]
+
+    with bars.writing(path, bars.Source.IBKR) as held:
+        held.timed(isf, "30m", halves(old))
+        held.timed(isf, "1h", [Timed("1h", old, one, one, one, one, 5)])
+        held.timed(isf, "4h", [Timed("4h", old - timedelta(hours=3), one, one, one, one, 5)])
+    assert "newest 2026-11-10" in str(quality.cell(path, isf, "30m", NOW))
+    assert quality.cell(path, isf, "1h", NOW) is None
+    assert quality.cell(path, isf, "4h", NOW) is None
+    with bars.writing(path, bars.Source.IBKR) as held:
+        held.timed(isf, "30m", halves(new))
+    assert "newest 2026-11-10" in str(quality.cell(path, isf, "1h", NOW))

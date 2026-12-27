@@ -368,6 +368,31 @@ def test_once_the_archive_refuses_the_rest_of_the_round_is_not_asked(
     assert all(isinstance(a, Refused) and "Refusing" in a.reason for a in answers.values())
 
 
+def test_the_archive_pull_answers_one_minute_cells_from_the_seven_days_it_keeps(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[str] = []
+    minutes = (
+        ("2025-11-14T14:30", "1.0", "2.0", "0.5", "1.5", 9),
+        ("2025-11-14T14:31", "1.5", "2.5", "1.0", "2.0", 7),
+    )
+
+    def answer(url: str) -> bytes:
+        asked.append(url)
+        return _payload(minutes, span="1m")
+
+    monkeypatch.setattr(archive, "_ask", answer)
+    now = MARK + timedelta(hours=1)
+    got = archive.five_pull(now)(US, "1m")
+    assert not isinstance(got, Refused), got
+    assert [(b.span, b.start) for b in got] == [  # type: ignore[union-attr]
+        ("1m", MARK),
+        ("1m", MARK + timedelta(minutes=1)),
+    ]
+    week = int((now - timedelta(days=7)).timestamp())
+    assert "interval=1m" in asked[0] and f"period1={week}&" in asked[0]
+
+
 def test_the_archive_pull_answers_intraday_cells_of_five_minutes_to_an_hour_only(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
