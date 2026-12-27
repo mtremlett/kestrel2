@@ -20,7 +20,6 @@ from desk.risk import (
     Unrated,
     event_limit,
     fall_limit,
-    lines_bought_too_often,
     next_send_moment,
     open_risk_limit,
 )
@@ -218,20 +217,6 @@ def test_the_eleventh_order_in_a_rolling_minute_is_told_to_wait_until_the_first_
     assert next_send_moment(sent[:9], sent[9]) == sent[9]
     later = t0 + timedelta(minutes=5)
     assert next_send_moment(sent, later) == later
-
-
-def test_a_line_whose_buys_filled_four_times_in_a_day_is_named() -> None:
-    def fill(n: int, symbol: str, qty: int = 1) -> Fill:
-        return Fill(f"e{symbol}{n}", f"o{symbol}{n}", symbol, qty, Decimal(10), date(2026, 12, 17))
-
-    fills = tuple(fill(n, "AAA") for n in range(4)) + tuple(fill(n, "BBB") for n in range(3))
-    assert lines_bought_too_often(fills) == ("AAA",)
-    assert lines_bought_too_often((*fills, fill(9, "AAA", -1), fill(9, "BBB", -1))) == ("AAA",)
-    parts = tuple(
-        Fill(f"x{n}", "oPART", "CCC", 1, Decimal(10), date(2026, 12, 17)) for n in range(4)
-    )
-    assert lines_bought_too_often(parts) == ()  #: one order filled in four parts is one buy
-    assert lines_bought_too_often(fills[:3] + (fill(9, "AAA", -1),) * 5) == ()
 
 
 def test_a_five_times_buy_is_refused_when_its_market_swings_fifteen_per_cent_a_year_or_more() -> (

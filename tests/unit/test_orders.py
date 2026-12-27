@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from desk import orders, orders_parts, orders_size, orders_stop
+from desk import orders, orders_parts, orders_size, orders_stop, risk
 from desk.broker import Fill
 from desk.lines import STAMP_DUTY, TRADED, Line
 from desk.store import Bar
@@ -613,3 +613,17 @@ def test_a_five_times_buy_with_under_twenty_market_moves_is_refused_by_name_neve
             orders.gate(buy5, settings, {}, moves=moves)
     assert not orders.gate(buy5, settings, {}, moves={"F5": calm})
     assert not orders.gate(buy3, settings, {}, moves={})
+
+
+def test_the_three_buys_a_day_limit_lives_at_the_gate_alone_and_counts_part_fills_once() -> None:
+    line = Line("P", "LSE", "GBP", 1)
+    settings = orders.Settings(capital=Decimal(10_000))
+    day = date(2025, 11, 14)
+    parts = tuple(Fill(f"x{n}", "bP", "P", 1, Decimal(10), day) for n in range(4))
+    sales = tuple(Fill(f"s{n}", f"s{n}", "P", -1, Decimal(10), day) for n in range(3))
+    order = orders.Order("b9", line, 1, Decimal(10), Decimal(1), Decimal("0.01"))
+    orders.gate(order, settings, {"P": 4}, fills=parts + sales)
+    three = tuple(Fill(f"e{n}", f"b{n}", "P", 1, Decimal(10), day) for n in range(3))
+    with pytest.raises(orders.Refused, match="P.*3"):
+        orders.gate(order, settings, {"P": 3}, fills=three)
+    assert not hasattr(risk, "lines_bought_too_often")
