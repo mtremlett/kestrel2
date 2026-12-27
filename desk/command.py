@@ -30,6 +30,7 @@ no check named the account, nothing was left working or filled, and the account 
 
 from __future__ import annotations
 
+import csv
 import json
 import os
 import re
@@ -40,12 +41,14 @@ from decimal import Decimal
 from functools import partial
 from http.client import HTTPException
 from pathlib import Path
+from zlib import crc32
 
 from desk import (
     audit,
     bar_rounds,
     book,
     clearance,
+    doubt,
     gateway,
     halt,
     keeper,
@@ -283,6 +286,7 @@ MUTE = (
     r"\S+ \S+: the broker gave no bar to check against: "
     rf"Refused\(reason=['\"](?:{UNHEARD_BAR})['\"], holds_none=False\)"
 )
+MUTE_RE = re.compile(MUTE)
 NO_VERDICT = re.compile(
     rf"RED: (SIMCITY DIED, [-\d]+ [:\d]+ UTC: ({MACHINE}): .*|{MUTE}(; {MUTE})*( at \S+)?)"
 )
@@ -304,6 +308,7 @@ CLEARED = "the pre-flight's NO-GO cause is gone"  #: why it lifts its own halt, 
 WARNED = "on paper the pre-flight warns and never halts"  #: why it lifts one a red still stands on
 WARNS = ", A RED CHECK ONLY WARNS ON PAPER"  #: said in the line's head, where NO-GO would be
 RED_TOLD = "PAPER WARNING, the pre-flight stops no buying: {}"  #: a red, to his phone
+NOTES_KEPT = "the note of a red to his phone"  #: named as one more red when it cannot be kept
 ORDER_TEST = "the order test"  #: stale or none: no buy till one has run
 REDS = (
     QUALITY,
@@ -453,9 +458,30 @@ def _asked(name: str, probe: Callable[[], object], ready: list[str], wrong: list
 
 def on_paper(desk: Desk, wrong: Sequence[str]) -> bool:
     """Whether a red only warns (O848): the desk's door is the paper Gateway's own, no other kind,
-    and no probe found a live account behind it. Anything else is judged as real money: it halts."""
+    and no probe found a live account behind it. Anything else is judged as real money: it halts.
+    A Gateway that does not answer leaves it true, safely: no order can go through a silent door,
+    and once it speaks each conversation there names its account first, refused unless paper
+    (paper.only)."""
     live = any(f": {paper.NotPaper.__name__}: " in said for said in wrong)
     return type(desk.door) is paper.Door and not live
+
+
+def _tell(root: Path, now: datetime, reds: Sequence[str]) -> list[str]:
+    """On paper, what the reds leave: a price check's findings kept for each buy to be asked
+    (doubt.ask; the broker's mere silence on a line is none of them), and a note of each cause for
+    his phone, once a day. What cannot be kept is given back, one more red by name."""
+    found = next((MUTE_RE.sub("", red) for red in reds if red.startswith(QUALITY)), "")
+    keeps = [partial(doubt.keep, root, found)]
+    for red in reds:
+        what = f"{TROUBLE} pre-flight {red.partition(':')[0]} {crc32(red.encode()):08x}"
+        keeps.append(partial(_note, root, now, what, RED_TOLD.format(red)))
+    failed = list[str]()
+    for keep in keeps:
+        try:
+            keep()
+        except (OSError, ValueError, csv.Error) as lost:
+            failed.append(f"{NOTES_KEPT}: {type(lost).__name__}: {lost}")
+    return list(dict.fromkeys(failed))
 
 
 def _judge(desk: Desk, now: datetime, ready: list[str], wrong: list[str], reds: int) -> str:
@@ -466,8 +492,8 @@ def _judge(desk: Desk, now: datetime, ready: list[str], wrong: list[str], reds: 
     red = bool(reds) and not warns
     if red:  # the desk's own checks are red, or his phone unheard: no buy until they are not
         halt.call(root, now, f"the pre-flight is NO-GO: {'; '.join(wrong)}", PREFLIGHT, his=False)
-    for said in wrong[: reds * warns]:
-        _note(root, now, f"{TROUBLE} pre-flight {said.partition(':')[0]}", RED_TOLD.format(said))
+    if warns:
+        wrong[reds:reds] = _tell(root, now, wrong[:reds])
     greens = {said.partition(":")[0]: now for said in ready}
     greens |= {
         w.partition(":")[0]: on for w in wrong if (m := HARMLESS.match(w)) and (on := _run_at(m[1]))

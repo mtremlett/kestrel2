@@ -17,7 +17,7 @@ from functools import partial
 from pathlib import Path
 from types import MappingProxyType, ModuleType
 
-from desk import halt
+from desk import doubt, halt
 from desk.book_fills import (
     _NONE,
     INC,
@@ -291,6 +291,8 @@ def _cleared(
         if order.line.symbol in (unsure if sale else differ):  #: one line never stops the others
             words = f"{order.order_id}: not sent, the book is not the broker's on {list(differ)}"
             raise Stopped(Blocker.BOOK, words)
+        if isinstance(order, Order) and not below:  #: a buy-back to flat is asked nothing
+            doubt.ask(root, order)
         try:
             mine = held if isinstance(order, Sale) else side(root, held, order.order_id)
             risk = at_risk(root, mine, order, kind)

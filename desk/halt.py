@@ -54,7 +54,7 @@ class Blocker(Enum):
     HELD = "The line is held already, or was sold this morning"
     GATE = "The pre-trade gate refused it"
     BROKER = "The broker, or the desk's door to it, did not take it whole"
-    CARRIED = "The round's step time was spent: not sent today, on the morning's list"
+    CARRIED = "Not sent yet, owed once more: the step's time was spent, or no live price"
 
 
 class Stopped(Refused):
