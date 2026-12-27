@@ -324,13 +324,13 @@ def _stands(rung: judge.Rung) -> bool:
 
 
 def _proved(store: Store) -> tuple[judge.Rung, ...]:
-    """`_up`, each rung's proof kept in the store under all that made it, so a new start asks the
-    planted markets only of a rung whose code, column or market makers changed."""
+    """`_up`, each proof kept under every `lab` file its making runs, followed by import from the
+    rung, the judge and the command's mender as the judge finds it, and the board's own asking."""
 
     def stands(rung: judge.Rung) -> bool:
-        makers = (rung.judge.__module__, "lab.worlds", "lab.judge_inputs")
-        files = (*judge_counted.sources(makers), Path(judge.__file__))
-        text = "".join(f.read_text(encoding="utf-8") for f in files)  # bounded: source files
+        makers = (rung.judge.__module__, judge.__name__, judge.MEND.__module__)
+        files, own = judge_counted.sources(makers), inspect.getsource(_stands)
+        text = "".join(f.read_text(encoding="utf-8") for f in files) + own  # bounded: source files
         parts = {
             "proof": rung.name,
             "code": _code_digest(rung.name),
@@ -700,11 +700,11 @@ def _told(
         if keep is not None and one.final is not None:
             at = datetime.combine(judged, datetime.min.time())
             sha = cell.code_version(module="lab.judge_board")
-            figures = beside[name]._asdict()
-            judge_final.record(keep, name, one.final, one.said, at, sha, ladder.ladder, figures)
-            rungs = judge_results.figures(Holdings(name, closes, days), up, one.said)
-            verdict = one.final.verdict.value
-            judge_results.keep(keep, name, verdict, rungs, judged, ladder.ladder)
+            more = beside[name]._asdict()
+            judge_final.record(keep, name, one.final, one.said, at, sha, ladder.ladder, more)
+            hold, verdict = Holdings(name, closes, days), one.final.verdict.value
+            rungs, gain = judge_results.figures(hold, up, one.said), judge_results.told(hold)
+            judge_results.keep(keep, name, verdict, rungs, judged, ladder.ladder, gain)
     label = judge_catalogue.label  #: a machinery test's own words, or none
     return {
         name: label(name)

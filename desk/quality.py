@@ -132,16 +132,8 @@ def rolled(path: Path, line: Line, today: date) -> tuple[int, list[str]]:
     return history_write.roll(path, line, now), history_write.clashes(path, line, now)
 
 
-SHORT = (
-    "1m",
-    "2m",
-    FIVE,
-    "10m",
-    "15m",
-    "30m",
-    "1h",
-    "4h",
-)  #: the intraday timeframes audited for thin sessions
+#: the intraday timeframes audited for thin sessions
+SHORT = ("1m", "2m", FIVE, "10m", "15m", "30m", "1h", "4h")
 
 
 def _starts(path: Path, line: Line, span: str, until: datetime) -> list[datetime]:
@@ -169,11 +161,8 @@ def thin(path: Path, line: Line, today: date) -> list[str]:
     finer: dict[str, set[date]] = {}
     for span in SHORT:
         days = {start.date() for start in _starts(path, line, span, until)}
-        short = (
-            [d for d in venues.sessions(line.venue, min(days), max(days)) if d not in days]
-            if days
-            else []
-        )
+        held = venues.sessions(line.venue, min(days), max(days)) if days else ()
+        short = [d for d in held if d not in days]
         if short:
             base = next((f for f, held in finer.items() if set(short) <= held), None)
             how = f", rollable from {base}" if base else ", no source holds them yet"
@@ -202,11 +191,8 @@ def volumes(path: Path, line: Line, today: date) -> list[str]:
     off = sorted(
         d for d, v in total.items() if d in daily and v > daily[d] * (1 + VOLUME_TOLERANCE)
     )
-    if not off:
-        return []
-    return [
-        f"{line.symbol}: {len(off)} days with five-minute volume over the daily, first {off[0]}"
-    ]
+    said = f"{line.symbol}: {len(off)} days with five-minute volume over the daily"
+    return [f"{said}, first {off[0]}"] if off else []
 
 
 BASIS = {  #: sources whose prices are one adjustment basis; any other source is its own
@@ -225,9 +211,8 @@ def basis(path: Path, line: Line) -> list[str]:
     except LookupError:  # the store never held this line's daily bars: no basis to mix
         return []
     named = {BASIS.get(source, source.value) for source in held}
-    if len(named) < 2:
-        return []
-    return [f"{line.symbol}: daily series mixes bases: {', '.join(sorted(named))}"]
+    mixed = f"{line.symbol}: daily series mixes bases: {', '.join(sorted(named))}"
+    return [mixed] if len(named) > 1 else []
 
 
 def covered(path: Path, lines: list[Line], now: datetime) -> tuple[str, bool]:
@@ -250,14 +235,12 @@ def disk(home: Path) -> list[str]:
     """Red when the drive holding the store has less than FREE_FLOOR of itself free."""
     usage = shutil.disk_usage(home)
     share = usage.free / usage.total
-    if share >= FREE_FLOOR:
-        return []
-    return [f"disk: {share:.0%} free on the drive of {home.name}, floor {FREE_FLOOR:.0%}"]
+    low = f"disk: {share:.0%} free on the drive of {home.name}, floor {FREE_FLOOR:.0%}"
+    return [low] if share < FREE_FLOOR else []
 
 
-Pull = Callable[
-    [Line, str], Sequence[Timed | Five] | Refused
-]  #: a source's bars of one line's span
+#: a source's bars of one line's span
+Pull = Callable[[Line, str], Sequence[Timed | Five] | Refused]
 Pulls = Sequence[tuple[Source, Pull]]  #: the sources in the order they are tried
 
 
@@ -494,6 +477,13 @@ def behind(path: Path, line: Line, span: str, now: datetime) -> Finding | None:
     if got is None:
         return Finding("holds no bar", Kind.GAP)
     due = _due(line, name, now)
+    if name in ("1h", "4h"):  # owed only a session its held half hours can make
+        try:
+            half = bars.newest(path, line, "30m")
+        except LookupError:  # no half-hour bars held: judged as now
+            half = None
+        if half is not None:
+            due = min(due, (EPOCH + timedelta(seconds=half[0])).date())
     at = date.fromordinal(got[0]) if name == "daily" else (EPOCH + timedelta(seconds=got[0])).date()
     if at < due:
         return Finding(f"newest {at}, last session {due}", Kind.STALE, at)
@@ -604,6 +594,18 @@ def _leaps(db: str, path: Path, lines: list[Line]) -> str:
     return f"{db} moves over three times: {len(odd)}{first}"
 
 
+def _red(why: Finding | None) -> bool:
+    """Whether a cell counts against fresh: judged, and of a kind the desk does not call green (a
+    hour no line of its market traded is green: RB-987)."""
+    return why is not None and not TREAT[why.kind].green
+
+
+def _no_trades(whys: Iterable[Finding | None], joint: str = ", ") -> str:
+    """How many cells were counted fresh as no trade, in words, so none is hidden; else nothing."""
+    quiet = sum(why is not None and why.kind is Kind.NO_TRADE for why in whys)
+    return f"{joint}{quiet} no trade" if quiet else ""
+
+
 def table(paths: dict[str, Path], lines: Iterable[Line], now: datetime) -> str:
     """The hourly table: per database and span, the share fresh, the faults and the gaps, its golden
     lines (green, or each red cell with why), then its register of sources (each newest daily
@@ -616,13 +618,14 @@ def table(paths: dict[str, Path], lines: Iterable[Line], now: datetime) -> str:
             if not why:
                 continue
             gap = sum(w is not None and w.kind is Kind.GAP for w in why)
-            bad = sum(w is not None for w in why)
+            bad = sum(_red(w) for w in why)
             fresh = 100 * (len(why) - bad) // max(len(why), 1)
-            rows.append(f"{db}/{span}: {fresh}% fresh, {bad - gap} faults, {gap} gaps")
+            row = f"{db}/{span}: {fresh}% fresh, {bad - gap} faults, {gap} gaps"
+            rows.append(row + _no_trades(why))
         red = [
             f"{c.line.symbol}/{c.span} ({c.why})"
             for c in cells
-            if c.db == db and c.why and c.line.symbol in GOLDEN
+            if c.db == db and _red(c.why) and c.line.symbol in GOLDEN
         ]
         rows.append(f"{db} golden: {', '.join(red) or 'green'}")
         rows.append(_units(db, path, held, now))
@@ -679,7 +682,7 @@ def hover(
         for c in every
         if c.line.symbol not in apart
     ]
-    bad = [(name, line, why) for name, line, why in cells if why]
+    bad = [(name, line, why) for name, line, why in cells if why and _red(why)]
     behind = sorted(
         {f"{n.split('/')[0]}/{n.split('/')[-1]}" for n, _, w in bad if w.kind is not Kind.GAP}
     )
@@ -688,6 +691,7 @@ def hover(
     worst = f"{first[0]} ({TREAT[first[2].kind].label}): {first[2]}" if first else "none"
     share = 100 * (len(cells) - len(bad)) // max(len(cells), 1)
     said = f"data quality: {share}% fresh, {len(bad) - gap} faults, {gap} gaps, worst {worst}"
+    said += _no_trades([why for _, _, why in cells], "; ")
     said += f"; stale spans {', '.join(behind)}" if behind else ""
     said += silent_words(apart)
     return Finding(said, first[2].kind if first else Kind.FRESH), not any(

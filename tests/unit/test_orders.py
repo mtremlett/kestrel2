@@ -79,14 +79,14 @@ def test_a_holding_is_a_fifth_of_the_capital_counted_at_what_the_line_controls()
     for line, fx, room in (
         (PLAIN, "1", Decimal(2000)),
         (THREE_X, "1", Decimal(2000) / 3),
-        (FIVE_X, "1", Decimal(400)),
+        (FIVE_X, "1", Decimal(200)),
         (DOLLAR, "0.79", Decimal(2000)),
     ):
         order = orders.size(_buy(line), line, Decimal("7.30"), Decimal(fx), TEN_K, {})
         more = _order(line, order.quantity + 1, "7.30", fx)
         assert orders.cost(order) <= room < orders.cost(more), line
         orders.gate(order, TEN_K, {})
-        with pytest.raises(orders.Refused, match="a fifth"):
+        with pytest.raises(orders.Refused, match="a fifth|2%"):
             orders.gate(more, TEN_K, {})
     exact = orders.size(_buy(PLAIN), PLAIN, Decimal("0.01"), Decimal(1), TEN_K, {})  #: + 1.17 fees
     assert (
@@ -565,3 +565,51 @@ def test_a_buy_on_a_price_older_than_two_bars_is_refused_by_name_and_a_sale_is_t
     assert told and "P" in told and "11 min" in told
     assert not orders.gate(orders.Sale("s", PLAIN, 10), TEN_K, {"P": 10}, price_age=fresh, bar=five)
     assert not orders.gate(buy, TEN_K, {})
+
+
+def test_a_five_times_line_holds_at_most_two_per_cent_of_the_capital_and_the_gate_says_so() -> None:
+    settings = orders.Settings(capital=Decimal(10_000))
+    five, three = Line("F5", "LSE", "GBP", 5), Line("F3", "LSE", "GBP", 3)
+    assert orders_size.room(five, settings) == Decimal(200)
+    assert orders_size.room(three, settings) == Decimal(10_000) / 5 / 3
+    small = orders.Order("b5", five, 19, Decimal(10), Decimal(1), Decimal(9))
+    orders.gate(small, settings, {})
+    big = orders.Order("b5", five, 25, Decimal(10), Decimal(1), Decimal(9))
+    with pytest.raises(orders.Refused, match="2%"):
+        orders.gate(big, settings, {})
+    more = orders.Order("b5", five, 10, Decimal(10), Decimal(1), Decimal(9))
+    with pytest.raises(orders.Refused, match="2%"):
+        orders.gate(more, settings, {"F5": 15})
+
+
+def test_all_five_times_lines_together_hold_at_most_five_per_cent_of_the_capital() -> None:
+    settings = orders.Settings(capital=Decimal(10_000))
+    five, three = Line("F5", "LSE", "GBP", 5), Line("F3", "LSE", "GBP", 3)
+    held = Decimal(350)  #: pounds the book's five-times holdings cost already
+
+    def buy(line: Line, shares: int) -> orders.Order:
+        return orders.Order("b", line, shares, Decimal(10), Decimal(1), Decimal("0.01"))
+
+    assert not orders.gate(buy(five, 14), settings, {}, five_times=held)
+    with pytest.raises(orders.Refused, match=r"5%"):
+        orders.gate(buy(five, 16), settings, {}, five_times=held)
+    assert not orders.gate(buy(three, 16), settings, {}, five_times=held)
+    assert not orders.gate(orders.Sale("s", five, 1), settings, {"F5": 1}, five_times=held)
+    assert not orders.gate(buy(five, 16), settings, {})
+
+
+def test_a_five_times_buy_with_under_twenty_market_moves_is_refused_by_name_never_passed_or_crashed() -> (  # noqa: E501
+    None
+):
+    settings = orders.Settings(capital=Decimal(10_000))
+    five = Line("F5", "LSE", "GBP", 5)
+    three = Line("F3", "LSE", "GBP", 3)
+    calm = tuple(0.003 if n % 2 else -0.003 for n in range(20))
+    buy5 = orders.Order("b5", five, 1, Decimal(10), Decimal(1), Decimal("0.01"))
+    buy3 = orders.Order("b3", three, 1, Decimal(10), Decimal(1), Decimal("0.01"))
+    short: tuple[dict[str, tuple[float, ...]], ...] = ({}, {"F5": ()}, {"F5": calm[:5]})
+    for moves in short:
+        with pytest.raises(orders.Refused, match=r"b5.*F5.*swing"):
+            orders.gate(buy5, settings, {}, moves=moves)
+    assert not orders.gate(buy5, settings, {}, moves={"F5": calm})
+    assert not orders.gate(buy3, settings, {}, moves={})

@@ -23,10 +23,26 @@ class Standing:
     week_loss: Decimal  #: since the week's open
     new_lines: int
     fall: Decimal = Decimal(0)  #: pounds the book stands below its highest point (0 at it)
+    restart: Restart | None = None  #: once a fall stopped buying, the restart rule's record
 
     def __post_init__(self) -> None:
         if min(self.day_loss, self.week_loss, self.fall) < 0 or self.new_lines < 0:
             raise ValueError(f"a standing of {self}: losses and new lines are never below nothing")
+
+
+@dataclass(frozen=True)
+class Restart:
+    """What the restart rule reads once a fall stopped buying: the trading days since, the
+    S&P 500's last close and its 200-day average, and whether the cause is written down."""
+
+    days_since_sale: int
+    index_close: Decimal
+    index_average: Decimal
+    cause_written: bool
+
+    def __post_init__(self) -> None:
+        if self.days_since_sale < 0:
+            raise ValueError(f"a restart of {self}: the days since the fall are never below 0")
 
 
 @dataclass(frozen=True)
@@ -89,18 +105,17 @@ def sale_due(standing: Standing, capital: Decimal) -> str | None:
 RESTART_WAIT_DAYS = 20
 
 
-def restart_refused(
-    days_since_sale: int, index_close: Decimal, index_average: Decimal, *, cause_written: bool
-) -> str | None:
+def restart_refused(restart: Restart) -> str | None:
     """Why buying may not restart after a whole-book sale, in words naming every condition
     not met, or None when twenty trading days passed, the S&P 500 closed above its 200-day
     average and the cause of the fall is written down."""
     unmet = []
-    if days_since_sale < RESTART_WAIT_DAYS:
-        unmet.append(f"only {days_since_sale} of {RESTART_WAIT_DAYS} trading days have passed")
-    if index_close <= index_average:
-        unmet.append(f"the S&P 500 close {index_close} is not above its 200-day average")
-    if not cause_written:
+    days = restart.days_since_sale
+    if days < RESTART_WAIT_DAYS:
+        unmet.append(f"only {days} of {RESTART_WAIT_DAYS} trading days have passed")
+    if (close := restart.index_close) <= restart.index_average:
+        unmet.append(f"the S&P 500 close {close} is not above its 200-day average")
+    if not restart.cause_written:
         unmet.append("the cause of the fall is not written down")
     return "restart refused: " + "; ".join(unmet) if unmet else None
 

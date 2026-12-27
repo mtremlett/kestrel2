@@ -46,7 +46,7 @@ DAILY, FIVE = "1d", "5m"  #: the archive's names for the two spans of bar the de
 KEPT = timedelta(days=59)
 #: How far back each short span is asked: its documented reach, one home (13 Dec; his "use ibkr and
 #: yf.download to access and store all this data"). Beyond it the archive refuses the answer.
-SHORT_REACH = {"15m": KEPT, "30m": KEPT, "1h": timedelta(days=729)}
+SHORT_REACH = {"1m": timedelta(days=7), "15m": KEPT, "30m": KEPT, "1h": timedelta(days=729)}
 STORE = "archive"  #: the folder of a home that holds the raw answers, a folder to a day
 MIDNIGHT = timedelta(hours=1)  #: London's midnight in summer, behind UTC's by this
 #: Slow: the least gap between two asks. Backing off: the waits, in seconds, before each retry
@@ -314,11 +314,17 @@ def fetch_five(
     return _kept(kept, address_five(line, now, back), lambda raw: parse_five(line, raw, now))
 
 
-def fetch_timed(line: Line, now: datetime, span: str) -> tuple[Timed, ...]:
-    """A line's bars of a quarter, half or whole hour up to now, read on entry, as far back as the
-    archive keeps them (the same days as five-minute bars); not kept raw."""
+def fetch_timed(
+    line: Line, now: datetime, span: str, home: Path | None = None
+) -> tuple[Timed, ...]:
+    """A line's bars of a minute, quarter, half or whole hour up to now, read on entry, as far back
+    as the archive keeps them. With a home, the raw answer is kept there, one file to a line and
+    moment, and read instead of asked again; a refused answer is never kept."""
+    home = home or _data()
+    name = f"{line.symbol}{SUFFIX[line.venue]}-{span}"
+    kept = None if home is None else home / STORE / span / now.strftime("%Y%m%dT%H%M") / name
     return _kept(
-        None,
+        kept,
         address_five(line, now, SHORT_REACH[span], span),
         lambda raw: parse_timed(line, raw, now, span),
     )
@@ -347,13 +353,13 @@ def gather(
 
 
 def five_pull(now: datetime) -> Callable[[Line, str], Sequence[Five | Timed] | Refused]:
-    """The archive as a gap-filling pull: five-minute, quarter-hour, half-hour and hourly bars; any
-    other span is refused, with the reason."""
+    """The archive as a gap-filling pull: one-minute (a week), five-minute, quarter-hour, half-hour
+    and hourly bars; any other span is refused, with the reason."""
 
     def pull(line: Line, span: str) -> Sequence[Five | Timed] | Refused:
         if span == "5m":
             return gather([line], now, fetch_five)[line]
-        if span in ("15m", "30m", "1h"):
+        if span in SHORT_REACH:
             return gather([line], span, lambda ln, sp: fetch_timed(ln, now, sp))[line]
         return Refused(f"the archive keeps no {span} bars", holds_none=True)
 

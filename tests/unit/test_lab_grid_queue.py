@@ -2,14 +2,21 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+from collections.abc import Sequence
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
-from lab import grid_queue
+from desk.store import Bar
+from lab import grid_queue, grid_search, universe
 from lab.grid_finds import Found, Kind
+from lab.rung import Answer
 
+FAMILY = "price_vs_ema_vs_time"
 WHERE = {"family": "ema_cross", "line": "SPY", "timeframe": "daily", "stop": "trail"}
 
 
@@ -49,3 +56,109 @@ def test_each_find_joins_the_ladders_list_once_with_its_rule_line_bars_stop_and_
     assert grid_queue.waiting(path) == (
         grid_queue.Entry("ema_cross", (30, 30), "SPY", "daily", "trail", 1),
     )
+
+
+def _days(n: int) -> list[date]:
+    """n weekdays ending on the last Friday of October 2025, before the seal."""
+    out: list[date] = []
+    day = date(2025, 10, 31)
+    while len(out) < n:
+        if day.weekday() < 5:
+            out.append(day)
+        day -= timedelta(days=1)
+    return out[::-1]
+
+
+def _trades(earn_before: bool, earn_after: bool) -> list[tuple[int, int, str, str]]:
+    """40 trades sold before bar 1,000 and 40 bought after it, 2 and 4 per cent by turns."""
+    made = []
+    for half, earn in ((range(5, 805, 20), earn_before), (range(1005, 1485, 12), earn_after)):
+        for k, bought in enumerate(half):
+            up = ("102", "104")[k % 2]
+            made.append((bought, bought + 6, "100", up if earn else str(200 - int(up))))
+    return made
+
+
+def _plant(folder: Path, bars: Sequence[Bar], later_30_earns: bool) -> None:
+    """The grind's kept file for VUSA: a key line, then a line a setting holding its three stops."""
+    folder.mkdir(exist_ok=True)
+    key = f"{FAMILY} {hashlib.sha256(repr(tuple(bars)).encode()).hexdigest()}"
+    lines = [json.dumps(key)]
+    for value in (10, 20, 30, 40, 50):
+        rows = []
+        for stop in ("fixed", "support_trail", "atr_ratchet"):
+            earns = stop == "fixed" and value in (20, 30, 40)
+            after = earns and (value != 30 or later_30_earns)
+            trades = _trades(earns, after)
+            rows.append([[value], stop, trades, 0.0, 0.0, 0.0, None, ""])
+        lines.append(json.dumps(rows))
+    (folder / f"{FAMILY}-LSE-VUSA.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_the_grinds_kept_rows_put_their_one_find_on_the_ladders_list_once(tmp_path: Path) -> None:
+    """Three neighbours earning before and after the cut under the fixed stop: one find, (30,)."""
+    flat = Decimal(100)
+    bars = [Bar(d, flat, flat, flat, flat, 1000) for d in _days(1500)]
+    vusa = {(each.venue, each.symbol): each for each in universe.UNIVERSE}[("LSE", "VUSA")]
+
+    def bars_of(line: object) -> Sequence[Bar]:
+        assert line == vusa
+        return bars
+
+    folder, path = tmp_path / "grind", tmp_path / grid_queue.WAITING_FILE
+    _plant(folder, bars, later_30_earns=True)
+    grid_queue.judge_kept(folder, bars_of, path)
+    assert grid_queue.waiting(path) == (
+        grid_queue.Entry(FAMILY, (30,), "LSE-VUSA", "daily", "fixed", 15),
+    )
+    kept = path.read_bytes()
+    grid_queue.judge_kept(folder, bars_of, path)
+    assert path.read_bytes() == kept
+
+    other, none = tmp_path / "other", tmp_path / "none.jsonl"
+    _plant(other, bars, later_30_earns=False)
+    grid_queue.judge_kept(other, bars_of, none)
+    assert grid_queue.waiting(none) == ()
+
+
+def _flat(count: int) -> list[Bar]:
+    """`count` flat made-up days: only their number and order matter to the split."""
+    one = Decimal(100)
+    return [
+        Bar(date(2015, 1, 1) + timedelta(days=n), one, one, one, one, 1000) for n in range(count)
+    ]
+
+
+def _turns(bought: range, gains: tuple[str, str]) -> list[grid_search.Trade]:
+    """A trade bought at each bar, sold five bars on, its gains taken by turns."""
+    return [
+        (at, at + 5, Decimal(100), Decimal(100) * (1 + Decimal(gains[n % 2])))
+        for n, at in enumerate(bought)
+    ]
+
+
+def _row(setting: int, trades: list[grid_search.Trade]) -> grid_search.Row:
+    """A kept row under the fixed stop; its summary figures play no part in the split."""
+    return grid_search.Row((setting,), "fixed", tuple(trades), 0.0, 0.0, 0.0, None)
+
+
+def test_each_kept_setting_is_answered_on_the_picking_years_and_the_later_years_after_costs() -> (
+    None
+):
+    """RB-993 (2): bought and sold before the two-thirds cut picks, bought after it is later; a
+    trade across the cut or still open counts in neither; each gain pays both legs."""
+    bars = _flat(1500)
+    early, late = range(0, 800, 20), range(1010, 1490, 12)
+    across = [(995, 1005, Decimal(100), Decimal(50)), (1494, None, Decimal(100), None)]
+    winner = _turns(early, ("0.02", "0.04")) + _turns(late, ("0.02", "0.04")) + across
+    loser = _turns(early, ("-0.02", "-0.04")) + _turns(late, ("-0.02", "-0.04"))
+    thin = _turns(early, ("0.02", "0.04")) + _turns(range(1010, 1130, 12), ("0.02", "0.04"))
+    unworked = grid_search.Row((40,), "fixed", (), None, None, None, None, "floating point")
+    rows = [_row(30, winner), _row(10, loser), _row(50, thin), unworked]
+    assert grid_queue.halves(rows, bars) == {
+        ("fixed", (30,)): (Answer.PASS, Answer.PASS),
+        ("fixed", (10,)): (Answer.FAIL, Answer.FAIL),
+        ("fixed", (50,)): (Answer.PASS, Answer.THIN),
+    }
+    level = _turns(early, ("0.002", "0.002")) + _turns(late, ("0.002", "0.002"))
+    assert grid_queue.halves([_row(20, level)], bars) == {}

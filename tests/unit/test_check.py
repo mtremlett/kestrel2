@@ -319,7 +319,7 @@ def _gate(monkeypatch: pytest.MonkeyPatch, paths: list[str]) -> list[str]:
     asked: list[check.Step] = []
     monkeypatch.setenv("GITHUB_BASE_REF", "main")
     monkeypatch.delenv("KESTREL2_SECONDS_OUT", raising=False)
-    monkeypatch.setattr(check, "changed", lambda: paths)
+    monkeypatch.setattr(check, "changed", lambda *_: paths)
     monkeypatch.setattr(check, "_steps", lambda steps, _: asked.extend(steps))
     for part in range(1, 17):
         check.main(["--only", "unit", "--shard", f"{part}/16"])
@@ -329,6 +329,56 @@ def _gate(monkeypatch: pytest.MonkeyPatch, paths: list[str]) -> list[str]:
 
 def _every_test() -> list[str]:
     return sorted(t for f in _unit_files() for t in check._tests(f))
+
+
+def _landing(monkeypatch: pytest.MonkeyPatch, home: Path, green: str) -> None:
+    """GitHub's check of a landing on main: no base branch, but main's last green commit."""
+    monkeypatch.delenv("GITHUB_BASE_REF", raising=False)
+    monkeypatch.setenv("KESTREL2_GREEN", green)
+    (home / "main.json").write_text('{"test_a.py": 7.5, "test_b.py": 2.0}', encoding="utf-8")
+    monkeypatch.setenv("KESTREL2_WEIGHTS", str(home))
+    monkeypatch.setenv("KESTREL2_SECONDS_OUT", str(home / "out" / "seconds.json"))
+    (home / "out").mkdir()
+
+
+DOC = "docs/DECISIONS.md"
+
+
+@pytest.mark.parametrize(
+    ("green", "since", "whole"),
+    [
+        ("abc", [DOC], False),
+        ("abc", [DOC, "desk/day.py"], True),
+        ("abc", [], True),
+        ("", [DOC], True),
+    ],
+)
+def test_a_landing_of_docs_alone_since_mains_last_green_check_runs_their_readers_alone(
+    green: str, since: list[str], whole: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """His 27 Dec "yes": a plan edit landing on main skips the unit tests that do not read it. It
+    is measured from main's last GREEN commit, so code landed since then unproven (its run red, or
+    set aside for a newer one) still brings every test, and so does no green commit to go by."""
+    _landing(monkeypatch, tmp_path, green)
+    monkeypatch.setattr(
+        check, "changed", lambda base=None: since if base == (green or None) else []
+    )
+    parts = [check.share([check.UNIT_DIR], part, 16) for part in range(1, 17)]
+    asked = [a.partition("::")[0] for steps in parts for _, command in steps for a in command]
+    tests = sorted(a for a in asked if a.startswith("tests/"))
+    assert (sorted(set(tests)) == _unit_files()) if whole else tests == check.changed_tests([DOC])
+
+
+def test_a_docs_landing_hands_on_the_seconds_main_measured_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The next run adds the shares' files up, so what was given is handed on from one share."""
+    _landing(monkeypatch, tmp_path, "abc")
+    kept = []
+    for part in range(1, 17):
+        check._keep_seconds(f"{part}/16", [])
+        kept.append(json.loads((tmp_path / "out" / "seconds.json").read_text(encoding="utf-8")))
+    assert kept == [{"test_a.py": 7.5, "test_b.py": 2.0}, *[{}] * 15]
 
 
 @pytest.mark.parametrize("path", ["desk/no_test_names_me.py", "check.py", "tests/unit/conftest.py"])
@@ -413,6 +463,31 @@ def test_a_junit_report_becomes_seconds_per_file(tmp_path: Path) -> None:
     check.write_seconds(report, out)  # a long test is also named, its cases summed (RB-393)
     long = {"test_a.py::t1": 7.0, "test_a.py::TestK::t2": 6.0}
     assert json.loads(out.read_text(encoding="utf-8")) == {"test_a.py": 14.0, **long}
+
+
+@pytest.mark.parametrize(("kept", "proof"), [("true", 1500.0), ("", 2.0)])
+def test_a_proof_read_back_keeps_the_weight_of_the_run_that_made_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kept: str, proof: float
+) -> None:
+    """RB-975: on kept proofs the slow test looks light, and the next change of code, which makes
+    them again, would get a share already full. Only the files that prove are held so."""
+    board = "test_lab_judge_board_market"
+    assert all((check.ROOT / "tests" / "unit" / name).is_file() for name in check.PROVES)
+    cases = ((board, "t_proves", 2.0), (board, "t_new", 6.0), ("test_a", "t1", 3.0))
+    rows = "".join(
+        f'<testcase classname="tests.unit.{f}" name="{n}" time="{s}"/>' for f, n, s in cases
+    )
+    report, out = tmp_path / "r.xml", tmp_path / "seconds.json"
+    report.write_text(f"<testsuite>{rows}</testsuite>", encoding="utf-8")
+    was = {f"{board}.py": 1500.0, f"{board}.py::t_proves": 1500.0, "test_a.py::t1": 90.0}
+    (tmp_path / "measured").mkdir()
+    (tmp_path / "measured" / "main.json").write_text(json.dumps(was), encoding="utf-8")
+    monkeypatch.setenv("KESTREL2_WEIGHTS", str(tmp_path / "measured"))
+    monkeypatch.setenv("KESTREL2_PROOFS_KEPT", kept)
+    check.write_seconds(report, out)
+    told = json.loads(out.read_text(encoding="utf-8"))
+    assert told[f"{board}.py"] == proof + 6.0 and told["test_a.py"] == 3.0
+    assert told.get(f"{board}.py::t_proves") == (proof if kept else None)
 
 
 def test_a_green_share_that_ran_no_pytest_writes_no_seconds(

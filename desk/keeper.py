@@ -425,6 +425,14 @@ def _weathered(home: Path) -> tuple[str, bool]:
     return "weather: recorded the market weather of every day not yet held", False
 
 
+def _fed(hot: Path, now: datetime) -> list[str]:
+    """The traded lines' feed by line, with the once-only alarm; a shut market says nothing."""
+    if not (fed := watch(hot, TRADED, now)):
+        return []
+    told = "".join(f"; {words}" for words in alarms(hot, TRADED, now))
+    return [f"five-minute feed, by line: {fed}{told}"]
+
+
 def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | None = None) -> int:
     """THE COMMAND: what was done, a line each; a miss on stderr, exit 1. `--live`: one-minute bars;
     `--stream`: US trades held; `--polled 5|15|60`: a ramped round; `--roll`: live to long db."""
@@ -437,7 +445,7 @@ def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | N
     elif args == ["--live"]:
         ask = live.minutes(home, home / HOT)
         words, missed = keeper_live.minute_round(home / HOT, TRADED, now, ask)
-        done = [words]
+        done = [words, *_fed(home / HOT, now)]
     elif args == ["--stream"]:
         done = [keeper_live.resident(home, home / HOT, now)]
     elif len(args) == 2 and args[0] == "--polled":
@@ -451,9 +459,7 @@ def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | N
         done += rolled(home / HOT, TRADED, now)
         if stopped := parked_live(home / HOT, TRADED, now):
             done.append(f"parked live, not traded: {stopped}")
-        if fed := watch(home / HOT, TRADED, now):
-            told = "".join(f"; {words}" for words in alarms(home / HOT, TRADED, now))
-            done.append(f"five-minute feed, by line: {fed}{told}")
+        done += _fed(home / HOT, now)
         studied = [line for line in POLLED_LINES if line not in TRADED]
         missed += [f"stale: {words}" for words in stale(home / HOT, TRADED, now)]
         done += [f"stale, not traded: {words}" for words in stale(home / HOT, studied, now)]

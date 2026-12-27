@@ -48,6 +48,13 @@ class Told:
         self.seen = replace(self.seen, held=replace(self.seen.held, shares=D(shares)))
 
 
+def test_his_stop_nearer_than_one_normal_dip_is_told_too_tight_in_his_message() -> None:
+    near = Told((("99.5", 10),)).look("100", dip=D("0.05"))
+    assert near.mind.near and "TOO TIGHT" in utter(near) and "5.0%" in utter(near)
+    far = Told((("97", 10),)).look("100", dip=D("0.02"))
+    assert not far.mind.near and "TOO TIGHT" not in utter(far)
+
+
 def test_a_price_a_penny_either_side_of_the_agreed_stop_is_one_call_to_sell() -> None:
     t = Told()
     assert t.look("100").order.kind is Kind.NOTHING

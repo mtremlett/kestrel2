@@ -1,12 +1,15 @@
 """A ticker's page: the best settings of a family by yearly return after costs (RB-912)."""
 
+from collections.abc import Sequence
 from datetime import timedelta
 from pathlib import Path
 
 import pytest
 from test_strategy import _walk
 
-from lab import grid_search, ticker_page
+from desk.lines import Line
+from desk.store import Bar
+from lab import grid_search, history_bars, ticker_page
 from lab.worlds import YEAR
 
 SETTINGS = ((5, 21), (9, 21), (12, 50), (20, 100), (30, 150))
@@ -100,3 +103,52 @@ def test_a_different_split_never_reads_the_kept_rows_of_another(
     said = [ln for ln in capsys.readouterr().out.splitlines() if "settings tried" in ln]
     assert said
     assert not any("ema_cross: 0 settings tried" in ln for ln in said)
+
+
+def test_one_page_holds_every_searched_familys_own_top_three_for_a_ticker(tmp_path: Path) -> None:
+    """`write_every(symbol, bars, families, folder, first)` writes one page in `folder` that holds,
+    for each family, exactly the page `write` gives for it alone: its own top three by yearly
+    return after costs, with later unused years beside and the chosen-on-its-own-days label."""
+    families = {"ema_cross": SETTINGS, "roc": ((10, 0), (20, 5), (50, 10), (100, 2))}
+    bars = _walk(3, 1000)
+    first = bars[800].day
+    folder = tmp_path / "pages"
+    written = ticker_page.write_every("XYZ", bars, families, folder, first)
+    assert written.is_file()
+    assert written.parent == folder
+    text = written.read_text(encoding="utf-8")
+    for family, settings in families.items():
+        alone = ticker_page.write(family, "XYZ", bars, settings, tmp_path / family, first)
+        own = alone.read_text(encoding="utf-8").strip()
+        assert own.count("\n") >= 3, f"{family}: fewer than three settings on its own page"
+        assert own in text, f"{family}: its own top three are not on the ticker's page"
+
+
+def test_the_page_command_finds_his_own_lines_and_tells_london_from_new_york(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`main` finds his watched 3LGO written 3lgo.l, takes bare AEP as New York's and AEP.L as
+    London's, writes the two AEP pages to two files, and refuses a name it does not know."""
+    asked: list[tuple[str, str]] = []
+
+    class Held:
+        def __init__(self, *path: Path, sealed: bool = False) -> None:
+            assert sealed and path
+
+        def __call__(self, line: Line) -> Sequence[Bar]:
+            asked.append((line.symbol, line.venue))
+            return _walk(3, 600)
+
+    monkeypatch.setattr(history_bars, "Daily", Held)
+    monkeypatch.setattr(grid_search, "WHOLE_RANGES", {"ema_cross": ((5, 21), (9, 21))})
+    env = {"KESTREL2_DATA": str(tmp_path)}
+    written = []
+    for name in ("3lgo.l", "AEP", "AEP.L"):
+        capsys.readouterr()
+        assert ticker_page.main(["ema_cross", name], env) == 0
+        written.append(Path(capsys.readouterr().out.strip().splitlines()[-1]))
+    assert asked == [("3LGO", "LSE"), ("AEP", "US"), ("AEP", "LSE")]
+    assert all(p.is_file() for p in written)
+    assert written[1] != written[2]
+    with pytest.raises(ValueError, match="ZZZQ"):
+        ticker_page.main(["ema_cross", "ZZZQ"], env)

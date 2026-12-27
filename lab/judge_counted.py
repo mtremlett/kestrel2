@@ -19,6 +19,7 @@ from typing import NamedTuple
 from lab import judge_book, judge_rung
 
 KEPT_COUNTS = Path("judge", "rates.jsonl")  #: the kept counts, under KESTREL2_DATA
+FOLLOWED = ("lab", "desk")  #: the packages a proof's making is followed through
 MARK_SHOWN = 12  #: the characters of a mark said in a row
 JOIN_FILES = ("lab.judge_final", "lab.judge_board_crash")  #: the join, and the board's crash rung
 LADDER_STEMS = (
@@ -37,31 +38,31 @@ def _any(_: str) -> bool:
 
 
 def sources(start: Iterable[str], follow: Callable[[str], bool] = _any) -> list[Path]:
-    """The source files of the `lab` modules named and every `lab` module they import, in turn;
-    one whose file name `follow` declines is neither read nor followed."""
-    seen: dict[str, Path] = {}
-    todo = list(start)  #: dotted names; `lab.x` is the file x.py beside this one
+    """The source files of the `lab` modules named and every `lab` or `desk` module they import,
+    in turn; one whose file name `follow` declines is neither read nor followed."""
+    seen: dict[tuple[str, str], Path | None] = {}  #: each module once, whether read or not
+    todo = list(start)  #: dotted names; `lab.x` is x.py beside this one, `desk.x` in the desk
     while todo:
         name = todo.pop()
-        stem = name.split(".")[1] if "." in name else name
-        source = Path(__file__).parent / f"{stem}.py"
-        if name in seen or not follow(stem) or not source.exists():
+        home, stem = name.split(".")[:2] if "." in name else ("lab", name)
+        if (home, stem) in seen:
             continue
-        seen[name] = source
-        todo += _imports(source)
-    return [seen[n] for n in sorted(seen)]
+        source = Path(__file__).parent.parent / home / f"{stem}.py"
+        seen[home, stem] = source if follow(stem) and source.exists() else None
+        todo += _imports(source) if seen[home, stem] else ()
+    return [source for _, source in sorted(seen.items()) if source]
 
 
 @cache
 def _imports(source: Path) -> tuple[str, ...]:
-    """The `lab` names one source file imports, parsed once a start however many ask."""
+    """The `lab` and `desk` names one source file imports, parsed once a start however many ask."""
     names: list[str] = []
     tree = ast.parse(source.read_text(encoding="utf-8"))  # bounded: one source file
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("lab"):
+        if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith(FOLLOWED):
             names += [node.module, *(f"{node.module}.{a.name}" for a in node.names)]
         elif isinstance(node, ast.Import):
-            names += [a.name for a in node.names if a.name.startswith("lab")]
+            names += [a.name for a in node.names if a.name.startswith(FOLLOWED)]
     return tuple(names)
 
 

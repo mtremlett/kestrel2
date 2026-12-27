@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from contextlib import closing
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -20,6 +20,12 @@ from lab import halting_replay
 DAYS = venues.sessions("LSE", date(2026, 11, 20), date(2026, 12, 18))
 PENCE = DAYS[5]  #: the first day the source tells SGLN in pence
 NOW = datetime(2026, 12, 21, 21, tzinfo=UTC)
+WRONG, MUTE = DAYS[12], DAYS[14]  #: a night's check that found a wrong price; one with no verdict
+SILENT = (
+    "RED: VUAG 2026-12-10: the broker gave no bar to check against: "
+    "Refused(reason='VUAG: no 1d bars heard in 45 s of asking', holds_none=False)"
+)
+LAST = command._last  #: the desk's own, kept before a test plants another
 
 
 def _before_6484(data: Path, day: date) -> str:
@@ -69,13 +75,9 @@ def data(tmp_path: Path) -> Path:
     for day in DAYS:
         if day != DAYS[10]:
             (tapes / f"trades-london-{day:%Y%m%d}-1005.csv").touch()
-    (tmp_path / "quality.record").write_text(
-        "green\n" + "".join(f"green at {day}T23:45Z\n" for day in DAYS[3:]), encoding="utf-8"
-    )
-    (tmp_path / "desk" / "deep.record").write_text(
-        f"SIMCITY GREEN, {DAYS[-6]} 02:11 UTC.\nRED: SIMCITY RED, 2026-12-21 04:55 UTC.\n",
-        encoding="utf-8",
-    )
+    said = dict.fromkeys(DAYS[3:], "green") | {WRONG: "RED: a close is wrong", MUTE: SILENT}
+    nights = "".join(f"{words} at {day}T23:45Z\n" for day, words in said.items())
+    (tmp_path / "quality.record").write_text(f"green\n{nights}", encoding="utf-8")
     return tmp_path
 
 
@@ -105,11 +107,10 @@ def test_each_check_is_asked_as_of_the_next_trading_morning(data: Path) -> None:
     second source, or a record not yet begun, is UNKNOWN, never GREEN."""
     tests = _states(data, command.ORDER_TEST)
     assert [day for day, state in tests.items() if state == "RED"] == [DAYS[10]]
-    deep, quality = (_states(data, name) for name, _ in command.JOB_RECORDS)
-    assert deep[DAYS[-1]] == "RED"
-    assert [day for day, state in deep.items() if state == "GREEN"] == [DAYS[-7]]
-    assert deep[DAYS[-2]] == deep[DAYS[1]] == "UNKNOWN"
-    assert [day for day, state in quality.items() if state != "GREEN"] == [DAYS[1], DAYS[2]]
+    quality = _states(data, command.QUALITY)
+    assert [day for day, state in quality.items() if state == "RED"] == [WRONG]
+    unknown = [day for day, state in quality.items() if state == "UNKNOWN"]
+    assert unknown == [DAYS[1], DAYS[2], MUTE]
     with closing(sqlite3.connect(data / bars.HISTORY)) as db, db:
         db.execute("DELETE FROM fact WHERE at = ?", (str(PENCE),))
     assert _states(data, command.CANARY)[PENCE] == "UNKNOWN"
@@ -119,9 +120,9 @@ def test_a_stale_answer_is_red_in_the_replay_exactly_when_the_desk_halts_on_it(
     data: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The replay asks the desk's one rule (`command.halts`), which the pre-flight halts by. A
-    stale deep run, though in REDS by name, halts nothing: UNKNOWN. Were the rule to halt on it,
-    the replay says RED and the record is refused with no reason."""
-    name, day = "the last deep run", DAYS[-2]
+    price check the broker was silent to, though in REDS by name, halts nothing: UNKNOWN. Were
+    the rule to halt on it, the replay says RED and the record is refused with no reason."""
+    name, day = command.QUALITY, MUTE
     assert name in command.REDS
     assert not command.halts(name, command.Stale("old"))
     assert not command.halts(command.CANARY, audit.Unknown("no second opinion"))
@@ -149,8 +150,8 @@ def test_a_red_is_refused_until_explained_and_again_when_the_code_changes(
     path.write_text(json.dumps(kept), encoding="utf-8")
     assert halting_replay.main(["--record"], data, NOW, path) == 0
     assert halting_replay.main([], data, NOW, path) == 0
-    monkeypatch.setattr(command, "CADENCE", timedelta(days=2))
+    monkeypatch.setattr(command, "_last", lambda today: LAST(today))  #: another body, one answer
     assert halting_replay.main([], data, NOW, path) == 1
-    assert "REFUSED the last deep run 2026-12-18: RED with no reason" in capsys.readouterr().out
+    assert f"REFUSED the order test {DAYS[10]}: RED with no reason" in capsys.readouterr().out
     after = {file: file.stat().st_mtime_ns for file in data.rglob("*") if file.is_file()}
     assert {f: at for f, at in after.items() if f.suffix not in {".db-shm", ".db-wal"}} == before

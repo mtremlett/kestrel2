@@ -2382,26 +2382,6 @@ costs on every line (t -2.57 to -0.61), so liquidity is not what refuses it.
 `test_a_planted_edge_reads_pass_through_the_whole_ladder` was red first (on 2,400 days, regimes),
 green after. job-ladder.hold is the coordinator's to lift (E21), not this change's.
 
-## 27 Nov - rung 15, one bar late (E13, R-RUNNER-572, Builder R2), before any EPON result
-A rule whose edge sits in the one open after its signal is paid on a fill the desk cannot rely on
-(a missed order, a restart, a slow broker), and is often a bar-timing fault in the test itself.
-`lab/rung_late.py` makes every trade the first rung judged one bar later, buy and sale alike, and
-prices them by the first rung's own pricing (`rung.judge`: the desk's sizing, the pretend broker's
-fills and stop, the broker's costs, each leg at its own day's rate), so no second pricing path.
-THE BAR, options weighed: (a) FAIL only when the late mean gain after costs is below nothing; (b)
-the first rung's own rule on the late trades (MIN_TRADES, T_PASS); (c) a share of the on-time
-mean kept. Chose (b): one rule, already calibrated, no new number; (a) passes an edge that is
-noise a bar late, (c) is a number with no home. Its answer is that rule's (PASS, FAIL, THIN or
-FAULT); it only lowers a PASS, as liquidity does, and it is a hard rung (not GRADED): its FAIL
-stops a cell going forward. The reason names both sides: trades, mean gain after costs, t.
-Known answers: the kit's churner on its paid line (the whole gain is the next open's jump) PASSES
-on time and FAILS a bar late; the kit's crowd PASSES a bar late and still goes forward through the
-whole ladder; the fixture breakout's trend edge keeps most of it (12.62% to 11.41% a trade, t 5.09
-to 4.70, golden row pinned); a cell the first rung did not pass is not priced again. The rung
-kit's paid edge is now held by liquidity and late (its L17 test names both). `tests/unit/test_lab_rung_late.py` was red first (no rung_late module), then green. Edges, from
-its blind review: a late trade is sized at its own close, so its stop is its own and may sell it
-on the on-time sale's day; a pass on exactly 30 trades whose last falls off the bars is THIN late
-and does not go forward (too few to say), recorded rather than special-cased.
 ## 27 Nov - every limit has one home (design item 7, Builder 3b)
 A limit copied out of `BUDGET.json` stays behind when the file changes, and the copy is what a
 session reads (pattern 8; the runner's own pin of its budget did this today). Options weighed: (a)
@@ -3662,3 +3642,14 @@ Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
 ## 2026-12-26 - The unit test ceiling is judged on GitHub only (O655, RB-566)
 His words, 22 Dec 11:18 UK: "YES TO ALL. I trust your recommendations", to 'Test time limit judged only on GitHub: a busy PC would no longer reject good work. The limit itself stays the same'. Still 200 s: red on GitHub (CI set), told on the PC; a failing test is red on both. Re-timing alone (RB-286) goes.
 Check: tests/unit/test_check.py::test_a_test_over_the_ceiling_is_red_on_github_and_only_told_on_the_pc
+
+## 2026-12-27 - A red SimCity night warns him; it does not stop paper buying
+His words, 27 Dec 2026, typed in chat: "ok", to 'Let a red SimCity night warn you, not stop paper buying. Real order and money faults on the live paper book would still stop it.' It extends his 22 Dec "ok." (RB-567: a night that crashed or is out of date) to a night that failed: the told-not-halt words of NORTH_STAR M9 and T6.
+Why: SimCity's halts cost 4 of the 17 lost paper days. The nights of 25 and 26 December were red on counts of one to ten in 78,360 and 39,180 simulated days, while every world held ten counted days in a row.
+What still halts buying at the pre-flight: a price check that found a wrong price, met any refusal but the broker's silence or is over one session old, his phone unheard, unchecked code, no order test, a broken database, a price canary. The live book's own checks are untouched. Paper only: real money keeps all six criteria of the A-GATE.
+Room: the 27 Nov entry "rung 15, one bar late" is removed, superseded: `lab/rung_late.py` and its test were deleted by the card rungs-judge-delete-old-fit-and-late-rungs-ship, and tests/unit/test_lab_ladder_map.py holds them gone. Git keeps the entry.
+Check: tests/unit/test_command_preflight_died.py::test_a_red_simcity_night_is_told_with_its_reason_and_never_halts_buying, seen failing on the old rule, and ::test_the_pre_flights_halt_is_lifted_whatever_the_simcity_night_says.
+
+## 2026-12-27 - A plan edit landing on main skips the unit tests that do not read it
+His words, 27 Dec: "yes", to 'May plan-only edits landing on main skip the tests that don't read the plan?' Measured from main's last green commit, so unproven code still brings every test. About 50 machine-minutes a landing become 10.
+Check: tests/unit/test_check.py::test_a_landing_of_docs_alone_since_mains_last_green_check_runs_their_readers_alone, seen failing first.

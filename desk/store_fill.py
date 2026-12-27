@@ -98,7 +98,6 @@ def scan(home: Path, due: Mapping[str, date]) -> Seen:
     seen: Seen = {}
     for venue, symbol, span, at in sorted(r for r in rows if r[0] in due):  # the newest is last
         day = date.fromordinal(at) if span == DAILY else (EPOCH + timedelta(seconds=at)).date()
-        # a weekly as desk.quality judges it: a week's grace from its Monday
         fresh = due[venue] - timedelta(due[venue].weekday() + 7 if span == "1wk" else 0)
         seen.setdefault((venue, symbol), {})[span] = day, day >= fresh
     return seen
@@ -193,7 +192,7 @@ def owed(
         tier = next((n for n, t in enumerate(given.tiers) if key in t), len(given.tiers))
         last = reach(got, due[key[0]])
         deep = store_depth.owed_back((first or {}).get(key, {}), today)
-        reach_of = {s: today - timedelta(store_depth.HELD_BACK[s]) for s in deep}  # else 1m's
+        reach_of = {s: store_depth.reach(s, today) for s in deep}  # else 1m's
         wants = {(3, d, s if d == reach_of[s] else "roll", d) for s, (d, _) in deep.items()}
         owes = _owes(got) + [(3, d, s, d) for s, d in (gaps or {}).get(key, {}).items()]
         for kind, day, frame, since in owes + list(wants) if key in given.known else ():
@@ -393,7 +392,8 @@ class Batch:
             with bars.writing(self.home / bars.LIVE, bars.Source.BACKFILL) as round_:
                 return round_.timed(one, span, bits)
 
-        new = [b for b in got if b.start.date() >= page.since]
+        live = venues.open_at(line.venue, self.now)  # a session still trading is never kept
+        new = [b for b in got if page.since <= b.start.date() and (not live or b.start < live.open)]
         self.put(page, new, 1, keep, (page.since, (self.now + timedelta(1)).date()), "archived")
 
     def sight(self) -> None:

@@ -53,10 +53,6 @@ def _currency(
         )
 
 
-#: BIC-03: the yearly rate idle cash is told to earn, and the Sharpe's risk-free rate (4%).
-RISK_FREE = Decimal("0.04")
-
-
 BANK_RATE = "bank-rate.txt"
 
 
@@ -89,20 +85,11 @@ def _interest(
     if not kept:
         tell(f"interest {day}", f"INTEREST: no Bank Rate is kept, so none is told since {first}.")
         return
-    rate, lines = book.pounds_per(root), tuple(archive)
-    if day_money.idle_interest(root, archive, day, rate, settings.capital, Decimal(0)) is None:
-        return  #: a fill's day has no rate: not known, so no pounds are told
-    start = max(first, kept[0][0])
-    ends = [k[0] - timedelta(days=1) for k in kept[1:]] + [day]
-    earned = sum(
-        (
-            book.interest(root, lines, settings.capital, r, max(start, d), end)
-            for (d, r), end in zip(kept, ends, strict=True)
-            if end >= max(start, d)
-        ),
-        Decimal(0),
+    earned = day_money.kept_interest(
+        root, archive, day, book.pounds_per(root), settings.capital, kept
     )
-    if earned > 0:
+    start = max(first, kept[0][0])
+    if earned is not None and earned > 0:  #: None: a fill's day has no rate, so none is told
         tell(
             f"interest {day}",
             f"INTEREST: £{earned:.2f} earned on idle cash since {start}, at the Bank Rate "

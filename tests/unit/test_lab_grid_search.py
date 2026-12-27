@@ -1,20 +1,29 @@
 """One command searches a whole family of settings over one line and carries on where stopped."""
 
+import importlib
+import importlib.util
+import pkgutil
+import types
+from collections.abc import Callable
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
 from test_strategy import _walk
 
+import lab
+from desk.spans import Timed
 from desk.store import Bar
 from lab import (
     cell,
     grid,
     grid_ichimoku,
     grid_money_flow,
+    grid_relvolume,
     grid_roc,
     grid_rsi_range,
     grid_sar,
@@ -200,8 +209,6 @@ def test_four_mean_reversion_families_in_their_own_files_are_answered_ranged_and
     whole = {
         "z_score_mean_revert": 101 * 21 * 2,
         "rsi_range_grid": 51 * 40 * 31,
-        "stoch_rsi_mean_revert": 15 * 3 * 3,
-        "mfi_mean_revert": 15 * 3 * 3,
     }
     for name, size in whole.items():
         assert name in cell.FAMILIES, f"{name}: the cell does not answer it"
@@ -215,14 +222,6 @@ def test_four_mean_reversion_families_in_their_own_files_are_answered_ranged_and
             grid_zscore.family(p.close, [(20, Decimal("1.5"), Decimal(0))]),
         ),
         "rsi_range_grid": ((14, 30, 70), grid_rsi_range.family(p.close, [(14, 30, 70)])),
-        "stoch_rsi_mean_revert": (
-            (14, 20, 80),
-            grid_stoch_rsi.family(p.close, [(14, 20, 80)]),
-        ),
-        "mfi_mean_revert": (
-            (14, 20, 80),
-            grid_money_flow.family(p.high, p.low, p.close, p.volume, [(14, 20, 80)], line="XYZ"),
-        ),
     }
     for name, (setting, (enter, stay, unsure)) in own.items():
         if unsure.any():
@@ -236,3 +235,158 @@ def test_four_mean_reversion_families_in_their_own_files_are_answered_ranged_and
         settings = grid_search.WHOLE_RANGES[name][:2]
         found = grid_search.search(name, bars, settings, tmp_path / name)
         assert found.tried == len(found.rows) == 2 * 3, f"{name} not searched under his stops"
+
+
+def test_every_grid_file_with_a_family_is_answered_by_the_cell_and_ranged(tmp_path: Path) -> None:
+    """Each of the lab's grid files that holds a family is read by the cell; his RSI mean
+    reversion, EMA pullback and reclaim, RSI momentum over an average and Bollinger band mean
+    reversion are answered, listed at no more than 100,000 settings, and searched."""
+    own = sorted(
+        m.name
+        for m in pkgutil.iter_modules(lab.__path__)
+        if m.name.startswith("grid_")
+        and callable(getattr(importlib.import_module(f"lab.{m.name}"), "family", None))
+    )
+    assert len(own) >= 8, f"the grid files holding a family went missing: {own}"
+    unread = [m for m in own if not isinstance(getattr(cell, m, None), types.ModuleType)]
+    assert not unread, f"grid files holding a family the cell does not answer: {unread}"
+    bars = _walk(3, 800)
+    for name in (
+        "rsi_mean_revert",
+        "ema_pullback_reclaim",
+        "rsi_momentum_ema",
+        "bbands_mean_revert",
+    ):
+        assert name in cell.FAMILIES, f"{name}: the cell does not answer it"
+        listed = grid_search.WHOLE_RANGES.get(name, ())
+        assert 0 < len(listed) <= 100_000, f"{name}: {len(listed)} settings listed"
+        found = grid_search.search(name, bars, listed[:2], tmp_path / name)
+        assert found.tried == len(found.rows) == 2 * 3, f"{name} not searched under his stops"
+
+
+def test_heavy_volume_breakout_is_searched_under_his_stops_and_its_twin_file_is_gone(
+    tmp_path: Path,
+) -> None:
+    """`search` takes "rel_volume_breakout" (volume length, multiple in tenths, high length):
+    a buy only on the bar after one where the breakout fires, sold by his stops; a bar with
+    volume below nothing refuses the line; one file answers the rule, not two."""
+    assert "rel_volume_breakout" in cell.FAMILIES, "the search knows no heavy-volume breakout"
+    listed = grid_search.WHOLE_RANGES.get("rel_volume_breakout", ())
+    assert 0 < len(listed) <= 100_000, f"{len(listed)} settings listed"
+    assert importlib.util.find_spec("lab.grid_relvol") is None, "two files answer one rule"
+    walk = tuple(replace(b, volume=5000) if n % 25 == 0 else b for n, b in enumerate(_walk(3, 800)))
+    settings = ((10, 15, 20), (20, 20, 40))
+    high = np.array([float(b.high) for b in walk])
+    close = np.array([float(b.close) for b in walk])
+    volume = np.array([float(b.volume) for b in walk])
+    found = grid_search.search("rel_volume_breakout", walk, settings, tmp_path / "rv")
+    assert found.tried == len(settings) * 3
+    made = 0
+    for row in found.rows:
+        n, tenths, h = row.setting
+        fires = grid_relvolume.breakout_fires("XYZ", high, close, volume, [(n, tenths / 10, h)])[0]
+        for bought, _, _, _ in row.trades:
+            assert (
+                bought >= 1 and fires[bought - 1]
+            ), f"{row.setting} {row.stop} bought with no breakout"
+            assert (
+                volume[bought - 1] > 0
+                and close[bought - 1] > high[bought - 1 - h : bought - 1].max()
+            )
+            made += 1
+    assert made, "the heavy-volume breakout made no trade"
+    bad = (*walk[:400], replace(walk[400], volume=-1), *walk[401:])
+    with pytest.raises(ValueError, match="volume"):
+        grid_search.search("rel_volume_breakout", bad, settings, tmp_path / "bad")
+
+
+def test_stochastic_rsi_and_money_flow_are_searched_at_his_ranges_under_his_stops(
+    tmp_path: Path,
+) -> None:
+    """`search` takes "stoch_rsi_revert" and "mfi_revert" (length, buy under, sell over), each
+    listed whole at his ranges; a buy only where the family's own rule says buy, held only
+    while it says stay, under each of his three stops; money flow refuses untrusted volume."""
+    his = {
+        "stoch_rsi_revert": ((10, 20, 30), (70, 80, 90)),
+        "mfi_revert": ((20, 30, 40), (60, 70, 80)),
+    }
+    for name, (buys, sells) in his.items():
+        assert name in cell.FAMILIES, f"the search knows no family named {name}"
+        whole = tuple((n, b, s) for n in range(7, 22) for b in buys for s in sells)
+        assert grid_search.WHOLE_RANGES[name] == whole, f"{name}: not listed whole at his range"
+    walk = _walk(3, 800)
+    high, low, close, volume = (
+        np.array([float(getattr(b, f)) for b in walk]) for f in ("high", "low", "close", "volume")
+    )
+    rules: dict[str, Callable[[Any], Any]] = {
+        "stoch_rsi_revert": lambda s: grid_stoch_rsi.family(close, [s]),
+        "mfi_revert": lambda s: grid_money_flow.family(high, low, close, volume, [s], line="XYZ"),
+    }
+    settings = {
+        "stoch_rsi_revert": ((7, 30, 70), (14, 20, 80)),
+        "mfi_revert": ((7, 40, 60), (14, 30, 70)),
+    }
+    for name, rule in rules.items():
+        found = grid_search.search(name, walk, settings[name], tmp_path / name)
+        assert found.tried == len(settings[name]) * 3, f"{name}: not three rows a setting"
+        made = 0
+        for row in found.rows:
+            if row.refused:
+                continue
+            enter, stay, _ = rule(row.setting)
+            for bought, sold, _, _ in row.trades:
+                assert enter[0][bought - 1], f"{name} {row.setting} {row.stop} bought unbidden"
+                end = len(walk) if sold is None else sold - 1
+                assert stay[0][bought:end].all(), f"{name} {row.setting} {row.stop} held out"
+                made += 1
+        assert made, f"{name} made no trade"
+    bad = (*walk[:400], replace(walk[400], volume=-1), *walk[401:])
+    with pytest.raises(ValueError, match="volume"):
+        grid_search.search("mfi_revert", bad, settings["mfi_revert"], tmp_path / "bad")
+
+
+def _hours() -> tuple[Timed, ...]:
+    """504 made-up weekdays from January 2020 of seven hourly bars rising, falling by turns."""
+    days: list[date] = []
+    day = date(2020, 1, 6)
+    while len(days) < 504:
+        if day.weekday() < 5:
+            days.append(day)
+        day += timedelta(1)
+    out: list[Timed] = []
+    price = 10000
+    for n, each in enumerate(days):
+        for hour in range(7):
+            price += (3 if (n // 126) % 2 == 0 else -2) + hour % 2
+            close = Decimal(price) / 100
+            start = datetime(each.year, each.month, each.day, 14 + hour, tzinfo=UTC)
+            prices = (close - Decimal("0.01"), close + Decimal("0.05"), close - Decimal("0.05"))
+            out.append(Timed("1h", start, *prices, close, 1000))
+    return tuple(out)
+
+
+def test_a_family_is_searched_on_hourly_bars_with_its_year_counted_in_days(
+    tmp_path: Path,
+) -> None:
+    hours, hourly = _hours(), SETTINGS[:2]
+    file = tmp_path / "ema_cross-LSE-VUSA-1h.jsonl"
+    got = grid_search.search("ema_cross", hours, hourly, file)
+    assert got.tried == 6 == len(got.rows)
+    assert any(row.gain for row in got.rows), "no planted trade was sold"
+    for row in got.rows:
+        assert not row.refused and row.gain is not None and row.yearly is not None, row
+        assert row.yearly == pytest.approx((1 + row.gain) ** (252 / 504) - 1), row
+        each = grid_search.daily_gains(row.trades, hours)
+        sharpe = each.mean() / each.std() * (252 * 7) ** 0.5 if each.std() else None
+        assert row.sharpe == pytest.approx(sharpe), row
+    assert grid_search.search("ema_cross", hours, hourly, file) == got
+
+    after = history_bars.SEALED_TO + timedelta(1)
+    last = hours[-1]
+    late = Timed(
+        "1h",
+        datetime(after.year, after.month, after.day, 14, tzinfo=UTC),
+        *(last.open, last.high, last.low, last.close, 1000),
+    )
+    with pytest.raises(ValueError, match=str(after)):
+        grid_search.search("ema_cross", (*hours, late), hourly, tmp_path / "late.jsonl")

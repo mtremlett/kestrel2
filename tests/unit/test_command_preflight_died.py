@@ -1,5 +1,6 @@
-"""Only an order or money fault halts buying (his 22 Dec "ok.", O656; O753): a nightly run that
-ended with no verdict is told each morning with its age, and a red verdict still halts."""
+"""Only an order or money fault halts buying (his 22 Dec "ok.", O656; O753; his 27 Dec "ok"): a
+SimCity night, red or dead, is told each morning; a price check with no verdict is told with its
+age, and one that found a price wrong halts."""
 
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ UNREAD = (
     "AAPL 2026-11-13: the broker gave no bar to check against: "
     "Refused(reason='AAPL: no 1d bars heard in 45 s of asking', holds_none=False)"
 )
+WORLD = "RED: SIMCITY DIED, 2026-11-15 23:15 UTC: Unprotected: VUSA holds 5 and no stop rests"
 CHECKED = "green at 2026-11-12T23:45Z"  #: Thursday's check: one session ended unchecked since
 WRONG = "VUSA 2026-11-13: the close held is 101, the broker's is 99"
 AT = " at 2026-11-15T23:15Z"
@@ -40,10 +42,45 @@ def morning(
     return asked
 
 
-def test_a_simcity_night_that_died_with_no_verdict_is_told_never_a_halt_and_a_red_one_still_halts(
+@pytest.mark.parametrize("night", [APART, WORLD, "RED: BROKEN", "RED: anything not recognised"])
+def test_a_red_simcity_night_is_told_with_its_reason_and_never_halts_buying(
+    morning: Callable[..., str], tmp_path: Path, night: str
+) -> None:
+    """25 Dec: a red night of invented trading halted the paper desk, whose book was right."""
+    line = morning(GREEN, night)
+    assert f"NOT READY. the last deep run: ValueError: {night}" in line, line
+    assert "NO-GO" not in line and "NO BUY GOES" not in line, line
+    assert not halt.in_force(tmp_path / "desk")
+
+
+def test_a_halts_own_cause_is_said_before_a_red_simcity_night(
     morning: Callable[..., str], tmp_path: Path
 ) -> None:
-    """13 Dec's night died on a file error and gave a NO-GO; a night's own red still does."""
+    """A lost day's message keeps 160 characters of the halt's reason: with a red night and a
+    wrong price on one morning, it names the price, which halts, before the night, told."""
+    (tmp_path / "desk" / "deep.record").write_text(f"{APART}\n", encoding="utf-8")
+    line = morning(f"RED: {WRONG}{AT}", file="quality.record")
+    assert "NO-GO. the quality record: " in line and APART in line, line
+    (own,) = halt.in_force(tmp_path / "desk")
+    assert WRONG in own.why[:160], own.why
+
+
+@pytest.mark.parametrize("night", [APART, DIED, "SIMCITY GREEN, 2026-11-10 23:00 UTC", GREEN])
+def test_the_pre_flights_halt_is_lifted_whatever_the_simcity_night_says(
+    morning: Callable[..., str], tmp_path: Path, night: str
+) -> None:
+    """25 Dec's halt, called on a red night, would have stood until a green one: it ends at the
+    next pre-flight whose order and money checks pass."""
+    own = halt.call(desk := tmp_path / "desk", tc.MON, "a red night", command.PREFLIGHT, his=False)
+    assert halt.in_force(desk) == (own,)
+    line = morning(night, days=1)
+    assert not halt.in_force(desk) and "lifted the halt" in line, line
+
+
+def test_a_simcity_night_that_died_with_no_verdict_is_told_with_its_age_and_the_last_greens(
+    morning: Callable[..., str], tmp_path: Path
+) -> None:
+    """13 Dec's night died on a file error and gave a NO-GO."""
     for rows in ((DIED,), (GREEN, DIED)):
         line = morning(*rows)
         assert "NOT READY. the last deep run: Stale: 8 hours old with no verdict, " in line, line
@@ -51,56 +88,56 @@ def test_a_simcity_night_that_died_with_no_verdict_is_told_never_a_halt_and_a_re
         assert (green if len(rows) > 1 else "never a green on file: ") in line, line
         assert "PermissionError" in line and "NO-GO" not in line, line
         assert not halt.in_force(tmp_path / "desk")
-    line = morning(GREEN, APART)
-    assert f"NO-GO. the last deep run: ValueError: {APART}" in line, line
-    assert halt.in_force(tmp_path / "desk")
 
 
-def test_a_red_night_is_never_hidden_by_a_later_one_that_died(
-    morning: Callable[..., str], tmp_path: Path
-) -> None:
+def test_a_red_night_is_never_hidden_by_a_later_one_that_died(morning: Callable[..., str]) -> None:
     """22 Dec: a red night at 22:45, a dead one at 23:30, one pre-flight after both."""
     line = morning(GREEN, APART, DIED, DIED)
-    assert "NO-GO. " in line and APART in line and DIED in line, line
-    assert halt.in_force(tmp_path / "desk")
+    assert "NOT READY. " in line and APART in line and DIED in line, line
 
 
 @pytest.mark.parametrize(
     ("then", "lifts"),
     [
-        (("SIMCITY GREEN, 2026-11-16 23:00 UTC",), True),
-        (("SIMCITY GREEN, 2026-11-16 22:00 UTC", DIED.replace("11-15", "11-16")), True),
-        ((GREEN, DIED), False),  #: a green older than the halt ends no cause of it
-        (("SIMCITY GREEN, 2026-11-10 23:00 UTC",), False),
-        ((APART, DIED), False),
-        ((DIED,), False),
-        (("SIMCITY GREEN, no date",), False),
+        (("green at 2026-11-16T23:45Z",), True),
+        (("green at 2026-11-16T22:00Z", f"RED: {UNREAD} at 2026-11-16T23:15Z"), True),
+        #: a green older than the halt ends no cause of it
+        (("green at 2026-11-15T23:45Z", f"RED: {UNREAD} at 2026-11-16T23:15Z"), False),
+        ((f"RED: {WRONG}{AT}", f"RED: {UNREAD} at 2026-11-16T23:15Z"), False),
+        ((f"RED: {UNREAD} at 2026-11-16T23:15Z",), False),
+        (("green, no date",), False),
+        (("green at 2026-11-10T23:00Z",), False),
     ],
 )
-def test_a_dead_or_stale_night_keeps_no_halt_whose_cause_a_green_one_ended(
+def test_a_price_check_with_no_verdict_keeps_no_halt_whose_cause_a_green_one_ended(
     morning: Callable[..., str], tmp_path: Path, then: tuple[str, ...], lifts: bool
 ) -> None:
     """The pre-flight's own halt lifts on the last verdict kept, and never where there is none."""
-    morning(APART)
+    morning(f"RED: {WRONG}{AT}", file="quality.record")
     assert halt.in_force(desk := tmp_path / "desk")
-    line = morning(*then, days=1)
+    line = morning(*then, file="quality.record", days=1)
     assert bool(halt.in_force(desk)) is not lifts, line
 
 
 @pytest.mark.parametrize(
-    ("kind", "halts"),
+    ("kind", "judged"),
     [
         *((kind, False) for kind in ("PermissionError", "TimeoutError", "BrokenProcessPool")),
         *((kind, True) for kind in ("Unprotected", "Alarm", "RuntimeError", "OSError", "Error")),
     ],
 )
-def test_only_a_night_dead_of_a_named_machine_fault_is_told(
-    morning: Callable[..., str], tmp_path: Path, kind: str, halts: bool
+def test_only_a_night_dead_of_a_named_machine_fault_is_told_as_one_with_no_verdict(
+    morning: Callable[..., str], kind: str, judged: bool
 ) -> None:
-    """Blind review of 24 Dec: a night that dies on an order fault is one, and still halts."""
-    died = f"RED: SIMCITY DIED, 2026-11-15 23:15 UTC: {kind}: PermissionError: words"
-    line = morning(GREEN, died)
-    assert ("NO-GO" in line, bool(halt.in_force(tmp_path / "desk"))) == (halts, halts), line
+    """Blind review of 24 Dec: a night that dies on an order fault is told as red, never as one
+    that judged nothing."""
+    line = morning(
+        GREEN, f"RED: SIMCITY DIED, 2026-11-15 23:15 UTC: {kind}: PermissionError: words"
+    )
+    assert ("the last deep run: ValueError: " in line, "with no verdict" in line) == (
+        judged,
+        not judged,
+    ), line
 
 
 UNASKED = UNREAD.replace(
