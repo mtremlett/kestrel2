@@ -4,7 +4,9 @@ is seen, so the running week is never read and a week cut short by a holiday is 
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from collections.abc import Sequence
+from datetime import date
 from itertools import groupby
 
 from desk.store import Bar
@@ -38,3 +40,13 @@ def weeks(days: Sequence[Bar]) -> tuple[Bar, ...]:
     if made and made[-1].day.weekday() != _FRIDAY:
         made.pop()
     return tuple(made)
+
+
+def given(days: Sequence[Bar]) -> tuple[tuple[date, Bar], ...]:
+    """Each closed week with the day it is first given on: its Friday, or, its Friday a holiday,
+    the next day seen, after whose close alone it may be decided on."""
+    seen = [bar.day for bar in days]
+    return tuple(
+        (week.day if week.day.weekday() == _FRIDAY else seen[bisect_right(seen, week.day)], week)
+        for week in weeks(days)
+    )

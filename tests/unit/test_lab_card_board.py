@@ -17,6 +17,7 @@ from desk import venues
 from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import (
+    block_weights,
     card_board,
     card_freeze,
     card_rows,
@@ -549,3 +550,193 @@ def test_a_card_asked_over_all_its_years_is_its_own_whole_history(
     """Nothing is kept beside it, and a crash before its fund began is untested, never survived."""
     _, h = _held("g1", store)
     assert cards and h.whole is h and "the 2008 crash" in judge_board._untested(h)
+
+
+def _named(folder: Path, name: str, more: str, fund: str = "GLD", fill: str = "next_open") -> None:
+    """A row bought and sold on a second series' closes, `more` its other words."""
+    _write(folder, name, fund, fill, more=more)
+
+
+def _add_series(store: Store, name: str) -> list[bool]:
+    """A reference series as the archive keeps one, with no dividend twin, and one bar on a day the
+    exchange was shut: whether the made-up row wants to be in after each session's close."""
+    days = venues.sessions("US", FIRST, LAST)
+    closes = [20 + 5 * float(np.sin(n / 9)) for n in range(len(days))]
+    line = {d: Decimal(str(round(c, 4))) for d, c in zip(days, closes, strict=True)}
+    shut = {date(2001, 12, 25): Decimal(1)}
+    store.held[name] = [Bar(d, c, c, c, c, 0) for d, c in sorted((line | shut).items())]
+    told, inside = list[bool](), False
+    prices = list(line.values())
+    for n, now in enumerate(prices):
+        last = prices[max(0, n - 2) : n + 1]
+        if len(last) == 3:
+            inside = now < max(last) if inside else now == min(last)
+        told.append(inside)
+    return told
+
+
+def test_a_row_is_decided_by_a_second_named_series_and_holds_its_fund_on_its_days_alone(
+    cards: Path, store: Store
+) -> None:
+    """RB-1024: the VIX decides, gold is held, on the days the VIX says and no other; what the VIX
+    does afterwards changes no day already decided."""
+    told = _add_series(store, "^VIX")
+    _named(cards, "g6", 'signal = "^VIX"')
+    fed = card_board.read("g6", store)
+    assert fed.closes.shape == (len(fed.days), 3) and fed.days[0] == FIRST
+    assert (fed.decided[:, 1] == FULL).tolist() == told and 50 < sum(told) < len(told) - 50
+    assert not fed.decided[:, [0, 2]].any() and "on GLD from" in fed.said
+    assert "decided on ^VIX" in fed.said
+    late = store.held["^VIX"]
+    late[400:] = [replace(bar, close=Decimal(900) - n) for n, bar in enumerate(late[400:])]
+    again = card_board.read("g6", store)
+    same = fed.days.index(late[399].day) + 1
+    assert np.array_equal(again.decided[:same], fed.decided[:same])
+    assert not np.array_equal(again.decided, fed.decided)
+
+
+def test_a_reference_series_is_never_held_nor_read_before_it_is_known_nor_guessed(
+    cards: Path, store: Store
+) -> None:
+    """It may decide and never be bought; the VIX closes after the exchange, so no trade at that
+    same close reads it; one not held, or lacking a session, is refused by its name."""
+    _add_series(store, "^VIX")
+
+    def why(name: str) -> str:
+        with pytest.raises(card_board.Waits) as said:
+            card_board.read(name, store)
+        return str(said.value)
+
+    _named(cards, "g6", 'signal = "GLD"', fund="^VIX")
+    assert "^VIX is a reference series, read and never held" in why("g6")
+    _named(cards, "g6", 'signal = "^VIX"', fill="same_close")
+    assert "^VIX is not known at that close" in why("g6")
+    _named(cards, "g6", 'signal = "^VVIX"')
+    assert "^VVIX as published is not held" in why("g6")
+    _named(cards, "g6", 'signal = "^NOTHING"')
+    assert "^NOTHING is no fund of the desk's list" in why("g6")
+    _named(cards, "g6", 'signal = "^VIX"')
+    text = (cards / "g6.toml").read_text("utf-8")
+    (cards / "g6.toml").write_text(text.replace('"no_stop"', '"percent_stop"'), "utf-8")
+    with pytest.raises(ValueError, match="g6: stop: the signal's prices are not those paid"):
+        card_board.read("g6", store)
+    (cards / "g6.toml").write_text(text, "utf-8")
+    lost = store.held["^VIX"].pop(300).day
+    assert f"^VIX: 1 days lacking or no session, first {lost}" in why("g6")
+
+
+def test_a_row_that_gains_from_a_fall_holds_a_plain_inverse_fund_on_its_short_days_alone(
+    cards: Path, store: Store
+) -> None:
+    """RB-1040: SPY decides and SH, minus one times its index, is held on those days, at its own
+    prices, the daily reset's drag in them; it must be told as our variant, never the author's, and
+    a geared inverse fund still waits."""
+    told = _add_series(store, "SPY")
+    bars = [bar for bar in store.held["SPY"] if bar.day != date(2001, 12, 25)]
+    store.held["SPY"] = store.held["SPY" + TAG] = bars
+    for fund in ("SH", "SPXU"):
+        for tail in ("", TAG):
+            store.held[fund + tail] = store.held["GLD" + tail]
+    ours = 'signal = "SPY"\nvariant = "an inverse fund in place of the short sale"'
+    _named(cards, "g6", ours, fund="SH")
+    fed = card_board.read("g6", store)
+    assert (fed.decided[:, 1] == FULL).tolist() == told and not fed.decided[:, [0, 2]].any()
+    assert fed.closes[:, 1].tolist() == [round(b.close * 100) for b in store.held["SH" + TAG]]
+    assert "SH gains as its index falls, one for one each day" in fed.said
+    for unsaid in ('signal = "SPY"', 'signal = "SPY"\nvariant = "our next-open form"'):
+        _named(cards, "g6", unsaid, fund="SH")
+        with pytest.raises(card_board.Waits, match="NOT CONFIRMED, SH is an inverse fund"):
+            card_board.read("g6", store)
+    _named(cards, "g6", ours, fund="SPXU")
+    with pytest.raises(card_board.Waits, match="SPXU is leveraged"):
+        card_board.read("g6", store)
+
+
+def test_a_row_on_weekly_bars_decides_as_each_week_closes_and_holds_until_the_next(
+    cards: Path, store: Store
+) -> None:
+    """RB-1025: the made-up rule on SPY's weekly closes, worked out here by hand: a week is
+    read on its Friday, one a holiday cut short at the next session, never on a day inside it."""
+    _named(cards, "g6", 'bars = "weekly"', fund="SPY", fill="same_close")
+    fed = card_board.read("g6", store)
+    closes = {bar.day: bar.close for bar in store.held["SPY"]}
+    days, wanted, weeks, inside = list(closes), list[bool](), list[Decimal](), False
+    for n, day in enumerate(days):
+        new = n and day.isocalendar()[:2] != days[n - 1].isocalendar()[:2]
+        ended = [days[n - 1]] if new and days[n - 1].weekday() != 4 else []
+        for last in [*ended, *([day] if day.weekday() == 4 else [])]:
+            weeks.append(closes[last])
+            if len(three := weeks[-3:]) == 3:
+                inside = weeks[-1] < max(three) if inside else weeks[-1] == min(three)
+        wanted.append(inside)
+    assert (fed.decided[:, 0] == FULL).tolist() == wanted and 50 < sum(wanted) < len(wanted) - 50
+    _named(cards, "g7", "", fund="SPY", fill="same_close")
+    daily = card_board.read("g7", store)
+    assert fed.warm > 5 * (daily.warm - 1) and not np.array_equal(daily.decided, fed.decided)
+    with pytest.raises(ValueError, match="bars 'monthly' is not 'weekly'"):
+        _named(cards, "g6", 'bars = "monthly"', fund="SPY")
+        card_board.read("g6", store)
+
+
+CALM = """card = "allocation/made-up.md"
+card_sha256 = "abc"
+lines = ["SPY", "GLD"]
+when = "month_end"
+fill = "same_close"
+prices = "as_traded"
+weigh = { calm = 2, by = "BY" }
+EACH
+[[cases]]
+first = "2019-01"
+closes.SPY = [100, 110, 99]
+closes.GLD = [100, 105, 99.75]
+wants = [{}, {}, { SPY = 0.3333, GLD = 0.6667 }]
+"""
+
+
+@pytest.mark.parametrize("by", ["months", "days"])
+def test_a_row_weighed_by_calm_holds_each_fund_by_one_over_its_swing(
+    cards: Path, store: Store, by: str
+) -> None:
+    """RB-1025: SPY swings twice as far as gold in the case, so it has half gold's weight. On the
+    board the weights are the calm block's, of closes up to each month end and none after."""
+    (cards / "g6.toml").write_text(CALM.replace("BY", by).replace("EACH", ""), "utf-8")
+    fed = card_board.read("g6", store)
+    held = {f: [bar.close for bar in store.held[f]] for f in ("SPY", "GLD")}
+    ends = [n for n in range(len(fed.days) - 1) if fed.days[n].month != fed.days[n + 1].month]
+    assert not fed.decided[: ends[0 if by == "days" else 2]].any()
+    for n, at in enumerate(ends[2:], 2):
+        seen = [ends[n - 2], ends[n - 1], at] if by == "months" else [at - 2, at - 1, at]
+        told = block_weights.weights({f: [held[f][k] for k in seen] for f in held}, 2)
+        wanted = [float(told["SPY"]) * FULL, float(told["GLD"]) * FULL, 0]
+        assert fed.decided[at] == pytest.approx(wanted, abs=1)
+        assert np.array_equal(fed.decided[at], fed.decided[at + 5])
+    assert fed.decided.sum(axis=1).max() <= FULL
+
+
+def test_a_calm_weight_under_its_average_is_left_in_cash_and_a_wrong_weighing_is_refused(
+    cards: Path,
+) -> None:
+    """Each fund judged alone: SPY, under its own mean, leaves its three quarters idle and gold
+    keeps its own quarter, never more. The weights replace a fixed share, never beside one."""
+    each = 'each = { over_average = 2, equal = "keep" }'
+    text = CALM.replace("BY", "months").replace("EACH", each)
+    text = text.replace("99.75]", "99.75, 109.725]").replace("110, 99]", "110, 99, 89.1]")
+    text = text.replace("{ SPY = 0.3333, GLD = 0.6667 }", "{}, { GLD = GOLD }")
+    path = cards / "g6.toml"
+    #: SPY's last two moves are both -10%: no swing, so no weight can be told
+    path.write_text(text.replace("GOLD", "0.25"), "utf-8")
+    with pytest.raises(ValueError, match="SPY: no swing"):
+        card_rows.one("g6", cards)
+    path.write_text(text.replace("89.1", "94.05").replace("GOLD", "0.25"), "utf-8")
+    assert card_rows.one("g6", cards).calm is not None
+    for old, new in (
+        ('"months"', '"weeks"'),
+        ("calm = 2", "calm = 1"),
+        ("over_average = 2", "over_average = 2, share = 0.5"),
+        ('"month_end"', '{ window = { anchor = "month_end", from = -1, to = 1 } }'),
+    ):
+        path.write_text(path.read_text("utf-8").replace(old, new, 1), "utf-8")
+        with pytest.raises(ValueError, match="g6: "):
+            card_rows.one("g6", cards)
+        path.write_text(path.read_text("utf-8").replace(new, old, 1), "utf-8")
