@@ -13,11 +13,16 @@ Shape = tuple[float, float, float, float, int]  #: open, high, low, close, volum
 FUNDS = {"g375": "SPY"}  #: each row and its one fund
 
 
+def _d(price: float) -> Decimal:
+    """A price as the store keeps it."""
+    return Decimal(str(price))
+
+
 def _held(name: str, shapes: list[Shape]) -> list[int]:
     """The days, the first being 1, after whose closes the row is in; weekdays from a Monday."""
     bars = [
-        Bar(date(2018, 1, 8) + timedelta(n // 5 * 7 + n % 5), *(Decimal(str(p)) for p in ohlc), v)
-        for n, (*ohlc, v) in enumerate(shapes)
+        Bar(date(2018, 1, 8) + timedelta(n // 5 * 7 + n % 5), _d(o), _d(h), _d(lo), _d(c), v)
+        for n, (o, h, lo, c, v) in enumerate(shapes)
     ]
     wants = card_rows.one(name).asked([bars], tuple(bar.day for bar in bars))[:, 0]
     return [n for n, want in enumerate(wants, 1) if want]
