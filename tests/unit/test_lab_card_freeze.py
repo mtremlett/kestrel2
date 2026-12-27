@@ -127,7 +127,9 @@ def test_a_rows_mark_holds_the_blocks_it_names_and_no_other() -> None:
     for name in ("g2344", "g72"):
         files = held(name)
         assert files[0] == card_rows.CARDS / f"{name}.toml"
-        assert card_freeze.mark(name) == card_freeze.digest(*files)
+        #: every file whole, but of the book, which g72 reads, its own blocks' lines alone
+        whole = card_freeze.mark(name) == card_freeze.digest(*files)
+        assert whole == ("blocks.py" not in {path.name for path in files})
 
 
 def test_a_block_set_up_in_the_book_holds_the_book_with_its_own_file(
@@ -139,6 +141,103 @@ def test_a_block_set_up_in_the_book_holds_the_book_with_its_own_file(
     names = {path.name for path in card_freeze.held("g1")}
     assert {"block_bands.py", "blocks.py"} <= names
     assert not names & {"block_cards.py", "block_pnf.py"}
+
+
+def _book_reads(monkeypatch: pytest.MonkeyPatch, *edits: tuple[str, str]) -> None:
+    """The block book read as it would be with these words changed, the file itself untouched."""
+    read = Path.read_text
+
+    def edited(path: Path, encoding: str | None = None, errors: str | None = None) -> str:
+        text = read(path, encoding, errors)
+        for old, new in edits if path.name == "blocks.py" else ():
+            assert text.count(old) == 1, old
+            text = text.replace(old, new)
+        return text
+
+    monkeypatch.setattr(Path, "read_text", edited)
+
+
+def _batch_on_file() -> list[str]:
+    """The desk's own frozen rows, by id."""
+    return list(tomllib.loads(card_freeze.FROZEN_ROWS.read_text(encoding="utf-8"))["rows"])
+
+
+def test_a_block_added_to_the_list_leaves_every_frozen_mark_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """RB-944: its import, class, range and line are all another block's, and stop no row."""
+    marks = {name: card_freeze.mark(name) for name in _batch_on_file()}
+    read = [n for n in marks if any(path.name == "blocks.py" for path in card_freeze.held(n))]
+    assert len(read) > 1, "no frozen row reads the list: nothing is shown"
+    _book_reads(
+        monkeypatch,
+        (
+            "from lab.block_daily import",
+            "import math\nfrom lab.block_new import Newer\nfrom lab.block_daily import",
+        ),
+        ("\nclass Always(Block):", "\nclass Newest(Always):\n    pass\n\n\nclass Always(Block):"),
+        ("_AGO = Param(int, 1, 50)\n", "_AGO = Param(int, 1, 50)\n_NEW = Param(int, 2, 3)\n"),
+        (
+            '    "no_exit": Spot(',
+            '    "newest": Spot(Kind.ENTRY, Newest, {"n": _NEW}),\n'
+            '    "newer": Spot(Kind.EXIT, Newer, {}),\n    "no_exit": Spot(',
+        ),
+    )
+    moved = [name for name, mark in marks.items() if card_freeze.mark(name) != mark]
+    assert not moved, f"{len(moved)} of {len(marks)} marks moved by a block no row names"
+
+
+#: a row, and a change to something the block it names is made of, however far down the book
+CHANGED = {
+    "its own line": ("T5-4b", "PercentBUnderRun, {", 'PercentBUnderRun, {"m": _AGO, '),
+    "a range its line reads": ("T5-4b", "Param(int, 1, 49)", "Param(int, 1, 48)"),
+    "where its class comes from": (
+        "T5-4b",
+        "    PercentBUnderRun,\n",
+        "    X as PercentBUnderRun,\n",
+    ),
+    "its class": ("g1417", "self._test(bar.close, self._closes)\n\n\ndef", "False\n\n\ndef"),
+    "a sum its line hands its class": ("g1417", "close <= closes.low()", "close < closes.low()"),
+    "a class made by another name": ("T5-1b", "_above = partial(_Average, test=gt)", "_above = 1"),
+    "a decorator on its class": ("T5-5b", "\nclass LowerRun(", "\n@final\nclass LowerRun("),
+    "a line that belongs to no block": (
+        "T5-5b",
+        "_PCT = Param(int, 1, 50)",
+        "LowerRun.see = Always.see\n_PCT = Param(int, 1, 50)",
+    ),
+}
+
+
+@pytest.mark.parametrize("what", CHANGED)
+def test_a_change_to_a_block_a_row_names_stops_that_row_until_compared(
+    what: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The row is refused; g2344, which reads nothing of the book, is not."""
+    row, old, new = CHANGED[what]
+    kept = card_freeze.FROZEN_ROWS.read_text(encoding="utf-8").partition("[confirmed]")[2]
+    marks = "\n".join(f'{name} = "{card_freeze.mark(name)}"' for name in (row, "g2344"))
+    frozen = tmp_path / "frozen.toml"
+    frozen.write_text(f"[rows]\n{marks}\n[confirmed]{kept}", encoding="utf-8")
+    monkeypatch.setattr(card_freeze, "FROZEN_ROWS", frozen)
+    assert card_freeze.refusal(row) is None
+    _book_reads(monkeypatch, (old, new))
+    assert "changed since it was frozen" in (card_freeze.refusal(row) or ""), what
+    assert card_freeze.refusal("g2344") is None
+
+
+def test_a_family_made_in_the_list_holds_its_line_there_and_the_file_that_makes_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The trend family's ranges are the book's, its table `lab/block_trend.py`'s, whoever wrote
+    the class; a change to one family's line leaves the other's blocks alone."""
+    (tmp_path / "g1.toml").write_text('exit = "close_under_ema_stop"\n', encoding="utf-8")
+    (tmp_path / "g2.toml").write_text('entry = "lower_run"\n', encoding="utf-8")
+    monkeypatch.setattr(card_freeze, "CARDS", tmp_path)
+    assert {"block_bands.py", "block_trend.py"} <= {path.name for path in card_freeze.held("g1")}
+    family, other = card_freeze.mark("g1"), card_freeze.mark("g2")
+    _book_reads(monkeypatch, ("**_trend(DAYS_RANGE, _PCT)", "**_trend(DAYS_RANGE, _AGO)"))
+    assert card_freeze.mark("g1") != family
+    assert card_freeze.mark("g2") == other
 
 
 #: imported by the engine and no part of a rule: prices, the calendar, the ladder's own (its mark
