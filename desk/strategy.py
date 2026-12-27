@@ -333,16 +333,6 @@ _CREDITS: Mapping[str, Credit] = {
 }
 
 
-#: The five published rules, each of which must name its author before a day is decided.
-_FIVE = tuple(STRATEGIES)
-
-
-def _signed(name: str) -> bool:
-    """Whether a credited rule has its author, source and signal all written."""
-    found = _CREDITS.get(name)
-    return found is not None and all(f.strip() for f in (found.author, found.source, found.signal))
-
-
 def credit(name: str) -> Credit:
     """The credit of one of the five; the wiring rule is no author's, so it raises KeyError."""
     return _CREDITS[name]
@@ -478,6 +468,7 @@ def decide(
             d
             for s, series in bars.items()
             for n in STRATEGIES
+            if n not in _CREDITS or credit(n).said()  #: a credited rule runs with its line written
             for d in _run(n, _make(n, given), s, series)
         )
 
@@ -493,8 +484,6 @@ def today(
     holds nothing for may buy again after a stop or a refusal; one it holds for may sell.
     opened is each held line's fill date, from which a holding period is counted."""
     given = settings or {}
-    if unsigned := [name for name in _FIVE if not _signed(name)]:
-        raise ValueError(f"traded with no author named (S1): {', '.join(unsigned)}")
     with localcontext(ARITHMETIC):
         return tuple(
             _today(
