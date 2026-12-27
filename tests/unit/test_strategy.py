@@ -523,9 +523,16 @@ def test_a_traded_rule_with_no_credit_or_a_blank_one_is_refused_by_the_day(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """S1: today() refuses a traded name whose credit is missing or has a blank field."""
-    blank = strategy.Credit("Connors", " ", "a signal")
-    monkeypatch.setattr(strategy, "_CREDITS", {"rsi2_pullback": blank})
-    with pytest.raises(ValueError, match="S1"):
+    signed = {n: strategy.credit(n) for n in strategy.STRATEGIES}
+    for field in ("author", "source", "signal"):
+        blank = replace(signed["rsi2_pullback"], **{field: " "})
+        monkeypatch.setattr(strategy, "_CREDITS", {**signed, "rsi2_pullback": blank})
+        with pytest.raises(ValueError, match=r"S1\): rsi2_pullback$"):
+            strategy.today({}, {})
+    monkeypatch.setattr(
+        strategy, "_CREDITS", {k: v for k, v in signed.items() if k != "rsi2_pullback"}
+    )
+    with pytest.raises(ValueError, match=r"S1\): rsi2_pullback$"):
         strategy.today({}, {})
     monkeypatch.setattr(strategy, "_CREDITS", {})
     with pytest.raises(ValueError, match="rsi2_pullback"):
