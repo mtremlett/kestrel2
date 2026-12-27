@@ -1,4 +1,4 @@
-"""grid_queue - THE LADDER'S WAITING LIST OF THE SEARCH'S FINDS, KEPT IN A FILE (RB-828).
+"""grid_queue - THE LADDER'S WAITING_FILE LIST OF THE SEARCH'S FINDS, KEPT IN A FILE (RB-828).
 
 A find, and only a find, is put on the list with its family, setting, line, bar size, stop and the
 count of tries it was picked from. The same find put on twice is kept once; a lead or a refusal is
@@ -15,6 +15,9 @@ from pathlib import Path
 
 from lab.grid_finds import Found, Kind
 from lab.plateau import Setting, Value
+
+#: The waiting list's file name in the data folder.
+WAITING_FILE = "ladder_waiting.jsonl"
 
 
 @dataclass(frozen=True)
