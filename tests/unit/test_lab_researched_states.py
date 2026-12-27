@@ -90,3 +90,22 @@ def test_the_command_counts_a_planted_list_and_ends_red_while_a_page_is_in_no_st
     write([*rows[:-1], rows[0]])
     with pytest.raises(ValueError, match="zz-data"):
         researched_states.main([str(listing)], data)
+
+
+def test_a_page_with_one_row_a_fund_is_counted_as_built(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """g2444 has a row for UUP and one for FXE; g244 has none of its own."""
+    for name in ("g2444-UUP", "g2444-FXE"):
+        (tmp_path / f"{name}.toml").write_text("", encoding="utf-8")
+    monkeypatch.setattr(researched_states, "CARD_FOLDER", tmp_path)
+
+    def state(page: str, frozen: set[str], kept: dict[str, dict[str, object]]) -> State:
+        row = {"id": page, "class": "ONE BLOCK", "what it needs": "a part"}
+        return sort_pages([researched_states._page(row, frozen, kept)]).states[page]
+
+    refused = {"g2444-UUP": {"verdict": Verdict.REFUSED.value, "rungs": {"luck": [False]}}}
+    assert state("g2444", set(), {}) is State.ROW_ON_MAIN
+    assert state("g2444", {"g2444-FXE"}, {}) is State.FROZEN
+    assert state("g2444", {"g2444-FXE"}, refused) is State.REFUSED
+    assert state("g244", {"g2444-FXE"}, refused) is State.NEEDS_BLOCK
