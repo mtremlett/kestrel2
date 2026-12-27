@@ -536,9 +536,15 @@ NO_WEIGHTS = "unit shares: no measured seconds from main, weighing by file size 
 LONG = 5.0  #: seconds from which a test is also written by its own name, for a split file's shares
 
 
+#: Files whose time is mostly the rungs' proofs: read back, they look light (RB-975).
+PROVES = ("test_lab_judge_board_market.py", "test_lab_judge_rung_walk.py")
+
+
 def write_seconds(report: Path, out: Path) -> None:
     """Seconds per test file (setup, call and teardown summed) from a pytest junit report, and per
-    test function (its cases summed) of `LONG` or more, so a split file's parts weigh their own."""
+    test function (its cases summed) of `LONG` or more, so a split file's parts weigh their own.
+    A test whose proofs were read back keeps the weight it had when it made them: the next change
+    of code makes them again, and its share must have the room."""
     seconds: dict[str, float] = {}
     for case in ElementTree.parse(report).getroot().iter("testcase"):  # noqa: S314
         parts = case.get("classname", "").split(".")
@@ -547,6 +553,12 @@ def write_seconds(report: Path, out: Path) -> None:
             test = "::".join([name, *parts[3:], case.get("name", "").partition("[")[0]])
             for key_ in (name, test):
                 seconds[key_] = seconds.get(key_, 0.0) + float(case.get("time", "0"))
+    if os.environ.get("KESTREL2_PROOFS_KEPT") == "true":
+        was = load_weights()
+        for test in [n for n in seconds if "::" in n and n.startswith(PROVES)]:
+            more = max(0.0, was.get(test, 0.0) - seconds[test])
+            seconds[test] += more
+            seconds[test.partition("::")[0]] += more
     seconds = {n: took for n, took in seconds.items() if "::" not in n or took >= LONG}
     out.write_text(json.dumps(seconds, indent=0, sort_keys=True), encoding="utf-8")
 
