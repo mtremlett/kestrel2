@@ -509,7 +509,7 @@ def test_the_days_record_is_made_once_every_market_is_shut_and_a_missed_session_
     assert sent == [FILLS, ACCOUNT, *[FILLS, ACCOUNT, ACCOUNT] * 3]
     days = [date(2026, 11, n) for n in (13, 16, 17)]
     assert [r.day for r in day.records(missed.root)] == days
-    assert "📅 Last day on record Tue 17 Nov" in _told(tuesday)[-1]
+    assert "📅 Last day on record Tue 17 Nov" in messenger.deliveries(missed.root)[-1].text  # whole
     assert _told(asked) == [days[-1], *days[:2]]  # today's first, for the collect
     assert _told(missed.held)[
         1:

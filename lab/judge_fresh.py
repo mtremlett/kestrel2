@@ -116,13 +116,31 @@ def jump(door: Door, fund: Line) -> str:
     return ""
 
 
+def _late(door: Door, lines: Sequence[Line]) -> list[str]:
+    """Each fund whose first price comes over two years after the latest first of all the others."""
+    firsts = {line.symbol: held[0].day for line in lines if (held := door(line))}
+    found = []
+    for name, first in firsts.items():
+        rest = [day for other, day in firsts.items() if other != name]
+        if rest and first - max(rest) > timedelta(days=730):
+            found.append(
+                f"{name}'s prices start {first}, years after the other funds' ({max(rest)})"
+            )
+    return found
+
+
 def faults(door: Door, now: datetime, among: Sequence[Line] = ()) -> tuple[str, ...]:
     """Why no ticket may be made on these prices at `now`, a line a fund (the board's, unless
     `among` names them, and then their jumps too: the board's stop only the strategies on that fund,
     `judge_ticket.doubt`); none when one may. A store that cannot be read (locked, or not there) is
     the one answer: the rest never wait too."""
     found: list[str] = []
-    for fund in among or funds():
+    lines = among or funds()
+    try:
+        found += _late(door, lines)
+    except (LookupError, ValueError, OSError, sqlite3.Error) as lost:
+        return (f"{lines[0].symbol}'s prices cannot be read now: {lost}",)
+    for fund in lines:
         try:
             why = _fund(door, fund, now) or (jump(door, fund) if among else "")
         except (LookupError, ValueError, OSError, sqlite3.Error) as lost:

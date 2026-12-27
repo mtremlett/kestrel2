@@ -792,3 +792,7 @@ is never a lane's file (the train sends it back), so neither step is within a la
 
 27 Dec: the runner-ops ruling (restart grid week, re-date its wait in PLAN) is outside a lane's
 claim (runner folder, PLAN); his words "always go with recommended": left to the runner, not done here.
+
+## 27 Dec: grid-week restart (standing ruling, "always go with recommended")
+Options: restart the week job now and re-date its wait to 3 Jan, or leave it held. Recommended: the
+restart is runner ops and PLAN is not this lane's; this session did not restart it and says so.
