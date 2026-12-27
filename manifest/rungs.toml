@@ -110,6 +110,7 @@
 "lab/block_oscillators.py" = "the spec book's oscillator blocks: Lambert's CCI and the close's z-score over or under their levels, compared on whole sums, and the family's table spread into lab/blocks.py"
 "lab/block_sequential.py" = "the spec book's blocks for DeMark's TD Sequential: an entry on the thirteenth bar of a buy countdown, an exit on a nine-bar sell setup"
 "lab/block_daily.py" = "the spec book's daily filter for an hourly row: an hour's close over the n-day exponential average of the sessions closed before its own day"
+"lab/block_cci.py" = "the house CCI rule's buy (page g612): fires on the bar the n-day CCI falls through minus a level, each day's gap against its own day's average, nothing before 2n - 1 bars or with no spread"
 "lab/block_chaikin.py" = "the spec book's Chaikin money flow block: a buy when the n-day sum of close location times volume over the sum of volume is over a level, no value across a day whose high equals its low"
 "lab/block_vwap.py" = "the spec book's VWAP blocks: a close under the volume-weighted average since an anchor, the session, the week, or the last n-bar swing high or low"
 "lab/block_trend.py" = "the spec book's trend family: EMA crosses, the EMA stack and the close's distance under its EMA, over the desk's own exponential average, and the family's own table spread into lab/blocks.py"
