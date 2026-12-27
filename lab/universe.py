@@ -367,6 +367,10 @@ FUNDS_READ = tuple(
 FUNDS_ADJUSTED = tuple(
     replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in (*FUNDS_SCORED, *FUNDS_READ)
 )
+#: And every S&P 500 share the same way, so single-share strategies are judged on total returns.
+SHARES_ADJUSTED = tuple(
+    replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in SP500 if ln.venue == "US"
+)
 
 
 def keep_scored_adjusted(
@@ -376,7 +380,9 @@ def keep_scored_adjusted(
     answer, and restate it at root under its twin's name, never in place of the traded one. A fund
     the archive refuses is named, and the others are kept. Says nothing when all are kept."""
     answers = archive.gather(
-        FUNDS_ADJUSTED, day, functools.partial(ask, since=archive.REFERENCE_SINCE)
+        (*FUNDS_ADJUSTED, *SHARES_ADJUSTED),
+        day,
+        functools.partial(ask, since=archive.REFERENCE_SINCE),
     )
     refused = []
     for line, answer in answers.items():
