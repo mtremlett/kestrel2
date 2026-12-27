@@ -596,3 +596,20 @@ def test_all_five_times_lines_together_hold_at_most_five_per_cent_of_the_capital
     assert not orders.gate(buy(three, 16), settings, {}, five_times=held)
     assert not orders.gate(orders.Sale("s", five, 1), settings, {"F5": 1}, five_times=held)
     assert not orders.gate(buy(five, 16), settings, {})
+
+
+def test_a_five_times_buy_with_under_twenty_market_moves_is_refused_by_name_never_passed_or_crashed() -> (  # noqa: E501
+    None
+):
+    settings = orders.Settings(capital=Decimal(10_000))
+    five = Line("F5", "LSE", "GBP", 5)
+    three = Line("F3", "LSE", "GBP", 3)
+    calm = tuple(0.003 if n % 2 else -0.003 for n in range(20))
+    buy5 = orders.Order("b5", five, 1, Decimal(10), Decimal(1), Decimal("0.01"))
+    buy3 = orders.Order("b3", three, 1, Decimal(10), Decimal(1), Decimal("0.01"))
+    short: tuple[dict[str, tuple[float, ...]], ...] = ({}, {"F5": ()}, {"F5": calm[:5]})
+    for moves in short:
+        with pytest.raises(orders.Refused, match=r"b5.*F5.*swing"):
+            orders.gate(buy5, settings, {}, moves=moves)
+    assert not orders.gate(buy5, settings, {}, moves={"F5": calm})
+    assert not orders.gate(buy3, settings, {}, moves={})
