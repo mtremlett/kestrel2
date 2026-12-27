@@ -24,11 +24,11 @@ from desk.orders_parts import STOP_SLIPS as STOP_SLIPS
 from desk.orders_parts import _Fee, assumed
 from desk.orders_parts2 import Refused as Refused
 from desk.orders_parts2 import _apart, _within_limits, _within_underlying, daily_moves
+from desk.orders_size import FIVE_TIMES, Sizing, most, risk_cap, room
 from desk.orders_size import HOLDINGS as HOLDINGS
 from desk.orders_size import LIQUIDITY as LIQUIDITY
 from desk.orders_size import RISK as RISK
 from desk.orders_size import TRADED_DAYS as TRADED_DAYS
-from desk.orders_size import Sizing, most, risk_cap, room
 from desk.orders_size import traded_value as traded_value
 from desk.orders_stop import STOP_FALL as STOP_FALL
 from desk.orders_stop import ZOO_ATRS as ZOO_ATRS
@@ -465,9 +465,10 @@ def gate(
     whole = replace(order, quantity=order.quantity + held.get(symbol, 0))
     _liquid(whole, traded)
     if (pounds := cost(whole, settings.fees)) > room(order.line, settings):
+        share = "2%" if order.line.leverage >= FIVE_TIMES else "a fifth"
         raise Refused(
             f"{order.order_id}: {pounds} pounds for {whole.quantity} shares, counted "
-            f"{order.line.leverage} times for what it controls, is over a fifth of the "
+            f"{order.line.leverage} times for what it controls, is over {share} of the "
             f"capital of {settings.capital}"
         )
     _within_open_risk(order, settings, at_risk)
