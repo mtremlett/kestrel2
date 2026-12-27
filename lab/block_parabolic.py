@@ -12,7 +12,7 @@ from desk.store import Bar
 from desk.strategy import ZERO
 from lab.block_base import Block, Kind, Param, Spot
 
-_PACE = Param(Decimal, 0, 100)  #: a step in per cent of the gap: the page's 2, at most 20
+_PACE = Param(Decimal, ZERO, 100)  #: a step in per cent of the gap: the page's 2, at most 20
 
 
 class _Parabolic(Block):
