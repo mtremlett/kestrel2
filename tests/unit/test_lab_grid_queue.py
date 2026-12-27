@@ -5,12 +5,13 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Sequence
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
+from desk.spans import Timed
 from desk.store import Bar
 from lab import grid_queue, grid_search, universe
 from lab.grid_finds import Found, Kind
@@ -79,7 +80,7 @@ def _trades(earn_before: bool, earn_after: bool) -> list[tuple[int, int, str, st
     return made
 
 
-def _plant(folder: Path, bars: Sequence[Bar], later_30_earns: bool) -> None:
+def _plant(folder: Path, bars: Sequence[Bar | Timed], later_30_earns: bool) -> None:
     """The grind's kept file for VUSA: a key line, then a line a setting holding its three stops."""
     folder.mkdir(exist_ok=True)
     key = f"{FAMILY} {hashlib.sha256(repr(tuple(bars)).encode()).hexdigest()}"
@@ -195,3 +196,44 @@ def test_each_kept_setting_is_answered_on_the_picking_years_and_the_later_years_
     }
     level = _turns(early, ("0.002", "0.002")) + _turns(late, ("0.002", "0.002"))
     assert grid_queue.halves([_row(20, level)], bars) == {}
+
+
+def _hours(n: int) -> list[Timed]:
+    """n flat made-up hourly bars, eight a weekday from 13:00 UTC, ending before the seal."""
+    out: list[Timed] = []
+    one = Decimal(100)
+    for day in _days(n // 8 + 1):
+        for hour in range(13, 21):
+            start = datetime(day.year, day.month, day.day, hour, tzinfo=UTC)
+            out.append(Timed("1h", start, one, one, one, one, 1000))
+    return out[-n:]
+
+
+def test_the_grinds_hourly_kept_file_is_judged_on_the_lines_hours_and_joins_the_list_as_hourly(
+    tmp_path: Path,
+) -> None:
+    """A line's hourly kept file is judged on its hourly bars, never passed over unsaid: its
+    one find joins the list beside the daily one, named for the hour, and run again adds none."""
+    flat = Decimal(100)
+    days = [Bar(d, flat, flat, flat, flat, 1000) for d in _days(1500)]
+    hours = _hours(1500)
+    folder, path = tmp_path / "grind", tmp_path / grid_queue.WAITING_FILE
+    _plant(folder, days, later_30_earns=True)
+    hourly = tmp_path / "hourly"
+    _plant(hourly, hours, later_30_earns=True)
+    (hourly / f"{FAMILY}-LSE-VUSA.jsonl").rename(folder / f"{FAMILY}-LSE-VUSA-1h.jsonl")
+
+    refused = grid_queue.judge_kept(folder, lambda _line: days, path, hours_of=lambda _l: hours)
+    assert refused == {}
+    assert set(grid_queue.waiting(path)) == {
+        grid_queue.Entry(FAMILY, (30,), "LSE-VUSA", "daily", "fixed", 15),
+        grid_queue.Entry(FAMILY, (30,), "LSE-VUSA", "1h", "fixed", 15),
+    }
+    kept = path.read_bytes()
+    grid_queue.judge_kept(folder, lambda _line: days, path, hours_of=lambda _l: hours)
+    assert path.read_bytes() == kept
+
+    none = tmp_path / "none.jsonl"
+    assert list(grid_queue.judge_kept(folder, lambda _line: days, none)) == [
+        f"{FAMILY}-LSE-VUSA-1h.jsonl"
+    ]
