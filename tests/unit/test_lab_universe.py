@@ -463,7 +463,8 @@ def test_the_ten_scored_funds_are_kept_with_dividends_beside_their_prices_as_tra
 
     def adjusted(by: Decimal, refuse: str = "") -> Callable[..., tuple[Bar, ...]]:
         def ask(line: Line, day: date, since: date) -> tuple[Bar, ...]:
-            assert (line.symbol.endswith("-ADJUSTED"), since) == (True, archive.REFERENCE_SINCE)
+            own = line in universe.REFERENCE_SERIES or line.symbol.endswith("-ADJUSTED")
+            assert (own, since) == (True, archive.REFERENCE_SINCE)
             if line.symbol == refuse + "-ADJUSTED":
                 raise TimeoutError("the archive did not answer")
             return tuple(_scaled(bar, by) for bar in _ask(line, day))
@@ -626,3 +627,25 @@ def test_every_held_plain_us_fund_is_asked_with_dividends_added_back() -> None:
     assert not twinned & {ln.symbol for ln in universe.FUNDS_READ}
     twins = [ln.symbol for ln in universe.FUNDS_ADJUSTED]
     assert len(twins) == len(set(twins))
+
+
+def test_the_vix_index_and_eight_currencies_against_the_dollar_are_kept_whole_each_night_and_never_studied(  # noqa: E501
+    tmp_path: Path,
+) -> None:
+    """RB-857 part 5: the free daily series the VIX and currency pages need, kept."""
+    asked: dict[str, Line] = {}
+
+    def whole(line: Line, day: date, since: date) -> tuple[Bar, ...]:  # noqa: ARG001
+        asked[archive._name(line)] = line  # noqa: SLF001  # the archive's own name for a line
+        return tuple(Bar(b.day, b.open, b.high, b.low, b.close, 0) for b in _ask(line, day))
+
+    universe.nightly(tmp_path, DAY, (universe.SP500[0],), _ask, whole=whole)
+    wanted = ["^VIX"] + [f"{c}USD=X" for c in "EUR JPY CHF AUD NZD CAD NOK SEK".split()]
+    missing = [name for name in wanted if name not in asked]
+    assert not missing, f"not asked of the archive each night: {' '.join(missing)}"
+    kept = {name: asked[name] for name in wanted}
+    facts = {name: (ln.venue, ln.currency, ln.leverage) for name, ln in kept.items()}
+    assert {n: f for n, f in facts.items() if f != ("US", "USD", 1)} == {}
+    empty = [n for n, ln in kept.items() if not database.daily(tmp_path / database.LIVE, ln)]
+    assert not empty, f"asked but not kept: {' '.join(empty)}"
+    assert not set(kept.values()) & set(universe.UNIVERSE)
