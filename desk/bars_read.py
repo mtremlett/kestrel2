@@ -42,6 +42,10 @@ def files(live: Path) -> dict[str, Path]:
 T = TypeVar("T")  #: what a bounded piece of work gives
 
 
+class NeverHeld(LookupError):
+    """The store holds nothing at all for the line and span asked, apart from any other fault."""
+
+
 def within(seconds: float, told: str, work: Callable[[list[sqlite3.Connection]], T]) -> T:
     """Run `work` on a daemon thread of its own and give its answer, or if it has not ended in
     `seconds` by the wall clock, whatever SQLite is doing (a lock, a checkpoint, a read taking no
@@ -194,7 +198,7 @@ def _rows(
     rows: list[tuple[Any, ...]] = held.execute(what, (*key, first, end)).fetchall()
     if not rows and held.execute(HELD, key).fetchone() is None:
         venue, symbol, span = key
-        raise LookupError(f"{path}: the store never held {span} bars for {symbol} on {venue}")
+        raise NeverHeld(f"{path}: the store never held {span} bars for {symbol} on {venue}")
     return rows
 
 
