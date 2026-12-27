@@ -26,3 +26,12 @@ def test_the_cci_buys_and_sells_on_the_bars_its_page_works_out() -> None:
     assert _bars("cci_falls_under", [*swing, Decimal(99)], False) == [126]
     late = [Decimal(100)] * 115 + [Decimal(97)] * 25
     assert _bars("cci_falls_under", late, False) == [116]
+
+
+def test_the_cci_measures_each_day_against_its_own_average_not_todays() -> None:
+    # the textbook form (every day against today's average) also fires on bar 25: this must not
+    steps = "0 -2 -2 -2 -2 2 2 0 2 2 0 0 2 2 2 -2 -2 0 -2 2 -2 -2 2 0 -2 2 2 -2 0 2 -2 0 2 -2 2 -2"
+    steps += " 2 -2 0 2 2 0 0 2 -2 0 0 -2 0 0 -2 0 -2 2 0 0 2 -2 -2 -2"
+    closes = [Decimal(100 + int(s)) for s in steps.split()]
+    assert len(closes) == 60
+    assert _bars("cci_falls_under", closes, False) == [45, 48, 51, 58]
