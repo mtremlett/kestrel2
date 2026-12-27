@@ -772,7 +772,9 @@ def run(name: str, command: list[str]) -> tuple[str, int, float]:
     report = PASSED.with_suffix(f".{os.getpid()}.xml")
     remembered = command[: len(CHANGED_UNIT)] == CHANGED_UNIT
     tool = [*tool, f"--junitxml={report}"] if remembered else tool
-    result = subprocess.run(tool, cwd=ROOT, check=False)  # noqa: S603
+    #: main's landing setting is this check's own: a test that saw it turned main red (27 Dec)
+    env = {k: v for k, v in os.environ.items() if k != "KESTREL2_GREEN"}
+    result = subprocess.run(tool, cwd=ROOT, env=env, check=False)  # noqa: S603
     part = {a.partition("::")[0] for a in command if "::" in a}
     if remembered and report.is_file():
         PASSED.write_text(json.dumps(keep(report, _kept(), part)), encoding="utf-8")
