@@ -49,3 +49,16 @@ def refusal(
         words = f"{index}, the {line.venue} index line, closed under its 200-day average"
         return f"{name}: not sent, {words}", Blocker.GATE
     return None
+
+
+def weather(bars: Mapping[str, Sequence[Bar]]) -> str:
+    """The day's regime in one line, as the buy filter reads it: each venue's index over or under
+    its 200-day average, or not judged when the day was not handed it or it has too few closes."""
+    said = []
+    for venue, index in INDEX.items():
+        if len(bars.get(index, ())) < TREND_SESSIONS:
+            said.append(f"{index} not judged ({venue})")
+        else:
+            side = "under" if _under(bars[index]) else "over"
+            said.append(f"{index} {side} its 200-day average ({venue})")
+    return "Market weather: " + "; ".join(said)

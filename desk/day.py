@@ -20,6 +20,7 @@ from desk import (
     restop,
     strategy,
     tickets,
+    trend,
     venues,
 )
 from desk.broker import Broker, Crash, Disconnected, Fill, Restopping
@@ -205,6 +206,8 @@ def trade(
         return _lost_round(root, archive, day, lost)
     _not_over(root, day)
     book.record_rates(root, day, rates)
+    if tell:
+        tell(f"weather {day}", trend.weather(trend.by_symbol(archive, market)))
     first = len(sent := [] if step is None else step)
     if strangers:
         _strangers(root, archive, broker, settings, day, tell, sent)
