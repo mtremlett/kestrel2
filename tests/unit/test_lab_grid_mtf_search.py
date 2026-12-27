@@ -42,3 +42,5 @@ def test_every_hourly_pairing_is_tried_after_costs_and_reads_only_yesterdays_dai
     assert all(row.trades == 0 and row.gain == 0 for row in flat.values())
     moved = grid_mtf_search.search(hours, days, [*rising[:-1], 1.0])
     assert moved == rows
+    flat_then_spike = grid_mtf_search.search(flat_hours, flat_days, [*[100.0] * 59, 200.0])
+    assert flat_then_spike[("over_daily_9", "under_hourly_21")].trades == 0
