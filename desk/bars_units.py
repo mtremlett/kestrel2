@@ -30,7 +30,7 @@ def refusal(
     held: sqlite3.Connection, line: Line, key: tuple[str, ...], at: int, bar: Bar, source: Source
 ) -> str:
     """Why a daily bar is not kept, or "" when it is. A day with no neighbour held is not judged.
-    By the pound's rate is judged only against the broker's days, on a plain pound line. An
+    By the pound's rate is judged against the days of any source, on a plain pound line. An
     archive day the old desk lacks, its days held on both sides, is another price basis: refused;
     an archive day replacing one of the old desk's own is not in a hole."""
     rows = [
@@ -51,10 +51,7 @@ def refusal(
         return ""
     got = held.execute(DAY_CLOSE, (POUND.venue, POUND.symbol, DAILY, at)).fetchone()
     rate = Decimal(got[0]) if got else None
-    if rate and all(
-        source == Source.IBKR.value and same_as_pound(bar.close / close, rate, FX_STEP)
-        for close, source in near
-    ):
+    if rate and all(same_as_pound(bar.close / close, rate, FX_STEP) for close, _ in near):
         return "the days held beside it moved by the pound's own rate"
     return ""
 

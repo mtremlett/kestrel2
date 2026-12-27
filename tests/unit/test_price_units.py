@@ -401,3 +401,35 @@ def test_an_archive_day_in_a_hole_of_the_old_desks_days_is_refused_by_name_and_t
                 told = held.astray[0]
                 assert line.symbol in told and str(when) in told, told
                 assert "archive" in told and "old desk" in told, told
+
+
+def test_a_pound_funds_dollar_day_is_refused_beside_days_of_any_source_and_a_geared_fall_is_kept(
+    tmp_path: Path,
+) -> None:
+    """RB-919: IITU's first days sat in dollars among old-desk and archive days."""
+    day = date(2015, 11, 24)
+    plain, geared = Line("IITU", "LSE", "GBP", 1), Line("3LGO", "LSE", "GBP", 3)
+
+    def bar(close: str, on: int = 0) -> Bar:
+        return Bar(day + timedelta(on), *(Decimal(close),) * 4, 1000)
+
+    archive, old, broker = bars.Source.ARCHIVE, bars.Source.STOOQ_DAILY, bars.Source.IBKR
+    cases = (
+        (plain, archive, archive, "150", 0),
+        (plain, old, broker, "66.67", 0),
+        (plain, archive, archive, "120", 1),
+        (geared, archive, archive, "66.67", 1),
+    )
+    for n, (line, beside, entering, close, kept) in enumerate(cases):
+        store = tmp_path / str(n) / bars.LIVE
+        store.parent.mkdir()
+        with bars.writing(store, bars.Source.ARCHIVE) as held:
+            held.days(POUND, [bar("1.5", on) for on in (-1, 0, 1)])
+        with bars.writing(store, beside) as held:
+            held.days(line, [bar("100", -1), bar("100", 1)])
+        with bars.writing(store, entering) as held:
+            assert held.days(line, [bar(close)]) == kept, (line.symbol, beside, close)
+            assert bool(held.astray) == (not kept), (line.symbol, beside, close)
+            if not kept:
+                told = held.astray[0]
+                assert line.symbol in told and str(day) in told and "pound" in told
