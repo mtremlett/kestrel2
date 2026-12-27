@@ -15,7 +15,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, BinaryIO, TypeVar
 
-from desk import archive, bars, listing, live, paper, rollup, venues
+from desk import archive, bars, bars_units, listing, live, paper, rollup, venues
 from desk.bars import Five
 from desk.lines import POLLED_LINES, YARDSTICK, Line
 from desk.spans import EPOCH, Timed
@@ -231,9 +231,7 @@ def _answered(
     }
 
 
-OWED_MINUTES = (
-    "owed_minutes.json"  #: beside the hot store: the symbols whose one-minute question failed
-)
+OWED_MINUTES = "owed_minutes.json"  #: beside the hot store: symbols whose minute failed
 
 
 def _owed(hot: Path) -> list[str]:
@@ -279,18 +277,19 @@ def _asked(
         for line in mine:
             started.timed(line, MINUTES, ())
     answers = _answered(mine, now, ask, side, seconds, wait)
+    judged, stale = bars_units.alone(answers)
     with bars.writing(hot, bars.Source.IBKR) as kept:
-        for line, answer in answers.items():
-            kept.timed(line, MINUTES, () if isinstance(answer, Refused) else answer)
+        for line, minutes in judged.items():
+            kept.timed(line, MINUTES, minutes)
         if answers:  # under the store's one write lock: two jobs' notes never cross
             _owe(hot, answers)
-    stale, none = [], []
+    none: list[str] = []
     for line, answer in answers.items():
         if isinstance(answer, Refused) and answer.reason.startswith(NONE):
             none.append(line.symbol)
         elif isinstance(answer, Refused):
             stale.append(f"{line.symbol}: {answer.reason}")
-        elif _missed(answer, now):
+        elif _missed(judged[line], now):
             stale.append(f"{line.symbol}: no bar within {LATE.seconds // 60} minutes")
     return stale, none
 
