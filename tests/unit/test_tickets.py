@@ -154,10 +154,14 @@ def test_nothing_is_sent_under_a_halt_or_the_kill_switch(home: Home) -> None:
     _refused(home, DAYS[1], "the kill switch is on", Blocker.KILL)
 
 
-def _record(home: Home, on: date, profit: str) -> None:
-    """One published record of the desk, its own side's profit the whole of it."""
-    made = Decimal(profit)
-    nil = day_parts.Record(on, made, book._NONE, Decimal(0), (), Decimal(0), 0, own=made)
+def _record(home: Home, on: date, profit: str | None, inc: str | None = None) -> None:
+    """One published record of the desk, its own side's profit the whole of it. None: its whole
+    book was not the broker's, the desk's own side priced at 0, the tickets' side (inc) as given."""
+    made, gap = (Decimal(profit), ()) if profit else (None, ("ISF",))
+    side = None if inc is None else Decimal(inc)
+    nil = day_parts.Record(
+        on, made, book._NONE, Decimal(0), gap, Decimal(0), 0, own=made or Decimal(0), inc=side
+    )
     add(home.root / day_parts.RECORDS, day_parts.HEADER, [day_parts._row(nil)])
 
 
@@ -268,6 +272,26 @@ def test_it_is_sold_when_the_strategy_leaves_the_line_whatever_stops_a_buy(home:
     assert (sold.order_id, sold.filled) == ("20251111-inc_board dual momentum-SGLN", 1)
     assert (bought.filled, bought.blocker) == (0, Blocker.HALT)
     _sound(home)
+
+
+@pytest.mark.parametrize(
+    ("profit", "inc", "on", "blocked"),
+    [(None, None, 1, True), (None, "0", 1, False), ("5", None, 1, False), (None, None, 0, False)],
+)
+def test_no_ticket_is_bought_after_a_day_whose_tickets_side_has_no_profit_and_a_sale_still_goes(
+    home: Home, profit: str | None, inc: str | None, on: int, blocked: bool
+) -> None:
+    """RB-1005: Tuesday's record has no whole profit and no figure for the tickets' side, so
+    Wednesday's new ticket is refused naming Tuesday, and the line no longer wanted is sold; a
+    tickets' side priced, a whole profit, or last week's record (a Sunday) changes nothing."""
+    home.round(DAYS[1])
+    home.hand(DAYS[1], (ANSWER, "passed", ["ISF"]))
+    _record(home, DAYS[1] if on else DAYS[0] - timedelta(1), profit, inc)
+    sold, bought = _next(home, DAYS[2])
+    assert (sold.order_id, sold.filled) == ("20251111-inc_board dual momentum-SGLN", 1)
+    assert (bought.filled, bought.blocker) == ((0, Blocker.GATE) if blocked else (1, None))
+    assert ("2025-11-11" in str(bought.reason)) is blocked
+    assert book.positions(home.root) == ({} if blocked else {"ISF": 1})
 
 
 @pytest.mark.parametrize("how", ["dropped", "refused", "file gone", "lapsed"])

@@ -18,6 +18,7 @@ from operator import gt, le, lt
 
 from desk.store import Bar
 from desk.strategy import ZERO, _Window
+from lab.block_aroon import AROON_BLOCKS
 from lab.block_bands import (
     CloseOverBandAfterSqueeze,
     CloseOverEmas,
@@ -39,6 +40,7 @@ from lab.block_months import (
 )
 from lab.block_oscillators import OSCILLATOR_BLOCKS
 from lab.block_pnf import SPOTS as PNF_BLOCKS
+from lab.block_resting import RESTING_STOPS
 from lab.block_sequential import BuyCountdown, SellSetup
 from lab.block_stops import WALKED_STOPS
 from lab.block_swing import TurtleSoup, UnderEntryLow
@@ -364,10 +366,12 @@ BLOCKS: Mapping[str, Spot] = {
     "no_filter": Spot(Kind.FILTER, Always, {}),
     "every_close": Spot(Kind.ENTRY, Always, {}),  #: row 101's overnight baseline, the control
     "trend_template": Spot(Kind.FILTER, TrendTemplate, {}),
+    **AROON_BLOCKS,  #: the Aroon cross, lab.block_aroon
     **PNF_BLOCKS,  #: point-and-figure's double top breakout, lab.block_pnf
     **_vwap(DAYS_RANGE),  #: the VWAP family, its own table in lab.block_vwap
     **OSCILLATOR_BLOCKS,
     **CARD_BLOCKS,  #: what the faithful cards' daily rows need, its own table in lab.block_cards
     **WALKED_STOPS,  #: his three stops, walked with the position (lab.block_stops)
+    **RESTING_STOPS,  #: the same as orders resting at the broker (lab.block_resting)
     **_trend(DAYS_RANGE, _PCT),  #: the trend family, its own table in lab.block_trend
 }

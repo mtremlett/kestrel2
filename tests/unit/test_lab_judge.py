@@ -636,16 +636,24 @@ def test_a_ride_on_the_market_and_holding_its_own_funds_are_refused_and_a_true_e
         assert luck >= 150 and got[f"strategy-{kind}"] <= 10, ("PF47 PF48: on its own book", kind)
 
 
+def _no_edge(seed: int, crash: list[judge_crash.Crash]) -> judge_final.Verdict:
+    """The final answer for one planted world with no edge."""
+    return judge_final.answer(planted_market(seed, 0.0), crash, seed).verdict
+
+
 def test_a_planted_strategy_with_no_edge_or_only_riding_the_market_is_refused_at_the_frozen_rates() -> (  # noqa: E501 - the card names this check
     None
 ):
     """Over 200 seeded worlds each, from the final answer with a crash in a held spell: no edge
     or a ride passes in at most 2; no edge reaches paper, where a gain after doubled costs is let in
-    (O725), in 33, at most 44 with two spreads; a silent rung is a fault."""
+    (O725), in 33, at most 44 with two spreads; a silent rung is a fault. The hundred are judged
+    four side by side and counted here as one (RB-1049)."""
     first = 84 * 12 * 3 + 2
     crash = [judge_crash.Crash("planted", first, first + 30)]
     better = (judge_final.Verdict.PASSED, judge_final.Verdict.PAPER_TRIAL)
-    none = [judge_final.answer(planted_market(s, 0.0), crash, s).verdict for s in range(100)]
+    with ProcessPoolExecutor(4, mp_context=multiprocessing.get_context("spawn")) as pool:
+        none = list(pool.map(functools.partial(_no_edge, crash=crash), range(100)))
+    assert len(none) == 100
     assert none.count(judge_final.Verdict.PASSED) <= 1
     assert sum(v in better for v in none) <= 22
     said = judge_final.asked(planted_market(0, 0.0), crash, 0.25)

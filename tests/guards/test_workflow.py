@@ -20,7 +20,12 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "check.yml"
-ENTRY = re.compile(r"^ +- step: (\w+(?: \w+)*)\n(?: +shard: (\d+)/(\d+)\n)?", re.MULTILINE)
+#: The one form the list of machines takes: check.py's own, written once by the run's first job.
+LISTED = """      matrix:
+        include: ${{ fromJSON(needs.weights.outputs.machines) }}
+    steps:
+"""
+Machines = list[dict[str, str]]
 #: What a machine runs, word for word: each step its entry names, and one red step is its red.
 SHARE = "${{ matrix.shard && format('--shard {0}', matrix.shard) || '' }}"
 LOOP = f"""        run: |
@@ -47,52 +52,53 @@ def _job(name: str) -> str:
     return found[1]
 
 
-def _unread(job: str) -> list[str]:
-    """The lines of the machines' list that ENTRY does not read: a step run twice, or a machine more
-    in another form, would pass unseen."""
-    listed = re.search(r"\n      matrix:\n        include:\n(.*?\n)    \S", job, re.DOTALL)
-    return ENTRY.sub("", listed[1]).splitlines() if listed else ["no list of the known form"]
+def _lists() -> list[Machines]:
+    """Every list of machines check.py can ask for: the whole run's, and one for each weight a
+    choice can have."""
+    check = _check_py()
+    one = ["tests/unit/test_check.py"]
+    seconds = [0.0, *(check.ONE_SHARE * n + 1 for n in range(12))]
+    return [check.machines(None, {}), *(check.machines(one, {one[0][11:]: s}) for s in seconds)]
+
+
+def _short_of(listed: Machines, full: list[str]) -> list[str]:
+    """What a list of machines leaves out or runs twice."""
+    named = [n for m in listed if m["step"] != "unit" for n in m["step"].split()]
+    shares = [m["shard"] for m in listed if m["step"] == "unit"]
+    whole = [f"{n}/{len(shares)}" for n in range(1, len(shares) + 1)]
+    short = sorted(named) != sorted(n for n in full if n != "unit")
+    odd = any("shard" in m for m in listed if m["step"] != "unit")
+    return ["steps"] * (short or odd) + ["shares"] * (not shares or shares != whole)
 
 
 def test_github_runs_every_step_of_the_full_check() -> None:
-    job = _job("step")
-    entries = ENTRY.findall(job)
-    assert _unread(job) == [], "a line of the list is not read by this guard"
-    for odd in ("- {step: lint}", "- shard: 1/8\n            step: unit", "os: [a, b]"):
-        planted = job.replace("        include:\n", f"        include:\n          {odd}\n")
-        assert _unread(planted), f"not seen in the list: {odd}"
-    named = [name for names, part, _ in entries for name in names.split() if part in ("", "1")]
-    assert sorted(named) == sorted(
-        name for name, _ in _check_py().FULL
-    ), f"workflow steps {named} differ from check.py's, or one runs twice"
-    assert all(names == "unit" for names, part, _ in entries if part), "only unit has shares"
+    """Whatever the change, each step of check.py's list runs once, and the unit shares are 1 to N
+    with no gap and never none."""
+    job, full = _job("step"), [name for name, _ in _check_py().FULL]
+    assert job.count(LISTED) == 1 and "exclude:" not in job, "the machines are not check.py's list"
+    for listed in _lists():
+        assert _short_of(listed, full) == [], listed
+        for planted, said in ((listed[1:], "steps"), (listed[:-1], "shares")):
+            assert _short_of(planted, full) == [said], f"not seen: {said} left out of {listed}"
     assert job.count(LOOP) == 1 and job.count('check.py --only "') == 1
     assert "fail-fast: false" in _job("step")
 
 
-def _machines(text: str) -> int:
+def _machines(text: str, listed: Machines) -> int:
     """How many machines one run of this workflow asks for: its jobs, and each entry of `step`."""
     jobs = re.findall(r"^  ([\w-]+):$", text.split("\njobs:\n")[1], re.MULTILINE)
-    return len(jobs) - jobs.count("step") + len(ENTRY.findall(text))
+    return len(jobs) - jobs.count("step") + len(listed)
 
 
 def test_one_run_asks_for_at_most_twelve_machines() -> None:
     """GitHub gives the desk about 20 machines at once and one run asked for 24, each some 18 s of
     setting up: on 27 Dec the shares waited up to 7 minutes for a machine (O812 6.2 item 4)."""
     text = WORKFLOW.read_text(encoding="utf-8")
-    assert _machines(text) <= 12, f"one run asks for {_machines(text)} machines"
-    one = "          - step: format lint guards types scenes\n"
-    planted = text.replace(one, "".join(f"          - step: {s}\n" for s in one.split()[2:]))
-    assert _machines(planted) == _machines(text) + 4, "a step given its own machine is not counted"
-    assert _machines(text + "\n  another:\n    runs-on: ubuntu-latest\n") == _machines(text) + 1
-
-
-def test_the_unit_shares_are_one_to_n_with_no_gap() -> None:
-    shares = [(int(i), int(n)) for name, i, n in ENTRY.findall(_job("step")) if name == "unit"]
-    assert shares, "the unit step has no shares"
-    parts = {n for _, n in shares}
-    assert len(parts) == 1, f"the unit shares disagree on how many there are: {shares}"
-    assert sorted(i for i, _ in shares) == list(range(1, parts.pop() + 1))
+    asked = [_machines(text, listed) for listed in _lists()]
+    assert max(asked) <= 12, f"one run asks for {max(asked)} machines"
+    assert min(asked) == 6, f"a small change asks for {min(asked)} machines, not two steps and one"
+    planted = text + "\n  another:\n    runs-on: ubuntu-latest\n"
+    assert _machines(planted, _lists()[0]) == asked[0] + 1, "a job of its own is not counted"
 
 
 def test_the_shares_hold_every_unit_test_file_exactly_once() -> None:
@@ -112,8 +118,11 @@ def test_the_shares_hold_every_unit_test_file_exactly_once() -> None:
 
 #: The whole of what gives a rung's proof back and keeps one, word for word: any other form is red.
 PROOF_LINES = (
+    "if: matrix.step == 'unit'\n        id: named\n        run: |\n"
+    "          name=$(python -m lab.proof_alone)\n"
+    '          echo "name=$name" >> "$GITHUB_OUTPUT"',
     "key: rung-proofs-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-"
-    "${{ hashFiles('lab/**', 'desk/**', 'requirements.txt') }}",
+    "${{ steps.named.outputs.name }}",
     "if: matrix.step == 'unit' && github.event_name == 'push' && "
     "steps.proofs.outputs.cache-hit != 'true'\n        id: proved",
     "made=$(find /tmp/kestrel2_rung_proofs -maxdepth 1 -name '*.piece' 2>/dev/null | wc -l)",
@@ -133,14 +142,16 @@ def _loose_proofs(job: str) -> list[str]:
 
 
 def test_kept_rung_proofs_are_only_ever_of_the_same_code() -> None:
-    """A proof is taken from an earlier run only when lab/, desk/, the libraries and Python are the
-    same, and only a green main run that made every one keeps them; each way to loosen it is
+    """A proof is taken from an earlier run only under the name the proof itself is made and fenced
+    by (`lab.proof_alone`: every file its making can read, the libraries and Python), never a list
+    typed here, and only a green main run that made every one keeps them; each way to loosen it is
     planted and named."""
     job = _job("step")
     assert _loose_proofs(job) == []
     planted = {
-        "hashFiles('lab/**', ": "hashFiles(",
-        "'desk/**', ": "",
+        "$(python -m lab.proof_alone)": "${{ hashFiles('lab/judge*.py') }}",
+        "name=$(python -m lab.proof_alone)\n": "name=$(python -m lab.proof_alone) || true\n",
+        "-${{ steps.named.outputs.name }}": "",
         "-py${{ steps.python.outputs.python-version }}": "",
         "rung-proofs-${{ runner.os }}": "rung-proofs",
         "        id: proofs\n": "        id: proofs\n        # restore-keys: rung-proofs-\n",
@@ -160,12 +171,24 @@ def test_kept_rung_proofs_are_only_ever_of_the_same_code() -> None:
 def test_the_required_check_is_green_only_when_every_step_is() -> None:
     job = _job("check")
     assert re.search(
-        r"^    needs: step$", job, re.MULTILINE
-    ), "the check job must wait for every step"
+        r"^    needs: \[weights, step\]$", job, re.MULTILINE
+    ), "the check job must wait for the choice and every step"
     assert re.search(
         r"^    if: always\(\)$", job, re.MULTILINE
     ), "a failed step must still run the check, red"
-    assert 'test "${{ needs.step.result }}" = "success"' in job
+    both = "${{ needs.weights.result }} ${{ needs.step.result }}"
+    assert f'test "{both}" = "success success"' in job
+    #: a list short of a step or of a share is red though every machine it asked for is green
+    assert job.count("uses:") == 0 and job.count("continue-on-error") == 0
+    asked = job.partition("          jq -en ")[2]
+    assert "MACHINES: ${{ needs.weights.outputs.machines }}" in job
+    assert " ".join(asked.split()) == (
+        "'env.MACHINES | fromjson "
+        '| ([.[] | select(.step != "unit") | .step | split(" ")[]] | sort) as $short '
+        '| [.[] | select(.step == "unit") | .shard] as $unit | ($unit | length) as $n '
+        '| $short == ["format", "guards", "lint", "scenes", "types"] '
+        'and $n > 0 and $unit == [range(1; $n + 1) | "\\(.)/\\($n)"]\''
+    )
 
 
 def test_the_fast_check_runs_its_guards_on_every_core() -> None:
@@ -228,6 +251,12 @@ def test_a_plan_only_pull_request_runs_every_reader_of_the_plan_and_only_those_u
     #: a landing, never a pull request, is measured from main's last green commit (his 27 Dec)
     told = "KESTREL2_GREEN: ${{ github.event_name == 'push' && needs.weights.outputs.green || '' }}"
     assert told in step and "green: ${{ steps.fetch.outputs.green }}" in _job("weights")
+    first = _job("weights")
+    assert told.replace("needs.weights.outputs", "steps.fetch.outputs") in first
+    assert (
+        "KESTREL2_WEIGHTS: ${{ runner.temp }}/measured" in first and '"$KESTREL2_WEIGHTS/' in first
+    )
+    assert step.count("KESTREL2_TESTS: ${{ needs.weights.outputs.tests }}\n") == 1
     made = re.findall(r"run: (mkdir .*)", step)
     assert made, "the step job writes the weights nowhere"
     for line in made:

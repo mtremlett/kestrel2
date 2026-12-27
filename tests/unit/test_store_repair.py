@@ -197,6 +197,26 @@ def test_a_pound_lines_day_that_moves_by_the_days_pound_rate_is_named_a_dollar_d
     assert store_repair.dollar_days(store, usd) == ()
 
 
+def test_every_pound_line_in_the_store_is_scanned_for_dollar_days_and_only_those_are_named(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """RB-919: IITU, ICDU and IESU opened kept in dollars and no one named them till a person
+    typed the line; one scan over every held daily line names each pound line's dollar days."""
+    days = [d for d in (date(2015, 11, 16) + timedelta(n) for n in range(14)) if d.weekday() < 5]
+    dollars, fifth = Line("IITU", "LSE", "GBP", 1), Line("IUSU", "LSE", "GBP", 1)
+    usd = Line("QQQ", "US", "USD", 1)
+    store = tmp_path / "bars.db"
+    with bars.writing(store, Source.ARCHIVE) as round_:
+        round_.days(POUND, [_bar(d, "1.5100") for d in days])
+    with bars.writing(store, Source.STOOQ_DAILY) as round_:
+        round_.days(dollars, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+        round_.days(fifth, [_bar(d, "5.00" if n < 4 else "4.00") for n, d in enumerate(days)])
+        round_.days(usd, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+    assert store_repair.dollar_lines(store) == {("LSE", "IITU"): (days[4],)}
+    assert store_repair.main(store, ["SCAN"], lambda *_: []) == 0
+    assert capsys.readouterr().out == f"DOLLAR DAYS LSE IITU: {days[4]}\n"
+
+
 def test_a_pound_lines_stretch_kept_in_dollars_is_named_from_its_first_dollar_day_to_its_last(
     tmp_path: Path,
 ) -> None:

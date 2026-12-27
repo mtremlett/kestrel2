@@ -49,6 +49,7 @@ from lab import (
     judge_told,
     judge_tries,
     ladder_epon,
+    proof_alone,
     search_door,
     universe,
 )
@@ -320,23 +321,19 @@ def _stands(rung: judge.Rung) -> bool:
     """Whether a rung's planted answers are all right."""
     if rung.name == "crash":
         return judge_board_crash.proved(rung.marks)
-    return bool(judge.standing((rung,), judge.DOOR_COLUMNS))
+    return proof_alone.proved(judge, rung)
 
 
 def _proved(store: Store) -> tuple[judge.Rung, ...]:
-    """`_up`, each proof kept under every `lab` file its making runs, followed by import from the
-    rung, the judge and the command's mender as the judge finds it, and the board's own asking."""
+    """`_up`, each proof kept under every file its making can read, and under no other (RB-1044):
+    one process makes it and is refused any file not in its name. The crash rung's takes no time and
+    is made in this process, so it is kept under the files it is made by, followed by import."""
 
     def stands(rung: judge.Rung) -> bool:
-        makers = (rung.judge.__module__, judge.__name__, judge.MEND.__module__)
-        files, own = judge_counted.sources(makers), inspect.getsource(_stands)
-        text = "".join(f.read_text(encoding="utf-8") for f in files) + own  # bounded: source files
         parts = {
             "proof": rung.name,
-            "code": _code_digest(rung.name),
-            "planted": _digest(text),
-            "column": repr((rung.marks, rung.asked, judge.DOOR_COLUMNS.get(rung.name))),
-            "owners": repr(sorted((w, judge.OWNER.get(w)) for w in rung.asked or judge.PLANTED)),
+            "code": _code_digest("crash") if rung.name == "crash" else proof_alone.name(),
+            "question": proof_alone.question(judge, rung),
             "numpy": np.__version__,
         }
         began = time.monotonic()
