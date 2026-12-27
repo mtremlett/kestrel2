@@ -121,6 +121,39 @@ def test_the_grinds_kept_rows_put_their_one_find_on_the_ladders_list_once(tmp_pa
     assert grid_queue.waiting(none) == ()
 
 
+def test_one_command_judges_the_grinds_folder_and_a_file_it_cannot_judge_stops_no_other(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """ISF's kept file was written for other bars: it is named and left, VUSA's find still joins
+    the list, and the command ends red; with that file gone it ends green and adds nothing."""
+    flat = Decimal(100)
+    bars = [Bar(d, flat, flat, flat, flat, 1000) for d in _days(1500)]
+    opened: list[tuple[Path, bool]] = []
+
+    def door(path: Path, sealed: bool = False) -> object:
+        opened.append((path, sealed))
+        return lambda _line: bars
+
+    monkeypatch.setattr("lab.history_bars.Daily", door)
+    folder = tmp_path / "grind"
+    _plant(folder, bars, later_30_earns=True)
+    odd = folder / f"{FAMILY}-LSE-ISF.jsonl"
+    odd.write_text(json.dumps("written for other bars") + "\n", encoding="utf-8")
+    env = {"KESTREL2_DATA": str(tmp_path)}
+    find = grid_queue.Entry(FAMILY, (30,), "LSE-VUSA", "daily", "fixed", 15)
+
+    assert grid_queue.main([], env) == 1
+    said = capsys.readouterr().out
+    assert odd.name in said and "1 find" in said
+    assert grid_queue.waiting(tmp_path / grid_queue.WAITING_FILE) == (find,)
+    assert opened and all(sealed for _, sealed in opened)
+
+    odd.unlink()
+    assert grid_queue.main([], env) == 0
+    assert "1 find" in capsys.readouterr().out
+    assert grid_queue.waiting(tmp_path / grid_queue.WAITING_FILE) == (find,)
+
+
 def _flat(count: int) -> list[Bar]:
     """`count` flat made-up days: only their number and order matter to the split."""
     one = Decimal(100)
