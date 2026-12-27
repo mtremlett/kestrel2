@@ -29,6 +29,13 @@ Grid = NDArray[np.int64]
 IMPACT = 1.0  #: Y of cost = Y * daily volatility * sqrt(share of volume), Y of order one
 
 
+class Printed(NamedTuple):
+    """A yearly gain after cash over the days judged, and over the held days before them."""
+
+    after: float
+    before: float
+
+
 class Told(NamedTuple):
     """The two figures; one not made is None and its reason a fault, never left out."""
 
@@ -37,6 +44,7 @@ class Told(NamedTuple):
     faults: tuple[str, ...]
     edge_gone: float | None = None  #: pounds of account at which costs take all of its gain
     market: tuple[float, float] | None = None  #: the market rung's errors left, and a year's gain
+    printed: Printed | None = None  #: None where nothing is held before the judged days
 
     def words(self) -> str:
         """The figures as the board's row says them, each fault named."""
@@ -49,9 +57,16 @@ class Told(NamedTuple):
         else:
             errors, gain = self.market
             left = f"{errors:.2f} errors against a mark of {mark:.2f}, {gain:+.2%} a year"
+        if self.printed is not None:
+            since = f"{self.printed.after:+.2%} a year, before {self.printed.before:+.2%} a year"
+        elif any(fault.startswith("no book") for fault in self.faults):
+            since = "unread"
+        else:
+            since = "no days before"
         return (
             f"; told: worst fold {fold}, capacity {pounds}, edge gone at {gone}, "
-            f"left after the market {left}" + "".join(f" ({fault})" for fault in self.faults)
+            f"left after the market {left}, since printed {since}"
+            + "".join(f" ({fault})" for fault in self.faults)
         )
 
 
@@ -85,7 +100,18 @@ def told(h: Holdings, traded: Grid | None) -> Told:
     market = judge_rung_market.left(h)
     if market is None:
         faults.append("left after the market: nothing to read")
-    return Told(worst, capacity, tuple(faults), edge, market)
+    return Told(worst, capacity, tuple(faults), edge, market, _printed(h, book))
+
+
+def _printed(h: Holdings, book: Book) -> Printed | None:
+    """A strategy judged from its printed day: its gain a year over the days judged beside its
+    gain over every held day before them, each from its own book; None where none are before."""
+    whole = h.whole
+    before = len(whole.days) - len(h.days)
+    if whole is h or before <= 0:
+        return None
+    earlier = whole.own_book()[0].returns[:before]
+    return Printed(float(np.mean(book.returns)) * YEAR, float(np.mean(earlier)) * YEAR)
 
 
 def _worst_fold(book: Book) -> float | None:
