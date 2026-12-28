@@ -71,6 +71,9 @@ def test_the_soaks_costs_stamp_duty_and_unsold_line_are_told_once_after_the_clos
     assert "flat" in flat.lower(), flat
     assert not _told(tmp_path / "open", trip, (10,))  # its market still trades
     assert not _told(tmp_path / "none", [daily], (19,))  # no intraday soak trade that day
+    gone = replace(_fill("flat", KEPT, -1, 5), execution_id="flat.01")
+    (again,) = _told(tmp_path / "again", [left, gone, _fill(DAILY, KEPT, 1, 6)], (19,))
+    assert "all flat" in again, again  # go flat sold the soak's share; the new one is not its
     (owed,) = _told(tmp_path / "owed", trip, (19,), rated=False)
     assert "not known" in owed and "nil" not in owed, owed
     many = [_fill(SECOND, ln.symbol, 1, n) for n, ln in enumerate(POOL[:12])]
