@@ -167,7 +167,13 @@ def decided(name: str, funds: Sequence[Sequence[Bar]]) -> Grid:
             raise Unfed(f"{name}: fund {fund} has {len(bars)} days, not {days}")
     if name in OTHER_FOUR:
         return _own_weights(name, funds)
-    held = np.zeros((days, KINDS), dtype=np.int64)
+    return weights(name, funds)
+
+
+def weights(name: str, funds: Sequence[Sequence[Bar]]) -> Grid:
+    """The same of one rule or of any one setting of it (`row[settings]`), nothing asked of whether
+    the funds can feed it: the walk's own settings are asked here, their row asked before."""
+    held = np.zeros((len(funds[0]), KINDS), dtype=np.int64)
     for fund, bars in enumerate(funds[:RISKY]):
         held[:, fund] = np.array(_inside(name, bars), dtype=np.int64) * (FULL // RISKY)
     return held

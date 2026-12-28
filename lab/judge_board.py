@@ -35,6 +35,7 @@ from lab import (
     cell,
     history_bars,
     judge,
+    judge_again,
     judge_board_crash,
     judge_book,
     judge_catalogue,
@@ -188,7 +189,8 @@ def _catalogue(
         return None, ""
     try:
         made, how, said = decide(only, funds, closes, days)
-        judge_strategies.register(only, closes, made, how=how)
+        again = judge_again.rule(only, funds, closes, days)
+        judge_strategies.register(only, closes, made, how=how, again=again)
     except judge_catalogue.Unfed as why:
         return f"{only}: skipped, {why}", ""
     return None, said
@@ -488,6 +490,7 @@ def _card(
         return (f"{name}: {lacks}",)
     try:
         fed.register(name)
+        judge_strategies.told_again(name, judge_again.card(name, door, fed.days))
         return (take or _rows)(
             (name,),
             fed.closes,

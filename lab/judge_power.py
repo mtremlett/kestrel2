@@ -133,7 +133,7 @@ def tell(books: Books) -> Iterator[str]:
 def code() -> str:
     """The code mark of the ladder and of what plants and counts here: one mark, one table."""
     own = (Path(__file__), Path(judge_rates.__file__))
-    return judge_counted.digest((*judge_counted.files(), *own))
+    return judge_counted.does((*judge_counted.files(), *own))
 
 
 def books(table: dict[str, Any]) -> Books:
