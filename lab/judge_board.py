@@ -16,6 +16,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from functools import cache, partial
@@ -323,17 +324,20 @@ def _stands(rung: judge.Rung) -> bool:
 def _proved(store: Store) -> tuple[judge.Rung, ...]:
     """`_up`, each proof kept under every file its making can read, and under no other (RB-1044):
     one process makes it and is refused any file not in its name. The crash rung's takes no time and
-    is made in this process, so it is kept under the files it is made by, followed by import."""
+    is made in this process, so it is kept under the files it is made by, followed by import. Each
+    is named first, then all are asked side by side (RB-1117), a fault raised once all land."""
 
-    def stands(rung: judge.Rung) -> bool:
-        parts = {
+    def parts(rung: judge.Rung) -> dict[str, str]:
+        return {
             "proof": rung.name,
             "code": _code_digest("crash") if rung.name == "crash" else proof_alone.name(),
             "question": proof_alone.question(judge, rung),
             "numpy": np.__version__,
         }
+
+    def stands(rung: judge.Rung, named: dict[str, str]) -> bool:
         began = time.monotonic()
-        piece = store.keep(parts, lambda: b"1" if _stands(rung) else b"0")
+        piece = store.keep(named, lambda: b"1" if _stands(rung) else b"0")
         held = piece.data == b"1"
         came = "kept" if piece.came is Came.GIVEN else "made"
         says = "stands" if held else "does not stand"
@@ -341,7 +345,9 @@ def _proved(store: Store) -> tuple[judge.Rung, ...]:
         sys.stderr.flush()  # a run cut short still says how far it got
         return held
 
-    return tuple(r for r in BOARD_RUNGS if stands(r))
+    with ThreadPoolExecutor(len(BOARD_RUNGS)) as pool:
+        held = tuple(pool.map(stands, BOARD_RUNGS, [parts(r) for r in BOARD_RUNGS]))
+    return tuple(r for r, stood in zip(BOARD_RUNGS, held, strict=True) if stood)
 
 
 def unasked(landed: Iterable[str], asked: Iterable[str]) -> tuple[str, ...]:
