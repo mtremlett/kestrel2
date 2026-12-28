@@ -172,6 +172,7 @@ def test_the_door_shuts_on_a_broken_rung_or_a_missed_frozen_rate_in_the_final_an
     stricter = {**judge_final.SHORT_RATES, "edge": (len(judge_final.SHORT_SEEDS), 40)}
     assert "edge" in judge.missed(shipped, stricter)[0]
     assert judge.missed(shipped, {}) == [f"no frozen rate for {k}" for k in judge.SHORT_KINDS]
+    books_once(monkeypatch)  #: never above: the shipped run is timed as it is
     monkeypatch.setattr(judge_final, "walk_of", lambda _: judge_final.Said(False))
     for finals, why in (
         (judge.whole, "edge .* refused most by walk"),
