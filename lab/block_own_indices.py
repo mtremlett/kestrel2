@@ -92,17 +92,10 @@ class HouseMoneyFlow(_Crossing):
 
 
 _HUNDREDTHS = Param(int, 1, 99)
+_PCT, _LEVEL = ({"n": DAYS_RANGE, name: _HUNDREDTHS} for name in ("pct", "level"))
 INDEX_BLOCKS = {
-    "house_stoch_rsi_falls_under": Spot(
-        Kind.ENTRY, HouseStochRsi, {"n": DAYS_RANGE, "pct": _HUNDREDTHS}
-    ),
-    "house_stoch_rsi_over": Spot(
-        Kind.EXIT, partial(HouseStochRsi, over=True), {"n": DAYS_RANGE, "pct": _HUNDREDTHS}
-    ),
-    "house_money_flow_falls_under": Spot(
-        Kind.ENTRY, HouseMoneyFlow, {"n": DAYS_RANGE, "level": _HUNDREDTHS}
-    ),
-    "house_money_flow_over": Spot(
-        Kind.EXIT, partial(HouseMoneyFlow, over=True), {"n": DAYS_RANGE, "level": _HUNDREDTHS}
-    ),
+    "house_stoch_rsi_falls_under": Spot(Kind.ENTRY, HouseStochRsi, _PCT),
+    "house_stoch_rsi_over": Spot(Kind.EXIT, partial(HouseStochRsi, over=True), _PCT),
+    "house_money_flow_falls_under": Spot(Kind.ENTRY, HouseMoneyFlow, _LEVEL),
+    "house_money_flow_over": Spot(Kind.EXIT, partial(HouseMoneyFlow, over=True), _LEVEL),
 }

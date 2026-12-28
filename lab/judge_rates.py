@@ -29,14 +29,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from desk import venues
-from lab import (
-    judge,
-    judge_board,
-    judge_board_crash,
-    judge_counted,
-    judge_final,
-    judge_strategies,
-)
+from lab import judge, judge_board, judge_board_crash, judge_counted, judge_final, judge_strategies
 from lab.judge_final import Final, Verdict
 from lab.judge_planted import FIRST_CLOSE, PERIOD, PLANTED_YEARS, planted_market
 from lab.worlds import LAST_YEAR, SWING, YEAR
@@ -142,9 +135,7 @@ Mapper = Callable[[Callable[[tuple[str, int]], Final], list[tuple[str, int]]], I
 
 
 def counted(
-    seeds: range = FRESH_SEEDS,
-    ask: Callable[[tuple[str, int]], Final] = one,
-    mapper: Mapper = map,
+    seeds: range = FRESH_SEEDS, ask: Callable[[tuple[str, int]], Final] = one, mapper: Mapper = map
 ) -> judge.Finals:
     """Every kind asked on every seed, its answers in seed order."""
     jobs = [(kind, seed) for kind in RATE_KINDS for seed in seeds]
