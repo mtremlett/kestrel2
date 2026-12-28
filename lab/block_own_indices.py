@@ -23,9 +23,8 @@ class _Crossing(Block):
     def __init__(self, level: Decimal, over: bool) -> None:
         self._level, self._over, self._was = level, over, ZERO
 
-    def see(self, bar: Bar, holding: bool) -> bool:
+    def see(self, bar: Bar, _holding: bool) -> bool:
         """Shown the next bar: whether the block fires."""
-        del holding
         was, self._was = self._was, self._index(bar)
         if self._over:
             return self._was > self._level
@@ -43,10 +42,9 @@ class HouseStochRsi(_Crossing):
 
     def __init__(self, n: int, pct: int, over: bool = False) -> None:
         super().__init__(Decimal(pct) / 100, over)
-        self._n = n
         self._last: Decimal | None = None
         self._gain: Decimal | None = None
-        self._loss = ZERO
+        self._n, self._loss = n, ZERO
         self._rsis: deque[Decimal] = deque(maxlen=n)
 
     def _rsi(self, close: Decimal) -> Decimal:
