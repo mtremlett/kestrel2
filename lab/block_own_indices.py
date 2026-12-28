@@ -1,7 +1,8 @@
 """block_own_indices - the old house code's stochastic RSI and money flow index, each worked out as
 its page writes it (g610, g614), main's own two differing where a window has no fall and in how
 the first days are averaged. Each fires on the day its index falls under `level` (a buy) and on
-any day it stands over `level` (a sell); both run from the first bar shown."""
+any day it stands over `level` (a sell), as `lab.block_own_falls.Fall` does; both run from the
+first bar shown."""
 
 from __future__ import annotations
 
@@ -11,38 +12,20 @@ from functools import partial
 
 from desk.store import Bar
 from desk.strategy import ZERO
-from lab.block_base import DAYS_RANGE, Block, Kind, Param, Spot
+from lab.block_base import DAYS_RANGE, Kind, Param, Spot
+from lab.block_own_falls import Fall
 
 _HALF, _FIFTY = Decimal("0.5"), Decimal(50)
 
 
-class _Crossing(Block):
-    """Fires on the bar its index falls under `level` from at or over it, or (`over`) on any bar
-    the index stands over `level`; alike in the market and out of it."""
-
-    def __init__(self, level: Decimal, over: bool) -> None:
-        self._level, self._over, self._was = level, over, ZERO
-
-    def see(self, bar: Bar, holding: bool) -> bool:
-        """Shown the next bar: whether the block fires."""
-        del holding
-        was, self._was = self._was, self._index(bar)
-        if self._over:
-            return self._was > self._level
-        return self._was < self._level <= was
-
-    def _index(self, bar: Bar) -> Decimal:
-        """The index with this bar in."""
-        raise NotImplementedError
-
-
-class HouseStochRsi(_Crossing):
+class HouseStochRsi(Fall):
     """The `n`-day RSI, its average gain and loss started at the first day's change and moved a
     `n`-th of the gap a day, 50 while there has been no loss; then its place between the lowest
     and highest of its own last `n` readings, today in, a half when they are all equal."""
 
     def __init__(self, n: int, pct: int, over: bool = False) -> None:
-        super().__init__(Decimal(pct) / 100, over)
+        level = Decimal(pct) / 100
+        super().__init__(None if over else level, level)
         self._n = n
         self._last: Decimal | None = None
         self._gain: Decimal | None = None
@@ -64,23 +47,23 @@ class HouseStochRsi(_Crossing):
             return _FIFTY
         return 100 - 100 / (1 + self._gain / self._loss)
 
-    def _index(self, bar: Bar) -> Decimal:
+    def _read(self, bar: Bar) -> Decimal:
         """The stochastic RSI with this bar in."""
         self._rsis.append(self._rsi(bar.close))
         low, high = min(self._rsis), max(self._rsis)
         return (self._rsis[-1] - low) / (high - low) if high > low else _HALF
 
 
-class HouseMoneyFlow(_Crossing):
+class HouseMoneyFlow(Fall):
     """The `n`-day money flow index on high, low and close over three: the flow of the days that
     price rose against that of the days it fell, unchanged days neither; 50 when none fell."""
 
     def __init__(self, n: int, level: int, over: bool = False) -> None:
-        super().__init__(Decimal(level), over)
+        super().__init__(None if over else Decimal(level), Decimal(level))
         self._typical: Decimal | None = None
         self._flows: deque[tuple[Decimal, Decimal]] = deque(maxlen=n)
 
-    def _index(self, bar: Bar) -> Decimal:
+    def _read(self, bar: Bar) -> Decimal:
         """The index with this bar in."""
         typical = (bar.high + bar.low + bar.close) / 3
         flow = typical * bar.volume
