@@ -1,0 +1,30 @@
+card = "calendar/g2207-strong-friday-buy-monday.md"
+card_sha256 = "703b32371db5586e1fa927ff1f78562537c7284149496fd95bbdd00c6682af85"
+# The author's figure, written down before any run of ours (Rob Hanna, Quantifiable Edges, 15 June
+# 2008): the index 1960 to June 2008, 246 trades, 152 winners, 311.36 dollars a trade on 100,000,
+# before costs. No result of ours was read before this row was fixed.
+variant = """\
+our form of Gary Smith's strong Friday as Rob Hanna tested it: SPY's own closes for the index's, \
+the one per cent (one of the levels he shows) and the sale on Tuesday when Monday is shut, all \
+ours, fixed before any test of returns; his 246 trades from 1960 to June 2008 won 152, 311.36 \
+dollars each on 100,000 before costs"""
+tried = ["his two per cent level"]
+sum = "fixed" # the same sum each trade
+lines = ["SPY"]
+when = "every_close"
+fill = "same_close"
+prices = "as_traded"
+entry = "strong_friday_close"
+exit = "held_one_close"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { pct = 1 } }
+
+# The cases' bars are a day each from Wednesday 1 January 2020, so the third is a Friday.
+[[cases]] # ours: up one per cent exactly on the Friday, sold at the next close
+closes = [100, 100, 101, 103, 105]
+wants = [0, 0, 1, 0, 0]
+
+[[cases]] # ours: under one per cent on the Friday, and as strong a Saturday bar
+closes = [100, 100, 100.99, 103]
+wants = [0, 0, 0, 0]

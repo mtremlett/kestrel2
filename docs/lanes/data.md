@@ -309,3 +309,13 @@ line naming `desk/backfill.py` is now on main; the reopened fix is that box's, n
 Options: judge every geared day (refused: a geared fund can truly move by a third) or only a day
 with no volume (taken, the box's words). Broker-silence, his "always go with recommended": the
 pattern-15 twin line naming `desk/backfill.py` is on main; nothing to change here.
+
+## 28 Dec: the price fill keeps the broker's speed (data-store-fill-batch-record-tells-pages-a-minute)
+Decided on his standing ruling ("always go with recommended"). A page counts as answered unless
+its refusal begins "no answer" or "the broker was not asked"; a page answered but not written
+(the batch had ended) counts. No page answered, or no time passed: the record holds neither the
+seconds nor the speed. Batches are still sized as before. Check:
+`test_a_batchs_record_tells_the_seconds_its_pages_took_and_the_pages_a_minute`.
+Also his ruling on data-quality-broker-silence (held on operator): already met on main, nothing
+built. The pattern-15 twin line names `desk/backfill.py` in FAILURE_PATTERNS.md, its card is
+ticked and `test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it` passes.
