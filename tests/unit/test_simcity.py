@@ -12,7 +12,7 @@ import random
 import sys
 import threading
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import suppress
 from dataclasses import replace
 from datetime import UTC, date, datetime
@@ -64,6 +64,16 @@ NOW = datetime(2025, 11, 17, 22, 0, tzinfo=UTC)
 #: Ten weeks of it: too few for every rule to buy and to sell.
 SHORT = {line: [bar for bar in bars if bar.day <= SESSIONS[50]] for line, bars in MARKET.items()}
 BRIEF = {x: [b for b in bars if b.day <= SESSIONS[30]] for x, bars in MARKET.items()}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def twinned() -> Iterator[None]:
+    """The worlds here trade the five's rules under names outside the five (twin_<rule>), so the
+    trail and the thirds stay lived once the five keep their own exits."""
+    five = strategy.STRATEGIES
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(strategy, "STRATEGIES", {f"twin_{n}": rule for n, rule in five.items()})
+        yield
 
 
 def begun(session: int) -> dict[Line, list[Bar]]:
