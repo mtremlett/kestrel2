@@ -23,6 +23,7 @@ from desk.lines import Line
 from desk.orders import Sale, Settings, atr, is_zoo, stop_under
 from desk.store import Bar
 from desk.store_parts import astray
+from desk.strategy import STRATEGIES
 
 T = TypeVar("T")
 STOPS_FILE = "stops-owed.txt"  #: one line a change: the day, owed or done, the venue
@@ -125,6 +126,12 @@ def _target(
     return level if was is None or (level > was or (fresh and level != was)) else None
 
 
+def _faithful(order_id: str) -> bool:
+    """Whether the buy is one of the five's: it keeps every share and its first stop, and leaves
+    by its own rule's sell or that stop (his words of 22 December)."""
+    return bool(STRATEGIES.keys() & order_id.split("-")[1:2])
+
+
 def _newest(root: Path) -> dict[str, tuple[str, int, Decimal, date]]:
     """Each held line's newest buy of each side holding it (book.own: the desk's and the zoo's
     apart, zoo-own-side), by its order id: the line, its shares, the mean price paid, the day in."""
@@ -160,7 +167,7 @@ def _due(
         was = kept.get(name := f"{order_id}-stop")
         line = named[symbol]
         seen = bars.get(line, ())
-        trail = _trail(line, seen, entered, at)
+        trail = None if _faithful(order_id) else _trail(line, seen, entered, at)
         fresh = not seen or entered >= seen[-1].day
         under = _level(name, line, at, was)
         if (
@@ -399,7 +406,7 @@ def _profits(
         closed = [bar for bar in bars.get(named[symbol], ()) if bar.day <= day]
         if book.kind(order_id) != "desk" or not closed or closed[-1].day < entered:
             continue
-        if order_id.split("-")[1:2] == [HOLDING_PART]:
+        if order_id.split("-")[1:2] == [HOLDING_PART] or _faithful(order_id):
             continue
         if (risk := kept.get(f"{order_id}-risk")) is None:
             words = f"{order_id}-tp1: no first stop to measure R by: no profit taken"

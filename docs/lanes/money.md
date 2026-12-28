@@ -793,3 +793,4 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
   re-pinning); new rules written for the test (more code than the change). Scene 7 and the nightly
   worlds still trade the five: they run in child processes or share the golden run, a step of their
   own. Check: tests/unit/test_simcity_fills.py::test_a_trailed_world_trails_a_rule_outside_the_five.
+- money-five-buys-keep-their-shares-and-first-stop (28 Dec, his 22 Dec words: run the strategies faithfully): a buy naming one of the five is never sold in thirds nor its stop trailed or raised; rule's sell or first stop only; others and the holding unchanged; a stop already raised is never lowered. Golden (310, 68, 42, 1309.92, 301.31, 783.73) to (310, 12, 6, 260.62, 64.42, 783.73): an unraised stop keeps its whole risk counted, so the 3 in 100 cap refuses more second lines; no limit moved. The part-filled/stranded test lives world 2. Check: tests/unit/test_restop_five.py.

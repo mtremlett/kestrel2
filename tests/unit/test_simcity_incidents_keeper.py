@@ -105,11 +105,11 @@ def test_a_part_filled_buy_and_a_stranded_buy_are_each_lived_and_put_right_the_m
     )
     monkeypatch.setattr(simcity, "MORNINGS", events)
     monkeypatch.setattr(simcity, "eventful", lambda rng, *_: rng.randrange(10**9) < 0)
-    kept = simcity.run(tmp_path / "kept", SHORT, ROOM, RATES, NOW, (1,))
+    kept = simcity.run(tmp_path / "kept", SHORT, ROOM, RATES, NOW, (2,))
     for words, _ in events:
         assert words in kept.census["day.run"]
         assert words not in str(kept.broken)
     monkeypatch.setattr(simcity_incidents, "put_right", lambda *_a: ("nothing put right: x",))
-    red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1,))
+    red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (2,))
     for words, _ in events:
         assert words in str(red.broken)
