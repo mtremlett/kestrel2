@@ -786,3 +786,12 @@ sleep, cut in their run, 6 of 6 cuts printed a FAILED. The stop ends pytest's wo
 before pytest, which calls the test in hand red. Options: ship again until green (refused, A3); no
 cut (the 90 s cap goes); drop what is said after the cut (chosen). No limit moves, and a red said
 before the cut still stops the ship. This box was shipped by the mended `check.py`.
+
+### 2026-12-28 — the finds job judges only new or changed kept files (RB-828)
+A note beside the list holds each judged file's size, time, prices, wave, a leg's cost and the
+code's version. Options for the code: none; four modules by name (#8580's review blocked it); every
+module the judge reaches (`cell.RUNGS`, chosen). A lost find or a refused file is judged again.
+#8580 was BLOCKED on a file it never changed: GitHub held its base at old main, listing 33 files for
+its 3. Options: wait for RUNGS; push again; a new pull request from today's main (chosen).
+grid-week ("always go with recommended"): the restart on current main and the re-date to that day
+plus seven are runner ops and docs/PLAN.md, neither a lane's: left to the runner.
