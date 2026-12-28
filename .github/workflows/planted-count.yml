@@ -1,0 +1,32 @@
+name: planted-count
+# On a count/ branch alone, never main: the ladder of the commit under it, asked on every fresh seed of every planted kind.
+on:
+  push:
+    branches: ["count/**"]
+permissions:
+  contents: read
+jobs:
+  shard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        first: [3000, 3010, 3020, 3030, 3040, 3050, 3060, 3070, 3080, 3090, 3100, 3110, 3120, 3130, 3140, 3150, 3160, 3170, 3180, 3190, 3200, 3210, 3220, 3230, 3240, 3250, 3260, 3270, 3280, 3290, 3300, 3310, 3320, 3330, 3340, 3350, 3360, 3370, 3380, 3390, 3400, 3410, 3420, 3430, 3440, 3450, 3460, 3470, 3480, 3490, 3500, 3510, 3520, 3530, 3540, 3550, 3560, 3570, 3580, 3590]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - env:
+          KESTREL2_DATA: ${{ runner.temp }}
+          PYTHONPATH: ${{ github.workspace }}
+        run: python count_deep.py ${{ matrix.first }} $(( ${{ matrix.first }} + 10 )) count-${{ matrix.first }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: count-${{ matrix.first }}
+          path: count-${{ matrix.first }}.json
+          if-no-files-found: error
