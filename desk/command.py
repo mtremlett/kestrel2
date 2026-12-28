@@ -51,6 +51,7 @@ from desk import (
     doubt,
     gateway,
     halt,
+    intraday,
     keeper,
     keeper_live,
     kill,
@@ -79,7 +80,7 @@ from desk.lines import TRADED, Line
 from desk.messenger_parts import SMTP, Mail
 from desk.orders import Settings
 from desk.running import ZOO_ON
-from desk.running_notes import DAY, TROUBLE, VENUES, Desk, Saved, _note
+from desk.running_notes import DAY, TROUBLE, VENUES, Desk, Saved, _note, soaking
 from desk.running_parts import order_test_leftovers
 from desk.store import Bar
 from desk.trading_hours import HOUR, trading
@@ -172,6 +173,7 @@ def _desk(root: Path, post: messenger.Post, home: Path) -> Desk:
             clock=(clock := lambda: datetime.now(UTC)),
         ),
         clock=clock,
+        rules=soaking(root, intraday.RULES),
         zoo=(root / ZOO_ON).exists(),  #: the zoo's paper switch, OFF unless its file is there
     )
 
@@ -687,6 +689,7 @@ def rehearse(
     desk = _desk(root / REHEARSALS / f"{now:%Y%m%dT%H%M%S}", post, root.parent)
     #: the desk's switch, rehearsed; its pretend moments ask the broker for no bar
     desk = replace(desk, door=door, fresh=None, clock=None, zoo=(root / ZOO_ON).exists())
+    desk = replace(desk, rules=soaking(root, desk.rules))
     failed, stopped, unrun = _live(desk, moments, clock)
     wrong = _ending(desk, on, now, found, before, door)
     if wrong:
