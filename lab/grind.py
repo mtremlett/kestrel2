@@ -28,7 +28,7 @@ from desk import bars
 from desk.lines import Line
 from desk.spans import Timed
 from desk.store import Bar
-from lab import grid_search, history_bars, ticker_page, universe
+from lab import grid_search, history_bars, known_answers, ticker_page, universe
 from lab.grid_search import Priced
 from lab.presets import STOP_BLOCKS
 
@@ -277,15 +277,15 @@ def _sealed(read: Callable[[Line], Sequence[object]]) -> Callable[[Line], Sequen
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     """`python -m lab.grind 500 [family ...]`: whole ranges, 500 settings this call in all."""
+    known_answers.quiet()
     most, named = int(argv[0]), argv[1:]
     home = Path(env["KESTREL2_DATA"])
     daily = history_bars.Daily(history_bars.database(home), sealed=True)
     folder = home / "grind"
     folder.mkdir(exist_ok=True)
-    lines = order(universe.UNIVERSE)
     ranges = {f: grid_search.WHOLE_RANGES[f] for f in named or grid_search.WHOLE_RANGES}
     frames = {n: _sealed(history_bars.reader(home, n)) for n in FRAMES}
-    sys.stdout.write(walk(ranges, lines, daily, folder, most, 3, frames) + "\n")
+    sys.stdout.write(walk(ranges, order(universe.UNIVERSE), daily, folder, most, 3, frames) + "\n")
     return 0
 
 
