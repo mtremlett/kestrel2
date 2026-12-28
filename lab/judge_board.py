@@ -33,6 +33,7 @@ from lab import (
     card_board,
     card_rows,
     cell,
+    find_row,
     history_bars,
     judge,
     judge_again,
@@ -259,9 +260,9 @@ def _rows(
     """The named strategies' rows on closes and days already whole, then the holding row; `said`
     is a card's or a rule's own words, put before its final answer, joined under the `searched`
     settings it was picked from; `volumes`, the shares each line traded each day, only told of."""
-    mark = judge_tries.mark(max(1, judge_tries.count(tries)))  #: never under the rung's 3.16
+    mark = judge_tries.mark(max(searched, judge_tries.count(tries)))  #: never under 3.16
     proved = _up() if store is None else _proved(store)
-    up = _marked(proved, mark, judge_catalogue_tries.real_money(tries))
+    up = _marked(proved, mark, judge_catalogue_tries.real_money(tries, searched))
     ask = partial(_asked, closes=closes, days=days)
     kept = extend(
         {}, up, ask if store is None else remembered(store, closes, days, ask), judged, limit, names
@@ -405,9 +406,9 @@ def funds() -> tuple[Line, ...]:
 
 
 def _known(only: str | None) -> bool:
-    """Whether the name asked is a faithful card's row; one that is nothing the desk has is refused
-    by name."""
-    card = only in card_board.names()
+    """Whether the name asked is a row with funds of its own, a card's or a find's; one that is
+    nothing the desk has is refused by name."""
+    card = only in card_board.names() or find_row.named(only) is not None
     if only is None or card or not _is_rule(only) or only in search_door.names():
         return card
     if judge_catalogue.refusal(only) == judge_catalogue.Lacks.UNKNOWN.value:
@@ -475,8 +476,10 @@ def _card(
     keep: Path | None,
     take: Callable[..., tuple[str, ...]] | None,
 ) -> tuple[str, ...]:
-    """A faithful card's row judged on its own funds, years, prices and fill, by the same rungs as
-    any other; one not confirmed, not frozen or not held for its years is one line saying so."""
+    """A faithful card's row, or a find's, judged on its own funds, years, prices and fill, by the
+    same rungs as any other; one not confirmed, frozen or held for its years is a line saying so."""
+    if find := find_row.named(name):
+        return find_row.row(find, door, judged, tries, keep, take or _rows)
     if why := card_board.gate(name):
         return (f"{name}: {why}",)
     searched = 1 + len(card_rows.one(name, card_rows.CARDS).says["tried"])  #: RB-923: and its tried
@@ -812,9 +815,10 @@ def _asked_for(argv: Sequence[str]) -> tuple[str | None, bool]:
 
 
 def _lacking(name: str, door: Callable[[Line], Sequence[Bar]]) -> str | None:
-    """The first of the board's funds with a session of the last year missing, and which, its days
-    alone looked at: no look is spent on a year that is not there. A card's row is asked on its own
-    funds, and may not be judged at all."""
+    """The first of the board's funds with a session of the last year missing, and which, by days
+    alone: no look is spent on a year not there. A card's row is asked on its own, if at all."""
+    if find_row.named(name):
+        return find_row.SEALED
     if name in card_board.names():
         if why := card_board.gate(name):
             return why
@@ -847,7 +851,7 @@ def _door(data: Path, only: str | None, opened: bool) -> Callable[[Line], Sequen
 #: the command: `python -m lab.judge_board [<name> | --names | --open-last-year <name>]`
 if __name__ == "__main__":
     if sys.argv[1:] == ["--names"]:  #: judges nothing: how many names, then one a line
-        every = askable()
+        every = (*askable(), *find_row.names(os.environ))
         sys.stdout.write(chr(10).join((f"NAMES {len(every)}", *every)) + chr(10))
         sys.exit(0)
     try:

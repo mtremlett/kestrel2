@@ -31,6 +31,7 @@ from lab import (
     card_board,
     card_freeze,
     card_rows,
+    find_row,
     judge_catalogue,
     judge_final,
     judge_fresh,
@@ -158,9 +159,10 @@ def doubt(name: str, door: Door) -> Wait:
 
 def barred(strategy: str) -> str:
     """Why a card's row may have no ticket whatever its prices say: it is not confirmed or not
-    frozen, or the desk cannot trade it as it was judged; "" when it may, or it is no card's."""
+    frozen, or the desk cannot trade it as it was judged; a find of the search never yet; "" when it
+    may, or it is neither."""
     if strategy not in card_board.names():
-        return ""
+        return find_row.NO_TICKET if find_row.named(strategy) else ""
     if why := card_board.gate(strategy):
         return why
     row = card_rows.one(strategy, card_rows.CARDS)

@@ -3,16 +3,19 @@
 A find, and only a find, is put on the list with its family, setting, line, bar size, stop and the
 count of tries it was picked from. The same find put on twice is kept once; a lead or a refusal is
 refused by name, and a find with no tries is refused, since its luck could not be judged. The file
-holds one line a find, in the order put on, and reading it back gives exactly what was put on.
+holds one line a find, in the order put on, and reading it back gives exactly what was put on. The
+board is asked a find by its `name`, which says all of it, its tries too (`find_row`).
 
 `judge_kept` is the one caller from the per-ticker grind: each line's kept file is judged for each
 of his stops apart, picking on the earlier two thirds of the line's bars and testing on the last
-third, every trade after both legs' costs by the first rung's own rule; the plateau rule names the
-centre, and a find goes on the list with the count of every row the file holds. A trade still open,
-or straddling the cut, is counted in neither third.
-A line's hourly file (`-1h`) is judged alike on its sealed hours, named for the hour.
-`python -m lab.grid_queue` judges the data folder's grind on sealed prices; a file it cannot judge
-is named with its reason, the rest still judged, and the command ends red.
+third, every trade after both legs' costs by the first rung's own rule. The plateau rule names the
+centre on the family's `declared` grid, never on the settings that happened to be tried, so two
+far-apart ones are no neighbours. A find goes on with the count of every try of the whole search,
+on every line of every family, for it was picked from them all. A trade still open, or straddling
+the cut, is counted in neither third. A file named for a time frame (`-1h`) is judged on its bars.
+`python -m lab.grid_queue` judges the data folder's grind on sealed prices, each file once at each
+size under the same code, so a stopped run carries on; a file it cannot judge is named with its
+reason, the rest still judged, and the command ends red.
 """
 
 from __future__ import annotations
@@ -22,16 +25,21 @@ import hashlib
 import json
 import os
 import sys
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from collections import Counter
+from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass, replace
 from decimal import Decimal
+from fractions import Fraction
+from functools import cache
+from itertools import product
 from pathlib import Path
 
+from desk import bars as store
 from desk.lines import Line
 from desk.orders import Charges
 from desk.spans import Timed
 from desk.store import Bar
-from lab import grid_finds, grid_search, history_bars, rung, universe
+from lab import grid_finds, grid_search, history_bars, plateau, rung, universe
 from lab.cell import Cell, Key, Trade
 from lab.grid_finds import Found, Kind
 from lab.grid_search import Priced, day_of
@@ -43,10 +51,14 @@ from lab.rung import Verdict
 #: The waiting list's file name in the data folder.
 WAITING_FILE = "ladder_waiting.jsonl"
 
-#: The bar size a line's hourly kept file is named for and goes on the list as.
-HOURLY_SPAN = "1h"
+#: What was said of each kept file, a line a file: its name, the size it had, the answer and this
+#: mark that the line is whole. The file is named for the code that said it.
+JUDGED_FILE = "grind_judged-{}.tsv"
+LINE_WHOLE = "."
 
-#: The family that names a cell when the caller gives none: only its name tells settings apart.
+CANNOT_STAND = "no plateau can stand yet: no setting has every neighbour of its declared grid tried"
+
+#: The family that names every cell: only its name tells settings apart.
 NAMING_FAMILY = "price_vs_ema_vs_time"
 
 #: A closed trade: the bar it was bought on, the bar it was sold on, the two prices.
@@ -63,6 +75,13 @@ class Entry:
     timeframe: str
     stop: str
     tries: int
+
+    @property
+    def name(self) -> str:
+        """The one name the ladder's board is asked it by."""
+        setting = ".".join(map(str, self.setting))
+        parts = (self.family, setting, self.line, self.timeframe, self.stop, self.tries)
+        return "-".join(("find", *map(str, parts)))
 
 
 def add(
@@ -81,8 +100,8 @@ def add(
     if tries < 1:
         raise ValueError(f"{family} {line}: tries {tries} - a find's luck cannot be judged")
     entry = Entry(family, found.setting, line, timeframe, stop, tries)
-    if entry in waiting(path):
-        return
+    if any(replace(old, tries=tries) == entry for old in waiting(path)):
+        return  #: the search has gone on since: more tries, the same find
     values = [v if isinstance(v, int) else str(v) for v in found.setting]
     row: list[object] = [family, values, line, timeframe, stop, tries]
     with path.open("a", encoding="utf-8") as kept:
@@ -136,17 +155,51 @@ def _verdict(
     return rung.verdict(Key(cell, "grid_queue", key), priced)
 
 
-def _rows(file: Path, key: str) -> list[tuple[Setting, str, list[Made]]]:
-    """The kept rows of a file written for these bars, each trade still open dropped; a file
-    written for any other bars is refused."""
+Rows = list[tuple[Setting, str, list[Made]]]
+
+
+def _rows(file: Path, family: str, grid: Grid) -> tuple[str, Rows]:
+    """The file's key and its rows on the grid, each trade still open dropped; a file whose key
+    names another family is refused."""
+    on = [set(values) for values in grid]
     with file.open(encoding="utf-8") as lines:
-        if (head := json.loads(next(lines))) != key:
-            raise ValueError(f"{file}: written for {head}, not {key}: not judged")
-        return [
+        if (head := str(json.loads(next(lines)))).partition(" ")[0] != family:
+            raise ValueError(f"{file}: written for {head}, not {family}: not judged")
+        return head, [
             (tuple(setting), stop, [_made(*trade) for trade in trades if trade[1] is not None])
             for line in lines
             for setting, stop, trades, *_ in json.loads(line)
+            if all(value in values for value, values in zip(setting, on, strict=True))
         ]
+
+
+@cache
+def declared(family: str) -> Grid:
+    """The grid a family's plateau is read on, known before any result: each parameter's values in
+    the search's whole range, lowest first, one closer than the plateau rule's least step to the
+    one before it left out, as that rule asks."""
+    if family not in grid_search.WHOLE_RANGES:
+        raise ValueError(f"{family} is no family the search walks")
+    grid: list[list[Value]] = []
+    for tried in zip(*grid_search.WHOLE_RANGES[family], strict=True):
+        values: list[Value] = []
+        for value in sorted(set(tried) - {0}):
+            if not values or value >= Fraction(values[-1]) * (1 + Fraction(plateau.STEP)):
+                values.append(value)
+        grid.append(values)
+    return grid
+
+
+def _may_stand(grid: Grid, tried: Collection[Setting]) -> bool:
+    """Whether some tried setting has every neighbour tried: without one no plateau can stand,
+    whatever they earned, and no bar need be read."""
+    ranks = [{value: n for n, value in enumerate(values)} for values in grid]
+    places = {tuple(rank[v] for v, rank in zip(s, ranks, strict=True)) for s in tried}
+    moves = list(product((-1, 0, 1), repeat=len(grid)))
+    return any(
+        all(tuple(p + m for p, m in zip(place, move, strict=True)) in places for move in moves)
+        for place in places
+    )
 
 
 def _made(bought: int, sold: int, paid: str, got: str) -> Made:
@@ -155,11 +208,12 @@ def _made(bought: int, sold: int, paid: str, got: str) -> Made:
 
 
 def _both(
-    base: Cell, key: str, rows: Sequence[tuple[Setting, str, list[Made]]], bars: Sequence[Priced]
+    base: Cell, key: str, rows: Rows, bars: Sequence[Priced]
 ) -> dict[tuple[str, Setting], tuple[Verdict, Verdict]]:
     """Each setting under each stop judged twice: on the trades bought and sold before the cut
     at two thirds of the bars (the picking years) and on those bought after it (the later
-    years); a trade across the cut counts in neither."""
+    years); a trade across the cut counts in neither, and a setting with a half whose trades all
+    gained the same could not be worked out and is left out, as one never tried."""
     cut = len(bars) * 2 // 3
     return {
         (stop, setting): (
@@ -167,6 +221,7 @@ def _both(
             _verdict(base, key, setting, _part(trades, cut, 1), bars),
         )
         for setting, stop, trades in rows
+        if not any(_unvarying(_part(trades, cut, n)) for n in (0, 1))
     }
 
 
@@ -189,12 +244,7 @@ def halves(
     whose trades all gained the same) is left out. The cell
     is the caller's, or the first family's on the first line of the universe."""
     cell = base or Cell(NAMING_FAMILY, universe.UNIVERSE[0], bars[0].day, bars[-1].day)
-    cut = len(bars) * 2 // 3
-    kept = [
-        (r.setting, r.stop, _closed(r))
-        for r in rows
-        if not r.refused and not any(_unvarying(_part(_closed(r), cut, n)) for n in (0, 1))
-    ]
+    kept: Rows = [(r.setting, r.stop, _closed(r)) for r in rows if not r.refused]
     return {k: (a.answer, b.answer) for k, (a, b) in _both(cell, "halves", kept, bars).items()}
 
 
@@ -211,77 +261,122 @@ def _made_of(trade: grid_search.Trade) -> Made:
     return bought, sold, paid, got
 
 
-def _judge_file(file: Path, line: Line, bars: Sequence[Priced], path: Path, timeframe: str) -> None:
-    """Judge each stop of one line's kept file apart and put each find on the list once."""
-    family = file.stem.split("-")[0]
+Reader = Callable[[Line], Sequence[Priced]]  #: a line's bars of one time frame
+
+
+@cache
+def walked() -> dict[str, Line]:
+    """Every line the search walks, his own and then the research list's, by venue and symbol."""
+    return {f"{ln.venue}-{ln.symbol}": ln for ln in (*universe.UNIVERSE, *universe.WATCHLIST)}
+
+
+def _asked(file: Path, frames: Collection[str]) -> tuple[str, Line, str]:
+    """A kept file's family, line and time frame, read from its name: a dash in the line's own name
+    (BRK-B) is no time frame; a line the desk does not list is refused."""
+    family, venue, *rest = file.stem.split("-")
+    timeframe = rest.pop() if len(rest) > 1 and rest[-1] in frames else store.DAILY
+    if (said := "-".join((venue, *rest))) not in walked():
+        raise ValueError(f"{file}: {said} is no line the search walks")
+    return family, walked()[said], timeframe
+
+
+def _judge_file(
+    file: Path, reader: Reader, path: Path, asked: tuple[str, Line, str], tries: Callable[[], int]
+) -> str:
+    """Judge each stop of one kept file apart and put each find on the list once; what was said."""
+    family, line, timeframe = asked
+    grid = declared(family)
+    key, rows = _rows(file, family, grid)
+    if not _may_stand(grid, {setting for setting, _, _ in rows}):
+        return CANNOT_STAND
+    bars = reader(line)
     grid_search.refuse_sealed(bars)
-    key = _key(family, bars)
-    rows = _rows(file, key)
-    base = Cell(family, line, day_of(bars[0]), day_of(bars[-1]))
-    both = _both(base, key, rows, bars)
-    for stop in dict.fromkeys(stop for _, stop, _ in rows):
+    if key != (ours := _key(family, bars)):
+        raise ValueError(f"{file}: written for {key}, not {ours}: not judged")
+    both = _both(Cell(NAMING_FAMILY, line, day_of(bars[0]), day_of(bars[-1])), key, rows, bars)
+    said = []
+    for stop in dict.fromkeys(stop for stop, _ in both):
         picking = {setting: v[0] for (kept, setting), v in both.items() if kept == stop}
         later = {setting: v[1] for (kept, setting), v in both.items() if kept == stop}
-        grid: Grid = [
-            sorted({setting[n] for setting in picking}) for n in range(len(next(iter(picking))))
-        ]
         found = grid_finds.judge(grid, picking, later, timeframe)
+        said.append(found.kind.value)
         if found.kind is Kind.FIND:
-            add(
-                path,
-                found,
-                family=family,
-                line=f"{line.venue}-{line.symbol}",
-                timeframe=timeframe,
-                stop=stop,
-                tries=len(rows),
-            )
+            where = {"line": f"{line.venue}-{line.symbol}", "timeframe": timeframe, "stop": stop}
+            add(path, found, family=family, tries=tries(), **where)
+    return next((k.value for k in Kind if k.value in said), Kind.REFUSED.value)
+
+
+def _code() -> str:
+    """A digest of all that says what a file is told: the first rung, the plateau rule, the rule of
+    a find, this file, the ranges and the cost of a leg. A change of any asks every file again."""
+    told = hashlib.sha256(repr((grid_search.WHOLE_RANGES, grid_search.LEG)).encode())
+    for module in ("rung", "plateau", "grid_finds", "grid_queue"):
+        told.update(Path(__file__).with_name(f"{module}.py").read_bytes())  # bounded: a source file
+    return told.hexdigest()[:16]
+
+
+def _kept(judged: Path) -> dict[str, tuple[int, str]]:
+    """What was said of each file, at its size; a line a stopped run left unended is not read."""
+    if not judged.is_file():
+        return {}
+    with judged.open(encoding="utf-8") as lines:
+        rows = [line.rstrip("\n").split("\t") for line in lines]
+    return {row[0]: (int(row[1]), row[2]) for row in rows if len(row) == 4 and row[3] == LINE_WHOLE}
 
 
 def judge_kept(
-    folder: Path,
-    bars_of: Callable[[Line], Sequence[Bar]],
-    path: Path,
-    hours_of: Callable[[Line], Sequence[Timed]] | None = None,
-) -> dict[str, str]:
-    """Judge every daily and hourly file the grind kept in the folder, and put each find on the
-    list; a file that cannot be judged (an hourly one with no hours given too) is refused by name
-    with its reason, and the files after it are judged."""
-    lines = {(each.venue, each.symbol): each for each in universe.UNIVERSE}
-    refused: dict[str, str] = {}
-    for file in sorted(folder.glob("*.jsonl")):
-        family, *where = file.stem.split("-")
-        hourly = len(where) == 3 and where[2] == HOURLY_SPAN
-        if len(where) != 2 and not hourly:
+    folder: Path, bars_of: Reader, path: Path, frames_of: Mapping[str, Reader] | None = None
+) -> tuple[dict[str, str], Counter[str]]:
+    """Judge every file the grind kept in the folder that is new or has grown since it was last
+    judged, line by line, and put each find on the list: each file that cannot be judged, by name
+    with its reason, and how many were said to be what."""
+    from lab import grind  #: it reads the board, which reads the list kept here
+
+    frames = {store.DAILY: bars_of, **(frames_of or {})}
+    judged = path.with_name(JUDGED_FILE.format(_code()))
+    known, refused = _kept(judged), dict[str, str]()
+    tries = cache(lambda: grind.tries(folder))
+    files = {file.name: file for file in folder.glob("*.jsonl")}
+    for name in sorted(files, key=lambda name: (name.partition("-")[2], name)):
+        file, size = files[name], files[name].stat().st_size
+        if known.get(name, (None, ""))[0] == size:
             continue
         try:
-            if (venue_symbol := (where[0], where[1])) not in lines:
-                raise ValueError(f"{file}: {venue_symbol} is no line of the universe")
-            line = lines[venue_symbol]
-            if hourly and hours_of is None:
-                raise ValueError(f"{file}: no hourly bars were given to judge it on")
-            bars = hours_of(line) if hourly and hours_of else bars_of(line)
-            _judge_file(file, line, bars, path, HOURLY_SPAN if hourly else "daily")
+            asked = _asked(file, frames)
+            said = _judge_file(file, frames[asked[2]], path, asked, tries)
         except ValueError as fault:  # told by name below and in main's red end, never dropped
-            refused[file.name] = str(fault)
-    return refused
+            refused[name] = str(fault)
+            continue
+        known[name] = size, said
+        with judged.open("a", encoding="utf-8") as out:  #: begun anew after one cut short
+            out.write("\n" + "\t".join((name, str(size), said, LINE_WHOLE)))
+    return refused, Counter(answer for _, answer in known.values())
+
+
+def _sealed(read: Callable[[Line], Sequence[object]]) -> Reader:
+    """A time frame's reader held to the sealed year."""
+    return lambda line: [
+        bar for bar in read(line) if isinstance(bar, Timed) and day_of(bar) <= SEALED_TO
+    ]
 
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     """`python -m lab.grid_queue`: judge the grind's folder in the data folder on the lines'
-    sealed daily prices, say each file refused and the finds the list holds; red if any refused."""
+    sealed prices, say each file refused, the count of each answer and the finds the list holds;
+    red if any refused."""
+    from lab import grind  #: as in `judge_kept`
+
     if argv:
         raise ValueError(f"{list(argv)}: the command takes no arguments")
     home = Path(env["KESTREL2_DATA"])
     path = home / WAITING_FILE
-    hours = history_bars.reader(home, HOURLY_SPAN)
-
-    def sealed_hours(line: Line) -> list[Timed]:
-        return [h for h in hours(line) if isinstance(h, Timed) and h.start.date() <= SEALED_TO]
-
-    refused = judge_kept(home / "grind", history_bars.reader(home, sealed=True), path, sealed_hours)
+    frames = {n: _sealed(history_bars.reader(home, n)) for n in grind.FRAMES if n != store.DAILY}
+    daily = history_bars.reader(home, sealed=True)
+    refused, said = judge_kept(home / "grind", daily, path, frames)
     for name, reason in refused.items():
         sys.stdout.write(f"refused {name}: {reason}\n")
+    for answer, count in said.most_common():
+        sys.stdout.write(f"{count} files: {answer}\n")
     sys.stdout.write(f"the ladder's waiting list holds {len(waiting(path))} find(s)\n")
     return 1 if refused else 0
 

@@ -1,0 +1,178 @@
+"""A find of the search ends as an answer of the ladder, under every try it was picked from
+(RB-828)."""
+
+from __future__ import annotations
+
+import json
+import runpy
+import sys
+from collections.abc import Sequence
+from datetime import date, datetime
+from decimal import Decimal
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from desk import venues
+from desk.lines import TAG, Line
+from desk.store import Bar
+from lab import (
+    cell,
+    find_row,
+    grid_queue,
+    grid_search,
+    judge_board,
+    judge_catalogue_tries,
+    judge_results,
+    judge_strategies,
+    judge_ticket,
+    judge_top,
+    judge_traded,
+    judge_trial,
+    judge_tries,
+    universe,
+)
+from lab.grid_queue import Entry
+from lab.judge_book import FULL
+from lab.presets import Overlay
+
+RAN = date(2026, 12, 28)
+FAMILY = "price_vs_ema_vs_time"
+DAYS = venues.sessions("US", date(2003, 1, 2), date(2020, 12, 31))
+GLD = next(ln for ln in universe.UNIVERSE if (ln.venue, ln.symbol) == ("US", "GLD"))
+FIND = Entry(FAMILY, (30,), "US-GLD", "daily", "support_trail", 900_000)
+
+
+def _bars(fund: str) -> list[Bar]:
+    """A made-up fund: long rises and shorter falls, so a 30-day average earns; cash level."""
+    at = np.arange(len(DAYS))
+    swing = 0.0 if fund == "SHY" else 0.004 + 0.001 * (fund == "GLD")
+    moves = swing * np.sign(np.sin(2 * np.pi * at / 44) + 0.2) + 0.0001 * (at % 7)
+    closes = [Decimal(str(round(float(p), 2))) for p in 100 * np.exp(np.cumsum(moves))]
+    opens = [closes[0], *closes[:-1]]
+    rows = zip(DAYS, opens, closes, strict=True)
+    return [Bar(d, o, max(o, c), min(o, c), c, 1_000_000) for d, o, c in rows]
+
+
+HELD = {
+    name + tail: bars
+    for name, bars in ((fund, _bars(fund)) for fund in ("SPY", "GLD", "SHY"))
+    for tail in ("", TAG)
+}
+
+
+def door(line: Line) -> Sequence[Bar]:
+    """The made-up store."""
+    if line.symbol not in HELD:
+        raise ValueError(f"{line.symbol} is not held")
+    return HELD[line.symbol]
+
+
+def _names(home: Path, capsys: pytest.CaptureFixture[str], patch: pytest.MonkeyPatch) -> list[str]:
+    """The names the board's own command prints, its count held to."""
+    patch.setenv("KESTREL2_DATA", str(home))
+    patch.setattr(sys, "argv", ["judge_board", "--names"])
+    patch.delitem(sys.modules, "lab.judge_board", raising=False)
+    capsys.readouterr()
+    with pytest.raises(SystemExit):
+        runpy.run_module("lab.judge_board", run_name="__main__")
+    head, *names = capsys.readouterr().out.splitlines()
+    assert head == f"NAMES {len(names)}"
+    return names
+
+
+def test_a_planted_find_ends_as_a_ladder_answer_and_is_never_asked_twice(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """From the search's own kept file to the final judge's kept answer with no hand: the board
+    prints its name, takes it, asks every rung and keeps the answer; then prints it no more."""
+    folder = tmp_path / "grind"
+    folder.mkdir()
+    settings = [(n,) for n in (24, 27, 30, 33, 37)]
+    grid_search.search(FAMILY, HELD["GLD"], settings, folder / f"{FAMILY}-US-GLD.jsonl")
+    refused, _ = grid_queue.judge_kept(folder, door, tmp_path / grid_queue.WAITING_FILE)
+    asked = [n for n in _names(tmp_path, capsys, monkeypatch) if n.startswith("find-")]
+    assert not refused and asked and all(name.endswith("-15") for name in asked)
+    monkeypatch.setattr(judge_board, "_up", lambda: judge_board.BOARD_RUNGS)  #: proven elsewhere
+    row, _ = judge_board.command(door, RAN, only=asked[0], keep=tmp_path)
+    assert judge_board.FINAL in row and "one of 15 tries, on GLD" in row
+    kept = tmp_path / "judge" / "verdicts.jsonl"
+    (answer,) = [json.loads(line) for line in kept.read_text("utf-8").splitlines()]
+    assert answer["strategy"] == asked[0]
+    assert set(answer["rungs"]) == {rung.name for rung in judge_board.BOARD_RUNGS}
+    assert asked[0] in _names(tmp_path, capsys, monkeypatch)  #: an unproven ladder's is no answer
+    kept.write_text(json.dumps(answer | {"verdict": "refused"}) + "\n", encoding="utf-8")
+    (tmp_path / judge_results.RESULTS).unlink()  #: the same answer beside, unproven too
+    left = [n for n in _names(tmp_path, capsys, monkeypatch) if n.startswith("find-")]
+    assert left == asked[1:]
+
+
+def test_a_finds_row_trades_as_the_search_did_and_counts_every_try_it_was_picked_from() -> None:
+    """Its book buys and sells at the opens the search did; luck's mark, the real-money mark and the
+    final judge's count are those of 900,000 tries and all the desk's rules, never of one."""
+    told: dict[str, object] = {}
+
+    def take(*_given: object, **more: object) -> tuple[str, ...]:
+        told.update(more)
+        return ("a row",)
+
+    assert judge_board.command(door, RAN, only=FIND.name, take=take) == ("a row",)
+    rule = judge_strategies.REGISTERED[FIND.name]
+    assert rule.how is not None and rule.how.fills is not None and rule.again is not None
+    bars = HELD["GLD"]
+    decided = _decided(bars)
+    inside = [any(b <= n and (s is None or n < s) for b, s in decided) for n in range(len(bars))]
+    assert (rule.decided[:, 1] == np.array(inside) * FULL).all() and 0 < sum(inside) < len(bars)
+    assert not rule.decided[:, [0, 2]].any()
+    assert rule.how.fills[:, 1].tolist() == [round(bar.open * 100) for bar in bars]
+    for sessions in (400, 700):  #: decided again on its first sessions alone, it says the same
+        assert (rule.again.cut(sessions) == rule.decided[:sessions]).all()
+    searched = 900_000 + judge_catalogue_tries.ledger()
+    assert told["searched"] == searched
+    assert judge_catalogue_tries.real_money((), searched) == judge_tries.shared(searched) > 5
+    assert judge_catalogue_tries.real_money((), 7) == judge_catalogue_tries.real_money()
+
+
+def _decided(bars: Sequence[Bar]) -> list[tuple[int, int | None]]:
+    """What the search's engine decides for the find: the bars of its buys and its sales."""
+
+    decided = cell.family(FAMILY, bars, [(30,)])[0][Overlay(FIND.stop)]
+    assert not isinstance(decided, str)
+    return decided
+
+
+def test_a_find_the_board_has_no_row_for_is_named_with_why_and_never_among_the_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """London's, the hour's and a pooled find; one whose prices are not held waits in words; a name
+    the search could not have made is refused; and no ticket, ranking or pound figure takes one."""
+    rows = {
+        ("LSE-VUSA", "daily"): "not New York's",
+        ("US-GLD", "1h"): "rungs read daily closes",
+        ("a list", "daily"): "pooled over a list",
+    }
+    file = tmp_path / grid_queue.WAITING_FILE
+    lines = [[FAMILY, [30], line, frame, "fixed", 9] for line, frame in rows]
+    file.write_text("".join(json.dumps(row) + "\n" for row in lines), encoding="utf-8")
+    for entry, why in zip(grid_queue.waiting(file), rows.values(), strict=True):
+        assert why in find_row.unasked(entry)
+    (skipped,) = judge_board.command(door, RAN, only=grid_queue.waiting(file)[0].name)
+    assert "skipped" in skipped and "not New York's" in skipped
+    assert not [n for n in _names(tmp_path, capsys, monkeypatch) if n.startswith("find-")]
+    absent = Entry(FAMILY, (30,), "US-BRK-B", "daily", "fixed", 9)
+    assert find_row.named(absent.name) == absent
+    (waits,) = judge_board.command(door, RAN, only=absent.name)
+    assert "WAITS DATA" in waits and "BRK-B" in waits
+    for odd in (FIND.name.replace("-30-", "-300-"), FIND.name.replace("900000", "0")):
+        with pytest.raises(judge_board.Refused, match="no find the search could have made"):
+            judge_board.command(door, RAN, only=odd)
+    assert judge_ticket.barred(FIND.name) == find_row.NO_TICKET
+    assert isinstance(judge_traded.read(FIND.name, door, {}), judge_traded.NotJudged)
+    assert judge_board._lacking(FIND.name, door) == find_row.SEALED
+    monkeypatch.setattr(judge_trial, "sound", lambda _: {FIND.name: {}})
+    monkeypatch.setattr(judge_results, "newest", lambda _: {})
+    monkeypatch.setattr(judge_top, "why_out", lambda _: "")
+    monkeypatch.setattr(judge_top, "ranked", lambda names, *_: (RAN, "up", dict.fromkeys(names)))
+    ranked = judge_top.rank(tmp_path, door, datetime(2026, 12, 28))
+    assert "its own funds" in ranked["out"][FIND.name] and not ranked["figures"]

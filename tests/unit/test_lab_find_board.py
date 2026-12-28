@@ -36,7 +36,7 @@ def test_a_find_is_judged_on_days_after_its_search_alone_and_under_every_try(
     bars, few, many = _bars(), 15, 10**30
     find = Found(Kind.FIND, (10,), "(10,) 2 deep and earns on later years")
     where = {"family": "price_vs_ema_vs_time", "timeframe": "daily", "stop": "fixed"}
-    for tries, line in ((few, "LSE-VUSA"), (many, "LSE-VUSA"), (few, "funds")):
+    for tries, line in ((few, "LSE-VUSA"), (many, "LSE-ISF"), (few, "funds")):
         path = tmp_path / grid_queue.WAITING_FILE
         grid_queue.add(path, find, tries=tries, line=line, **where)
     lucky, picked, pooled = grid_queue.waiting(path)

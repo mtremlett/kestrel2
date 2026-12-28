@@ -4,17 +4,20 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from itertools import product
 from pathlib import Path
 
 import pytest
 
+from desk.lines import Line
 from desk.spans import Timed
 from desk.store import Bar
 from lab import grid_queue, grid_search, universe
 from lab.grid_finds import Found, Kind
+from lab.plateau import Grid, Setting
 from lab.rung import Answer
 
 FAMILY = "price_vs_ema_vs_time"
@@ -85,10 +88,10 @@ def _plant(folder: Path, bars: Sequence[Bar | Timed], later_30_earns: bool) -> N
     folder.mkdir(exist_ok=True)
     key = f"{FAMILY} {hashlib.sha256(repr(tuple(bars)).encode()).hexdigest()}"
     lines = [json.dumps(key)]
-    for value in (10, 20, 30, 40, 50):
+    for value in (24, 27, 30, 33, 37):
         rows = []
         for stop in ("fixed", "support_trail", "atr_ratchet"):
-            earns = stop == "fixed" and value in (20, 30, 40)
+            earns = stop == "fixed" and value in (27, 30, 33)
             after = earns and (value != 30 or later_30_earns)
             trades = _trades(earns, after)
             rows.append([[value], stop, trades, 0.0, 0.0, 0.0, None, ""])
@@ -116,7 +119,8 @@ def test_the_grinds_kept_rows_put_their_one_find_on_the_ladders_list_once(tmp_pa
     grid_queue.judge_kept(folder, bars_of, path)
     assert path.read_bytes() == kept
 
-    other, none = tmp_path / "other", tmp_path / "none.jsonl"
+    other, none = tmp_path / "other", tmp_path / "apart" / "none.jsonl"
+    none.parent.mkdir()
     _plant(other, bars, later_30_earns=False)
     grid_queue.judge_kept(other, bars_of, none)
     assert grid_queue.waiting(none) == ()
@@ -213,7 +217,8 @@ def test_the_grinds_hourly_kept_file_is_judged_on_the_lines_hours_and_joins_the_
     tmp_path: Path,
 ) -> None:
     """A line's hourly kept file is judged on its hourly bars, never passed over unsaid: its
-    one find joins the list beside the daily one, named for the hour, and run again adds none."""
+    one find joins the list beside the daily one, named for the hour, each picked from the tries of
+    both files, and run again adds none."""
     flat = Decimal(100)
     days = [Bar(d, flat, flat, flat, flat, 1000) for d in _days(1500)]
     hours = _hours(1500)
@@ -223,17 +228,120 @@ def test_the_grinds_hourly_kept_file_is_judged_on_the_lines_hours_and_joins_the_
     _plant(hourly, hours, later_30_earns=True)
     (hourly / f"{FAMILY}-LSE-VUSA.jsonl").rename(folder / f"{FAMILY}-LSE-VUSA-1h.jsonl")
 
-    refused = grid_queue.judge_kept(folder, lambda _line: days, path, hours_of=lambda _l: hours)
-    assert refused == {}
+    refused = grid_queue.judge_kept(
+        folder, lambda _line: days, path, frames_of={"1h": lambda _l: hours}
+    )
+    assert refused == ({}, {"find": 2})
     assert set(grid_queue.waiting(path)) == {
-        grid_queue.Entry(FAMILY, (30,), "LSE-VUSA", "daily", "fixed", 15),
-        grid_queue.Entry(FAMILY, (30,), "LSE-VUSA", "1h", "fixed", 15),
+        grid_queue.Entry(FAMILY, (30,), "LSE-VUSA", "daily", "fixed", 30),
+        grid_queue.Entry(FAMILY, (30,), "LSE-VUSA", "1h", "fixed", 30),
     }
     kept = path.read_bytes()
-    grid_queue.judge_kept(folder, lambda _line: days, path, hours_of=lambda _l: hours)
+    grid_queue.judge_kept(folder, lambda _line: days, path, frames_of={"1h": lambda _l: hours})
     assert path.read_bytes() == kept
 
-    none = tmp_path / "none.jsonl"
-    assert list(grid_queue.judge_kept(folder, lambda _line: days, none)) == [
-        f"{FAMILY}-LSE-VUSA-1h.jsonl"
+    apart = tmp_path / "apart"
+    apart.mkdir()
+    alone, _ = grid_queue.judge_kept(folder, lambda _line: days, apart / "none.jsonl")
+    assert list(alone) == [f"{FAMILY}-LSE-VUSA-1h.jsonl"]
+
+
+def _file(folder: Path, name: str, bars: Sequence[Bar], values: Mapping[Setting, bool]) -> Path:
+    """A kept file by this name: each setting under the fixed stop, earning in both parts or not."""
+    folder.mkdir(exist_ok=True)
+    family = name.partition("-")[0]
+    key = f"{family} {hashlib.sha256(repr(tuple(bars)).encode()).hexdigest()}"
+    rows = [
+        [[value, "fixed", _trades(earns, earns), 0.0, 0.0, 0.0, None, ""]]
+        for value, earns in values.items()
     ]
+    file = folder / f"{name}.jsonl"
+    file.write_text("\n".join(map(json.dumps, [key, *rows])) + "\n", encoding="utf-8")
+    return file
+
+
+def test_a_lucky_setting_or_a_few_far_apart_make_no_find_however_they_earn(tmp_path: Path) -> None:
+    """The spaced look's three averages, 5, 103 and 201 days, all earn: they are no neighbours, so
+    no bar is read for them. One lucky average among five neighbours is refused too."""
+    bars, path = _flat(1500), tmp_path / "waiting.jsonl"
+    folder = tmp_path / "grind"
+    _file(
+        folder, f"{FAMILY}-US-GLD", bars, dict[Setting, bool].fromkeys(((5,), (103,), (201,)), True)
+    )
+
+    def none(_line: object) -> Sequence[Bar]:
+        raise AssertionError("a bar was read for a file no plateau can stand in")
+
+    assert grid_queue.judge_kept(folder, none, path) == ({}, {grid_queue.CANNOT_STAND: 1})
+    alone: dict[Setting, bool] = {(value,): value == 30 for value in (24, 27, 30, 33, 37)}
+    _file(folder, f"{FAMILY}-US-SPY", bars, alone)
+    said = grid_queue.judge_kept(folder, lambda _line: bars, path)
+    assert said == ({}, {grid_queue.CANNOT_STAND: 1, "refused": 1})
+    assert grid_queue.waiting(path) == ()
+
+
+def test_a_stopped_run_carries_on_and_a_file_is_judged_again_only_when_it_has_grown(
+    tmp_path: Path,
+) -> None:
+    """Stopped at its second line, the next run reads that line alone, a line of its record cut
+    short or not; a third run reads none; a
+    file that grew is read again, and its find, now of more tries, is still one entry."""
+    bars, path, folder = _flat(1500), tmp_path / "waiting.jsonl", tmp_path / "grind"
+    earns: dict[Setting, bool] = dict.fromkeys(((24,), (27,), (30,), (33,), (37,)), True)
+    for name in ("GLD", "SPY"):
+        _file(folder, f"{FAMILY}-US-{name}", bars, earns)
+    read: list[str] = []
+
+    def door(line: Line, stops: bool = False) -> Sequence[Bar]:
+        read.append(line.symbol)
+        if stops and line.symbol == "SPY":
+            raise KeyboardInterrupt
+        return bars
+
+    with pytest.raises(KeyboardInterrupt):
+        grid_queue.judge_kept(folder, lambda line: door(line, stops=True), path)
+    (judged,) = tmp_path.glob("*.tsv")
+    with judged.open("a", encoding="utf-8") as torn:
+        torn.write(f"\n{FAMILY}-US-SPY.jsonl\t12")
+    grid_queue.judge_kept(folder, door, path)
+    grid_queue.judge_kept(folder, door, path)
+    assert read == ["GLD", "SPY", "SPY"]
+    was = grid_queue.waiting(path)
+    assert [entry.line for entry in was] == ["US-GLD", "US-SPY"]
+    _file(folder, f"{FAMILY}-US-SPY", bars, {(21,): False, **earns})
+    grid_queue.judge_kept(folder, door, path)
+    assert read[3:] == ["SPY"] and grid_queue.waiting(path) == was
+
+
+def test_a_find_of_every_family_the_search_walks_joins_the_list_and_no_other_familys(
+    tmp_path: Path,
+) -> None:
+    """Every family whose own ranges can show a plateau gives its planted find under its own name,
+    a dash in the line's name and all; the three with under three values of a setting a tenth apart
+    can show none, and a family nobody walks is refused by name."""
+    bars, path, folder = _flat(1500), tmp_path / "waiting.jsonl", tmp_path / "grind"
+    too_few = ("z_score_mean_revert", "rsi_mean_revert", "ema_pullback_reclaim")
+    for family, tried in grid_search.WHOLE_RANGES.items():
+        whole = set(tried)
+        grid = grid_queue.declared(family)
+        at = next((s for s in product(*grid) if _block(grid, s) <= whole and _block(grid, s)), None)
+        assert (at is None) == (family in too_few)
+        if at is not None:
+            _file(folder, f"{family}-US-BRK-B", bars, dict.fromkeys(_block(grid, at), True))
+    _file(folder, "made_up-US-BRK-B", bars, {(30,): True})
+    refused, _ = grid_queue.judge_kept(folder, lambda _line: bars, path)
+    assert list(refused) == ["made_up-US-BRK-B.jsonl"] and "no family" in str(refused)
+    found = [(entry.family, entry.line) for entry in grid_queue.waiting(path)]
+    assert found == [(f, "US-BRK-B") for f in sorted(grid_search.WHOLE_RANGES) if f in str(found)]
+    assert len(found) == len(list(folder.glob("*.jsonl"))) - 1
+    own = next(ln for ln in universe.WATCHLIST if ln not in universe.UNIVERSE)
+    _file(folder, f"{FAMILY}-{own.venue}-{own.symbol}", bars, {(30,): True})
+    assert len(grid_queue.judge_kept(folder, lambda _line: bars, path)[0]) == 1  #: his own is known
+
+
+def _block(grid: Grid, setting: Setting) -> set[Setting]:
+    """A setting and its every neighbour on the grid; none where it stands on an edge."""
+    ranks = [values.index(value) for values, value in zip(grid, setting, strict=True)]
+    if any(n in (0, len(values) - 1) for n, values in zip(ranks, grid, strict=True)):
+        return set()
+    return set(product(*(values[n - 1 : n + 2] for n, values in zip(ranks, grid, strict=True))))

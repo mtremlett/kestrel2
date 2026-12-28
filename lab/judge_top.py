@@ -34,6 +34,7 @@ from desk.orders import strategy_of
 from desk.store import Bar
 from lab import (
     card_board,
+    find_row,
     history_bars,
     judge_board,
     judge_counted,
@@ -132,8 +133,8 @@ def rank(data: Path, door: Door, at: datetime, fresh: Door | None = None) -> dic
     out |= {name: stale for name in judge_results.newest(data) if name not in sound}
     form = "a month-end form is ranked only as its daily strategy"
     out |= {name: form for name in out if name.endswith(AT_MONTH_ENDS_TAIL)}
-    own = "a card's row trades its own funds and is not ranked among the ten kinds yet"
-    out |= {name: own for name in card_board.names() & set(out)}
+    own = "a card's row or a find trades its own funds and is not ranked among the ten kinds yet"
+    out |= {name: own for name in out if name in card_board.names() or find_row.named(name)}
     day, now, figures = ranked([n for n, why in out.items() if not why], door, weather.trend)
     if fresh:
         shares = judge_board.funds()[0]

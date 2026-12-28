@@ -47,7 +47,8 @@ def ledger(extra: Iterable[judge_tries.Try] = ()) -> int:
     return judge_tries.count((*extra, *tried(month_ends)))
 
 
-def real_money(extra: Iterable[judge_tries.Try] = ()) -> float:
-    """THE MARK FOR REAL MONEY: the strictest count, 5% shared over the whole `ledger`, never under
-    the mark that stood before it."""
-    return max(BATCH_MARK, judge_tries.shared(ledger(extra)))
+def real_money(extra: Iterable[judge_tries.Try] = (), searched: int = 1) -> float:
+    """THE MARK FOR REAL MONEY: the strictest count, 5% shared over the whole `ledger`, or over the
+    `searched` settings a row was picked from where they are more (a find's, the ledger counted in
+    them), never under the mark that stood before it."""
+    return max(BATCH_MARK, judge_tries.shared(max(searched, ledger(extra))))
