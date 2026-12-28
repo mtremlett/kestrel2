@@ -17,10 +17,11 @@ from enum import Enum
 import numpy as np
 
 UNIT_JUMP = 20  #: an overnight move of this many times, up or down, is two units
-FALSE_SPLITS = (2, 3, 4, 5, 10)  #: the shares-for-one splits a fall can be mistaken for
+#: the shares for one a fall can be mistaken for, or, turned over, a rise: 3 for 2 and 5 for 2 too
+FALSE_SPLITS = (1.5, 2, 2.5, *range(3, UNIT_JUMP))
 MIN_SESSIONS = 252  #: sessions a line needs before its first judged day
 WITHIN = 0.02  #: how near a split's price ratio a move must be to count as that split
-NO_SPLIT_ABOVE = 0.52  #: past a 2-for-1 fall's reach: above it only a UNIT_JUMP is refused
+NO_JUMP = 1.45  #: under the reach of a 3 for 2, up or down: a smaller move is nobody's split
 
 
 @dataclass(frozen=True)
@@ -42,20 +43,37 @@ def _near(move: float, ratio: float) -> bool:
     return abs(move / ratio - 1) <= WITHIN
 
 
+def _split(move: float) -> str:
+    """The split or consolidation a move is the size of, in words, or nothing."""
+    for shares in FALSE_SPLITS:
+        many, one = (int(2 * shares), 2) if shares % 1 else (int(shares), 1)
+        if _near(move, 1 / shares):
+            return f"a {many}-for-{one} split"
+        if _near(move, shares):
+            return f"a {one}-for-{many} consolidation"
+    return ""
+
+
 def refusal(
-    days: Sequence[str], closes: Sequence[float], splits: Mapping[str, int]
+    days: Sequence[str],
+    closes: Sequence[float],
+    splits: Mapping[str, float],
+    real: Mapping[str, float] | None = None,
+    units_alone: bool = False,
 ) -> Refusal | None:
     """The first day the line's closes cannot be one unit, or None when it is fit.
 
-    `splits` maps a day to the shares gained for one held (2 is two-for-one) and explains a move
-    on that day to its price ratio; any other move of 20 times or more, or within 2% of a 2, 3, 4,
-    5 or 10-for-1 fall, is refused."""
+    `splits` maps a day to the shares gained for one held (2 is two-for-one, 0.1 a ten-to-one
+    consolidation) and explains a move on that day to its price ratio; `real` maps the day of
+    a move confirmed as the market's own to its size, which this one must be; none of 20 times or
+    more is. Any such, or any other within 2% of a split of `FALSE_SPLITS` either way, is refused;
+    the second waits to be checked, and `units_alone` asks of the first only."""
     if len(days) != len(closes):
         raise ValueError(f"{len(days)} days but {len(closes)} closes")
     price = np.asarray(closes, dtype=np.float64)
     with np.errstate(divide="ignore", invalid="ignore"):
         moves = price[1:] / price[:-1]
-    looked = ~((moves > NO_SPLIT_ABOVE) & (moves < UNIT_JUMP))  # the few days worth a look
+    looked = ~((moves > 1 / NO_JUMP) & (moves < NO_JUMP))  # the few days worth a look
     for k in np.flatnonzero(looked):
         day, before, after = days[k + 1], closes[k], closes[k + 1]
         move = after / before
@@ -64,9 +82,12 @@ def refusal(
             continue
         if move >= UNIT_JUMP or move <= 1 / UNIT_JUMP:
             return Refusal(day, before, after, f"a move of {move:g} times is two units")
-        for ratio in FALSE_SPLITS:
-            if _near(move, 1 / ratio):
-                return Refusal(day, before, after, f"a {ratio}-for-1 split nobody recorded")
+        true = (real or {}).get(day)
+        if units_alone or (true is not None and _near(move, true)):
+            continue
+        if size := _split(move):
+            why = f"{size} nobody recorded, or a true move: it waits to be checked"
+            return Refusal(day, before, after, why)
     return None
 
 

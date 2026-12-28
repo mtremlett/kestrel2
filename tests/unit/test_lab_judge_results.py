@@ -11,7 +11,13 @@ import pytest
 from numpy.typing import NDArray
 
 from lab import judge_board as jb
-from lab import judge_final, judge_path, judge_results, judge_rung_survival, judge_strategies
+from lab import (
+    judge_final,
+    judge_path,
+    judge_results,
+    judge_rung_survival,
+    judge_strategies,
+)
 from lab.judge_final import Final, Said, Verdict
 from lab.judge_holdings import Holdings
 
