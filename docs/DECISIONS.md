@@ -3590,3 +3590,5 @@ A later change adds a host to `SOURCES` (tests/guards/test_guards.py) with its r
 Looked at that day. On: www.cftc.gov, mba.tuck.dartmouth.edu. Off: www.ishares.com, whose terms (BlackRock's, which it links) refuse "any robot, spider" without permission; and every sec.gov host: the SEC asks a program to name a contact, so it waits until the operator gives a contact address of their choice.
 Room: the 13 Nov entry on Fable's figure and its 97% switch, the runner's own matter and since overtaken, is removed. Git keeps it.
 Check: tests/guards/test_guards.py::test_a_free_source_is_listed_only_beside_its_whole_record
+
+His words, Mon 28 Dec 2026: "increase to 50,000 in this time of development.", on the lab ceiling (`phases:3-money-paper:lab_lines`, 41,000 to 50,000), answering the chat seat: "Your strategy code is full again at 41,000 lines".
