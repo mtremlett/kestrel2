@@ -705,8 +705,8 @@ def test_no_test_here_judges_a_hundred_planted_worlds_one_after_another() -> Non
             and ast.unparse(call.args[0].func) == "planted_market"
             for call in ast.walk(comp)
         )
-        for loop in comp.generators if not isinstance(comp, ast.For) else [comp]:
-            seeds = loop.iter
+        iters = [comp.iter] if isinstance(comp, ast.For) else [g.iter for g in comp.generators]
+        for seeds in iters:
             if judged and isinstance(seeds, ast.Call) and ast.unparse(seeds.func) == "range":
                 bounds = [ast.literal_eval(arg) for arg in seeds.args]
                 count = bounds[0] if len(bounds) == 1 else bounds[1] - bounds[0]
