@@ -766,3 +766,7 @@ PLAN is not a lane's. A line counts only the settings asked: older rows in a fil
 count as tries. grid-week: the restart and re-date are runner ops and docs/PLAN.md, neither a
 lane's; by his "always go with recommended", left to the runner (job on current main, wait set to
 the restart date plus 7 days).
+
+## 28 Dec: kept files judged on the wave neighbourhood (RB-1114)
+- The plateau stands on the declared grid of `lab/search_waves.toml`, so a declared value the file
+  lacks counts as never tried. A family with no wave is refused like a file with none of its own.
