@@ -798,5 +798,3 @@ Options: restart the week job now and re-date its wait to 3 Jan, or leave it hel
 restart is runner ops and PLAN is not this lane's; this session did not restart it and says so.
 
 ## 28 Dec: grid-week restart left to the runner (ruling "always go with recommended"); PLAN not ours.
-
-- 28 Dec: grid-week restart and re-dated wait are runner work, PLAN is not this lane's: not done. His words: "please always go with recommended to avoid waiting for me to attend".
