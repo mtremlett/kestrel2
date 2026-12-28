@@ -1940,6 +1940,11 @@ number moves a step and when any part (stop, exit, filter) is left out. Before y
   Seen failing: 28 Dec 2026, the weather names only up, down and warming; no day can be named choppy.
   Done when: the test named in check: shows a hand-worked series named warming, choppy and trending day by day as worked by hand, and cutting off the later days changes none of the earlier names.
   {id: rungs-weather-names-a-choppy-market; outcome: ag; goal: AG; files: lab/weather.py, tests/unit/test_lab_weather.py; evidence: his-2026-12-28; check: tests/unit/test_lab_weather.py::test_chop_labels_are_the_hand_worked_ones_and_future_blind}
+- [ ] **The nightly best-five note opens by saying how many kinds of weather are short of five strategies, and by how many** Part of RB-1118. He asked on 28 Dec for at least five sound strategies standing ready for each kind of weather, and the north star counts the kinds with fewer than five; the note lists each kind's places but never says plainly how many kinds fall short, so the gap he must see each night is hidden in the lines below.
+  Must be true: the first line of the nightly best-five note says how many of the weather's kinds hold fewer than five strategies, out of how many kinds there are, and how many each such kind still needs; it counts whatever kinds the weather has, so the new kinds join the count when they land; nothing is ranked, admitted or kept out differently.
+  Seen failing: 28 Dec 2026, the note's head names the prices' day and the count standing only; with one strategy in up and none in down it never says that both kinds are short.
+  Done when: the test named in check: runs the nightly note with one strategy placed in up and none in down, and finds its first line saying two of two kinds are short of five, up needing four and down five.
+  {id: rungs-best-five-note-counts-kinds-short-of-five; outcome: ag; goal: AG; files: lab/judge_top.py, tests/unit/test_lab_judge_top.py; evidence: his-2026-12-28; check: tests/unit/test_lab_judge_top.py::test_the_nightly_note_opens_with_the_kinds_short_of_five}
 
 ## Phase 5 — the edge
 
