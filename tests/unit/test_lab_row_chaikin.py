@@ -15,7 +15,10 @@ def _held(shapes: list[Shape]) -> list[int]:
     bars = [
         Bar(
             date(2018, 1, 8) + timedelta(n // 5 * 7 + n % 5),
-            *(Decimal(str(p)) for p in (o, h, lo, c)),
+            Decimal(str(o)),
+            Decimal(str(h)),
+            Decimal(str(lo)),
+            Decimal(str(c)),
             v,
         )
         for n, (o, h, lo, c, v) in enumerate(shapes)
