@@ -793,3 +793,6 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
   re-pinning); new rules written for the test (more code than the change). Scene 7 and the nightly
   worlds still trade the five: they run in child processes or share the golden run, a step of their
   own. Check: tests/unit/test_simcity_fills.py::test_a_trailed_world_trails_a_rule_outside_the_five.
+
+### 2026-12-28 - the weekly line tells the gate's stopped signals limit by limit (money-weekly-line-says-what-each-limit-saved-or-cost)
+- A limit is the refusal's words without the order's name, its line's symbol and its numbers (a number naming a thing, as 200-day, stays). A mean of exactly nothing gets neither word. The gate's one mean over all limits is gone, its count stays. Options: keep the line's symbol (one limit then splits by line). Told only, no limit moves. Check: tests/unit/test_day_told_each_limit.py::test_each_limits_stopped_signals_are_told_apart_with_what_they_saved_or_cost.
