@@ -87,6 +87,7 @@ def turnover_broken(line: TurnoverLine, paper_turnover: float) -> str:
 
 
 COST_TIMES = 1.25
+ONE_SHARE = "one share"  # the size a cost line is worked out at; a line without it is old
 
 
 @dataclass(frozen=True)
@@ -96,6 +97,7 @@ class CostLine:
     cost: float
     backtest_cost: float
     written: date
+    size: str = ONE_SHARE
 
 
 def one_share_costs(prices: Sequence[float], costs: Costs) -> list[float]:
@@ -264,9 +266,11 @@ def _line(kind: type[_Line], data: dict[str, Any]) -> _Line:
 
 
 def kept(folder: Path, strategy: str) -> Board | None:
-    """The strategy's kept lines, or None when it has none."""
+    """The strategy's kept lines, or None when it has none or its cost line names no size. Read only
+    by `keep` and the handoff, both of which treat None as no ticket yet; `keep` then patches the
+    old cost line alone, so the other three lines are never lost."""
     data = _read(folder / DEATH_LINES_FILE).get(strategy)
-    if data is None:
+    if data is None or "size" not in data["cost"]:
         return None
     return Board(
         _line(Deaths, data["fall"]),
@@ -276,18 +280,29 @@ def kept(folder: Path, strategy: str) -> Board | None:
     )
 
 
-def keep(folder: Path, strategy: str, board: Board) -> None:
+def keep(folder: Path, strategy: str, board: Board) -> str | None:
     """Keep the lines once, the file swapped in whole; the same again changes nothing, a different
-    set is refused."""
+    set is refused. A cost line kept with no size is replaced alone, the words naming both."""
     existing = kept(folder, strategy)
     if existing is not None:
         if existing != board:
             raise ValueError(f"{strategy}: lines already kept differ; a fresh judgement is needed")
-        return
+        return None
     path = folder / DEATH_LINES_FILE
     everything = _read(path)
-    everything[strategy] = _stored(board)
+    old = everything.get(strategy)
+    if old is None:
+        everything[strategy] = _stored(board)
+        said = None
+    else:
+        old_cost = float(str(old["cost"]["cost"]))
+        old["cost"] = _stored(board)["cost"]
+        said = (
+            f"{strategy}: cost line kept at {old_cost:.2%} before one share is replaced by "
+            f"{board.cost.cost:.2%}; the other three lines stay as kept"
+        )
     _keep(path, json.dumps(everything, indent=1, sort_keys=True))
+    return said
 
 
 BACKTEST_DAYS = 2520
