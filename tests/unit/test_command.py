@@ -508,11 +508,12 @@ def test_a_real_step_is_followed_by_the_hourly_pnl_once_an_hour(
     told, post = Mock(return_value="the day so far"), Mock(side_effect=range(1, 9))
     monkeypatch.setattr(pnl, "told", told)
     monkeypatch.setattr(conformance_tape, "told", lambda *_: "")  #: its own test: progress's
+    monkeypatch.setattr(pnl, "spans_told", lambda *_: ", spans")
     _world(monkeypatch)
     desk, open_london = command._desk(tmp_path, post, tmp_path), MON.replace(hour=9, minute=0)
     for moment in (open_london, open_london + timedelta(minutes=5), open_london.replace(hour=10)):
         command.hourly(desk, moment)
-    assert [call.args[0] for call in post.call_args_list] == ["the day so far"] * 2
+    assert [call.args[0] for call in post.call_args_list] == ["the day so far, spans"] * 2
     assert told.call_args.args[-1] == open_london.replace(hour=10)
     post = Mock(side_effect=range(1, 9))
     monkeypatch.setattr(pnl, "told", Mock(side_effect=AssertionError("profit told while down")))

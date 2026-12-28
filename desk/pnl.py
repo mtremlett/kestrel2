@@ -19,9 +19,12 @@ from desk.broker import Fill
 from desk.day_parts import records
 from desk.lines import YARDSTICK, Line
 from desk.orders import charges, leg_of, pennies
+from desk.spans import Five, Timed
 from desk.store import Bar
 
 BAR = timedelta(minutes=5)
+#: each span of bars by its width in minutes: his name for it and the store's
+BAR_WIDTHS = {1: ("1m", "1m"), 5: ("5m", bars.FIVE), 60: ("1h", "1h")}
 
 
 class Mood(Enum):
@@ -121,6 +124,46 @@ def _notice(
         return []
     who = ", ".join(unpriced)
     return [f"⚠️ No fresh price for {who}: the day's figure holds them at the {since[6:]}"]
+
+
+def late_spans(now: datetime, newest: Mapping[int, datetime | None], shut: bool) -> list[str]:
+    """A line for each span (by its width in minutes) whose newest bar today is missing, or older
+    than two of its widths; none while the market is shut."""
+    said = []
+    for width, at in {} if shut else newest.items():
+        if at is None:
+            said.append(f"⚠️ {BAR_WIDTHS[width][0]} bars missing: none today")
+        elif now - at > timedelta(minutes=2 * width):
+            age = (now - at) // timedelta(minutes=1)
+            said.append(f"⚠️ {BAR_WIDTHS[width][0]} bars late: the newest is {age} min old")
+    return said
+
+
+def _newest(hot: Path, line: Line, span: str, now: datetime) -> datetime | None:
+    """The start of a line's newest bar of a span today in the fast store; none if it has none."""
+    try:
+        since = datetime.combine(now.date(), time(), UTC)
+        held: Sequence[Five | Timed] = (
+            bars.five(hot, line, since, now)
+            if span == bars.FIVE
+            else bars.timed(hot, line, span, since, now)
+        )
+    except (FileNotFoundError, LookupError):  #: never held: the span is told missing
+        return None
+    return held[-1].start if held else None
+
+
+def spans_told(hot: Path, lines: Sequence[Line], now: datetime) -> str:
+    """The late or missing spans across the lines whose market is open, each on its own line. A
+    span is not asked about until its market has been open for two of its widths."""
+    open_now = [(line, hours) for line in lines if (hours := venues.open_at(line.venue, now))]
+    since = min((hours.open for _, hours in open_now), default=now)
+    newest = {
+        width: max(filter(None, (_newest(hot, x, span, now) for x, _ in open_now)), default=None)
+        for width, (_, span) in BAR_WIDTHS.items()
+        if now - since >= timedelta(minutes=2 * width)
+    }
+    return "".join(f"\n{said}" for said in late_spans(now, newest, shut=not open_now))
 
 
 def report(

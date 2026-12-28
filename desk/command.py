@@ -708,6 +708,7 @@ def hourly(desk: Desk, now: datetime) -> None:
             return pnl.down(now, since) + bar_rounds.zoo_hour(desk.root, now, down=True)
         daily = desk.held(today)[0]
         told = pnl.told(desk.root, desk.hot, daily, desk.rates(today), desk.room.capital, now)
+        told += pnl.spans_told(desk.hot, list(daily), now)
         told += tape.told(
             desk.root.parent / tape.RUNS_HOME, now
         )  #: conformance's streak (his 3 Dec)
