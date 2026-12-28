@@ -1003,6 +1003,11 @@ check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1,
   Measured on main: 308 and 320 characters for the two causes, at 78174a654.
   Done when: the test reads the line for a closed port, for silence and for Sunday, each 200 characters or fewer with those words kept.
   {id: paper-gateway-lines-are-short-on-his-phone; outcome: fl; goal: FL; files: desk/gateway.py, tests/unit/test_gateway_short.py, tests/unit/test_gateway.py; evidence: his-2026-12-23; check: tests/unit/test_gateway_short.py::test_the_gateways_lines_for_him_are_two_short_sentences_each}
+- [ ] **His hourly message names each bar span, one minute, five minutes and the hour, whose newest bar is late or missing** Part of RB-1125: the intraday soak is to prove the greenkeeper fills both price stores on time, and nothing tells him when one span falls behind.
+  Must be true: in a session, a span whose newest bar is older than two of its own widths is named late with its age in minutes, a span with no bar today is named missing, a span on time is not named, and no span is named while its market is shut.
+  Seen failing: 28 Dec 2026, the hourly message tells only lines with no fresh price and never which span of bars is late; the soak row asks for it.
+  Done when: the test feeds the hour's newest bar of each span and sees one late, one missing and one on time told exactly so, and nothing when the market is shut.
+  {id: paper-hourly-names-each-late-or-missing-bar-span; outcome: fl; goal: FL; files: desk/pnl.py, tests/unit/test_pnl_fresh.py; evidence: his-2026-12-27; check: tests/unit/test_pnl_fresh.py::test_each_bar_span_late_or_missing_is_named_and_one_on_time_is_not}
 
 ## Phase 4 — the ladder
 
