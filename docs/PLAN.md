@@ -1304,6 +1304,10 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
 each judged after costs, the two shown side by side, and the verdict given on the worst
 fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 
+**A card that adds a row (lab/cards/<row>.toml)** is red on GitHub unless the row's own cases fail when any one
+number moves a step and when any part (stop, exit, filter) is left out. Before you ship, run both on your row:
+`tests/unit/test_lab_card_rows.py` and `tests/unit/test_lab_card_rows_proofs.py` with `-k <row>`, and add cases till green.
+
 - [x] The first rung proven: it catches a planted edge and rejects a planted non-edge, after
 - [x] Luck correction counting every trial: a verdict's chance multiplied by the number of
 - [x] Its costs whole: spread, slippage and the sale's own fees, from the desk's one cost
