@@ -179,10 +179,12 @@ def find(name: str) -> Line:
 
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
-    """`python -m lab.ticker_page [ema_cross] VUSA [1h]`: sealed bars, the first two thirds of
+    """`python -m lab.ticker_page [ema_cross] VUSA [1h|4h|..]`: sealed bars, the first two thirds of
     the days choosing; the page goes in the data folder, a ticker alone giving every family."""
     args = list(argv)
-    hour = args.pop() if len(args) > 1 and args[-1] == "1h" else ""
+    frames = [n for n in history_bars.READS if n != desk_bars.DAILY]
+    hour = args.pop() if len(args) > 1 and args[-1].lower() in frames else ""
+    hour = hour.lower()
     *named, symbol = args
     home = Path(env["KESTREL2_DATA"])
     line = find(symbol)
