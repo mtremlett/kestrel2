@@ -1,7 +1,9 @@
 """death_watch - EACH PAPER TRIAL BESIDE ITS OWN FOUR DEATH LINES, for the nightly note (RB-788).
 A strategy's account is made from its own fills on the most money it had put in at once, day by
-day from its first buy to its last sale, or to the last session while it holds. It only reads and
-says: it sells nothing, sends nothing, writes nothing and moves no mark."""
+day from its first buy to its last sale, or to the last session while it holds. Its turnover is
+over every session since the first buy, those in cash too, and over a full year at the least: a
+young trial is told only for what it has traded already. It only reads and says: it sells nothing,
+sends nothing, writes nothing and moves no mark."""
 
 from __future__ import annotations
 
@@ -95,10 +97,11 @@ def record(root: Path, fills: Sequence[Fill], door: Door) -> kill_board.Record:
         account.append(float(most - done[-1][3] + worth))
     fund = np.array([float(close(index, day)) for day in days])
     values = np.array(account)
+    since = account + account[-1:] * sum(d > days[-1] for d in sessions)  #: sold out, in cash
     return kill_board.Record(
         closes=[float(most), *account],  #: the first buy's own cost is part of the fall
         costs=costs,
-        yearly_turnover=float(traded) / float(values.mean()) / (len(days) / YEAR),
+        yearly_turnover=float(traded) / float(np.mean(since)) / max(len(since) / YEAR, 1),
         moves=(values[1:] / values[:-1] - 1).tolist(),
         index_moves=(fund[1:] / fund[:-1] - 1).tolist(),
     )
