@@ -123,7 +123,9 @@ def _written(root: Path, name: str, door: Door, judged: date, day: date) -> str:
             return ""
         file = kill_board.death_file(name, _record(name, door, judged), day)
         lines = kill_board.Board(file.fall, file.cost, file.turnover, file.index)
-        kill_board.keep(root, name, lines)
+        replaced = kill_board.keep(root, name, lines)
+        if replaced:
+            return replaced
         return f"its death lines were written tonight, dated {day}: a ticket from the next session"
 
     said = batch.attempt(write)
