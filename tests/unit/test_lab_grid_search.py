@@ -207,7 +207,7 @@ def test_four_mean_reversion_families_in_their_own_files_are_answered_ranged_and
     file, are answered by the cell with his whole range listed; the cell's buy and stay equal
     the file's own (a bar it cannot call goes to the desk's engine), and each is searched."""
     whole = {
-        "z_score_mean_revert": 101 * 21 * 2,
+        "z_score_mean_revert": 101 * 21 * 4,  #: his two ways out and, for a plateau, two more
         "rsi_range_grid": 51 * 40 * 31,
     }
     for name, size in whole.items():

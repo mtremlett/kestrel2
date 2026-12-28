@@ -316,18 +316,15 @@ def test_a_stopped_run_carries_on_and_a_file_is_judged_again_only_when_it_has_gr
 def test_a_find_of_every_family_the_search_walks_joins_the_list_and_no_other_familys(
     tmp_path: Path,
 ) -> None:
-    """Every family whose own ranges can show a plateau gives its planted find under its own name,
-    a dash in the line's name and all; the three with under three values of a setting a tenth apart
-    can show none, and a family nobody walks is refused by name."""
+    """Every family's own ranges can show a plateau, so each gives its planted find under its own
+    name, a dash in the line's name and all, and a family nobody walks is refused by name."""
     bars, path, folder = _flat(1500), tmp_path / "waiting.jsonl", tmp_path / "grind"
-    too_few = ("z_score_mean_revert", "rsi_mean_revert", "ema_pullback_reclaim")
     for family, tried in grid_search.WHOLE_RANGES.items():
         whole = set(tried)
         grid = grid_queue.declared(family)
         at = next((s for s in product(*grid) if _block(grid, s) <= whole and _block(grid, s)), None)
-        assert (at is None) == (family in too_few)
-        if at is not None:
-            _file(folder, f"{family}-US-BRK-B", bars, dict.fromkeys(_block(grid, at), True))
+        assert at is not None, family
+        _file(folder, f"{family}-US-BRK-B", bars, dict.fromkeys(_block(grid, at), True))
     _file(folder, "made_up-US-BRK-B", bars, {(30,): True})
     refused, _ = grid_queue.judge_kept(folder, lambda _line: bars, path)
     assert list(refused) == ["made_up-US-BRK-B.jsonl"] and "no family" in str(refused)
