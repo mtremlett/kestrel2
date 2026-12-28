@@ -1,0 +1,31 @@
+card = "reversal/g2164-slowing-decline.md"
+card_sha256 = "bd3244b0c006f2ac14edac0c225ef20d21d6fe6f0024f5a2e14fc5e49d12dc95"
+# The author, written down before any run of ours (Quantifiable Edges, 24 September 2008): the
+# index 1960 to that month, 56 trades at five days, 34 winners and 748.38 dollars a trade on
+# 100,000, before costs. No result of ours was read before this row was fixed.
+variant = """\
+our form of Hanna's slowing rate of decline: SPY's own closes for the index's, five days (one \
+the author shows among 1 to 15, not one he chooses) and no buy on the day of the sale; his 56 \
+trades to September 2008 won 34 at five days, 748.38 dollars each on 100,000 before costs"""
+tried = [ # his other holding times
+    "held 1", "held 2", "held 3", "held 4", "held 6", "held 7", "held 8",
+    "held 9", "held 10", "held 11", "held 12", "held 13", "held 14", "held 15",
+]
+sum = "fixed" # ours: the same sum each trade
+lines = ["SPY"]
+when = "every_close"
+fill = "same_close"
+prices = "as_traded"
+entry = "slowing_falls_under_average"
+exit = "no_exit"
+stop = "time_stop" # the sale, five sessions on; no price stop
+filter = "no_filter"
+params = { entry = { n = 200 }, stop = { n = 5 } }
+
+[[cases]] # ours: falls of 4, 2 and 1 per cent, bought, sold at the fifth close after
+before = { bars = 200, close = 100, beyond = 1 }
+bars = [
+    [97, 95, 96], [95, 93, 94.08], [94, 92, 93.14], [94, 93, 93.5], [94, 92, 93],
+    [94, 92, 92.8], [94, 92, 92.7], [96, 94, 95],
+]
+wants = [0, 0, 1, 1, 1, 1, 1, 0]
