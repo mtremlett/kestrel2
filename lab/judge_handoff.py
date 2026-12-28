@@ -64,9 +64,9 @@ Door = Callable[[Line], Sequence[Bar]]
 
 
 def _judged(name: str, whole: Collection[str]) -> str:
-    """What the strategy was judged in, said on its ticket. THE ONE PLACE a strategy's London pound
-    figure is to be asked before its ticket goes (`judge_traded.bought`, #6508): not yet in force,
-    so every ticket says the board judged it in dollars only, and whether its last year is seen."""
+    """What the strategy was judged in, said on its ticket. THE ONE PLACE its London pound figure
+    is to be asked before its ticket goes (`judge_traded.bought`, #6508): not yet in force, so every
+    ticket says dollars only, and whether its last year is seen."""
     return tickets.DOLLARS + ("" if name in whole else "; last year not seen")
 
 
@@ -78,17 +78,21 @@ def _unkept(root: Path, name: str, day: date, door: Door, now: datetime) -> str:
         return "no death lines kept for it"
     if (last := max(w.written for w in vars(board).values())) >= day:
         return f"death lines written {last}, not before {day}"
-    got = batch.attempt(lambda: kill_board.cost_written(_record(name, door, now.date()).costs, day))
-    if isinstance(got, Exception) or math.isclose(got.backtest_cost, board.cost.backtest_cost):
-        return ""
-    kill_board.keep(root, name, replace(board, cost=got), again=True)
-    return f"cost line {board.cost.cost:.2%} written again as {got.cost:.2%}, a ticket next session"
+
+    def again() -> str:
+        got = kill_board.cost_written(_record(name, door, now.date()).costs, day)
+        if math.isclose(got.backtest_cost, board.cost.backtest_cost):
+            return ""
+        kill_board.keep(root, name, replace(board, cost=got), again=True)
+        return f"cost line {board.cost.cost:.2%} written again as {got.cost:.2%}: ticket next time"
+
+    said = batch.attempt(again)
+    return said if isinstance(said, str) else f"cost line unchecked: {type(said).__name__}: {said}"
 
 
 def _record(name: str, door: Door, judged: date) -> kill_board.Record:
     """The strategy's own backtest as its death lines read it, booked as the judge books it on bars
-    up to the sealed last year; a trade is one line bought or sold on one day. ValueError, in the
-    board's words, when the board gives it no book."""
+    up to the sealed last year; a trade is one line, one day. ValueError, no book."""
     got: list[Holdings] = []
 
     def take(names: tuple[str, ...], closes: Any, days: Any, *_: Any, **__: Any) -> tuple[str, ...]:
@@ -180,7 +184,7 @@ def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], dict
 def _carried(root: Path, day: date, ladder: judge_counted.Standing) -> dict[str, object]:
     """The file under a ladder with no proven count (RB-1063): no strategy was judged, so each
     ticket of the file before is kept, a card's row refused now; nothing is bought, and why is
-    said. ValueError, by name, on a file before that the desk refuses too."""
+    said. ValueError on a file before that the desk refuses too."""
     rows = []
     if tickets.handed(root).day is not None:
         file = root / tickets.TICKETS_ON
@@ -212,13 +216,9 @@ def _last_handed(root: Path, name: str) -> tuple[date, tuple[str, ...]] | None:
 
 def ask_again(data: Path, now: datetime) -> list[str]:
     """Each strategy whose newest answer is a paper trial or a pass given by an older ladder, or of
-    a card's row changed since (`judge_ticket.same_row`), is asked again, alone, through the
-    board's one door and kept by its one writer (RB-787), on the store's prices with the last
-    year sealed, as every judging run is (RB-999): the new answer alone decides its ticket. Every
-    kind is asked (RB-853), a named strategy, a month-end form, a faithful card's row and a
-    machinery test alike, never passed over in silence; those whose asking fails, or keeps no
-    answer of this ladder (a card not yet held, a rule unfed), are named with the board's words,
-    and stop no other."""
+    a card's row changed since, is asked again, alone, through the board's one door (RB-787), on the
+    sealed store (RB-999): the new answer alone decides its ticket. Every kind is asked (RB-853);
+    those not answered, or keeping no answer of this ladder, are named, and stop no other."""
     now_ladder = judge_counted.standing(data)
     if not now_ladder.proven:
         return []

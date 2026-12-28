@@ -68,7 +68,20 @@ def _keep(folder: Path, name: str, on: date) -> None:
 
 
 @pytest.fixture
-def home(tmp_path: Path) -> Path:
+def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setattr(judge_board, "accept", lambda *_: None)  #: the planted night is before it
+    read = judge_handoff._record
+
+    def record(name: str, door: judge_handoff.Door, judged: date) -> kill_board.Record:
+        """The real backtest where the door gives the board one; else the one `_keep` wrote."""
+        try:
+            return read(name, door, judged)
+        except (ValueError, judge_board.Refused):
+            if kill_board.kept(tmp_path / ROOT, name) is None:
+                raise
+            return RECORD
+
+    monkeypatch.setattr(judge_handoff, "_record", record)
     _count(tmp_path)
     (tmp_path / ROOT).mkdir()
     _keep(tmp_path / ROOT, BLEND, DAY - timedelta(days=1))
@@ -350,11 +363,13 @@ def test_a_paper_trial_of_an_older_ladder_is_asked_again_and_its_new_answer_alon
         _answer(home, Verdict.PAPER_TRIAL, ("luck",), 3.2, name, ladder="an older ladder")
     asked: list[str] = []
 
+    real = judge_board.command
+
     def ask(
-        *_: object, only: str | None = None, keep: Path | None = None, **__: object
+        *args: Any, only: str | None = None, keep: Path | None = None, **kw: Any
     ) -> tuple[str, ...]:
         if keep is None:  #: a backtest read for a death line, not an asking again
-            return ()
+            return real(*args, only=only, **kw)
         asked.append(str(only))
         assert keep == home
         if only == broken:
@@ -401,6 +416,7 @@ def test_a_strategy_asked_again_is_judged_with_the_last_year_sealed_and_its_tick
         return (f"{BLEND}: answered",)
 
     monkeypatch.setattr(judge_board, "command", ask)
+    monkeypatch.setattr(judge_handoff, "_record", lambda *_: RECORD)  #: the lines kept stand
     assert judge_handoff.main(store, fresh, MONDAY) == 0
     given = tickets.handed(root)
     assert [(t.strategy, t.tier) for t in given.tickets] == [(BLEND, "paper trial")]
@@ -657,3 +673,29 @@ def test_a_cost_line_kept_tighter_than_one_share_pays_is_written_again_by_name(
     assert again is not None
     assert again.cost.cost == pytest.approx(fresh.cost.cost)
     assert (again.fall, again.turnover, again.index) == (stale.fall, stale.turnover, stale.index)
+
+
+@pytest.mark.usefixtures("filed_before")
+def test_a_cost_line_that_cannot_be_checked_is_named_and_clears_no_ticket(
+    home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """RB-1006: a failed re-read or write of the cost line is told by name, gives that strategy no
+    ticket, and still lets the night's file be written."""
+    root, door = home / ROOT, _falling()
+    (root / kill_board.DEATH_LINES_FILE).unlink()
+    _answer(home, Verdict.PAPER_TRIAL, ("luck",), 3.2, BLEND)
+    assert judge_handoff.main(home, door, AFTER) == 0
+    path = root / kill_board.DEATH_LINES_FILE
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    for line in stored[BLEND].values():
+        line["written"] = (DAY - timedelta(days=3)).isoformat()
+    stored[BLEND]["cost"]["backtest_cost"] /= 5
+    path.write_text(json.dumps(stored), encoding="utf-8")
+
+    def full(*_: object, **__: object) -> None:
+        raise OSError("the disk is full")
+
+    monkeypatch.setattr(kill_board, "keep", full)
+    assert judge_handoff.main(home, door, AFTER) == 0
+    assert "OSError: the disk is full" in capsys.readouterr().out
+    assert BLEND not in [t.strategy for t in tickets.handed(root).tickets]
