@@ -44,3 +44,24 @@ def test_a_note_row_cut_short_is_named_by_its_file_and_row(tmp_path: Path) -> No
         out.write(f"{START.isoformat()},gap\r\n")
     with pytest.raises(ValueError, match=r"running\.csv.*row 3"):
         notes(tmp_path)
+
+
+def test_a_note_that_names_its_day_and_says_the_same_again_is_kept_once_that_day(
+    tmp_path: Path,
+) -> None:
+    """On 21 December his phone had last week's blocked signals three times, once a round. A note
+    named for a day is that day's: the same words again are not kept, so not told again."""
+    morning = datetime(2026, 12, 21, 9, 1, tzinfo=UTC)
+    noon, evening = morning + timedelta(hours=5), morning + timedelta(hours=6)
+    for at in (morning, noon, evening):
+        _note(tmp_path, at, "blocked 2026-12-21", "BLOCKED last week: GATE 21.")
+        _note(tmp_path, at, "stranger", "VUSA: 1 shares the desk did not buy")
+    _note(tmp_path, evening, "interest 2026-12-21", "INTEREST: £1.00")
+    _note(tmp_path, evening, "interest 2026-12-21", "INTEREST: £1.10")
+    kept = [(n.at, n.what, n.words) for n in notes(tmp_path)]
+    assert [at for at, what, _ in kept if what.startswith("blocked")] == [morning]
+    assert len([1 for _, what, _ in kept if what == "stranger"]) == 3, "no day in its name"
+    assert [w for _, what, w in kept if what.startswith("interest")] == [
+        "INTEREST: £1.00",
+        "INTEREST: £1.10",
+    ], "new words are new"
