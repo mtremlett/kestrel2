@@ -796,3 +796,5 @@ claim (runner folder, PLAN); his words "always go with recommended": left to the
 ## 27 Dec: grid-week restart (standing ruling, "always go with recommended")
 Options: restart the week job now and re-date its wait to 3 Jan, or leave it held. Recommended: the
 restart is runner ops and PLAN is not this lane's; this session did not restart it and says so.
+28 Dec 2026, his "always go with recommended": the grid-week restart and its PLAN re-date are runner ops, not
+this lane's files, left to the runner; the combination search now counts its picking looks (picked_from).

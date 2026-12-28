@@ -15,7 +15,7 @@ from desk import bars as store
 from desk import venues
 from desk.bars import Source
 from desk.store import Bar
-from lab import grid_combo_search, history_bars, universe
+from lab import cell, grid_combo_search, history_bars, universe
 
 VUSA = next(ln for ln in universe.UNIVERSE if (ln.symbol, ln.venue) == ("VUSA", "LSE"))
 FAMILIES = ["ema_cross", "price_vs_ema_vs_time", "roc", "rsi_trend_50"]
@@ -62,3 +62,26 @@ def test_one_command_picks_each_familys_setting_on_early_years_and_judges_the_se
     # fewer than three families is refused by name, for no combination can be made
     with pytest.raises(ValueError, match="3"):
         grid_combo_search.main(["VUSA", "roc"], {"KESTREL2_DATA": str(tmp_path / "a")})
+
+
+def test_the_file_and_the_word_count_every_setting_tried_to_pick_the_parts(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each family's best setting is the best of many: those looks are tries too, and a count
+    that leaves them out makes a combination look luckier-proof than it is."""
+    asked: list[int] = []
+    family = cell.family
+
+    def counted(name: str, bars: Any, settings: Any) -> Any:
+        found = family(name, bars, settings)
+        if len(settings) > 1:  # the picking; the one setting picked is asked again on its own
+            asked.append(sum(len(stops) for stops in found))
+        return found
+
+    monkeypatch.setattr(cell, "family", counted)
+    found = _run(tmp_path, late=1)
+    said = capsys.readouterr().out
+    assert len(asked) == len(FAMILIES) and sum(asked) > 100, asked
+    assert found["picked_from"] == sum(asked), found
+    assert found["tried"] == 5, "the combinations tried are counted as before"
+    assert f"parts picked from {sum(asked)} settings and stops" in said, said
