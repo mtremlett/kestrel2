@@ -715,6 +715,8 @@ lane waits for them too. Then the day's record (`day.run`), once the data lane h
 each line's UK tax on the line: scenes 6 and 7 read the same record, so they pass together
 (`docs/DECISIONS.md`, the money lane's). The pretend broker, the send path, the book, the
 day's trading and reconciliation are built, and any broker can stand behind them.
+- [ ] **A ratcheting stop follows a rise up, never down, and sells at its raised level on the fall** root-blocker row 243 (RB-243). The ratchet's open half (STP-03): through the pretend broker a holding that rises three days then falls must keep its stop climbing under each close and be sold only on the fall, at the last raised level. Must be true: on each day of a rise the stop moves up but stays under that day's close, it never moves down, and the holding is sold on the day of the fall at the stop's last raised level. Seen failing: 28 Dec, a planted rise of a holding bought at 9 to a close of 10 moved its stop to about 10.59, over the close, and the pretend broker sold the whole holding at 10 on the rise day itself. Done when: the planted rise then fall leaves three rising stop levels, each under its day's close, and one sale on the fall day at the last level.
+  {id: money-ratchet-stop-climbs-under-the-close-and-sells-on-the-fall; outcome: fl; goal: FL; files: desk/restop.py, tests/unit/test_restop.py; evidence: his-2026-12-19; check: tests/unit/test_restop.py::test_a_rise_then_fall_sells_at_the_ratcheted_stop_through_the_pretend_broker}
 
 ## Phase 3 — the money path, on paper
 
