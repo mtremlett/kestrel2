@@ -702,7 +702,7 @@ def _spending(root: Path) -> dict[str, object]:
             found[name] = hosts
         elif (
             name != SEC_READER
-            and (read := [h for h in SOURCES if h in text])
+            and (read := sorted(h for h in SOURCES if h in text))
             and (more := _more_than_asks(text))
         ):
             found[name] = f"more than a plain question, beside {read}: {more}"

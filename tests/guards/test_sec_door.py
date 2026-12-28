@@ -9,7 +9,9 @@ import re
 from test_guards import CHANGES, ROOT, SEC_READER, SOURCES, WAYS_OUT, _product
 
 SEC_ONLY = re.compile(r"\bsec\.gov\b|sec-contact|\bCONTACT_FILE\b|\b_contact\b"
-                      r"|desk\.sec import (?!(?:Refused|Site|ask)\b)")  # fmt: skip
+                      r"|desk\.sec import (?!(?:Refused|Site|ask)\b)"
+                      r"|\bSite\s*(?:\.\w+|\[[^\]]*\]|\([^)]*\))"
+                      r"\s*\.(?:value|_value_)\b")  # fmt: skip
 
 
 def _sec_breach(name: str, text: str) -> str:
@@ -46,6 +48,7 @@ def test_the_sec_is_named_only_by_its_one_reader() -> None:
             'A = "https://data.sec.gov/x"\n', 'A = "www.sec.gov"\n', "# see www.sec.gov\n",
             "from desk.sec import CONTACT_FILE\n", "from desk import sec\nsec._contact(data)\n",
             'A = data / "sec-contact.txt"\n', "from desk.sec import HTTPSConnection\n",
+            asks + "urlopen(Site.DATA.value)\n", asks + "h = Site['FILES'].value\n",
         ],
         SEC_READER: [
             reader + 'A = "https://www.cftc.gov/x"\n', reader + "import socket\n",
