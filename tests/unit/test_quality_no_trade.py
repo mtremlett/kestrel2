@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from pathlib import Path
@@ -10,6 +11,7 @@ from desk import backfill, bars, quality
 from desk.lines import POLLED_LINES, TRADED, Line
 from desk.quality_kinds import TREAT, Kind
 from desk.spans import Timed
+from desk.store import Refused
 from desk.store_parts import Bar
 
 TODAY = date(2026, 11, 17)
@@ -82,3 +84,43 @@ def test_a_no_trade_cell_counts_fresh_in_the_table_and_the_light_and_a_stale_one
     row, (light, _) = _row(outage), quality.hover(outage, [STUDIED], NOW)
     assert row.startswith("db/1h: 0% fresh, 1 faults, 0 gaps") and "no trade" not in row, row
     assert "stale spans db/1h" in light and "no trade" not in light, light
+
+
+def _quarter(at: datetime) -> list[Timed]:
+    """One made-up quarter-hour bar."""
+    return [Timed("15m", at, ONE, ONE, ONE, ONE, 5)]
+
+
+def test_a_line_every_source_answered_without_the_days_bar_is_no_trade_until_a_newer_session_ends(
+    tmp_path: Path,
+) -> None:
+    """RB-947: asked on Christmas Eve's night, both sources give the line's older bars and none of
+    that session, while another London line traded in it. It stays no trade over the holidays,
+    and is stale again once Tuesday's session has ended. A refusal among the answers proves none."""
+    older = _quarter(datetime(2026, 12, 23, 10, tzinfo=UTC))
+    asked = datetime(2026, 12, 24, 23, 45, tzinfo=UTC)
+
+    def ended(tmp: Path, last: Sequence[Timed] | Refused, other_holds: bool = True) -> Path:
+        path = tmp / bars.LIVE
+        path.parent.mkdir(parents=True)
+        with bars.writing(path, bars.Source.IBKR) as held:
+            held.timed(STUDIED, "15m", older)
+            if other_holds:
+                held.timed(OTHER, "15m", _quarter(datetime(2026, 12, 24, 10, tzinfo=UTC)))
+        first, second = backfill.PULL_SOURCES
+        pulls = ((first, lambda _line, _span: older), (second, lambda _line, _span: last))
+        quality.fill_cells(path, [STUDIED], pulls, asked)
+        return path
+
+    def kind(path: Path, now: datetime) -> Kind | None:
+        return getattr(quality.cell(path, STUDIED, "15m", now), "kind", None)
+
+    quiet, holiday = ended(tmp_path / "quiet", older), datetime(2026, 12, 28, 12, tzinfo=UTC)
+    assert kind(quiet, asked) is Kind.NO_TRADE
+    assert kind(quiet, holiday) is Kind.NO_TRADE
+    assert kind(quiet, datetime(2026, 12, 29, 20, tzinfo=UTC)) is Kind.STALE
+    behind = quality.behind(quiet, STUDIED, "15m", holiday)
+    assert behind is not None and behind.kind is Kind.STALE  # nothing made fresh
+    refused = ended(tmp_path / "refused", Refused("timed out"))
+    assert kind(refused, holiday) is Kind.STALE
+    assert kind(ended(tmp_path / "outage", older, False), holiday) is Kind.STALE
