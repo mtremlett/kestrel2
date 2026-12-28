@@ -3,7 +3,8 @@ cent or more under the highest close of the last `n`, its own in, marks a declin
 lowest close is the low; a lower close is a new low and starts the count again, and a close at
 the `n`-day high ends the decline. Day 1 is the first up close after the low. On days `first`
 to `last` a close up `gain` per cent or more on more volume than the day before buys, once a
-low; held, a close under the low that bought sells. Finished closes, exact decimals."""
+low; held, a close under the low that bought sells. The sell side's low is the lowest close
+since the last `n`-day high, which is that same low. Finished closes, exact decimals."""
 
 from __future__ import annotations
 
@@ -59,7 +60,7 @@ class FollowThrough(Block):
             or bar.volume <= before.volume
         ):
             return False
-        self._spent, self._floor = True, self._low
+        self._spent = True
         return True
 
     def see(self, bar: Bar, holding: bool) -> bool:
@@ -67,6 +68,8 @@ class FollowThrough(Block):
         sells = holding and self._floor is not None and bar.close < self._floor
         self._closes.append(bar.close)
         bought = self._bought(bar, holding)
+        if not holding:
+            self._floor = self._low
         self._before = bar
         return sells if self._sell else bought
 
@@ -80,5 +83,9 @@ _PARAMS = {
 }
 FOLLOW_THROUGH_BLOCKS = {
     "follow_through_day": Spot(Kind.ENTRY, FollowThrough, _PARAMS),
-    "close_under_rally_low": Spot(Kind.EXIT, partial(FollowThrough, sell=True), _PARAMS),
+    "close_under_rally_low": Spot(
+        Kind.EXIT,
+        partial(FollowThrough, fall=0, first=1, last=1, gain=0, sell=True),
+        {"n": DAYS_RANGE},
+    ),
 }

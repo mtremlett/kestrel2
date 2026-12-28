@@ -42,7 +42,7 @@ def test_a_follow_through_day_is_bought_on_days_four_to_ten_and_sold_under_the_l
     for name, fund in FUNDS.items():
         assert (card_rows.one(name).lines, card_rows.one(name).fill) == ((fund,), "next_open")
         rule = card_rows.one(name).rule
-        assert rule and rule.params["exit"] == rule.params["entry"]
+        assert rule and rule.params["exit"] == {"n": rule.params["entry"]["n"]}
         assert {rule.entry, rule.exit} == FOLLOW_THROUGH_BLOCKS.keys()
         ready = _flat([*calm, *rally])
         assert _held(name, [*ready, strong, *_flat([91.8] * 80)]) == [*range(135, 195)]
