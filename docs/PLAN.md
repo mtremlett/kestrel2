@@ -982,6 +982,9 @@ check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1,
 built from what it reads towards what it sends. The account and each of the twenty lines as
 the broker lists it are read (`desk/listing.py`). Next, first a short step: the account
 check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1, done in
+- [ ] **The paper broker's door no longer pulls in the order-test command, so a change to most of the desk stops running three quarters of all tests** Part of RB-1102, root-blocker row 1078 (RB-1078). Must be true: the module that is the desk's one door to the paper broker names the order-test command nowhere, the order-test command starts from its own module, and the old way of starting it by the broker door's name still runs the same command. Seen failing: on 27 December one desk change touching a single file still ran all eight test shares for fourteen minutes, because the broker door's start-up lines name the order-test command and so tie 368 of 510 test files to it. Done when: the test reads the broker door and finds no mention of the order-test command, and reads the order-test command and finds it starts by itself.
+  {id: paper-broker-door-names-no-order-test-command; outcome: fl; goal: enabler; files: desk/paper.py, desk/conformance.py, tests/unit/test_paper_door_imports.py; evidence: his-2026-12-20; waits: 2026-12-29; check: tests/unit/test_paper_door_imports.py::test_the_broker_door_imports_no_command_and_the_command_starts_by_itself}
+
 ## Phase 4 — the ladder
 
 Runs now as two lanes, GRID and RUNGS, by his ruling of 13 November. `lab/` may use numpy
