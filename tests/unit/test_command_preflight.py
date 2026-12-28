@@ -48,6 +48,7 @@ def test_a_nightly_record_not_on_file_lifts_no_halt_and_is_named_not_ready(
     a NO-GO; its own halt is lifted only on a price check it read green, never on a missing one,
     and a missing SimCity night keeps none."""
     tc._world(monkeypatch)
+    tc._elsewhere(monkeypatch)
     desk, names = tmp_path / "desk", [name for name, _ in command.JOB_RECORDS]
     assert tc._bare(tmp_path, tc.MON, "--preflight", **tc.KEYS) == 1, "no nightly record: READY"
     line = capsys.readouterr().out
@@ -138,3 +139,24 @@ def test_the_preflight_says_whether_the_tickets_can_buy_today(
     line = capsys.readouterr().out
     assert "the tickets: " in line and "trend" in line.partition("the tickets: ")[2], line
     assert not halt.in_force(desk), "tickets lifted or called a halt"
+
+
+def test_the_preflight_parks_a_line_the_account_differs_on_and_stops_only_for_a_stranger(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """7 Dec, VHYG: one line's difference is parked alone; a stranger's order is still NOT READY."""
+    door = paper.Door(paper.DESK)
+    line = "VHYG: the desk's own stop resting at the broker is for 25, the desk's book 24"
+    stranger = f"VHYG: an order resting at the broker to BUY 1, {clearance.NOT_OURS}"
+    for found in ((line,), (line, stranger)):
+        monkeypatch.setattr(clearance, "check", lambda *_, f=found: clearance.Check(tc.MON, f))
+        if found == (line,):
+            assert (
+                command._account(tmp_path, tc.MON, door)
+                == "it is the desk's book, but VHYG parked alone"
+            )
+        else:
+            with pytest.raises(
+                ValueError, match="it is not the desk's book: VHYG: an order resting"
+            ):
+                command._account(tmp_path, tc.MON, door)

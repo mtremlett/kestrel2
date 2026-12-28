@@ -147,6 +147,11 @@ def _step(patch: pytest.MonkeyPatch, desk: Desk, now: datetime, *answers: Said) 
     return sent[1:]  # after the knock
 
 
+def _kept(root: Path) -> str:
+    """The morning message whole, as the delivery record keeps it."""
+    return next(d.text for d in messenger.deliveries(root) if d.name.startswith("morning"))
+
+
 def _told(door: object) -> list[Any]:
     assert isinstance(door, Mock)
     return [call.args[0] for call in door.call_args_list]
@@ -180,8 +185,9 @@ def test_at_each_open_the_step_checks_the_account_and_sends_the_days_orders_once
         "09:05 UK · IITU · bollinger_pullback · BUY · 26 shares · 37.55 · Bollinger"
     )
     assert filled.endswith("then the desk's own stop")
-    assert morning.startswith("🌅 Morning Mon 16 Nov 09:05 UK\n✅ Ready for today (paper)")
-    assert "📒 Held: IITU 26" in morning and orders == words
+    assert morning.startswith("✅ Desk ready · Mon 16 Nov 09:05\n")  # two short lines on his phone
+    kept = _kept(tmp_path)  # and the whole of it on the record
+    assert "✅ Ready for today (paper)" in kept and "📒 Held: IITU 26" in kept and orders == words
     # the next step sends nothing: while a market is open the broker's fills are read, no more
     later = MON + timedelta(minutes=5)
     assert _step(monkeypatch, desk, later, [MADE, END]) == [FILLS] and post.call_count == 3
@@ -442,7 +448,8 @@ def test_a_check_that_names_what_a_dead_desk_left_is_run_again_once_it_is_put_ri
     assert unclean[:2] == (MON, "unclean") and "not the desk's own" in unclean.words
     assert len(clearance.checks(other.root)) == 2
     morning, told = _told(bell)
-    assert "would send NO order today" in morning and told == unclean.words
+    assert "NOT ready" in morning and "would send NO order today" in _kept(other.root)
+    assert told == unclean.words
 
 
 def test_a_day_the_store_has_not_readied_is_not_yet_owed_and_the_step_is_done(
@@ -502,7 +509,7 @@ def test_the_days_record_is_made_once_every_market_is_shut_and_a_missed_session_
     assert sent == [FILLS, ACCOUNT, *[FILLS, ACCOUNT, ACCOUNT] * 3]
     days = [date(2026, 11, n) for n in (13, 16, 17)]
     assert [r.day for r in day.records(missed.root)] == days
-    assert "📅 Last day on record Tue 17 Nov" in _told(tuesday)[-1]
+    assert "📅 Last day on record Tue 17 Nov" in messenger.deliveries(missed.root)[-1].text  # whole
     assert _told(asked) == [days[-1], *days[:2]]  # today's first, for the collect
     assert _told(missed.held)[
         1:
@@ -557,7 +564,7 @@ def test_a_step_that_fails_tells_him_once_and_is_an_error_and_a_silent_gateway_i
         with pytest.raises(ConnectionError, match="hung up"):
             _step(monkeypatch, night, now, [END], [])
         assert door.call_count == told_by_then
-    assert [words[:6] for words in _told(door)] == ["🌅 Morn", "A step", "A step"]
+    assert [words[:6] for words in _told(door)] == ["⛔ Desk", "A step", "A step"]
     # a gateway the desk cannot trust is an error too, told as one that did not say it is ready
     monkeypatch.setattr(paper, "dial", Mock(side_effect=paper.NotPaper("account 'U1' is live")))
     live, door = _desk(tmp_path / "live")
@@ -577,7 +584,8 @@ def test_a_step_that_fails_tells_him_once_and_is_an_error_and_a_silent_gateway_i
     his, again, morning = _told(door)
     assert his.startswith("The paper Gateway does not answer: its port is closed.")
     assert again == his and dial.call_count == 3
-    assert "would send NO order today" in morning and running_notes.notes(silent.root) == ()
+    assert "NOT ready" in morning and "would send NO order today" in _kept(silent.root)
+    assert running_notes.notes(silent.root) == ()
     running.step(silent, MON.replace(hour=9, minute=30))  # no fill by 09:30 UK: he is told so
     assert _told(door)[-1] == messenger.NOT_TRADING
     sunday, bell = _desk(tmp_path / "sunday")  # his login's reminder waits for his waking hours

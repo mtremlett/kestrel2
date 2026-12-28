@@ -113,6 +113,20 @@ def _refused(home: Home, on: date, why: str, blocker: Blocker = Blocker.GATE) ->
     ]
 
 
+def test_a_close_buyers_ticket_is_not_bought_at_the_next_open_and_says_why_by_name(
+    home: Home,
+) -> None:
+    """Part of RB-1034: a strategy that buys at the close it decided on is never bought at the
+    next open as if it were another strategy; the round names it, its moment and the reason, and
+    sends nothing."""
+    row = {"strategy": "dual-momentum", "tier": "passed", "symbols": ["SGLN"], "answer": ANSWER}
+    row |= {"judged": tickets.DOLLARS, "fills_at": "close"}
+    words = json.dumps({"day": DAYS[0].isoformat(), "tickets": [row]})
+    (home.root / tickets.TICKETS_ON).write_text(words, encoding="utf-8")
+    _refused(home, DAYS[1], "buys at the close")
+    assert dict(home.broker.holdings()) == {}
+
+
 def test_a_ticket_is_one_share_under_its_stop_on_its_own_strategys_line_and_sent_once(
     home: Home,
 ) -> None:
@@ -530,3 +544,31 @@ def test_every_ticket_shows_its_currency_cost_and_every_close_a_reason(
             f"{apple_id},dual momentum,passed,{tickets.DOLLARS},{paid}",
         ]
     )
+
+
+def test_a_ticket_names_when_its_strategy_fills_and_an_unmeetable_moment_is_refused(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "desk"
+    root.mkdir()
+
+    def row(name: str, **more: object) -> dict[str, object]:
+        base: dict[str, object] = {
+            "strategy": name,
+            "tier": "paper trial",
+            "symbols": ["GLD"],
+            "answer": {"verdict": "paper trial"},
+            "judged": tickets.DOLLARS,
+        }
+        return base | more
+
+    def write(*rows: dict[str, object]) -> None:
+        kept = {"day": "2026-12-24", "tickets": list(rows)}
+        (root / tickets.TICKETS_ON).write_text(json.dumps(kept), encoding="utf-8")
+
+    write(row("closer", fills_at="close"), row("opener"))
+    got = {t.strategy: t.fills_at for t in tickets.handed(root).tickets}
+    assert got == {"closer": "close", "opener": "next open"}
+    write(row("noon buyer", fills_at="noon"))
+    with pytest.raises(ValueError, match="noon buyer.*noon"):
+        tickets.handed(root)

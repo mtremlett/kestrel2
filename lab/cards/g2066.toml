@@ -1,0 +1,51 @@
+card = "breakout/g2066-two-unfilled-up-gaps-at-50-day-high-spy.md"
+card_sha256 = "c76f73210c43f29b825cbbcd58eb55b0b51f272d196a513e29c3696986cc71be"
+# The page's figure, told before any run: SPY 1993 to November 2019, no costs, $100,000 a trade:
+# 51 trades, 68.63% winners, average $307.33, profit factor 2.90, worst trade $1,801.77 lost.
+variant = "sold at the third close on, as the page's figure"
+tried = ["sold 1 day on", "sold 2 days on", "sold 4 days on", "sold 5 days on"] # its other tries
+sum = "fixed" # the author: $100k a trade
+judged_from = "2019-12-01" # the page's kill line
+lines = ["SPY"]
+when = "every_close"
+fill = "same_close"
+prices = "as_traded"
+entry = "two_unfilled_gaps_at_high"
+exit = "no_exit"
+stop = "time_stop"
+filter = "no_filter"
+params = { entry = { n = 50 }, stop = { n = 3 } }
+
+[[cases]] # the page: 49 days at 100, then two gaps left open; in at day 51's close, out at 54's
+before = { bars = 49, close = 100, beyond = 0.5 }
+bars = [[101.7, 100.6, 101.5], [102.7, 101.8, 102.5], [102.9, 102.3, 102.6], [103.1, 102.5, 102.8], [103.3, 102.7, 103]]
+wants = [0, 1, 1, 1, 0]
+
+[[cases]] # the page: day 51's low of 101.4 fills its gap
+before = { bars = 49, close = 100, beyond = 0.5 }
+bars = [[101.7, 100.6, 101.5], [102.7, 101.4, 102.5]]
+wants = [0, 0]
+
+[[cases]] # the page: day 50's low of 99.9 fills its gap
+before = { bars = 49, close = 100, beyond = 0.5 }
+bars = [[101.7, 99.9, 101.5], [102.7, 101.8, 102.5]]
+wants = [0, 0]
+
+[[cases]] # the page: day 10 closed at 110, so day 51's close is no 50-day high
+bars = [[100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [110.5, 109.5, 110], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [101.7, 100.6, 101.5], [102.7, 101.8, 102.5]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # the page: the first two days left out, fewer than 50 closes known: nothing
+before = { bars = 47, close = 100, beyond = 0.5 }
+bars = [[101.7, 100.6, 101.5], [102.7, 101.8, 102.5]]
+wants = [0, 0]
+
+[[cases]] # the page: gaps that go on while held buy nothing more; out at day 54's close
+before = { bars = 49, close = 100, beyond = 0.5 }
+bars = [[101.7, 100.6, 101.5], [102.7, 101.8, 102.5], [103.5, 102.7, 103], [104.5, 103.7, 104], [105.5, 104.7, 105]]
+wants = [0, 1, 1, 1, 0]
+
+[[cases]] # ours: one day left out, so day 50's close is the first with 50 known: it buys
+before = { bars = 48, close = 100, beyond = 0.5 }
+bars = [[101.7, 100.6, 101.5], [102.7, 101.8, 102.5], [102.9, 102.3, 102.6]]
+wants = [0, 1, 1]

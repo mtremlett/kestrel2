@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import functools
 import multiprocessing
 import time
@@ -12,7 +13,9 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from books_once import books_once
 from numpy.typing import NDArray
+from proof_once import proof_stands
 
 from lab import (
     judge,
@@ -122,7 +125,7 @@ _HELD = judge.Run(_ANSWERED, ())
 
 @functools.cache
 def _shipped() -> tuple[judge.Run, float]:
-    """The short run, once a worker, for the door's two cases, and the seconds it really took."""
+    """The short run, each book run anew, and the seconds it really took."""
     began = time.perf_counter()  # clock: the limit the card sets
     return judge.whole(), time.perf_counter() - began  # clock: the limit the card sets
 
@@ -162,12 +165,14 @@ def test_the_door_shuts_on_a_broken_rung_or_a_missed_frozen_rate_in_the_final_an
     """The door asks each planted strategy's final answer on the short markets: open on the shipped
     rungs; shut naming the walk when broken, a frozen rate missed or a kind unanswered."""
     CALLS.clear()
-    run = _shipped()[0]
+    books_once(monkeypatch)  #: here alone: the other case times the shipped run as it is
+    run = judge.whole()
     shipped = run.finals
     assert judge.go((FOLLOW,), {"follow": RIGHT}, _real, lambda: run) == "judged"
     stricter = {**judge_final.SHORT_RATES, "edge": (len(judge_final.SHORT_SEEDS), 40)}
     assert "edge" in judge.missed(shipped, stricter)[0]
     assert judge.missed(shipped, {}) == [f"no frozen rate for {k}" for k in judge.SHORT_KINDS]
+    books_once(monkeypatch)  #: never above: the shipped run is timed as it is
     monkeypatch.setattr(judge_final, "walk_of", lambda _: judge_final.Said(False))
     for finals, why in (
         (judge.whole, "edge .* refused most by walk"),
@@ -357,8 +362,8 @@ def test_an_edge_thinner_than_twice_its_costs_is_refused_over_many_planted_world
     cost doubled, shown with how many times costs could rise; three times its costs passes."""
     monkeypatch.setattr(judge, "OWNER", SHIPPED)  #: the owners as shipped, costs-1.5 its own
     rung, column = _only("costs-1.5")
-    assert column[1]["costs-1.5"].markets == 200  #: 200 seeded worlds, refused at the frozen rate
-    assert judge.faults(rung, column) == []
+    #: 200 seeded worlds, refused at the frozen rate, and 200 passed at theirs, below: one proof
+    assert column[1]["costs-1.5"].markets == 200 and proof_stands(judge_rung_costs.COSTS)
     thin = judge_rung_costs.paid(judge.market(0, judge_rung_costs.COSTED["costs-1.5"]))
     assert thin.times < 2 and thin.doubled <= 0  #: shown beside it: costs could rise under twice
     assert judge_rung_costs.paid(make(0, Plant(None))).times == 0, "no edge: no gain before costs"
@@ -377,9 +382,7 @@ def test_an_edge_thinner_than_twice_its_costs_is_refused_over_many_planted_world
     assert judge.faults(rung, few) == ["costs: costs-1.5 must refuse 0.97"], "caught"
     assert seen[0] == judge_book.Costs(), "the desk's one schedule, no other broker's"
     monkeypatch.setattr(judge_costs, "read", real)  #: three times its costs passes, read as is
-    rung, column = _only("costs-3")
-    assert column[1]["costs-3"].markets == 200
-    assert judge.faults(rung, column) == []
+    assert _only("costs-3")[1][1]["costs-3"].markets == 200
     three = judge_rung_costs.paid(judge.market(0, judge_rung_costs.COSTED["costs-3"]))
     assert three.times > 2 and three.doubled > 0  #: costs could rise three times, shown beside it
 
@@ -516,6 +519,17 @@ def test_the_mark_rises_with_each_rule_tried_never_a_line_or_a_fold_and_a_sharpe
     for seed in range(20):
         line = judge.market(seed, Plant(1.0, years=10)).returns[-1]
         assert not judge_rung_luck.too_good(_copies(line))
+    #: RB-1057: held 3 days in 100 at a Sharpe of 5 on them, under 1 with the days in cash
+    on = np.random.default_rng(6).random(25 * 252) < 0.03
+    rare = np.where(
+        on, 0.01 * (np.random.default_rng(7).standard_normal(len(on)) + 5 / 252**0.5), 0
+    )
+    assert float(rare.mean() / rare.std()) * 252**0.5 < 1.5
+    assert judge_rung_luck.paper_only(judge_book.Book((), rare))
+    assert not judge_rung_luck.stands(judge_book.Book((), rare), 9, marks)
+    for seed in range(40):  #: a true 1.0 held half its days is 1.4 on them, never stopped by chance
+        book = planted_market(seed, 1.0).book
+        assert not judge_rung_luck.too_good(book) and not judge_rung_luck.paper_only(book), seed
 
 
 def test_an_edge_that_died_five_years_ago_is_refused_and_a_living_one_is_not(
@@ -596,6 +610,7 @@ def test_a_setting_that_changes_half_way_is_told_apart_and_a_later_day_changes_n
     that holds passes in 20 or more, no edge in 1 at most; PF47 a day changed after a window's end
     changes no setting chosen for it or before it, and does for the next."""
     marks = dict(judge_rung_walk.WALK_MARKS)
+    books_once(monkeypatch)
 
     def pass_of(kind: str) -> int:
         return sum(judge_rung_walk.fitted(settings_market(s, kind), marks) for s in range(100))
@@ -637,8 +652,10 @@ def test_a_ride_on_the_market_and_holding_its_own_funds_are_refused_and_a_true_e
 
 
 def _no_edge(seed: int, crash: list[judge_crash.Crash]) -> judge_final.Verdict:
-    """The final answer for one planted world with no edge."""
-    return judge_final.answer(planted_market(seed, 0.0), crash, seed).verdict
+    """The final answer for one planted world with no edge, each of its books run once."""
+    with pytest.MonkeyPatch.context() as patch:
+        books_once(patch)
+        return judge_final.answer(planted_market(seed, 0.0), crash, seed).verdict
 
 
 def test_a_planted_strategy_with_no_edge_or_only_riding_the_market_is_refused_at_the_frozen_rates() -> (  # noqa: E501 - the card names this check
@@ -664,13 +681,43 @@ def test_a_planted_strategy_with_no_edge_or_only_riding_the_market_is_refused_at
 
 def test_the_second_hundred_seeds_of_no_edge_are_refused_at_the_same_rate() -> None:
     """The other half of the 200 above, its own test for the unit ceiling; each half holds half
-    the limit, so both passing is never looser than the 200 at once."""
+    the limit, so both passing is never looser than the 200 at once; judged four side by side
+    as the first hundred are (RB-1049)."""
     first = 84 * 12 * 3 + 2
     crash = [judge_crash.Crash("planted", first, first + 30)]
     better = (judge_final.Verdict.PASSED, judge_final.Verdict.PAPER_TRIAL)
-    none = [judge_final.answer(planted_market(s, 0.0), crash, s).verdict for s in range(100, 200)]
+    with ProcessPoolExecutor(4, mp_context=multiprocessing.get_context("spawn")) as pool:
+        none = list(pool.map(functools.partial(_no_edge, crash=crash), range(100, 200)))
+    assert len(none) == 100
     assert none.count(judge_final.Verdict.PASSED) <= 1
     assert sum(v in better for v in none) <= 22
+
+
+def test_no_test_here_judges_a_hundred_planted_worlds_one_after_another() -> None:
+    """RB-1049: a planted no-edge world takes about 0.66 s to judge whole, so a hundred of them
+    in one process stood over a minute and, crowded on a shared machine, past the 200 s ceiling.
+    No test of this file judges more than 25 planted worlds one after another in its own
+    process; a larger count is handed to workers side by side, every seed and mark kept."""
+    serial = []
+    for comp in ast.walk(ast.parse(Path(__file__).read_text(encoding="utf-8"))):
+        if not isinstance(comp, ast.ListComp | ast.GeneratorExp | ast.SetComp | ast.For):
+            continue
+        judged = any(
+            isinstance(call, ast.Call)
+            and ast.unparse(call.func) == "judge_final.answer"
+            and call.args
+            and isinstance(call.args[0], ast.Call)
+            and ast.unparse(call.args[0].func) == "planted_market"
+            for call in ast.walk(comp)
+        )
+        iters = [comp.iter] if isinstance(comp, ast.For) else [g.iter for g in comp.generators]
+        for seeds in iters:
+            if judged and isinstance(seeds, ast.Call) and ast.unparse(seeds.func) == "range":
+                bounds = [ast.literal_eval(arg) for arg in seeds.args]
+                count = bounds[0] if len(bounds) == 1 else bounds[1] - bounds[0]
+                if count > 25:
+                    serial.append((comp.lineno, count))
+    assert not serial, f"planted worlds judged one after another, line and count: {serial}"
 
 
 def test_a_planted_ride_of_the_market_is_refused_at_its_frozen_rate() -> None:

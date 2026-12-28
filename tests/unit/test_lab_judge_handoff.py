@@ -33,9 +33,11 @@ from lab import (
     judge_board,
     judge_book,
     judge_catalogue,
+    judge_counted,
     judge_fresh,
     judge_handoff,
     judge_results,
+    judge_rung_command,
     judge_ticket,
     judge_top,
     judge_trial,
@@ -105,6 +107,26 @@ def test_only_a_pass_or_a_paper_trial_is_handed_over_with_its_london_twins(
     label = "" if tier == "passed" else "; last year not seen"
     assert all(t.judged == "judged in dollars only" + label for t in given.tickets)
     assert all(given.newest[t.strategy] == t.answer for t in given.tickets)
+
+
+def test_a_file_made_with_no_count_for_the_ladders_mark_keeps_every_ticket_and_buys_nothing(
+    home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A pass handed over, then the ladder's mark moved with no count kept for it: the next file
+    carries the same ticket, buys nothing, and both it and the report name the missing count."""
+    _answer(home, Verdict.PASSED)
+    answered(home, BLEND)
+    assert judge_handoff.main(home, _door, AFTER) == 0
+    root = home / ROOT
+    before = [(t.strategy, t.tier, t.symbols) for t in tickets.handed(root).tickets]
+    assert before == [(BLEND, "passed", ("VUSA", "XMWX"))]
+    capsys.readouterr()
+    monkeypatch.setattr(judge_counted, "mark", lambda: "a ladder never counted")
+    assert judge_handoff.main(home, _door, AFTER) == 0
+    after = tickets.handed(root)
+    assert [(t.strategy, t.tier, t.symbols) for t in after.tickets] == before
+    assert "not counted" in after.no_buys
+    assert "not counted" in capsys.readouterr().out
 
 
 def test_a_card_the_desk_cannot_trade_gets_no_ticket_and_stops_no_other_strategys(
@@ -223,6 +245,104 @@ def test_a_halt_of_several_sessions_never_delays_a_sale(
     assert done == want
     assert broker.holdings() == broker.stops() == ()
     assert len(halt.in_force(root)) == 1
+
+
+def test_a_jump_nobody_checked_stops_the_buys_of_its_own_strategies_and_no_sale(
+    home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """RB-1061: US shares fall by a third in a night, the size of a 3 for 2 split. The file is
+    written whole, the strategy that holds them named with the fund and the day, its lines there for
+    the sales alone; put on the desk's record it buys again. The same fall in a fund it never held
+    is nothing to it. A price a hundred times too high is no market's, and is refused by name."""
+    _answer(home, Verdict.PASSED)
+    root, own = home / ROOT, judge_board.funds()
+
+    def jumped(symbol: str, times: Decimal) -> judge_fresh.Door:
+        def door(line: Line) -> Sequence[Bar]:
+            read = list(_door(line))
+            if line.symbol.removesuffix(TAG) == symbol:
+                read[-20:] = [replace(b, close=b.close * times) for b in read[-20:]]
+            return read
+
+        return door
+
+    third, at = Decimal(2) / 3, _door(own[0])[-20]
+    assert judge_handoff.main(home, jumped("VTI", third), AFTER) == 0
+    assert f"{BLEND}: no ticket, VTI {at.day}: " in (said := capsys.readouterr().out)
+    assert "a 3-for-2 split nobody recorded" in said and "refused" not in said
+    (one,) = tickets.handed(root).tickets
+    assert one.late == DAY and not (root / judge_ticket.TICKETS).exists()
+    for by in ("1.5", "2.9", "0.5", "1"):  #: 1.5: the price before the fall; 1: the right one
+        real = {at.day: at.close * third * Decimal(by)}
+        with monkeypatch.context() as checked:
+            checked.setattr(
+                judge_rung_command, "confirmed", lambda f, r=real: r if f == "VTI" else {}
+            )
+            assert judge_handoff.main(home, jumped("VTI", third), AFTER) == 0
+        assert (tickets.handed(root).tickets[0].late is None) is (by == "1"), by
+    assert judge_handoff.main(home, jumped("DBC", third), AFTER) == 0
+    assert tickets.handed(root).tickets[0].late is None
+    capsys.readouterr()
+    assert judge_handoff.main(home, jumped("DBC", Decimal(100)), AFTER) == 1
+    assert f"one set of sessions: DBC {_door(own[7])[-20].day}: " in capsys.readouterr().out
+
+
+def test_a_true_fall_after_the_frozen_end_in_a_fund_nobody_holds_holds_back_no_file(
+    store: Path,  # noqa: F811 - the fixture above
+) -> None:
+    """RB-1118: past the board's frozen end a fund that nearly halved refused the whole file, sales
+    too, whoever held it. A wrong unit still does."""
+    root = store / ROOT
+    book.record_rates(root, date(2026, 12, 18), {"GBP": Decimal(1), "USD": Decimal("0.8")})
+    fresh = judge_fresh.reader(store, MONDAY)
+
+    def fell(line: Line, by: str) -> Sequence[Bar]:
+        bars, own = list(fresh(line)), line.symbol.removesuffix(TAG) == "DBC"
+        return [
+            *bars[:-2],
+            *(replace(b, close=b.close * Decimal(by)) for b in bars[-2:] if own),
+        ] + ([] if own else bars[-2:])
+
+    assert judge_handoff.main(store, lambda line: fell(line, "0.55"), MONDAY) == 0
+    assert tickets.handed(root).day == date(2026, 12, 18)
+    assert judge_handoff.main(store, lambda line: fell(line, "0.01"), MONDAY) == 1
+
+
+def test_a_jump_in_a_fund_only_read_holds_back_the_buys_and_the_sales_it_caused(
+    store: Path,  # noqa: F811 - the fixture above
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """RB-1118: dual momentum holds US shares while they beat cash and never holds the cash fund it
+    reads. SHY and its twin jump 1.7 times: cash "wins", and it would sell its shares for Treasuries
+    on a price in doubt. Both wait, named, until the day is on the desk's record. A jump in a fund
+    that decides nothing stops nothing, and nor does one that leaves the decision as it was."""
+    name, root, fresh = "dual momentum", store / ROOT, judge_fresh.reader(store, MONDAY)
+    book.record_rates(root, date(2026, 12, 18), {"GBP": Decimal(1), "USD": Decimal("0.8")})
+    _answer(store, Verdict.PAPER_TRIAL, ("luck",), 3.2, name=name)
+    _keep(root, name, date(2026, 12, 17))
+    at = fresh(judge_board.funds()[0])[-5].day
+
+    def night(symbol: str, by: str) -> tickets.Ticket:
+        def door(line: Line) -> Sequence[Bar]:
+            own, times = line.symbol.removesuffix(TAG) == symbol, Decimal(by)
+            bars = fresh(line)
+            return [replace(b, close=b.close * times) if own and b.day >= at else b for b in bars]
+
+        assert judge_handoff.main(store, door, MONDAY) == 0
+        return next(t for t in tickets.handed(root).tickets if t.strategy == name)
+
+    shares, bonds = (judge_ticket.TWIN[fund] for fund in ("VTI", "IEF"))
+    assert (night("DBC", "1.7").symbols, night("DBC", "1.7").late) == ((shares,), None)
+    assert (night("SHY", "0.6").symbols, night("SHY", "0.6").late) == ((shares,), None)
+    capsys.readouterr()
+    doubted = night("SHY", "1.7")
+    assert doubted.late == date(2026, 12, 18) and shares in doubted.symbols
+    assert f"{name}: no ticket, SHY's price jumps 1.7000 times on {at}" in capsys.readouterr().out
+    real = {at: Decimal(170)}
+    monkeypatch.setattr(judge_rung_command, "confirmed", lambda f: real if f == "SHY" else {})
+    freed = night("SHY", "1.7")
+    assert (freed.symbols, freed.late) == ((bonds,), None)
 
 
 def test_a_buy_left_out_under_a_halt_is_named_and_not_made_once_the_halt_is_lifted(

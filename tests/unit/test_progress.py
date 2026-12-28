@@ -73,6 +73,7 @@ def _git(home: Path, *args: str, when: str = "") -> str:
     done = subprocess.run(  # noqa: S603
         ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],  # noqa: S607
         cwd=home,
+        timeout=120,
         capture_output=True,
         text=True,
         check=True,

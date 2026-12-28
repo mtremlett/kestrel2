@@ -146,11 +146,16 @@ def _grave(line: Line, market: Sequence[Bar], bar: Five) -> Fall | None:
     return fall if fall.level is not None else None
 
 
+def _unseen(daily: Mapping[Line, Sequence[Bar]], now: datetime) -> bool:
+    """Whether the market is missing from the lines given while London trades: unreadable."""
+    return YARDSTICK not in daily and venues.open_at(YARDSTICK.venue, now) is not None
+
+
 def read(hot: Path, daily: Mapping[Line, Sequence[Bar]], now: datetime) -> Look:
     """WHAT ONE LOOK READS, and nothing done about it: the fall of each line given whose
     venue is trading at now, at its newest bar in the fast store at hot, or why it is unread.
     daily gives each line's daily bars from the price store, the market's among them."""
-    if now.utcoffset() != timedelta(0) or YARDSTICK not in daily:
+    if now.utcoffset() != timedelta(0) or _unseen(daily, now):
         raise ValueError(
             f"no look at {now:%Y-%m-%d %H:%M}: it needs a moment in UTC, and the market's "
             f"own bars ({YARDSTICK.symbol}) among the lines it is given"
@@ -202,7 +207,7 @@ def _end(hot: Path, line: Line, daily: Sequence[Bar], session: Hours) -> Fall | 
 
 def _markets(daily: Mapping[Line, Sequence[Bar]]) -> list[Line]:
     """The markets the watch reads: London's, and New York's index line when it is given."""
-    return [YARDSTICK, *(line for line in daily if line.symbol == INDEX["US"])]
+    return [line for line in daily if line == YARDSTICK or line.symbol == INDEX["US"]]
 
 
 def _ends(
@@ -227,14 +232,14 @@ def _raised(hot: Path, daily: Mapping[Line, Sequence[Bar]], now: datetime) -> li
     last session, unless that is read to have ended clear, and of the session it is trading
     in; while London is shut, New York's index line's, of the session it trades in, if given.
     A reading within a day raises, however late it is looked at, or stale."""
-    market, london = daily[YARDSTICK], venues.open_at(YARDSTICK.venue, now)
+    london = venues.open_at(YARDSTICK.venue, now)
     sessions = [
         (YARDSTICK, last)
         for last in _over(YARDSTICK.venue, now - BACK, now)[-1:]
-        if not _clear(hot, market, last)
+        if YARDSTICK in daily and not _clear(hot, daily[YARDSTICK], last)
     ]
     sessions += [(YARDSTICK, london)] if london else []
-    us = [] if london else _markets(daily)[1:]
+    us = [] if london else [line for line in _markets(daily) if line != YARDSTICK]
     sessions += [(line, hours) for line in us if (hours := venues.open_at(line.venue, now))]
     falls = []
     for line, session in sessions:
@@ -287,7 +292,12 @@ def _halts(
     owed: Owed = []
     ends, raised = _ends(hot, daily, now), _raised(hot, daily, now)
     clear = [(line, last, end) for line, last, end in ends if end and end.level is None]
-    if len(clear) == len(_markets(daily)) and all(f.line == YARDSTICK for f in raised):
+    blind = YARDSTICK not in daily  #: London's end unread: it lifts nothing
+    if (
+        not blind
+        and len(clear) == len(_markets(daily))
+        and all(f.line == YARDSTICK for f in raised)
+    ):
         owed += _lift(root, clear, now)
     held = any(called.by == WATCH and not called.his for called in halt.in_force(root))
     for line, last, end in ends:
@@ -297,6 +307,11 @@ def _halts(
         elif unread and held:
             said = US_UNENDED.format(line.symbol, day)
             owed.append((f"watch {day} {line.symbol} end unread", said))
+    for last in _over(YARDSTICK.venue, now - BACK, now)[-1:] if blind else []:
+        if now - last.auction > STALE:
+            owed.append(
+                (f"watch {last.close.date()} end unread", UNENDED.format(last.close.date()))
+            )
     for fall in raised:
         _call(root, fall, now, door)
     return owed

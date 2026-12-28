@@ -1,0 +1,34 @@
+card = "momentum-rank/g2413-currency-momentum-three-by-three-quantpedia-version.md"
+card_sha256 = "be617dc41b74da0ca72bb946f36a023ee89816f454f7aa935664a72db40b5b17"
+variant = "our one-of-four form: the euro, franc, yen or dollar fund up most over twelve months"
+tried = ["Quantpedia's later run, which it calls slightly negative"] # the page's own word
+lines = ["FXE", "FXF", "FXY", "UUP"] # the currency funds in the store; UUP for the short side
+when = "month_end"
+score = { months = 12 }
+pick = { top = 1 }
+fill = "next_open"
+prices = "with_dividends" # a currency's interest is part of its return
+
+[[cases]] # ours: nothing before twelve month ends; the yen at 104 beats the euro at 103
+first = "2019-01"
+closes.FXE = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 103]
+closes.FXF = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+closes.FXY = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 104]
+closes.UUP = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+wants = ["", "FXY"]
+
+[[cases]] # ours: all four fall and the dollar falls least; then the franc at 99.5 passes it
+first = "2019-01"
+closes.FXE = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 103, 96, 96]
+closes.FXF = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 97, 99.5]
+closes.FXY = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 104, 95, 95]
+closes.UUP = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 99, 99]
+wants = ["FXY", "UUP", "FXF"]
+
+[[cases]] # ours: the euro from 90 beats the franc at 105, then twelve months on it is flat
+first = "2019-01"
+closes.FXE = [90, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+closes.FXF = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 105, 105]
+closes.FXY = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+closes.UUP = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+wants = ["FXE", "FXF"]

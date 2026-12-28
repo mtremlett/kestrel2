@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from test_simcity import BRIEF, LATE, MARKET, NOW, RATES, ROOM, SHORT, busy
+from test_simcity import LATE, MARKET, NOW, RATES, ROOM, busy
 
 from desk import book, day, halt, orders, simcity, simcity_checks, simcity_night
 from desk.broker import Fill
@@ -182,33 +182,47 @@ def test_each_planted_break_turns_only_its_own_promise_red_on_a_world_of_five_li
     assert lived <= 25, f"the planted breaks lived {lived} days, over 25"
 
 
+def test_no_gap_case_lives_the_thirty_session_world_the_five_day_one_covers() -> None:
+    """RB-891: the thirty-session world (12 s) proves nothing the five-day case does not."""
+    slow = [
+        n
+        for n, f in globals().items()
+        if n.startswith("test_")
+        and "BRIEF" in getattr(getattr(f, "__code__", None), "co_names", ())
+    ]
+    assert not slow, f"cases living the thirty-session world: {slow}"
+
+
 def test_each_gap_promise_turns_red_under_its_own_planted_break(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """His 22 Dec, tests in seconds: each gap promise is planted wrong alone and only that one
-    turns red, on a world small enough that the four lives together are 120 days or fewer."""
+    """The ticked box money-breaks-gap-promises-planted's name: its case on the five-day world."""
+    test_each_planted_break_turns_only_its_own_promise_red_on_a_world_of_five_lived_days(
+        tmp_path, monkeypatch
+    )
+
+
+def test_a_weekend_break_of_the_books_agreement_turns_red_in_two_lives_of_two_dozen_days(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-891: the weekend break planted and not, on a world of twelve sessions, both lives
+    together 24 desk days or fewer (100 on main, 26 Dec)."""
     monkeypatch.setattr(simcity, "EVENTS", ((THROUGH, _through),))
-    monkeypatch.setattr(simcity_checks, "BELOW", Decimal("0.2"))
-    gap = (SELLS_AT_OPEN, RECORDED, HALTS)
-    plain = busy(monkeypatch, tmp_path / "plain", (0,), BRIEF)
-    assert not [b for b in plain.broken if any(p in b for p in gap)], "a kept world was red"
-    lived = plain.days
-    for at, plant in enumerate(gap):
-        night = simcity.run(tmp_path / str(at), BRIEF, ROOM, RATES, NOW, (0,), planted=plant)
-        lived += night.days
-        red = {p for p in gap if any(p in b for b in night.broken)}
-        assert red == {plant}, f"{plant!r} planted wrong turned {red or 'nothing'} red"
-    assert lived <= 120, f"the planted gap breaks lived {lived} days, over 120"
+    promise = simcity.NO_FAULT
+    twelfth = sorted({b.day for bars in MARKET.values() for b in bars})[11]
+    weeks = {x: [b for b in bars if b.day <= twelfth] for x, bars in MARKET.items()}
+    plain = simcity.run(tmp_path / "plain", weeks, ROOM, RATES, NOW, (0,))
+    assert not [b for b in plain.broken if promise in b], "a kept world was red"
+    night = simcity.run(tmp_path / "broken", weeks, ROOM, RATES, NOW, (0,), planted=promise)
+    assert [b for b in night.broken if promise in b], "the planted break turned nothing red"
+    assert plain.days + night.days <= 24, f"the two lives lived {plain.days + night.days} days"
 
 
 def test_a_weekend_break_of_the_books_agreement_turns_its_promise_red(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A book apart from the broker's on a day no fault was planted is seen red when a weekend
-    plants it, and the same world unplanted is not red for it."""
-    monkeypatch.setattr(simcity, "EVENTS", ((THROUGH, _through),))
-    promise = simcity.NO_FAULT
-    plain = simcity.run(tmp_path / "plain", SHORT, ROOM, RATES, NOW, (0,))
-    assert not [b for b in plain.broken if promise in b], "a kept world was red"
-    night = simcity.run(tmp_path / "broken", LATE, ROOM, RATES, NOW, (0,), planted=promise)
-    assert [b for b in night.broken if promise in b], "the planted break turned nothing red"
+    """The ticked box money-weekend-break-book-apart's name, kept until its card names the test
+    above: the same case, on the twelve-session world."""
+    test_a_weekend_break_of_the_books_agreement_turns_red_in_two_lives_of_two_dozen_days(
+        tmp_path, monkeypatch
+    )

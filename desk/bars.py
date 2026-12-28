@@ -24,7 +24,7 @@ from typing import Any
 
 from desk import bars_read
 from desk.bars_form import HOLDING, barred, entered, restated
-from desk.bars_parts import CLOSES, OTHERS, RESTORE, WITHDRAW, drifted, named
+from desk.bars_parts import CLOSES, OTHERS, RESTORE, WITHDRAW, drifted, named, over_given
 from desk.bars_parts import READ as READ
 from desk.bars_parts import StoreWait as StoreWait
 from desk.bars_parts import checked as checked
@@ -210,8 +210,12 @@ class Round:
         move or change of quote, and a day with no neighbour held, are not judged."""
         known = {d for d, _ in line.splits} | {d for d, _ in line.real_moves} | line.requoted
         kept = []
+        order = sorted((at, b.close, b.day in known) for at, b in given)
+        ats = frozenset(at for at, _ in given)
         for at, bar in given:
-            why = "" if bar.day in known else refusal(held, line, key, at, bar, self._source)
+            why = "" if bar.day in known else refusal(held, line, key, at, bar, self._source, ats)
+            if not why and bar.day not in known and over_given(order, at, bar.close):
+                why = "in another unit from the days given beside it"
             if not why:
                 kept.append((at, bar))
                 continue

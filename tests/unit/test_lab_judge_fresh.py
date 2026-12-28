@@ -26,6 +26,7 @@ from lab import (
     judge_final,
     judge_fresh,
     judge_results,
+    judge_rung_command,
     judge_ticket,
     judge_top,
     ladder,
@@ -121,8 +122,8 @@ def _changed(tagged: bool, at: date, times: str) -> judge_fresh.Door:
 @pytest.mark.parametrize(
     ("times", "why"),
     [
-        ("100", "a unit or a split"),
-        ("0.01", "a unit or a split"),
+        ("100", "two units"),
+        ("0.01", "two units"),
         ("0.5", "a unit or a split"),
         ("1.2", "dividends do not join"),
         ("0.85", "dividends do not join"),
@@ -131,10 +132,33 @@ def _changed(tagged: bool, at: date, times: str) -> judge_fresh.Door:
 def test_a_join_that_jumps_is_refused_by_name(tagged: bool, times: str, why: str) -> None:
     """Pence joined to pounds, a split, or a dividend in one series alone, at the frozen end."""
     joined = DAYS[DAYS.index(ladder.END) + 1]
-    (said,) = judge_fresh.faults(_changed(tagged, joined, times), MONDAY)
+    door = _changed(tagged, joined, times)
+    (said,) = judge_fresh.faults(door, MONDAY, FUNDS)
+    #: a jump the size of a market's stops only the strategies on that fund (`judge_ticket.doubt`)
+    assert judge_fresh.faults(door, MONDAY) == (() if times == "0.5" else (said,))
     assert why in said
     assert "VTI" in said
     assert str(joined) in said
+
+
+def test_a_true_fall_since_the_frozen_end_waits_until_it_is_on_record(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """RB-1118: a fund and its twin fall by 45% in a night: no fault of the other funds' prices, and
+    freed by the close as traded that is on record alone."""
+    at = DAYS[-3]
+
+    def door(line: Line) -> Sequence[Bar]:
+        own, by = line.symbol.removesuffix(TAG) == FUNDS[0].symbol, Decimal("0.55")
+        return [replace(b, close=b.close * by) if own and b.day >= at else b for b in _bars(line)]
+
+    assert judge_fresh.faults(door, MONDAY) == ()
+    fell = next(b.close for b in door(FUNDS[0]) if b.day == at)
+    for by, waits in (("1", False), ("1.8", True), ("0.5", True)):
+        told = {at: fell * Decimal(by)}
+        monkeypatch.setattr(judge_rung_command, "confirmed", lambda _, t=told: t)
+        assert (str(at) in judge_fresh.jump(door, FUNDS[0])) is waits, by
+    assert judge_fresh.jump(door, FUNDS[1]) == ""
 
 
 def test_a_dividend_paid_is_no_fault() -> None:
@@ -210,7 +234,7 @@ def test_pence_in_a_fund_and_its_twin_alike_are_refused() -> None:
     def door(line: Line) -> Sequence[Bar]:
         return [replace(b, close=b.close * (100 if b.day >= at else 1)) for b in _bars(line)]
 
-    assert "a unit or a split" in judge_fresh.faults(door, MONDAY)[0]
+    assert "two units" in judge_fresh.faults(door, MONDAY)[0]
 
 
 def test_a_price_store_that_is_locked_gives_no_ticket_and_says_who_waited(
@@ -241,3 +265,21 @@ def test_no_module_that_judges_reads_the_fresh_prices() -> None:
     reached = {path.stem for path in judge_counted.sources(["lab.judge_board", *judges])}
     assert "judge_board" in reached
     assert "judge_fresh" not in reached
+
+
+def test_a_fund_whose_history_starts_years_after_the_others_is_refused_by_name() -> None:
+    """One fund cut to 2023 beside nine from 2020 is named; one 15 months late is not."""
+    whole = list(venues.sessions("US", date(2020, 1, 2), date(2026, 12, 18)))
+
+    def door(cut: str, start: date) -> judge_fresh.Door:
+        def read(line: Line) -> Sequence[Bar]:
+            days = [d for d in whole if line.symbol.removesuffix(TAG) != cut or d >= start]
+            at = [Decimal(100) + Decimal(k) / 10 for k in range(len(days))]
+            return [Bar(d, c, c, c, c, 0) for d, c in zip(days, at, strict=True)]
+
+        return read
+
+    late = judge_fresh.faults(door("GLD", date(2023, 1, 3)), MONDAY)
+    assert len(late) == 1, late
+    assert late[0].startswith("GLD") and "2023-01-03" in late[0]
+    assert judge_fresh.faults(door("GLD", date(2021, 4, 1)), MONDAY) == ()

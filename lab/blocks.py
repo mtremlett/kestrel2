@@ -42,6 +42,7 @@ from lab.block_months import (
     MonthEndOverAverage,
 )
 from lab.block_oscillators import OSCILLATOR_BLOCKS
+from lab.block_own import own_parts
 from lab.block_pnf import SPOTS as PNF_BLOCKS
 from lab.block_resting import RESTING_STOPS
 from lab.block_sequential import BuyCountdown, SellSetup
@@ -56,15 +57,16 @@ from lab.blocks_parts import (
 
 
 class HighestHigh(Block):
-    """Fires on a close over the highest high of the `n` bars before."""
+    """Fires on a close over the highest high of the `n` bars before, or under the lowest low."""
 
-    def __init__(self, n: int) -> None:
-        self._highs = _Window(n)
+    def __init__(self, n: int, lowest: bool = False) -> None:
+        self._edges, self._lowest = _Window(n), lowest
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""
-        fires = self._highs.full and bar.close > self._highs.high()
-        self._highs.add(bar.high)
+        edges, lowest = self._edges, self._lowest
+        fires = edges.full and (bar.close < edges.low() if lowest else bar.close > edges.high())
+        edges.add(bar.low if lowest else bar.high)
         return fires
 
 
@@ -77,26 +79,10 @@ class HighestHighOnVolume(Block):
 
     def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
         """Shown the next bar: whether the block fires."""
-        fires = (
-            self._highs.full
-            and bar.close > self._highs.high()
-            and Decimal(bar.volume) >= self._heavy * self._volumes.mean()
-        )
+        fires = self._highs.full and bar.close > self._highs.high()
+        fires = fires and Decimal(bar.volume) >= self._heavy * self._volumes.mean()
         self._highs.add(bar.high)
         self._volumes.add(Decimal(bar.volume))
-        return fires
-
-
-class LowestLow(Block):
-    """Fires on a close under the lowest low of the `n` bars before."""
-
-    def __init__(self, n: int) -> None:
-        self._lows = _Window(n)
-
-    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
-        """Shown the next bar: whether the block fires."""
-        fires = self._lows.full and bar.close < self._lows.low()
-        self._lows.add(bar.low)
         return fires
 
 
@@ -309,6 +295,7 @@ _above = partial(_Average, test=gt)
 _near_low, _near_high = partial(_RangeEdge, from_top=False), partial(_RangeEdge, from_top=True)
 #: The one list of blocks by name; a spec names these and no others.
 BLOCKS: Mapping[str, Spot] = {
+    **own_parts(),  #: each signal in a file of its own, lab.block_own
     "highest_high": Spot(Kind.ENTRY, HighestHigh, {"n": DAYS_RANGE}),
     "highest_high_on_volume": Spot(
         Kind.ENTRY, HighestHighOnVolume, {"n": DAYS_RANGE, "pct": _HEAVY}
@@ -348,7 +335,7 @@ BLOCKS: Mapping[str, Spot] = {
     "big_move": Spot(Kind.STOP, BigMove, {"n": DAYS_RANGE, "pct": _PCT}),
     #: A close at or under its `n`-bar average, this bar's included.
     "close_at_or_under_average": Spot(Kind.EXIT, partial(_Average, test=le), {"n": DAYS_RANGE}),
-    "lowest_low": Spot(Kind.EXIT, LowestLow, {"n": DAYS_RANGE}),
+    "lowest_low": Spot(Kind.EXIT, partial(HighestHigh, lowest=True), {"n": DAYS_RANGE}),
     #: A close under its `n`-bar average, this bar's included.
     "close_below_average": Spot(Kind.EXIT, partial(_Average, test=lt), {"n": DAYS_RANGE}),
     "trailing_stop": Spot(Kind.STOP, TrailingStop, {"pct": Param(Decimal, 1, 50)}),

@@ -10,6 +10,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from books_once import books_once
 
 from desk import bars
 from desk.store import Bar
@@ -132,19 +133,22 @@ def test_one_seeded_strategy_is_answered_by_every_rung_on_one_market_with_a_cras
     strategy, named = judge_final.crashed(0, 1.0)
     said = judge_final.asked(strategy, named, 0.3)
     assert set(said) == set(judge_final.STRATEGY_RUNGS) and said["crash"].passed
-    assert judge_final.answer_on_one_market(0, 1.0) == (Verdict.PASSED, (), 0.3)
+    assert judge_final.answer(strategy, named, 0) == (Verdict.PASSED, (), 0.3)
     assert judge_final.answer(strategy, [], 0) == (Verdict.PAPER_TRIAL, ("crash",), 0.3)
-    assert judge_final.answer_on_one_market(0, 0.0).verdict is Verdict.REFUSED
+    assert judge_final.answer(*judge_final.crashed(0, 0.0), 0).verdict is Verdict.REFUSED
 
 
 KEPT = Path(tempfile.gettempdir()) / "kestrel2_short_counts"  #: kept across runs
 
 
-def test_the_final_answers_on_short_planted_markets_hold_their_frozen_rates() -> None:
+def test_the_final_answers_on_short_planted_markets_hold_their_frozen_rates(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """On 40 fixed seeds of 8-year markets with a crash named mid-market, no edge and a ride on the
     market each pass in at most 1 and reach the paper trial or better as counted, and a true
     edge of 1.0 passes in at least 2: the rates the door reads, measured 18 Dec (3 of 40 passed)."""
     rates = judge_final.SHORT_RATES
+    books_once(monkeypatch)
     for kind in judge_final.PLANTED_KINDS:
         passed, trial = judge_final.short_counts(judge_kept.Store(KEPT), kind)
         if kind == "edge":
@@ -346,9 +350,12 @@ def test_a_luck_figure_or_a_size_that_is_no_number_is_shut() -> None:
         assert final(NAMES, _all(**over)).verdict is Verdict.REFUSED, over
 
 
-def test_no_skill_or_riding_book_passes_real_money_through_the_whole_ladder() -> None:
+def test_no_skill_or_riding_book_passes_real_money_through_the_whole_ladder(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """His O742's one condition, asked by the board's own path, the one a real strategy takes (the
     joint take-off and every rung): books of no edge and books that only ride the market."""
+    books_once(monkeypatch)
     for kind in ("none", "ride"):
         for seed in range(8):
             got = judge_rates.answered(kind, seed)

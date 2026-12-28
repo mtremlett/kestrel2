@@ -5,13 +5,15 @@ line at n - i, so today's close is left out and the one before the fit is in: th
 distance, never under nothing, is HighDev; the lowest, never over nothing, LowDev. The zone is
 `pct` hundredths of HighDev plus LowDev, signs kept, as she kept it, though it can lie outside
 the bands. A close under today's line plus LowDev plus the zone is a buy; one over today's line
-plus HighDev less the zone a sell. Silent on the first `wait` bars and until n + 1 closes are
-seen. Exact fractions throughout, never rounded."""
+plus HighDev less the zone a sell. The buy is silent on the first `wait` bars, and both until n + 1
+closes are seen; the sell has no wait, as it counts only once held, after the buy's. Exact
+fractions throughout, never rounded."""
 
 from __future__ import annotations
 
 from collections import deque
 from fractions import Fraction
+from functools import partial
 
 from desk.store import Bar
 from lab.block_base import DAYS_RANGE, Block, Kind, Param, Spot
@@ -39,32 +41,20 @@ class CloseInChannelZone(Block):
         )
         gaps = [self._closes[n - i] - mid_y - slope * (n - i - mid_x) for i in range(n, 0, -1)]
         high_dev, low_dev = max(0, *gaps), min(0, *gaps)
-        zone, close, today = (
-            self._share * (high_dev + low_dev),
-            self._closes[-1],
-            mid_y + slope * (n - 1 - mid_x),
-        )
+        zone, close = self._share * (high_dev + low_dev), self._closes[-1]
+        today = mid_y + slope * (n - 1 - mid_x)
         if self._high:
             return close > today + high_dev - zone
         return close < today + low_dev + zone
 
 
-def _low(n: int, pct: int, wait: int) -> CloseInChannelZone:
-    """The buy: a close in the channel's low zone."""
-    return CloseInChannelZone(n, pct, wait, high=False)
-
-
-def _high(n: int, pct: int, wait: int) -> CloseInChannelZone:
-    """The sell: a close in the channel's high zone."""
-    return CloseInChannelZone(n, pct, wait, high=True)
-
-
 _ZONE, _WAIT = Param(int, 1, 50), Param(int, 0, 400)
+_HIGH = {"n": DAYS_RANGE, "pct": _ZONE}  #: the sell has no wait: it counts only once held
 CHANNEL_BLOCKS = {
     "close_in_channel_low_zone": Spot(
-        Kind.ENTRY, _low, {"n": DAYS_RANGE, "pct": _ZONE, "wait": _WAIT}
+        Kind.ENTRY, partial(CloseInChannelZone, high=False), {**_HIGH, "wait": _WAIT}
     ),
     "close_in_channel_high_zone": Spot(
-        Kind.EXIT, _high, {"n": DAYS_RANGE, "pct": _ZONE, "wait": _WAIT}
+        Kind.EXIT, partial(CloseInChannelZone, wait=0, high=True), _HIGH
     ),
 }

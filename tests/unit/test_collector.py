@@ -426,7 +426,7 @@ def test_each_named_economic_series_held_only_in_part_is_asked_whole_once_then_n
     env = {"FRED_API_KEY": HIDDEN}
     assert collector.run(tmp_path, env, now, _fred) == 0
     names = collector.SERIES
-    assert len(names) == 25
+    assert len(names) == 43
     first = {
         s: [a for a in asked if f"series_id={s}&" in a + "&" and "output_type" not in a]
         for s in names
@@ -464,6 +464,36 @@ def test_the_uk_ten_year_gilt_yield_and_three_month_rate_are_asked_whole_once_th
     again = {s: [a for a in asked if f"series_id={s}&" in a + "&"] for s in uk}
     assert {s: got for s, got in again.items() if len(got) != 1 or "limit=" not in got[0]} == {}
     assert {s: len(collector.macro(tmp_path, s, later)) for s in uk} == dict.fromkeys(uk, 40)
+
+
+def test_the_us_yields_dollar_rates_and_seven_interbank_rates_are_asked_whole_once_then_newest(
+    tmp_path: Path,
+) -> None:
+    """Nine researched strategies wait on these free economic series (survey of 27 Dec)."""
+    whole = [{"date": f"{1990 + n // 12}-{n % 12 + 1:02d}-01", "value": str(n)} for n in range(40)]
+    asked: list[str] = []
+
+    def _fred(address: str) -> bytes:
+        asked.append(address)
+        rows = whole[-5:][::-1] if "limit=" in address else whole
+        return json.dumps({"observations": rows}).encode()
+
+    env = {"FRED_API_KEY": HIDDEN}
+    new = (
+        "DGS3 DGS5 DGS7 T5YIE DEXUSEU DEXJPUS DEXUSUK DEXCAUS DEXSZUS DEXUSAL DEXUSNZ"
+        " IR3TIB01USM156N IR3TIB01EZM156N IR3TIB01JPM156N IR3TIB01CAM156N IR3TIB01CHM156N"
+        " IR3TIB01AUM156N IR3TIB01NZM156N"
+    ).split()
+    assert collector.run(tmp_path, env, NOW, _fred) == 0
+    first = {s: [a for a in asked if f"series_id={s}&" in a + "&"] for s in new}
+    assert {s: got for s, got in first.items() if len(got) != 1 or "limit=" in got[0]} == {}
+    assert {s: len(collector.macro(tmp_path, s, NOW)) for s in new} == dict.fromkeys(new, 40)
+    asked.clear()
+    later = NOW + timedelta(days=1)
+    assert collector.run(tmp_path, env, later, _fred) == 0
+    again = {s: [a for a in asked if f"series_id={s}&" in a + "&"] for s in new}
+    assert {s: got for s, got in again.items() if len(got) != 1 or "limit=" not in got[0]} == {}
+    assert {s: len(collector.macro(tmp_path, s, later)) for s in new} == dict.fromkeys(new, 40)
 
 
 def test_us_inflation_is_kept_as_first_printed_with_its_release_day_and_never_seen_before_it(

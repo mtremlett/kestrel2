@@ -292,6 +292,34 @@ def keep_cell_empty(
         kept.write(json.dumps({**row, "sources": [s.value for s in sources]}) + "\n")
 
 
+def keep_answers(
+    path: Path,
+    line: Line,
+    span: str,
+    sources: Sequence[Source],
+    answers: Sequence[object],
+    day: date,
+    due: date,
+    now_cell: object,
+) -> None:
+    """What a cell's answers prove, kept: all empty, asked on `day`; none refused and the cell
+    still behind, no trade for session `due` until a newer one ends."""
+    if sources and all(a.holds_none if isinstance(a, Refused) else not a for a in answers):
+        keep_cell_empty(path, line, span, sources, day)
+    if sources and not any(isinstance(a, Refused) for a in answers) and now_cell is not None:
+        keep_cell_quiet(path, line, span, sources, due)
+
+
+def cell_quiet(path: Path, symbol: str, span: str, due: date, today: date) -> bool:
+    """Whether every pull source answered the cell empty on `today`, or without the bar of
+    session `due` (kept by `keep_answers`)."""
+    key = (symbol, span)
+    return (
+        key in cells_empty(path, PULL_SOURCES, today)
+        or cells_quiet(path, PULL_SOURCES).get(key) == due
+    )
+
+
 def cells_empty(path: Path, sources: Iterable[Source], day: date) -> set[tuple[str, str]]:
     """The (symbol, span) cells all the sources answered empty on `day`: not asked again."""
     want, file = {source.value for source in sources}, _cells_at(path)
@@ -302,8 +330,33 @@ def cells_empty(path: Path, sources: Iterable[Source], day: date) -> set[tuple[s
     return {
         (g["symbol"], g["span"])
         for g in got
-        if g["asked"] == str(day) and want <= set(g["sources"])
+        if g["asked"] == str(day) and want <= set(g["sources"]) and "session" not in g
     }
+
+
+def keep_cell_quiet(
+    path: Path, line: Line, span: str, sources: Iterable[Source], session: date
+) -> None:
+    """An intraday cell no source refused and none answered with the bar of `session`: kept as no
+    trade until a newer session ends. Asked again as often as before: `cells_empty` skips it not."""
+    row = {"symbol": line.symbol, "span": span, "asked": str(session), "session": str(session)}
+    with _cells_at(path).open("a", encoding="utf-8") as kept:
+        kept.write(json.dumps({**row, "sources": [s.value for s in sources]}) + "\n")
+
+
+def cells_quiet(path: Path, sources: Iterable[Source]) -> dict[tuple[str, str], date]:
+    """The (symbol, span) cells all the sources answered without the bar of a session, and that
+    session: the newest kept."""
+    want, file = {source.value for source in sources}, _cells_at(path)
+    out: dict[tuple[str, str], date] = {}
+    if not file.exists():
+        return out
+    with file.open(encoding="utf-8") as rows:
+        for got in (json.loads(row) for row in rows):
+            if "session" in got and want <= set(got["sources"]):
+                key, kept = (got["symbol"], got["span"]), date.fromisoformat(got["session"])
+                out[key] = max(kept, out.get(key, kept))
+    return out
 
 
 def fill_pound(path: Path, table: str, today: date) -> tuple[list[str], list[str]]:

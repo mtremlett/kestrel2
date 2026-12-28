@@ -40,6 +40,7 @@ DOLLARS = "judged in dollars only"  #: said on a ticket until its London pound f
 TIERS = ("passed", "paper trial", "top five")
 JUDGED_AT = "US"  #: the board decides on its United States funds' closes
 LAPSE = 5  #: sessions after which a file no one wrote again gives no strategy its standing
+FILL_MOMENTS = ("next open", "close")  #: the moments a strategy buys at that the desk can meet
 TICKET_SHARES = 1  #: a ticket's buy, whatever its tier, until the desk's size is ruled for a pass
 
 
@@ -55,6 +56,7 @@ class Ticket:
     #: the close its lines were decided on, where its own prices were late at the file's: what it
     #: holds is kept until that close lapses, and nothing is bought
     late: date | None = None
+    fills_at: str = FILL_MOMENTS[0]  #: when its strategy buys: "close" or "next open" (the default)
 
 
 @dataclass(frozen=True)
@@ -88,7 +90,11 @@ def _ticket(row: Mapping[str, object]) -> Ticket:
     if not isinstance(judged := row["judged"], str) or not judged:
         raise ValueError(f"{name!r} does not say what it was judged in")
     late = None if "late" not in row else date.fromisoformat(str(row["late"]))
-    return Ticket(said(name), str(tier), tuple(dict.fromkeys(symbols)), answer, judged, late)
+    if (fills := row.get("fills_at", FILL_MOMENTS[0])) not in FILL_MOMENTS:
+        raise ValueError(f"{name!r} fills at {fills!r}, which the desk cannot meet")
+    return Ticket(
+        said(name), str(tier), tuple(dict.fromkeys(symbols)), answer, judged, late, str(fills)
+    )
 
 
 def _newest(root: Path, names: set[str]) -> dict[str, Mapping[str, object]]:
@@ -225,6 +231,9 @@ def trade(
 def _unlike(given: Handed, one: Ticket) -> tuple[str, Blocker] | None:
     """Why a strategy's ticket buys nothing: its own prices were late when it was made, or the board
     has answered it again since."""
+    if one.fills_at != FILL_MOMENTS[0]:
+        words = f"it buys at the {one.fills_at}, and the desk cannot yet buy at the close"
+        return words, Blocker.GATE
     if one.late is not None:
         return f"its own prices were late, its lines are those of {one.late}", Blocker.UNREAD
     if given.newest.get(one.strategy) == one.answer:
