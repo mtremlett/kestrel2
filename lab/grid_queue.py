@@ -12,7 +12,8 @@ of his stops apart, picking on the earlier two thirds of the line's bars and tes
 third, every trade after both legs' costs by the first rung's own rule. The plateau rule names the
 centre on the family's `declared` grid, never on the settings that happened to be tried, so two
 far-apart ones are no neighbours. A find goes on with the count of every try of the whole search,
-on every line of every family, for it was picked from them all. A trade still open, or straddling
+on every line of every family, for it was picked from them all: as the search goes on, each run
+raises every find that stands to the count of that day. A trade still open, or straddling
 the cut, is counted in neither third. A file named for a time frame (`-1h`) is judged on its bars.
 `python -m lab.grid_queue` judges the data folder's grind on sealed prices, each file once at each
 size under the same code, so a stopped run carries on; a file it cannot judge is named with its
@@ -356,6 +357,11 @@ def judge_kept(
         known[name] = size, said
         with judged.open("a", encoding="utf-8") as out:  #: begun anew after one cut short
             out.write("\n" + "\t".join((name, str(size), said, LINE_WHOLE)))
+    for old in waiting(path):  #: its own file grown or not; a pooled find has its own search's count
+        if old.line in walked() and tries() > old.tries:
+            where = {"line": old.line, "timeframe": old.timeframe, "stop": old.stop}
+            again = Found(Kind.FIND, old.setting, "the search has gone on")
+            add(path, again, family=old.family, tries=tries(), **where)
     return refused, Counter(answer for _, answer in known.values())
 
 

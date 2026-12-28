@@ -286,8 +286,9 @@ def test_a_stopped_run_carries_on_and_a_file_is_judged_again_only_when_it_has_gr
 ) -> None:
     """Stopped at its second line, the next run reads that line alone, a line of its record cut
     short or not; a third run reads none; a
-    file that grew is read again, and its find is still one entry, now under the larger count and
-    so by a new name; a smaller count never lowers it."""
+    file that grew is read again, and every find, its own file grown or not, is still one entry, now
+    under the whole search's larger count and so by a new name; a smaller count never lowers it, and
+    a pooled find keeps the count of its own search."""
     bars, path, folder = _flat(1500), tmp_path / "waiting.jsonl", tmp_path / "grind"
     earns: dict[Setting, bool] = dict.fromkeys(((24,), (27,), (30,), (33,), (37,)), True)
     for name in ("GLD", "SPY"):
@@ -309,12 +310,15 @@ def test_a_stopped_run_carries_on_and_a_file_is_judged_again_only_when_it_has_gr
     grid_queue.judge_kept(folder, door, path)
     assert read == ["GLD", "SPY", "SPY"]
     was = grid_queue.waiting(path)
-    assert [entry.line for entry in was] == ["US-GLD", "US-SPY"]
+    assert [(entry.line, entry.tries) for entry in was] == [("US-GLD", 10), ("US-SPY", 10)]
+    pooled = {"family": FAMILY, "line": "funds", "timeframe": "daily", "stop": "fixed"}
+    grid_queue.add(path, Found(Kind.FIND, (30,), "pooled"), tries=3, **pooled)
     _file(folder, f"{FAMILY}-US-SPY", bars, {(21,): False, **earns})
     grid_queue.judge_kept(folder, door, path)
-    gld, spy = grid_queue.waiting(path)
-    assert read[3:] == ["SPY"] and gld == was[0] and spy == replace(was[1], tries=11)
-    assert was[1].tries == 10 and spy.name != was[1].name
+    gld, spy, funds = grid_queue.waiting(path)
+    assert read[3:] == ["SPY"] and funds.tries == 3
+    assert (gld, spy) == tuple(replace(entry, tries=11) for entry in was)
+    assert gld.name != was[0].name and spy.name != was[1].name
     kept, again = path.read_bytes(), Found(Kind.FIND, spy.setting, "picked again")
     where = {"family": FAMILY, "line": spy.line, "timeframe": "daily", "stop": spy.stop}
     grid_queue.add(path, again, tries=10, **where)

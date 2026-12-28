@@ -148,8 +148,8 @@ def row(entry: Entry, door: Door, take: Callable[..., tuple[str, ...]]) -> tuple
         entry.name, closes, decided, how=How(fills=opens), warm=warm, days=days
     )
     judge_strategies.told_again(entry.name, judge_strategies.Again(cut))
-    _true_moves(line, closes, days, door)
     try:
+        _true_moves(line, closes, days, door)
         return take(
             (entry.name,),
             closes,
