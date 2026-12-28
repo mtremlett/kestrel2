@@ -315,6 +315,8 @@ class Batch:
     spared: bool = False  #: the archive turned an ask away: it is asked no more this batch
     archived: set[tuple[Line, str]] = field(default_factory=set)  #: asked of the archive
     cells: dict[Any, dict[str, Any]] = field(default_factory=dict)
+    began: float = 0.0  #: the clock as the first page was asked
+    answers: list[float] = field(default_factory=list)  #: the clock at each page answered
 
     def late(self) -> bool:
         """The batch has ended (a slow write) or is out of its time."""
@@ -414,6 +416,9 @@ class Batch:
     def answer(self, page: Page, got: Got) -> None:
         """One page's answer counted and written; a cell all answered rests if it had no bar."""
         cell, line = page.cell, page.cell.line
+        unheard = ("no answer", "the broker was not asked")  # no answer of the broker's
+        if not (isinstance(got, Refused) and got.reason.startswith(unheard)):
+            self.answers.append(self.given.tick())
         t = self.cells.setdefault(cell, {"done": 0, "bars": 0, "why": ""})
         if isinstance(got, Refused):
             kind, why = ("silent" if got.reason.startswith("no answer") else "refused"), got.reason
@@ -438,6 +443,13 @@ class Batch:
             turns.mark(self.notes, kinds, name, self.last[line.venue, line.symbol])
             if not t["bars"]:
                 _note(self.notes, "quiet", name, t["why"], self.now)
+
+    def speed(self) -> dict[str, float]:
+        """The broker's seconds and pages a minute; none answered, or no time passed: not known."""
+        took = self.answers[-1] - self.began if self.answers else 0.0
+        if took <= 0:
+            return {}
+        return {"fetch_seconds": took, "pages_a_minute": round(len(self.answers) * 60 / took)}
 
     def roll(self, wants: Sequence[Want]) -> None:
         """The lines owed a roll or just written are rolled; one whose roll is slow rests."""
@@ -483,6 +495,7 @@ def _fetch(b: Batch, asks: list[Page], open_: int) -> None:
     """A fetch still running when the batch's time is out is given up, named, and its later
     answers dropped (25 Dec: a fetch held the job an hour)."""
     asker = _Asker(b, asks, open_)
+    b.began = b.given.tick()
     asker.start()
     while asker.is_alive():
         asker.join(0.05)
@@ -517,6 +530,11 @@ def _holes_kept(home: Path, notes: dict[str, Any], now: datetime) -> dict[Key, d
     found = [[*k, s, d.isoformat()] for k, spans in out.items() for s, d in spans.items()]
     notes["holes"] = {"day": (now.date() - timedelta(1)).isoformat(), "found": found}
     return out
+
+
+def _pace(row: Mapping[str, Any]) -> str:
+    """The broker's speed in words; nothing where the batch holds none."""
+    return f", {row['pages_a_minute']} pages a minute" if "pages_a_minute" in row else ""
 
 
 def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) -> str:
@@ -556,7 +574,7 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
         given.notes.write_text(json.dumps(notes), "utf-8")
     after = scan(home, due) if row["bars"] or row["rolled"] else seen
     left = len(owed(after, due, given, notes, now.date(), first, gaps))
-    row |= {"left": left, "ended": "; ".join(b.ended)}
+    row |= {"left": left, "ended": "; ".join(b.ended)} | b.speed()
     given.record(row)
     return (
         say(after, given, row["left"], gaps)
@@ -565,7 +583,7 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
             f"; this batch ({small or 'full size'}): {row['pages']} pages asked, "
             f"{row['with_bars']} with bars, {row['empty']} empty, {row['refused']} refused, "
             f"{row['bars']} bars landed, {row['archived']} from the archive, "
-            f"{row['unvouched']} unvouched, {row['rolled']} rolled"
+            f"{row['unvouched']} unvouched, {row['rolled']} rolled{_pace(row)}"
             f"{'; ENDED: ' * bool(b.ended)}{row['ended']}"
         )
     )

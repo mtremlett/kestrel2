@@ -840,3 +840,28 @@ def test_a_runaway_read_of_both_stores_stops_by_name(tmp_path: Path, monkeypatch
     endless = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT max(i) FROM n"
     with pytest.raises(TimeoutError, match=bars.LIVE):
         store_fill._both(tmp_path, endless)
+
+
+@pytest.mark.parametrize("mute", ["IITU", "every line"])
+def test_a_batchs_record_tells_the_seconds_its_pages_took_and_the_pages_a_minute(
+    rig: Rig, mute: str
+) -> None:
+    """RB-700: the speed is kept on every batch; a page never answered is not counted."""
+
+    def slow(ask: Ask) -> Any:
+        rig.clock[0] += 2.0
+        silent = mute in ("every line", ask.cell.line.symbol)
+        why = "no answer in time" if mute == "IITU" else "the broker was not asked: down"
+        return Refused(why) if silent else rig.broker(ask)
+
+    rig.answer = slow
+    said, row = rig.run(), rig.rows[-1]
+    heard = sum(mute not in ("every line", symbol) for symbol, _ in rig.asked)
+    assert len(rig.asked) > heard, "no page went unanswered"
+    if not heard:
+        assert not {"fetch_seconds", "pages_a_minute"} & row.keys(), row
+        assert "a minute" not in said, said
+        return
+    speed = round(heard * 30 / len(rig.asked))
+    assert (row.get("fetch_seconds"), row.get("pages_a_minute")) == (2.0 * len(rig.asked), speed)
+    assert f"{speed} pages a minute" in said, said
