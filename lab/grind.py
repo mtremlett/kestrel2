@@ -82,13 +82,17 @@ def walk(
     frames: dict[str, Callable[[Line], Sequence[Priced]]] = {"": bars_of}
     frames.update({f"-{name}": frame for name, frame in (frames_of or {}).items()})
     if wide > 0:
-        reached = len(lines)
-        for family, settings in ranges.items():
-            for suffix, frame in frames.items():
-                spread = _spread(settings, wide)
-                spent, done, _ = _day(family, spread, lines, frame, folder, most, suffix=suffix)
-                reached = min(reached, done)
-                most -= spent
+        reached = 0
+        for line in lines:
+            every = 1
+            for family, settings in ranges.items():
+                for suffix, frame in frames.items():
+                    spread = _spread(settings, wide)
+                    one = (line,)
+                    spent, done, _ = _day(family, spread, one, frame, folder, most, suffix=suffix)
+                    every = min(every, done)
+                    most -= spent
+            reached += every
         frames_said = f", {len(frames)} time frames" if frames_of else ""
         said.append(
             f"wide pass: {len(ranges)} families, {reached} of {len(lines)} lines{frames_said}"
