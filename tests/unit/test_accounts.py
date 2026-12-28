@@ -1,4 +1,4 @@
-"""A company's own figures from the regulator's free file, known from the day after filing."""
+"""A company's own figures from the listed service, known from the day after filing."""
 
 import json
 from datetime import date
@@ -8,39 +8,54 @@ import pytest
 
 from desk import accounts
 
-FIRST = {"start": "2009-01-01", "end": "2009-12-31", "val": 100, "accn": "1-10-1"}
-AGAIN = FIRST | {"val": 90, "accn": "1-10-9", "filed": "2010-08-02"}  #: the same year, restated
-NEXT = {"start": "2010-01-01", "end": "2010-12-31", "val": 1.25, "accn": "1-11-1"}
+YEAR = {"startDate": "2024-01-01 00:00:00", "endDate": "2024-12-31 00:00:00"}
 
 
-def _page(*rows: dict[str, object]) -> bytes:
-    """A made-up company's file, in the regulator's own shape."""
-    income = {"label": "Net income", "units": {"USD": list(rows)}}
-    return json.dumps(
-        {"cik": 7, "entityName": "Made Up", "facts": {"us-gaap": {"Net": income}}}
-    ).encode()
+def _reported(*filings: tuple[str, object], **spoiled: object) -> bytes:
+    """A made-up company's year, filed then restated, in the listed service's shape."""
+    data = [
+        YEAR | {"filedDate": f"{filed} 00:00:00", "report": {
+            "ic": [{"concept": "us-gaap_Revenues", "unit": "usd", "value": revenue}],
+            "bs": [{"concept": "us-gaap:Assets", "unit": "usd", "value": 5000}],
+            "cf": [{"concept": "made_Own", "unit": "usd", "value": -1.25}],
+        }} | spoiled
+        for filed, revenue in filings
+    ]  # fmt: skip
+    return json.dumps({"cik": "9", "symbol": "MADE", "data": data}).encode()
 
 
 def test_a_figure_is_known_from_the_day_after_it_was_filed_and_a_restated_one_never_before() -> (
     None
 ):
-    """Dated by the day filed, never by the period's end; no later filing is seen early."""
-    figures = accounts.read(
-        _page(FIRST | {"filed": "2010-02-10"}, AGAIN, NEXT | {"filed": "2011-02-09"})
-    )
+    """A later year stands beside the first; no filing day, or one too early, is refused."""
+    later = {"startDate": "2025-01-01", "endDate": "2025-12-31"}
+    both = json.loads(_reported(("2025-02-20", 1000)))
+    both["data"] += json.loads(_reported(("2026-02-20", 2000), **later))["data"]
+    figures = accounts.read_reported(json.dumps(both).encode())
+    told = accounts.known(figures, "Revenues", date(2026, 2, 21))
+    assert [f.value for f in told] == [Decimal(1000), Decimal(2000)]
+    for bad in ({"filedDate": None}, {"filedDate": "2024-12-30"}, {"startDate": None}):
+        with pytest.raises(ValueError, match="Revenues"):
+            accounts.read_reported(_reported(("2025-02-20", 1000), **bad))
 
-    def told(*day: int) -> list[Decimal]:
-        return [figure.value for figure in accounts.known(figures, "Net", date(*day))]
 
-    assert told(2009, 12, 31) == told(2010, 2, 10) == []
-    assert told(2010, 2, 11) == told(2010, 8, 2) == [Decimal(100)]
-    assert told(2010, 8, 3) == told(2011, 2, 9) == [Decimal(90)]
-    assert told(2011, 2, 10) == [Decimal(90), Decimal("1.25")]
-    kept = accounts.known(figures, "Net", date(2010, 2, 11))[0]
-    assert (kept.company, kept.unit) == (7, "USD")
-    assert (kept.start, kept.end, kept.filed) == (
-        date(2009, 1, 1), date(2009, 12, 31), date(2010, 2, 10),
-    )  # fmt: skip
-    for bad in ({}, {"filed": "2009-12-30"}, {"filed": "2010-02-10", "val": "much"}):
-        with pytest.raises(ValueError, match="Net"):
-            accounts.read(_page(FIRST | bad))
+def test_a_companys_figures_as_reported_by_the_listed_service_are_known_from_the_day_after_filing() -> (  # noqa: E501 - the card names this check
+    None
+):
+    """Nothing on the filing day, the first figure after it, the restated one after its own day."""
+    figures = accounts.read_reported(_reported(("2025-02-20", 1000), ("2025-06-01", 1100)))
+
+    def told(name: str, *day: int) -> list[tuple[int, str, date, date, Decimal]]:
+        return [
+            (f.company, f.unit, f.start, f.end, f.value)
+            for f in accounts.known(figures, name, date(*day))
+        ]
+
+    first, last = date(2024, 1, 1), date(2024, 12, 31)
+    assert told("Revenues", 2025, 2, 20) == []
+    assert told("Revenues", 2025, 2, 21) == [(9, "usd", first, last, Decimal(1000))]
+    assert told("Revenues", 2025, 6, 2) == [(9, "usd", first, last, Decimal(1100))]
+    assert told("Assets", 2025, 2, 21) == [(9, "usd", last, last, Decimal(5000))]
+    assert told("made_Own", 2025, 2, 21) == [(9, "usd", first, last, Decimal("-1.25"))]
+    with pytest.raises(ValueError, match="Revenues"):
+        accounts.read_reported(_reported(("2025-02-20", "N/A")))
