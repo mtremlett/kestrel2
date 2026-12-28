@@ -16,7 +16,7 @@ from typing import NamedTuple
 from desk import bars as desk_bars
 from desk.lines import LINES, STUDIED, Line
 from desk.spans import EPOCH
-from lab import grid_search, history_bars, universe
+from lab import grid_search, history_bars, search_waves, universe
 from lab.grid_search import LEG, Priced, Searched, day_of
 from lab.worlds import YEAR
 
@@ -186,12 +186,12 @@ def find(name: str) -> Line:
 
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
-    """`python -m lab.ticker_page [ema_cross] VUSA [1h|4h|..]`: sealed bars, the first two thirds of
-    the days choosing; the page goes in the data folder, a ticker alone giving every family."""
+    """`python -m lab.ticker_page [ema_cross] VUSA [1h|..]`: sealed bars, the first two thirds of
+    the days choosing, each family trying its wave's neighbourhood (`search_waves`); the page is in
+    the data folder, a ticker alone giving every wave, in order."""
     args = list(argv)
     frames = [n for n in history_bars.READS if n != desk_bars.DAILY]
-    hour = args.pop() if len(args) > 1 and args[-1].lower() in frames else ""
-    hour = hour.lower()
+    hour = args.pop().lower() if len(args) > 1 and args[-1].lower() in frames else ""
     *named, symbol = args
     home = Path(env["KESTREL2_DATA"])
     line = find(symbol)
@@ -205,7 +205,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
         bars = history_bars.Daily(path, sealed=True)(line)
     days = sorted({day_of(b) for b in bars})
     first = days[len(days) * 2 // 3]
-    ranges = grid_search.WHOLE_RANGES
+    ranges = {f: search_waves.settings(f) for f in named[:1] or search_waves.WAVES}
     folder = home / "pages"
     span = f"-{hour}" if hour else ""
     if named:
