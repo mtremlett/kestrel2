@@ -478,10 +478,8 @@ def _card(
 ) -> tuple[str, ...]:
     """A faithful card's row, or a find's, judged on its own funds, years, prices and fill, by the
     same rungs as any other; one not confirmed, frozen or held for its years is a line saying so."""
-    if one := find_row.named(name):
-        return find_row.row(
-            one, door, partial(take or _rows, judged=judged, tries=tries, keep=keep)
-        )
+    if it := find_row.named(name):
+        return find_row.row(it, door, partial(take or _rows, judged=judged, tries=tries, keep=keep))
     if why := card_board.gate(name):
         return (f"{name}: {why}",)
     searched = 1 + len(card_rows.one(name, card_rows.CARDS).says["tried"])  #: RB-923: and its tried
