@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from test_simcity import BRIEF, LATE, MARKET, NOW, RATES, ROOM, busy
+from test_simcity import LATE, MARKET, NOW, RATES, ROOM, busy
 
 from desk import book, day, halt, orders, simcity, simcity_checks, simcity_night
 from desk.broker import Fill
@@ -182,23 +182,24 @@ def test_each_planted_break_turns_only_its_own_promise_red_on_a_world_of_five_li
     assert lived <= 25, f"the planted breaks lived {lived} days, over 25"
 
 
+def test_no_gap_case_lives_the_thirty_session_world_the_five_day_one_covers() -> None:
+    """RB-891: the thirty-session world (12 s) proves nothing the five-day case does not."""
+    slow = [
+        n
+        for n, f in globals().items()
+        if n.startswith("test_")
+        and "BRIEF" in getattr(getattr(f, "__code__", None), "co_names", ())
+    ]
+    assert not slow, f"cases living the thirty-session world: {slow}"
+
+
 def test_each_gap_promise_turns_red_under_its_own_planted_break(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """His 22 Dec, tests in seconds: each gap promise is planted wrong alone and only that one
-    turns red, on a world small enough that the four lives together are 120 days or fewer."""
-    monkeypatch.setattr(simcity, "EVENTS", ((THROUGH, _through),))
-    monkeypatch.setattr(simcity_checks, "BELOW", Decimal("0.2"))
-    gap = (SELLS_AT_OPEN, RECORDED, HALTS)
-    plain = busy(monkeypatch, tmp_path / "plain", (0,), BRIEF)
-    assert not [b for b in plain.broken if any(p in b for p in gap)], "a kept world was red"
-    lived = plain.days
-    for at, plant in enumerate(gap):
-        night = simcity.run(tmp_path / str(at), BRIEF, ROOM, RATES, NOW, (0,), planted=plant)
-        lived += night.days
-        red = {p for p in gap if any(p in b for b in night.broken)}
-        assert red == {plant}, f"{plant!r} planted wrong turned {red or 'nothing'} red"
-    assert lived <= 120, f"the planted gap breaks lived {lived} days, over 120"
+    """The ticked box money-breaks-gap-promises-planted's name: its case on the five-day world."""
+    test_each_planted_break_turns_only_its_own_promise_red_on_a_world_of_five_lived_days(
+        tmp_path, monkeypatch
+    )
 
 
 def test_a_weekend_break_of_the_books_agreement_turns_red_in_two_lives_of_two_dozen_days(
