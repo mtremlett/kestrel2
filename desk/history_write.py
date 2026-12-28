@@ -401,14 +401,13 @@ def main(home: Path, now: datetime, wanted: Sequence[str]) -> int:
         unlisted = [f"{u.line.symbol}: {u.reason}" for u in listed.values()
                     if isinstance(u, listing.Unlisted)]  # fmt: skip
         rests = backfill.cells_empty(path, backfill.PULL_SOURCES, now.date())
-        asks = [
-            a for a in history.plan(lines, held(path, lines)) if (a[0].symbol, a[1]) not in rests
-        ]
-        made = history.run(asks, keeper(path, units), now.date(), now, limit=limit) if asks else 0
+        asks = [a for a in history.plan(lines, held(path, lines))
+                if (a[0].symbol, a[1]) not in rests]  # fmt: skip
+        made = history.run(asks, keeper(path, units), now.date(), now, limit=limit,
+                           clock=clocks.monotonic, ends=ends) if asks else 0  # fmt: skip
         rolled, faults = green(path, lines, now, max(ends - clocks.monotonic(), 0.0))
-        deeper = deep_pass(
-            path, lines, units, ("1m", "5m"), now, clocks.sleep, clock=clocks.monotonic, ends=ends
-        )
+        deeper = deep_pass(path, lines, units, ("1m", "5m"), now, clocks.sleep,
+                           clock=clocks.monotonic, ends=ends)  # fmt: skip
     except history.Busy as busy:
         sys.stderr.write(f"{busy}\n")
         return 1
