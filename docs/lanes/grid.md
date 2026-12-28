@@ -752,3 +752,7 @@ command now takes any frame in `history_bars.READS` but the daily after the tick
 
 - 28 Dec 2026: grid-week restart and its re-dating in PLAN are runner ops outside a lane PR (runner
   folder and PLAN are not ours); taken as "always go with recommended": left to the runner.
+
+- 28 Dec: grid-week's wait (2026-12-06) is runner ops and PLAN.md, neither this lane's; taken by his
+  "always go with recommended": restart the job from current main, re-date to restart + 7 days. Left
+  to the runner. A note of five figures answers the count of tries only (`lab.grind.tries`), never a day.
