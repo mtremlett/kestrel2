@@ -11,7 +11,7 @@ entry = "close_in_channel_low_zone"
 exit = "close_in_channel_high_zone"
 stop = "no_stop"
 filter = "no_filter"
-params = { entry = { n = 40, pct = 20, wait = 150 }, exit = { n = 40, pct = 20, wait = 150 } }
+params = { entry = { n = 40, pct = 20, wait = 150 }, exit = { n = 40, pct = 20 } }
 
 [[cases]] # the page's C: 100 to 248 by ones, then 229, 230, 229, 228, 227: bar 150 waits, no trade
 closes = [
@@ -64,3 +64,33 @@ wants = [
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 1, 1, 1,
 ]
+
+# ours: 150 days at 200, then walks found to tell each setting from one a step away;
+# each buys under the channel's low zone and sells over its high zone
+[[cases]] # an exit of 39 days or a zone of 19 would keep it on 204
+before = { bars = 150, close = 200 }
+closes = [194, 201, 204, 206, 200, 210, 214, 204, 209, 205, 217]
+wants = [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # an exit of 41 days or a zone of 21 would sell elsewhere
+before = { bars = 150, close = 200 }
+closes = [
+    195, 187, 190, 194, 191, 198, 191, 185, 188, 192, 193, 198, 200, 195, 199, 203, 212, 204, 193,
+]
+wants = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # a buy of 41 days or a zone of 19 would buy elsewhere
+before = { bars = 150, close = 200 }
+closes = [
+    194, 204, 203, 212, 209, 197, 195, 205, 193, 184, 189, 192, 199, 204, 202, 204, 205, 196,
+    206, 198,
+]
+wants = [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+
+[[cases]] # a buy of 39 days or a zone of 21 would buy elsewhere
+before = { bars = 150, close = 200 }
+closes = [
+    189, 195, 198, 209, 205, 208, 203, 213, 215, 205, 214, 225, 237, 235, 230, 221, 225, 213, 215,
+    223, 231, 230, 220, 215, 209, 208, 199,
+]
+wants = [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]

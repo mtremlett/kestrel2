@@ -13,17 +13,20 @@ FUNDS = {"g2142": "SPY"}  #: each row and its one fund
 def _held(row: card_rows.Row, closes: list[float]) -> list[int]:
     """The days, the first being 1, after whose closes the row is in; weekdays from a Monday."""
     bars = [
-        Bar(date(2018, 1, 8) + timedelta(n // 5 * 7 + n % 5), *[Decimal(str(c))] * 4, 1000)
-        for n, c in enumerate(closes)
+        Bar(date(2018, 1, 8) + timedelta(n // 5 * 7 + n % 5), p, p, p, p, 1000)
+        for n, p in enumerate(Decimal(str(c)) for c in closes)
     ]
     wants = row.asked([bars], tuple(bar.day for bar in bars))[:, 0]
     return [n for n, want in enumerate(wants, 1) if want]
 
 
 def _five_days(name: str) -> card_rows.Row:
-    """The row with the page's hand settings: 5 days for 40 and no wait, the zone kept."""
+    """The row with the page's hand settings: 5 days for 40, the buy's wait none, the zone kept."""
     raw = tomllib.loads((card_rows.CARDS / f"{name}.toml").read_text("utf-8"))
-    sets = {part: {**got, "n": 5, "wait": 0} for part, got in raw["params"].items()}
+    sets = {
+        part: got | {"n": 5} | dict.fromkeys(got.keys() & {"wait"}, 0)
+        for part, got in raw["params"].items()
+    }
     case = {"closes": [100, 100, 100, 101, 101, 100], "wants": [0, 0, 0, 0, 0, 1]}
     return card_rows.Row.parse(name, {**raw, "params": sets, "cases": [case]})
 
