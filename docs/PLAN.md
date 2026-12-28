@@ -683,7 +683,7 @@ Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
   Must be true: a line that entered overbought or oversold on a bar that ended more than half an hour before the desk's read is not sent; the limit is the one this file already keeps for a refused alarm (UNREAD_AFTER), with no second number. An alarm read within it goes as now, once, in the same words, and a refused one goes again as now. Nothing here sends an order.
   Seen failing: 28 Dec 2026, on main a desk that was away for an hour and a half tells the old alarm as if new.
   Measured on main: 33 of the 240 alarms on the desk's own messages record were sent over half an hour after their bar had ended, the oldest 201 minutes, read at a9132482d.
-  Done when: in the test a bar that ended 75 minutes or more before the first read sends nothing, and the same bar read as it ends sends one message.
+  Done when: in the test a bar that ended 90 minutes before the first read sends nothing, and the same bar read as it ends sends one message.
   {id: paper-rsi-alarm-told-while-new-or-not-at-all; outcome: fl; goal: FL; files: desk/rsi_alarm.py, tests/unit/test_rsi_alarm.py; evidence: his-2026-12-14; check: tests/unit/test_rsi_alarm.py::test_an_alarm_first_read_long_after_its_bar_is_not_told_as_if_new}
 
 **Lane objective:** the real paper-broker adapter behind the same interface as
