@@ -5,6 +5,7 @@ day did not count, with the count by cause (RB-572)."""
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from datetime import date, timedelta
@@ -101,7 +102,8 @@ def _blocked_week(
     root: Path, archive: Mapping[Line, Sequence[Bar]], day: date, tell: book.Tell | None
 ) -> None:
     """ROW 252: on a week's first trading day, last week's signals each blocker stopped whole, a
-    missing price (UNREAD) apart from a risk limit (GATE). Told only: nothing is loosened."""
+    missing price (UNREAD) apart from a risk limit (GATE), the gate's limit by limit. Told only:
+    nothing is loosened."""
     monday = day - timedelta(days=day.weekday())
     before = monday, day - timedelta(days=1)
     if tell is None or any(venues.sessions(v, *before) for v in {x.venue for x in archive}):
@@ -110,7 +112,7 @@ def _blocked_week(
     lists = [(on, halt.morning(root, on)) for on in days if halt.stopped(root, on) is not None]
     whole = {b: [(on, x) for on, f in lists for x in f[b] if x.filled == 0] for b in halt.Blocker}
     words = ", ".join(
-        f"{b.name} {len(got)} ({b.value}{_how_they_did(archive, got, day, b)})"
+        f"{b.name} {len(got)} ({b.value}{_since(archive, got, day, b)})"
         for b, got in whole.items()
         if got
     )
@@ -120,16 +122,45 @@ def _blocked_week(
         tell(f"blocked {monday}", f"BLOCKED last week, signals by rule: {words}{fault}.")
 
 
-def _how_they_did(
+def _limit(stopped: halt.Blocked) -> str:
+    """The limit a gate refusal met, in its own words: its order's name and line left out, and
+    its numbers (not one that names a thing, as 200-day does)."""
+    symbol = re.escape(stopped.order_id.split("-", 2)[-1])
+    words = re.sub(rf"^\S*-\S*: |\b{symbol}\b", "", stopped.reason)
+    words = re.sub(r"\d+(?:[.,:]\d+)*(?![.,:]?\d|-[a-z])%?", "", words)
+    return " ".join(words.split()) or "no words kept"
+
+
+def _since(
     archive: Mapping[Line, Sequence[Bar]],
     got: Sequence[tuple[date, halt.Blocked]],
     told: date,
     blocker: halt.Blocker,
 ) -> str:
-    """The mean change in per cent of the lines a rule stopped, from the last close before the
-    morning to the last close before the day told; one with no such two closes is not priced."""
+    """What a blocker's stopped signals did since: the gate's told limit by limit, each saying
+    whether stopping them saved or cost money."""
     if blocker is halt.Blocker.UNREAD:
         return ""  #: a line stopped unread has no figure
+    if blocker is not halt.Blocker.GATE:
+        return f"; {_how_they_did(archive, got, told)[0]}"
+    limits = dict[str, list[tuple[date, halt.Blocked]]]()
+    for on, x in got:
+        limits.setdefault(_limit(x), []).append((on, x))
+    said = ""
+    for words, its in sorted(limits.items()):
+        since, mean = _how_they_did(archive, its, told)
+        worth = ", cost" if mean and mean > 0 else ", saved" if mean and mean < 0 else ""
+        said += f"; {words}: {len(its)}, {since}{worth}"
+    return said
+
+
+def _how_they_did(
+    archive: Mapping[Line, Sequence[Bar]],
+    got: Sequence[tuple[date, halt.Blocked]],
+    told: date,
+) -> tuple[str, Decimal | None]:
+    """The mean change in per cent of the lines stopped, from the last close before the morning
+    to the last close before the day told; one with no such two closes is not priced."""
     by_symbol = {line.symbol: bars for line, bars in archive.items()}
     moves = list[Decimal]()
     for on, x in got:
@@ -139,8 +170,9 @@ def _how_they_did(
         if then and now and then[-1]:
             moves.append((now[-1] / then[-1] - 1) * 100)
     unpriced = len(got) - len(moves)
-    mean = f"{sum(moves) / len(moves):+.1f}%" if moves else "none priced"
-    return f"; since: {mean}" + (f", {unpriced} not priced" if unpriced else "")
+    mean = sum(moves, Decimal()) / len(moves) if moves else None
+    said = "none priced" if mean is None else f"{mean:+.1f}%"
+    return f"since: {said}" + (f", {unpriced} not priced" if unpriced else ""), mean
 
 
 BOOK, PRICE = "the book was not the broker's", "its profit could not be worked out"

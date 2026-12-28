@@ -15,6 +15,7 @@ from test_reports import END
 from test_running import MADE
 
 from desk import book, command, keeper, running, running_notes
+from desk.intraday import ZOO_RULES
 
 
 def test_the_rehearsal_names_each_failed_step_fill_and_leftover_and_rehearses_the_zoo_switch(
@@ -51,15 +52,18 @@ def test_the_rehearsal_names_each_failed_step_fill_and_leftover_and_rehearses_th
     code, line = rehearse(4, _2200={tp.ACCOUNT: tp.WORKING, tp.CANCELS: tp.GONE})
     assert code == 1 and "not as found; left working, now cancelled: ('a', 'f')" in line
     # the desk's zoo switch is rehearsed too: on in the desk, on at every rehearsed step
-    zoos: list[bool] = []
-    monkeypatch.setattr(running, "step", lambda desk, _now: zoos.append(desk.zoo))
+    zoos: list[tuple[bool, bool]] = []  #: each step's zoo switch, and the soak's rules on it
+    monkeypatch.setattr(
+        running, "step", lambda d, _: zoos.append((d.zoo, set(ZOO_RULES) <= set(d.rules)))
+    )
     (tmp_path / "desk" / running.ZOO_ON).touch()
+    (tmp_path / "desk" / running_notes.SOAK_ON).touch()  #: the soak's own switch is rehearsed too
     rehearse(5)
-    assert zoos and all(zoos)
+    assert zoos and all(zoo and soak for zoo, soak in zoos)
     (tmp_path / "desk" / running.ZOO_ON).unlink()
     zoos.clear()
     rehearse(6)
-    assert zoos and not any(zoos)  #: off by default: no file, no zoo (CANON B6)
+    assert zoos and not any(zoo for zoo, _ in zoos)  #: off by default: no file, no zoo (CANON B6)
     # not begun: on a day a market trades, or with the desk's own kill switch on; and with
     # the kill switch on
     book.turn(tmp_path / "desk", book.Switch.ON, MON, "his word")

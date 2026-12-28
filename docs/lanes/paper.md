@@ -752,3 +752,8 @@ known, never nil. Check: `tests/unit/test_running_say_soak.py`.
 A clean run proves the third of its market's session it was begun in (an early close cuts the
 thirds of the shorter day; the closing auction is the close's) for seven days. No ledger names all
 six: not proven is never silence. Check: `tests/unit/test_conformance_parts_of_day_told.py`.
+
+## The intraday soak's own switch (28 Dec 2026)
+The file `intraday-soak-on-paper` in the desk's folder trades the intraday machinery tests with the
+daily zoo off; the rehearsal rehearses it too (option: leave the rehearsal out, which would pass a
+day the desk then trades differently). Check: `tests/unit/test_running_notes_soak_switch.py`.

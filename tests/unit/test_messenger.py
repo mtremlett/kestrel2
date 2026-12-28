@@ -582,3 +582,13 @@ def test_a_fill_the_broker_corrects_is_never_told_again(tmp_path: Path) -> None:
     book._record(tmp_path, [Fill("0001.02", "20261130-ma_cross-ISF", "ISF", 3, Decimal(9), monday)])
     assert messenger.fills(tmp_path, at.replace(hour=10), post) == (first,)
     assert first.name == "fill 0001" and post.call_count == 1
+
+
+def test_the_evening_on_his_phone_never_says_no_day_when_an_older_one_is_kept(
+    tmp_path: Path,
+) -> None:
+    """28 Dec 21:07: records to the 24th, told as none at all."""
+    _keep(tmp_path, ("8", "1", ()))
+    head = "evening Mon 16 Nov 21:05 UK"
+    told = messenger._brief(tmp_path, MON.date(), head, READY, "")
+    assert "Today not on record yet; last Wed 11 Nov" in told and "No day on" not in told

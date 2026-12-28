@@ -301,7 +301,9 @@ def told(root: Path, now: datetime) -> str:
     faults = [(s.fault, s.alike) for s in kept.values() if s.fault]
     if faults:
         (at, words), alike = max(faults)
-        said += f"; last fault {venues.uk_time(at):%H:%M} UK, {words}"
+        when = venues.uk_time(at)
+        day = "" if when.date() == venues.uk_time(now).date() else f"{when:%a %d %b} "
+        said += f"; last fault {day}{when:%H:%M} UK, {words}"
         said += f"; {alike} in a row for the same reason" * (alike > 1)
     if parts := _unproven(root, now):
         said += f"\nNot proven in 7 days: {', '.join(parts)}."
