@@ -391,6 +391,12 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Measured on main: 27 faults and 95 in 100 fresh, against goals of 5 and 98, at 4e40e6904.
   Done when: the test asks on the night of 24 December and finds the line no trade then and on Monday the 28th, stale once Tuesday's session has ended, and stale throughout when one source refused or no other London line traded.
   {id: data-no-trade-stands-until-a-newer-session-ends; outcome: fl; goal: FL; files: desk/quality.py, desk/backfill.py, tests/unit/test_quality_no_trade.py; evidence: records-2026-12-28; check: tests/unit/test_quality_no_trade.py::test_a_line_every_source_answered_without_the_days_bar_is_no_trade_until_a_newer_session_ends}
+- [ ] **The scan of the whole store for prices kept in dollars names only a stretch that goes into dollars and comes back, not an ordinary market day the pound's rate happens to match** Part of RB-919. Called by: desk.store_repair, the repair command, whose scan of every held line is this.
+  Must be true: a pound line is named only where its close rises by that day's pound rate and falls back by the rate within a few sessions, or falls by the rate within a few sessions of its first held day (the three London funds that opened in dollars in November 2015). A rally or a crash by the rate that stays, and any move of a geared fund, is not named. The words each named line prints stay as they are, and the scan still reads the store and writes nothing.
+  Seen failing: 28 Dec 2026, run read-only on the real store, the scan names 220 lines. Nearly all are real market days: 24 March 2020 (up about 17% with the pound near 1.17), late September 2022 (moves of 8% with the pound near 1.08), and geared funds such as 3AMD and 3TSL. The store's own entry check names 202 by the same one-day rule, so the row's target of none cannot be read.
+  Measured on main: 220 lines named at 8cd9cafbe.
+  Done when: in the test's store the opening dollar days of one fund and a three-day slip into dollars of another are named. A rally by the rate that stays, a crash by the rate long after the first held day, and a geared fund's same slip are not.
+  {id: data-dollar-scan-names-stretches-not-market-days; outcome: ag; goal: AG; files: desk/store_repair.py, tests/unit/test_store_repair.py; evidence: his-2026-12-23; check: tests/unit/test_store_repair.py::test_the_whole_store_scan_names_a_dollar_stretch_and_not_a_market_move_by_the_pound_rate}
 
 ## Phase 2 — the money path, in simulation
 
