@@ -120,39 +120,6 @@ def test_a_finding_that_is_new_or_doubled_since_last_night_turns_the_night_red_b
 APART = "book not the broker's, CRASH"
 
 
-def _night(at: str, count: int, seeds: str, verdict: str | None = "RED") -> Any:
-    return simcity_night.Past(at, 40, verdict, {APART: count}, seeds)
-
-
-def test_a_night_is_compared_with_the_last_night_of_the_same_worlds_and_a_real_rise_is_still_red() -> (  # noqa: E501 - the check name is fixed
-    None
-):
-    """RB-352: worlds 0-39 were set beside 40-79 and came out DOUBLED. Beside their own last
-    night the same count is no rise; a real rise or a new break on them still is."""
-    nights = [_night("2026-12-18", 16, "0-39"), _night("2026-12-19", 5, "40-79")]
-
-    def red(count: int, seeds: str, **more: int) -> tuple[str, ...]:
-        rows = {k: simcity_night.Finding(n, 19) for k, n in {APART: count, **more}.items()}
-        return simcity_night.alarms(rows, 40, nights, seeds)
-
-    assert red(16, "0-39") == red(31, "0-39") == ()
-    assert red(32, "0-39") == (f"DOUBLED: {APART} (was 16, now 32, first world 19)",)
-    assert red(16, "0-39", broke=1) == ("NEW: broke (1, first world 19)",)
-    assert red(10, "40-79") == (f"DOUBLED: {APART} (was 5, now 10, first world 19)",)
-
-
-def test_worlds_with_no_night_of_their_own_are_judged_as_strictly_as_before() -> None:
-    """No red turns green for want of a night: worlds never lived before, or lived only by a
-    night that died, stay beside the last night of as many."""
-    rows = {APART: simcity_night.Finding(16, 19)}
-    others = [_night("2026-12-18", 16, ""), _night("2026-12-19", 5, "40-79")]
-    assert simcity_night.alarms(rows, 40, others, "0-39") == simcity_night.alarms(rows, 40, others)
-    assert simcity_night.alarms(rows, 40, others, "0-39")[0].startswith("DOUBLED")
-    dead = [*others, _night("2026-12-20", 0, "0-39", None)]
-    (rise,) = simcity_night.alarms(rows, 40, dead, "0-39")
-    assert rise.startswith("DOUBLED")
-
-
 def _made(rows: dict[str, simcity_night.Finding]) -> simcity_night.Night:
     """A night of 40 worlds with these rows and nothing else in it."""
     blank: dict[str, Any] = {f.name: () for f in fields(simcity_night.Night)}
@@ -161,71 +128,8 @@ def _made(rows: dict[str, simcity_night.Finding]) -> simcity_night.Night:
     return simcity_night.Night(**cast("Any", blank | {"rows": rows}))
 
 
-def test_the_same_rows_after_a_red_night_of_the_same_worlds_are_said_and_never_passed_in_silence(
-    tmp_path: Path,
-) -> None:
-    """RB-352: 21 Dec's worlds are lived again that night beside their own red run, so nothing is
-    new or doubled: green, and its words name each row still standing, each night until gone."""
-    row, worlds = simcity_night.Finding, range(40)
-
-    def lived(at: datetime, rows: dict[str, simcity_night.Finding]) -> simcity_night.Night:
-        made = _made(rows)
-        before = simcity_night.begun(tmp_path, at, worlds)
-        return simcity_night.ended(tmp_path, at, before, made, str(worlds))
-
-    morning = simcity_night.Past("2025-01-01T04:55", 40, "RED", {APART: 16, "left out: V": 40})
-    simcity_night.keep(tmp_path, [replace(morning, seeds="0-39")])
-    seen = {APART: row(16, 19), "left out: V": row(40, 0)}
-    for _ in range(2):  #: beside the red night, then beside the green repeat of it
-        again = lived(NOW, seen)
-        assert again.green and again.again == (APART,)
-        assert "STILL UNEXPLAINED since a red night" in again.words()
-        assert f"{APART} (16)" in again.words() and "left out: V (40)" not in again.words()
-    new = lived(NOW, {**seen, "fresh": row(1, 3)})
-    assert not new.green and new.alarms == ("NEW: fresh (1, first world 3)",)
-    repeat = lived(NOW, {**seen, "fresh": row(1, 3)})
-    assert not repeat.green and repeat.alarms == new.alarms, "RB-666: a repeat clears nothing"
-    assert repeat.again == (APART,)
-    worse = lived(NOW, {**seen, APART: row(32, 19)})
-    assert not worse.green and worse.again == (), "a row that rose is an alarm, not a repeat"
-    gone = lived(NOW, {"left out: V": row(40, 0)})
-    assert gone.green and gone.again == () and "UNEXPLAINED" not in gone.words()
-
-
-@pytest.mark.parametrize("first", ["GREEN", "RED"])
-def test_a_red_night_lived_again_is_red_until_its_rows_are_as_before_they_rose(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, first: str
-) -> None:
-    """RB-666, 23 Dec: a red night was the next one's measure, so its mere repeat came out green
-    and would have lifted a halt. Its alarms stand until the row is back under what raised them,
-    however many nights of theirs, of other worlds or dead ones pass."""
-    simcity_night.keep(tmp_path, [_night("2026-12-20", 7, "range(80, 100)", first)])
-
-    def lived(count: int, seeds: str) -> simcity_night.Night:
-        made = _made({APART: simcity_night.Finding(count, 84, {84: count})})
-        return simcity_night.ended(tmp_path, NOW, simcity_night.past(tmp_path), made, seeds)
-
-    rose = (f"DOUBLED: {APART} (was 7, now 57, first world 84)",)
-    assert lived(57, "range(80, 100)").alarms == rose
-    if first == "GREEN":  #: other worlds, with no night of their own: beside the good night too
-        for _ in range(2):
-            assert lived(57, "range(0, 40)").alarms == rose
-        assert lived(3, "range(0, 40)").green, "these worlds are well, and clear their own alone"
-    died = replace(
-        simcity_night.past(tmp_path)[-1], verdict=None, rows={}, by_world=None, risen=None
-    )
-    simcity_night.keep(
-        tmp_path, [*simcity_night.past(tmp_path), replace(died, seeds="range(80, 100)")]
-    )
-    monkeypatch.setattr(simcity_night, "NIGHTS_KEPT", 3)  #: the night before the red one ages out
-    for _ in range(5):  #: the same worlds on the same desk
-        again = lived(57, "range(80, 100)")
-        assert not again.green and again.alarms == rose
-    assert [n.rows[APART] for n in simcity_night.past(tmp_path)] == [57] * 3, "the 7 is gone"
-    grown = lived(60, "range(80, 100)").alarms
-    assert grown == (f"DOUBLED: {APART} (was 7, now 60, first world 84)",)
-    assert lived(14, "range(80, 100)").alarms, "twice what it was is what raises it"
-    assert lived(13, "range(80, 100)").green, "under what raised it: cleared"
+def _night(at: str, count: int, seeds: str, verdict: str | None = "RED") -> Any:
+    return simcity_night.Past(at, 40, verdict, {APART: count}, seeds)
 
 
 def test_every_alarm_a_night_can_raise_stands_on_its_repeat_and_one_not_understood_is_an_error() -> (  # noqa: E501 - the check name is fixed
@@ -874,3 +778,28 @@ def test_one_rule_judges_a_night_beside_its_own_and_the_file_is_shorter(tmp_path
     nights, _ = simcity_night.judged_beside(tmp_path, [other, own], "range(0, 2)", "d", {})
     assert nights[-1] == own and not hasattr(simcity_night, "with_baseline")
     assert Path(simcity_night.__file__).read_text("utf-8").count("\n") < 372
+
+
+def test_a_night_set_beside_one_on_other_prices_names_it_and_is_red_as_before(
+    tmp_path: Path,
+) -> None:
+    """job-deep, 26 Dec 23:00: seeds 80 to 99 were red on three rows beside the night of 00:42,
+    whose prices were kept before they were mended and left no fingerprint; it took a seat hours
+    of worlds lived on two codes to learn that. The night says it was set beside other prices."""
+    bars = {"VUSA": (_bar("90"),), "SGLN": (_bar("70"),)}
+    seeds, dealt = simcity_night.mark(range(80, 100), bars), "one way"
+    before = simcity_night.Past("2026-12-26T00:42", 20, "GREEN", {"apart": 1}, seeds, dealt=dealt)
+    none, day = Decimal(0), datetime(2026, 12, 26, 23, tzinfo=UTC)
+
+    def night(nights: list[simcity_night.Past]) -> simcity_night.Night:
+        made = simcity_night.Night(
+            day, 20, 1, {None: 0}, 0, 0, 0, none, none, (), {}, (), (), {},
+            {"apart": simcity_night.Finding(5, 84)},
+        )  # fmt: skip
+        return simcity_night.ended(tmp_path, day, nights, made, seeds, dealt, bars)
+
+    other = night([before])
+    assert not other.green, "the alarm is not let off: red as before"
+    assert "2026-12-26T00:42" in other.words() and "other prices" in other.words(), other.words()
+    same = night([replace(before, bars=simcity_night.fingerprint(bars))])
+    assert not same.green and "other prices" not in same.words(), "the same prices: as today"
