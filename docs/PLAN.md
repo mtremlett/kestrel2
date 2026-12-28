@@ -147,18 +147,6 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 
 
-- [ ] **The nightly copy also holds the order tests' own book and the record of every message he was sent** Part of NORTH_STAR D4 (DQ-05): two backups, nothing lost. Called by: desk.snapshot, itself the command of the nightly copy.
-  Must be true: each night's copy also holds every csv at the top of the order tests' folder (conformance), in a folder of that name inside the copy, and the messages record of the desk's folder, copied as a database so a copy taken while the desk writes is whole. The restore check counts the messages record as it counts the price databases. A data folder without either is copied as today, and nothing below those two folders (a rehearsal's) is taken. No kept copy is removed sooner, and the live files are only read.
-  Seen failing: 28 Dec 2026, on main the copy of 28 December 01:30 UTC holds the desk's csv files and the price databases, and neither the order tests' ledger, which says whose shares lie at the broker, nor the messages record.
-  Measured on main: 0 of these 2 records in the night's copy at a9132482d.
-  Done when: the test's night of a one-row order test ledger and a messages record with one row in it is copied, both read back the same from the copy, a rehearsal's folder is not there, and the restore names no fault.
-  {id: data-nightly-copy-holds-order-tests-book-and-messages; outcome: fl; goal: FL; files: desk/snapshot.py, tests/unit/test_snapshot.py; evidence: records-2026-12-28; check: tests/unit/test_snapshot.py::test_the_nightly_copy_holds_the_order_tests_own_book_and_every_message_sent}
-
-
-
-
-
-
 - [x] The rehearsal data in a file of its own (`tests/scenes/rehearsal.py`)
 - [x] The rehearsal data lengthened to about fourteen months, the five rules buying and
 - [x] The scenes moved onto the whole fourteen months, each line on its own venue's
@@ -404,26 +392,17 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Done when: the test asks on the night of 24 December and finds the line no trade then and on Monday the 28th, stale once Tuesday's session has ended, and stale throughout when one source refused or no other London line traded.
   {id: data-no-trade-stands-until-a-newer-session-ends; outcome: fl; goal: FL; files: desk/quality.py, desk/backfill.py, tests/unit/test_quality_no_trade.py; evidence: records-2026-12-28; check: tests/unit/test_quality_no_trade.py::test_a_line_every_source_answered_without_the_days_bar_is_no_trade_until_a_newer_session_ends}
 
-- [ ] **Paper fills that cost far less than the cost table are named a drift too, no longer said to be within it** Part of RB-794 and NORTH_STAR M4: a drift of 20 per cent or less, either way. Called by: lab.cost_drift, itself the command of the monthly drift.
-  Must be true: fills over a fifth dearer than the table read over, as now; fills over a fifth cheaper read under, a new word; a fifth or less either way reads within; too few fills read too few. The line still ends with the per cent dearer or cheaper. No rate, no record and no exit code changes. One case of this file's older command test, thirty fills at exactly the market's price and so 100 per cent cheaper than the table, is written there as within: it becomes under, and no other line of that test changes.
-  Seen failing: 28 Dec 2026, on main thirty fills at half the table's cost read "within, 30 fills, 50% cheaper". A table that charges too much turns down strategies that would have earned.
-  Measured on main: 2 of the test's 5 months are said to be within and are not, at a9132482d.
-  Done when: the test's fills 50 and 21 per cent cheaper read under, 20 per cent either way within, and 30 per cent dearer over.
-  {id: money-cost-drift-names-fills-far-cheaper-than-the-table; outcome: ag; goal: AG; files: lab/cost_drift.py, tests/unit/test_lab_cost_drift.py; evidence: his-2026-12-25; check: tests/unit/test_lab_cost_drift.py::test_fills_far_cheaper_than_the_table_are_a_drift_too_never_within}
+- [ ] **The nightly copy also holds the order tests' own book and the record of every message he was sent** Part of NORTH_STAR D4 (DQ-05): two backups, nothing lost. Called by: desk.snapshot, itself the command of the nightly copy.
+  Must be true: each night's copy also holds every csv at the top of the order tests' folder (conformance), in a folder of that name inside the copy, and the messages record of the desk's folder, copied as a database so a copy taken while the desk writes is whole. The restore check counts the messages record as it counts the price databases. A data folder without either is copied as today, and nothing below those two folders (a rehearsal's) is taken. No kept copy is removed sooner, and the live files are only read.
+  Seen failing: 28 Dec 2026, on main the copy of 28 December 01:30 UTC holds the desk's csv files and the price databases, and neither the order tests' ledger, which says whose shares lie at the broker, nor the messages record.
+  Measured on main: 0 of these 2 records in the night's copy at a9132482d.
+  Done when: the test's night of a one-row order test ledger and a messages record with one row in it is copied, both read back the same from the copy, a rehearsal's folder is not there, and the restore names no fault.
+  {id: data-nightly-copy-holds-order-tests-book-and-messages; outcome: fl; goal: FL; files: desk/snapshot.py, tests/unit/test_snapshot.py; evidence: records-2026-12-28; check: tests/unit/test_snapshot.py::test_the_nightly_copy_holds_the_order_tests_own_book_and_every_message_sent}
 
 
 
-**Lane objective:** the kill switch, by his ruling of 13 November ("kill switch first"):
-one command stops all new orders and cancels the open ones, the desk says so, and the drill
-is run against the pretend broker (the step below, EMG-02). The paper lane sends no order
-until it is drilled. Cancelling is a sixth question of any broker (`broker.Broker`), so the
-paper adapter answers it too. After it, in order: the costs whole in the desk's one cost model
-(`desk/orders.py`): what a sale itself costs, and spread and slippage on both legs, the
-stop's sale included, each a stated assumption recorded in `docs/DECISIONS.md`; the rungs
-lane waits for them too. Then the day's record (`day.run`), once the data lane has put
-each line's UK tax on the line: scenes 6 and 7 read the same record, so they pass together
-(`docs/DECISIONS.md`, the money lane's). The pretend broker, the send path, the book, the
-day's trading and reconciliation are built, and any broker can stand behind them.
+
+
 
 ## Phase 2 — the money path, in simulation
 
@@ -685,6 +664,27 @@ day's trading and reconciliation are built, and any broker can stand behind them
 - [ ] **A SimCity night of worlds with a baseline of their own is judged beside that baseline alone, never red on another block of worlds' red night** root-blocker row 1094 (RB-1094). Must be true: worlds that have their own kept baseline are compared with it alone, so another block of worlds' alarms are not carried onto them, and a real rise beside their own baseline is still red. Seen failing: the night of Mon 28 Dec 01:32 carried worlds 80 to 99's STRAND and CRASH alarms onto worlds 0 to 39, so even their own baseline lived again came out red. Done when: the test shows worlds 0 to 39 lived the same as their baseline come out green beside a red night of worlds 80 to 99, and a doubling beside their baseline is still red by name.
   {id: money-simcity-own-baseline-judged-alone; outcome: fl; goal: FL; files: desk/simcity_night.py, tests/unit/test_simcity_night.py; evidence: job-deep-2026-12-27; check: tests/unit/test_simcity_night.py::test_seeds_with_a_baseline_of_their_own_carry_no_other_worlds_red_night}
 
+- [ ] **Paper fills that cost far less than the cost table are named a drift too, no longer said to be within it** Part of RB-794 and NORTH_STAR M4: a drift of 20 per cent or less, either way. Called by: lab.cost_drift, itself the command of the monthly drift.
+  Must be true: fills over a fifth dearer than the table read over, as now; fills over a fifth cheaper read under, a new word; a fifth or less either way reads within; too few fills read too few. The line still ends with the per cent dearer or cheaper. No rate, no record and no exit code changes. One case of this file's older command test, thirty fills at exactly the market's price and so 100 per cent cheaper than the table, is written there as within: it becomes under, and no other line of that test changes.
+  Seen failing: 28 Dec 2026, on main thirty fills at half the table's cost read "within, 30 fills, 50% cheaper". A table that charges too much turns down strategies that would have earned.
+  Measured on main: 2 of the test's 5 months are said to be within and are not, at a9132482d.
+  Done when: the test's fills 50 and 21 per cent cheaper read under, 20 per cent either way within, and 30 per cent dearer over.
+  {id: money-cost-drift-names-fills-far-cheaper-than-the-table; outcome: ag; goal: AG; files: lab/cost_drift.py, tests/unit/test_lab_cost_drift.py; evidence: his-2026-12-25; check: tests/unit/test_lab_cost_drift.py::test_fills_far_cheaper_than_the_table_are_a_drift_too_never_within}
+
+
+
+**Lane objective:** the kill switch, by his ruling of 13 November ("kill switch first"):
+one command stops all new orders and cancels the open ones, the desk says so, and the drill
+is run against the pretend broker (the step below, EMG-02). The paper lane sends no order
+until it is drilled. Cancelling is a sixth question of any broker (`broker.Broker`), so the
+paper adapter answers it too. After it, in order: the costs whole in the desk's one cost model
+(`desk/orders.py`): what a sale itself costs, and spread and slippage on both legs, the
+stop's sale included, each a stated assumption recorded in `docs/DECISIONS.md`; the rungs
+lane waits for them too. Then the day's record (`day.run`), once the data lane has put
+each line's UK tax on the line: scenes 6 and 7 read the same record, so they pass together
+(`docs/DECISIONS.md`, the money lane's). The pretend broker, the send path, the book, the
+day's trading and reconciliation are built, and any broker can stand behind them.
+
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
@@ -712,18 +712,6 @@ Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
   Measured on main: 6 such repeats on the desk's record since November, 4 of them on 21 December, at eb7afc7fb.
   Done when: the test keeps the same dated words three times in a day and finds one, keeps an undated note three times and finds three, and keeps two interest lines of one day whose pounds differ.
   {id: paper-dated-note-kept-and-told-once-a-day; outcome: fl; goal: FL; files: desk/running_notes.py, tests/unit/test_running_notes.py; evidence: his-2026-12-23; check: tests/unit/test_running_notes.py::test_a_note_that_names_its_day_and_says_the_same_again_is_kept_once_that_day}
-
-**Lane objective:** the real paper-broker adapter behind the same interface as
-`broker.Pretend`, through the one door (`desk/paper.py`) with the standard library alone,
-built from what it reads towards what it sends. The account and each of the twenty lines as
-the broker lists it are read (`desk/listing.py`). Next, first a short step: the account
-check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1, done in
-- [ ] **An RSI alarm reaches his phone while it is new, or not at all** His alarm of 14 December: it tells him what a line is doing now. Called by: desk.running_say, the desk's step.
-  Must be true: a line that entered overbought or oversold on a bar that ended more than half an hour before the desk's read is not sent; the limit is the one this file already keeps for a refused alarm (UNREAD_AFTER), with no second number. An alarm read within it goes as now, once, in the same words, and a refused one goes again as now. Nothing here sends an order.
-  Seen failing: 28 Dec 2026, on main a desk that was away for an hour and a half tells the old alarm as if new.
-  Measured on main: 33 of the 240 alarms on the desk's own messages record were sent over half an hour after their bar had ended, the oldest 201 minutes, read at a9132482d.
-  Done when: in the test a bar that ended 90 minutes before the first read sends nothing, and the same bar read as it ends sends one message.
-  {id: paper-rsi-alarm-told-while-new-or-not-at-all; outcome: fl; goal: FL; files: desk/rsi_alarm.py, tests/unit/test_rsi_alarm.py; evidence: his-2026-12-14; check: tests/unit/test_rsi_alarm.py::test_an_alarm_first_read_long_after_its_bar_is_not_told_as_if_new}
 
 **Lane objective:** the real paper-broker adapter behind the same interface as
 `broker.Pretend`, through the one door (`desk/paper.py`) with the standard library alone,
@@ -879,6 +867,18 @@ his PC with the desk's own client id (222), never 4001.
 - [ ] **His evening message gives the day's profit as a yearly rate on the desk's pot** root-blocker row 949 (RB-949): his 22 Dec goal of 100 pounds a day, up to 1,000, asked that each evening say how far the day was from 100 and 1,000 pounds, the yearly rate on the pot, and the largest cause when short; the gap and the cause are built, the yearly rate is not. Must be true: the evening message says the day's profit after costs as a yearly rate on the desk's one capital, counting a year as its trading days, so he sees at once what the day would make of the pot over a year. Seen failing: 28 Dec, a day of 40 pounds on record gives an evening message with the gap to 100 and its cause but no yearly rate anywhere in it. Done when: the test shows a 40 pound day told as 4.3% a year on the 234,000 pound pot, a 500 pound loss as -53.8% and a 150 pound day as 16.2%. Measured on main: no yearly rate told for any day (0 of 3 days) at a27f0b97a.
   {id: paper-evening-gives-the-days-yearly-rate-on-the-pot; outcome: fl; goal: FL; files: desk/messenger.py, tests/unit/test_messenger_yearly.py; evidence: his-2026-12-22; check: tests/unit/test_messenger_yearly.py::test_the_evening_message_gives_the_days_profit_as_a_yearly_rate_on_the_pot}
 
+- [ ] **An RSI alarm reaches his phone while it is new, or not at all** His alarm of 14 December: it tells him what a line is doing now. Called by: desk.running_say, the desk's step.
+  Must be true: a line that entered overbought or oversold on a bar that ended more than half an hour before the desk's read is not sent; the limit is the one this file already keeps for a refused alarm (UNREAD_AFTER), with no second number. An alarm read within it goes as now, once, in the same words, and a refused one goes again as now. Nothing here sends an order.
+  Seen failing: 28 Dec 2026, on main a desk that was away for an hour and a half tells the old alarm as if new.
+  Measured on main: 33 of the 240 alarms on the desk's own messages record were sent over half an hour after their bar had ended, the oldest 201 minutes, read at a9132482d.
+  Done when: in the test a bar that ended 90 minutes before the first read sends nothing, and the same bar read as it ends sends one message.
+  {id: paper-rsi-alarm-told-while-new-or-not-at-all; outcome: fl; goal: FL; files: desk/rsi_alarm.py, tests/unit/test_rsi_alarm.py; evidence: his-2026-12-14; check: tests/unit/test_rsi_alarm.py::test_an_alarm_first_read_long_after_its_bar_is_not_told_as_if_new}
+
+**Lane objective:** the real paper-broker adapter behind the same interface as
+`broker.Pretend`, through the one door (`desk/paper.py`) with the standard library alone,
+built from what it reads towards what it sends. The account and each of the twenty lines as
+the broker lists it are read (`desk/listing.py`). Next, first a short step: the account
+check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1, done in
 ## Phase 4 — the ladder
 
 Runs now as two lanes, GRID and RUNGS, by his ruling of 13 November. `lab/` may use numpy
@@ -895,18 +895,6 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
   Measured on main: 0 of the picking looks are counted, at eb7afc7fb.
   Done when: the test counts the engine's own answers for four families and finds that number in the file and in the words, and 5 combinations tried as before.
   {id: grid-combination-search-counts-its-picking-tries; outcome: ag; goal: AG; files: lab/grid_combo_search.py, tests/unit/test_lab_grid_combo_search_command.py; evidence: his-2026-12-25; check: tests/unit/test_lab_grid_combo_search_command.py::test_the_file_and_the_word_count_every_setting_tried_to_pick_the_parts}
-
-
-**Lane objective:** auto-tune, so a pass can never take the PC down; then the cell's key, the
-first pass and the rest. (A cell names its line and venue, R-DATA-1: done in #73.) Order:
-grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, grid-weekend.
-
-- [ ] **On a ticker's page each setting's later years stand beside what holding the line made over those same years** Part of RB-912, his question of 26 December: how can i see the results? Called by: lab.ticker_page, itself the command that writes the page.
-  Must be true: after a setting's yearly return on the unused years, its row ends with what holding the line made a year over those same days, after the same two legs of cost, by the same sum the page already uses for the earlier years; hourly bars count days, not bars. A setting not figured on those years still shows the holding. With no later bars nothing is added. No setting is run again and no choice changes.
-  Seen failing: 28 Dec 2026, on main the first row of the test's page ends "on later unused years -2.3% a year" and says nothing more, while holding the line lost 40.7% a year over those days.
-  Measured on main: 0 of the test page's 3 rows show it at a9132482d.
-  Done when: each of the three rows of the test's page ends with holding the line over the later days, worked out by hand in the test.
-  {id: grid-ticker-page-later-years-beside-holding-the-line; outcome: ag; goal: AG; files: lab/ticker_page.py, tests/unit/test_lab_ticker_page.py; evidence: his-2026-12-26; check: tests/unit/test_lab_ticker_page.py::test_each_settings_later_years_stand_beside_holding_the_line_over_those_same_years}
 
 
 **Lane objective:** auto-tune, so a pass can never take the PC down; then the cell's key, the
@@ -1171,6 +1159,18 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   {id: grid-ticker-page-opens-with-its-top-three-of-every-family; outcome: ag; goal: AG; evidence: his-2026-12-26; files: lab/ticker_page.py, tests/unit/test_lab_ticker_page.py; check: tests/unit/test_lab_ticker_page.py::test_the_every_family_page_opens_with_the_tickers_top_three_across_all_families}
 - [ ] **He can see a ticker's best settings on its four-hour bars, the same as on its days and hours, by naming the ticker and the time frame** Part of RB-912. The grind now searches every line on each of his time frames the store holds (fifteen and thirty minutes, the hour, two and four hours, the week), but the page command knows only the day and the hour, so no result on the other frames can be seen. Must be true: the page command takes any of the time frames the grind searches after the ticker; given four hours it reads that line's four-hour bars from the store, none after the sealed year, and never its daily bars; it chooses on the earlier two thirds of the days and its top three are the search's own on those earlier bars; the page is a file named with the frame; the day and the hour work exactly as today. Seen failing: 28 Dec 2026, on main the page command given a ticker and four hours takes the four hours for the ticker's name and refuses it as no line held. Done when: the test runs the page command for one of his lines on four hours, sees the store asked once for that line's four-hour bars up to the sealed year's end and never its days, and finds a page file named for four hours whose top three are the search's own on the earlier two thirds.
   {id: grid-ticker-page-on-every-time-frame-the-grind-searches; outcome: ag; goal: AG; evidence: his-2026-12-26; after: grid-ticker-page-opens-with-its-top-three-of-every-family; files: lab/ticker_page.py, tests/unit/test_lab_ticker_page.py; check: tests/unit/test_lab_ticker_page.py::test_the_page_command_gives_a_tickers_page_over_its_four_hour_bars_in_a_file_named_for_them}
+
+- [ ] **On a ticker's page each setting's later years stand beside what holding the line made over those same years** Part of RB-912, his question of 26 December: how can i see the results? Called by: lab.ticker_page, itself the command that writes the page.
+  Must be true: after a setting's yearly return on the unused years, its row ends with what holding the line made a year over those same days, after the same two legs of cost, by the same sum the page already uses for the earlier years; hourly bars count days, not bars. A setting not figured on those years still shows the holding. With no later bars nothing is added. No setting is run again and no choice changes.
+  Seen failing: 28 Dec 2026, on main the first row of the test's page ends "on later unused years -2.3% a year" and says nothing more, while holding the line lost 40.7% a year over those days.
+  Measured on main: 0 of the test page's 3 rows show it at a9132482d.
+  Done when: each of the three rows of the test's page ends with holding the line over the later days, worked out by hand in the test.
+  {id: grid-ticker-page-later-years-beside-holding-the-line; outcome: ag; goal: AG; files: lab/ticker_page.py, tests/unit/test_lab_ticker_page.py; evidence: his-2026-12-26; check: tests/unit/test_lab_ticker_page.py::test_each_settings_later_years_stand_beside_holding_the_line_over_those_same_years}
+
+
+**Lane objective:** auto-tune, so a pass can never take the PC down; then the cell's key, the
+first pass and the rest. (A cell names its line and venue, R-DATA-1: done in #73.) Order:
+grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, grid-weekend.
 
 ### The rungs lane's book
 
