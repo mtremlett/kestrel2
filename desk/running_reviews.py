@@ -24,45 +24,57 @@ def _soaks(order_id: str) -> str:
 
 
 def soak_day(root: Path, now: datetime, post: messenger.Post) -> None:
-    """THE SOAK'S DAY, told once when every market its trades of today were in has shut: a
-    machinery test's whole cost, go flat's sale of its shares too, the stamp duty within it, and
-    each line a soak rule still holds. A day with no trade of the soak's shares says nothing."""
+    """THE SOAK'S DAY, told once when every market of its trades of today, and of the lines it
+    still holds that trade today, has shut: how many trades closed, a machinery test's whole cost,
+    go flat's sale too, the stamp duty within it, and each line held. A day its markets are shut,
+    or with no soak fill and nothing held, says nothing."""
     today = venues.uk_time(now).date()
-    parts, net = _soak_book(book.fills(root))
+    parts, net, closed = _soak_book(book.fills(root))
     dealt = [part for part in parts if part[0].day == today]
-    if not dealt:
+    held = {line for (line, _), n in net.items() if n > 0}
+    if not dealt and not held:
         return
     lines = intraday.zoo_lines()
     price = _priced(root, lines, [f for f, _, _ in dealt])  #: a line not the soak's is refused
     venue = {line.symbol: line.venue for line in lines}
-    if any(now < venues.hours(venue[f.symbol], today).auction for f, _, _ in dealt):
+    if unknown := held - venue.keys():
+        raise ValueError(f"the soak holds lines that are not its own: {sorted(unknown)}")
+    traded = {venue[f.symbol] for f, _, _ in dealt}
+    traded |= {v for v in (venue[s] for s in held) if venues.sessions(v, today, today)}
+    if not traded or any(now < venues.hours(v, today).auction for v in traded):
         return
     costs = [p[1] if (p := price(f, n)) else None for f, n, _ in dealt]
     cost = "cost and stamp duty not known: a rate is owed"
-    if all(costs):
+    if not dealt:
+        cost = "nothing dealt today"
+    elif all(costs):
         total = pennies(sum((c.total for c in costs if c), Decimal(0)))
         duty = pennies(sum((c.uk_taxes for c in costs if c), Decimal(0)))
         cost = f"cost £{total}, stamp duty {f'£{duty}' if duty else 'nil'}"
     used = len({name for _, _, name in dealt})
-    head = f"🧪 Machinery test, not evidence. Soak strategies traded: {used}; {cost}; "
+    head = f"🧪 Machinery test, not evidence. Soak strategies traded: {used}; "
+    head += f"trades closed: {closed.count(today)}; {cost}; "
     messenger.send(root, now, f"soak {today}", head + _unsold(net, 199 - len(head)), post)
 
 
 def _soak_book(
     ledger: Sequence[Fill],
-) -> tuple[list[tuple[Fill, int, str]], dict[tuple[str, str], int]]:
-    """Each fill of the soak's shares, with how many were a rule's and the rule, and what each rule
-    still holds of each line. A sale under no soak rule's name (go flat's) sold the soak's shares
-    as far as fewer are left, on the line or on the zoo's side of it, than its rules held."""
+) -> tuple[list[tuple[Fill, int, str]], dict[tuple[str, str], int], list[date]]:
+    """Each fill of the soak's shares, with how many were a rule's and the rule, what each rule
+    still holds of each line, and the day of each trade closed. A sale under no soak rule's name
+    (go flat's) sold the soak's shares as far as fewer are left, on the line or on the zoo's
+    side of it, than its rules held."""
     parts, net = list[tuple[Fill, int, str]](), dict[tuple[str, str], int]()
-    shares, zoo = dict[str, int](), dict[str, int]()
+    shares, zoo, closed = dict[str, int](), dict[str, int](), list[date]()
     for f in ledger:
         line, q = f.symbol, f.quantity
         shares[line] = shares.get(line, 0) + q
         side = q if book.side_of(f.order_id) is book.Side.ZOO else 0
         zoo[line] = min(zoo.get(line, 0) + side, shares[line])
         if name := _soaks(f.order_id):
-            net[line, name] = net.get((line, name), 0) + q
+            before = net.get((line, name), 0)
+            net[line, name] = before + q
+            closed += [f.day] * (before > 0 >= before + q)
             parts.append((f, abs(q), name))
             continue
         held = {key: n for key, n in net.items() if key[0] == line and n > 0}
@@ -71,7 +83,8 @@ def _soak_book(
             if (took := min(n, gone)) > 0:
                 net[key], gone = n - took, gone - took
                 parts.append((f, took, key[1]))
-    return parts, net
+                closed += [f.day] * (took == n)
+    return parts, net, closed
 
 
 def _unsold(net: Mapping[tuple[str, str], int], room: int) -> str:
