@@ -144,8 +144,7 @@ def _how_they_did(
 
 
 BOOK, PRICE = "the book was not the broker's", "its profit could not be worked out"
-HALT, UNSENT = "a halt was in force", "no order was sent"
-CUT_OFF = "its orders were stopped"
+HALT, UNSENT, CUT_OFF = "a halt was in force", "no order was sent", "its orders were stopped"
 UNNAMED = "a cause the desk has no words for"  #: a clause added without its own here
 UNKEPT = "its reason is not on the halts' record"
 SINCE, LONGEST = date(2026, 12, 1), 160  #: the count's first day; a halt's reason, cut to so many
@@ -171,13 +170,14 @@ def _causes(record: Record) -> list[str]:
 
 
 def _halts(root: Path, record: Record) -> str:
-    """Each halt in force that day: when it was called, and its reason in one short line."""
-    said, kept = list[str](), halt.kept(root)
+    """Each reason a halt was in force that day, told once with every moment it was called."""
+    moments, kept = dict[str, list[str]](), halt.kept(root)
     for at in sorted(set(record.halted)):
-        when = f"called {'' if at.date() == record.day else f'{at:%a %d %b} '}{at:%H:%M} UTC"
-        whys = [" ".join(h.why.split())[:LONGEST].rstrip() for h in kept if h.at == at]
-        said += [f"{when}: {why}" for why in whys or [UNKEPT]]
-    return "; ".join(said)
+        when = f"{'' if at.date() == record.day else f'{at:%a %d %b} '}{at:%H:%M} UTC"
+        whys = {" ".join(h.why.split())[:LONGEST].rstrip() for h in kept if h.at == at}
+        for why in sorted(whys) or [UNKEPT]:
+            moments.setdefault(why, []).append(when)
+    return "; ".join(f"called {' and '.join(w)}: {y}" for y, w in moments.items())
 
 
 def lost(root: Path, record: Record) -> str:
@@ -186,10 +186,9 @@ def lost(root: Path, record: Record) -> str:
     profit withheld for want of a price or a rate is its own cause, never a broker difference."""
     if record.counts:
         return ""
-    unpriced = [name for name in record.mismatches if name.endswith(UNPRICED)]
     detail = {
         BOOK: f"{BOOK} on {', '.join(differ(record))}",
-        PRICE: f"{PRICE} ({', '.join(unpriced)})",
+        PRICE: f"{PRICE} ({', '.join(n for n in record.mismatches if n.endswith(UNPRICED))})",
         HALT: f"{HALT}, {_halts(root, record)}",
         CUT_OFF: f"{record.stopped} of {CUT_OFF} by a halt or the kill switch",
     }
