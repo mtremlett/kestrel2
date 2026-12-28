@@ -5,6 +5,8 @@ from decimal import Decimal
 
 from desk.store import Bar
 from lab import card_rows
+from lab.block_own import own_parts
+from lab.block_own_lower_high import LOWER_HIGH_BLOCKS
 
 Shape = tuple[float, float, float, float, int]  #: open, high, low, close, volume
 
@@ -35,6 +37,7 @@ def test_a_close_over_the_last_lower_high_is_bought_once_and_held_twenty_one_ses
     """The page's worked cases on finished bars, and its near misses."""
     names = {path.stem for path in card_rows.CARDS.glob("*.toml")}
     assert FUNDS.keys() <= names, f"pages with no row: {sorted(FUNDS.keys() - names)}"
+    assert all(own_parts()[name] is spot for name, spot in LOWER_HIGH_BLOCKS.items())
     highs = [110.0] * 20 + [110, 111, 112, 113, 112, 111, 110, 109, 108, 109]
     highs += [110, 111, 110, 109, 108, 107, 108, 109, 110, 110, 111, 112]
     lead = _flat([high - 1 for high in highs], 1)

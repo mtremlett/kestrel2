@@ -53,3 +53,15 @@ class Spot:
     kind: Kind
     make: Callable[..., Block]
     params: Mapping[str, Param]
+
+
+class TimeStop(Block):
+    """Fires once the position has been seen held for `n` bars, however it stands."""
+
+    def __init__(self, n: int) -> None:
+        self._n, self._held = n, 0
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Shown the next bar: whether the block fires."""
+        self._held = self._held + 1 if holding else 0
+        return self._held >= self._n

@@ -10,7 +10,7 @@ from collections import deque
 from decimal import Decimal
 
 from desk.store import Bar
-from lab.block_base import DAYS_RANGE, Block, Kind, Param, Spot
+from lab.block_base import DAYS_RANGE, Block, Kind, Param, Spot, TimeStop
 
 
 class CloseOverLowerHigh(Block):
@@ -39,19 +39,7 @@ class CloseOverLowerHigh(Block):
         return fired
 
 
-class HeldSince(Block):
-    """Fires once the position has been held `n` sessions."""
-
-    def __init__(self, n: int) -> None:
-        self._n, self._held = n, 0
-
-    def see(self, _bar: Bar, holding: bool) -> bool:
-        """Shown the next bar: whether the block fires."""
-        self._held = self._held + 1 if holding else 0
-        return self._held >= self._n
-
-
 LOWER_HIGH_BLOCKS = {
     "close_over_lower_high": Spot(Kind.ENTRY, CloseOverLowerHigh, {"side": Param(int, 1, 20)}),
-    "held_since_lower_high": Spot(Kind.EXIT, HeldSince, {"n": DAYS_RANGE}),
+    "held_since_lower_high": Spot(Kind.EXIT, TimeStop, {"n": DAYS_RANGE}),
 }
