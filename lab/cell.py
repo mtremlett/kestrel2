@@ -457,7 +457,9 @@ def _tenths(rule: Family, at: int) -> Family:
     return run
 
 
-def _stacked(p: grid.Prices, settings: Sequence[tuple[int, Decimal]]) -> tuple[grid.Bools, grid.Bools]:
+def _stacked(
+    p: grid.Prices, settings: Sequence[tuple[int, Decimal]]
+) -> tuple[grid.Bools, grid.Bools]:
     """SuperTrend: (length, multiple), each setting its own rule of the desk's."""
     enter, stay = zip(*(grid.supertrend(p, n, m) for n, m in settings), strict=True)
     return np.array(enter), np.array(stay)
