@@ -925,18 +925,10 @@ the broker lists it are read (`desk/listing.py`). Next, first a short step: the 
 check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1, done in
 - [x] **After FIRST-LIGHT the desk counts the sixty further sessions the A-GATE asks, and one bad day no longer hides that FIRST-LIGHT was met**
       {id: paper-sixty-sessions-after-first-light-are-counted; outcome: ag; goal: AG; files: desk/streak.py, tests/unit/test_streak_sixty.py; evidence: his-2026-12-22; check: tests/unit/test_streak_sixty.py::test_the_sixty_sessions_after_first_light_are_counted_and_a_bad_day_does_not_undo_it}
-- [x] **The going-live answer asks the A-GATE's six criteria, so three met of an old three can never read as whole** Part of RB-575 and NORTH_STAR M11, whose check this answer is. Called by: nothing yet; it only ever tells, and going live stays his signature.
-  Must be true: the count the A-GATE asks is six, kept in the answer's own code, and never what the caller says it is: fewer met is short and reads so many of 6, and no record is short as today. FIRST-LIGHT, the open faults and the needs beside it are asked as before, and nothing that was short becomes whole. The two older tests of the answer hand it six where they handed three.
-  Seen failing: 28 Dec 2026, on main an A-GATE of three met of three, with the rest done, answers that going live may be considered; his ruling of 22 December made the criteria six.
-  Measured on main: 1 of 1 old gate of three passes as whole, at 899b131d6.
-  Done when: in the test three of three reads 3 of 6 and five of five reads 5 of 6, both short, no record stays short, and only six of six may be considered.
-  {id: paper-going-live-asks-all-six-criteria; outcome: ag; goal: AG; files: desk/golive.py, tests/unit/test_golive_six.py, tests/unit/test_golive.py, tests/unit/test_golive_needs.py; evidence: his-2026-12-22; check: tests/unit/test_golive_six.py::test_an_a_gate_of_fewer_than_six_criteria_is_never_whole}
-- [x] **Why a day did not count reaches his phone in under 200 characters, and stays whole on the desk's own record** Part of RB-705, his words of 23 December that the phone messages are too long and confusing. Called by: desk.running_say, the one sender of the desk's messages.
-  Must be true: the message sent the evening a day is lost opens as today with the day, then gives his phone each cause in the desk's own plain words and how many days are lost of how many, in three lines at most, with none of a program's own error text. The record keeps every word, as the short morning and evening messages already do. When it is sent, once and not past his bedtime, and which days count do not change.
-  Seen failing: 28 Dec 2026, on main the test's lost day of 14 December is 344 characters on his phone, most of them the error a program ended with.
-  Measured on main: 5 of the 5 days a halt was in force since 14 December make 354 to 593 characters, at bc0d3d98e; it is the one daily message without a short form.
-  Done when: the test's lost day is under 200 characters on his phone, names the day, the halt and 5 of 7 days, and the record's text is the whole of today's.
-  {id: paper-lost-days-message-is-short-on-his-phone; outcome: fl; goal: FL; files: desk/messenger.py, tests/unit/test_messenger_short_lost.py; evidence: his-2026-12-23; check: tests/unit/test_messenger_short_lost.py::test_a_lost_days_message_is_short_on_his_phone_and_whole_on_the_record}
+- [x] **The going-live answer asks the A-GATE's six criteria, so three met of an old three can never read as whole**
+      {id: paper-going-live-asks-all-six-criteria; outcome: ag; goal: AG; files: desk/golive.py, tests/unit/test_golive_six.py, tests/unit/test_golive.py, tests/unit/test_golive_needs.py; evidence: his-2026-12-22; check: tests/unit/test_golive_six.py::test_an_a_gate_of_fewer_than_six_criteria_is_never_whole}
+- [x] **Why a day did not count reaches his phone in under 200 characters, and stays whole on the desk's own record**
+      {id: paper-lost-days-message-is-short-on-his-phone; outcome: fl; goal: FL; files: desk/messenger.py, tests/unit/test_messenger_short_lost.py; evidence: his-2026-12-23; check: tests/unit/test_messenger_short_lost.py::test_a_lost_days_message_is_short_on_his_phone_and_whole_on_the_record}
 
 **Lane objective:** the real paper-broker adapter behind the same interface as
 `broker.Pretend`, through the one door (`desk/paper.py`) with the standard library alone,
@@ -1042,6 +1034,18 @@ check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1,
   Done when: the test keeps a week of runs with no clean one in London's middle or close or in New York's middle, and finds those three named and no other; with all six proven it finds no such line.
   Called by: desk.command
   {id: paper-hourly-names-the-parts-of-the-day-no-order-test-proved; outcome: fl; goal: FL; files: desk/command.py, desk/week_unproven.py, manifest/paper.toml, tests/unit/test_week_unproven.py; evidence: his-2026-12-28; check: tests/unit/test_week_unproven.py::test_the_hourly_message_names_each_part_of_the_day_no_clean_order_test_reached_this_week}
+- [ ] **His phone no longer reads "is on main": the day's code is told once a day, in a sentence that stands by itself** Part of RB-705, his words of 23 December that the phone messages are too long and confusing. Called by: desk.running_say, the desk's step.
+  Must be true: the note of which code a day trades on is told him once that day, in plain words that hold no code, however many pre-flights kept one. The desk's record keeps every one whole, as now. No other note's words or moment change.
+  Seen failing: 28 Dec 2026, on main the words are "commit f89c33f346 is on main", and the one door to his phone takes every such mark out of a message, so what is left is "is on main". It was asked twice that morning, for two pre-flights.
+  Measured on main: 2 messages of three words each in the test's morning, at bc0d3d98e.
+  Done when: the test's two pre-flights of one morning give one message that, after the door has taken the marks out, is a sentence about the desk's code, and the record holds both codes.
+  {id: paper-days-code-told-once-in-whole-words; outcome: fl; goal: enabler; files: desk/running_say.py, tests/unit/test_running_say_code_words.py; evidence: his-2026-12-23; check: tests/unit/test_running_say_code_words.py::test_the_days_code_is_told_once_in_words_that_stand_without_the_code}
+- [ ] **A restore of the desk's records is owed every 28 days, so the A-GATE's backup drill is never over 30 days old** Part of RB-575: the fifth of the A-GATE's six criteria asks each drill passed in the last 30 days. Called by: desk.records_kept, itself the command.
+  Must be true: the restore drill is due 28 days after the last one, not 92, which leaves two nights for a missed run; the copies, the hashes, the reading of the book from the copy and the drill log stay as they are.
+  Seen failing: 28 Dec 2026, on main no restore is owed 28 days after the last one.
+  Measured on main: due after 92 days, so for about 62 of each 92 the drill would be too old for the A-GATE, at 9c2b7a2d2.
+  Done when: the test finds no restore owed on day 27 after the last one and one owed on day 28.
+  {id: paper-restore-drill-owed-each-month; outcome: ag; goal: AG; files: desk/records_kept.py, tests/unit/test_records_kept_monthly.py, tests/unit/test_records_kept.py; evidence: his-2026-12-22; check: tests/unit/test_records_kept_monthly.py::test_a_restore_is_owed_again_before_the_last_one_is_thirty_days_old}
 
 ## Phase 4 — the ladder
 
