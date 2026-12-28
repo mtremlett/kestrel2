@@ -11,7 +11,8 @@ its mark keeps nobody out, a figure at or under nothing does. `NEVER_WAIVED`: su
 crash and costs, and the market rung, for a strategy that only rides the market clears the other
 three (measured, DECISIONS); nor an UNPROVEN answer, one of another ladder, or one with a rung
 unanswered. Fewer than five eligible are fewer than five. Each run adds one row to `TOP_KEPT` with
-every strategy's figures or the reason it is out, and no row is ever changed. Nothing here sends."""
+every strategy's figures or the reason it is out, and no row is ever changed. The note ends with the
+rule sheets (`lab.rule_sheet`). Nothing here sends."""
 
 from __future__ import annotations
 
@@ -44,6 +45,7 @@ from lab import (
     judge_results,
     judge_strategies,
     judge_trial,
+    rule_sheet,
     weather,
 )
 from lab.judge_holdings import AT_MONTH_ENDS_TAIL, Holdings
@@ -233,8 +235,10 @@ def main(data: Path, door: Door, at: datetime, fresh: Door | None = None) -> int
     last = (judge_final._rows(data / TOP_KEPT) or [{}])[-1]
     row = rank(data, door, at, fresh)
     note = told(row, last, data, data / ROOT)
-    watched = death_watch.told(data / ROOT, judge_results.newest(data), fresh or door)
-    sys.stdout.write("\n".join((*note, *watched)) + "\n")
+    answered = judge_results.newest(data)
+    watched = death_watch.told(data / ROOT, answered, fresh or door)
+    sheets = rule_sheet.told(card_board.names() & set(answered))
+    sys.stdout.write("\n".join((*note, *watched, *sheets)) + "\n")
     return 0
 
 
