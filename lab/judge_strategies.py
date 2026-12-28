@@ -69,14 +69,16 @@ def trend_blend(closes: Grid) -> Grid:
 
 def _swing(risky: Grid) -> NDArray[np.float64]:
     """Each day's standard deviation of each kind's last `TREND_RISK_DAYS` daily changes, from that
-    close and before; 0 until there are that many, or when a kind has not moved."""
+    close and before; 0 until the kind has that many real changes (every close in the window
+    positive), or when it has not moved."""
     prices = risky.astype(np.float64)
     changes = np.zeros_like(prices)
     before = np.where(prices[:-1] > 0, prices[:-1], np.inf)
     changes[1:] = np.where(prices[:-1] > 0, prices[1:] / before - 1, 0)
     out = np.zeros_like(prices)
     for day in range(TREND_RISK_DAYS, len(prices)):
-        out[day] = np.std(changes[day - TREND_RISK_DAYS + 1 : day + 1], axis=0)
+        window = slice(day - TREND_RISK_DAYS, day + 1)
+        out[day] = np.std(changes[window][1:], axis=0) * (prices[window] > 0).all(axis=0)
     return out
 
 

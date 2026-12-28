@@ -404,3 +404,9 @@ def test_the_trend_blend_sizes_each_kind_by_its_own_risk_as_its_authors_do() -> 
     assert not last[2:].any(), last
     assert 0 < last.sum() <= judge_book.FULL, last
     assert 1.8 < last[0] / last[1] < 2.2, last
+    late = closes.copy()
+    late[:240, 0] = 0
+    assert js.trend_blend(late)[-1][0] == 0, "a kind with 59 real changes is not yet sized"
+    late = closes.copy()
+    late[:230, 0] = 0
+    assert js.trend_blend(late)[-1][0] > 0
