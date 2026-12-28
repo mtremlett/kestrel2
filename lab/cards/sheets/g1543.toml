@@ -1,0 +1,30 @@
+source = "Faber, A Quantitative Approach to Tactical Asset Allocation, 2013 paper"
+
+[entry]
+whose = "author"
+page = "p.21"
+prints = "bought when the month's price is over its 10-month average"
+row = { when = "month_end", "each.over_average" = 10 }
+
+[exit]
+whose = "author"
+page = "p.21"
+prints = "sold to cash when the month's price is under its 10-month average"
+row = { when = "month_end", "each.over_average" = 10 }
+
+[stop]
+whose = "author"
+page = "p.21"
+prints = "none"
+
+[universe]
+whose = "author"
+page = "p.29"
+prints = "five asset classes, each by its one fund"
+row = { lines = ["SPY", "EFA", "IEF", "DBC", "IYR"] }
+
+[size]
+whose = "author"
+page = "p.29"
+prints = "a fifth of the account each"
+row = { "each.share" = 0.2 }
