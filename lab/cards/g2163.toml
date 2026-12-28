@@ -1,0 +1,48 @@
+card = "reversal/g2163-wide-range-down-then-narrow.md"
+card_sha256 = "b0e3d93443a3bedcb0d1701ab6b010f8db041f660956243bcc59edc311a9a3fa"
+# The author, written down before any run of ours (Quantifiable Edges, 24 June 2008): the index
+# 1978 to that day, 45 trades, at five days 30 winners and 799.41 dollars a trade on 100,000,
+# before costs. No result of ours was read before this row was fixed.
+variant = """\
+our form of Hanna's narrow day after a wide one: SPY's own bars for the index's, plain ranges, \
+five days (one the author shows among 1 to 20, not one he chooses) and no buy on the day of the \
+sale; his 45 trades to 24 June 2008 won 30 at five days, 799.41 dollars each on 100,000 \
+before costs"""
+tried = [ # his other holding times
+    "held 1", "held 2", "held 3", "held 4", "held 6", "held 7", "held 8",
+    "held 9", "held 10", "held 11", "held 12", "held 13", "held 14", "held 15",
+    "held 16", "held 17", "held 18", "held 19", "held 20",
+]
+lines = ["SPY"]
+when = "every_close"
+fill = "same_close"
+prices = "with_dividends" # ours: the desk's bars, dividends in
+entry = "narrow_after_wide_down"
+exit = "no_exit"
+stop = "time_stop" # the sale, five sessions on; no price stop
+filter = "no_filter"
+params = { entry = { n = 6 }, stop = { n = 5 } }
+
+[[cases]] # ours: bought, sold at the fifth close after
+before = { bars = 6, close = 100, beyond = 1 }
+bars = [
+    [100.5, 96.5, 97], [97.5, 96.5, 97.2], [98, 96, 97], [98, 96, 97], [98, 96, 97],
+    [98, 96, 97], [98, 96, 97],
+]
+wants = [0, 1, 1, 1, 1, 1, 0]
+
+[[cases]] # ours: a signal on the day of the sale buys nothing
+before = { bars = 6, close = 100, beyond = 1 }
+bars = [
+    [100.5, 96.5, 97], [97.5, 96.5, 97.2], [98, 96, 97], [98, 96, 97], [98, 96, 97],
+    [98, 93, 94], [94.4, 93.9, 94.2],
+]
+wants = [0, 1, 1, 1, 1, 1, 0]
+
+
+[[cases]] # ours: a wider day six back, so the down day is not the widest of seven
+bars = [
+    [103, 97, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100],
+    [101, 99, 100], [100.5, 96.5, 97], [97.5, 96.5, 97.2],
+]
+wants = [0, 0, 0, 0, 0, 0, 0, 0]
