@@ -29,6 +29,7 @@ class Repaired:
 
 MOST_SILENT = 5
 SPLICE_GAP = Decimal("0.25")  #: a join whose price moves more than this fraction is a splice
+FEW_SESSIONS = 5  #: a stretch in dollars closes, or opens, within this many sessions
 OLD_DESK = "old desk"  #: every source the old desk's stores gave starts so
 
 
@@ -91,12 +92,18 @@ def dollar_days(store: Path, line: Line) -> tuple[date, ...]:
 
 
 def dollar_lines(store: Path) -> dict[tuple[str, str], tuple[date, ...]]:
-    """Every held daily line the instrument master names a pound line, with its dollar days: one
-    scan over the whole store, naming only the lines that have any. Nothing is changed."""
+    """Every held daily line the instrument master names a plain pound fund, with its dollar days:
+    one scan over the whole store, naming only the funds that hold a stretch kept in dollars. A
+    rally that stays, a late crash and a geared fund are not named. Nothing is changed."""
     query = "SELECT DISTINCT venue, symbol FROM bar WHERE span = ? ORDER BY venue, symbol"
     with closing(bars.opened(bars.files(store)[bars.DAILY], reader=True)) as one:
         names = [(row[0], row[1]) for row in one.execute(query, (bars.DAILY,))]
-    found = {name: dollar_days(store, held(*name)) for name in names if name[0] in CURRENCY}
+    lines = [held(*name) for name in names if name[0] in CURRENCY]
+    found = {
+        (line.venue, line.symbol): dollar_days(store, line)
+        for line in lines
+        if line.leverage == 1 and dollar_stretches(store, line)
+    }
     return {name: days for name, days in found.items() if days}
 
 
@@ -110,12 +117,14 @@ def dollar_stretches(store: Path, line: Line) -> tuple[tuple[date, date], ...]:
     found: list[tuple[date, date]] = []
     start: date | None = None
     for n, day in enumerate(moves):
-        previous = days[days.index(day) - 1]
+        at = days.index(day)
+        previous = days[at - 1]
         falls = closes[previous] > closes[day]
-        if falls and start is None and n == 0:
+        if falls and start is None and n == 0 and at <= FEW_SESSIONS:
             start = days[0]
         if falls and start is not None:
-            found.append((start, previous))
+            if at - days.index(start) <= FEW_SESSIONS + 1:
+                found.append((start, previous))
             start = None
         elif not falls and rates[day] > 0:
             start = day
