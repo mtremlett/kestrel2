@@ -30,7 +30,6 @@
 "lab/search_rule_bonds_agree.py" = "rule F8 of the frozen strategy list, shares only when bonds agree: VTI when it and IEF both beat cash over 12 months, IEF when it alone does, times the brake"
 "lab/search_rule_chosen_mix.py" = "rule F9 of the frozen strategy list, shares, bonds and gold, weights chosen monthly: the VTI, IEF and GLD weights of highest expected gain after costs inside a 7% swing"
 "lab/search_run.py" = "the one run of the frozen strategy list, in its order, every row kept"
-"lab/calibration.py" = "the deep run's Calibration line: each rung's pass rate on seeded worlds of noise, a command the desk may not compute (R-MONEY-43)"
 "lab/folds.py" = "the ladder's folds rung: a history cut into folds, each judged after costs beside the history before it, and the verdict given on the worst"
 "lab/book_fall.py" = "a rule's book drawn again: its trades kept a trade at a time, resampled in blocks to ten years, and the 95th-percentile worst fall judged against the account's limit"
 "lab/montecarlo.py" = "the ladder's Monte Carlo rung: a trial's trades resampled, seeded, into the spread of its drawdowns and returns; it measures and never gates"
