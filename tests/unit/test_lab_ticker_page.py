@@ -234,3 +234,46 @@ def test_the_every_family_page_opens_with_the_tickers_top_three_across_all_famil
         ]
         assert any(line.startswith(n) for n in named), line
         assert f"best of {total} tries" in line, line
+
+
+def test_the_page_command_gives_a_tickers_page_over_its_four_hour_bars_in_a_file_named_for_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`main([family, ticker, "4h"])` reads the line's four-hour bars from the store, none after
+    the sealed year and never its daily bars, and writes a page file named for four hours whose
+    top three are the search's own on the earlier two thirds of the days."""
+    bars = _hours()
+    asked: list[tuple[str, str, str, datetime]] = []
+
+    def timed(*given: object) -> Sequence[Timed]:
+        _, line, span, _, end = given
+        assert isinstance(line, Line) and isinstance(span, str) and isinstance(end, datetime)
+        asked.append((line.symbol, line.venue, span, end))
+        return bars
+
+    class Never:
+        def __init__(self, *_: object, **__: object) -> None:
+            raise AssertionError("a four-hour page read the line's daily bars")
+
+    settings = ((5, 21), (9, 21), (12, 50), (20, 100))
+    monkeypatch.setattr(desk_bars, "timed", timed)
+    monkeypatch.setattr(history_bars, "Daily", Never)
+    monkeypatch.setattr(grid_search, "WHOLE_RANGES", {"ema_cross": settings})
+    env = {"KESTREL2_DATA": str(tmp_path)}
+    capsys.readouterr()
+    assert ticker_page.main(["ema_cross", "3lgo.l", "4h"], env) == 0
+    written = Path(capsys.readouterr().out.strip().splitlines()[-1])
+    assert written.is_file()
+    assert "4h" in written.name
+    sealed = datetime.combine(history_bars.SEALED_TO + timedelta(1), time(), UTC)
+    assert asked == [("3LGO", "LSE", "4h", sealed)]
+    days: list[date] = sorted({b.start.date() for b in bars})
+    first = days[len(days) * 2 // 3]
+    early = [b for b in bars if b.start.date() < first]
+    found = grid_search.search("ema_cross", early, settings, tmp_path / "own.jsonl")
+    figured = [r for r in found.rows if r.yearly is not None and r.fall is not None]
+    ranked = sorted(figured, key=lambda r: r.yearly or 0.0, reverse=True)[:3]
+    assert len(ranked) == 3
+    text = written.read_text(encoding="utf-8")
+    for r in ranked:
+        assert f"{r.setting} stop {r.stop}: {r.yearly:.1%} a year" in text, r
