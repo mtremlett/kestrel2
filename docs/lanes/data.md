@@ -252,3 +252,5 @@ store raises, never "not held". Broker-silence, by his "always go with recommend
 coordinator writes pattern 15's twin; the box reopens from 1b68873b on desk/backfill.py.
 Check: `test_a_page_whose_series_is_now_kept_stops_waiting_and_a_half_landed_one_does_not`.
 Dividend twins (RB-857, his "always go with recommended"): every held Nasdaq 100/MidCap 400 share added.
+
+- 27 Dec: `lab/longrun_kinds.py` is deleted: no words of his asked for it and nothing filled or read it; `lab/longrun.py` stays (reasons in `docs/lanes/grid.md`, 27 Dec).

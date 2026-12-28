@@ -53,8 +53,8 @@ guard against a violation — catches that, and it is a practice, not a mechanis
 (the grid's seven-day week, `lab/sweep.py`) meets each defect in its real run, one at a
 time: built in #111, its proof found 14 minutes short of seven days in #118, a hung pass
 able to stop the week for good in #125. Three changes in a row to one file.
-→ *Caught by:* `lab/sweep.py`'s tests run a compressed week (minutes for days) through the
-same code, a hung pass among them, so a defect shows there before the real run (twin: `lab/tune.py`'s pass log met each way a pass ends one at a time: ef1b8605 died, 16707e41 killed outright, grid-tune-names-died its died items; the ending is one typed record); and the
+→ *Caught by:* a compressed week (minutes for days) run through the same code, a hung pass among
+them, until the week went with the old search (27 Dec 2026; git keeps both) (twin: `lab/tune.py`'s pass log met each way a pass ends one at a time: ef1b8605 died, 16707e41 killed outright, grid-tune-names-died its died items; the ending is one typed record); and the
 runner halts a lane whose second `fix` touches a file another `fix` touched in ten landed changes.
 → that halt read only the title, and #125 was titled `feat`; it now reads the files a fix touched (`drive_recurfix`).
 Twin: `lab/montecarlo.py`, reading the ladder's, the grid's and the database's outputs, met each odd one live

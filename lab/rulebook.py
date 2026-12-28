@@ -17,24 +17,20 @@ import time
 import tomllib
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
-from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from fnmatch import fnmatch
 from functools import partial
 from pathlib import Path
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any
+from typing import Any
 from weakref import WeakValueDictionary
 
 import desk
 from desk.store import Bar
 from desk.strategy import STRATEGIES, VARIANTS, Rule, Timeframe
-from lab import presets, universe, variants
+from lab import presets, variants
 from lab.blocks import BLOCKS
 from lab.spec import PLACES, Ranges, Spec, made
-
-if TYPE_CHECKING:  # lab.cell imports this module: the class is named for types only
-    from lab.cell import Cell
 
 DESK = Path(desk.__file__).parent  #: the folder of eponymous files
 CATALOGUE = Path(__file__).parent / "catalogue.toml"  #: the spec book
@@ -235,8 +231,7 @@ def _variant(name: str) -> type[Rule]:
 
 def daily(folder: Path | None = None) -> dict[str, type[Rule]]:
     """THE ONE DAILY DOOR: the book's rules whose declaration is a daily bar, and no other. Each
-    daily job (the grid's week, `held_cells`) reads the book through it, so a rule on 5-minute
-    bars never reaches one."""
+    daily job reads the book through it, so a rule on 5-minute bars never reaches one."""
     return {n: r for n, r in rules(folder).items() if r.declared.bar is Timeframe.DAILY}
 
 
@@ -267,18 +262,3 @@ def named(names: Iterable[str], signals: Callable[[str], int]) -> dict[str, str]
 def silent(bars: Sequence[Bar], book: dict[str, type[Rule]]) -> dict[str, str]:
     """The rules of `book` that crash or never buy on `bars`, each with why (STR-08)."""
     return named(book, lambda name: buys(book[name], (bars,)))
-
-
-def held_cells(start: date, end: date, folder: Path | None = None) -> tuple[Cell, ...]:
-    """Each of his held lines (`universe.WATCHLIST`) by every daily rule of the book that the
-    register can name (the five, eponymous and catalogue rows; desk VARIANTS wait, for
-    `trials.rule_hash` finds no class `Variant`), over one window. Enter their `trials.name`s
-    in the register before any is run (B6)."""
-    from lab.cell import Cell  # the cycle: cell reads the book, so it is read when asked
-
-    return tuple(
-        Cell(name, line, start, end)
-        for line in universe.WATCHLIST
-        for name in daily(folder)
-        if name not in VARIANTS
-    )

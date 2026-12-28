@@ -1,25 +1,80 @@
-"""The calibration line (R-MONEY-43): each rung's pass rate on seeded noise worlds. And the first
-rung proven alone: a planted edge passes, five hundred cells of pure noise pass at the stated rate
+"""Each rung's pass rate on seeded worlds of noise: a rule with no edge on a walk of its own, priced
+at its closes, whose gains after costs are normal about nothing (R-MONEY-43). And the first rung
+proven alone: a planted edge passes, five hundred cells of pure noise pass at the stated rate
 and no more, a power curve rises, a broken rung is caught, and the old desk's audit defects
 (LAD-09, LAD-03, LAD-08) stay cases that must fail."""
 
 from __future__ import annotations
 
 import random
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
 from test_lab_rung import FREE
 
 from desk.lines import LINES
-from lab import calibration, luck, rung, rung_ci
+from desk.orders import Charges
+from desk.store import Bar
+from lab import cell, luck, rung, rung_ci
 from lab.cell import Cell, Key, Trade
 from lab.rung import Answer, Priced, Verdict, noise_band
 
 VUSA = next(line for line in LINES if line.symbol == "VUSA")
 DAY, CELLS = date(2020, 1, 1), 500
-STATED = calibration.STATED
+WORLD_TRADES = 120
+SPREAD, COST = 0.02, Decimal("0.004")  #: a trade's gain deviation, and the cost each pays
+PAID, ZERO, START = Decimal(1000), Decimal(0), date(2010, 1, 4)
+CENT, VOLUME = Decimal("0.0001"), 10**9  #: a price's grain; a day's volume, no leg near 1% of it
+#: The most a no-edge cell passes the first rung at, fixed from the rung as built when this loads:
+#: a rung altered afterwards (a bar lowered, a minimum dropped) falls out of its band.
+STATED = luck.tail(float(rung.T_PASS), rung.MIN_TRADES - 1)
+DAYS = 6 * WORLD_TRADES + 3  #: a trade each six days, held three: over the 600 the bootstrap draws
+
+
+def _bars(rng: random.Random) -> tuple[Bar, ...]:
+    """A world's line: a walk whose three days a trade holds rise by the cost and whose three
+    between fall by it, each day's move normal about that with SPREAD over three days."""
+    price, out = PAID, []
+    for n in range(DAYS):
+        tilt = COST / 3 if n % 6 in (1, 2, 3) else -COST / 3
+        step = tilt + Decimal(str(round(rng.gauss(0, SPREAD / 3**0.5), 6)))
+        price = (price * (1 + step) if n else price).quantize(CENT)
+        out.append(Bar(START + timedelta(days=n), price, price, price, price, VOLUME))
+    return tuple(out)
+
+
+def _world(seed: int) -> tuple[Verdict, tuple[Bar, ...]]:
+    """The first rung's verdict on one seeded rule of noise, and the line it was priced on."""
+    line = _bars(random.Random(seed))  # noqa: S311 - a repeatable draw, not a secret
+    key = cell.key(Cell("breakout_20_10", VUSA, START, line[-1].day), line)
+    trades = []
+    for n in range(WORLD_TRADES):
+        buy, sell = line[6 * n], line[6 * n + 3]
+        trades.append(
+            Priced(
+                Trade(buy.day, sell.day),
+                1,
+                buy.close,
+                sell.close,
+                Charges(COST * buy.close, ZERO, ZERO, ZERO, ZERO),
+                (buy.day, sell.day),
+                None,
+            )
+        )
+    return rung.verdict(key, tuple(trades)), line
+
+
+def _passes(worlds: int) -> dict[str, int]:
+    """How many of the worlds each rung passes, the first rung and the declared ones."""
+    declared, _ = rung.found()
+    count = {"first": 0, **{one.name: 0 for one in declared}}
+    for seed in range(worlds):
+        first, line = _world(seed)
+        count["first"] += first.passed
+        for one in declared:
+            count[one.name] += one.judge(first, line, {})[0] is Answer.PASS
+    return count
 
 
 def _cell(seed: int, edge: float, trades: int = rung.MIN_TRADES) -> Verdict:
@@ -89,41 +144,19 @@ def test_the_old_audits_defects_stay_failing_cases() -> None:
     assert not any(c.passed for c in luck.correct(noise, 0))
 
 
-def test_noise_passes_every_rung_at_about_its_stated_rate_and_the_line_names_them_all(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_noise_passes_every_rung_at_about_its_stated_rate() -> None:
     worlds = 200
-    count = calibration.passes(worlds)
+    count = _passes(worlds)
     declared, _ = rung.found()
     assert list(count) == ["first", *(one.name for one in declared)]
     low, high = noise_band(worlds, STATED)
     assert low <= count["first"] <= high, "the first rung lands in its stated band"
     assert all(n <= 0.10 * worlds for n in count.values()), count
-    line = calibration.words(worlds)
-    assert line.startswith("Calibration: first ") and f"of {worlds} noise worlds" in line
-    assert calibration.OUT not in line
-    assert calibration.main([str(worlds)]) == 0
-    assert capsys.readouterr().out == line + "\n", "seeded, so repeatable"
-
-
-def test_the_line_says_out_of_band_when_the_first_rung_passes_noise_beyond_its_stated_rate(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.setattr(rung, "T_PASS", Decimal(-100))  #: a first rung broken to pass every world
-    low, high = noise_band(20, STATED)
-    assert calibration.main(["20"]) == 1
-    assert f"first 100.0% {calibration.OUT} {low}-{high}" in capsys.readouterr().out
-
-
-def test_the_command_takes_one_number_of_worlds_or_refuses() -> None:
-    with pytest.raises(SystemExit, match="usage"):
-        calibration.main(["many"])
-    assert calibration.main(["3"]) == 0
 
 
 def test_a_noise_world_is_long_enough_for_the_bootstrap_to_draw() -> None:
     """R-RUNNER-503: the calibration's ci answer is the bootstrap's too, never its THIN."""
-    drawn = rung_ci.bootstrap(*calibration.world(0), {})
+    drawn = rung_ci.bootstrap(*_world(0), {})
     assert drawn.answer is not Answer.THIN
 
 
@@ -131,7 +164,7 @@ def test_every_rung_reading_the_bars_judges_noise_worlds_on_bars_that_move() -> 
     """Pattern 10: a rung judged on flat bars answers the fixture (liquidity FAIL on a volume of
     1), so its 10%-or-under could never fail. Each world prices on its own walk."""
     declared, _ = rung.found()
-    worlds = [calibration.world(seed) for seed in range(60)]
+    worlds = [_world(seed) for seed in range(60)]
     assert worlds[0][1] != worlds[1][1], "each world's bars are its own"
     passed = [(first, bars) for first, bars in worlds if first.passed]
     assert passed, "noise passes the first rung at its stated rate, so some worlds to read"
