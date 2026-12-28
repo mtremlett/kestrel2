@@ -277,3 +277,21 @@ def test_the_page_command_gives_a_tickers_page_over_its_four_hour_bars_in_a_file
     text = written.read_text(encoding="utf-8")
     for r in ranked:
         assert f"{r.setting} stop {r.stop}: {r.yearly:.1%} a year" in text, r
+
+
+def test_each_settings_later_years_stand_beside_holding_the_line_over_those_same_years(
+    tmp_path: Path,
+) -> None:
+    """A later return alone says nothing: beside it stands what holding the line made over the
+    same unused days, after the same costs, so a setting that only rode the market is seen."""
+    bars = _walk(3, 900)
+    first = bars[600].day
+    text = ticker_page.family_page("ema_cross", "X", bars, SETTINGS, tmp_path / "rows", first)
+    later = [b for b in bars if b.day >= first]
+    hold = float(later[-1].close) / float(later[0].open) * (1 - grid_search.LEG) ** 2
+    yearly = hold ** (YEAR / len(later)) - 1
+    rows = [row for row in text.splitlines() if "on later unused years" in row]
+    assert len(rows) == 3, text
+    for row in rows:
+        after = row.split("on later unused years ")[1]
+        assert after.endswith(f"holding the line {yearly:.1%} a year"), row
