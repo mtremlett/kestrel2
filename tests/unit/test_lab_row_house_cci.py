@@ -11,9 +11,10 @@ FUNDS = {"g612-SPY": "SPY", "g612-QQQ": "QQQ", "g612-IWM": "IWM"}  #: each row a
 
 def _held(name: str, closes: list[float]) -> list[int]:
     """The days, the first being 1, after whose closes the row is in; high = low = close."""
+    prices = [Decimal(str(c)) for c in closes]
     bars = [
-        Bar(date(2018, 1, 8) + timedelta(n // 5 * 7 + n % 5), *[Decimal(str(c))] * 4, 1000)
-        for n, c in enumerate(closes)
+        Bar(date(2018, 1, 8) + timedelta(n // 5 * 7 + n % 5), p, p, p, p, 1000)
+        for n, p in enumerate(prices)
     ]
     wants = card_rows.one(name).asked([bars], tuple(bar.day for bar in bars))[:, 0]
     return [n for n, want in enumerate(wants, 1) if want]
