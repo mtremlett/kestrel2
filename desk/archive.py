@@ -379,8 +379,19 @@ def gather(
             answers[line] = spared = Refused(f"{type(refusal).__name__}: {refusal}")
         except (OSError, HTTPException, ValueError) as refusal:  # the network's or the answer's
             said = f"{type(refusal).__name__}: {refusal}"
-            answers[line] = Refused(said, holds_none=isinstance(refusal, Holds))
+            gone = _delisted(refusal)
+            if gone:
+                said = f"{line.symbol}: the archive holds nothing, it said: {gone}"
+            answers[line] = Refused(said, holds_none=isinstance(refusal, Holds) or bool(gone))
     return answers
+
+
+def _delisted(refusal: Exception) -> str:
+    """The archive's own words when a 404 says the company may have left the market, else ''."""
+    if not isinstance(refusal, HTTPError) or refusal.code != 404:
+        return ""
+    words = refusal.read(4096).decode("utf-8", "replace")  # bounded: an error page, 4 KB
+    return words if "delisted" in words else ""
 
 
 def five_pull(now: datetime) -> Callable[[Line, str], Sequence[Five | Timed] | Refused]:
