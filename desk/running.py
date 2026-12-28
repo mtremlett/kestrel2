@@ -129,10 +129,15 @@ def _owed(desk: Desk, now: datetime) -> list[date]:
     )
     if shut and today in traded:
         try:
-            desk.held(today + DAY)
+            tomorrow = {line.venue for line in desk.held(today + DAY)[0]}
         except keeper.Stale as unready:
             _note(root, now, f"{TROUBLE} not readied", NOT_READIED.format(unready))
             shut = False
+        else:
+            late = {line.venue for line in desk.held(today)[0]} - tomorrow
+            if late:
+                _note(root, now, f"{TROUBLE} not readied", NOT_READIED.format(sorted(late)))
+                shut = False
     return [on for on in sorted(traded) if on < today or shut]
 
 
