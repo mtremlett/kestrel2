@@ -171,11 +171,13 @@ def repair(
     source: bars.Source = bars.Source.IBKR,
     dry: bool = False,
     over_broker: bool = False,
+    keep: bool = False,
 ) -> Repaired:
     """The stretch first to last of a line's daily bars made the source's answers, in one round:
     an answered day takes its bar, the old row kept (bars.Round.daily); another source's day left
     unanswered is withdrawn, more than MOST_SILENT of them refused by name. An answer outside the
-    stretch or refused by the writer lands nothing; `dry` tells all and lands nothing."""
+    stretch or refused by the writer lands nothing; `dry` tells all and lands nothing; `keep`
+    leaves every unanswered day that is not turned into pounds as it stands."""
     given = list(answers)
     outside = sorted(bar.day for bar in given if not first <= bar.day <= last)
     if outside or first > last:
@@ -186,7 +188,7 @@ def repair(
         silent = {d: row for d, row in before.items() if d not in days and row[5] != source.value}
         fixed = _mended(round_, line, silent, given)
         days |= {bar.day for bar in fixed}
-        gone = sorted(set(silent) - days)
+        gone = [] if keep else sorted(set(silent) - days)
         if len(gone) > MOST_SILENT:
             raise _refuse(line, gone, "unanswered")
         over = [bar.day for bar in given] if over_broker else []
@@ -205,7 +207,7 @@ def repair(
 Ask = Callable[[Line, date, date], Sequence[Bar]]  #: the source's bars of a line, first to last day
 
 
-def _broker(home: Path, now: datetime) -> Ask:
+def broker(home: Path, now: datetime) -> Ask:
     """The broker's daily bars of a stretch, in the line's currency; a refusal is an error."""
     door = paper.Door(history.CLIENT)
 
@@ -379,4 +381,4 @@ def main(store: Path, argv: Sequence[str], ask: Ask) -> int:
 if __name__ == "__main__":
     home = Path(os.environ["KESTREL2_DATA"])
     at = datetime.now(UTC)
-    sys.exit(main(home / bars.LIVE, sys.argv[1:], _broker(home, at)))
+    sys.exit(main(home / bars.LIVE, sys.argv[1:], broker(home, at)))
