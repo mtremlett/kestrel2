@@ -267,3 +267,8 @@ Check: `test_a_day_with_no_share_traded_and_an_hour_no_two_halves_make_are_not_s
   of the broker alone (`store_repair.mend_doubtful`); an empty answer withdraws it, a refusal changes
   nothing. Options: ask traded days too (refused: a trade is evidence). The pattern-15 twin line
   naming `desk/backfill.py` is the coordinator's.
+
+- 28 Dec, the store check (RB-603): a span it never judges is counted, not read. The held
+  broker-silence ruling, under his "always go with recommended", needs no build: pattern 15's twin
+  line names `desk/backfill.py` on main and
+  `test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it` passes there.
