@@ -200,6 +200,13 @@ def _nearest(rows: Mapping[str, Mapping[str, Any]], out: Mapping[str, str]) -> l
     return told
 
 
+def short(places: Mapping[str, Sequence[str]]) -> str:
+    """How many kinds of weather hold fewer than `PLACES`, and what each of them still needs."""
+    needs = [f"{n} needs {PLACES - len(places[n])}" for n in WEATHERS if len(places[n]) < PLACES]
+    said = f"{len(needs)} of {len(WEATHERS)} kinds of weather short of five"
+    return f"{said}: {', '.join(needs)}" if needs else said
+
+
 def told(
     row: Mapping[str, Any], last: Mapping[str, Any], data: Path, root: Path
 ) -> tuple[str, ...]:
@@ -215,7 +222,8 @@ def told(
             said.append(f"    {judge_results.line(rows[who])}")
         said.append(f"  entered: {', '.join(n for n in now if n not in was) or 'none'}")
         said.append(f"  left: {', '.join(n for n in was if n not in now) or 'none'}")
-    head = f"BEST FIVE A WEATHER, prices to {row['day']}, one share a line, paper only"
+    head = f"BEST FIVE A WEATHER: {short(row['in'])}; prices to {row['day']}"
+    head += ", one share a line, paper only"
     head += judge_counted.standing(data).words()
     return head, *said, "NEAREST TO A PLACE:", *_nearest(rows, row["out"])
 
