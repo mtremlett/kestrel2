@@ -142,7 +142,7 @@ def test_a_strategy_holding_only_cash_or_nothing_holds_the_cash_fund(
 
 def test_the_table_picks_candidates_by_the_false_discovery_count_and_passes_none_by_it() -> None:
     """O835: thirty strategies with 3.4 errors beyond the market, of 1,300 tried, are each picked,
-    though the strictest mark, real money's, refuses all of them; one alone is not. Never picked:
+    though 5% shared over them all refuses every one; one alone is not. Never picked:
     one whose other rung refused it, one whose luck was unread or too good, one with under 1% a year
     of its own, one with no figure. What a label or survival said keeps none out."""
     market = [False, 3.4, 3.95]
@@ -157,7 +157,8 @@ def test_the_table_picks_candidates_by_the_false_discovery_count_and_passes_none
         "too good": row(luck=[False, None, 3.16]),
         "tiny": row(own=0.005),
         "blank": row(market=[False, None, 3.95]),
-        "a label": row(chance=[False, 0.5, 0.99], years=[False, 0.1, 0.0]),
+        "a label": row(years=[False, 0.1, 0.0]),
+        "by chance": row(chance=[False, 0.5, 0.99]),
         "weak": row(market=[False, 1.0, 3.95]),
     }
     mark, names = judge_results.candidates(good | odd, 1300)

@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from lab import judge_catalogue_tries, judge_rung_market, judge_strategies, judge_told
+from lab import judge_rung_market, judge_strategies, judge_told
 from lab.judge_book import Book
 from lab.judge_holdings import Holdings
 from lab.worlds import YEAR
@@ -72,7 +72,7 @@ def test_the_market_rungs_left_over_figure_is_told_beside_its_mark() -> None:
     mix[:, 0], mix[:, 1] = 3000, 6000
     timer = np.zeros(closes.shape, dtype=np.int64)
     timer[up, 0] = 9000
-    mark = judge_catalogue_tries.real_money()
+    mark = judge_rung_market.REAL_MONEY
     read, said = {}, {}
     try:
         for name, weights in (("a mix", mix), ("a timer", timer)):

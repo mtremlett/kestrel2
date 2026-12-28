@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import statistics
 from collections.abc import Sequence
@@ -656,6 +657,40 @@ def test_a_strategy_in_standing_has_its_death_lines_written_from_its_own_backtes
     assert judge_handoff.main(home, next_door, night) == 0
     assert [t.strategy for t in tickets.handed(root).tickets] == [name]
     assert lines.read_bytes() == before
+
+
+@pytest.mark.parametrize("same", [True, False], ids=["one share already", "another size"])
+@pytest.mark.usefixtures("filed_before")
+def test_a_cost_line_kept_with_no_size_holds_back_a_ticket_only_where_its_figure_was_another(
+    home: Path, same: bool, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The lines of 28 Dec 05:23 were at one share but not marked so. The next night's hand-off
+    finds the same figure: the line keeps the day it was written, and the ticket goes. Another
+    figure is a new line, dated the night's session: no ticket until the next, both figures said."""
+    root, door, name = home / ROOT, _falling(), "dual_momentum"
+    lines = root / kill_board.DEATH_LINES_FILE
+    lines.unlink()
+    _answer(home, Verdict.PAPER_TRIAL, ("luck",), 3.2, name)
+    assert judge_handoff.main(home, door, AFTER) == 0
+    stored = json.loads(lines.read_text(encoding="utf-8"))
+    del stored[name]["cost"]["size"]
+    if not same:
+        stored[name]["cost"]["cost"] /= 5
+    lines.write_text(json.dumps(stored), encoding="utf-8")
+    capsys.readouterr()
+    after = venues.sessions("US", DAY + timedelta(1), DAY + timedelta(9))[0]
+
+    def next_door(line: Line) -> Sequence[Bar]:
+        return [*door(line), replace(door(line)[-1], day=after)]
+
+    book.record_rates(root, after, {"GBP": Decimal(1), "USD": Decimal("0.8")})
+    night = datetime(after.year, after.month, after.day, tzinfo=UTC) + timedelta(days=1, hours=2)
+    assert judge_handoff.main(home, next_door, night) == 0
+    kept, told = kill_board.kept(root, name), capsys.readouterr().out
+    assert kept is not None and kept.cost.written == (DAY if same else after)
+    assert kept.fall.written == DAY
+    assert [t.strategy for t in tickets.handed(root).tickets] == ([name] if same else [])
+    assert (f"{name}: no ticket, {name}: cost line kept at" in told) is not same
 
 
 @pytest.mark.usefixtures("filed_before")

@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from statistics import NormalDist
 
 import numpy as np
 from numpy.typing import NDArray
@@ -26,9 +25,9 @@ from lab.worlds import SIDE_SWING, SWING, YEAR, Plant, StrategyMarket, World, st
 MARKET_MARKS = (
     ("left", 2.0),
 )  #: widened errors above nothing, after the market and after the lines
-#: the least the rung asks of a strategy, 5% over the 33 cards first filed (O742); a real one is
-#: asked what the count of all ever tried comes to (`judge_catalogue_tries.real_money`)
-BATCH_MARK = NormalDist().inv_cdf(1 - 0.05 / 33)
+#: THE BAR FOR REAL MONEY: one fixed figure for every strategy, whatever was tried and however often
+#: (his 28 Dec, O860); of 600 planted books of no skill and 600 rides none passed at it
+REAL_MONEY = 3.0
 JOIN = 500  #: sessions a line is held back from the judged days, its rise or fall inside them
 #: the strategies it is asked: (link to the market, true edge, what line 3 does before it joins,
 #: the market's own yearly Sharpe); a rising market is where a ride earns on its own book
@@ -196,8 +195,8 @@ def left(h: Holdings) -> tuple[float, float] | None:
 def holdings(h: Holdings, marks: dict[str, float]) -> bool:
     """This rung asked of a strategy's own holdings, the one proof (his 23 Dec, O742): what is left
     of its book once SPY, the first fund, and every fund it held are taken off together stands its
-    mark of errors above nothing, never under `BATCH_MARK`, and is at least `MIN_GAIN` a year. A
+    mark of errors above nothing, never under `REAL_MONEY`, and is at least `MIN_GAIN` a year. A
     fixed mix of them has nothing left; a book in more than one of them is not asked to beat holding
     them at its risk."""
     got = left(h)
-    return got is not None and got[0] >= max(marks["left"], BATCH_MARK) and got[1] >= MIN_GAIN
+    return got is not None and got[0] >= max(marks["left"], REAL_MONEY) and got[1] >= MIN_GAIN
