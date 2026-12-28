@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+A_GATE_CRITERIA = 6  #: NORTH_STAR G2: the A-GATE has six criteria (his ruling of 22 Dec)
 FAULT_KINDS = ("trading", "messages", "prices")  #: the faults that bar going live
 STILL_NEEDS = (  #: what line M11 asks beyond the two gates
     "ISA allowance and transfer",
@@ -62,7 +63,8 @@ def answer(
 
     A kind absent from `open_faults`, or a need absent from `needs_done`, has no record
     and reads short; a need recorded False reads 'not done'."""
-    short = _gate("A-GATE", a_gate) + _gate("FIRST-LIGHT", first_light)
+    asked = Count(a_gate.have, A_GATE_CRITERIA)  # the caller never says how many it asks
+    short = _gate("A-GATE", asked) + _gate("FIRST-LIGHT", first_light)
     for kind in FAULT_KINDS:
         if kind not in open_faults:
             short.append(f"{kind} faults: no record")
