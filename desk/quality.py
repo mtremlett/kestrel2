@@ -480,13 +480,8 @@ def behind(path: Path, line: Line, span: str, now: datetime) -> Finding | None:
     if got is None:
         return Finding("holds no bar", Kind.GAP)
     due = _due(line, name, now)
-    if name in ("1h", "4h"):  # owed only a session its held half hours can make
-        try:
-            half = bars.newest(path, line, "30m")
-        except LookupError:  # no half-hour bars held: judged as now
-            half = None
-        if half is not None:
-            due = min(due, (EPOCH + timedelta(seconds=half[0])).date())
+    whole = quality_listed.whole_hours(path, line, due) if name in ("1h", "4h") else None
+    due = due if whole is None else min(due, whole)  # owed only a session whole hours can make
     at = date.fromordinal(got[0]) if name == "daily" else (EPOCH + timedelta(seconds=got[0])).date()
     if at < due:
         return Finding(f"newest {at}, last session {due}", Kind.STALE, at)
@@ -498,9 +493,13 @@ def _no_trade(path: Path, line: Line, span: str, now: datetime) -> Finding | Non
     source answered the span empty today and another line of its venue holds the due session's
     bar: the line did not trade, the feed did not stop. Else None, and the cell stays stale."""
     name = FIVE if span == "5m" else span
-    if name not in SHORT or line in TRADED:
-        return None
     due = _due(line, name, now)
+    if name not in SHORT:
+        return None
+    if idle := quality_listed.untraded(path, line, due):
+        return idle
+    if line in TRADED:
+        return None
     if not backfill.cell_quiet(path, line.symbol, name, due, now.date()):
         return None
     if not any(
