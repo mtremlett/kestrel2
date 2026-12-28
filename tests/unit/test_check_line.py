@@ -1,9 +1,12 @@
-"""The checks that wait on the operator's PC stand in one line, and a ship ticks its own card."""
+"""The checks that wait on the operator's PC stand in one line, and a ship ticks its own card.
+What a run says while it is stopped is no red."""
 
 from __future__ import annotations
 
 import contextlib
 import os
+import subprocess
+import sys
 import threading
 from collections.abc import Iterator
 from pathlib import Path
@@ -117,3 +120,21 @@ def test_a_ship_red_on_a_quick_rule_is_told_before_it_waits_in_the_line(
     assert check._in_turn([("unit", ["pytest", "tests/unit"])]) == int(bool(red))
     whole = ["format", "lint", "rules", "its turn", "unit"]
     assert did == (whole[: whole.index(red) + 1] if red else whole)
+
+
+def test_a_red_a_run_says_only_while_it_is_stopped_is_dropped_and_one_before_is_kept(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """pytest calls the test in hand red when its worker is stopped a moment before itself."""
+    stop, says = subprocess.Popen.kill, "print('FAILED test_a', flush=True)"
+    with (tmp_path / "said.txt").open("wb") as out:
+
+        def stopped(child: subprocess.Popen[bytes]) -> None:
+            out.write(b"FAILED test_b")
+            out.flush()
+            stop(child)
+
+        monkeypatch.setattr(subprocess.Popen, "kill", stopped)
+        command = [sys.executable, "-c", f"import time; {says}; time.sleep(99)"]
+        assert check._ended(command, tmp_path, 5.0, out) is None
+    assert (tmp_path / "said.txt").read_text().split() == ["FAILED", "test_a"]
