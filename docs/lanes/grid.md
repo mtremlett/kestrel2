@@ -770,3 +770,19 @@ the restart date plus 7 days).
 ## 28 Dec: kept files judged on the wave neighbourhood (RB-1114)
 - The plateau stands on the declared grid of `lab/search_waves.toml`, so a declared value the file
   lacks counts as never tried. A family with no wave is refused like a file with none of its own.
+
+### 2026-12-28 — each combination part is picked among earning neighbours (RB-1114)
+
+A setting scores the lowest growth after costs of itself and its one-step neighbours under the same
+stop; a tie goes to its own growth; one with no neighbour worked out is never picked. Options for a tie: its own growth; the order of the list. Own
+growth taken. Lines the walk already marked done keep their old parts: it never asks a line twice.
+grid-week's held restart (his "always go with recommended"): runner ops and docs/PLAN.md, neither a
+lane's; left to the runner (job on current main, wait set to the restart date plus 7 days).
+
+### 2026-12-28 — what a cut run says while it is stopped is no red (`check.py`)
+
+`--ship` refused the box above for a different sound test each time. Measured: 400 tests that only
+sleep, cut in their run, 6 of 6 cuts printed a FAILED. The stop ends pytest's workers a moment
+before pytest, which calls the test in hand red. Options: ship again until green (refused, A3); no
+cut (the 90 s cap goes); drop what is said after the cut (chosen). No limit moves, and a red said
+before the cut still stops the ship. This box was shipped by the mended `check.py`.
