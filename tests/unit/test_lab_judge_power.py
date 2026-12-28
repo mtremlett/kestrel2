@@ -86,7 +86,9 @@ def test_the_table_is_joined_whole_kept_once_under_its_code_and_read_only_under_
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Twenty shards of ten seeds make one table; a missing one, or other code, is refused."""
-    shards, data = tmp_path / "shards", tmp_path / "data"
+    shards, data, code = tmp_path / "shards", tmp_path / "data", power.code()
+    assert power.code() == code, "one code, one mark"
+    monkeypatch.setattr(power, "code", lambda: code)  #: not parsed again a shard
     shards.mkdir()
     for first in range(2000, 2200, 10):
         books = {k: [list(dataclasses.astuple(STRONG))] * 10 for k in power.POWER_ROWS}
@@ -101,11 +103,11 @@ def test_the_table_is_joined_whole_kept_once_under_its_code_and_read_only_under_
     assert found is not None and power.books(found)["fake"][0] == STRONG
     with pytest.raises(SystemExit, match="already kept"):
         power.keep(data, joined)
-    monkeypatch.setattr(power, "code", lambda: "other")
-    assert power.kept(data) is None
-    with pytest.raises(SystemExit, match="other code"):
-        power.join(shards)
-    monkeypatch.undo()
+    with monkeypatch.context() as changed:
+        changed.setattr(power, "code", lambda: "other")
+        assert power.kept(data) is None
+        with pytest.raises(SystemExit, match="other code"):
+            power.join(shards)
     (shards / "power-2100.json").unlink()
     with pytest.raises(SystemExit, match="not the 200 seeds"):
         power.join(shards)
