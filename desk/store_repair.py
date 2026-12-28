@@ -272,12 +272,73 @@ def _asked(ask: Ask, line: Line, first: date, last: date) -> list[Bar]:
     return answers
 
 
+def doubtful_days(store: Path, line: Line) -> tuple[date, ...]:
+    """Each day of a pound line, geared or plain, on which no share changed hands and whose close
+    stands from the mean of the days held either side by that day's stored pound rate, up or
+    down, within 2 in 100. None for any other line, a day traded, or one with no rate or no
+    neighbour on a side. Nothing is changed by asking."""
+    if line.currency != "GBP":
+        return ()
+    key = (line.venue, line.symbol, bars.DAILY, 0, date.max.toordinal())
+    with closing(bars.opened(bars.files(store)[bars.DAILY], reader=True)) as one:
+        rows = sorted(one.execute(HOLDING, key))
+    rates = _closes(store, POUND)
+    found: list[date] = []
+    for before, row, after in zip(rows, rows[1:], rows[2:], strict=False):
+        day, close = date.fromordinal(row[0]), Decimal(row[4])
+        mid = (Decimal(before[4]) + Decimal(after[4])) / 2
+        if row[5] == 0 and day in rates and close > 0 and mid > 0:
+            allowance = Decimal("0.02") * rates[day]
+            if any(abs(ratio - rates[day]) <= allowance for ratio in (close / mid, mid / close)):
+                found.append(day)
+    return tuple(found)
+
+
+def mend_doubtful(store: Path, line: Line, ask: Ask, write: bool = False) -> Repaired:
+    """Each doubtful day (doubtful_days) asked of the broker alone, every answer in hand before
+    anything is written: a day it gives takes the day, the old row kept; a day it has none for is
+    withdrawn, kept and read by nothing. A refusal raises with nothing changed; unless `write`,
+    it tells what it would change and changes nothing."""
+    days = doubtful_days(store, line)
+    answers = {day: list(ask(line, day, day)) for day in days}
+    done = [repair(store, line, day, day, got, dry=not write) for day, got in answers.items()]
+    changed = tuple(c for one in done for c in one.changed)
+    return Repaired(changed, tuple(u for one in done for u in one.unavailable))
+
+
 def _flags(argv: Sequence[str]) -> tuple[bool, bool] | None:
     """(ARCHIVE told, WRITE told) of the words after the last day; None for any other words."""
     words = list(argv[3:])
     archive = words[:1] == ["ARCHIVE"]
     words = words[archive:]
     return (archive, bool(words)) if len(argv) >= 3 and words in ([], ["WRITE"]) else None
+
+
+def _scan(store: Path) -> int:
+    """Each plain pound fund holding dollar days, printed with them."""
+    for (venue, symbol), days in dollar_lines(store).items():
+        sys.stdout.write(f"DOLLAR DAYS {venue} {symbol}: {' '.join(map(str, days))}\n")
+    return 0
+
+
+def _doubtful(store: Path, argv: Sequence[str], ask: Ask) -> int:
+    """`SYMBOL DOUBTFUL [WRITE]`: the line's doubtful days asked of the broker; 1 on a refusal."""
+    homes = [held(venue, argv[0]) for venue in CURRENCY if _closes(store, held(venue, argv[0]))]
+    if len(homes) != 1 or list(argv[2:]) not in ([], ["WRITE"]):
+        sys.stderr.write("USAGE: SYMBOL DOUBTFUL [WRITE], the symbol held in one venue\n")
+        return 1
+    write = len(argv) == 3
+    try:
+        done = mend_doubtful(store, homes[0], ask, write)
+    except (ValueError, OSError, history.Busy) as err:
+        sys.stderr.write(f"NOT REPAIRED: {err}\n")
+        return 1
+    for day, was, now in done.changed:
+        sys.stdout.write(
+            f"{'CHANGED' if write else 'WOULD CHANGE'} {argv[0]} {day}: {was} -> {now}\n"
+        )
+    sys.stdout.write("".join(f"WITHDRAWN {argv[0]} {day}\n" for day in done.unavailable))
+    return 0
 
 
 def main(store: Path, argv: Sequence[str], ask: Ask) -> int:
@@ -287,9 +348,9 @@ def main(store: Path, argv: Sequence[str], ask: Ask) -> int:
     the store holds in no venue or two (before anything is asked), an empty
     answer or a refusal, the store unchanged."""
     if list(argv) == ["SCAN"]:
-        for (venue, symbol), days in dollar_lines(store).items():
-            sys.stdout.write(f"DOLLAR DAYS {venue} {symbol}: {' '.join(map(str, days))}\n")
-        return 0
+        return _scan(store)
+    if argv[1:2] == ["DOUBTFUL"]:
+        return _doubtful(store, argv, ask)
     flags = _flags(argv)
     if flags is None:
         sys.stderr.write("USAGE: SYMBOL FIRST LAST [ARCHIVE] [WRITE]\n")

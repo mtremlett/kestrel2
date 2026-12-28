@@ -261,3 +261,9 @@ nought (chosen; an archive's bar proves nothing, golden lines never) or ask sour
 only where both half hours of a whole hour are held. Broker-silence box: his "always go with
 recommended"; the coordinator writes pattern 15's twin, the box reopens on desk/backfill.py.
 Check: `test_a_day_with_no_share_traded_and_an_hour_no_two_halves_make_are_not_stale`.
+
+- 28 Dec, RB-1108 (his standing "always go with recommended"): a pound line's untraded day whose
+  close stands off the mean of its two neighbours by the day's pound rate, within 2 in 100, is asked
+  of the broker alone (`store_repair.mend_doubtful`); an empty answer withdraws it, a refusal changes
+  nothing. Options: ask traded days too (refused: a trade is evidence). The pattern-15 twin line
+  naming `desk/backfill.py` is the coordinator's.
