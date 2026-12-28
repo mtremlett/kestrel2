@@ -223,6 +223,16 @@ def test_only_the_best_trials_by_luck_figure_run_at_once(tmp_path: Path) -> None
     assert judge_trial.on_trial(tmp_path) == tuple(reversed(names))[: judge_trial.MOST_TRIALS]
 
 
+def test_a_trial_that_may_have_no_ticket_takes_no_strategys_place(tmp_path: Path) -> None:
+    """28 Dec: g2715, best by luck, buys at a close the desk cannot, and took a place."""
+    _count(tmp_path)
+    names = [f"rule {n}" for n in range(judge_trial.MOST_TRIALS + 2)]
+    for n, name in enumerate([*names, "g2715"]):
+        _answer(tmp_path, Verdict.PAPER_TRIAL, ("luck",), judge_trial.OWN_MARK + n / 100, name)
+    best = tuple(reversed(names))[: judge_trial.MOST_TRIALS]
+    assert judge_trial.on_trial(tmp_path) == ("g2715", *best)
+
+
 @pytest.mark.parametrize("refused", [("luck",), ("survival",), ("walk",), ("luck", "survival")])
 def test_every_paper_trial_gets_a_ticket_whatever_refused_it_real_money(
     tmp_path: Path, refused: tuple[str, ...]
