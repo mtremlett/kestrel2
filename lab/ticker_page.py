@@ -166,9 +166,9 @@ def find(name: str) -> Line:
     base = name.upper()
     london = base.endswith(".L")
     base = base.removesuffix(".L")
-    sets = (universe.SP500, universe.NASDAQ100, universe.MIDCAP400, universe.SMALLCAP600)
-    sets += (universe.RUSSELL, universe.FTSE350, universe.ETFS, universe.BROADS)
-    sets += (universe.UNIVERSE, universe.WATCHLIST, STUDIED, LINES)
+    sets: list[Sequence[Line]] = [universe.SP500, universe.NASDAQ100, universe.MIDCAP400]
+    sets += [universe.SMALLCAP600, universe.RUSSELL, universe.FTSE350, universe.ETFS]
+    sets += [universe.BROADS, universe.UNIVERSE, universe.WATCHLIST, STUDIED, LINES]
     every = [each for one in sets for each in one]
     kinds = ("LSE",) if london else ("US", "LSE")
     for venue in kinds:
