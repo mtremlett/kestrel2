@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -69,6 +71,19 @@ def test_a_type_fault_in_a_changed_file_stops_the_ship_and_is_shown(
     assert (code, len(did)) == (0, 4), "a sound change is not shipped"
 
 
+def test_each_unit_tests_imports_are_found_when_its_types_are_asked_alone() -> None:
+    """28 December: six sound tests were refused by --ship: `rehearsal` lies in tests/scenes, which
+    mypy finds in the whole run, and in one file's own only when mypy_path names it."""
+    said = tomllib.loads((check.ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    named = said["tool"]["mypy"]["mypy_path"].replace("$MYPY_CONFIG_FILE_DIR", str(check.ROOT))
+    unit = check.ROOT / check.UNIT_DIR
+    found = {p.stem for folder in (unit, Path(named)) for p in folder.glob("*.py")}
+    ours = {p.stem for p in (check.ROOT / "tests").rglob("*.py")}
+    for path in sorted(unit.glob("*.py")):
+        asked = set(re.findall(r"(?m)^\s*(?:from|import) (\w+)", path.read_text(encoding="utf-8")))
+        assert not (lost := (asked & ours) - found), f"{path.name}: {lost}"
+
+
 def test_a_past_reds_test_runs_for_its_own_family_of_files_and_for_no_other(
     desk: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -88,6 +103,11 @@ def test_a_past_reds_test_runs_for_its_own_family_of_files_and_for_no_other(
     assert "the ninth line is £9 wrong" in out and "test session starts" not in out
     monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(io.BytesIO(), encoding="ascii"))
     assert _ship(["desk/messenger_parts.py"]) == (1, []), "a letter the output lacks ends it"
+    odd = {"desk/store": dict.fromkeys(["desk/store.py::x", "-p", "tests/unit/../a.py", near], 1)}
+    (desk / check.REDS).write_text(json.dumps(odd), encoding="utf-8")
+    ((_, command),) = check.learnt_steps(["desk/store.py"], {}, [])
+    assert command == [*check.ADDED_UNIT, near], "the table names a file that is no unit test"
+    (desk / check.REDS).write_text(json.dumps({"desk/messenger": {far: 1}}), encoding="utf-8")
     (desk / far).unlink()
     assert check.learnt_steps(["desk/messenger_parts.py"], {}, []) == [], "a test gone from main"
 
