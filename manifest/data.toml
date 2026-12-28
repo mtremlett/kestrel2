@@ -62,3 +62,4 @@
 "desk/weather.py" = "the market weather recorded before it acts: each line's realised volatility, one reading a day from the closes up to that day, kept in a file nothing that trades reads"
 "desk/accounts.py" = "a company's own figures from the regulator's free file, each read with the day it was filed and known only from the day after, a restatement never seen early, a figure with no filing day or no number refused by name"
 "desk/accounts_store.py" = "the companies' figures kept in the long price database, each company whole or not at all through the store's own lock and named wait, asked for once a day and again only when owed, a refused file named; no price table touched"
+"desk/accounts_ask.py" = "each company's yearly and quarterly filings asked of the listed free service for the store of companies' figures, slowly, a company not given named, nothing more asked once told to slow down, the key in no word"

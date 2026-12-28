@@ -278,3 +278,11 @@ few sessions either side: (a) withdraw it, as a typed repair does; (b) leave it 
 Took (b): no day is lost. A dollar day neither answered nor turned leaves its whole fund untouched.
 When it is run: never on bars of 24 December or earlier between Monday 28 December 15:00 and
 Tuesday 29 December 01:00 UK (a SimCity night is judged on them). Not run by this change.
+
+### 2026-12-28 — a company's filings asked of the listed free service (RB-1087)
+(data-company-figures-asked-through-the-store-that-calls-it) Options: a company with no filing of
+either kind is named and owed (chosen: "could not tell" is not "none"), or kept as having no figures.
+A refusal other than "slow down" names that company and asks the next. Found, not fixed: the
+store's reader takes the regulator's own file form only, so it still refuses these pages by name.
+Broker-silence (data-quality-broker-silence), his "always go with recommended": the pattern-15 twin
+line naming `desk/backfill.py` is now on main; the reopened fix is that box's, not this change's.
