@@ -17,6 +17,7 @@ from lab import judge_book
 
 TWENTIETHS = 20  #: sizes are whole 20ths: 5% each
 RUN_DAYS = 20  #: days drawn together
+LONG_RUNS = (60, 250)  #: and drawn again in these, so a slide of a quarter or a year stays whole
 HISTORIES = 500
 YEAR = 252  #: trading days in a year
 
@@ -33,9 +34,13 @@ def size(
     days = book.returns
     if days.size == 0:
         raise ValueError("the book has no days to draw again")
-    drawn = calm(days)[days_drawn(days.size, years, seed)]
+    asked = [(days[None, :], 1.0)]  #: its own past, which must stay inside whole
+    asked += [
+        (calm(days)[days_drawn(days.size, years, seed, run)], share)
+        for run in (RUN_DAYS, *LONG_RUNS)
+    ]
     for step in range(int(most * TWENTIETHS + 1e-9), 0, -1):
-        if stays_inside(drawn * (step / TWENTIETHS), limit, share):
+        if all(stays_inside(lived * (step / TWENTIETHS), limit, of) for lived, of in asked):
             return step / TWENTIETHS
     return None
 
@@ -45,9 +50,9 @@ def calm(days: NDArray[np.float64]) -> NDArray[np.float64]:
     return np.asarray((days - days.mean()) + days.mean() / 2, dtype=np.float64)
 
 
-def days_drawn(available: int, years: int, seed: int) -> NDArray[np.intp]:
+def days_drawn(available: int, years: int, seed: int, together: int = RUN_DAYS) -> NDArray[np.intp]:
     """Which day each drawn history takes on each of its days: runs of days, wrapping round."""
-    count, run = years * YEAR, min(RUN_DAYS, available)
+    count, run = years * YEAR, min(together, available)
     starts = np.random.default_rng(seed).integers(0, available, (HISTORIES, -(-count // run)))
     return ((starts[:, :, None] + np.arange(run)) % available).reshape(HISTORIES, -1)[:, :count]
 

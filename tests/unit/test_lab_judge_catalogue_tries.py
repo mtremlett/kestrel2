@@ -1,7 +1,17 @@
 import numpy as np
 
 from desk.grimes import GRIMES
-from lab import card_rows, judge_book, judge_luck, judge_tries, rulebook, search_door, variants
+from lab import (
+    card_rows,
+    judge_board,
+    judge_book,
+    judge_luck,
+    judge_tries,
+    rulebook,
+    search_door,
+    variants,
+)
+from lab.judge_rung_market import BATCH_MARK
 from lab.judge_strategies import EIGHT
 
 
@@ -32,3 +42,21 @@ def test_a_catalogue_rules_luck_mark_counts_every_rule_and_setting_and_193_rules
         planted = judge_book.Book((), days, ())
         got = judge_luck.read(planted, 0.0, 100, mark)
         assert isinstance(got, judge_luck.Read) and got.figure < mark
+
+
+def test_the_real_money_mark_is_shared_over_every_strategy_tried_and_rises_with_each_one() -> None:
+    """RB-1057: the mark that binds is worked out from the whole list, settings too, not from the 33
+    cards first filed: with 1,300 tries and more it asks over 3.9 where it asked 2.96, whichever
+    strategy is asked about; one more on record raises it, and it is never under what stood."""
+    from lab import judge_catalogue_tries
+
+    ledger, mark = judge_catalogue_tries.ledger(), judge_catalogue_tries.real_money()
+    assert ledger >= judge_tries.count(judge_catalogue_tries.tried()) + 4
+    assert mark == judge_tries.shared(ledger) > 3.9 > BATCH_MARK
+    more = [judge_tries.Try("grid find", (("n", n),)) for n in range(700)]
+    assert judge_catalogue_tries.ledger(more) == ledger + 700
+    assert judge_catalogue_tries.real_money(more) > mark
+    assert judge_catalogue_tries.real_money(more[:1] * 9) == judge_tries.shared(ledger + 1)
+    up = {r.name: dict(r.marks) for r in judge_board._marked(judge_board.BOARD_RUNGS, 3.16, mark)}
+    assert up["market"] == {"left": mark} and up["luck"] == {"mark": 3.16}
+    assert up["years"] == {"floor": 0.0, "worst": -2.0}

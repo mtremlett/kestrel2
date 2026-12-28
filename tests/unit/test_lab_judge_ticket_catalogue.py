@@ -39,11 +39,12 @@ from lab import (
 )
 from lab import judge_board as jb
 from lab.judge_book import FULL
-from lab.judge_final import VERDICTS
+from lab.judge_final import VERDICTS, judged_size
 from lab.judge_results import RESULTS
 
-EDGE, NO_WALK = "ema_cross", "donchian_breakout"  #: neither an author's rule nor the board's own
-SPELL, UP, DOWN = 250, 0.0016, -0.0012  #: each risky fund trends up, then down, a year each
+EDGE, LOSER = "ema_cross", "cci_mean_revert"  #: neither an author's rule nor the board's own
+SPELL, UP, DOWN = 250, 0.0013, -0.0010  #: each risky fund trends up, then down, a year each
+TOO_GOOD, STEEP = "donchian_breakout", (0.0020, -0.0016)  #: too good to be true on steeper trends
 FX = Decimal("0.8")
 #: promotion, then the ticket, as another process does them: nothing of the board's is in it
 FRESH = """
@@ -53,7 +54,7 @@ from pathlib import Path
 from lab import judge_fresh, judge_path, judge_ticket, promotion
 home, name, plan = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
 (one,) = promotion.graduates(plan, home)
-after = judge_path.DRAWN_NIGHT
+after = judge_path.PLANTED_NIGHT
 door = judge_fresh.reader(home, after)
 made = judge_ticket.make(one.strategy, door, home, Decimal("0.8"), now=after)
 print("MADE", len(made))
@@ -66,17 +67,21 @@ def _plan(name: str) -> str:
 
 @pytest.fixture(scope="module")
 def planted(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The market every test here but one is asked on."""
+    return _market(tmp_path_factory.mktemp("planted"), UP, DOWN)
+
+
+def _market(home: Path, up: float, down: float) -> Path:
     """The ten funds' dividend-in twins, a true trend in each risky one, its turns spread over the
     funds; each fund as traded is half its twin's price."""
-    home = tmp_path_factory.mktemp("planted")
     rng = np.random.default_rng(1)
-    span = (judge_path.FIRST + timedelta(n) for n in range(judge_path.DRAWN_DAYS))
+    span = (judge_path.FIRST + timedelta(n) for n in range(judge_path.PLANTED_DAYS))
     days = [d for d in span if d.weekday() < 5]
     with bars.writing(home / bars.LIVE) as opened:
         for i, fund in enumerate(jb.funds()):
             cash = i == len(jb.funds()) - 1
             at = (np.arange(len(days)) + i * SPELL / 4.5) // SPELL % 2
-            drift = 0.0001 if cash else np.where(at == 0, UP, DOWN)
+            drift = 0.0001 if cash else np.where(at == 0, up, down)
             steps = rng.normal(drift, 0.001 if cash else 0.01, len(days))
             closes = [Decimal(f"{c:.2f}") for c in 100 * np.exp(np.cumsum(steps))]
             for line, share in ((replace(fund, symbol=fund.symbol + TAG), 1), (fund, 2)):
@@ -121,7 +126,7 @@ def _no_ticket(home: Path, name: str) -> None:
     with pytest.raises(ValueError, match=name):
         promotion.graduates(_plan(name), home)
     with pytest.raises(ValueError, match=f"^{name}: no paper ticket, its newest answer from"):
-        judge_ticket.make(name, history_bars.reader(home), home, FX, now=judge_path.DRAWN_NIGHT)
+        judge_ticket.make(name, history_bars.reader(home), home, FX, now=judge_path.PLANTED_NIGHT)
     assert not (home / judge_ticket.TICKETS).exists()
 
 
@@ -129,15 +134,19 @@ def test_a_catalogue_rule_the_board_passes_gets_its_paper_ticket_in_a_fresh_proc
     planted: Path,
 ) -> None:
     """A rule with a true edge passes every rung; a process that never judged it promotes it and
-    makes its ticket: a buy in each fund the judged decisions hold at the last close, a ninth of
-    the capital each, sized at the fund's price as traded, each kept once."""
+    makes its ticket: a buy in each fund the judged decisions hold at the last close, a ninth of the
+    capital each at a quarter of the size it was judged at, sized at the fund's price as traded,
+    each kept once."""
     row = _judge(planted, EDGE)
     assert f"{jb.FINAL}{jb.PASSED}; judged" in row, row
     answered(planted, EDGE)
     door = history_bars.reader(planted)
     twins = [list(door(replace(f, symbol=f.symbol + TAG))) for f in jb.funds()]
     held = judge_catalogue.decided(EDGE, twins)[-1]
-    room = orders.Settings(CAPITAL * (FULL // 9) / FULL / 4, holdings=1)
+    size = Decimal(
+        str(judged_size(planted / VERDICTS, EDGE))
+    )  #: a quarter of what it was judged at
+    room = orders.Settings(CAPITAL * (FULL // 9) / FULL * size / 4, holdings=1)
     want = {}
     for fund, weight in zip(jb.funds(), held, strict=True):
         if weight:
@@ -164,7 +173,7 @@ def test_a_rule_the_board_passes_ends_in_a_placed_paper_order_and_its_recorded_c
     answered(planted, EDGE)
     root = planted / ROOT
     root.mkdir()
-    night = judge_path.DRAWN_NIGHT
+    night = judge_path.PLANTED_NIGHT
     door = judge_fresh.reader(planted, night)
     rates = {"GBP": Decimal(1), "USD": FX}
     book.record_rates(root, door(jb.funds()[0])[-1].day, rates)
@@ -208,9 +217,15 @@ def test_a_rule_the_board_passes_ends_in_a_placed_paper_order_and_its_recorded_c
 
 
 def test_a_catalogue_rule_the_board_refuses_gets_no_ticket(planted: Path) -> None:
-    row = _judge(planted, NO_WALK)
+    row = _judge(planted, LOSER)  #: it buys what falls, on funds that fall for a year at a time
+    assert f"{jb.FINAL}refused by costs, " in row and ", walk, market" in row, row
+    _no_ticket(planted, LOSER)
+
+
+def test_a_catalogue_rule_too_good_to_be_true_is_refused_and_gets_no_ticket(tmp_path: Path) -> None:
+    row = _judge(_market(tmp_path, *STEEP), TOO_GOOD)
     assert f"{jb.FINAL}refused by luck, walk; judged" in row, row  #: both, as too good to be true
-    _no_ticket(planted, NO_WALK)
+    _no_ticket(tmp_path, TOO_GOOD)
 
 
 def test_a_catalogue_rule_a_ladder_not_proven_judged_gets_no_ticket_even_if_passed_before(
@@ -240,7 +255,7 @@ def test_a_passed_rule_whose_two_prices_end_on_different_days_gets_no_ticket(
         return door(line)[:-1] if line.symbol.endswith(TAG) else door(line)
 
     with pytest.raises(ValueError, match=f"{EDGE}: no paper ticket, .* another day"):
-        judge_ticket.make(EDGE, behind, planted, FX, now=judge_path.DRAWN_NIGHT)
+        judge_ticket.make(EDGE, behind, planted, FX, now=judge_path.PLANTED_NIGHT)
 
 
 def test_every_rule_the_board_can_be_asked_may_be_named_in_the_plan_and_no_other() -> None:

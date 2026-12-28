@@ -1,6 +1,7 @@
 """judge_again - A RULE DECIDED AGAIN: on its first sessions alone, so one that peeks at a later day
 answers otherwise and is caught; and at every other setting it was searched over, so the walk can
-choose its setting anew each year (RB-1059)."""
+choose its setting anew each year (RB-1059). It holds the one answer to what a name decides
+(`decide`), read by the board, the ranking, the ticket and the traded lines alike."""
 
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from desk.store import Bar
 from lab import (
     card_board,
     card_rows,
+    judge_book,
     judge_catalogue,
     judge_strategies,
     rulebook,
@@ -41,6 +43,17 @@ def _decisions(
     if name in search_door.names():  #: the frozen list's, made with the sessions' days
         return search_door.decided(name, closes, tuple(days))
     return judge_catalogue.decided(name, funds)
+
+
+def decide(
+    name: str, funds: Sequence[Sequence[Bar]], closes: Grid, days: Sequence[date]
+) -> tuple[Grid, judge_book.How | None, str]:
+    """THE ONE ANSWER to what a name decides and how its book trades it, with the row's words: read
+    by the board, the ranking, the ticket and the traded lines, so none can book it otherwise."""
+    made = _decisions(name, funds, closes, days)
+    if name in judge_strategies.THE_FOUR or name in search_door.names():
+        return made, None, ""
+    return made, *judge_catalogue.trades(name, funds, closes, days)
 
 
 def searched(name: str) -> Mapping[str, tuple[str, ...]]:
