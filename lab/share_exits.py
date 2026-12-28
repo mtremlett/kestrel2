@@ -126,14 +126,20 @@ def _door() -> Callable[[str], Sequence[Bar]]:
 
 def main(argv: Sequence[str], door: Callable[[str], Sequence[Bar]] | None = None) -> int:
     """Print each trade of SYMBOL LOOK_BACK WIDEST from its sealed daily bars, and with RISK PART
-    FIRST DAYS [GAIN] each trade sized and sold by that plan; 1 if it cannot be told."""
+    FIRST DAYS [GAIN] each trade sized and sold by that plan (GAIN written 1R,2R names multiples of
+    the first risk); 1 if it cannot be told."""
     symbol, look_back, widest, *words = argv
     held = next((line for line in universe.UNIVERSE if line.symbol == symbol), None)
     try:
         bars = (door or _door())(symbol)
         if words:
             risk, part, first, days, gain = words if len(words) == 5 else [*words, ""]
-            plan = Plan(Decimal(part), int(first), int(days), Decimal(gain) if gain else None)
+            named = gain.split(",") if "R" in gain else []
+            if not all(word.endswith("R") and word[:-1].isdecimal() for word in named):
+                raise ValueError(f"{gain} is not a list of whole multiples of the risk, as 1R,2R")
+            risks = tuple(int(word[:-1]) for word in named)
+            rise = Decimal(gain) if gain and not named else None
+            plan = Plan(Decimal(part), int(first), int(days), rise, risks)
             if held is not None and held.currency != "GBP":
                 sys.stdout.write(f"{symbol} is priced in {held.currency}: read pounds as that\n")
             for told in managed(symbol, bars, int(look_back), Decimal(widest), Decimal(risk), plan):

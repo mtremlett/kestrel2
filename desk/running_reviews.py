@@ -1,6 +1,6 @@
 """running_reviews - WHAT HE IS TOLD OF TRADES ONCE THEIR MARKETS SHUT (desk/running_say.py
-sends it): one line for each trade closed today, and the intraday soak's day, its costs and what
-is not sold."""
+sends it): one line for each trade closed today, the intraday soak's day, its costs and what
+is not sold, and how many intraday tests were given bars."""
 
 from __future__ import annotations
 
@@ -13,7 +13,8 @@ from desk import book, book_parts2, intraday, keeper, messenger, trade_review, v
 from desk.book_fills import _priced
 from desk.broker import Fill
 from desk.orders import pennies
-from desk.running_notes import DAY, Desk
+from desk.running_notes import DAY, VENUES, Desk
+from desk.soak_record import SOAK
 from desk.trade_review import ClosedTrade
 
 
@@ -55,6 +56,28 @@ def soak_day(root: Path, now: datetime, post: messenger.Post) -> None:
     head = f"🧪 Machinery test, not evidence. Soak strategies traded: {used}; "
     head += f"trades closed: {closed.count(today)}; {cost}; "
     messenger.send(root, now, f"soak {today}", head + _unsold(net, 199 - len(head)), post)
+
+
+def soak_ran(root: Path, now: datetime, post: messenger.Post) -> None:
+    """Told once when every market open today has shut: how many different intraday tests the
+    day's record (desk/soak_record.py) holds, of the five asked for, and each asked span none ran
+    on. Silent on a day no market opens, before a record was ever kept, and when all is met."""
+    today = venues.uk_time(now).date()
+    opened = [v for v in VENUES if venues.sessions(v, today, today)]
+    if not opened or any(now < venues.hours(v, today).auction for v in opened):
+        return
+    if not (root / SOAK).exists():
+        return
+    with (root / SOAK).open(encoding="utf-8") as lines:
+        rows = (line.rstrip("\n").split(",") for line in lines)
+        ran = [(name, span) for day, name, span in rows if day == today.isoformat()]
+    tests = len({name for name, _ in ran})
+    spans = {span for _, span in ran}
+    none = [said for said, kept in (("1m", "1m"), ("5m", "5m"), ("1h", "60m")) if kept not in spans]
+    if tests < 5 or none:
+        words = f"🧪 Intraday tests given bars today: {tests} of 5"
+        words += f"; none on {', '.join(none)}" if none else ""
+        messenger.send(root, now, f"soak ran {today}", words, post)
 
 
 def _soak_book(

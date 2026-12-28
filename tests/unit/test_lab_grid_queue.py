@@ -10,10 +10,11 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_strategy import _walk
 
 from desk.spans import Timed
 from desk.store import Bar
-from lab import grid_queue, grid_search, universe
+from lab import cell, grid_queue, grid_search, search_waves, universe
 from lab.grid_finds import Found, Kind
 from lab.rung import Answer
 
@@ -119,6 +120,9 @@ def test_the_grinds_kept_rows_put_their_one_find_on_the_ladders_list_once(tmp_pa
         grid_queue.Entry(FAMILY, (21,), "LSE-VUSA", "daily", "fixed", 15),
     )
     kept = path.read_bytes()
+    grid_queue.judge_kept(folder, bars_of, path)
+    assert path.read_bytes() == kept
+    path.unlink()  # a find already judged comes back to a list that lost it
     grid_queue.judge_kept(folder, bars_of, path)
     assert path.read_bytes() == kept
 
@@ -261,3 +265,54 @@ def test_the_grinds_hourly_kept_file_is_judged_on_the_lines_hours_and_joins_the_
     assert list(grid_queue.judge_kept(folder, lambda _line: days, none)) == [
         f"{FAMILY}-LSE-VUSA-1h.jsonl"
     ]
+
+
+def test_a_kept_file_already_judged_and_unchanged_is_not_judged_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-828: the second judging opens no kept rows; a grown file alone is opened again, a
+    refused one every time, and all of them after a change of prices, neighbourhood or judge."""
+    walk = _walk(3, 400)
+    folder, listed = tmp_path / "grind", tmp_path / "list.jsonl"
+    folder.mkdir()
+    lines = universe.UNIVERSE[:2]
+    files = [folder / f"{FAMILY}-{ln.venue}-{ln.symbol}.jsonl" for ln in lines]
+    for file in files:
+        grid_search.search(FAMILY, walk, ((5,), (6,), (7,)), file)
+    assert grid_queue.judge_kept(folder, lambda _: walk, listed) == {}
+    before = grid_queue.waiting(listed)
+    opened: list[str] = []
+    real = Path.open
+
+    def watched(self, *a, **k):  # type: ignore[no-untyped-def]
+        if self.parent == folder:
+            opened.append(self.name)
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(Path, "open", watched)
+
+    def judged(bars: Sequence[Bar] = walk) -> set[str]:
+        opened.clear()
+        grid_queue.judge_kept(folder, lambda _: bars, listed)
+        return set(opened)
+
+    with (tmp_path / "list_judged.jsonl").open("a", encoding="utf-8") as notes:
+        notes.write('["torn note, [[')
+    assert judged() == set()
+    assert grid_queue.waiting(listed) == before
+    grid_search.search(FAMILY, walk, ((8,),), files[0])
+    assert judged() == {files[0].name}
+    both = {file.name for file in files}
+    assert judged(_walk(4, 400)) == both  # other prices: judged, and refused, every time
+    assert judged(_walk(4, 400)) == both
+    assert judged() == set()
+    monkeypatch.setitem(search_waves.WAVES[FAMILY], "keep", "rising")
+    assert judged() == both
+    monkeypatch.setattr(grid_search, "LEG", grid_search.LEG * 2)
+    assert judged() == both
+    needs = {"desk/orders.py", "lab/cell.py", "lab/grid_search.py", "lab/judge_book.py"}
+    needs |= {"lab/grid_finds.py", "lab/grid_queue.py", "lab/plateau.py", "lab/rung.py"}
+    assert needs <= set(cell.reached(cell.ROOT, "lab.grid_queue"))
+    monkeypatch.setitem(cell.RUNGS, "lab.grid_queue", "a judge changed anywhere it reaches")
+    assert judged() == both
+    assert judged() == set()

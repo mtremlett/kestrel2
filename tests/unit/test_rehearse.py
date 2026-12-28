@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import importlib.util
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -12,7 +13,9 @@ from unittest.mock import Mock
 import pytest
 from test_running import MON, _desk
 
-from desk import book, day, halt, paper, rehearse
+from desk import book, day, gateway, halt, paper, rehearse
+from desk.bars_parts import StoreWait
+from desk.gateway import Known, State
 from desk.orders import Charges
 
 
@@ -83,3 +86,20 @@ def test_a_rehearsed_day_that_does_not_count_says_why_as_24_december_would_have(
     assert lost.counted is False and lost.stopped == ()
     assert "a halt was in force" in lost.uncounted
     assert "called 07:15 UTC: no New York bar was heard" in lost.uncounted
+
+
+def test_a_rehearsal_counts_the_rounds_lost_while_the_price_store_is_locked_and_the_market_open(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """RB-563: on 22 Dec 2026 a history fill held the price store for fifteen minutes."""
+    never = Known(State.UNWELL, "a pretend gateway, never ready")
+    monkeypatch.setattr(gateway, "known", Mock(return_value=never))
+    for hour, open_ in ((9, True), (17, True), (5, False)):  # London, New York alone, all shut
+        start = MON.replace(hour=hour, minute=0, second=0, microsecond=0)
+        desk, _post = _desk(tmp_path / str(hour))
+        locked = tuple(start + n * timedelta(minutes=5) for n in range(3))
+        wait = StoreWait("the price store is held by another: database is locked")
+        held = Mock(side_effect=[wait] * 3 + [desk.held(start.date())] * 99)
+        got = rehearse.lived(replace(desk, held=held), start, start + timedelta(minutes=30))
+        assert got.steps == 6 and tuple(at for at, _why in got.faults) == locked
+        assert got.lost == (locked if open_ else ())
