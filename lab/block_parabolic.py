@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from decimal import Decimal
+from functools import partial
 
 from desk.store import Bar
 from desk.strategy import ZERO
@@ -51,22 +52,8 @@ class _Parabolic(Block):
         return shown < bar.close if self._under else shown > bar.close
 
 
-class PsarUnderClose(_Parabolic):
-    """Fires while the parabolic stop shown is under the close: the rise the page buys."""
-
-    def __init__(self, start: Decimal, step: Decimal, most: Decimal) -> None:
-        super().__init__(start, step, most, under=True)
-
-
-class PsarOverClose(_Parabolic):
-    """Fires while the parabolic stop shown is over the close: the fall the page sells."""
-
-    def __init__(self, start: Decimal, step: Decimal, most: Decimal) -> None:
-        super().__init__(start, step, most, under=False)
-
-
 _PSAR = {"start": _PACE, "step": _PACE, "most": _PACE}
 PARABOLIC_BLOCKS: Mapping[str, Spot] = {
-    "psar_under_close": Spot(Kind.ENTRY, PsarUnderClose, _PSAR),
-    "psar_over_close": Spot(Kind.EXIT, PsarOverClose, _PSAR),
+    "psar_under_close": Spot(Kind.ENTRY, partial(_Parabolic, under=True), _PSAR),
+    "psar_over_close": Spot(Kind.EXIT, partial(_Parabolic, under=False), _PSAR),
 }
