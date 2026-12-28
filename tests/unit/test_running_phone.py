@@ -201,10 +201,11 @@ def test_the_whole_command_ends_well_with_his_phone_dead_and_the_hours_profit_go
 
 
 def test_a_door_is_held_to_the_rounds_seconds_and_its_own_errors_stay_its_own() -> None:
-    free, patience = Event(), messenger_parts.Patience(0.2)
+    free, patience = Event(), messenger_parts.Patience(60)  # a busy PC eats no short round
     assert patience(lambda text: len(text))("four") == 4
     with pytest.raises(KeyError):
         patience(Mock(side_effect=KeyError("a real fault")))("x")
+    patience = messenger_parts.Patience(0.2)
     with pytest.raises(Undelivered, match="given 0.2 s a round, did not end"):
         patience(_hanging(free))("x")
     never = Mock()
@@ -281,6 +282,7 @@ def test_an_hours_profit_his_phone_never_took_is_noted_counted_and_said_in_the_n
     monkeypatch.setattr(pnl, "told", Mock(return_value="the day so far"))
     monkeypatch.setattr(conformance_tape, "told", lambda *_: "")
     monkeypatch.setattr(bar_rounds, "zoo_hour", lambda *_, **__: "")
+    monkeypatch.setattr(pnl, "spans_told", lambda *_: "")
     monkeypatch.setattr(gateway, "known", Mock(return_value=READY))
     dead = replace(desk, post=Mock(side_effect=Undelivered("refused, 403: blocked")))
     hour = timedelta(hours=1)
