@@ -1,0 +1,28 @@
+card = "momentum-rank/g2531-emerging-against-us-spread-momentum.md"
+card_sha256 = "8b043e761c52f7d95b459e3b3b9752e0e171901216d71a90a8f99995d2fcb37d"
+variant = "our leader-only form: of SPY and EEM, the one up more over twelve months, held alone"
+tried = ["his average blend of windows, which a row cannot say", "the short side of his spread"]
+lines = ["SPY", "EEM"] # he says the American side earned most of it; EEM begins in April 2003
+when = "month_end"
+score = { months = 12 } # the plain year, one of his windows, chosen before any return was read
+pick = { top = 1 } # long only, so the leader alone; a tie stays with the fund held
+fill = "next_open"
+prices = "with_dividends"
+
+[[cases]] # ours: nothing before twelve month ends; EEM at 107 beats SPY at 104
+first = "2019-01"
+closes.SPY = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 104]
+closes.EEM = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 107]
+wants = ["", "EEM"]
+
+[[cases]] # ours: both fall, SPY to 95 and EEM to 90, so SPY, the one that fell less
+first = "2019-01"
+closes.SPY = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 95]
+closes.EEM = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 107, 90]
+wants = ["EEM", "SPY"]
+
+[[cases]] # ours: SPY from 90 beats EEM at 105, then twelve months on SPY is flat
+first = "2019-01"
+closes.SPY = [90, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+closes.EEM = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 105, 105]
+wants = ["SPY", "EEM"]
