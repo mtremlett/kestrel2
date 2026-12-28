@@ -134,7 +134,7 @@ def _owed(desk: Desk, now: datetime) -> list[date]:
             _note(root, now, f"{TROUBLE} not readied", NOT_READIED.format(unready))
             shut = False
         else:
-            late = {line.venue for line in desk.held(today)[0]} - tomorrow
+            late = {v for v in VENUES if venues.sessions(v, today, today)} - tomorrow
             if late:
                 _note(root, now, f"{TROUBLE} not readied", NOT_READIED.format(sorted(late)))
                 shut = False
