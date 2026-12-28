@@ -2,6 +2,7 @@
 
 import json
 from datetime import UTC, datetime
+from decimal import Decimal
 from email.message import Message
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -45,7 +46,7 @@ def test_the_store_asks_each_companys_two_kinds_of_filing_slowly_and_a_refusal_l
     assert "asking: company 9" in said.err and "10" in said.err.split("asking: company 9")[1]
     assert KEY not in said.out + said.err
     kept = accounts_store.known(tmp_path, 7, "Assets", NOW.date())
-    assert [(f.entity, f.value) for f in kept] == [("X", 5)]
+    assert [(f.entity, f.value) for f in kept] == [("X", Decimal(5))]
     pages, faults = accounts_ask.asker(KEY, fetch, pauses.append)((11, 12, 13, 7))
     assert [f.split(":")[0] for f in faults] == ["company 11", "company 12", "company 13"]
     assert KEY not in "".join(faults) and list(pages) == [7]
