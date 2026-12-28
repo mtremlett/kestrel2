@@ -22,10 +22,20 @@ before = { bars = 80, close = 100, beyond = 1 }
 bars = [[110, 99, 109], [109.5, 108, 109]]
 wants = [1, 1]
 
-[[cases]] # ours: held, 108 to 96, a close of 97 under the line of 99.74 sells; 99.8 would not
+[[cases]] # ours: held, 108 to 96, a close of 99.7 under the line of 99.74 sells
 before = { bars = 80, close = 100, beyond = 1 }
-bars = [[110, 99, 109], [109.5, 108, 109], [108, 96, 97], [109.5, 108, 109]]
+bars = [[110, 99, 109], [109.5, 108, 109], [108, 96, 99.7], [109.5, 108, 109]]
 wants = [1, 1, 0, 0]
+
+[[cases]] # ours: 99.77 is over the line of 99.74, so it holds; at 79 days, 99.80, it would sell
+before = { bars = 80, close = 100, beyond = 1 }
+bars = [[110, 99, 109], [109.5, 108, 109], [108, 96, 99.77]]
+wants = [1, 1, 1]
+
+[[cases]] # ours: 107.9 is over the line of 107.82, so it buys; at 31 tenths, 108.03, it would not
+before = { bars = 80, close = 100, beyond = 1 }
+bars = [[110, 99, 107.9]]
+wants = [1]
 
 [[cases]] # ours: 107.7 is under the line of 107.82, so it buys not
 before = { bars = 80, close = 100, beyond = 1 }
@@ -36,3 +46,15 @@ wants = [0]
 before = { bars = 79, close = 100, beyond = 1 }
 bars = [[110, 99, 109], [109.5, 108, 109]]
 wants = [0, 0]
+
+[[cases]] # ours: 80 bars 3 wide, 20 of 1; 119 buys, paid 119 less 6 x 1.95 is 107.3: 107.2 sells
+before = { bars = 80, close = 100, beyond = 3 }
+bars = [
+    [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100],
+    [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100],
+    [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100],
+    [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100],
+    [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100],
+    [120, 100, 119], [119, 119, 107.4, 107.4, 1000], [108, 108, 107.2, 107.2, 1000],
+]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0]
