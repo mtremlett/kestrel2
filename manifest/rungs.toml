@@ -136,6 +136,7 @@
 "lab/block_own_follow_through.py" = "our form of g2068's follow-through day, in a file of its own: a close up gain per cent on more volume on days first to last off a low fall per cent under the n-day high close, once a low; held, a close under that low sells"
 "lab/block_own_hull.py" = "our 20-day form of g1355's Hull average turns, in a file of its own: a buy the day the weighted average of weighted averages turns up, a sell the day it turns down, a level stretch keeping the last way"
 "lab/block_own_rsi_falls.py" = "g3403's two crosses of the shared Wilder RSI, in a file of its own: a buy on the bar it falls under a level from at or over it, a sell on the bar it climbs over one, silent till a close has moved and the bar after"
+"lab/block_own_wide_then_narrow.py" = "our form of g2163's page, in a file of its own: a buy on the narrowest day after the widest day down, a tie failing"
 "lab/block_base.py" = "what every spec block shares: the kinds of place a block fits, the one interface of a block, and how the registry holds a block with its parameters' ranges"
 "lab/spec.py" = "a strategy as data: a row of named blocks, parameters, source and known answers, built only by Spec.parse which refuses any wrong row, and SpecRule that runs it as the desk's own Rule"
 "lab/plan_cards.py" = "the plan's one reader: docs/PLAN.md with each card file of docs/cards/<lane>-lane/ put in at its lane's marker, of a working tree or a git ref; with no card file, the plan byte for byte"
