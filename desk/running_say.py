@@ -14,10 +14,22 @@ from decimal import Decimal
 from functools import partial
 from pathlib import Path
 
-from desk import book, book_parts2, gateway, keeper, messenger, rsi_alarm, trade_review, venues
+from desk import (
+    book,
+    book_parts2,
+    gateway,
+    intraday,
+    keeper,
+    messenger,
+    rsi_alarm,
+    trade_review,
+    venues,
+)
+from desk.book_fills import _priced
 from desk.broker import Fill
 from desk.gateway import Known, State
 from desk.messenger_parts import DOOR_SECONDS, SUMMARY_SECONDS, Mail, Patience, Unsure
+from desk.orders import pennies
 from desk.running_notes import DAY, RECOVERED, TROUBLE, UNCLEAN, ZOO_NOTE, Desk, Note, _note, notes
 from desk.trade_review import ClosedTrade
 
@@ -114,6 +126,7 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
     if gateway.WAKES <= local.time() < messenger.SLEEPS:
         told.append(partial(messenger.remind, root, now, post))
     told.append(partial(_closed_review, desk, now, post))
+    told.append(partial(_soak_day, root, now, post))
     told += did
     for tell in (t for t in told if sum(map(_shut, faults)) < 2):
         try:  #: a door shut twice is knocked on no more
@@ -127,6 +140,55 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
     if desk.mail:
         _mail_summary(root, now, desk.mail, faults)
     _raise_or_note(root, now, faults)
+
+
+def _soaks(order_id: str) -> str:
+    """The intraday soak rule (intraday.ZOO_RULES) whose order this is, or "" for any other."""
+    name = "".join(order_id.split("-")[1:2])
+    return name if name in intraday.ZOO_RULES else ""
+
+
+def _soak_day(root: Path, now: datetime, post: messenger.Post) -> None:
+    """THE SOAK'S DAY, told once when every market its trades of today were in has shut: a
+    machinery test's whole cost, the stamp duty within it, and each line a soak rule still
+    holds. A day with no soak trade says nothing."""
+    today, ledger = venues.uk_time(now).date(), book.fills(root)
+    dealt = [f for f in ledger if f.day == today and _soaks(f.order_id)]
+    if not dealt:
+        return
+    lines = intraday.zoo_lines()
+    price = _priced(root, lines, dealt)  #: a line not the soak's is refused, and heard
+    venue = {line.symbol: line.venue for line in lines}
+    if any(now < venues.hours(venue[f.symbol], today).auction for f in dealt):
+        return
+    costs = [p[1] if (p := price(f, abs(f.quantity))) else None for f in dealt]
+    cost = "cost and stamp duty not known: a rate is owed"
+    if all(costs):
+        total = pennies(sum((c.total for c in costs if c), Decimal(0)))
+        duty = pennies(sum((c.uk_taxes for c in costs if c), Decimal(0)))
+        cost = f"cost £{total}, stamp duty {f'£{duty}' if duty else 'nil'}"
+    used = len({_soaks(f.order_id) for f in dealt})
+    head = f"🧪 Machinery test, not evidence. Soak strategies traded: {used}; {cost}; "
+    messenger.send(root, now, f"soak {today}", head + _unsold(root, ledger, 199 - len(head)), post)
+
+
+def _unsold(root: Path, ledger: Sequence[Fill], room: int) -> str:
+    """Each line a soak rule bought and has not sold, with the rule, as many as fit in room and
+    the rest counted; "all flat" for none. A line the book holds none of (go flat's) is sold."""
+    net = dict[tuple[str, str], int]()
+    for f in ledger:
+        if name := _soaks(f.order_id):
+            net[f.symbol, name] = net.get((f.symbol, name), 0) + f.quantity
+    book_holds = book.positions(root)
+    held = [f"{line} ({name})" for (line, name), n in net.items() if n > 0 and line in book_holds]
+    if not held:
+        return "all flat"
+    for shown in range(len(held), -1, -1):
+        more = f" +{len(held) - shown} more held" if shown < len(held) else ""
+        words = f"not sold: {', '.join(held[:shown])}{more}"
+        if len(words) <= room:
+            break
+    return words
 
 
 def _ruled_day(order_id: str) -> date | None:

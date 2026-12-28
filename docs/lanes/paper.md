@@ -723,3 +723,11 @@ After the blind review of #6506: an account not checked yet was left off the car
 Measured on the desk's records: 7 to 10 Dec (VHYG, MSTR, NVDA) were the zoo's share under two stops, sold twice, the cause mended by #4680; 15 to 18 Dec (NVDA 486, VUSA 1) were order tests that died, booked from their trail only since #5909. Still open until now: a leftover on a line the desk holds too, a test's stop selling after its run ended (IB1T, 9 Dec), a buy with no fill in the trail.
 Options: excuse the tests' lines from the check, or book them from the broker's fills of the tests' own client and order ids, only where they come to exactly the shares in no book (chosen: nothing is excused). A ledger line sold short, the zoo's too, still fails the day. One share a buy, never the desk's size: his "YES TO ALL. I trust your recommendations" of 22 Dec 11:50 (O661).
 A one-share buy made a clean run's trail look like any stray share, so an order already in the tests' own book now explains nothing more.
+
+## The soak's evening word (28 Dec 2026, box paper-soak-evening-costs-duty-and-flat-by-the-close)
+One message a day, under its own name, once every market of that day's intraday soak fills has
+had its closing auction. Held: a soak rule's own buys less its own sales, on a line the book still
+holds (so a go-flat sale counts as sold). Options where many are held and 200 characters will not
+take every name: split in two messages, drop the rule names, or name what fits and count the rest.
+Taken: the last (one message, as the box asks). A day whose rate is owed says the cost is not
+known, never nil. Check: `tests/unit/test_running_say_soak.py`.
