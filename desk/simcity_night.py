@@ -115,13 +115,16 @@ def judged_beside(
     bars moved, if any did, and it is set aside (RB-899), or the nights it left out."""
     path, here = root / BASELINE, fingerprint(bars)
     mine = [n for n in nights if n.verdict is not None and (n.dealt, n.seeds) == (dealt, seeds)]
-    if not path.exists() or any(n.bars == here for n in mine):
-        return list(nights), ()
+    old = [n.at for n in mine if n.bars != here]  #: lived on other prices, or on none kept
+    said = f"set beside nights on other prices: {', '.join(old)}"
+    told = (said,) if old and len(old) == len(mine) else ()
+    if not path.exists() or len(old) < len(mine):
+        return list(nights), told
     text = path.read_text("utf-8")  # bounded: one night, its lines' fingerprints
     kept = json.loads(text, object_hook=_numbered)
     base, commit, now = Past(**kept["night"]), kept["commit"], _prints(bars)
     if (base.seeds, base.dealt) != (seeds, dealt):
-        return list(nights), ()
+        return list(nights), told
     if commit != APPROVED:
         return list(nights), (f"baseline of {commit} set aside, not the approved {APPROVED}",)
     if moved := sorted(k for k in now.keys() | kept["bars"] if now.get(k) != kept["bars"].get(k)):
