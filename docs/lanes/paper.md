@@ -731,8 +731,10 @@ A one-share buy made a clean run's trail look like any stray share, so an order 
 
 ## The soak's evening word (28 Dec 2026, box paper-soak-evening-costs-duty-and-flat-by-the-close)
 One message a day, under its own name, once every market of that day's intraday soak fills has
-had its closing auction. Held: a soak rule's own buys less its own sales; a line the ledger has since
-sold to nothing (go flat) counts as sold, whoever buys it next. Options where many are held and 200 characters will not
+had its closing auction. Held: a soak rule's own buys less its own sales and less what go flat sold
+of them. Go flat's sale names no rule: it sold the soak's shares as far as fewer are left on the line, or
+on the zoo's side of it, than the soak's rules held; that part's cost is in the day's cost, on a later day too.
+Options where many are held and 200 characters will not
 take every name: split in two messages, drop the rule names, or name what fits and count the rest.
 Taken: the last (one message, as the box asks). A day whose rate is owed says the cost is not
 known, never nil. Check: `tests/unit/test_running_say_soak.py`.

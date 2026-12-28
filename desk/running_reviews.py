@@ -4,7 +4,7 @@ is not sold."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -25,39 +25,58 @@ def _soaks(order_id: str) -> str:
 
 def soak_day(root: Path, now: datetime, post: messenger.Post) -> None:
     """THE SOAK'S DAY, told once when every market its trades of today were in has shut: a
-    machinery test's whole cost, the stamp duty within it, and each line a soak rule still
-    holds. A day with no soak trade says nothing."""
-    today, ledger = venues.uk_time(now).date(), book.fills(root)
-    dealt = [f for f in ledger if f.day == today and _soaks(f.order_id)]
+    machinery test's whole cost, go flat's sale of its shares too, the stamp duty within it, and
+    each line a soak rule still holds. A day with no trade of the soak's shares says nothing."""
+    today = venues.uk_time(now).date()
+    parts, net = _soak_book(book.fills(root))
+    dealt = [part for part in parts if part[0].day == today]
     if not dealt:
         return
     lines = intraday.zoo_lines()
-    price = _priced(root, lines, dealt)  #: a line not the soak's is refused, and heard
+    price = _priced(root, lines, [f for f, _, _ in dealt])  #: a line not the soak's is refused
     venue = {line.symbol: line.venue for line in lines}
-    if any(now < venues.hours(venue[f.symbol], today).auction for f in dealt):
+    if any(now < venues.hours(venue[f.symbol], today).auction for f, _, _ in dealt):
         return
-    costs = [p[1] if (p := price(f, abs(f.quantity))) else None for f in dealt]
+    costs = [p[1] if (p := price(f, n)) else None for f, n, _ in dealt]
     cost = "cost and stamp duty not known: a rate is owed"
     if all(costs):
         total = pennies(sum((c.total for c in costs if c), Decimal(0)))
         duty = pennies(sum((c.uk_taxes for c in costs if c), Decimal(0)))
         cost = f"cost £{total}, stamp duty {f'£{duty}' if duty else 'nil'}"
-    used = len({_soaks(f.order_id) for f in dealt})
+    used = len({name for _, _, name in dealt})
     head = f"🧪 Machinery test, not evidence. Soak strategies traded: {used}; {cost}; "
-    messenger.send(root, now, f"soak {today}", head + _unsold(ledger, 199 - len(head)), post)
+    messenger.send(root, now, f"soak {today}", head + _unsold(net, 199 - len(head)), post)
 
 
-def _unsold(ledger: Sequence[Fill], room: int) -> str:
-    """Each line a soak rule bought and has not sold, with the rule, as many as fit in room and
-    the rest counted; "all flat" for none. A line the ledger has since sold to nothing (go
-    flat's sale carries no rule's name) is sold, whoever buys it next."""
-    net, shares = dict[tuple[str, str], int](), dict[str, int]()
+def _soak_book(
+    ledger: Sequence[Fill],
+) -> tuple[list[tuple[Fill, int, str]], dict[tuple[str, str], int]]:
+    """Each fill of the soak's shares, with how many were a rule's and the rule, and what each rule
+    still holds of each line. A sale under no soak rule's name (go flat's) sold the soak's shares
+    as far as fewer are left, on the line or on the zoo's side of it, than its rules held."""
+    parts, net = list[tuple[Fill, int, str]](), dict[tuple[str, str], int]()
+    shares, zoo = dict[str, int](), dict[str, int]()
     for f in ledger:
+        line, q = f.symbol, f.quantity
+        shares[line] = shares.get(line, 0) + q
+        side = q if book.side_of(f.order_id) is book.Side.ZOO else 0
+        zoo[line] = min(zoo.get(line, 0) + side, shares[line])
         if name := _soaks(f.order_id):
-            net[f.symbol, name] = net.get((f.symbol, name), 0) + f.quantity
-        shares[f.symbol] = shares.get(f.symbol, 0) + f.quantity
-        if shares[f.symbol] <= 0:
-            net = {key: n for key, n in net.items() if key[0] != f.symbol}
+            net[line, name] = net.get((line, name), 0) + q
+            parts.append((f, abs(q), name))
+            continue
+        held = {key: n for key, n in net.items() if key[0] == line and n > 0}
+        gone = min(-q, sum(held.values()) - max(zoo[line], 0))
+        for key, n in held.items():
+            if (took := min(n, gone)) > 0:
+                net[key], gone = n - took, gone - took
+                parts.append((f, took, key[1]))
+    return parts, net
+
+
+def _unsold(net: Mapping[tuple[str, str], int], room: int) -> str:
+    """Each line a soak rule still holds, with the rule, as many as fit in room and the rest
+    counted; "all flat" for none."""
     held = [f"{line} ({name})" for (line, name), n in net.items() if n > 0]
     if not held:
         return "all flat"

@@ -79,3 +79,25 @@ def test_the_soaks_costs_stamp_duty_and_unsold_line_are_told_once_after_the_clos
     many = [_fill(SECOND, ln.symbol, 1, n) for n, ln in enumerate(POOL[:12])]
     (full,) = _told(tmp_path / "many", many, (21,))
     assert "more held" in full and len(full) < 200, full
+
+
+@pytest.mark.parametrize("name, desks", [("goflat", 0), ("zoo_goflat", 5)])
+def test_go_flats_sale_of_a_soak_share_is_in_the_soaks_cost(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, desks: int
+) -> None:
+    """Sold by go flat, alone on its line or beside shares of the desk's own that stay held."""
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: POOL)
+    today, eve = MON.date(), MON.date() - timedelta(days=1)
+    bought, gone = _fill(FIRST, KEPT, 1, 1), _fill(name, KEPT, -1, 2)
+    others = [_fill("trend", KEPT, desks, 3)] if desks else []
+    whole = {}
+    for part, fills in {"both": [bought, gone], "sale": [replace(bought, day=eve), gone]}.items():
+        _told(tmp_path / part, fills, ())
+        whole[part] = book.dealt(tmp_path / part, POOL, today, eve, 0)[1].total
+    assert whole["both"] > whole["sale"] > 0
+
+    (told,) = _told(tmp_path / "told", [*others, bought, gone], (19,))
+    assert f"cost £{pennies(whole['both'])}," in told and "all flat" in told, told
+    held_over = [*others, replace(bought, day=eve), gone]  # bought the day before
+    (later,) = _told(tmp_path / "later", held_over, (19,))
+    assert f"cost £{pennies(whole['sale'])}," in later and "traded: 1;" in later, later
