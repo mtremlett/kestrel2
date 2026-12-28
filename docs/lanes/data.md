@@ -330,3 +330,11 @@ page left unanswered, or a fetch cut at its time, was not timed. A batch whose p
 unanswered now reads 0 pages a minute (asked, none answered: a measured nought); one that asked
 no page still has no speed. Options: that, or no speed for it (hides a silent broker). Taken on
 his "always go with recommended". Broker-silence: already on main (entries above).
+
+## 28 Dec: old rows with false opens are replaced first (data-old-rows-with-false-opens-replaced-first)
+A false open is an old day whose open, against its close, is further from the adjusted twin's than
+the board's `OPENS_AGREE`; a line with no twin held cannot be told and keeps its place. Options:
+import the board's limit (taken: one home) or call the board's `_opens` (refused: it refuses for
+other causes too). Ruling under his "please always go with recommended to avoid waiting for me to
+attend" on data-quality-broker-silence: already met on main (the pattern-15 line names
+`desk/backfill.py`); nothing built for it here.
