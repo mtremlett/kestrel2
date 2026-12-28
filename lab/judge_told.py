@@ -19,7 +19,6 @@ from desk.orders import LIQUIDITY
 from desk.store import Bar
 from lab import (
     card_board,
-    judge_catalogue_tries,
     judge_rung_command,
     judge_rung_market,
     judge_rung_walk,
@@ -56,7 +55,7 @@ class Told(NamedTuple):
         fold = "unread" if self.worst_fold is None else f"{self.worst_fold:+.2%} a year"
         pounds = "unread" if self.capacity is None else f"about {self.capacity:,.0f} pounds"
         gone = "unread" if self.edge_gone is None else f"about {self.edge_gone:,.0f} pounds"
-        mark = judge_catalogue_tries.real_money()
+        mark = judge_rung_market.REAL_MONEY
         if self.market is None:
             left = "unread"
         else:

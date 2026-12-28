@@ -142,7 +142,7 @@ def test_a_strategy_holding_only_cash_or_nothing_holds_the_cash_fund(
 
 def test_the_table_picks_candidates_by_the_false_discovery_count_and_passes_none_by_it() -> None:
     """O835: thirty strategies with 3.4 errors beyond the market, of 1,300 tried, are each picked,
-    though the strictest mark, real money's, refuses all of them; one alone is not. Never picked:
+    though 5% shared over them all refuses every one; one alone is not. Never picked:
     one whose other rung refused it, one whose luck was unread or too good, one with under 1% a year
     of its own, one with no figure. What a label or survival said keeps none out."""
     market = [False, 3.4, 3.95]

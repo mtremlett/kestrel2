@@ -1,13 +1,11 @@
 """judge_rates - THE WHOLE LADDER'S FROZEN BANDS, `python -m lab.judge_rates`: how often the one
 final answer of every rung the board asks (`judge_board.asked_whole`) passes, and reaches the paper
 trial or better, on 200 planted markets of 25 years of each kind. The bands are two binomial spreads
-either side of what seeds 0-199 and 400-599 gave, never moved without his words (O701, O716, O718,
-O719). These are of 28 Dec, for the rung mends, whose stricter market mark lets fewer true edges
-through to real money: he said yes to them (docs/DECISIONS.md). Paper's are those of 24 Dec (O757):
-fakes 39 of 400. The ride's alone is his ruling of 22 Dec (none, since O742). Those of
-18 Dec (O460) were measured on six rungs asked of the planted book alone; since RB-377 the planted
-strategy is put on the board's ten lines and every rung is asked, one try made, by the board's own
-path. Span, alive, command and stress read whole live lines
+either side of what was counted, never moved without his words (O701, O716, O718, O719). Real
+money's are of 28 Dec (O860), for the one fixed bar: seeds 3000-3599. Paper's are those of 24 Dec
+(O757), of seeds 0-199 and 400-599: fakes 39 of 400. The ride's alone is his ruling of 22 Dec (none,
+since O742). Since RB-377 the planted strategy is put on the board's ten lines and every rung is
+asked, one try made, by the board's own path. Span, alive, command and stress read whole live lines
 here, so a right one refuses none. The deep count asks seeds 200-399 afresh, every one, never fewer,
 and a miss names the rung that refused most; `measured` counts seeds 0-199 again. The deep count is
 kept under KESTREL2_DATA beside the ladder's code mark (`judge_counted`), so the board knows which
@@ -45,14 +43,14 @@ RATE_KINDS = {  #: a planted strategy's kind -> its yearly Sharpe after costs; a
 }
 PER_KIND = 200  #: planted markets a kind, each its own seed
 FRESH_SEEDS = range(PER_KIND, 2 * PER_KIND)  #: the deep count's seeds, never those measured
-OF_400 = {  #: of seeds 0-199 and 400-599, 28 Dec (RB-1118): (PASSED, paper or better)
-    "edge-1.0": (264, 400),
-    "edge-0.7": (57, 395),
-    "edge-0.4": (5, 287),
+COUNTED = {  #: (PASSED of 600, seeds 3000-3599, 28 Dec, O860; paper or better of 400, 24 Dec)
+    "edge-1.0": (542, 400),
+    "edge-0.7": (278, 395),
+    "edge-0.4": (32, 287),
     "none": (0, 39),
     "ride": (0, 0),
 }
-MEASURED = {kind: (p // 2, t // 2) for kind, (p, t) in OF_400.items()}  #: the same, of `PER_KIND`
+MEASURED = {kind: (p // 3, t // 2) for kind, (p, t) in COUNTED.items()}  #: the same, of `PER_KIND`
 Band = tuple[int, int]  #: the fewest and the most of `PER_KIND`
 
 
@@ -62,7 +60,7 @@ def band(count: float, of: int = PER_KIND) -> Band:
     return max(0, math.floor(count - spread)), min(of, math.ceil(count + spread))
 
 
-BANDS = {kind: (band(p / 2), band(t / 2)) for kind, (p, t) in OF_400.items()}  #: (PASSED, trial+)
+BANDS = {kind: (band(p / 3), band(t / 2)) for kind, (p, t) in COUNTED.items()}  #: (PASSED, trial+)
 BANDS["ride"] = ((0, 0), (0, 0))  #: a ride passing real money is red (O742), and none reaches paper
 
 
@@ -193,7 +191,7 @@ def kept(
 
 
 def main(argv: list[str]) -> int:
-    """The deep count on every core (`measured`: on the seeds the bands were measured on, never
+    """The deep count on every core (`measured`: on seeds paper's bands were measured on, never
     kept): each kind's counts told, each miss named, the count kept; exits 1 on any miss."""
     if argv not in ([], ["measured"]):
         raise SystemExit(f"python -m lab.judge_rates [measured], not {' '.join(argv)}")

@@ -39,6 +39,7 @@ from lab import (
     judge_catalogue_tries,
     judge_counted,
     judge_fresh,
+    judge_rung_market,
     judge_strategies,
     judge_tries,
 )
@@ -78,7 +79,8 @@ FEW_REFUSED = 2  #: a rung that refused none of the diagnosis's books may refuse
 #: The diagnosis's counts, widened about two spreads. Two stated afresh on 28 Dec: the walk refuses
 #: no book of one setting (O723); the market takes off just the funds held (O742), so a true 1.0
 #: passes. 0 of 20 seen: over 2 of 20 new come under 1 in 20 (Jeffreys); of 100 fresh, 0. Of a coin
-#: toss's four floors the market's alone votes on real money: it refused 100 of 100 fresh.
+#: toss's four floors the market's alone votes on real money: it refused 100 of 100
+#: fresh, before its mark was a fixed 3.0 (O860); the next run asks it at that.
 SAID_BEFOREHAND = {
     "edge-1.0": Stated({"market": (0, 2), "crash": (0, 8), "luck": (0, 5)}, (18, 20)),
     "edge-1.3": Stated({"crash": (0, 8), "market": (0, 3)}, (11, 20)),
@@ -147,7 +149,7 @@ def ask(on: Prices, luck: float, job: Job) -> Answer:
     judge_board._ladder_whole()
     judge_strategies.register(BOOK_NAME, on.closes, planted(on.closes, PEEKS[kind], seed))
     try:
-        up = judge_board._marked(judge_board.BOARD_RUNGS, luck, judge_catalogue_tries.real_money())
+        up = judge_board._marked(judge_board.BOARD_RUNGS, luck, judge_rung_market.REAL_MONEY)
         rung = partial(judge_board._asked, closes=on.closes, days=on.days)
         kept = judge_board.extend({}, up, rung, judge_board.FILED, names=(BOOK_NAME,))
         if BOOK_NAME not in kept:
