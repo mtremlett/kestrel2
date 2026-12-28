@@ -750,6 +750,23 @@ def test_the_us_yield_curve_from_three_months_to_thirty_years_is_kept_each_night
     assert not set(kept.values()) & set(universe.UNIVERSE)
 
 
+@pytest.mark.usefixtures("five_shares")
+def test_brent_the_dollar_index_bond_volatility_and_the_nine_day_vix_are_kept_each_night_and_never_studied(  # noqa: E501
+    tmp_path: Path,
+) -> None:
+    """Twelve researched strategies wait on daily reference series the archive gives free."""
+    asked: list[str] = []
+
+    def ask(line: Line, day: date) -> tuple[Bar, ...]:
+        asked.append(line.symbol)
+        return _ask(line, day)
+
+    universe.nightly(tmp_path, DAY, (universe.SP500[0],), ask)
+    wanted = ["BZ=F", "DX-Y.NYB", "^MOVE", "^VIX9D"]
+    assert [s for s in wanted if s not in asked] == [], "a reference series not asked"
+    assert not set(wanted) & {ln.symbol for ln in universe.UNIVERSE}  # never a line to study
+
+
 def test_every_held_nasdaq_100_and_midcap_400_share_is_fetched_with_dividends_added_back() -> None:
     """RB-857 part 1, then every held share: the next two lists after the S&P 500."""
     shares = {
