@@ -45,7 +45,7 @@ def _bars(line: Line, days: Sequence[date] = DAYS) -> list[Bar]:
     rising = line.symbol.removesuffix(TAG) in [f.symbol for f in FUNDS[:2]]
     at = [Decimal(100) + (Decimal(k) / 10 if rising else 0) for k in range(len(days))]
     if line.symbol.removesuffix(TAG) == FUNDS[1].symbol:
-        at[250:280] = [close - 10 for close in at[250:280]]
+        at[150:180] = [close - 10 for close in at[150:180]]
     return [Bar(d, c, c, c, c, 0) for d, c in zip(days, at, strict=True)]
 
 

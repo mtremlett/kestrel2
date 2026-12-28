@@ -280,8 +280,8 @@ def test_a_jump_nobody_checked_stops_the_buys_of_its_own_strategies_and_no_sale(
             )
             assert judge_handoff.main(home, jumped("VTI", third), AFTER) == 0
         assert (tickets.handed(root).tickets[0].late is None) is (by == "1"), by
-    assert judge_handoff.main(home, jumped("DBC", third), AFTER) == 0
-    assert tickets.handed(root).tickets[0].late is None
+    assert judge_handoff.main(home, jumped(own[-1].symbol, third), AFTER) == 0
+    assert tickets.handed(root).tickets[0].late is None  #: cash is no kind's risk to read
     capsys.readouterr()
     assert judge_handoff.main(home, jumped("DBC", Decimal(100)), AFTER) == 1
     assert f"one set of sessions: DBC {_door(own[7])[-20].day}: " in capsys.readouterr().out

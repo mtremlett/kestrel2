@@ -71,14 +71,21 @@ def test_a_promoted_board_strategy_gets_one_paper_ticket_sized_by_the_desks_own_
         (expected.order_id, expected.quantity)
     ]
     blend = judge_ticket.make("trend blend", lambda ln: planted[ln.symbol], tmp_path, fx, now=AFTER)
-    ninth = orders.Settings(CAPITAL * (FULL // 9) / FULL / 4, holdings=1)  #: a ninth, a quarter in
+    held = judge_ticket.wanted("trend blend", lambda ln: planted[ln.symbol], tmp_path, AFTER)
+    assert tuple(f for f, _, _ in held) == tuple(funds[:2]) and 0 < sum(w for *_, w in held) <= FULL
     assert blend == tuple(
         orders.size(
             Decision("trend blend", f.symbol, last.day, Action.BUY),
-            *(f, planted[f.symbol][-1].close, fx, ninth, {}),
+            *(
+                f,
+                planted[f.symbol][-1].close,
+                fx,
+                orders.Settings(CAPITAL * w / FULL / 4, holdings=1),
+                {},
+            ),
         )
-        for f in funds[:2]
-    )
+        for f, _, w in held
+    )  #: each by its own share of the account, a quarter in
     named = judge_ticket.make(
         "ten-month average", lambda ln: planted[ln.symbol], tmp_path, fx, now=AFTER
     )
