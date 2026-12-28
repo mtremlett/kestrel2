@@ -82,7 +82,7 @@ from desk.broker import Broker, Crash, Disconnected, Report
 from desk.halt import Blocker, Stopped
 from desk.lines import TRADED, Line
 from desk.orders import Order, Refused, Sale, Settings, gapped, gate, stop_under
-from desk.risk import Exposure, Standing
+from desk.risk import ORDERS_PER_MINUTE, Exposure, Standing, next_send_moment
 from desk.rollup import Candle
 from desk.store import Bar
 
@@ -232,6 +232,8 @@ def send(
     exposure: Exposure | None = None,
     moves: Mapping[str, tuple[float, ...]] | None = None,
     traded: Decimal | None = None,
+    sent: tuple[datetime, ...] | None = None,
+    now: datetime | None = None,
 ) -> Sent:
     """Ask the broker what it did with the order's id, so a desk that restarts never sends it
     twice; if it never received it, gate it and send it. Fills are recorded, a buy's stop rests
@@ -246,11 +248,15 @@ def send(
     held line past the cap (orders.gate). A desk buy taking the open risk of the desk's own
     lines (book_parts2.at_risk) past its share of the capital is refused (O236 (d)). Given the
     pounds the line traded (orders.traded_value; 0 when none is known), a buy over LIQUIDITY of
-    them is refused, never a sale; None, a drill's or an order test's, checks nothing."""
+    them is refused, never a sale; None, a drill's or an order test's, checks nothing.
+    Given the moments sent and now, ten in the last minute hold an order the broker never had."""
+    held = _held(order, sent, now)
     judged = partial(collect, lines=(*TRADED, order.line), settings=settings, tell=tell)
     try:  #: every broker read before the place: nothing placed by this send, it ends alone
         limits = standing, exposure, moves, traded
-        order, report = _cleared(root, broker, order, settings, *limits, judged, tell)
+        order, report = _cleared(root, broker, order, settings, *limits, judged, tell, held)
+    except _Held as waits:
+        return Sent(order.order_id, 0, str(waits), Blocker.GATE)
     except Disconnected as lost:
         return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
     if report is None:
@@ -268,6 +274,22 @@ def send(
     return Sent(order.order_id, filled, report.reason, Blocker.BROKER if short else None)
 
 
+class _Held(Stopped):
+    """An order held for the minute's order rate: the send answers it, it is no refusal raised."""
+
+
+def _held(
+    order: Order | Sale, sent: tuple[datetime, ...] | None, now: datetime | None
+) -> Sent | None:
+    """The gate refusal of an order sent with ten already in the last minute, else None."""
+    if sent is None or now is None or (may := next_send_moment(sent, now)) <= now:
+        return None
+    words = (
+        f"{order.order_id}: not sent, {ORDERS_PER_MINUTE} orders in a minute; may go {may:%H:%M:%S}"
+    )
+    return Sent(order.order_id, 0, words, Blocker.GATE)
+
+
 def _cleared(
     root: Path,
     broker: Broker,
@@ -279,12 +301,15 @@ def _cleared(
     traded: Decimal | None,
     judged: Callable[[Path, Broker], None],
     tell: Tell | None,
+    hold: Sent | None = None,
 ) -> tuple[Order | Sale, Report | None]:
     """Every broker read before the place: the order's report, the account; the gate and the kill
     switch. A refusal raises Stopped; a report found means nothing is to be sent."""
     _settle(root, broker)
     order, report = _asked(root, broker, order)
     if report is None:
+        if hold is not None:  #: only an order the broker never received waits its turn
+            raise _Held(Blocker.GATE, hold.reason or "")
         _unless_stopped(root, order)
         below = {s: n for s, n in summed(root).items() if n < 0 and s == order.line.symbol}
         held, differ, unsure, _ = _compare(root, broker, below, judged)  #: positions hold no short
