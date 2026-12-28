@@ -1095,16 +1095,21 @@ def never_red(paths: list[str], base: str) -> tuple[list[str], int]:
 def _ended(
     command: list[str], cwd: Path, seconds: float, out: int | IO[bytes] = subprocess.DEVNULL
 ) -> int | None:
-    """The code a command ended with in that time, None past it: it and all under it stop."""
+    """The code a command ended with in that time, None past it: it and all under it stop, and what
+    it says while stopped is dropped: pytest calls a test red when its worker is stopped first."""
     env = {**os.environ, "PYTHONUNBUFFERED": "1"}  # what it said before a stop is there to read
     with subprocess.Popen(command, cwd=cwd, env=env, stdout=out, stderr=out) as child:  # noqa: S603
         try:
             child.wait(seconds)
         except subprocess.TimeoutExpired:
+            said = 0 if isinstance(out, int) else os.fstat(out.fileno()).st_size
             if sys.platform == "win32":
                 tree = ["taskkill", "/F", "/T", "/PID", str(child.pid)]  # noqa: S607
                 subprocess.run(tree, check=False, capture_output=True)  # noqa: S603
             child.kill()
+            child.wait()
+            if not isinstance(out, int):
+                out.truncate(said)
             return None
     return child.returncode
 

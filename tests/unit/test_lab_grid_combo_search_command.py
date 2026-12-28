@@ -114,7 +114,10 @@ def test_each_part_is_the_middle_of_a_group_that_earns_never_a_lone_peak(
         }
         peak[family] = tuple(v[-1] for v in grid)
         assert peak[family] not in group[family]
-        blind[family] = (grid[0][at[0] - 1], *middle[family][1:])  # a neighbour not worked out
+        # not worked out: one neighbour of the middle, and every one of the peak's
+        blind[family] = {(grid[0][at[0] - 1], *middle[family][1:])} | {
+            (*peak[family][:n], values[-2], *peak[family][n + 1 :]) for n, values in enumerate(grid)
+        }
     asked: dict[str, set[tuple[int, ...]]] = {family: set() for family in families}
 
     def planted(family: str, _: object, settings: Sequence[tuple[int, ...]]) -> Any:
@@ -122,7 +125,7 @@ def test_each_part_is_the_middle_of_a_group_that_earns_never_a_lone_peak(
         rows = []
         for s in settings:
             days = 250 if s == peak[family] else 150 if s in group[family] else 20
-            said: object = "too close" if s == blind[family] else [(1, 1 + days)]
+            said: object = "too close" if s in blind[family] else [(1, 1 + days)]
             rows.append(dict.fromkeys(STOP_BLOCKS, said))
         return rows
 

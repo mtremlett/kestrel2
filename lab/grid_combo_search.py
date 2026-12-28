@@ -6,9 +6,10 @@ judged by `grid_combo.earned` on the days from the cut on, and only those whose 
 earns are kept, with how many were tried and how many there were in all.
 
 `python -m lab.grid_combo_search VUSA [family ...]` runs it over a line's sealed daily bars:
-each family's setting and stop, of its wave's settings, whose neighbourhood all grew after
-costs is picked on the first half alone, then the sets of those settings are judged on the second
-half, each day's gain from its open to the next, before costs (the ladder charges them)."""
+each family's setting and stop, of its wave's settings, whose neighbourhood's lowest growth after
+costs is highest is picked on the first half alone, then the sets of those settings are judged on
+the second half, each day's gain from its open to the next, before costs (the ladder charges
+them)."""
 
 from __future__ import annotations
 
@@ -77,7 +78,8 @@ def _near(family: str, setting: tuple[int, ...]) -> Iterator[tuple[int, ...]]:
 
 def _pick(family: str, early: Sequence[Bar]) -> Pick:
     """The setting and stop, of the family's wave, whose lowest growth after costs among itself
-    and its neighbours under that stop is highest; a tie goes to its own growth."""
+    and its neighbours under that stop is highest; a tie goes to its own growth. One with no
+    neighbour that could be called is never picked: nobody can tell it from a lone peak."""
     settings = search_waves.settings(family)
     opens, grew, looked = [bar.open for bar in early], {}, 0
     for setting, stops in zip(settings, cell.family(family, early, settings), strict=True):
@@ -86,12 +88,14 @@ def _pick(family: str, early: Sequence[Bar]) -> Pick:
             if not isinstance(decided, str):
                 gains = daily_gains(trades_of(decided, opens), early)
                 grew[setting, stop.value] = float(np.prod(1 + gains))
-    if not grew:
-        raise ValueError(f"{family}: no setting of its wave could be called on the early years")
-    _, _, best, stopped = max(
-        (min(grew[n, stop] for n in _near(family, s) if (n, stop) in grew), own, s, stop)
-        for (s, stop), own in grew.items()
-    )
+    scored = []
+    for (s, stopped), own in grew.items():
+        beside = [grew[n, stopped] for n in _near(family, s) if n != s and (n, stopped) in grew]
+        if beside:
+            scored.append((min(own, *beside), own, s, stopped))
+    if not scored:
+        raise ValueError(f"{family}: no setting and neighbour could be called on the early years")
+    _, _, best, stopped = max(scored)
     return best, stopped, looked
 
 
