@@ -1,0 +1,52 @@
+card = "trend/g654-old-code-chaikin-money-flow.md"
+card_sha256 = "a0e4dbc796c57c7565907bd27390b5a64c5cc3c28d6007427e780642408abeb8"
+variant = "the old house code's rule, SPY or out; its numbers untrusted, so no figure is printed"
+tried = ["money flow over 0.05", "money flow over 0.20"] # the code's other two levels
+lines = ["SPY"] # the code trades every ticker; the fund is ours
+when = "every_close"
+fill = "next_open"
+prices = "with_dividends"
+entry = "chaikin_money_flow_over"
+exit = "close_below_average"
+stop = "fixed_stop" # at or under 94 per cent of the buying signal's close
+filters = ["bar_or_later", "close_above_average"]
+
+[params]
+entry = { n = 20, level = "0.10" }
+exit = { n = 50 }
+stop = { pct = 6 }
+filters = [{ n = 121 }, { n = 50 }]
+
+[[cases]] # the page: closes high in ten rising days buy after day 133; the wide day 141 sells
+before = { bars = 130, close = 100, beyond = 1 }
+bars = [
+    [102, 100.5, 101.9],
+    [103, 101.5, 102.9],
+    [104, 102.5, 103.9],
+    [105, 103.5, 104.9],
+    [106, 104.5, 105.9],
+    [107, 105.5, 106.9],
+    [108, 106.5, 107.9],
+    [109, 107.5, 108.9],
+    [110, 108.5, 109.9],
+    [111, 109.5, 110.9],
+    [110, 90, 99],
+]
+wants = [0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0]
+
+[[cases]] # the page: the same rise closing low in each day buys nothing
+before = { bars = 130, close = 100, beyond = 1 }
+bars = [
+    [103, 100.5, 101.2],
+    [104, 101.5, 102.2],
+    [105, 102.5, 103.2],
+    [106, 103.5, 104.2],
+    [107, 104.5, 105.2],
+    [108, 105.5, 106.2],
+    [109, 106.5, 107.2],
+    [110, 107.5, 108.2],
+    [111, 108.5, 109.2],
+    [112, 109.5, 110.2],
+    [110, 90, 99],
+]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
