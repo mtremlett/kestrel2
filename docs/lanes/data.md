@@ -304,3 +304,8 @@ A refusal other than "slow down" names that company and asks the next. A page ke
 symbol, and an answer for another company number is refused rather than relabelled.
 Broker-silence (data-quality-broker-silence), his "always go with recommended": the pattern-15 twin
 line naming `desk/backfill.py` is now on main; the reopened fix is that box's, not this change's.
+
+## 28 Dec: a geared fund's untraded dollar day refused on entry (RB-1108)
+Options: judge every geared day (refused: a geared fund can truly move by a third) or only a day
+with no volume (taken, the box's words). Broker-silence, his "always go with recommended": the
+pattern-15 twin line naming `desk/backfill.py` is on main; nothing to change here.
