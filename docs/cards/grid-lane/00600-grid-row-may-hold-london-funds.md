@@ -1,0 +1,4 @@
+- [ ] **URGENT A ladder row may name London funds beside one another** Part of RB-1032. 27 researched pages wait for this.
+  Must be true: a card row whose lines are all London funds of the desk's list is read and answered on London's sessions, its prices in the unit the store keeps; a United States row holds what it held; a row mixing the two markets still waits, saying so.
+  Seen failing: 28 Dec 2026, read on main: the board lists only United States funds, so a London fund is told as no fund of the desk's list. Done when: the test runs a planted two-fund London row and finds the holdings worked out by hand.
+  {id: grid-row-may-hold-london-funds; outcome: ag; goal: AG; files: lab/card_board.py, tests/unit/test_lab_card_board.py; evidence: his-2026-12-22; check: tests/unit/test_lab_card_board.py::test_a_row_of_london_funds_is_answered_on_london_sessions}
