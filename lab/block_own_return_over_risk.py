@@ -13,8 +13,6 @@ from statistics import fmean, stdev
 
 from desk.store import Bar
 from lab.block_base import DAYS_RANGE, Block, Kind, Param, Spot
-from lab.block_stops import _Walked
-from lab.judge_luck import DAYS_A_YEAR
 
 
 class _Closes:
@@ -36,7 +34,7 @@ class _Closes:
         swing = stdev(log(now / before) for before, now in zip(last, last[1:], strict=False))
         if swing == 0:
             return None
-        return (closes[-1] / closes[-self._gain - 1] - 1) / (swing * sqrt(DAYS_A_YEAR))
+        return (closes[-1] / closes[-self._gain - 1] - 1) / (swing * sqrt(252))  # the page's year
 
     def average(self) -> float | None:
         """The plain average of the last `mean` closes; None before there are that many."""
@@ -75,21 +73,17 @@ class RiskGoneOrUnderAverage(Block):
         return lost or (average is not None and float(bar.close) < average)
 
 
-class TrailFromSignal(_Walked):
+class TrailFromSignal(Block):
     """Fires on a close at or under `pct` per cent below the highest close since the signal's own
     bar, the last one seen out, that bar's close in."""
 
     def __init__(self, pct: Decimal) -> None:
-        super().__init__()
-        self._keep = 1 - Decimal(pct) / 100
+        self._keep, self._top = 1 - Decimal(pct) / 100, Decimal(0)
 
-    def start(self, bought: Bar) -> Decimal | None:
-        """The level under the signal's close."""
-        return bought.close * self._keep
-
-    def walk(self, bar: Bar, level: Decimal) -> Decimal:
-        """The level raised under a higher close, never lowered."""
-        return max(level, bar.close * self._keep)
+    def see(self, bar: Bar, holding: bool) -> bool:
+        """Shown the next bar: whether the block fires."""
+        self._top = max(self._top, bar.close) if holding else bar.close
+        return holding and bar.close <= self._top * self._keep
 
 
 _SCORE_LEVEL = Param(Decimal, 0, 10)  #: a score's level: the old code's grid was 0.5, 1 and 2
