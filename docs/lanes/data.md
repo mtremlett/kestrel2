@@ -330,3 +330,9 @@ page left unanswered, or a fetch cut at its time, was not timed. A batch whose p
 unanswered now reads 0 pages a minute (asked, none answered: a measured nought); one that asked
 no page still has no speed. Options: that, or no speed for it (hides a silent broker). Taken on
 his "always go with recommended". Broker-silence: already on main (entries above).
+
+## 28 Dec: a held day re-answered off-unit (data-held-day-reanswered-off-unit-noted-not-fault)
+Only an archive answer off the held days either side, for a day whose held close agrees with
+them, is a doubted re-answer: noted on stderr, never FAULT. A held day itself off, or with no
+held day beside it to judge it by, stays a fault. Options: that, or doubt every held day (hides
+a bad store). Taken on his "always go with recommended". Broker-silence: already on main.
