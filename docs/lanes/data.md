@@ -309,6 +309,10 @@ line naming `desk/backfill.py` is now on main; the reopened fix is that box's, n
 Options: judge every geared day (refused: a geared fund can truly move by a third) or only a day
 with no volume (taken, the box's words). Broker-silence, his "always go with recommended": the
 pattern-15 twin line naming `desk/backfill.py` is on main; nothing to change here.
+Also here: the nightly gap test asked the quality job about every polled line, 422 s on this busy
+PC in the run that hit the ship check's 90 s cut; it now asks about its two lines (8 to 183 s, by
+the PC's load), every assertion kept. Options: that, or a longer cut in `check.py` (refused: a
+guard, and the slow test was the cause measured).
 
 ## 28 Dec: the price fill keeps the broker's speed (data-store-fill-batch-record-tells-pages-a-minute)
 Decided on his standing ruling ("always go with recommended"). A page counts as answered unless

@@ -19,7 +19,7 @@ import pyarrow as pa  # type: ignore[import-untyped]  # ships no stubs
 import pyarrow.parquet as pq  # type: ignore[import-untyped]  # ships no stubs
 import pytest
 
-from desk import archive, backfill, bars, history, venues
+from desk import archive, backfill, bars, history, quality, venues
 from desk.bars import Five, Source
 from desk.lines import LINES, Line
 from desk.store import Bar, Refused
@@ -212,6 +212,8 @@ def test_the_nightly_gaps_entry_fills_a_broker_missing_london_day_from_local_sto
 ) -> None:
     _no_network(monkeypatch)
     iitu, vhyg = (next(x for x in LINES if x.symbol == s) for s in ("IITU", "VHYG"))
+    for polled in ("POLLED_LINES", "LINES"):  # the job itself, over the two lines asked about
+        monkeypatch.setattr(quality, polled, (iitu, vhyg))
     days, hole = venues.sessions("LSE", date(2026, 11, 2), date(2026, 11, 16)), date(2026, 11, 12)
     with bars.writing(tmp_path / bars.LIVE, Source.IBKR) as held:
         for line in (iitu, vhyg):  # VHYG has no Stooq file: named, and IITU still filled
