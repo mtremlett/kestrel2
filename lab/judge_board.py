@@ -817,7 +817,7 @@ def _asked_for(argv: Sequence[str]) -> tuple[str | None, bool]:
 def _lacking(name: str, door: Callable[[Line], Sequence[Bar]]) -> str | None:
     """The first of the board's funds with a session of the last year missing, and which, by days
     alone: no look is spent on a year not there. A card's row is asked on its own, if at all."""
-    if find_row.named(name):
+    if find_row.is_find(name):
         return find_row.SEALED
     if name in card_board.names():
         if why := card_board.gate(name):

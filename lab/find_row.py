@@ -39,9 +39,15 @@ NO_TICKET = "a find of the search has no paper ticket yet: no London fund on fil
 SEALED = "a find's last year stays sealed until a seat rules on it"
 
 
+def is_find(name: str) -> bool:
+    """Whether a name is a find's, whole or not: asked of every kept answer, where one the search
+    could no longer make (its family's range has changed since) must stop no other's."""
+    return name.startswith(grid_queue.FIND_HEAD)
+
+
 def named(name: str | None) -> Entry | None:
     """The find a name says, or None for any other name; one that is not whole is refused."""
-    if name is None or not name.startswith(grid_queue.FIND_HEAD):
+    if name is None or not is_find(name):
         return None
     try:
         _, family, values, venue, *symbol, timeframe, stop, tries = name.split("-")
@@ -67,7 +73,11 @@ def unasked(entry: Entry) -> str:
         return "its line is the ladder's cash"
     if line.leverage != 1 or line.factor != 1:
         return "its line is leveraged or short, and the market rung is not given its index"
-    return ""
+    try:
+        whole = named(entry.name) == entry
+    except Refused:  # reason: the words below say it, and the board refuses the name if asked
+        whole = False
+    return "" if whole else "its setting or stop is none the search walks now"
 
 
 def names(env: Mapping[str, str]) -> tuple[str, ...]:
@@ -87,8 +97,8 @@ def _decided(entry: Entry, bars: Sequence[Bar], days: Sequence[date], wide: int)
     """What the find holds after the close of each of `days`, by the search's engine: its line from
     the close that says buy to the one before the close that says sell. The bars must end on
     exactly those days, or a decision would be priced on another day's close."""
-    if odd := [d for d, bar in zip(days, bars[-len(days) :], strict=True) if d != bar.day]:
-        raise card_board.Waits(f"{card_board.WAITS}{entry.line}: no one bar a day, first {odd[0]}")
+    if [bar.day for bar in bars[-len(days) :]] != list(days):
+        raise card_board.Waits(f"{card_board.WAITS}{entry.line}: not one bar for each day")
     ints = tuple(int(value) for value in entry.setting)
     decided = cell.family(entry.family, bars, [ints])[0][Overlay(entry.stop)]
     if isinstance(decided, str):
@@ -111,7 +121,7 @@ def _true_moves(line: Line, closes: Grid, days: Sequence[date], door: Door) -> N
         for n, day in enumerate(map(str, days)):
             if n and day in moves:
                 before, on = (int(pence) for pence in closes[n - 1 : n + 1, at])
-                if abs(on - before * moves[day]) <= (1 + moves[day]) / 2:
+                if before and on and abs(on - before * moves[day]) <= (1 + moves[day]) / 2:
                     moves[day] = on / before
         judge_rung_command.TRUE[f"line-{at}"] = moves
 
@@ -136,8 +146,8 @@ def row(entry: Entry, door: Door, take: Callable[..., tuple[str, ...]]) -> tuple
         decided = _decided(entry, bars, days, len(funds) + 1)
     except card_board.Waits as lacks:
         return (f"{entry.name}: {lacks}",)
-    except ValueError as why:  #: the door's own word for a line it lacks
-        return (f"{entry.name}: {card_board.WAITS}{line.symbol} is not held: {why}",)
+    except ValueError as why:  #: the door's own word for a line it lacks, or the engine's
+        return (f"{entry.name}: {card_board.WAITS}{line.symbol} is not held or not read: {why}",)
 
     def cut(sessions: int) -> Grid:
         known = [bar for bar in bars if bar.day <= days[sessions - 1]]

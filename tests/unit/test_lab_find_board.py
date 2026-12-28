@@ -69,3 +69,11 @@ def test_a_find_is_judged_on_days_after_its_search_alone_and_under_every_try(
     assert len(said) == 3
     assert "LSE-VUSA" in said[0] and "15 tries" in said[0] and "waits" in said[0]
     assert pooled.line in said[2] and "not judged" in said[2]
+
+    def lacks(line: Line) -> Sequence[Bar]:
+        raise ValueError(f"{line.symbol} is not held")
+
+    monkeypatch.setattr("lab.history_bars.Daily", lambda *_, **__: lacks)
+    assert find_board.main([], {"KESTREL2_DATA": str(tmp_path)}) == 0
+    said = capsys.readouterr().out.splitlines()  #: a line not held stops no other
+    assert len(said) == 3 and "not judged, VUSA is not held" in said[0]

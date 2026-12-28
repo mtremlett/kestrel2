@@ -162,7 +162,7 @@ def barred(strategy: str) -> str:
     frozen, or the desk cannot trade it as it was judged; a find of the search never yet; "" when it
     may, or it is neither."""
     if strategy not in card_board.names():
-        return find_row.NO_TICKET if find_row.named(strategy) else ""
+        return find_row.NO_TICKET if find_row.is_find(strategy) else ""
     if why := card_board.gate(strategy):
         return why
     row = card_rows.one(strategy, card_rows.CARDS)

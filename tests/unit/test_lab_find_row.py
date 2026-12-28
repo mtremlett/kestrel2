@@ -35,6 +35,7 @@ from lab import (
     judge_tries,
     universe,
 )
+from lab.grid_finds import Found, Kind
 from lab.grid_queue import Entry
 from lab.judge_book import FULL
 from lab.judge_holdings import Holdings
@@ -187,7 +188,7 @@ def test_a_find_answered_under_fewer_tries_is_asked_again_under_the_larger_count
 ) -> None:
     """Picked again from more tries, the answer under the smaller count no longer stands for it."""
     file, env = tmp_path / grid_queue.WAITING_FILE, {"KESTREL2_DATA": str(tmp_path)}
-    found = grid_queue.Found(grid_queue.Kind.FIND, FIND.setting, "a find")
+    found = Found(Kind.FIND, FIND.setting, "a find")
     where = {"family": FAMILY, "line": FIND.line, "timeframe": "daily", "stop": FIND.stop}
     grid_queue.add(file, found, tries=FIND.tries, **where)
     monkeypatch.setattr(judge_results, "newest", lambda _: {FIND.name: {"verdict": "refused"}})
@@ -218,6 +219,55 @@ def test_a_line_whose_bars_are_not_the_boards_days_waits_and_is_never_priced_a_d
 
     (said,) = judge_board.command(held, RAN, only=FIND.name, take=take)
     assert "WAITS DATA" in said
+
+
+STALE = [
+    FIND.name.replace("-30-", "-300-"),
+    FIND.name.replace(FAMILY, "gone"),
+    FIND.name.replace("-30-", "--1.5-"),
+    "find-torn",
+]
+
+
+@pytest.mark.parametrize("stale", STALE)
+def test_a_kept_answer_of_a_find_the_search_no_longer_makes_stops_no_other(
+    stale: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its family's range changed since, or its name is not whole: the ranking, the tickets and the
+    pound figures pass it by as any find, and every other strategy is still ranked."""
+    monkeypatch.setattr(judge_trial, "sound", lambda _: {stale: {}, "a rule": {}})
+    monkeypatch.setattr(judge_results, "newest", lambda _: {stale: {}, "a rule": {}})
+    monkeypatch.setattr(judge_top, "why_out", lambda _: "")
+    asked: list[str] = []
+
+    def ranked(names: list[str], *_: object) -> tuple[date, str, dict[str, object]]:
+        asked.extend(names)
+        return RAN, "up", {}
+
+    monkeypatch.setattr(judge_top, "ranked", ranked)
+    out = judge_top.rank(tmp_path, door, datetime(2026, 12, 28))["out"]
+    assert asked == ["a rule"] and "its own funds" in out[stale]
+    assert judge_ticket.barred(stale) == find_row.NO_TICKET
+    assert isinstance(judge_traded.read(stale, door, {}), judge_traded.NotJudged)
+    assert judge_board._lacking(stale, door) == find_row.SEALED
+
+
+def test_every_find_listed_is_one_the_board_accepts_and_an_odd_line_stops_no_other(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A setting off the range, below nothing or not whole, and a family gone, are on the list and
+    never among the names; a line that is no find is said and passed over; the good one is named."""
+    where = ["US-GLD", "daily", FIND.stop, 9]
+    gone = [[FAMILY, s, *where] for s in ([300], [-1], ["30.5"], [30, 30])]
+    odd = [7, {"a": 1}, [FAMILY, [30]], [FAMILY, ["x"], *where], [[], [30], *where]]
+    lines = [*gone, ["gone", [30], *where], *odd, [FAMILY, [30], *where]]
+    file = tmp_path / grid_queue.WAITING_FILE
+    file.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+    entries = grid_queue.waiting(file)
+    assert len(entries) == 6 and capsys.readouterr().err.count("no find") == len(odd)
+    assert all("none the search walks" in find_row.unasked(entry) for entry in entries[:-1])
+    names = find_row.names({"KESTREL2_DATA": str(tmp_path)})
+    assert names == (entries[-1].name,) and find_row.named(names[0]) == entries[-1]
 
 
 def test_a_find_never_joins_the_candidates_nor_moves_the_mark_the_others_are_picked_at() -> None:

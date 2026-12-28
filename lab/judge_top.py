@@ -134,7 +134,7 @@ def rank(data: Path, door: Door, at: datetime, fresh: Door | None = None) -> dic
     form = "a month-end form is ranked only as its daily strategy"
     out |= {name: form for name in out if name.endswith(AT_MONTH_ENDS_TAIL)}
     own = "a card's row or a find trades its own funds and is not ranked among the ten kinds yet"
-    out |= {name: own for name in out if name in card_board.names() or find_row.named(name)}
+    out |= {name: own for name in out if name in card_board.names() or find_row.is_find(name)}
     day, now, figures = ranked([n for n, why in out.items() if not why], door, weather.trend)
     if fresh:
         shares = judge_board.funds()[0]

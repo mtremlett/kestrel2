@@ -89,7 +89,11 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
         elif entry.timeframe != store.DAILY:
             sys.stdout.write(f"{named}: not judged, not a daily find\n")
         else:
-            got = judged(entry, door(lines[entry.line]))
+            try:
+                got = judged(entry, door(lines[entry.line]))
+            except grid_queue.ODD as why:  # told by name here: one find never stops the rest
+                sys.stdout.write(f"{named}: not judged, {why}\n")
+                continue
             sys.stdout.write(f"{named}: {got.tries} tries, {got.trades} trades, {got.answer}\n")
     return 0
 

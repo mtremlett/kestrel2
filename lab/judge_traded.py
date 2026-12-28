@@ -190,7 +190,7 @@ def read(name: str, door: Door, rates: Rates) -> Traded | NotJudged:
     """One strategy's dollar figure and its figure on the London lines it would hold, over the same
     days; NOT JUDGED, the line named, when one it has ever held is lacking or too short, and for a
     faithful card's row, which trades its own funds and never the board's ten kinds."""
-    if name in card_board.names() or find_row.named(name):
+    if name in card_board.names() or find_row.is_find(name):
         return NotJudged(
             "a card's row or a find trades its own funds, and no London line is chosen for them"
         )

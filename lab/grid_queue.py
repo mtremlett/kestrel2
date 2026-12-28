@@ -13,7 +13,8 @@ third, every trade after both legs' costs by the first rung's own rule. The plat
 centre on the family's `declared` grid, never on the settings that happened to be tried, so two
 far-apart ones are no neighbours. A find goes on with the count of every try of the whole search,
 on every line of every family, for it was picked from them all: as the search goes on, each run
-raises every find that stands to the count of that day. A trade still open, or straddling
+raises every find on the list to the count of that day, whatever its file
+says since. A trade still open, or straddling
 the cut, is counted in neither third. A file named for a time frame (`-1h`) is judged on its bars.
 `python -m lab.grid_queue` judges the data folder's grind on sealed prices, each file once at each
 size under the same code, so a stopped run carries on; a file it cannot judge is named with its
@@ -65,6 +66,9 @@ CANNOT_STAND = "no plateau can stand yet: no setting has every neighbour of its 
 #: The family that names every cell: only its name tells settings apart.
 NAMING_FAMILY = "price_vs_ema_vs_time"
 
+#: What reading a line whole but not of the shape it was written in raises.
+ODD = (ValueError, TypeError, ArithmeticError, LookupError)
+
 #: A closed trade: the bar it was bought on, the bar it was sold on, the two prices.
 Made = tuple[int, int, Decimal, Decimal]
 
@@ -115,15 +119,19 @@ def add(
 
 def waiting(path: Path) -> tuple[Entry, ...]:
     """The list read back, in order, each find once under the most tries it was picked from; a line
-    cut short is named and passed over; no file is empty."""
+    cut short, or one that is no find, is named and passed over; no file is empty."""
     if not path.exists():
         return ()
     with path.open(encoding="utf-8") as kept:
         rows = list(grind_tries.whole(path, kept))
     most: dict[Entry, int] = {}
-    for f, s, ln, tf, st, n in rows:
-        find = Entry(f, _value_back(s), ln, tf, st, 0)
-        most[find] = max(n, most.get(find, 0))
+    for row in rows:
+        try:
+            f, s, ln, tf, st, n = row
+            find = Entry(f, _value_back(s), ln, tf, st, 0)
+            most[find] = max(n, most.get(find, 0))
+        except ODD as fault:  # told by name here: one odd line never stops the rest
+            sys.stderr.write(f"passed over {path}, no find: {row}: {fault}\n")
     return tuple(replace(find, tries=n) for find, n in most.items())
 
 
@@ -331,7 +339,8 @@ def _kept(judged: Path) -> dict[str, tuple[int, str]]:
         return {}
     with judged.open(encoding="utf-8") as lines:
         rows = [line.rstrip("\n").split("\t") for line in lines]
-    return {row[0]: (int(row[1]), row[2]) for row in rows if len(row) == 4 and row[3] == LINE_WHOLE}
+    good = (row for row in rows if len(row) == 4 and row[3] == LINE_WHOLE and row[1].isdecimal())
+    return {row[0]: (int(row[1]), row[2]) for row in good}
 
 
 def judge_kept(
@@ -351,8 +360,8 @@ def judge_kept(
         try:
             asked = _asked(file, frames)
             said = _judge_file(file, frames[asked[2]], path, asked, tries)
-        except ValueError as fault:  # told by name below and in main's red end, never dropped
-            refused[name] = str(fault)
+        except ODD as fault:  # told by name below and in main's red end, never dropped
+            refused[name] = str(fault) or type(fault).__name__
             continue
         known[name] = size, said
         with judged.open("a", encoding="utf-8") as out:  #: begun anew after one cut short

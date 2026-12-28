@@ -48,11 +48,11 @@ def notes_of(file: Path, older: bool = False) -> dict[str, Note]:
         return {}
     size = file.stat().st_size
     with note.open(encoding="utf-8") as kept:
-        read: dict[str, list[Any]] = next(whole(note, kept), {})
+        read: Any = next(whole(note, kept), {})
     return {
         k: n
-        for k, v in read.items()
-        if len(v) == 6 or (older and len(v) == 5)
+        for k, v in (read.items() if isinstance(read, dict) else ())
+        if isinstance(v, list) and (len(v) == 6 or (older and len(v) == 5))
         if (n := Note(*v, *([False] * (6 - len(v))))).size == size
     }
 
@@ -67,5 +67,5 @@ def tries(folder: Path) -> int:
             continue
         with file.open(encoding="utf-8") as kept:
             next(kept, None)
-            total += sum(len(rows) for rows in whole(file, kept))
+            total += sum(len(rows) for rows in whole(file, kept) if isinstance(rows, list))
     return total

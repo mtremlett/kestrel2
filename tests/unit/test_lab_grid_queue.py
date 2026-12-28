@@ -373,6 +373,24 @@ def test_a_torn_or_empty_kept_file_is_named_and_every_other_files_find_still_joi
     assert [(e.line, e.tries) for e in grid_queue.waiting(path)] == [("US-SPY", 10)]
 
 
+def test_a_whole_line_of_another_shape_in_any_record_stops_no_other_file(tmp_path: Path) -> None:
+    """A row that is a number in one kept file, a note that is a list and a said size that is a
+    word: the file is refused by name, and the other's find still joins with the tries counted."""
+    bars, path, folder = _flat(1500), tmp_path / "waiting.jsonl", tmp_path / "grind"
+    earns: dict[Setting, bool] = dict.fromkeys(((24,), (27,), (30,), (33,), (37,)), True)
+    for name in ("GLD", "SPY"):
+        _file(folder, f"{FAMILY}-US-{name}", bars, earns)
+    with (folder / f"{FAMILY}-US-GLD.jsonl").open("a", encoding="utf-8") as odd:
+        odd.write("7\n")
+    (folder / f"{FAMILY}-US-GLD.note").write_text("[1]", encoding="utf-8")
+    (folder / f"{FAMILY}-US-SPY.note").write_text('{"all": 7}', encoding="utf-8")
+    judged = tmp_path / grid_queue.JUDGED_FILE.format(grid_queue._code())
+    judged.write_text(f"{FAMILY}-US-SPY.jsonl\tsize\tfind\t.\n", encoding="utf-8")
+    refused, _ = grid_queue.judge_kept(folder, lambda _line: bars, path)
+    assert list(refused) == [f"{FAMILY}-US-GLD.jsonl"]
+    assert [(e.line, e.tries) for e in grid_queue.waiting(path)] == [("US-SPY", 10)]
+
+
 def test_a_torn_line_of_the_list_is_named_and_neither_it_nor_the_next_find_is_in_the_way(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
