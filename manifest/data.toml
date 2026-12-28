@@ -60,4 +60,5 @@
 "lab/headstart_matrix.py" = "the old Stooq matrices' 15-minute, 30-minute and hourly arrays as a head start: read-only, named by their start in UTC, vouched for by their day, cleaned by the one store and let into the two databases under their own source"
 "desk/weather.py" = "the market weather recorded before it acts: each line's realised volatility, one reading a day from the closes up to that day, kept in a file nothing that trades reads"
 "desk/accounts.py" = "a company's own figures from the regulator's free file, each read with the day it was filed and known only from the day after, a restatement never seen early, a figure with no filing day or no number refused by name"
+"desk/sec.py" = "the one reader of the SEC's two free sites: the operator's contact address, read from the data folder as it asks, goes to those two and no other, no redirect followed, none of it in an error"
 "desk/accounts_store.py" = "the companies' figures kept in the long price database, each company whole or not at all through the store's own lock and named wait, asked for once a day and again only when owed, a refused file named; no price table touched"
