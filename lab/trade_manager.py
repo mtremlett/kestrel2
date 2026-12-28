@@ -11,11 +11,13 @@ from desk.store import Bar
 @dataclass(frozen=True)
 class Plan:
     """The caller's numbers: the part sold, the first session it may be sold in (the buy's day is
-    session one) and the days of the trailing average."""
+    session one), the days of the trailing average and, if named, the gain on the price paid (a part
+    of it) at whose reach the part is sold in place of at a close over the price paid."""
 
     part: Decimal
     first: int
     days: int
+    gain: Decimal | None = None
 
 
 @dataclass(frozen=True)
@@ -50,11 +52,16 @@ def _under(bars: Sequence[Bar], at: int, days: int) -> bool:
     return bars[at].close * days < sum(b.close for b in bars[at + 1 - days : at + 1])
 
 
-def _part(bar: Bar, session: int, bought: Decimal, shares: int, plan: Plan) -> int | None:
-    """The shares the part sale takes at this close, or None while it still waits."""
-    if session < plan.first or bar.close <= bought:
+def _part_price(bar: Bar, session: int, bought: Decimal, plan: Plan) -> Decimal | None:
+    """The price the part sells at on this bar, or None while it still waits: the close over the
+    price paid; with a gain named, the price with the gain on it (the open when over it) on a day
+    after the buy's whose high reaches it."""
+    if session < plan.first:
         return None
-    return int(shares * plan.part)
+    if plan.gain is None:
+        return bar.close if bar.close > bought else None
+    target = bought * (1 + plan.gain)
+    return max(bar.open, target) if session > 1 and bar.high >= target else None
 
 
 def sales(
@@ -73,9 +80,10 @@ def sales(
             return [*made, Sale(at, price, held, "stop")]
         if parted:
             trailed_out = _under(bars, at, plan.days)
-        elif (part := _part(bar, at - entry + 1, bought, shares, plan)) is not None:
+        elif (price := _part_price(bar, at - entry + 1, bought, plan)) is not None:
+            part = int(shares * plan.part)
             if part:
-                made.append(Sale(at, bar.close, part, "part"))
+                made.append(Sale(at, price, part, "part"))
             level, held, parted = bought, held - part, True
             if not held:
                 break
