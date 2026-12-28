@@ -3,6 +3,7 @@
 import ast
 import importlib
 import json
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -12,11 +13,12 @@ from last_year import answered
 
 from desk import orders
 from desk.command import CAPITAL
-from desk.lines import TAG
+from desk.lines import TAG, Line
 from desk.store import Bar
 from desk.strategy import Action, Decision
 from lab import judge_board as jb
 from lab import judge_counted, judge_final, judge_results, search_door
+from lab import judge_ticket as jt
 from lab.judge_book import FULL
 
 FOUND = datetime(2026, 12, 21)
@@ -137,3 +139,32 @@ def test_a_rule_of_the_frozen_list_the_board_passed_gets_its_paper_ticket_from_i
     frozen.write_text(f'[code]\n"{name}" = "changed since"\n', encoding="utf-8")
     with pytest.raises(ValueError, match=f"{name} is refused: its code"):
         judge_ticket.make(name, lambda ln: planted[ln.symbol], tmp_path, Decimal("0.8"), now=AFTER)
+
+
+def test_a_card_row_waits_for_a_jump_nobody_checked_in_a_fund_it_holds_or_reads(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """RB-1090: the check answered nothing for every card, so a card would buy on a split.
+    The bond race card holds SPY and TLT and only reads IEF; the jumped fund alone may be sold."""
+    jumped_fund = ["IEF"]
+
+    def jumped(door: jt.Door, fund: Line) -> tuple[str, jt.Door]:
+        return (f"{fund.symbol} jumped" if fund.symbol in jumped_fund else ""), door
+
+    def door(_: Line) -> Sequence[Bar]:
+        return ()
+
+    monkeypatch.setattr(jt, "_jumped", jumped)
+    spy, tlt = jt.TWIN["SPY"], jt.TWIN["TLT"]
+    assert jt.doubt("X37", door) == jt.Wait("IEF jumped", tuple(sorted((spy, tlt))))
+    jumped_fund[:] = ["TLT"]
+    assert jt.doubt("X37", door) == jt.Wait("TLT jumped", (spy,))
+    jumped_fund[:] = ["GLD"]
+    assert jt.doubt("X37", door) == jt.Wait("", ()), "a fund it neither holds nor reads stopped it"
+    monkeypatch.undo()
+
+    def locked(_: Line) -> Sequence[Bar]:
+        raise ValueError("the store is locked")
+
+    with pytest.raises(jt.Late, match="cannot be read now"):  #: never "no jump", never a sale
+        jt.doubt("X37", locked)
