@@ -1365,6 +1365,11 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   Seen failing: 28 Dec 2026, on main the walk takes only a count of lines, and each line's combinations sit in a file of their own that no command reads back.
   Done when: the test keeps three lines' results, asks for them, and finds the three totals, the set kept on two lines told first with both names, the set kept on one line after it, and every file unchanged.
   {id: grid-walk-results-tell-which-combinations-held; outcome: ag; goal: AG; files: lab/grid_walk.py, tests/unit/test_lab_grid_walk_told.py; evidence: his-2026-12-26; check: tests/unit/test_lab_grid_walk_told.py::test_the_walks_results_tell_which_combinations_held_and_on_how_many_lines}
+- [ ] **The hourly pairs' results keep what each pair made on the earlier years and on the later years apart** Part of RB-697. It serves his question of 26 December: how can i see the results? A pair that made its money only long ago must be seen as such.
+  Must be true: each line's kept hourly pair results give, beside the whole gain after costs, the gain of the trades bought in the earlier half of the line's days and the gain of those bought in the later half, and the day the later half begins. The two halves together make the whole gain. Nothing is chosen or judged by it, and the sealed last year stays unread.
+  Seen failing: 28 Dec 2026, on main each kept pair holds one gain for all its years, so none can be told to have held up later.
+  Done when: the test runs the command on a planted line and finds, for every pair, the earlier and later gains worked out from its trades either side of the middle day, the two compounding to the whole gain, and the middle day kept with them.
+  {id: grid-hourly-pairs-keep-earlier-and-later-years-apart; outcome: ag; goal: AG; files: lab/grid_mtf_search.py, tests/unit/test_lab_grid_mtf_halves.py; evidence: his-2026-12-26; check: tests/unit/test_lab_grid_mtf_halves.py::test_each_kept_pair_tells_its_earlier_and_later_years_apart}
 
 ### The rungs lane's book
 
