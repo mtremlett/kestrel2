@@ -16,15 +16,18 @@ from desk import book, day_money, halt, venues
 from desk.book_fills import carried_on
 from desk.book_parts import Rows, read_once
 from desk.halt import Blocker
-from desk.lines import TRADED, Line
+from desk.lines import TRADED, YARDSTICK, Line
 from desk.orders import Charges, Settings, is_zoo, moves, order_id_of, pennies
-from desk.risk import Standing, Unrated
+from desk.risk import Restart, Standing, Unrated, restart_refused
 from desk.store import Bar
 from desk.store_parts import upto
 from desk.strategy import STRATEGIES, Action, Decision
+from desk.trend import INDEX, TREND_SESSIONS
 
 RECORDS = "records.csv"
 FALL_RELEASE = "fall_release.txt"  #: his word, one ISO date: the fall counts from that day on
+FALL_CAUSE = "fall_cause.txt"  #: one line: the fall's day (ISO), then what caused it
+FALL_PASSED = "fall_restarted.txt"  #: the last day of the fall the restart rule has let by
 FX = ("currency", "interest")
 MONEY = ("day", "profit", *Charges.__dataclass_fields__, "market", "worth", "counted", "heat", *FX)
 PARTS = ("own", "zoo", "inc", "own_worth", "zoo_worth", "inc_worth")  #: by Side: profit, then worth
@@ -328,10 +331,7 @@ def _fall(
     """The pounds the desk's records so far stand below their highest running total (AG-05); the
     zoo's own standing is never charged it (0). HIS RELEASE LIFTS IT: with a date in
     FALL_RELEASE the running total starts on that day, so the fall halt holds until he gives it."""
-    file = root / FALL_RELEASE
-    text = file.read_text("utf-8").strip() if file.exists() else ""  # bounded: one date, his hand
-    since = _release(text) if text else date.min
-    since = since if since <= day else date.min  # a release not yet given lifts nothing
+    since = _released(root, day)
     if zoo:
         return Decimal(0)
 
@@ -351,6 +351,70 @@ def _fall(
         fresh(kept) if made else carried_on(("fall", root, since), tuple(kept), fresh, more)
     )
     return peak - total
+
+
+def _released(root: Path, day: date) -> date:
+    """The day the fall is counted from: his release, once given, else the first of all."""
+    file = root / FALL_RELEASE
+    text = file.read_text("utf-8").strip() if file.exists() else ""  # bounded: one date, his hand
+    since = _release(text) if text else date.min
+    return since if since <= day else date.min  # a release not yet given lifts nothing
+
+
+def restart(
+    root: Path, saved: Mapping[str, Sequence[Bar]], day: date, settings: Settings
+) -> Restart | str | None:
+    """THE RESTART RULE'S RECORD for the desk's own buys (RB-1014): None if its records since his
+    release never stood at the fall limit, or the rule has let that fall by (kept, so a later dip
+    of the index holds nothing); in words if the rule cannot be read. The cause must be
+    dated within the last such fall: from its first day at the limit, since the book's high, to
+    its last."""
+    if not (fall := _last_fall(root, day, settings.capital * settings.peak_fall)):
+        return None
+    first, last = fall
+    passed = root / FALL_PASSED
+    if passed.exists() and passed.read_text("utf-8") == str(last):  # bounded: one date
+        return None
+    file = root / FALL_CAUSE
+    text = file.read_text("utf-8").strip() if file.exists() else ""  # bounded: one line, his hand
+    on, _, words = text.partition(" ")
+    try:
+        written = bool(text) and first <= date.fromisoformat(on) <= last
+    except ValueError:
+        words = ""
+    if text and (not words.strip() or "\n" in text):
+        return (
+            f"restart refused: {FALL_CAUSE} must be one line, an ISO date then the cause: {text!r}"
+        )
+    bars = saved.get(INDEX["US"]) or saved.get(YARDSTICK.symbol) or ()
+    bars = bars[: upto(bars, day - timedelta(1))]
+    if len(bars) < TREND_SESSIONS:
+        return (
+            f"restart refused: the S&P 500 has {len(bars)} closes to read, under {TREND_SESSIONS}"
+        )
+    since = len(venues.sessions("LSE", last + timedelta(1), day - timedelta(1)))
+    average = sum((b.close for b in bars[-TREND_SESSIONS:]), Decimal(0)) / TREND_SESSIONS
+    rule = Restart(since, bars[-1].close, average, written)
+    if not restart_refused(rule):
+        passed.write_text(str(last), "utf-8")
+    return rule
+
+
+def _last_fall(root: Path, day: date, limit: Decimal) -> tuple[date, date] | None:
+    """The first and last day of the latest fall to the limit, a new high ending a fall."""
+    kept, since = records(root), _released(root, day)
+    old = any(r.own is None and r.zoo is None for r in kept)
+    made = _zoo_made(root) if old and any(is_zoo(f.order_id) for f in book.fills(root)) else {}
+    total = peak = Decimal(0)
+    found: tuple[date, date] | None = None
+    over = False
+    for r in (r for r in kept if r.day >= since):
+        total += _part(r, False, made)
+        if total >= peak:
+            peak, over = total, False
+        elif peak - total >= limit:
+            found, over = (found[0] if found and over else r.day, r.day), True
+    return found
 
 
 def _part(r: Record, zoo: bool, made: Mapping[date, Decimal]) -> Decimal:

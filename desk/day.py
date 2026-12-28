@@ -4,7 +4,7 @@ and publish one record. The same days run again from the same saved data give th
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from functools import cache, partial
@@ -74,10 +74,11 @@ from desk.orders import (
     thin,
     traded_value,
 )
-from desk.risk import Exposure
+from desk.risk import Exposure, Restart
 from desk.store import Bar
 from desk.store_parts import upto
 from desk.strategy import Action, Decision
+from desk.trend import by_symbol
 
 
 def run(
@@ -216,7 +217,7 @@ def trade(
     try:
         _buy_back(root, broker, settings, (day, tell), every, archive, rates, sent)
         shown = (decided, due, archive, rates, sent, live)
-        _orders(root, broker, settings, day, tell, killed, *shown)
+        _orders(root, broker, settings, day, tell, killed, *shown, market)
         apart = (root, broker, (day, tell), due, archive, rates, sent)
         _apart(zoo, incubating, *apart, market, (handed, settings, live))
     except (Crash, book.Alarm) as dead:
@@ -486,6 +487,7 @@ def _orders(
     rates: Mapping[str, Decimal],
     sent: list[book.Sent],
     live: Mapping[str, Decimal] | None,
+    market: Mapping[str, Sequence[Bar]] | None = None,
 ) -> None:
     """The sales, the zoo's yields (_yields), then the buys, each added to sent, live sizing it."""
     desks = book.own(root, book.positions(root), book.Side.DESK)  #: its shares alone, not the zoo's
@@ -505,13 +507,16 @@ def _orders(
     _blocked_week(root, archive, day, tell)
     watch = partial(_watch, root, archive, rates)  #: read again at each buy
     waiting = cache(partial(resting, root, broker, day))  #: read once, at the first buy
+    fallen = cache(
+        partial(day_parts.restart, root, by_symbol(archive, market), day, settings)
+    )  #: once a round
     for d in (d for d in decided if d.action is Action.BUY):
         line = due[d.symbol]
         price = archive[line][-1].close, rates[line.currency]
         args = (root, broker, d, line, price, settings, day, tell, watch, archive[line])
         now = (live or {}).get(d.symbol)
         made = book.intend(root, order_id_of(d), (d.strategy, d.symbol, d.day), archive[line][-1])
-        buy = _barred(d) if d.strategy in killed else _buy(*args, sent, now, waiting)
+        buy = _barred(d) if d.strategy in killed else _buy(*args, sent, now, waiting, fallen)
         answer = _answer(root, day, buy)
         book.chain(root, made, answer)
         sent.append(answer)
@@ -576,16 +581,20 @@ def _buy(
     round_: Sequence[book.Sent] = (),
     market: Decimal | None = None,
     waiting: Callable[[], Mapping[str, int]] | None = None,
+    fallen: Callable[[], Restart | str | None] | None = None,
 ) -> book.Sent:
     """One rule's buy, sized on its own side's holdings (book.side, as the send gates it) at the
     line's last close and the day's rate, and its live price (market). Not bought, and said so: a
     line held or sold this morning, or one no ISA can hold or no retail customer may buy
-    (rule_refusal): no trend or index filter the five's published rules do not name (his 18 Dec)."""
+    (rule_refusal): no trend or index filter the five's published rules do not name (his 18 Dec),
+    but after a big fall his restart rule (fallen, day_parts.restart)."""
     now, name = book.positions(root), order_id_of(d)
     if no := rule_refusal(root, name, line, now, bars):
         return book.Sent(name, 0, *no)
     if no := sold_refusal(root, name, d.symbol, day, ("desk",)):
         return book.Sent(name, 0, *no)
+    if isinstance(rule := fallen and fallen(), str):
+        return book.Sent(name, 0, f"{name}: no buy, {rule}", Blocker.GATE)
     traded = traded_value(bars, price[1])  #: sized by it, and asked again at the gate
     try:
         late = {**waiting(), **resting_since(round_)} if waiting else {}
@@ -599,5 +608,5 @@ def _buy(
         tell(f"thin {name}", f"THIN: {name} expects under twice its round-trip cost; sent anyway.")
     looked = watch and watch(d.symbol)
     pounds, moves = looked or (None, None)
-    stands = standing(root, day)
+    stands = replace(standing(root, day), restart=rule)
     return _send(root, broker, order, settings, tell, stands, pounds, moves, round_, traded)
