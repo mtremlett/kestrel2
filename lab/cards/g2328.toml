@@ -1,0 +1,40 @@
+card = "momentum-rank/g2328-volatility-targeted-commodity-fund-momentum.md"
+card_sha256 = "f43f6200698520e2e9a9aaaf55893061189ad9e56aa3845126fed2248749a3a9"
+# Our form, never the author's rule: David Mesicek's page on Quantpedia ranks ten commodity funds
+# each scaled to 10% volatility, its window and reset day not told. His figures hold no costs.
+# Ours, chosen 28 Dec 2026 before any test of returns: four funds whose opens the store holds
+# without a fault (PALL, DBA and DBB each have a bad one), ranked before any scaling, and weighed
+# by calm in place of the 10% target, for a row never borrows. Both may be held while falling.
+variant = "our four-fund form: the best two of GLD, SLV, USO and UNG by 12 months, by their calm"
+tried = ["his ten funds, another number of them held"] # he shows two's ratio as the best
+lines = ["GLD", "SLV", "USO", "UNG"]
+when = "month_end"
+score = { months = 12 }
+pick = { top = 2 }
+weigh = { calm = 12, by = "months" }
+fill = "next_open"
+prices = "with_dividends"
+
+[[cases]] # months up 2, 4, 8 and 3% by turns: silver and oil lead, silver the calmer; none before
+first = "2019-01"
+closes.GLD = [100, 102, 100, 102, 100, 102, 100, 102, 100, 102, 100, 102, 104]
+closes.SLV = [100, 104, 100, 104, 100, 104, 100, 104, 100, 104, 100, 104, 109]
+closes.USO = [100, 108, 100, 108, 100, 108, 100, 108, 100, 108, 100, 108, 120]
+closes.UNG = [100, 103, 100, 103, 100, 103, 100, 103, 100, 103, 100, 103, 95]
+wants = [{}, { SLV = 0.6666, USO = 0.3334 }]
+
+[[cases]] # all fall: the two that fell least are held
+first = "2019-01"
+closes.GLD = [100, 103, 100, 103, 100, 103, 100, 103, 100, 103, 100, 103, 90]
+closes.SLV = [100, 103, 100, 103, 100, 103, 100, 103, 100, 103, 100, 103, 89]
+closes.USO = [100, 103, 100, 103, 100, 103, 100, 103, 100, 103, 100, 103, 88]
+closes.UNG = [100, 103, 100, 103, 100, 103, 100, 103, 100, 103, 100, 103, 87]
+wants = [{ GLD = 0.5115, SLV = 0.4885 }]
+
+[[cases]] # gas from 70 to 95 is held, though the lowest price: the first month end counts
+first = "2019-01"
+closes.GLD = [100, 102, 100, 102, 100, 102, 100, 102, 100, 102, 100, 102, 104]
+closes.SLV = [100, 104, 100, 104, 100, 104, 100, 104, 100, 104, 100, 104, 109]
+closes.USO = [100, 108, 100, 108, 100, 108, 100, 108, 100, 108, 100, 108, 120]
+closes.UNG = [70, 103, 100, 103, 100, 103, 100, 103, 100, 103, 100, 103, 95]
+wants = [{ USO = 0.6347, UNG = 0.3653 }]

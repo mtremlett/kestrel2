@@ -214,3 +214,16 @@ def test_a_planted_strategy_that_only_rides_the_market_is_kept_out_by_the_market
             said = judge_board._asked(judge_rates.ON_BOARD, rung, closes, days)
             rungs[rung.name] = [said, None, None]
     assert judge_top.why_out({"verdict": "refused", "rungs": rungs}) == "refused by market"
+
+
+def test_the_nightly_note_opens_with_the_kinds_short_of_five(
+    home: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _answer(home, BLEND, "luck")
+    judge_top.main(home, _door, NOW)
+    head = capsys.readouterr().out.splitlines()[0]
+    assert "2 of 2 kinds of weather short of five: up needs 4, down needs 5;" in head
+    full = {"up": [BLEND] * judge_top.PLACES, "down": []}
+    assert judge_top.short(full) == "1 of 2 kinds of weather short of five: down needs 5"
+    full["down"] = full["up"]
+    assert judge_top.short(full) == "0 of 2 kinds of weather short of five"
