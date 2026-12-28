@@ -417,7 +417,11 @@ def test_no_data_is_committed() -> None:
     leaked = [
         n
         for n in _tracked()
-        if (n.startswith("data/") or n.endswith((".parquet", ".csv")))
+        if (
+            n.startswith("data/")
+            or n.endswith((".parquet", ".csv", ".zip", ".txt"))
+            and n != "requirements.txt"
+        )
         and not n.startswith("tests/fixtures/")
     ]
     assert not leaked, f"data in a public repository: {leaked}"
@@ -544,18 +548,8 @@ FREE_HOSTS = {
 #: THE NEXT FREE SOURCE joins here, by its exact host name, beside its whole record: his standing
 #: yes of 28 Dec 2026 (docs/DECISIONS.md) is for a site free with no sign-up and no key, whose
 #: robots file and terms, read on the day it says, allow a program to read it. Looked at that day
-#: and left out: ishares.com (its terms refuse robots), www.sec.gov (refused a plain client, 403).
+#: and left out: ishares.com (its terms refuse robots) and sec.gov (it asks for a contact address).
 SOURCES: dict[str, dict[str, str]] = {
-    "data.sec.gov": {
-        "gives": "US companies' filed accounts and filing lists, as JSON",
-        "sign_up": "none",
-        "key": "none",
-        "robots": "allows: no robots file (404)",
-        "terms": "allows: programs that declare a user agent; its sample also names a contact, and "
-        "ours gives none: a refusal ends the reading",
-        "rate": "at most 10 requests a second in all",
-        "looked": "2026-12-28",
-    },
     "www.cftc.gov": {
         "gives": "the weekly Commitments of Traders reports, and each year's file",
         "sign_up": "none",
@@ -578,13 +572,11 @@ SOURCES: dict[str, dict[str, str]] = {
 }
 RECORD = ("gives", "sign_up", "key", "robots", "terms", "rate", "looked")
 HOST_NAME = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}")  #: one site, spelt out
-#: a request that carries more than a question: a body, another verb, a log-in
-SENDS = re.compile(
-    r"\b(?:urlopen|Request)\((?:[^()]|\([^()]*\))*\bdata\s*="
-    r"|\b(?:urlopen|Request)\(\s*[^,()]+,\s*(?!\w+\s*=)[^\s)]"
-    r"|\bmethod\s*=\s*[\"'](?!GET|HEAD)|[\"'](?:Proxy-)?Authorization[\"']",
-    re.IGNORECASE,
-)
+#: the one way a file that names a source may ask: these two calls, and the words each may take
+ASKS = {"urlopen": {"timeout"}, "Request": {"headers", "method"}}
+#: other ways out, and what changes a request once it is made
+WAYS_OUT = {"http", "socket", "ssl", "ftplib", "smtplib", "asyncio", "importlib", "subprocess"}
+CHANGES = {"headers", "add_header", "add_unredirected_header", "putrequest", "putheader", "request"}
 #: the packages the desk stands on, none of them a vendor's or a cloud's client
 FREE_PACKAGES = {
     "ruff", "mypy", "pytest", "numpy", "pyarrow", "pytest-xdist", "execnet", "tzdata",
@@ -614,6 +606,45 @@ def _record_faults(host: str, record: dict[str, str]) -> list[str]:
     ):
         faults.append("looked is not a day")
     return faults
+
+
+def _plain(call: ast.Call) -> bool:
+    """One address and nothing else, but a timeout, a literal GET, or the client's own name."""
+    allowed = ASKS[call.func.id] if isinstance(call.func, ast.Name) else set()
+    said = {k.arg: ast.unparse(k.value) for k in call.keywords}
+    return (
+        len(call.args) == 1
+        and not isinstance(call.args[0], ast.Starred)
+        and set(said) <= allowed
+        and said.get("method", "'GET'") == "'GET'"
+        and re.fullmatch(r"\{'User-Agent': '[^']*'\}", said.get("headers", "{'User-Agent': ''}"))
+        is not None
+    )
+
+
+def _more_than_asks(text: str) -> list[str]:
+    """What a file does beyond asking for a page, by line: `urlopen` and `Request` called by those
+    names in the plain form, and no other way out of the machine that this file itself names."""
+    tree, found = ast.parse(text), []
+    plain = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)
+             and isinstance(n.func, ast.Name) and n.func.id in ASKS and _plain(n)}  # fmt: skip
+    for node in ast.walk(tree):
+        bad = False
+        if isinstance(node, ast.Import):
+            bad = any(a.name.split(".")[0] in WAYS_OUT | {"urllib"} for a in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            home, names = node.module or "", {a.name for a in node.names}
+            bad = home.split(".")[0] in WAYS_OUT or (home == "urllib" and "request" in names)
+            bad = bad or (home == "urllib.request" and not names <= set(ASKS))
+            bad = bad or any(a.name in ASKS and a.asname for a in node.names)
+        elif isinstance(node, ast.Name):
+            bad = node.id == "setattr" or (node.id in ASKS and id(node) not in plain)
+        elif isinstance(node, ast.Attribute):
+            kept = isinstance(node.ctx, ast.Load)
+            bad = node.attr in CHANGES | set(ASKS) or (node.attr in {"data", "method"} and not kept)
+        if bad:
+            found.append(f"{getattr(node, 'lineno', 0)}: {ast.unparse(node)}")
+    return found
 
 
 def _listed(sources: dict[str, dict[str, str]]) -> set[str]:
@@ -650,8 +681,8 @@ def _spending(root: Path) -> dict[str, object]:
         own = name == BROKERS_OWN and len({h.split(".", 1)[-1] for _, h in hosts}) == 1
         if hosts and not cites and not own:
             found[name] = hosts
-        elif SENDS.search(text) and (read := sorted(h for h in SOURCES if h in text)):
-            found[name] = f"sends or logs in, beside sources that are only read: {read}"
+        elif (read := sorted(h for h in SOURCES if h in text)) and (more := _more_than_asks(text)):
+            found[name] = f"more than a plain question, beside {read}: {more}"
     project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     asked = "\n".join(project.get("project", {}).get("dependencies", ()))
     for name, text in (
@@ -722,15 +753,34 @@ def test_a_free_source_is_listed_only_beside_its_whole_record(tmp_path: Path) ->
     for name in ("requirements.txt", "pyproject.toml"):
         (tmp_path / name).write_text("", encoding="utf-8")
     reads = 'A = "https://www.cftc.gov/x"\n'
-    planted = ('A = "https://data.freebody.org/x"\n', 'A = "https://www.cftc.gov.freebody.org/x"\n',
-           'A = "https://old.cftc.gov/x"\n', 'A = "freebody.edu"\n',
-           reads + "urlopen(A, data=form)\n", reads + 'Request(A, method="POST")\n',
-           reads + 'H = {"Authorization": word}\n', reads + "urlopen(A, b'x')\n",
-           reads + "Request(\n    A,\n    data=form,\n)\n")  # fmt: skip
+    planted = [
+        'A = "https://data.freebody.org/x"\n', 'A = "https://www.cftc.gov.freebody.org/x"\n',
+        'A = "https://old.cftc.gov/x"\n', 'A = "https://data.sec.gov/x"\n', 'A = "freebody.edu"\n',
+    ]  # fmt: skip
+    planted += [f"{reads}{more}\n" for more in (
+        "urlopen(A, data=form)", "urlopen(A, b'x')", "urlopen(*A)", "Request(A, **more)",
+        "Request(\n    A,\n    data=form,\n)", 'Request(A, method="POST")',
+        "Request(A, method=VERB)",
+        "r = Request(A)\nr.data = form", "r = Request(A)\nr.method = VERB",
+        "setattr(r, 'data', form)",
+        "from urllib.request import urlopen as ask\nask(A, data=form)",
+        "ask = urlopen\nask(A, form)",
+        "import urllib.request\nurllib.request.urlopen(A, form)", "from urllib import request",
+        "from http.client import HTTPSConnection", 'link.putrequest("POST", A)',
+        "link.putrequest(VERB, A)", 'link.request("POST", A)', "import socket",
+        'Request(A, headers={"Cookie": word})', 'Request(A, headers={"Authorization": word})',
+        'Request(A, headers={"X-Api-Key": word})', "Request(A, headers=mine)",
+        'Request(A, headers={**mine})', 'r.add_header("Cookie", word)',
+        'r.headers["Cookie"] = word',
+    )]  # fmt: skip
     for text in planted:
         (tmp_path / "desk/x.py").write_text(text, encoding="utf-8")
         assert set(_spending(tmp_path)) == {"desk/x.py"}, f"passed: {text}"
-    asks = 'Request(A, headers={"User-Agent": "research-desk/1.0"})\nurlopen(A, timeout=30)\n'
+    asks = (
+        "from urllib.request import Request, urlopen\n"
+        'r = Request(A, method="GET", headers={"User-Agent": "research-desk/1.0"})\n'
+        "urlopen(r, timeout=30)\nurlopen(Request(A), timeout=30)\nform = r.data\n"
+    )
     (tmp_path / "desk/x.py").write_text(reads + asks, encoding="utf-8")
     assert not _spending(tmp_path)
 
