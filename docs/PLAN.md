@@ -421,11 +421,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Measured on main: 95 in 100 fresh and 27 faults, against goals of 98 and 5, at bc0d3d98e; a trial of this rule on the same store left 1 fault and 4 gaps of 653 cells.
   Done when: the test finds a traded and a studied line no trade on such a day, both stale with one share traded or an archive's bar, and an hour owed only where its two halves are held.
   {id: data-cell-no-trade-could-fill-is-not-stale; outcome: fl; goal: FL; files: desk/quality.py, tests/unit/test_quality_nothing_traded.py; evidence: records-2026-12-28; check: tests/unit/test_quality_nothing_traded.py::test_a_day_with_no_share_traded_and_an_hour_no_two_halves_make_are_not_stale}
-
-
-
-
-
+- [ ] **The old desk's price rows that give a fund a false opening price are replaced first, so the strategies that buy at the next open on falling-market funds can be judged** Part of RB-1104. The board refuses next-open rows on SH, FXY, UUP, PSQ, DBA, DBB, DBE, DBP, UGA and PALL; on each, every refused day is a row still kept from the old desk, whose open does not stand to its close as the same day's open does in the fund's dividend-adjusted line. The replacer that swaps old rows for the free archive's takes lines in list order, and has taken 2 of the research lines since 25 Dec, with 966 American lines still holding old rows, so these funds would wait weeks.
+  Must be true: when the old-row replacer picks its next lines, a line holding an old day whose open differs from its dividend-adjusted line's open, measured against each day's close, by more than the board allows, is taken before any line without one; otherwise the order is as today; each line is still asked once, a refused one is not asked again, and nothing else is written.
+  Seen failing: 28 Dec 2026, read only on the real store, all ten funds' refused opens lie on old-desk rows, and the replacer's record of lines taken holds 2 lines, DBC and EWU, since 25 Dec; on main a planted line with such an open waits behind a plain line listed before it.
+  Done when: the test plants a plain line and a line whose old open disagrees with its adjusted line, lets the replacer take one line, and sees the second asked and replaced while the plain one keeps its old row.
+  {id: data-old-rows-with-false-opens-replaced-first; outcome: ag; goal: AG; files: lab/headstart_days.py, tests/unit/test_lab_headstart_days.py; evidence: his-2026-12-23; check: tests/unit/test_lab_headstart_days.py::test_old_rows_whose_opens_its_adjusted_twin_disagrees_with_are_replaced_first}
 
 - [ ] **The store check reads nothing for a time frame it never judges, so it leaves the PC to the search sooner** Part of RB-603. Called by: desk.audit, itself the command the nightly store check runs.
   Must be true: a line's hour, week, minute and other spans, which the check has always told as not audited, are counted as such without a read of the store. Daily and five-minute bars are summed and judged as now, a venue with no calendar is a fault as now, and the check's line of words is the same to the letter, on a first run and on the next.
