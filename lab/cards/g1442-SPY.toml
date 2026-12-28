@@ -1,0 +1,38 @@
+card = "reversal/g1442-hikkake.md"
+card_sha256 = "059f5d2f217a60d740636543a98e299e86455cfe67b1b8dafa828cc061422c96"
+variant = "our form of the page on SPY, a share fund, closes in place of resting orders; long only"
+tried = []
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "with_dividends"
+entry = "close_over_false_break"
+exit = "close_under_false_break_low"
+stop = "time_stop"
+filter = "no_filter"
+params = { entry = { n = 20, wait = 3 }, exit = { n = 20, wait = 3 }, stop = { n = 6 } }
+
+[[cases]] # ours: inside day, then a lower high and low at the close 20 days back; in on 101.8
+before = { bars = 21, close = 100, beyond = 1 }
+bars = [[102, 98, 100], [101.5, 98.5, 100], [101, 98, 100], [101, 99, 100], [102, 100, 101.8], [102.8, 100.8, 101.8], [102.8, 100.8, 101.8], [102.8, 100.8, 101.8], [102.8, 100.8, 101.8], [102.8, 100.8, 101.8], [102.8, 100.8, 101.8]]
+wants = [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0]
+
+[[cases]] # ours: held, a close of 97.9 under the pattern's low of 98 sells
+before = { bars = 21, close = 100, beyond = 1 }
+bars = [[102, 98, 100], [101.5, 98.5, 100], [101, 98, 100], [101, 99, 100], [102, 100, 101.8], [101, 97, 97.9]]
+wants = [0, 0, 0, 0, 1, 0]
+
+[[cases]] # ours: the third day closes at 99.9, under the close 20 days back, so no pattern
+before = { bars = 21, close = 100, beyond = 1 }
+bars = [[102, 98, 100], [101.5, 98.5, 100], [101, 98, 99.9], [101, 99, 100], [102, 100, 101.8], [102.8, 100.8, 101.8]]
+wants = [0, 0, 0, 0, 0, 0]
+
+[[cases]] # ours: a pattern ends on a held day; out at the time stop, so 103.8 over 103.5 buys not
+before = { bars = 21, close = 100, beyond = 1 }
+bars = [[102, 98, 100], [101.5, 98.5, 100], [101, 98, 100], [101, 99, 100], [102, 100, 101.8], [102.8, 100.8, 101.8], [102.8, 100.8, 101.8], [104, 100, 102], [103.5, 100.5, 102], [103, 99.5, 102], [103, 101, 102], [104, 102, 103.8]]
+wants = [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0]
+
+[[cases]] # ours: a newer pattern, inside high 100.8, replaces one at 101.5, so 101 buys
+before = { bars = 21, close = 100, beyond = 1 }
+bars = [[102, 98, 100], [101.5, 98.5, 100], [101, 98, 100], [100.8, 98.5, 100], [100.5, 98.2, 100], [101.2, 99.5, 101], [101.5, 99.5, 101]]
+wants = [0, 0, 0, 0, 0, 1, 1]
