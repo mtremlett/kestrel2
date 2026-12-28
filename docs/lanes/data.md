@@ -278,3 +278,11 @@ few sessions either side: (a) withdraw it, as a typed repair does; (b) leave it 
 Took (b): no day is lost. A dollar day neither answered nor turned leaves its whole fund untouched.
 When it is run: never on bars of 24 December or earlier between Monday 28 December 15:00 and
 Tuesday 29 December 01:00 UK (a SimCity night is judged on them). Not run by this change.
+
+## 28 Dec: company figures from the listed service (RB-1087)
+`accounts.read_reported` reads one company's as-reported answer. The regulator's own names lose the
+`us-gaap` prefix; a company's own names keep theirs, so neither is taken for the other. The service
+gives no company name, so the symbol stands there. Options for one spoiled value: refuse the whole
+answer by the figure's name (the box's words), or drop that figure. Took the refusal.
+The reader of the regulator's own file is removed (its site is not a listed address) and
+`accounts_store` keeps what `read_reported` gives: one reader for one job.
