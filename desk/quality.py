@@ -421,6 +421,9 @@ BROKER_DOWN_HEAD = "data quality "  #: a broker finding opens so; hover and alar
 OFFERED = {"VUAG": ("1m", "15m", "30m", "4h")}  #: spans a line's venue never supplies: not a gap
 HOVER_SPANS = ("5m", "15m", "30m", "1h", "4h", "daily", "1wk", "1m")  #: every span, as stored
 REMIND = timedelta(minutes=30)  #: while red, one reminder this often
+#: how long after a close its session's bars may still be on their way: 'Price data is not good'
+#: went to his phone 4 minutes after New York shut (28 Dec), for bars not yet collected
+CLOSE_GRACE = timedelta(minutes=30)
 
 
 def _last_session(line: Line, now: datetime) -> date:
@@ -464,8 +467,8 @@ def _outage(path: Path, line: Line, span: str, day: date) -> list[datetime]:
 
 def _due(line: Line, name: str, now: datetime) -> date:
     """The session a span's newest bar is due to be of: the venue's last ended one (a week's: of
-    that week or the one before)."""
-    due = _last_session(line, now)
+    that week or the one before). A session is due CLOSE_GRACE after its end."""
+    due = _last_session(line, now - CLOSE_GRACE)
     return due - timedelta(due.weekday() + 7) if name == "1wk" else due
 
 
