@@ -390,8 +390,7 @@ def _roc(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bool
 
 def _ichimoku(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bools, grid.Bools]:
     """Ichimoku: (short, middle, long)."""
-    spans = [(a, b, c) for a, b, c in settings]
-    return _turned(grid_ichimoku.held(p.high, p.low, p.close, spans))
+    return _turned(grid_ichimoku.held(p.high, p.low, p.close, [(a, b, c) for a, b, c in settings]))
 
 
 def _sar(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bools, grid.Bools]:
@@ -435,7 +434,7 @@ def _money_flow(
     p: grid.Prices, settings: Sequence[tuple[int, ...]]
 ) -> tuple[grid.Bools, grid.Bools]:
     """Money flow: (length, buy, sell). Volume missing or below nothing is refused."""
-    spans = [(n, a, b) for n, a, b in settings]
+    spans = [*settings]
     return _called(grid_money_flow.family(p.high, p.low, p.close, p.volume, spans, line="line"))
 
 
@@ -458,7 +457,14 @@ def _tenths(rule: Family, at: int) -> Family:
     return run
 
 
+def _stacked(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bools, grid.Bools]:
+    """SuperTrend: (length, multiple), each setting its own rule of the desk's."""
+    enter, stay = zip(*(grid.supertrend(p, n, m) for n, m in settings), strict=True)
+    return np.array(enter), np.array(stay)
+
+
 FAMILIES: dict[str, Family] = {
+    "super_trend": _tenths(_stacked, 1),
     "obv": _obv,
     "rel_volume_breakout": _heavy_volume,
     "ema_cross": grid.ema_cross,
