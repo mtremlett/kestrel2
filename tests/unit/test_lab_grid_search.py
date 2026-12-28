@@ -33,7 +33,7 @@ from lab import (
     grid_zscore,
     history_bars,
 )
-from lab.presets import Overlay
+from lab.presets import STOP_BLOCKS, Overlay
 
 #: (fast, slow): a tiny list of the EMA cross, the family searched first.
 SETTINGS = ((5, 21), (9, 21), (12, 50), (20, 100))
@@ -390,3 +390,20 @@ def test_a_family_is_searched_on_hourly_bars_with_its_year_counted_in_days(
     )
     with pytest.raises(ValueError, match=str(after)):
         grid_search.search("ema_cross", (*hours, late), hourly, tmp_path / "late.jsonl")
+
+
+def test_his_supertrend_is_searched_at_his_whole_range_under_his_stops(tmp_path: Path) -> None:
+    """His spec's SuperTrend, average true range 7 to 21 by 2.0, 2.5, 3.0 and 3.5 times (the
+    multiple in tenths), is answered by the cell and walked by the search: at 10 and 3.0 times
+    each of his stops trades as the desk's own Supertrend rule does under that stop."""
+    assert "super_trend" in cell.FAMILIES, "the engine answers no SuperTrend family"
+    his = tuple((n, m) for n in range(7, 22) for m in (20, 25, 30, 35))
+    assert grid_search.WHOLE_RANGES.get("super_trend") == his
+    bars = _walk(3, 800)
+    p = grid.prices(bars)
+    own = grid.RULES["supertrend_10_3"](p)
+    expected = {s: grid.trades(grid.overlaid(own, p, s)) for s in STOP_BLOCKS}
+    assert any(expected.values()), "the planted walk gave the desk's own rule no trade"
+    assert cell.family("super_trend", bars, [(10, 30)]) == [expected]
+    found = grid_search.search("super_trend", bars, ((10, 30), (14, 25)), tmp_path / "st")
+    assert found.tried == len(found.rows) == 2 * len(STOP_BLOCKS)

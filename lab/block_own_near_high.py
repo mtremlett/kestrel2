@@ -16,7 +16,7 @@ from lab.block_base import DAYS_RANGE, Block, Kind, Param, Spot
 class CloseNearHigh(Block):
     """Fires on a close within `pct` per cent of the `n`-bar high (a buy) or further under it."""
 
-    def __init__(self, n: int, pct: int, under: bool) -> None:
+    def __init__(self, n: int, pct: int, under: bool = False) -> None:
         self._highs: deque[Decimal] = deque(maxlen=n)
         self._share, self._under = Decimal(100 - pct) / 100, under
 
@@ -29,8 +29,8 @@ class CloseNearHigh(Block):
         return near != self._under
 
 
-_NEAR = {"n": DAYS_RANGE, "pct": Param(int, 1, 50)}  #: both switches' settings
+_N_PCT = {"n": DAYS_RANGE, "pct": Param(int, 1, 50)}
 NEAR_HIGH_BLOCKS = {
-    "close_near_year_high": Spot(Kind.ENTRY, partial(CloseNearHigh, under=False), _NEAR),
-    "close_far_under_year_high": Spot(Kind.EXIT, partial(CloseNearHigh, under=True), _NEAR),
+    "close_near_year_high": Spot(Kind.ENTRY, CloseNearHigh, _N_PCT),
+    "close_far_under_year_high": Spot(Kind.EXIT, partial(CloseNearHigh, under=True), _N_PCT),
 }
