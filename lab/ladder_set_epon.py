@@ -136,7 +136,7 @@ def weather_line(home: Path, bars: Bars, held: Sequence[Line], vix: Mapping[date
         for e in entries
     ]
     trials_ = max((e.contest.trials for e in entries if e.contest), default=0)
-    return f"weather: {'; '.join(said)}; {trials_} trials; the US market's kind: {last}"
+    return f"weather: {'; '.join(said)}; the US market's kind: {last}; {trials_} trials"
 
 
 def judge(home: Path) -> str:

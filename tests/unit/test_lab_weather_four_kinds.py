@@ -67,4 +67,4 @@ def test_the_ladders_weather_line_says_the_markets_kind_on_its_last_day(tmp_path
         ([], "not known, no bars"),
     ):
         said = ladder_set_epon.weather_line(tmp_path, _door(bars), [us], {})
-        assert f"; the US market's kind: {kind}" in said
+        assert f"; the US market's kind: {kind}; " in said
