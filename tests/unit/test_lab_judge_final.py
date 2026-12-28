@@ -48,7 +48,7 @@ def _all(**over: Said) -> dict[str, Said]:
 def test_one_strategy_gets_one_answer_with_its_reasons_and_size_and_a_silent_rung_is_a_fault() -> (
     None
 ):
-    """Passed with its size; luck, chance and years are told and never vote (his 23 Dec, O742);
+    """Passed with its size; luck and years are told and never vote (his 23 Dec, O742);
     too good or unread is still shut; a silent rung a named fault."""
     assert final(NAMES, _all()) == (Verdict.PASSED, (), 0.25)
     labels = _all(luck=Said(False, 1.9, 3.16), years=Said(False))

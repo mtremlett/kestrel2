@@ -254,7 +254,7 @@ def test_a_rule_the_board_passes_ends_in_a_placed_paper_order_and_its_recorded_c
 
 def test_a_catalogue_rule_the_board_refuses_gets_no_ticket(planted: Path) -> None:
     row = _judge(planted, LOSER)  #: it buys what falls, on funds that fall for a year at a time
-    assert f"{jb.FINAL}refused by costs, " in row and ", walk, market" in row, row
+    assert f"{jb.FINAL}refused by costs, " in row and ", walk, chance, market" in row, row
     _no_ticket(planted, LOSER)
 
 
