@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections import deque
 from decimal import Decimal
+from functools import partial
 
 from desk.store import Bar
 from lab.block_base import DAYS_RANGE, Block, Kind, Param, Spot
@@ -15,7 +16,7 @@ from lab.block_base import DAYS_RANGE, Block, Kind, Param, Spot
 class CloseNearHigh(Block):
     """Fires on a close within `pct` per cent of the `n`-bar high (a buy) or further under it."""
 
-    def __init__(self, n: int, pct: int, under: bool) -> None:
+    def __init__(self, n: int, pct: int, under: bool = False) -> None:
         self._highs: deque[Decimal] = deque(maxlen=n)
         self._share, self._under = Decimal(100 - pct) / 100, under
 
@@ -28,19 +29,8 @@ class CloseNearHigh(Block):
         return near != self._under
 
 
-def _near(n: int, pct: int) -> CloseNearHigh:
-    """The buy: a close at or over 100 - pct hundredths of the n-bar high."""
-    return CloseNearHigh(n, pct, under=False)
-
-
-def _under(n: int, pct: int) -> CloseNearHigh:
-    """The sell: a close under 100 - pct hundredths of the n-bar high."""
-    return CloseNearHigh(n, pct, under=True)
-
-
+_N_PCT = {"n": DAYS_RANGE, "pct": Param(int, 1, 50)}
 NEAR_HIGH_BLOCKS = {
-    "close_near_year_high": Spot(Kind.ENTRY, _near, {"n": DAYS_RANGE, "pct": Param(int, 1, 50)}),
-    "close_far_under_year_high": Spot(
-        Kind.EXIT, _under, {"n": DAYS_RANGE, "pct": Param(int, 1, 50)}
-    ),
+    "close_near_year_high": Spot(Kind.ENTRY, CloseNearHigh, _N_PCT),
+    "close_far_under_year_high": Spot(Kind.EXIT, partial(CloseNearHigh, under=True), _N_PCT),
 }
