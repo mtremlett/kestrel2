@@ -56,9 +56,9 @@ def _move(close: Decimal, now: Decimal | None) -> Decimal | None:
     return None if now is None else now / close - 1
 
 
-def _percent(move: Decimal | None, base: str) -> str:
+def _percent(move: Decimal | None, base: str, shut: bool = False) -> str:
     if move is None:
-        return "no bar yet"
+        return "shut today" if shut else "no bar yet"
     percent = pennies(move * 100)
     return f"{_sign(percent)}{abs(percent)}% {base}"
 
@@ -102,10 +102,20 @@ def _gain(
     return held, gain
 
 
-def _notice(held: Mapping[str, int], moves: Mapping[str, Decimal | None], since: str) -> list[str]:
-    """One line naming each held line (and the market) with no fresh price, or none."""
-    unpriced = [s for s, shares in sorted(held.items()) if shares and moves.get(s) is None]
-    if moves[YARDSTICK.symbol] is None:
+def _shut(lines: Sequence[Line], today: date) -> set[str]:
+    """The symbols whose market has no session today."""
+    return {x.symbol for x in lines if venues.sessions(x.venue, today, today) != (today,)}
+
+
+def _notice(
+    held: Mapping[str, int], moves: Mapping[str, Decimal | None], since: str, shut: set[str]
+) -> list[str]:
+    """One line naming each held line (and the market) with no fresh price, or none; a line
+    whose market has no session today is shut, not unpriced."""
+    unpriced = [
+        s for s, shares in sorted(held.items()) if shares and moves.get(s) is None and s not in shut
+    ]
+    if moves[YARDSTICK.symbol] is None and YARDSTICK.symbol not in shut:
         unpriced.append("the market")
     if not unpriced:
         return []
@@ -139,23 +149,24 @@ def report(
     held = held_now if held is None else held
     day = pennies(gain if own is None else own)
     since = f"since {closed:%a} close"
-    moves, names = {}, {}
+    shut, moves, names = _shut(lines, now.date()), {}, {}
     for symbol, close in closes.items():
         start, names[symbol] = _base(symbol, close, before, fills, since)
         moves[symbol] = _move(start, last.get(symbol))
     rows = [
-        f"{icon(moves[symbol])} {symbol} {shares} sh {_percent(moves[symbol], names[symbol])}"
+        f"{icon(moves[symbol])} {symbol} {shares} sh "
+        + _percent(moves[symbol], names[symbol], symbol in shut)
         for symbol, shares in sorted(held.items())
         if shares
     ]
     move = moves[YARDSTICK.symbol]
     pounds = f"{_pounds(pennies(capital * move))} (" if move else ""
-    worth = f"{pounds}{_percent(move, since)}{')' if move else ''}"
+    worth = f"{pounds}{_percent(move, since, YARDSTICK.symbol in shut)}{')' if move else ''}"
     return "\n".join(
         [
             f"📊 Desk {venues.uk_time(now):%H:%M} UK",
             f"{icon(day)} Day {_pounds(day)} since {base or closed:%a} close, after costs",
-            *_notice(held, moves, since),
+            *_notice(held, moves, since, shut),
             *rows,
             f"{icon(move)} Holding the market: {worth}",
             mood.value,
