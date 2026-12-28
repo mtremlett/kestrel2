@@ -1,5 +1,6 @@
 """The grind walks his own lines first, then the research list, and carries on where it stopped."""
 
+import json
 import sqlite3
 from pathlib import Path
 
@@ -320,4 +321,12 @@ def test_the_grind_day_line_counts_its_finds_among_the_lines_it_searched(tmp_pat
         file = tmp_path / f"ema_cross-{line.venue}-{line.symbol}.jsonl"
         rows = grid_search.search("ema_cross", walks[line], (), file, 0).rows
         found += any(r.yearly is not None and r.yearly > 0 for r in rows)
-    assert f"{found} finds earning above nothing after costs" in said, said
+    words = f"{found} finds earning above nothing after costs"
+    assert found > 0 and words in said, said
+    again = grind.run("ema_cross", SETTINGS, lines, lambda ln: walks[ln], tmp_path, most=9)
+    assert words in again, again
+    for note in tmp_path.glob("*.note"):  # notes written before finds were kept
+        old = json.loads(note.read_text(encoding="utf-8"))
+        note.write_text(json.dumps({k: v[:5] for k, v in old.items()}), encoding="utf-8")
+    old_said = grind.run("ema_cross", SETTINGS, lines, lambda ln: walks[ln], tmp_path, most=9)
+    assert words in old_said, old_said

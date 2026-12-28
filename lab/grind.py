@@ -43,7 +43,7 @@ class Note(NamedTuple):
     sampled: bool  #: all it was asked tried, the range not
     tries: int  #: rows the file holds, each setting under each stop
     size: int  #: the file's size in bytes when the note was written
-    found: bool = False  #: some setting under some stop earned above nothing after costs
+    found: bool  #: some setting under some stop earned above nothing after costs
 
 
 def order(among: Sequence[Line]) -> tuple[Line, ...]:
@@ -246,7 +246,7 @@ def _notes(file: Path) -> dict[str, Note]:
         return {}
     size = file.stat().st_size
     read = json.loads(note.read_text(encoding="utf-8"))  # bounded: askings at one size
-    return {k: n for k, v in read.items() if (n := Note(*v)).size == size}
+    return {k: n for k, v in read.items() if len(v) == len(Note._fields) and (n := Note(*v)).size == size}
 
 
 def _write_note(file: Path, asked: str, note: Note) -> None:
