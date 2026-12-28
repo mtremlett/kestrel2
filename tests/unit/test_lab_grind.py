@@ -305,3 +305,19 @@ def test_the_grind_command_walks_his_four_hour_bars_beside_the_day_and_the_hour(
     kept = {p.name for p in (tmp_path / "grind").glob("*.jsonl")}
     stem = f"ema_cross-{line.venue}-{line.symbol}"
     assert {f"{stem}.jsonl", f"{stem}-1h.jsonl", f"{stem}-4h.jsonl"} <= kept, kept
+
+
+def test_the_grind_day_line_counts_its_finds_among_the_lines_it_searched(tmp_path: Path) -> None:
+    """Part of RB-829: the day line names its finds, each line on which some setting under one
+    of his stops earned above nothing a year after costs, counted from the kept rows."""
+    from lab import grid_search, grind
+
+    lines = grind.order(universe.UNIVERSE[:4])[:3]
+    walks = {ln: _walk(3 + n, 400) for n, ln in enumerate(lines)}
+    said = grind.run("ema_cross", SETTINGS, lines, lambda ln: walks[ln], tmp_path, most=9)
+    found = 0
+    for line in lines:
+        file = tmp_path / f"ema_cross-{line.venue}-{line.symbol}.jsonl"
+        rows = grid_search.search("ema_cross", walks[line], (), file, 0).rows
+        found += any(r.yearly is not None and r.yearly > 0 for r in rows)
+    assert f"{found} finds earning above nothing after costs" in said, said
