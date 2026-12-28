@@ -25,11 +25,11 @@ SHARE_DUTY = {"GB": STAMP_DUTY, "IE": IRISH_DUTY}
 #: the UK, nil as the law reads and NOT YET SEEN on a broker's contract note (data-stamp-duty).
 FUNDS = frozenset(
     "SMGB IITU VHYG ISF VUSA VUAG EQQQ IDTL ICDU IUSU ICSU IESU IISU SMH"
-    " XMWX EIMI CBU7 CBU0 CMOD IWDP ERNS".split()
+    " XMWX EIMI CBU7 CBU0 CMOD IWDP ERNS CSPX CNDX SEMI IGLT".split()
 )
 NOTES = frozenset(
     "3LGO 2MU 5QQQ IB1T SGLN AI3 3SMH SOX4 MUSK 3NVD 3AMD 3ANT"
-    " 3LSI 5SPY MAG5 3CON 3TSL SPLT LPLA".split()
+    " 3LSI 5SPY MAG5 3CON 3TSL SPLT LPLA QQQ3 3GOS COPA 1GIS".split()
 )
 
 
@@ -413,6 +413,69 @@ BOARD = tuple(
 )  # fmt: skip
 #: Every studied line is one of his named: watched too, so none is left out of the light.
 WATCHED = (*WATCHED, *NAMED_14_DEC, *STUDIED, *BOARD)
+#: LINES STRATEGIES WAIT FOR (the notes' survey of 27 Dec 2026), data only: on the research list
+#: (`lab.universe.UNIVERSE`), which the night refreshes and the greenkeeper fills from the
+#: broker in small batches, in market hours too. In no list above: no round of the desk asks one, no
+#: rule buys one and none has a kept listing.
+#: Currency as the archive quoted each on 27 Dec 2026 (pence is GBP). Factor and ISIN from the
+#: issuer: SDS's page read that day; WisdomTree's, iShares' and Direxion's as a web search of
+#: their own sites gave them. ISA and retail are unrecorded.
+#: Left out: every geared pound line (3LUS, 3SGO, 3SSI, 2BUL, 3BAS, 3XLF, SGDX, 3SLV, 3PLT), for the
+#: archive gives a day of one in dollars at times (3LUS on 24 Oct 2025 and 21 Dec 2026) and the
+#: store's check keeps it for a geared line, until that is judged (3GOS is 3SGO in dollars);
+#: UVXY and SVXY, whose factor is no whole number; SARK, whose factor may have changed; 3USL, 3UKL,
+#: 3LOI, 3LNV, 2OIG, 3XLE and SXLG, whose archive prices step 7 to 370 times in a day or over a gap
+#: with no notice read that says why, so pence, pounds or a split is not known.
+_PAGE = "issuer's site, read 27 Dec 2026"
+AWAITED = tuple(
+    Line(
+        symbol, venue, currency, abs(factor), NO_TAX, underlying=what, source=f"{issuer} {_PAGE}",
+        isin=isin, stated=None if factor == 1 else factor, cited=None if factor == 1 else factor,
+    )
+    for venue, issuer, rows in (
+        ("LSE", "WisdomTree", (
+            ("QQQ3", "USD", 3, "NASDAQ 100", "IE00BLRPRL42"),
+            ("3GOS", "USD", -3, "GOLD", "IE00B6X4BP29"),
+            ("COPA", "USD", 1, "COPPER", "GB00B15KXQ89"),
+            ("1GIS", "GBP", -1, "UK LONG GILT FUTURE", "IE00BF4TW560"),
+        )),
+        ("LSE", "iShares", (
+            ("CSPX", "USD", 1, "S&P 500", "IE00B5BMR087"),
+            ("CNDX", "USD", 1, "NASDAQ 100", "IE00B53SZB19"),
+            ("SEMI", "GBP", 1, "MSCI ACWI IMI SEMICONDUCTORS", "IE000I8KRLL9"),
+            ("IGLT", "GBP", 1, "UK GILTS", "IE00B1FZSB30"),
+        )),
+        ("US", "ProShares", (
+            ("SDS", "USD", -2, "S&P 500", None),
+            ("VIXY", "USD", 1, "VIX SHORT-TERM FUTURES", None),
+            ("VIXM", "USD", 1, "VIX MID-TERM FUTURES", None),
+        )),
+        ("US", "Direxion", (
+            ("SPXS", "USD", -3, "S&P 500", None),
+            ("SOXS", "USD", -3, "NYSE SEMICONDUCTOR", None),
+            ("TZA", "USD", -3, "RUSSELL 2000", None),
+            ("FAZ", "USD", -3, "FINANCIAL SELECT SECTOR", None),
+        )),
+    )
+    for symbol, currency, factor, what, isin in rows
+)  # fmt: skip
+#: The plain American funds among them, each by the archive's own name for it that day.
+AWAITED += tuple(
+    Line(symbol, "US", "USD", 1, NO_TAX, underlying=what, source="the archive's name, 27 Dec 2026")
+    for symbol, what in (
+        ("FXB", "BRITISH POUND"),
+        ("UDN", "US DOLLAR INDEX, BEARISH"),
+        ("IWY", "RUSSELL TOP 200 GROWTH"),
+        ("IWX", "RUSSELL TOP 200 VALUE"),
+        ("IWP", "RUSSELL MID-CAP GROWTH"),
+        ("IWS", "RUSSELL MID-CAP VALUE"),
+        ("EIDO", "MSCI INDONESIA"),
+        ("KSA", "MSCI SAUDI ARABIA"),
+        ("QAT", "MSCI QATAR"),
+        ("UAE", "MSCI UAE"),
+        ("KWT", "MSCI KUWAIT"),
+    )
+)
 #: EVERY LINE THE DESK MAY TRADE, the master's one list of them (O217): the desk's lines (the
 #: references among them, sent only to be refused) and each line the zoo alone trades, every one
 #: a typed line above, its ISA and retail status as recorded, never guessed. The zoo picks only
@@ -481,9 +544,10 @@ CURRENCY = {"LSE": "GBP", "US": "USD"}  #: each venue's own currency, the master
 
 
 def held(venue: str, symbol: str) -> Line:
-    """The polled line a held ticker is, else the master's plain one in its venue's currency."""
+    """The polled or waited line a held ticker is, else the plain one in its venue's currency."""
     plain = Line(symbol, venue, CURRENCY[venue], 1)
-    return next((x for x in POLLED_LINES if (x.venue, x.symbol) == (venue, symbol)), plain)
+    known = (*POLLED_LINES, *AWAITED)
+    return next((x for x in known if (x.venue, x.symbol) == (venue, symbol)), plain)
 
 
 _BY_SYMBOL = {line.symbol: line for line in POLLED_LINES}
@@ -507,7 +571,7 @@ def named_duty(line: Line) -> Decimal:
 
 #: The master's own lines pay their named duty, read once as it loads: a line whose recorded
 #: tax is not its named one stops the desk at its start, naming it, never trades at it.
-_UNNAMED = [line.symbol for line in POLLED_LINES if line.uk_tax != named_duty(line)]
+_UNNAMED = [ln.symbol for ln in (*POLLED_LINES, *AWAITED) if ln.uk_tax != named_duty(ln)]
 if _UNNAMED:
     raise ValueError(f"{', '.join(_UNNAMED)}: a UK tax on a purchase not the one it is named")
 

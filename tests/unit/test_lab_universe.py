@@ -18,6 +18,7 @@ from desk import archive, store, venues
 from desk import bars as database
 from desk.bars import Source
 from desk.lines import (
+    AWAITED,
     CURRENCY,
     LINES,
     NO_TAX,
@@ -31,7 +32,7 @@ from desk.lines import (
 )
 from desk.lines import REFERENCE as DESK_REFERENCE
 from desk.store import Bar
-from lab import universe
+from lab import judge_board, judge_traded, universe
 
 DAY = date(2026, 11, 13)
 
@@ -72,8 +73,8 @@ def test_the_research_list_is_the_six_lists_each_on_its_own_venue() -> None:
     assert (
         len(named)
         == len(set(named))
-        == len(set(american + universe.FTSE350)) + 1 + len(universe.BROADS)
-        == 3597
+        == len(set(american + universe.FTSE350)) + 1 + len(universe.BROADS) + len(AWAITED)
+        == 3623
     )
     #: ISF, London's yardstick, is studied so that the store holds LSE/ISF.csv for the ladder
     assert [x.symbol for x in universe.YARDSTICKS] == ["ISF"]
@@ -100,12 +101,13 @@ def test_a_watched_ticker_in_the_research_list_is_the_masters_own_line() -> None
 
 def test_only_a_fund_built_to_multiply_its_market_is_leveraged_and_says_by_how_much() -> None:
     leveraged = {line: line.factor for line in universe.UNIVERSE if line.factor != 1}
-    assert set(leveraged) <= set(universe.ETFS + universe.BROADS)
+    assert set(leveraged) <= set(universe.ETFS + universe.BROADS + AWAITED)
     assert {line.symbol: times for line, times in leveraged.items()} == {
         **dict.fromkeys(("TQQQ", "SOXL", "UPRO", "SPXL", "TNA", "TECL", "TMF", "UDOW"), 3),
         **dict.fromkeys(("SSO", "QLD", "UWM", "URE", "UBT", "UST", "DDM", "UGL", "AGQ"), 2),
         **dict.fromkeys(("SPXU", "SQQQ"), -3),
         **dict.fromkeys(("TBF", "SH", "PSQ"), -1),
+        **{ln.symbol: ln.factor for ln in AWAITED if ln.factor != 1},  # each named in test_lines
     }
     with pytest.raises(ValueError, match="invalid literal"):
         universe._lines("US", "SOXL:")
@@ -783,3 +785,23 @@ def test_every_held_nasdaq_100_and_midcap_400_share_is_fetched_with_dividends_ad
     assert all(twins[s + TAG].adjusted for s in shares)
     names = [ln.symbol for ln in (*universe.FUNDS_ADJUSTED, *universe.SHARES_ADJUSTED)]
     assert len(names) == len(set(names))
+
+
+def test_the_lines_strategies_wait_for_are_kept_fresh_and_enter_no_judged_list() -> None:
+    """On the research list, which the night refreshes and the greenkeeper fills, as the master's
+    own lines; in none of the lists the board judges on, trades, or keeps with dividends."""
+    assert set(AWAITED) <= set(universe.UNIVERSE)
+    waited = {(ln.venue, ln.symbol) for ln in AWAITED}
+    judged = (universe.WATCHLIST, universe.FUNDS_SCORED, universe.BROADS, judge_board.funds())
+    for others in (*judged, judge_traded.london()):
+        assert waited.isdisjoint((ln.venue, ln.symbol) for ln in others)
+    assert {f"{ln.symbol}{TAG}" for ln in AWAITED}.isdisjoint(
+        ln.symbol for ln in universe.FUNDS_ADJUSTED
+    )
+
+
+def test_brent_the_dollar_index_and_nine_day_vix_are_kept_nightly_as_reference() -> None:
+    kept = [ln.symbol for ln in universe.REFERENCE_SERIES]
+    assert {"BZ=F", "DX-Y.NYB", "^VIX9D", "^DJI", "^TNX", "^GSPC"} <= set(kept)
+    assert len(kept) == len(set(kept))
+    assert not set(kept) & {ln.symbol for ln in universe.UNIVERSE}, "no study reads one as a line"
