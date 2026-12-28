@@ -194,12 +194,51 @@ def told(
         mood = Mood.HALTED
     if book.killed(root):
         mood = Mood.KILLED
-    own, base = _records_basis(root, daily, closes, last, rates, today)
     held = book.positions(root)
+    if missing := sorted(
+        s for s in {*before, *held, *(f.symbol for f in fills)} if s not in closes
+    ):
+        return _unpriced(now, closed, held, closes, last, missing, mood) + _wordless(root, now)
+    own, base = _records_basis(root, daily, closes, last, rates, today)
     said = report(
         now, closed, list(daily), before, fills, closes, last, rates, capital, mood, own, held, base
     )
     return said + _wordless(root, now)
+
+
+def _unpriced(
+    now: datetime,
+    closed: date,
+    held: Mapping[str, int],
+    closes: Mapping[str, Decimal],
+    last: Mapping[str, Decimal],
+    missing: Sequence[str],
+    mood: Mood,
+) -> str:
+    """The message when a line's market gave no daily prices: each such line named with its
+    shares and no price, the day's profit not known (no pounds), the rest told as usual."""
+    since = f"since {closed:%a} close"
+    rows = [
+        f"⚪ {symbol} {shares} sh no price"
+        if symbol in missing
+        else f"{icon(move := _move(closes[symbol], last.get(symbol)))} {symbol} {shares} sh "
+        + _percent(move, since)
+        for symbol, shares in sorted(held.items())
+        if shares
+    ]
+    if YARDSTICK.symbol in closes:
+        market = _percent(_move(closes[YARDSTICK.symbol], last.get(YARDSTICK.symbol)), since)
+    else:
+        market = "no price"
+    return "\n".join(
+        [
+            f"📊 Desk {venues.uk_time(now):%H:%M} UK",
+            f"⚪ Day not known: no price for {', '.join(missing)}",
+            *rows,
+            f"⚪ Holding the market: {market}",
+            mood.value,
+        ]
+    )
 
 
 def _wordless(root: Path, now: datetime) -> str:

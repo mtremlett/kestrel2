@@ -523,7 +523,19 @@ def lost(root: Path, now: datetime, post: Post) -> Delivery | None:
         return None
     if not any(d.name == name and NOT_YET in d.text for d in deliveries(root)):
         return None  #: the evening message is still to come, or told it
-    return send(root, now, f"lost {today}", day_told.lost(root, kept[0]), post)
+    told = day_told.lost(root, kept[0])
+    return send(root, now, f"lost {today}", told, post, phone=_brief_lost(told))
+
+
+def _brief_lost(told: str) -> str:
+    """A lost day as his phone gets it (RB-705): the day, each cause in its own plain words, and
+    the days lost of all, three lines; the program's own error text stays on the record."""
+    first, *tally = told.split("\n")
+    head = first.split(": ", 1)[0] + ":"
+    causes = (day_told.BOOK, day_told.PRICE, day_told.HALT, day_told.UNSENT, day_told.CUT_OFF)
+    said = [c for c in causes if c in first] or [day_told.UNNAMED]
+    count = [row.split(" days:")[0] + " days" for row in tally if row.startswith("📊")]
+    return "\n".join([head, "; ".join(said), *count])
 
 
 def _missed(root: Path, now: datetime, this: str = "") -> str:

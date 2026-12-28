@@ -196,18 +196,6 @@ def say(name: str, got: Verdict, least: int) -> str:
     )
 
 
-def by_strategy(
-    fills: Sequence[Fill],
-    moments: Mapping[str, datetime],
-    prices: Prices,
-    sent_by: Mapping[str, str],
-    least: int,
-) -> dict[str, str]:
-    """One sentence per strategy, from `judge`'s verdicts."""
-    judged = judge(fills, moments, prices, sent_by, least)
-    return {name: say(name, got, least) for name, got in judged.items()}
-
-
 def record(name: str, got: Verdict) -> dict[str, object]:
     """One verdict as the kept record the A-GATE's cost condition reads."""
     return {

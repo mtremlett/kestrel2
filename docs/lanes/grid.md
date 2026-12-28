@@ -734,6 +734,9 @@ is never a lane's file (the train sends it back), so neither step is within a la
 27 Dec: the runner-ops ruling (restart grid week, re-date its wait in PLAN) is outside a lane's
 claim (runner folder, PLAN); his words "always go with recommended": left to the runner, not done here.
 
+### 2026-12-27 - superseded or unasked pieces of lab/ go, for room under its ceiling (RB-1089)
+Decided on the 25 Dec entry of docs/DECISIONS.md ("code nothing calls still goes"); the ceiling is not moved. (1) The old search's pass in `lab/sweep.py` and `rulebook.held_cells`, which only it called: its job stands held since 22 Dec, when he said "yes remove it" of the old search (RB-621); `lab/grind.py`, `lab/grid_search.py` and `lab/pooled_run.py` search in its place. Its store reader, journals and lock stay for Monte Carlo, the transfer study and the smoke test. (2) `lab/longrun_kinds.py`: no words of his asked for it, nothing fills or reads it. Option refused: `lab/tune.py` too, since he asked for it on 13 Nov. Lost: the pass's hourly week and its log. No mark, rung, guard or kept result changes. **28 Dec, the same ground:** (3) `lab/calibration.py`: nothing calls it; its noise worlds live on in its own test, which still holds each old rung to its rate, and only the printed line is lost (the new ladder's rates are `lab/judge_rates.py`'s). (4) `slippage.by_strategy`, a second home of `judge` with `say`. Kept: `lab/judge_trawl.py`, the one code that puts a single line's own rule to every rung, still owed (RB-611); set INTRADAY, `lab/montecarlo.py` and `lab/meta_label.py`, which he asked for.
+
 ## 27 Dec: grid-week restart (standing ruling, "always go with recommended")
 Options: restart the week job now and re-date its wait to 3 Jan, or leave it held. Recommended: the
 restart is runner ops and PLAN is not this lane's; this session did not restart it and says so.
@@ -746,3 +749,6 @@ restart is runner ops and PLAN is not this lane's; this session did not restart 
 His "always go with recommended": the grid-week restart and its re-dating in docs/PLAN.md are
 runner ops and PLAN is never a lane's; left to the runner (restart date plus seven days). The page
 command now takes any frame in `history_bars.READS` but the daily after the ticker.
+
+- 28 Dec 2026: grid-week restart and its re-dating in PLAN are runner ops outside a lane PR (runner
+  folder and PLAN are not ours); taken as "always go with recommended": left to the runner.
