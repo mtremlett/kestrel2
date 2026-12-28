@@ -5,6 +5,7 @@ stands, the lines due, what the gate reads before a buy). desk.day gives them to
 
 from __future__ import annotations
 
+import re
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
@@ -15,16 +16,19 @@ from pathlib import Path
 from desk import book, day_money, halt, venues
 from desk.book_fills import carried_on
 from desk.book_parts import Rows, read_once
+from desk.broker import Fill
 from desk.halt import Blocker
 from desk.lines import TRADED, Line
 from desk.orders import Charges, Settings, is_zoo, moves, order_id_of, pennies
-from desk.risk import Standing, Unrated
+from desk.risk import Restart, Standing, Unrated
 from desk.store import Bar
 from desk.store_parts import upto
 from desk.strategy import STRATEGIES, Action, Decision
 
 RECORDS = "records.csv"
 FALL_RELEASE = "fall_release.txt"  #: his word, one ISO date: the fall counts from that day on
+FALL_CAUSE = "fall_cause.txt"  #: one line, the day of the fall first and then its cause
+INDEX, AVERAGE = "SPY", 200  #: the S&P 500's line, and the closes its average is over
 FX = ("currency", "interest")
 MONEY = ("day", "profit", *Charges.__dataclass_fields__, "market", "worth", "counted", "heat", *FX)
 PARTS = ("own", "zoo", "inc", "own_worth", "zoo_worth", "inc_worth")  #: by Side: profit, then worth
@@ -291,8 +295,7 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
     counts them alone, so neither spends the other's."""
     fills = book.fills(root)
     kept = records(root)
-    old = any(True for r in kept if r.own is None and r.zoo is None)  #: only these need the trips
-    made = _zoo_made(root) if old and any(is_zoo(f.order_id) for f in fills) else {}
+    made = _trips_made(root, kept, fills)
     iso, this = day.isocalendar()[:2], list[Loss]()
     for r in reversed(kept):  #: in day order: the week's are read back from the last
         if (on := r.day.isocalendar()[:2]) < iso:
@@ -314,6 +317,12 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
     )
 
 
+def _trips_made(root: Path, kept: Sequence[Record], fills: Sequence[Fill]) -> dict[date, Decimal]:
+    """The zoo's closed trips' pounds by day, read only for records made before the sides."""
+    old = any(True for r in kept if r.own is None and r.zoo is None)
+    return _zoo_made(root) if old and any(is_zoo(f.order_id) for f in fills) else {}
+
+
 def _release(text: str) -> date:
     """His release date, read once; a bad date is named, never guessed."""
     try:
@@ -322,16 +331,59 @@ def _release(text: str) -> date:
         raise ValueError(f"{FALL_RELEASE} must hold one ISO date, found {text!r}") from e
 
 
+def _since(root: Path, day: date) -> date:
+    """The day his release starts the running total on; date.min with none given by day."""
+    file = root / FALL_RELEASE
+    text = file.read_text("utf-8").strip() if file.exists() else ""  # bounded: one date, his hand
+    since = _release(text) if text else date.min
+    return since if since <= day else date.min  # a release not yet given lifts nothing
+
+
+def restart(
+    root: Path, day: date, settings: Settings, archive: Mapping[Line, Sequence[Bar]]
+) -> Restart | str | None:
+    """What the restart rule reads once the desk's records stood at or past the fall limit; None
+    if they never did; the refusal in words if the index or the written cause cannot be read."""
+    kept, since = records(root), _since(root, day)
+    made = _trips_made(root, kept, book.fills(root))
+    total = peak = Decimal(0)
+    run, under = list[date](), False  #: the days of the last fall, and whether it goes on
+    for r in (r for r in kept if r.day >= since):
+        total += _part(r, False, made)
+        peak = max(peak, total)
+        if deep := peak - total >= settings.capital * settings.peak_fall:
+            run = [*run, r.day] if under else [r.day]
+        under = deep
+    if not run:
+        return None
+    closes = next((bars for line, bars in archive.items() if line.symbol == INDEX), ())
+    if len(closes) < AVERAGE:
+        return f"restart refused: {INDEX} has {len(closes)} closes, under {AVERAGE}"
+    file = root / FALL_CAUSE
+    text = file.read_text("utf-8").strip() if file.exists() else ""  # bounded: one line, by hand
+    said = re.fullmatch(r"(\d{4}-\d\d-\d\d) +\S.*", text)
+    try:
+        written = date.fromisoformat(said[1]) if said else None
+    except ValueError:
+        written = None
+    if text and written is None:
+        return f"restart refused: {FALL_CAUSE} must be one line, the day then words: {text!r}"
+    passed = venues.sessions("LSE", run[-1] + timedelta(1), day - timedelta(1))
+    return Restart(
+        len(passed),
+        closes[-1].close,
+        sum((b.close for b in closes[-AVERAGE:]), Decimal(0)) / AVERAGE,
+        written is not None and run[0] <= written <= run[-1],
+    )
+
+
 def _fall(
     root: Path, day: date, kept: Sequence[Record], zoo: bool, made: Mapping[date, Decimal]
 ) -> Decimal:
     """The pounds the desk's records so far stand below their highest running total (AG-05); the
     zoo's own standing is never charged it (0). HIS RELEASE LIFTS IT: with a date in
     FALL_RELEASE the running total starts on that day, so the fall halt holds until he gives it."""
-    file = root / FALL_RELEASE
-    text = file.read_text("utf-8").strip() if file.exists() else ""  # bounded: one date, his hand
-    since = _release(text) if text else date.min
-    since = since if since <= day else date.min  # a release not yet given lifts nothing
+    since = _since(root, day)
     if zoo:
         return Decimal(0)
 

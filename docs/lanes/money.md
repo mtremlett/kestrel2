@@ -793,3 +793,7 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
   re-pinning); new rules written for the test (more code than the change). Scene 7 and the nightly
   worlds still trade the five: they run in child processes or share the golden run, a step of their
   own. Check: tests/unit/test_simcity_fills.py::test_a_trailed_world_trails_a_rule_outside_the_five.
+- money-days-buys-wait-for-the-restart-rule (28 Dec): a "fall" is the last unbroken run of records
+  at or past the limit; a cause serves if dated on one of its days (options: its first day only,
+  too strict when the fall deepens; any later date, not "the day of that fall"). The twenty days
+  are completed London sessions, today's left out. Check: tests/unit/test_day_restart.py.
