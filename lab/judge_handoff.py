@@ -18,9 +18,11 @@ handed, dated as they were, so nothing is sold for want of a price and nothing b
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -68,23 +70,25 @@ def _judged(name: str, whole: Collection[str]) -> str:
     return tickets.DOLLARS + ("" if name in whole else "; last year not seen")
 
 
-def _unkept(root: Path, name: str, day: date) -> str:
-    """Why the strategy's own four death lines do not yet clear it for a ticket on `day`: none
-    kept for it (another's do not count), or any of its lines written on or after the day."""
+def _unkept(root: Path, name: str, day: date, door: Door, now: datetime) -> str:
+    """Why the death lines do not clear it for a ticket on `day`: none kept, any written on or
+    after it, or the cost line not at one share, written again (RB-1006)."""
     board = kill_board.kept(root, name)
     if board is None:
         return "no death lines kept for it"
-    lines = (board.fall, board.cost, board.turnover, board.index)
-    if (last := max(line.written for line in lines)) >= day:
+    if (last := max(w.written for w in vars(board).values())) >= day:
         return f"death lines written {last}, not before {day}"
-    return ""
+    got = batch.attempt(lambda: kill_board.cost_written(_record(name, door, now.date()).costs, day))
+    if isinstance(got, Exception) or math.isclose(got.backtest_cost, board.cost.backtest_cost):
+        return ""
+    kill_board.keep(root, name, replace(board, cost=got), again=True)
+    return f"cost line {board.cost.cost:.2%} written again as {got.cost:.2%}, a ticket next session"
 
 
 def _record(name: str, door: Door, judged: date) -> kill_board.Record:
-    """The strategy's own backtest, as its death lines read it: prepared by the board's command and
-    booked as the judge books it, on bars up to the sealed last year alone. A trade is one line
-    bought or sold on one day, at the price it was done at. ValueError, in the board's words, when
-    the board gives it no book."""
+    """The strategy's own backtest as its death lines read it, booked as the judge books it on bars
+    up to the sealed last year; a trade is one line bought or sold on one day. ValueError, in the
+    board's words, when the board gives it no book."""
     got: list[Holdings] = []
 
     def take(names: tuple[str, ...], closes: Any, days: Any, *_: Any, **__: Any) -> tuple[str, ...]:
@@ -114,9 +118,8 @@ def _record(name: str, door: Door, judged: date) -> kill_board.Record:
 
 
 def _written(root: Path, name: str, door: Door, judged: date, day: date) -> str:
-    """Write a strategy's four death lines from its own backtest, dated the last finished session,
-    and say so; "" when it has some: lines once kept are never made again. Or say why none could be
-    made: one strategy's fault, its read and write too, ends only its own."""
+    """Write a strategy's four death lines from its backtest, dated the last finished session, and
+    say so; "" when it has some. Or say why none could be made: only its own fault ends."""
 
     def write() -> str:
         if kill_board.kept(root, name) is not None:
@@ -138,8 +141,8 @@ def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], dict
     (`judge_ticket.make`, sized at the dollar the desk last kept). A HALT NEVER DELAYS A SALE
     (RB-387): under one, or a NO-GO, no ticket is made and the file says why, its lines there only
     so the desk sells what a strategy has left. A machinery test has none.
-    With it, each strategy its death lines do not clear, each card's row refused, and why.
-    ValueError, by name, on prices not fresh or not whole, or a store that is locked."""
+    Each strategy its death lines do not clear, each card's row refused, is left out, and why.
+    ValueError on prices not fresh or not whole, or a locked store."""
     if found := judge_fresh.faults(door, now):
         raise ValueError("; ".join(found))
     root, sound, funds = data / ROOT, judge_trial.sound(data), judge_board.funds()
@@ -152,7 +155,8 @@ def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], dict
         real = (n for n in names if not judge_catalogue.machinery_test(n))
         tier_of |= {name: tier for name in real if name not in tier_of}
     no_buys = next((why for name in tier_of if (why := judge_ticket._stopped(root, name))), "")
-    out = {n: why for n in tier_of if (why := judge_ticket.barred(n) or _unkept(root, n, day))}
+    kept = (judge_ticket.barred(n) or _unkept(root, n, day, door, now) for n in tier_of)
+    out = {n: why for n, why in zip(tier_of, kept, strict=True) if why}
     tier_of = {n: t for n, t in tier_of.items() if n not in out}
     fx = rate(root, "USD", day) if tier_of and not no_buys else None
     rows, whole = [], judge_trial.seen_whole(data, judge_trial.last_years(data))
@@ -175,9 +179,8 @@ def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], dict
 
 def _carried(root: Path, day: date, ladder: judge_counted.Standing) -> dict[str, object]:
     """The file under a ladder with no proven count (RB-1063): no strategy was judged, so each
-    ticket of the file before is kept as it was, so nothing is sold on that account, but a card's
-    row refused now; nothing is bought, and why is said. ValueError, by name, on a file before
-    that the desk refuses too, which is left as it was."""
+    ticket of the file before is kept, a card's row refused now; nothing is bought, and why is
+    said. ValueError, by name, on a file before that the desk refuses too."""
     rows = []
     if tickets.handed(root).day is not None:
         file = root / tickets.TICKETS_ON
@@ -188,8 +191,7 @@ def _carried(root: Path, day: date, ladder: judge_counted.Standing) -> dict[str,
 
 
 def _lines(data: Path, name: str, door: Door, now: datetime, fx: Decimal | None) -> list[str]:
-    """The London lines the strategy wants held: its made ticket's, or with no `fx`, as when nothing
-    may be bought, only what it holds."""
+    """The London lines the strategy wants held: its ticket's, or with no `fx`, what it holds."""
     if fx is None:
         funds = [fund for fund, _, _ in judge_ticket.wanted(name, door, data, now)]
     else:
@@ -199,8 +201,7 @@ def _lines(data: Path, name: str, door: Door, now: datetime, fx: Decimal | None)
 
 
 def _last_handed(root: Path, name: str) -> tuple[date, tuple[str, ...]] | None:
-    """The lines the file there now names for a strategy and the close they were decided on; None
-    when it names none, or cannot be read and so hands the desk nothing either."""
+    """The lines the file now names for a strategy and the close decided; None if none."""
     try:
         given = tickets.handed(root)
     except ValueError:  # reason: a file the desk refuses too holds no line for anyone
@@ -246,9 +247,8 @@ def ask_again(data: Path, now: datetime) -> list[str]:
 
 def hand(data: Path, door: Door, now: datetime) -> list[str]:
     """Ask again the strategies of an older ladder, then write the file into the desk's root, whole
-    and swapped in, so the desk never reads half; then the death lines of each strategy that has
-    none, which a halt does not stop and the file does not wait for. What could not be asked again
-    is returned, and each strategy with no ticket, and why."""
+    and swapped in; then the death lines of each strategy that has none, which a halt does not
+    stop. What could not be asked again is returned, and each strategy with no ticket, and why."""
     failed = ask_again(data, now)
     file, left_out = made(data, door, now)
     _keep(data / ROOT / tickets.TICKETS_ON, json.dumps(file))

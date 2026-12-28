@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import statistics
 from collections.abc import Sequence
@@ -352,6 +353,8 @@ def test_a_paper_trial_of_an_older_ladder_is_asked_again_and_its_new_answer_alon
     def ask(
         *_: object, only: str | None = None, keep: Path | None = None, **__: object
     ) -> tuple[str, ...]:
+        if keep is None:  #: a backtest read for a death line, not an asking again
+            return ()
         asked.append(str(only))
         assert keep == home
         if only == broken:
@@ -619,3 +622,38 @@ def test_death_lines_that_cannot_be_read_or_written_stop_no_other_strategys(
     assert "OSError: the file is held" in told[unread]
     assert "OSError: the disk is full" in told[unwritten]
     assert kept(root, unwritten) is None and kept(root, BLEND) is not None
+
+
+@pytest.mark.usefixtures("filed_before")
+def test_a_cost_line_kept_tighter_than_one_share_pays_is_written_again_by_name(
+    home: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """RB-1006 (3): a cost line kept at another size than one share is written again, said by
+    name with both figures, no ticket that night; the other three lines stay as kept."""
+    root, door = home / ROOT, _falling()
+    path = root / kill_board.DEATH_LINES_FILE
+    path.unlink()
+    _answer(home, Verdict.PAPER_TRIAL, ("luck",), 3.2, BLEND)
+    assert judge_handoff.main(home, door, AFTER) == 0
+    fresh = kill_board.kept(root, BLEND)
+    assert fresh is not None
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    old = (DAY - timedelta(days=3)).isoformat()
+    for line in stored[BLEND].values():
+        line["written"] = old
+    stored[BLEND]["cost"]["cost"] /= 5  #: as the million-pound book once wrote it
+    stored[BLEND]["cost"]["backtest_cost"] /= 5
+    path.write_text(json.dumps(stored), encoding="utf-8")
+    stale = kill_board.kept(root, BLEND)
+    assert stale is not None
+    capsys.readouterr()
+    assert judge_handoff.main(home, door, AFTER) == 0
+    out = capsys.readouterr().out
+    told = [x for x in out.splitlines() if BLEND in x and "cost line" in x]
+    assert told, out
+    assert f"{stale.cost.cost:.2%}" in told[0] and f"{fresh.cost.cost:.2%}" in told[0]
+    assert BLEND not in [t.strategy for t in tickets.handed(root).tickets]
+    again = kill_board.kept(root, BLEND)
+    assert again is not None
+    assert again.cost.cost == pytest.approx(fresh.cost.cost)
+    assert (again.fall, again.turnover, again.index) == (stale.fall, stale.turnover, stale.index)

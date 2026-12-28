@@ -276,11 +276,11 @@ def kept(folder: Path, strategy: str) -> Board | None:
     )
 
 
-def keep(folder: Path, strategy: str, board: Board) -> None:
+def keep(folder: Path, strategy: str, board: Board, again: bool = False) -> None:
     """Keep the lines once, the file swapped in whole; the same again changes nothing, a different
-    set is refused."""
+    set is refused, unless `again` writes it over."""
     existing = kept(folder, strategy)
-    if existing is not None:
+    if existing is not None and not again:
         if existing != board:
             raise ValueError(f"{strategy}: lines already kept differ; a fresh judgement is needed")
         return
