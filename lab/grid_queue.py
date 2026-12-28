@@ -39,7 +39,7 @@ from desk.lines import Line
 from desk.orders import Charges
 from desk.spans import Timed
 from desk.store import Bar
-from lab import grid_finds, grid_search, history_bars, plateau, rung, universe
+from lab import grid_finds, grid_search, grind_tries, history_bars, plateau, rung, universe
 from lab.cell import Cell, Key, Trade
 from lab.grid_finds import Found, Kind
 from lab.grid_search import Priced, day_of
@@ -55,6 +55,8 @@ WAITING_FILE = "ladder_waiting.jsonl"
 #: mark that the line is whole. The file is named for the code that said it.
 JUDGED_FILE = "grind_judged-{}.tsv"
 LINE_WHOLE = "."
+
+FIND_HEAD = "find-"  #: how the name of every find begins, and of nothing else on the board
 
 CANNOT_STAND = "no plateau can stand yet: no setting has every neighbour of its declared grid tried"
 
@@ -81,7 +83,7 @@ class Entry:
         """The one name the ladder's board is asked it by."""
         setting = ".".join(map(str, self.setting))
         parts = (self.family, setting, self.line, self.timeframe, self.stop, self.tries)
-        return "-".join(("find", *map(str, parts)))
+        return FIND_HEAD + "-".join(map(str, parts))
 
 
 def add(
@@ -105,15 +107,15 @@ def add(
     values = [v if isinstance(v, int) else str(v) for v in found.setting]
     row: list[object] = [family, values, line, timeframe, stop, tries]
     with path.open("a", encoding="utf-8") as kept:
-        kept.write(json.dumps(row) + "\n")
+        kept.write("\n" + json.dumps(row))  #: begun anew after one cut short
 
 
 def waiting(path: Path) -> tuple[Entry, ...]:
-    """The list read back from its file, in order; no file is an empty list."""
+    """The list read back, in order, a line cut short named and passed over; no file is empty."""
     if not path.exists():
         return ()
     with path.open(encoding="utf-8") as kept:
-        rows = [json.loads(r) for r in kept]
+        rows = list(grind_tries.whole(path, kept))
     return tuple(Entry(f, _value_back(s), ln, tf, st, n) for f, s, ln, tf, st, n in rows)
 
 
@@ -163,7 +165,7 @@ def _rows(file: Path, family: str, grid: Grid) -> tuple[str, Rows]:
     names another family is refused."""
     on = [set(values) for values in grid]
     with file.open(encoding="utf-8") as lines:
-        if (head := str(json.loads(next(lines)))).partition(" ")[0] != family:
+        if (head := str(json.loads(next(lines, "")))).partition(" ")[0] != family:
             raise ValueError(f"{file}: written for {head}, not {family}: not judged")
         return head, [
             (tuple(setting), stop, [_made(*trade) for trade in trades if trade[1] is not None])
@@ -327,15 +329,12 @@ def _kept(judged: Path) -> dict[str, tuple[int, str]]:
 def judge_kept(
     folder: Path, bars_of: Reader, path: Path, frames_of: Mapping[str, Reader] | None = None
 ) -> tuple[dict[str, str], Counter[str]]:
-    """Judge every file the grind kept in the folder that is new or has grown since it was last
-    judged, line by line, and put each find on the list: each file that cannot be judged, by name
-    with its reason, and how many were said to be what."""
-    from lab import grind  #: it reads the board, which reads the list kept here
-
+    """Judge each kept file new or grown since it was last judged and put each find on the list:
+    each file that cannot be judged, with its reason, and how many were said to be what."""
     frames = {store.DAILY: bars_of, **(frames_of or {})}
     judged = path.with_name(JUDGED_FILE.format(_code()))
     known, refused = _kept(judged), dict[str, str]()
-    tries = cache(lambda: grind.tries(folder))
+    tries = cache(lambda: grind_tries.tries(folder))
     files = {file.name: file for file in folder.glob("*.jsonl")}
     for name in sorted(files, key=lambda name: (name.partition("-")[2], name)):
         file, size = files[name], files[name].stat().st_size
@@ -361,16 +360,15 @@ def _sealed(read: Callable[[Line], Sequence[object]]) -> Reader:
 
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
-    """`python -m lab.grid_queue`: judge the grind's folder in the data folder on the lines'
-    sealed prices, say each file refused, the count of each answer and the finds the list holds;
-    red if any refused."""
-    from lab import grind  #: as in `judge_kept`
-
+    """`python -m lab.grid_queue`: judge the grind's folder on sealed prices, say each file refused,
+    the count of each answer and the finds the list holds; red if any refused."""
     if argv:
         raise ValueError(f"{list(argv)}: the command takes no arguments")
     home = Path(env["KESTREL2_DATA"])
     path = home / WAITING_FILE
-    frames = {n: _sealed(history_bars.reader(home, n)) for n in grind.FRAMES if n != store.DAILY}
+    frames = {
+        n: _sealed(history_bars.reader(home, n)) for n in grind_tries.FRAMES if n != store.DAILY
+    }
     daily = history_bars.reader(home, sealed=True)
     refused, said = judge_kept(home / "grind", daily, path, frames)
     for name, reason in refused.items():

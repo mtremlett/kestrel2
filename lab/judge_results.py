@@ -22,6 +22,7 @@ import numpy as np
 from lab import (
     card_board,
     card_freeze,
+    grid_queue,
     judge,
     judge_board_crash,
     judge_book,
@@ -277,9 +278,11 @@ def candidates(rows: Mapping[str, Mapping[str, Any]], tries: int) -> tuple[float
 
 
 def picked(rows: Mapping[str, Mapping[str, Any]]) -> str:
-    """The candidates in words, with the two marks and the count of tries both are read from."""
-    tries = max(judge_catalogue_tries.ledger(), len(rows))
-    mark, names = candidates(rows, tries)
+    """The candidates in words, with the two marks and the count of tries both are read from. A
+    find of the search is none of them and moves no mark here: it stands under its own tries."""
+    counted = {n: row for n, row in rows.items() if not n.startswith(grid_queue.FIND_HEAD)}
+    tries = max(judge_catalogue_tries.ledger(), len(counted))
+    mark, names = candidates(counted, tries)
     return (
         f"CANDIDATES {len(names)} at {mark:.2f} errors beyond the market (false discovery over "
         f"{tries} tried; real money asks {judge_catalogue_tries.real_money():.2f}): "

@@ -345,3 +345,36 @@ def _block(grid: Grid, setting: Setting) -> set[Setting]:
     if any(n in (0, len(values) - 1) for n, values in zip(ranks, grid, strict=True)):
         return set()
     return set(product(*(values[n - 1 : n + 2] for n, values in zip(ranks, grid, strict=True))))
+
+
+def test_a_torn_or_empty_kept_file_is_named_and_every_other_files_find_still_joins(
+    tmp_path: Path,
+) -> None:
+    """One file cut short in its last line and one with nothing in it: both refused by name, the
+    whole file's find put on with the tries that are whole; none of it ends the run."""
+    bars, path, folder = _flat(1500), tmp_path / "waiting.jsonl", tmp_path / "grind"
+    earns: dict[Setting, bool] = dict.fromkeys(((24,), (27,), (30,), (33,), (37,)), True)
+    for name in ("GLD", "SPY"):
+        _file(folder, f"{FAMILY}-US-{name}", bars, earns)
+    with (folder / f"{FAMILY}-US-GLD.jsonl").open("a", encoding="utf-8") as torn:
+        torn.write('[[[41], "fix')
+    (folder / f"{FAMILY}-US-AAPL.jsonl").write_text("", encoding="utf-8")
+    refused, _ = grid_queue.judge_kept(folder, lambda _line: bars, path)
+    assert sorted(refused) == [f"{FAMILY}-US-AAPL.jsonl", f"{FAMILY}-US-GLD.jsonl"]
+    assert [(e.line, e.tries) for e in grid_queue.waiting(path)] == [("US-SPY", 10)]
+
+
+def test_a_torn_line_of_the_list_is_named_and_neither_it_nor_the_next_find_is_in_the_way(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The finds before and after a line cut short are read whole, and the line is said."""
+    path = tmp_path / "waiting.jsonl"
+    find = Found(Kind.FIND, (30,), "(30,) 2 deep and earns on later years")
+    grid_queue.add(path, find, tries=9, **WHERE)
+    with path.open("a", encoding="utf-8") as torn:
+        torn.write('\n["ema_cross", [5, 2')
+    grid_queue.add(path, find, tries=9, **{**WHERE, "line": "GLD"})
+    capsys.readouterr()
+    assert [entry.line for entry in grid_queue.waiting(path)] == ["SPY", "GLD"]
+    said = capsys.readouterr()
+    assert "waiting.jsonl line 3, cut short" in said.err and not said.out

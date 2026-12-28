@@ -22,28 +22,14 @@ import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import NamedTuple
 
-from desk import bars
 from desk.lines import Line
 from desk.spans import Timed
 from desk.store import Bar
 from lab import grid_search, history_bars, known_answers, ticker_page, universe
 from lab.grid_search import Priced
+from lab.grind_tries import FRAMES, Note, notes_of, tries
 from lab.presets import STOP_BLOCKS
-
-FRAMES = tuple(n for n in history_bars.READS if n != bars.FIVE)  #: his frames beside the day
-
-
-class Note(NamedTuple):
-    """What a finished line's note keeps of one asking."""
-
-    held: int  #: settings the file holds
-    full: bool  #: every setting of the range tried
-    sampled: bool  #: all it was asked tried, the range not
-    tries: int  #: rows the file holds, each setting under each stop
-    size: int  #: the file's size in bytes when the note was written
-    found: bool  #: some setting under some stop earned above nothing after costs
 
 
 def order(among: Sequence[Line]) -> tuple[Line, ...]:
@@ -106,20 +92,6 @@ def walk(
     return "\n".join(said)
 
 
-def tries(folder: Path) -> int:
-    """RB-827: every try the folder's files hold, each setting under each stop, on every line of
-    every family, counted once; the number the ladder's luck rung reads."""
-    total = 0
-    for file in folder.glob("*.jsonl"):
-        if notes := _notes(file):
-            total += next(iter(notes.values())).tries
-            continue
-        with file.open(encoding="utf-8") as kept:
-            next(kept, None)
-            total += sum(len(json.loads(text)) for text in kept)
-    return total
-
-
 def _spread(settings: Sequence[tuple[int, ...]], count: int) -> Sequence[tuple[int, ...]]:
     """`count` settings spaced across the range, its first and its last among them."""
     if count >= len(settings):
@@ -179,7 +151,7 @@ def _day(
             passed.append(f"; passed over {line.symbol}: {why}")
             continue
         asked = hashlib.sha256(repr((family, settings, close_of, tuple(bars))).encode()).hexdigest()
-        if (note := _notes(file).get(asked)) is None:
+        if (note := notes_of(file).get(asked)) is None:
             todo = _todo(settings, close_of, file, family, bars)
             now, held, rows, found = _kept(file, tried_now, most, family, line, todo, bars)
             tried_now += now
@@ -243,19 +215,9 @@ def _kept(
     return kept - held, kept, found.tried, any((r.yearly or 0) > 0 for r in found.rows)
 
 
-def _notes(file: Path) -> dict[str, Note]:
-    """The line's notes still true of its file, each by its asking; none where either is missing."""
-    note = file.with_suffix(".note")
-    if not (file.is_file() and note.is_file()):
-        return {}
-    size = file.stat().st_size
-    read = json.loads(note.read_text(encoding="utf-8"))  # bounded: askings at one size
-    return {k: n for k, v in read.items() if len(v) == 6 and (n := Note(*v)).size == size}
-
-
 def _write_note(file: Path, asked: str, note: Note) -> None:
     """Keep `note` for `asked` beside the line's file, dropping notes of an older size."""
-    notes = {**_notes(file), asked: note}
+    notes = {**notes_of(file), asked: note}
     file.with_suffix(".note").write_text(json.dumps(notes), encoding="utf-8")
 
 

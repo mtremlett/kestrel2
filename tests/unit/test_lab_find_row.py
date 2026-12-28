@@ -25,6 +25,7 @@ from lab import (
     judge_board,
     judge_catalogue_tries,
     judge_results,
+    judge_rung_command,
     judge_strategies,
     judge_ticket,
     judge_top,
@@ -35,6 +36,7 @@ from lab import (
 )
 from lab.grid_queue import Entry
 from lab.judge_book import FULL
+from lab.judge_holdings import Holdings
 from lab.presets import Overlay
 
 RAN = date(2026, 12, 28)
@@ -176,3 +178,46 @@ def test_a_find_the_board_has_no_row_for_is_named_with_why_and_never_among_the_n
     monkeypatch.setattr(judge_top, "ranked", lambda names, *_: (RAN, "up", dict.fromkeys(names)))
     ranked = judge_top.rank(tmp_path, door, datetime(2026, 12, 28))
     assert "its own funds" in ranked["out"][FIND.name] and not ranked["figures"]
+
+
+def test_a_find_never_joins_the_candidates_nor_moves_the_mark_the_others_are_picked_at() -> None:
+    """Its figure of 4.5 was the best of 900,000 tries, not of the 1,400 the list counts."""
+    rungs = {"luck": [True, 3.5, 3.16], "market": [False, 3.9, 3.97]}
+    row = {"rungs": rungs, "told": {"beyond": 0.02}, "verdict": "refused"}
+    others = {"a rule": row, "another": row}
+    best = row | {"rungs": rungs | {"market": [False, 4.5, 3.97]}}
+    alone = judge_results.picked(others)
+    assert (
+        alone.startswith("CANDIDATES") and judge_results.picked(others | {FIND.name: best}) == alone
+    )
+
+
+def test_a_shares_move_on_record_is_its_own_and_one_nobody_recorded_still_waits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A share of pennies fell from 12.19p to 7.86p, as NVDA did in 2004: 12 to 8 in whole pence, a
+    split's size by the rounding alone. On record it is no fault of its find; off it, or recorded
+    at another close, it is refused by name; and nothing is left told once the find is answered."""
+    prices = [
+        Decimal("0.1213" if n < 2000 else "0.0786") + Decimal((n - 2000) % 7) / 10_000
+        for n in range(len(DAYS))
+    ]
+    share = [Bar(d, p, p, p, p, 1) for d, p in zip(DAYS, prices, strict=True)]
+
+    def held(line: Line) -> Sequence[Bar]:
+        return share if line.symbol == "GLD" else door(line)
+
+    def refused(*given: object, **_more: object) -> tuple[str, ...]:
+        h = Holdings(FIND.name, np.asarray(given[1]), DAYS)
+        return tuple(left.why for left in judge_rung_command.refused(h))
+
+    def asked(record: dict[date, Decimal]) -> tuple[str, ...]:
+        kept = {"GLD": record}
+        monkeypatch.setattr(judge_rung_command, "confirmed", lambda fund: kept.get(fund, {}))
+        return judge_board.command(held, RAN, only=FIND.name, take=refused)
+
+    assert asked({DAYS[2000]: Decimal("0.0786")}) == ()
+    assert not [name for name in judge_rung_command.TRUE if name.startswith("line-")]
+    for record in ({}, {DAYS[2000]: Decimal("0.0900")}):
+        (why,) = asked(record)
+        assert "12.0 to 8.0" in why and "nobody recorded" in why

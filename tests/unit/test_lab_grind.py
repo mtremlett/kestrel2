@@ -8,7 +8,7 @@ import pytest
 from test_strategy import _walk
 
 from desk.lines import REFERENCE
-from lab import universe
+from lab import grind_tries, universe
 
 #: (fast, slow): three settings of the EMA cross, the family searched first.
 SETTINGS = ((5, 21), (9, 21), (12, 50))
@@ -180,7 +180,7 @@ def test_the_grind_tells_every_try_counted_across_lines_and_families(tmp_path: P
     }
     said = grind.walk(ranges, lines, lambda _: walk, tmp_path, 100).splitlines()
     assert said[-1].startswith("tries counted: 72"), said
-    assert grind.tries(tmp_path) == 72
+    assert grind_tries.tries(tmp_path) == 72
     again = grind.walk(ranges, lines, lambda _: walk, tmp_path, 100).splitlines()
     assert again[-1].startswith("tries counted: 72"), again
 
@@ -275,7 +275,7 @@ def test_every_line_gets_its_wide_look_on_its_hours_too_before_any_close_look(
             assert held == {settings[0], settings[-1]}, (file.name, held)
     assert len(list(tmp_path.glob("*.jsonl"))) == 4
     assert "2 time frames" in said and "2 of 2 lines" in said, said
-    assert grind.tries(tmp_path) == 8 * len(STOP_BLOCKS)
+    assert grind_tries.tries(tmp_path) == 8 * len(STOP_BLOCKS)
 
 
 def test_the_grind_command_walks_his_four_hour_bars_beside_the_day_and_the_hour(
@@ -376,3 +376,17 @@ def test_a_short_call_gives_the_first_line_its_wide_look_in_every_family_before_
     for family in ranges:
         assert (tmp_path / f"{family}-{first.venue}-{first.symbol}.jsonl").is_file(), family
         assert not (tmp_path / f"{family}-{second.venue}-{second.symbol}.jsonl").is_file(), family
+
+
+def test_a_torn_line_an_empty_file_and_a_torn_note_are_named_and_end_no_count(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A stopped slice leaves them: what is whole beside them is still counted, each named once."""
+    rows = json.dumps([[[5], "fixed", []]] * 3)
+    (tmp_path / "obv-US-SPY.jsonl").write_text(f'"obv k"\n{rows}\n[[[6], "fix', encoding="utf-8")
+    (tmp_path / "obv-US-GLD.jsonl").write_text("", encoding="utf-8")
+    (tmp_path / "obv-US-TLT.jsonl").write_text(f'"obv k"\n{rows}\n', encoding="utf-8")
+    (tmp_path / "obv-US-TLT.note").write_text('{"k": [1, tr', encoding="utf-8")
+    assert grind_tries.tries(tmp_path) == 6
+    told = capsys.readouterr().err
+    assert told.count("cut short") == 2 and "obv-US-SPY" in told and "obv-US-TLT.note" in told

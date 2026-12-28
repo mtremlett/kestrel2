@@ -1,17 +1,14 @@
 """find_row - A FIND OF THE SEARCH AS A ROW OF THE BOARD, UNDER ALL ITS TRIES (RB-828).
 
 The board takes a find by its one name (`grid_queue.Entry.name`), which holds its family, setting,
-line, stop and its count of tries, so nothing can ask it as one try. Its row is a grid of its own,
-as a card's is: SPY first, the market every rung reads; its line; cash last. It is decided by the
-search's own engine (`cell.family`) on the bars the search read, bought and sold at the open after
-the close that decided it. Its tries, with every rule the desk ever tried, set luck's mark, the real
-money mark and the final judge's own. A find the board has no row for (London's, the hour's, a
-geared fund's) is said by name with the reason, never judged as something else.
-`names` is what `judge_board --names` adds: the finds waiting that no proven ladder has answered."""
+line, stop and count of tries, so nothing can ask it as one try. Its grid is its own, as a card's
+is: SPY, its line, cash. The search's own engine decides it on the bars the search read, traded at
+the next open. Its tries, with every rule the desk ever tried, set luck's mark, the real-money mark
+and the final judge's own. One the board has no row for is said by name with the reason."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 from pathlib import Path
 
@@ -28,9 +25,9 @@ from lab import (
     judge_catalogue_tries,
     judge_final,
     judge_results,
+    judge_rung_command,
     judge_strategies,
     judge_told,
-    judge_tries,
 )
 from lab.card_board import CASH, MARKET, Door, Grid
 from lab.grid_queue import Entry
@@ -44,16 +41,13 @@ SEALED = "a find's last year stays sealed until a seat rules on it"
 
 def named(name: str | None) -> Entry | None:
     """The find a name says, or None for any other name; one that is not whole is refused."""
-    if name is None or not name.startswith("find-"):
+    if name is None or not name.startswith(grid_queue.FIND_HEAD):
         return None
     _, family, values, venue, *symbol, timeframe, stop, tries = name.split("-")
     setting = tuple(int(value) for value in values.split("."))
     entry = Entry(family, setting, "-".join((venue, *symbol)), timeframe, stop, int(tries))
-    if (
-        entry.name != name
-        or entry.tries < 1
-        or setting not in grid_search.WHOLE_RANGES.get(family, ())
-    ):
+    walked = grid_search.WHOLE_RANGES.get(family, ())
+    if entry.name != name or entry.tries < 1 or setting not in walked:
         raise Refused(f"{name}: no find the search could have made")
     return entry
 
@@ -85,58 +79,44 @@ def names(env: Mapping[str, str]) -> tuple[str, ...]:
     return tuple(e.name for e in waiting if not unasked(e) and e.name not in done)
 
 
-def _held(entry: Entry, bars: Sequence[Bar]) -> Grid:
-    """Whether the find is in its line after each close, by the engine that found it: from the close
-    that says buy to the one before the close that says sell."""
+def _decided(entry: Entry, bars: Sequence[Bar], sessions: int, wide: int) -> Grid:
+    """What the find holds after each of the last `sessions` closes of these bars, by the search's
+    engine: its line from the close that says buy to the one before the close that says sell."""
     ints = tuple(int(value) for value in entry.setting)
     decided = cell.family(entry.family, bars, [ints])[0][Overlay(entry.stop)]
     if isinstance(decided, str):
         raise card_board.Waits(f"{card_board.WAITS}the engine could not call it: {decided}")
-    held = np.zeros(len(bars), dtype=np.int64)
+    held = np.zeros((len(bars), wide), dtype=np.int64)
     for bought, sold in decided:
-        held[bought : len(bars) if sold is None else sold] = FULL
-    return held
+        held[bought : len(bars) if sold is None else sold, -2] = FULL
+    return held[-sessions:]
 
 
-def _again(
-    entry: Entry, bars: Sequence[Bar], days: Sequence[date], wide: int
-) -> Callable[[int], Grid]:
-    """The find decided again on its bars up to one of the grid's first sessions, no later one."""
-
-    def cut(sessions: int) -> Grid:
-        grid = np.zeros((sessions, wide), dtype=np.int64)
-        known = [bar for bar in bars if bar.day <= days[sessions - 1]]
-        grid[:, -2] = _held(entry, known)[-sessions:]
-        return grid
-
-    return cut
-
-
-def _read(line: Line, door: Door) -> list[Bar]:
-    """The line's bars as the search read them; a line the store lacks waits by name."""
-    try:
-        bars = list(door(line))
-    except ValueError as why:  #: the door's own word for a line it lacks
-        raise card_board.Waits(f"{card_board.WAITS}{line.symbol} is not held: {why}") from why
-    if not bars:
-        raise card_board.Waits(f"{card_board.WAITS}{line.symbol} is not held")
-    return bars
+def _true_moves(line: Line, closes: Grid, days: Sequence[date], door: Door) -> None:
+    """Tell the command rung the moves on record of each fund of this grid, by the name it gives a
+    grid not the board's own (`line-1`), as it checked them at the door. One that whole pence round
+    by a penny at most is told as the grid holds it: rounding a share of pennies is over 2%."""
+    ends = (card_board._listed(fund) for fund in (MARKET, CASH))
+    funds = {fund.symbol: fund for fund in (next(ends), line, *ends)}  #: the market once
+    judge_rung_command.check(door, list(funds.values()))
+    for at, fund in enumerate(funds):
+        moves = dict(judge_rung_command.TRUE[fund])
+        for n, day in enumerate(map(str, days)):
+            if n and day in moves:
+                before, on = (int(pence) for pence in closes[n - 1 : n + 1, at])
+                if abs(on - before * moves[day]) <= (1 + moves[day]) / 2:
+                    moves[day] = on / before
+        judge_rung_command.TRUE[f"line-{at}"] = moves
 
 
-def row(
-    entry: Entry,
-    door: Door,
-    judged: date,
-    tries: Iterable[judge_tries.Try],
-    keep: Path | None,
-    take: Callable[..., tuple[str, ...]],
-) -> tuple[str, ...]:
+def row(entry: Entry, door: Door, take: Callable[..., tuple[str, ...]]) -> tuple[str, ...]:
     """The find's row, `take` the board's own hand that asks every rung of what is registered."""
     if why := unasked(entry):
         return (f"{entry.name}: skipped, {why}",)
     line = grid_queue.walked()[entry.line]
     try:
-        bars = _read(line, door)
+        if not (bars := list(door(line))):
+            raise ValueError("no bar before the sealed year")
         ends = {fund: card_board._bars(door, fund, True) for fund in (MARKET, CASH)}
         first = max(bars[0].day, ends[MARKET][0].day)
         days = card_board._sessions({MARKET: ends[MARKET], line.symbol: bars}, first)
@@ -146,25 +126,32 @@ def row(
             np.column_stack([*(card_board._pence(f, days, of) for f in funds), cash[n]])
             for n, of in enumerate(("close", "open"))
         )
-        decided = np.zeros_like(closes)
-        decided[:, -2] = _held(entry, bars)[-len(days) :]
+        decided = _decided(entry, bars, len(days), len(funds) + 1)
     except card_board.Waits as lacks:
         return (f"{entry.name}: {lacks}",)
+    except ValueError as why:  #: the door's own word for a line it lacks
+        return (f"{entry.name}: {card_board.WAITS}{line.symbol} is not held: {why}",)
+
+    def cut(sessions: int) -> Grid:
+        known = [bar for bar in bars if bar.day <= days[sessions - 1]]
+        return _decided(entry, known, sessions, len(funds) + 1)
+
     warm = max(1, sum(int(value) for value in entry.setting) + 1 - (len(bars) - len(days)))
     judge_strategies.register(
         entry.name, closes, decided, how=How(fills=opens), warm=warm, days=days
     )
-    again = judge_strategies.Again(_again(entry, bars, days, closes.shape[1]))
-    judge_strategies.told_again(entry.name, again)
-    return take(
-        (entry.name,),
-        closes,
-        days,
-        judged,
-        tries,
-        keep=keep,
-        said=f"; a find of the search, one of {entry.tries} tries, on {line.symbol} from {days[0]}"
-        f" to {days[-1]}, traded at the next open, prices as the search read them",
-        volumes=judge_told.volumes([*funds, ends[CASH]], days),
-        searched=entry.tries + judge_catalogue_tries.ledger(),
-    )
+    judge_strategies.told_again(entry.name, judge_strategies.Again(cut))
+    _true_moves(line, closes, days, door)
+    try:
+        return take(
+            (entry.name,),
+            closes,
+            days,
+            said=f"; a find of the search, one of {entry.tries} tries, on {line.symbol} from"
+            f" {days[0]} to {days[-1]}, traded at the next open, prices as the search read them",
+            volumes=judge_told.volumes([*funds, ends[CASH]], days),
+            searched=entry.tries + judge_catalogue_tries.ledger(),
+        )
+    finally:  #: another grid's `line-1` is another fund
+        for at in range(closes.shape[1]):
+            judge_rung_command.TRUE.pop(f"line-{at}", None)
