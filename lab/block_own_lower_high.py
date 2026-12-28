@@ -43,12 +43,15 @@ class HeldSessions(Block):
     """Fires on the `n`th close seen held in a row; a flat close starts the count again."""
 
     def __init__(self, n: int) -> None:
-        self._left, self._n = n, n
+        self._held: deque[Bar] = deque(maxlen=n)  #: the bars seen held since the last flat one
 
-    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+    def see(self, bar: Bar, holding: bool) -> bool:
         """Shown the next bar: whether the position has now been held `n` sessions."""
-        self._left = self._left - 1 if holding else self._n
-        return self._left <= 0
+        if not holding:
+            self._held.clear()
+            return False
+        self._held.append(bar)
+        return len(self._held) == self._held.maxlen
 
 
 LOWER_HIGH_BLOCKS = {
