@@ -239,3 +239,21 @@ def test_every_day_a_pound_fund_moves_by_the_pounds_rate_is_named_and_a_real_mov
     assert store_parts.pound_days(Line("SPY", "US", "USD", 1), kept, rates) == ()
     assert store_parts.pound_days(Line("3LGO", "LSE", "GBP", 3), kept, rates) == ()
     assert store_parts.pound_days(pound, kept, {}) == ()
+
+
+def test_a_move_that_is_not_in_the_closes_is_told_by_the_price_that_made_it() -> None:
+    """The store judges a day by its whole range, and named two closes alike as 'moved from 1.03
+    to 1.03: a split'. The words now name the price that is too far, and a move in the closes
+    keeps its own words."""
+    clean = list(_bars(US, LONG))
+    calm = clean[-9]
+    spike = calm.close * Decimal("1.7")
+    odd = replace(clean[-8], open=spike, high=spike, low=calm.close, close=calm.close)
+    kept, faults = store.judge(US, [*clean[:-8], odd, *clean[-7:]], DAY)[:2]
+    told = [f.what for f in faults if f.day == odd.day and f.lasting]
+    assert len(told) == 1, [f.what for f in faults]
+    assert "moved from" not in told[0] and "a split" not in told[0], told[0]
+    assert f"high of {spike}" in told[0] and f"close of {calm.close}" in told[0], told[0]
+    assert odd.day in {bar.day for bar in kept}  # judged as before: kept, and a lasting fault
+    stepped = store.judge(US, [*clean[:-8], _scaled(clean[-8], Decimal("1.7")), *clean[-7:]], DAY)
+    assert any("moved from" in f.what for f in stepped[1])
