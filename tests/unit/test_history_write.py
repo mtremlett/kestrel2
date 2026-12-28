@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import socket
 import sqlite3
 from collections.abc import Iterable, Iterator
@@ -777,3 +778,27 @@ def test_the_greenkeepers_deep_pages_ask_nothing_past_the_jobs_one_deadline_and_
     )  # fmt: skip
     assert asked == [x.symbol for x in lines[:3]]
     assert told[3:] == [f"not reached: {x.symbol} 5m" for x in lines[3:]]
+
+
+def test_the_greenkeepers_first_asks_stop_at_the_jobs_one_deadline() -> None:
+    """Past the deadline no ask is made; with time left all are; the job hands run its deadline."""
+    asks, gone, made = [(x, "1d") for x in POLLED_LINES[:4]], [0.0], list[str]()
+
+    def fetch(line: Any, _frame: str) -> Any:
+        gone[0] += 100.0
+        made.append(line.symbol)
+        return ()
+
+    n = history.pull(
+        asks, fetch, lambda *_: None, None, lambda: True, ends=150.0, clock=lambda: gone[0]
+    )
+    assert n == 2 and made == [x.symbol for x, _ in asks[:2]]
+    gone[0], made[:] = 0.0, []
+    assert (
+        history.pull(
+            asks, fetch, lambda *_: None, None, lambda: True, ends=1e9, clock=lambda: gone[0]
+        )
+        == 4
+    )
+    assert "ends" in inspect.signature(history.run).parameters
+    assert "ends=ends" in inspect.getsource(history_write.main)
