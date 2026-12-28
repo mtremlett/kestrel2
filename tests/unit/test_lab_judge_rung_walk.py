@@ -10,7 +10,9 @@ from typing import Any, cast
 import pytest
 
 from lab import (
+    judge_again,
     judge_board,
+    judge_catalogue,
     judge_final,
     judge_luck,
     judge_rates,
@@ -135,3 +137,21 @@ def test_the_walk_rungs_kept_count_is_made_again_when_code_it_reaches_changes(
         assert len(lived) == before + 200, module.__name__
         monkeypatch.undo()
         monkeypatch.setattr(judge_rung_walk, "fitted", lambda *_: _live(lived))
+
+
+def test_the_settings_a_rule_was_searched_over_are_its_own_rows_or_the_ones_filed_beside_it() -> (
+    None
+):
+    """A ranged row's settings are its variants, each beside those one step away; a rule with others
+    filed beside it as rules is searched over those; a rule of one setting over none. Asked at one
+    of them on the funds' own bars it decides as the board has it decide."""
+    book = rulebook.specs()
+    ranged = next(n for n in judge_catalogue.fed() if n in book and len(book[n].ranges) == 2)
+    got = judge_again.searched(ranged)
+    assert set(got) == {v.spec.name for v in variants.variants(book[ranged])}
+    assert all(1 <= len(beside) <= 4 for beside in got.values())
+    assert judge_again.searched(next(iter(got))) == got, "a setting's walk is its row's"
+    filed = judge_again.searched("trend_50_200[fast=40]")
+    assert len(filed) >= 3 and filed["trend_50_200[fast=40]"] == ("trend_50_200",)
+    one = next(n for n, spec in book.items() if not spec.ranges)
+    assert judge_again.searched(one) == {} == judge_again.searched("dual momentum")
