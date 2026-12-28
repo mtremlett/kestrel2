@@ -770,3 +770,11 @@ the restart date plus 7 days).
 ## 28 Dec: kept files judged on the wave neighbourhood (RB-1114)
 - The plateau stands on the declared grid of `lab/search_waves.toml`, so a declared value the file
   lacks counts as never tried. A family with no wave is refused like a file with none of its own.
+
+### 2026-12-28 — each combination part is picked among earning neighbours (RB-1114)
+
+A setting scores the lowest growth after costs of itself and its one-step neighbours under the same
+stop; a tie goes to its own growth. Options for a tie: its own growth; the order of the list. Own
+growth taken. Lines the walk already marked done keep their old parts: it never asks a line twice.
+grid-week's held restart (his "always go with recommended"): runner ops and docs/PLAN.md, neither a
+lane's; left to the runner (job on current main, wait set to the restart date plus 7 days).
