@@ -3,8 +3,8 @@
 
 Reads the pot's fill-cost record the nightly measure keeps (`slippage.keep`) and says the month
 its fills reach, how many fills it holds and the drift: what the fills cost over what the table
-said, less one. A drift over a fifth reads over, a fifth or less within; too few fills read too
-few, never within. It changes no rate and writes nothing.
+said, less one. A drift over a fifth reads over, over a fifth cheaper under, else within; too
+few fills read too few, never within. It changes no rate and writes nothing.
     python -m lab.cost_drift          measures the night's fills, then says the month's drift
 """
 
@@ -29,7 +29,7 @@ class Drift:
 
     month: str | None  #: YYYY-MM of the last day its fills reach; None with no fills
     fills: int
-    verdict: str  #: over, within or too few
+    verdict: str  #: over, under, within or too few
     drift: Decimal | None  #: measured over model, less one; None when too few
 
 
@@ -44,7 +44,8 @@ def drift(pot: Path) -> Drift:
     if model == 0:
         return Drift(month, fills, "too few", None)
     got = Decimal(kept["measured_pct"]) / model - 1
-    return Drift(month, fills, "over" if got > DRIFT_LIMIT else "within", got)
+    verdict = "over" if got > DRIFT_LIMIT else "under" if got < -DRIFT_LIMIT else "within"
+    return Drift(month, fills, verdict, got)
 
 
 def say(got: Drift) -> str:
