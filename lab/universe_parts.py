@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from statistics import median
@@ -15,9 +15,15 @@ from statistics import median
 import numpy as np
 
 from desk import bars as database
-from desk import store
+from desk import store, venues
 from desk.lines import Line
 from desk.store import Bar
+
+#: The one window: from where the daily history is carried back to, to the last session
+#: before the set first ran. A later end is a new set of trials, on purpose.
+START, END = date(2000, 1, 1), date(2026, 11, 13)
+VAULT = timedelta(days=365)  #: the last year before the window's end, sealed from every judging run
+SEALED_TO = END - VAULT  #: the last day a sealed door gives: one date for every line
 
 #: Research's rule for a move the store parks for (docs/DECISIONS.md, the data lane's). Read
 #: on the list's 406 such moves of 13 November 2026: a fall made wholly between two sessions
@@ -27,6 +33,11 @@ from desk.store import Bar
 #: that look like changes of scale, on 2.5 and 4.4 times, are read as losses. The usual is
 #: the median of the USUAL sessions before. The number was chosen looking at that one list.
 HEAVY, USUAL = Decimal("2.5"), 20
+
+
+def due(first: date, last: date) -> tuple[date, ...]:
+    """New York's sessions a history from `first` owes: to the seal, or its `last` where later."""
+    return venues.sessions("US", first, max(last, SEALED_TO))
 
 
 @dataclass(frozen=True)

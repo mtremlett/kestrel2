@@ -798,3 +798,5 @@ Options: restart the week job now and re-date its wait to 3 Jan, or leave it hel
 restart is runner ops and PLAN is not this lane's; this session did not restart it and says so.
 28 Dec 2026, his "always go with recommended": the grid-week restart and its PLAN re-date are runner ops, not
 this lane's files, left to the runner; the combination search now counts its picking looks (picked_from).
+
+## 28 Dec: grid-week restart left to the runner (ruling "always go with recommended"); PLAN not ours.
