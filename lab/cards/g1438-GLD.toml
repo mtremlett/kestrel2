@@ -11,8 +11,9 @@ stop = "time_stop"
 filter = "no_filter"
 params = { entry = { n = 20 }, stop = { n = 5 } } # ours, 28 Dec: a trading month, one week
 
-[[cases]] # the page: out on a close under the two lows, 108.6; ours: a second trade's are 109.6
-before = { bars = 20, close = 108, beyond = 1 }
+[[cases]] # the page: out on a close under the two lows, 108.6; ours: a second trade's are 109.6,
+# and 19 bars before are just enough: the close 20 days before the smash day is the first
+before = { bars = 19, close = 108, beyond = 1 }
 bars = [
     [110.5, 109, 110],
     [110.2, 108.2, 108.5],
