@@ -1,0 +1,42 @@
+card = "allocation/g689-gold-or-gilts-by-sp500-60-days-house.md"
+card_sha256 = "ede2ea6379755c67133534b247d482e64515527f192abf2cf488d49f6be4d4f4"
+variant = "our plain fund form of the old house code's gold and Treasury switch, never the author's rule: GLD for three-times gold, IEF for gilts, three month ends for 60 sessions, no 6 per cent stop"
+# The page calls its own reasoning thin. It holds no shares, so it may earn when they stand still.
+# Chosen 28 Dec 2026, before any test of returns; no result is read here.
+lines = ["GLD", "IEF"]
+reads = ["SPY", "GLD", "IEF"]
+when = "month_end"
+gate = { all = [{ score = "SPY", over = 0 }] } # SPY's gain over the three month ends of `score`
+score = { months = 3 } # one fund to pick on each side, so beyond the gate it ranks nothing
+pick = { top = 1, of = ["GLD"] }
+else = { best = ["IEF"] }
+fill = "next_open"
+prices = "with_dividends"
+
+[[cases]] # nothing for three month ends, then SPY up over three holds gold, down holds Treasuries
+first = "2019-01"
+closes.SPY = [100, 100, 101, 101, 99]
+closes.GLD = [100, 100, 100, 100, 100]
+closes.IEF = [100, 100, 100, 100, 100]
+wants = ["", "", "", "GLD", "IEF"]
+
+[[cases]] # SPY unmoved over three is not up
+first = "2019-01"
+closes.SPY = [100, 100, 100, 100]
+closes.GLD = [100, 100, 100, 100]
+closes.IEF = [100, 100, 100, 100]
+wants = ["IEF"]
+
+[[cases]] # SPY from 102 to 101 over three, though up on the month; a month on it is up over three
+first = "2019-01"
+closes.SPY = [102, 100, 100, 101, 101]
+closes.GLD = [100, 100, 100, 100, 100]
+closes.IEF = [100, 100, 100, 100, 100]
+wants = ["IEF", "GLD"]
+
+[[cases]] # gold halves as SPY rises: gold still, for only shares decide
+first = "2019-01"
+closes.SPY = [100, 100, 100, 101]
+closes.GLD = [100, 100, 100, 50]
+closes.IEF = [100, 100, 100, 150]
+wants = ["GLD"]
