@@ -20,21 +20,9 @@ Invariants are seeded with the standard library's random numbers, not a new depe
 - Notes (#176): a box adding a public function needs SimCity's files; SimCity's file was split by the first box needing room. RSI and lower band: two plain functions the rules read (#185), proven by a test that moves the number.
 - A lost stop is told the same day from the day record's reading, the level kept at each buy, only for lines held exactly as the book has them (#191). SimCity is a plain-code night: 20 worlds, `--full` for 100, a missing store a named error (#200).
 - The sixth frozen rule is a WIRING strategy, plain-average EMA seed, never an A-GATE candidate (#207). The pound's rate: carried at most 3 US sessions over a UK-only holiday (#208); `carry.pounds_per_dollar` from the closes, stale when no shared session lies between (#224). SimCity worlds start each line at its own first bar; days before the yardstick's are skipped, never invented (#231).
-### 2026-11-15 — summary: Donchian's breakout, Connors' RSI-2, the pound's shared gap, the weekly reversal, Connors %b (folded 9 December; git keeps every word)
+### 2026-11-15 — summary: Donchian's breakout, Connors' RSI-2, the pound's shared gap, the weekly reversal, Connors %b and the fade, Zanger, Clenow (folded 9 and 28 December; git keeps every word)
 - Donchian's four-week breakout (#246) exits at his own 20-day low, unlike breakout_20_10; Connors' RSI-2 (#247) enters under 10, the book's main, since 5 is the frozen rsi2_pullback. Neither published figure was found; none claimed. One missing shared session is fresh, two stale (`carry.SHARED_MISSING`, #257). The weekly reversal (#248) took Lehmann's five sessions, long only. A flat 20-day window has no %b (#256): it resets the run of low days and forces no exit.
-
-### 2026-11-15 — Donchian fade in chop (#258, R-RUNNER-64)
-- `DonchianFadeChop`: buy at the 20-session low when the channel is a range, sell at the midpoint.
-- Decided: Range test: no filter / 10% width / ATR-based; chose 10% width, simplest. Exit: midpoint or far edge; chose midpoint, cautious. Source not found.
-- Remains: The source and any published figure; compare with the old desk.
-
-### 2026-11-15 — Dan Zanger breakout (#265, R-RUNNER-71)
-- `desk/eponymous_dan_zanger.py` (deleted 3 Dec, served by its catalogue row): buy over the 50-day high on 1.5x volume, sell under the 10-day average.
-- Decided: The 50-day base and 1.5x volume are this port's numbers (options 40/60 days, 1.3x/2x; sources give none). The ladder can vary them.
-
-### 2026-11-15 — Clenow's momentum (#267, R-RUNNER-74)
-- `desk/eponymous_clenow_momentum.py`.
-- Decided: A single line cannot be ranked, so the book's "top fifth" becomes "score positive" (the alternative, a fixed threshold, is an invented number). The 14% figure is secondary.
+- Donchian fade in chop (#258): buy at the 20-session low of a channel under 10% wide, sell at its midpoint, source not found. Zanger (#265, deleted 3 Dec): the 50-day base and 1.5x volume are the port's own numbers. Clenow (#267): one line cannot be ranked, so the top fifth becomes a positive score.
 
 ### 2026-11-15 — Darvas's box (#251, R-RUNNER-68)
 - `desk/eponymous_breakouts.py`, `darvas_box` in RULES (it keeps RULES, which its decide() uses).
@@ -798,3 +786,10 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 ### 2026-12-19 - last week's blocked signals are told on a week's first trading day (money-weekly-blocked-signals-told)
 - A "rule" here is the blocker that stopped the signal (row 252 asks how tight the guard rails are), so a missing price (UNREAD) is counted apart from a risk limit (GATE); a signal partly filled is not counted as stopped. Options: count by strategy (says which signals, not which guard rail); count partial fills too (mixes trimmed with stopped). Counted once a morning, so one signal stopped on two mornings counts twice. Told only, nothing loosened. Check: tests/unit/test_day_told.py::test_the_weeks_blocked_signals_are_told_by_the_rule_that_stopped_them.
 - money-five-buys-no-added-trend-gate (22 Dec, his 18 Dec): the five's buys pass no index or 200-day gate their rules do not name; the zoo keeps both. Golden re-pinned (310, 65, 40, 1407.12, 375.38, 783.73) to (310, 68, 42, 1217.04, 394.21, 783.73): the five now buy under a falling index, three fills and two round trips more, less profit and more costs on the fixture's fall; a plain change of what the desk does, not evidence of an edge. Check: tests/unit/test_trend.py::test_a_buy_by_the_five_under_a_falling_index_is_sent.
+- money-simcity-trails-on-a-rule-outside-the-five (28 Dec): the fill tests' months trade the five's
+  rules under names outside the five (`twin_<rule>`), so their trail and thirds are lived on
+  holdings no change to the five's own exits touches. Options: the wiring rule `ema_9_21` alone (it
+  never holds three lines at once and moves L04's trailed buy, so two tests would need weakening or
+  re-pinning); new rules written for the test (more code than the change). Scene 7 and the nightly
+  worlds still trade the five: they run in child processes or share the golden run, a step of their
+  own. Check: tests/unit/test_simcity_fills.py::test_a_trailed_world_trails_a_rule_outside_the_five.
