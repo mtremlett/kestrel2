@@ -738,3 +738,7 @@ Options where many are held and 200 characters will not
 take every name: split in two messages, drop the rule names, or name what fits and count the rest.
 Taken: the last (one message, as the box asks). A day whose rate is owed says the cost is not
 known, never nil. Check: `tests/unit/test_running_say_soak.py`.
+- 28 Dec 2026, soak's closed trades: a trade closes when one rule's holding of a line reaches nil. A
+  day with nothing dealt names what is held and says "nothing dealt today", no cost. A held line
+  whose market is shut today is listed if another of the soak's markets trades (option: leave it
+  out, which could read as sold).
