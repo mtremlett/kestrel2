@@ -1,0 +1,70 @@
+card = "reversal/g325-contrarian-bollinger-commodities.md"
+card_sha256 = "4e11e89487017241392ef5635dc9e7f8d1cc8dd30850542d82a470b9d247aed4"
+variant = "our form of the page's contrarian bands on SLV, long only; never the authors' rule"
+# the page's own length and width for silver, on Indian futures, of which only the abstract was
+# read; chosen 28 Dec 2026, before any test of returns: the mean as the way out, for a price come
+# back to it has made the move the rule bets on; long alone, for the desk sells nothing short
+# the authors tried twelve settings a market and printed the best; the abstract names no other
+tried = [
+    "their setting 2", "their setting 3", "their setting 4", "their setting 5", "their setting 6",
+    "their setting 7", "their setting 8", "their setting 9", "their setting 10",
+    "their setting 11", "their setting 12",
+]
+lines = ["SLV"]
+when = "every_close"
+fill = "next_open" # ours: finished closes, bought and sold at the next open
+prices = "with_dividends"
+entry = "zscore_under"
+exit = "zscore_over"
+stop = "no_stop" # a contrarian rule that sells lower sells where it should buy: a fall is held
+filter = "no_filter"
+params.entry = { n = 30, z = "1.5" }
+params.exit = { n = 30, z = "0" }
+
+[[cases]] # ours: 98.44, the first cent under the band, buys; 99.95, the first over the mean, sells
+closes = [
+    101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 99,
+    101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 98.44, 99.95,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+    0,
+]
+
+[[cases]] # ours: 99.94, a cent lower, is not over the mean: held
+closes = [
+    101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 99,
+    101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 98.44, 99.94,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+    1,
+]
+
+[[cases]] # ours: 98.45, a cent higher, is not under the band: nothing
+closes = [
+    101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 99,
+    101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 98.45,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+]
+
+[[cases]] # ours: one close fewer: nothing, however low
+closes = [
+    99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101,
+    99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 93.44,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+]
+
+[[cases]] # ours: 90 and 110 are out of the 30 closes, so it buys; a fall to 50 is held through
+closes = [
+    90, 110, 101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 99,
+    101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 99, 101, 98.44, 50,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 1, 1,
+]
