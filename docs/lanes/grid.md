@@ -749,3 +749,6 @@ restart is runner ops and PLAN is not this lane's; this session did not restart 
 His "always go with recommended": the grid-week restart and its re-dating in docs/PLAN.md are
 runner ops and PLAN is never a lane's; left to the runner (restart date plus seven days). The page
 command now takes any frame in `history_bars.READS` but the daily after the ticker.
+
+- 28 Dec 2026: grid-week restart and its re-dating in PLAN are runner ops outside a lane PR (runner
+  folder and PLAN are not ours); taken as "always go with recommended": left to the runner.

@@ -3,11 +3,13 @@ that never judged it; one refused, not proven or unknown gets none."""
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -32,6 +34,7 @@ from lab import (
     judge_handoff,
     judge_path,
     judge_rates,
+    judge_rung_walk,
     judge_ticket,
     judge_trial,
     kill_board,
@@ -40,7 +43,10 @@ from lab import (
 from lab import judge_board as jb
 from lab.judge_book import FULL
 from lab.judge_final import VERDICTS, judged_size
+from lab.judge_holdings import Holdings
+from lab.judge_kept import Store
 from lab.judge_results import RESULTS
+from lab.judge_strategies import Again
 
 EDGE, LOSER = "ema_cross", "cci_mean_revert"  #: neither an author's rule nor the board's own
 SPELL, UP, DOWN = 250, 0.0013, -0.0010  #: each risky fund trends up, then down, a year each
@@ -91,10 +97,40 @@ def _market(home: Path, up: float, down: float) -> Path:
     return home
 
 
+WALKED: list[Store] = []  #: the walk's figures of this run of the tests, its workers' one folder
+_WALK = judge_rung_walk._read
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _walks(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    """A new folder each run of the tests, so no figure outlives the code that gave it."""
+    base = tmp_path_factory.getbasetemp()
+    WALKED[:] = [Store((base.parent if "PYTEST_XDIST_WORKER" in os.environ else base) / "walked")]
+    yield
+    WALKED.clear()
+
+
+def _walked_once(
+    h: Holdings, mark: float, years: int, again: Again | None
+) -> tuple[float | None, float]:
+    """The walk rung's figure, two thirds of a judgement (55 settings and 40 cuts, each decided
+    anew), asked once of a rule on one market: these tests judge one rule there five times. The four
+    prices of a bar here are its close, so the closes and the days are the whole market."""
+    parts = {
+        "asked": repr((h.name, mark, years, again is None, h.days)),
+        "closes": hashlib.sha256(h.closes.tobytes()).hexdigest(),
+        "decided": hashlib.sha256(h.held().tobytes()).hexdigest(),
+    }
+    data = WALKED[0].keep(parts, lambda: json.dumps(_WALK(h, mark, years, again)).encode()).data
+    figure, at = json.loads(data)
+    return figure, at
+
+
 @pytest.fixture(autouse=True)
 def _given(monkeypatch: pytest.MonkeyPatch, planted: Path) -> None:
     """The board's rungs handed over proved, each still asked for real; nothing kept before."""
     monkeypatch.setattr(jb, "_up", lambda: jb.BOARD_RUNGS)
+    monkeypatch.setattr(judge_rung_walk, "_read", _walked_once)
     for kept in (VERDICTS, RESULTS, judge_counted.KEPT_COUNTS, judge_ticket.TICKETS):
         (planted / kept).unlink(missing_ok=True)
     shutil.rmtree(planted / judge_trial.OPENED, ignore_errors=True)
