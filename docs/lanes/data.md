@@ -323,3 +323,10 @@ seconds nor the speed. Batches are still sized as before. Check:
 Also his ruling on data-quality-broker-silence (held on operator): already met on main, nothing
 built. The pattern-15 twin line names `desk/backfill.py` in FAILURE_PATTERNS.md, its card is
 ticked and `test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it` passes.
+
+## 28 Dec: the fill's time runs to the last page given up (data-history-fill-keeps-the-brokers-true-speed)
+Most of the box was on main (#8549); it stopped the clock at the last page answered, so a last
+page left unanswered, or a fetch cut at its time, was not timed. A batch whose pages all went
+unanswered now reads 0 pages a minute (asked, none answered: a measured nought); one that asked
+no page still has no speed. Options: that, or no speed for it (hides a silent broker). Taken on
+his "always go with recommended". Broker-silence: already on main (entries above).

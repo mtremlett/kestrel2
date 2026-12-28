@@ -786,3 +786,10 @@ sleep, cut in their run, 6 of 6 cuts printed a FAILED. The stop ends pytest's wo
 before pytest, which calls the test in hand red. Options: ship again until green (refused, A3); no
 cut (the 90 s cap goes); drop what is said after the cut (chosen). No limit moves, and a red said
 before the cut still stops the ship. This box was shipped by the mended `check.py`.
+
+### 2026-12-28 — a wave's results told from the kept rows (RB-1114)
+
+`python -m lab.search_waves <family>` reads `grind` only, the walk's files; a line half written is
+skipped. "Tried", for the half rule and the middle, is a worked-out result. grid-week's held restart,
+his words "always go with recommended": runner ops and docs/PLAN.md, neither a lane's; left to the
+runner (job on current main, wait set to the restart date plus 7 days).

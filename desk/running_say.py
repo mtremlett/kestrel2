@@ -113,6 +113,7 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
     told.append(partial(running_reviews.closed_review, desk, now, post))
     told.append(partial(running_reviews.soak_day, root, now, post))
     told.append(partial(order_test_week.tell, root, now, post))
+    told.append(partial(running_reviews.soak_ran, root, now, post))
     told += did
     for tell in (t for t in told if sum(map(_shut, faults)) < 2):
         try:  #: a door shut twice is knocked on no more
