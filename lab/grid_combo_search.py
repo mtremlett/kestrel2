@@ -6,16 +6,17 @@ judged by `grid_combo.earned` on the days from the cut on, and only those whose 
 earns are kept, with how many were tried and how many there were in all.
 
 `python -m lab.grid_combo_search VUSA [family ...]` runs it over a line's sealed daily bars:
-each family's best setting and stop after costs, of a spread of its range, is picked on the
-first half alone, then the sets of those settings are judged on the second half, each day's
-gain from its open to the next, before costs (the ladder charges them)."""
+each family's setting and stop, of its wave's settings, whose neighbourhood's lowest growth after
+costs is highest is picked on the first half alone, then the sets of those settings are judged on
+the second half, each day's gain from its open to the next, before costs (the ladder charges
+them)."""
 
 from __future__ import annotations
 
 import json
 import os
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,11 +24,9 @@ import numpy as np
 from numpy.typing import NDArray
 
 from desk.store import Bar
-from lab import cell, grid_combo, history_bars, universe
+from lab import cell, grid_combo, history_bars, search_waves, universe
 from lab.grid_combo import FEWEST_PARTS, PHASE_CAP, Part, Variant
 from lab.grid_search import WHOLE_RANGES, daily_gains, trades_of
-
-SPACED = 40  #: settings of a family's range tried on the early years, evenly spaced
 
 
 @dataclass(frozen=True)
@@ -69,20 +68,35 @@ def _parts(variant: Variant, blocks: Mapping[str, NDArray[np.bool_]]) -> tuple[P
 Pick = tuple[tuple[int, ...], str, int]  #: its setting, its stop, the settings and stops looked at
 
 
+def _near(family: str, setting: tuple[int, ...]) -> Iterator[tuple[int, ...]]:
+    """The setting itself and those one step away along any one of its wave's numbers."""
+    for n, values in enumerate(search_waves.GRIDS[family]):
+        at = values.index(setting[n])
+        for value in values[max(at - 1, 0) : at + 2]:
+            yield (*setting[:n], value, *setting[n + 1 :])
+
+
 def _pick(family: str, early: Sequence[Bar]) -> Pick:
-    """The setting and stop of a spread of the family's range that grew most after costs."""
-    whole = WHOLE_RANGES[family]
-    settings = whole[:: max(1, len(whole) // SPACED)]
-    opens, best, looked = [bar.open for bar in early], None, 0
+    """The setting and stop, of the family's wave, whose lowest growth after costs among itself
+    and its neighbours under that stop is highest; a tie goes to its own growth. One with no
+    neighbour that could be called is never picked: nobody can tell it from a lone peak."""
+    settings = search_waves.settings(family)
+    opens, grew, looked = [bar.open for bar in early], {}, 0
     for setting, stops in zip(settings, cell.family(family, early, settings), strict=True):
         looked += len(stops)
         for stop, decided in stops.items():
             if not isinstance(decided, str):
-                grew = float(np.prod(1 + daily_gains(trades_of(decided, opens), early)))
-                best = max(best or (grew, setting, stop.value), (grew, setting, stop.value))
-    if best is None:
-        raise ValueError(f"{family}: no setting of its spread could be called on the early years")
-    return best[1], best[2], looked
+                gains = daily_gains(trades_of(decided, opens), early)
+                grew[setting, stop.value] = float(np.prod(1 + gains))
+    scored = []
+    for (s, stopped), own in grew.items():
+        beside = [grew[n, stopped] for n in _near(family, s) if n != s and (n, stopped) in grew]
+        if beside:
+            scored.append((min(own, *beside), own, s, stopped))
+    if not scored:
+        raise ValueError(f"{family}: no setting and neighbour could be called on the early years")
+    _, _, best, stopped = max(scored)
+    return best, stopped, looked
 
 
 def _held(family: str, pick: Pick, bars: Sequence[Bar]) -> NDArray[np.bool_]:

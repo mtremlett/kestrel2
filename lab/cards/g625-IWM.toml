@@ -1,0 +1,54 @@
+card = "reversal/g625.md"
+card_sha256 = "71cbaa01ce2e6068a09a5bdcc656796e7cc6844b44672b3bb85f42da8e2cfdff"
+# Chosen 28 Dec 2026, before any test of returns. A house rule of the old code: its old numbers
+# are not trusted, so none is printed. Ours: the stop is read at the close and sold at the next
+# open, where the page rests it through the day; bought at the next open, where the old code
+# filled at the signal's close; three funds each judged alone, the whole pot in one, where the
+# page gives each a third.
+variant = "our form on IWM alone, the whole pot: next-open fills, the stop read at the close"
+tried = []
+lines = ["IWM"]
+when = "every_close"
+fill = "next_open"
+prices = "with_dividends"
+entry = "close_in_bottom_fifth"
+exit = "close_in_top_fifth_or_days_held"
+stop = "stop_from_paid"
+filter = "close_above_average"
+params = { exit = { n = 3 }, stop = { n = 14, k = 2 }, filter = { n = 200 } }
+
+[[cases]] # the page: in on a close at 0.195 of its range, out at the third close held
+before = { bars = 199, close = 100, beyond = 1 }
+bars = [[102.61, 100.61, 101], [102, 100, 101], [102, 100, 101], [102, 100, 101]]
+wants = [1, 1, 1, 0]
+
+[[cases]] # the page: a close at 0.805 of its range sells at once
+before = { bars = 199, close = 100, beyond = 1 }
+bars = [[102.61, 100.61, 101], [101.39, 99.39, 101]]
+wants = [1, 0]
+
+[[cases]] # the page: a wide day 14 days back widens the stop to near 92.9: 95 holds
+before = { bars = 186, close = 100, beyond = 1 }
+bars = [
+    [115, 85, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100],
+    [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100],
+    [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100],
+    [101, 99, 100], [102.61, 100.61, 101], [102, 100, 101], [107, 87, 95],
+]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1]
+
+[[cases]] # the page: one 15 days back is not counted: under 96.9 sells
+before = { bars = 185, close = 100, beyond = 1 }
+bars = [
+    [115, 85, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100],
+    [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100],
+    [101, 99, 100], [101, 99, 100], [101, 99, 100], [101, 99, 100],
+    [101, 99, 100], [101, 99, 100], [102.61, 100.61, 101], [102, 100, 101],
+    [107, 87, 96.8],
+]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0]
+
+[[cases]] # ours: day 199 has no average of 200 closes, so nothing is bought
+before = { bars = 198, close = 100, beyond = 1 }
+bars = [[102.61, 100.61, 101]]
+wants = [0]
