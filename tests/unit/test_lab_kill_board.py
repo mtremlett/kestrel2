@@ -240,3 +240,26 @@ def test_a_cost_line_kept_with_no_size_reads_unkept_and_is_replaced_once_by_name
         kill_board.keep(tmp_path, "dual momentum", other)
     assert not kill_board.keep(tmp_path, "dual momentum", now)
     assert kill_board.kept(tmp_path, "dual momentum") == now
+
+
+def test_the_handoff_tells_him_when_it_replaces_an_old_cost_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-1006: the words of a replaced cost line reach the handoff's report, not the bin."""
+    record = kill_board.Record(
+        [100.0, 80.0, 120.0],
+        [0.002, 0.004],
+        3.0,
+        [0.01, -0.02, 0.03, 0.0],
+        [0.02, -0.01, 0.01, 0.0],
+    )
+    monkeypatch.setattr(judge_handoff, "_record", lambda *_: record)
+    day = date(2026, 12, 28)
+    first = judge_handoff._written(tmp_path, "dm", None, day, day)  # type: ignore[arg-type]
+    assert "written tonight" in first
+    path = tmp_path / kill_board.DEATH_LINES_FILE
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    del stored["dm"]["cost"]["size"]
+    path.write_text(json.dumps(stored), encoding="utf-8")
+    again = judge_handoff._written(tmp_path, "dm", None, day, day)  # type: ignore[arg-type]
+    assert "dm: cost line kept at" in again
