@@ -96,6 +96,7 @@ class Said(NamedTuple):
     mark: float | None = None
     size: float | None = None
     note: str = ""  #: a label on the answer, never a vote: an untested crash
+    paper_only: bool = False  #: luck's: too good on the days it is held, so never real money yet
 
 
 class Final(NamedTuple):
@@ -119,13 +120,13 @@ def final(standing: Iterable[str], said: Mapping[str, Said], searched: int = 1) 
     unread = luck is not None and (
         luck.figure is None
         or not math.isfinite(luck.figure)  #: no number is no reading
-        or (not luck.passed and not luck.figure < (luck.mark or 0.0))  #: nor a mark that is none
+        or _faulted(luck)  #: nor a mark that is none
         or (searched > 1 and luck.figure < judge_tries.mark(searched))  #: its tries explain it
     )
     refused = tuple(
         n
         for n in names
-        if (n == LUCK and unread)
+        if (n == LUCK and (unread or said[n].paper_only))
         or (n == SURVIVAL and size is None)  #: it sizes only: no size, nothing to trade
         or not (said[n].passed or n in LABELS or n == SURVIVAL)
     )
@@ -164,6 +165,22 @@ def costs_said(
     return Said(passed, own, hold)
 
 
+def _faulted(said: Said) -> bool:
+    """Whether a rung refused a figure at its mark or over: too good. One too good on its days held
+    alone is barred from real money by name (`paper_only`), and no fault here."""
+    at_mark = said.figure is not None and not said.figure < (said.mark or 0.0)
+    return at_mark and not said.passed and not said.paper_only
+
+
+def luck_said(passed: bool, book: judge_book.Book, trades: int, mark: float) -> Said:
+    """THE ONE ANSWER of the luck rung as the join takes it: no figure for a book unread or too good
+    to be true, which no door opens to; one too good on its days held alone is for paper only."""
+    got = judge_luck.read(book, 0.0, trades, mark)
+    read = isinstance(got, judge_luck.Read) and not judge_rung_luck.too_good(book)
+    figure = got.figure if read and isinstance(got, judge_luck.Read) else None
+    return Said(passed, figure, mark, paper_only=judge_rung_luck.paper_only(book))
+
+
 def _gains(said: Mapping[str, Said]) -> bool:
     """THE PAPER DOOR: costs passed it and it beat holding the same lines (a higher Sharpe, his
     yes of 23 Dec 2026, O734), survival names a size to trade it at, and neither luck nor
@@ -174,7 +191,7 @@ def _gains(said: Mapping[str, Said]) -> bool:
     if own is None or hold is None or not own - hold > SAME:  #: a tie, or no number, is shut
         return False
     asked_ = [said[n] for n in (LUCK, WALK) if n in said and not said[n].passed]
-    faults = [s for s in asked_ if s.figure is None or not s.figure < (s.mark or 0.0)]
+    faults = [s for s in asked_ if s.figure is None or _faulted(s)]
     size = said[SURVIVAL].size if SURVIVAL in said else None
     return not faults and size is not None and math.isfinite(size) and size > 0
 
@@ -280,10 +297,7 @@ def through(world: World, rungs: Iterable[Rung], seed: int) -> dict[str, Said]:
         passed = rung.judge(world, marks)
         if rung.name == LUCK:
             book, trades = judge_rung_luck.sign_book(world)
-            got = judge_luck.read(book, 0.0, trades, marks["mark"])
-            stopped = judge_rung_luck.too_good(book)  #: too good to be true: never a trial
-            figure = got.figure if isinstance(got, judge_luck.Read) and not stopped else None
-            out[rung.name] = Said(passed, figure, marks["mark"])
+            out[rung.name] = luck_said(passed, book, trades, marks["mark"])
         elif rung.name == SURVIVAL:
             book, _ = judge_rung_luck.sign_book(world)
             out[rung.name] = Said(passed, size=judge_rung_survival.named(book, seed).size)
@@ -367,10 +381,8 @@ def answer(
     book, trades = strategy.book, _trades(strategy)
     marks = dict(judge_rung_luck.LUCK.marks)
     marks["mark"] = max(marks["mark"], judge_tries.mark(tries))
-    got = judge_luck.read(book, 0.0, trades, marks["mark"])
-    stopped = judge_rung_luck.too_good(book)
-    figure = got.figure if isinstance(got, judge_luck.Read) and not stopped else None
-    luck = Said(judge_rung_luck.stands(book, trades, marks), figure, marks["mark"])
+    luck = luck_said(judge_rung_luck.stands(book, trades, marks), book, trades, marks["mark"])
+    figure = luck.figure
     chance = tries > 1 and figure is not None and figure < judge_tries.mark(tries)
     if figure is None or chance:  #: too good, unread, or a find its tries explain: no door opens
         return Final(Verdict.REFUSED, (LUCK,), None)
@@ -424,12 +436,6 @@ def crashed(
     book = judge_book.run(closes, m.weights, PLANTED_CAPITAL, judge_book.Costs())
     named = [judge_crash.Crash("planted", first, first + CRASH_DAYS)]
     return PlantedMarket(closes, m.weights, book), named
-
-
-def answer_on_one_market(seed: int, sharpe: float, years: int = PLANTED_YEARS) -> Final:
-    """The whole ladder's answer for one seeded strategy on its one market, crash named."""
-    strategy, named = crashed(seed, sharpe, years)
-    return answer(strategy, named, seed)
 
 
 def _sources() -> list[Path]:
