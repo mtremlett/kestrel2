@@ -117,7 +117,10 @@ SOURCE_OF: dict[str, Source] = {
 #: four is our daily form there; "<name> at month ends" is held on the author's month-end closes
 DIFFERENT: dict[str, str] = {
     **dict.fromkeys(("dual momentum", "ten-month average"), "daily; his is 'at month ends'"),
-    **dict.fromkeys(("trend blend", "trend blend at month ends"), "his sizes by risk, both ways"),
+    **dict.fromkeys(
+        ("trend blend", "trend blend at month ends"),
+        "his is geared to a set risk; ours borrows nothing",
+    ),
     "risk-balanced holding": "his is levered; ours borrows nothing",
     "dual momentum at month ends": "his bonds are the US aggregate; ours, medium Treasuries",
     "dual_momentum": "each fund against itself, not his two share markets or bonds",

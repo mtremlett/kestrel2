@@ -21,13 +21,22 @@ def _closes(seed: int = 3) -> js.Grid:
     return np.asarray(np.round(10_000 * np.exp(np.cumsum(steps, axis=0))), dtype=np.int64)
 
 
+def _swing(c: js.Grid, t: int, a: int) -> float:
+    """Population deviation of kind `a`'s last 60 daily changes at close `t`; 0 before 60."""
+    if t < 60:
+        return 0.0
+    ch = [c[d][a] / c[d - 1][a] - 1 for d in range(t - 59, t + 1)]
+    return float(np.std(ch))
+
+
 def _by_hand(name: str, c: js.Grid, t: int) -> list[int]:
     """What `name` decides at close `t`, worked in plain lists from its source's rule."""
     row, risky = [0] * js.KINDS, range(js.RISKY)
     if name == "trend blend":
+        calm = [1 / _swing(c, t, a) if _swing(c, t, a) else 0.0 for a in risky]
         for a in risky:
             looks = sum(t >= lag and c[t][a] > c[t - lag][a] for lag in (21, 63, 252))
-            row[a] = looks * FULL // 27
+            row[a] = int(looks * calm[a] / (3 * sum(calm)) * FULL) if sum(calm) else 0
     elif name == "dual momentum" and t >= 252:
         g = [c[t][a] / c[t - 252][a] for a in range(js.KINDS)]
         best = 0 if g[0] >= g[1] else 1
@@ -377,3 +386,21 @@ def test_risk_balanced_reads_its_authors_36_month_end_changes_and_no_day_between
     assert np.array_equal(js.held("risk-balanced holding", other, dates), got)
     said = judge_sources.DIFFERENT["risk-balanced holding"]
     assert "36" not in said and ("borrow" in said or "lever" in said)
+
+
+def test_the_trend_blend_sizes_each_kind_by_its_own_risk_as_its_authors_do() -> None:
+    """RB-741: Hurst, Ooi and Pedersen size each kind by its own risk; two kinds up on every
+    look, one swinging twice as far each day, so it holds about half as much; falling kinds
+    hold nothing, and the whole is never over the account."""
+    days = np.arange(300)
+    swing = np.where(days % 2 == 0, 1.0, -1.0)
+    steps = np.empty((300, js.KINDS))
+    steps[:, 0] = 0.002 + 0.005 * swing
+    steps[:, 1] = 0.002 + 0.010 * swing
+    steps[:, 2 : js.RISKY] = (-0.002 + 0.005 * swing)[:, None]
+    steps[:, js.RISKY] = 0.0
+    closes = np.asarray(np.round(10_000 * np.exp(np.cumsum(steps, axis=0))), dtype=np.int64)
+    last = js.trend_blend(closes)[-1]
+    assert not last[2:].any(), last
+    assert 0 < last.sum() <= judge_book.FULL, last
+    assert 1.8 < last[0] / last[1] < 2.2, last

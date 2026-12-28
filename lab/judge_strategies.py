@@ -32,6 +32,7 @@ KINDS = len(BROAD)
 RISKY = KINDS - 1  #: every kind but the last, cash
 BONDS = 5  #: medium US Treasuries
 AVERAGE_LONG, AVERAGE_SHORT = 200, 5  #: sessions
+TREND_RISK_DAYS = 60  #: daily changes the trend blend's risk reads
 RISK_MONTHS = 36  #: monthly changes the risk-balanced holding's spread reads
 MONTH_END_FROM = 25  #: day of the month
 BLEND, DUAL, RANK, AVERAGE = (
@@ -52,11 +53,31 @@ def _past(closes: Grid, lag: int) -> Grid:
 
 
 def trend_blend(closes: Grid) -> Grid:
-    """Hurst, Ooi and Pedersen, 'A Century of Evidence on Trend-Following' (2017): a risky kind gets
-    a ninth of the account, by the share of the 1-, 3- and 12-month looks that show it up."""
+    """Hurst, Ooi and Pedersen, 'A Century of Evidence on Trend-Following' (2017): a risky kind's
+    share is the part of the 1-, 3- and 12-month looks that show it up, times one over its own
+    daily swing (the last `TREND_RISK_DAYS` closes', today's included), out of the whole account in
+    proportion across the nine; all up on every look is the whole account, nothing borrowed."""
     looks = [_past(closes, lag)[:, :RISKY] for lag in BLEND]
-    up = np.sum([(closes[:, :RISKY] > past) & (past > 0) for past in looks], axis=0, dtype=np.int64)
-    return _padded(up * FULL // (len(BLEND) * RISKY))
+    shown = [(closes[:, :RISKY] > past) & (past > 0) for past in looks]
+    up = np.sum(shown, axis=0, dtype=np.float64)
+    swing = _swing(closes[:, :RISKY])
+    calm = np.divide(1.0, swing, out=np.zeros(up.shape), where=swing > 0)
+    whole = len(BLEND) * calm.sum(axis=1, keepdims=True)
+    share = np.divide(up * calm, whole, out=np.zeros_like(calm), where=whole > 0)
+    return _padded(np.floor(share * FULL).astype(np.int64))
+
+
+def _swing(risky: Grid) -> NDArray[np.float64]:
+    """Each day's standard deviation of each kind's last `TREND_RISK_DAYS` daily changes, from that
+    close and before; 0 until there are that many, or when a kind has not moved."""
+    prices = risky.astype(np.float64)
+    changes = np.zeros_like(prices)
+    before = np.where(prices[:-1] > 0, prices[:-1], np.inf)
+    changes[1:] = np.where(prices[:-1] > 0, prices[1:] / before - 1, 0)
+    out = np.zeros_like(prices)
+    for day in range(TREND_RISK_DAYS, len(prices)):
+        out[day] = np.std(changes[day - TREND_RISK_DAYS + 1 : day + 1], axis=0)
+    return out
 
 
 def dual_momentum(closes: Grid, lag: int = DUAL) -> Grid:
