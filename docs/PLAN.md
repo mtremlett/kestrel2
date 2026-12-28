@@ -931,6 +931,18 @@ his PC with the desk's own client id (222), never 4001.
 built from what it reads towards what it sends. The account and each of the twenty lines as
 the broker lists it are read (`desk/listing.py`). Next, first a short step: the account
 check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1, done in
+- [ ] **After FIRST-LIGHT the desk counts the sixty further sessions the A-GATE asks, and one bad day no longer hides that FIRST-LIGHT was met** Part of RB-575, the second of NORTH_STAR G2's six criteria. Called by: desk.messenger, in the evening message, through the words the count already gives it.
+  Must be true: FIRST-LIGHT is met at the first ten counted days in a row. From then on the sessions after it are counted, and the words say so many of 60 and how many counted, beside the present run. The criterion, sixty_met, is met when, of the latest sixty sessions after it, at least 57 counted, each of the last 20 counted, and none had a line on which the book was not known. Before the first ten in a row the words and the run stay as they are, and the run itself is counted as today. It tells, and never decides anything.
+  Seen failing: 28 Dec 2026, on main thirty clean days, one that sent nothing and five clean ones read 5 of 10 clean days in a row: FIRST-LIGHT is forgotten, and nothing counts the sixty, of which three may fail.
+  Measured on main: 0 of the sixty are counted anywhere, at 899b131d6; the A-GATE's own line says not yet measured.
+  Done when: in the test the 36 days read 26 of 60 with 25 counted, and the criterion is right for seven planted records, met for two and not for five.
+  {id: paper-sixty-sessions-after-first-light-are-counted; outcome: ag; goal: AG; files: desk/streak.py, tests/unit/test_streak_sixty.py; evidence: his-2026-12-22; check: tests/unit/test_streak_sixty.py::test_the_sixty_sessions_after_first_light_are_counted_and_a_bad_day_does_not_undo_it}
+- [ ] **The going-live answer asks the A-GATE's six criteria, so three met of an old three can never read as whole** Part of RB-575 and NORTH_STAR M11, whose check this answer is. Called by: nothing yet; it only ever tells, and going live stays his signature.
+  Must be true: the count the A-GATE asks is six, kept in the answer's own code, and never what the caller says it is: fewer met is short and reads so many of 6, and no record is short as today. FIRST-LIGHT, the open faults and the needs beside it are asked as before, and nothing that was short becomes whole. The two older tests of the answer hand it six where they handed three.
+  Seen failing: 28 Dec 2026, on main an A-GATE of three met of three, with the rest done, answers that going live may be considered; his ruling of 22 December made the criteria six.
+  Measured on main: 1 of 1 old gate of three passes as whole, at 899b131d6.
+  Done when: in the test three of three reads 3 of 6 and five of five reads 5 of 6, both short, no record stays short, and only six of six may be considered.
+  {id: paper-going-live-asks-all-six-criteria; outcome: ag; goal: AG; files: desk/golive.py, tests/unit/test_golive_six.py, tests/unit/test_golive.py, tests/unit/test_golive_needs.py; evidence: his-2026-12-22; check: tests/unit/test_golive_six.py::test_an_a_gate_of_fewer_than_six_criteria_is_never_whole}
 ## Phase 4 — the ladder
 
 Runs now as two lanes, GRID and RUNGS, by his ruling of 13 November. `lab/` may use numpy
