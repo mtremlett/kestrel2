@@ -414,11 +414,12 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Measured on main: 0 of these 2 records in the night's copy at a9132482d.
   Done when: the test's night of a one-row order test ledger and a messages record with one row in it is copied, both read back the same from the copy, a rehearsal's folder is not there, and the restore names no fault.
   {id: data-nightly-copy-holds-order-tests-book-and-messages; outcome: fl; goal: FL; files: desk/snapshot.py, tests/unit/test_snapshot.py; evidence: records-2026-12-28; check: tests/unit/test_snapshot.py::test_the_nightly_copy_holds_the_order_tests_own_book_and_every_message_sent}
-
-
-
-
-
+- [ ] **The scan of the whole store for prices kept in dollars names only a plain pound fund's stretch into dollars and back, or its opening days in dollars, never a market day the pound's rate happens to match** Part of RB-919. Re-cuts the set-aside data-dollar-scan-names-stretches-not-market-days, which stopped on a red speed guard of the fast check that it did not cause; that guard passes on main today, and this cut holds only the scan's choice of lines. Called by: desk.store_repair, the repair command, whose scan of every held line is this.
+  Must be true: the scan names a pound line only when it holds a stretch kept in dollars: a rise by the day's pound rate that falls back by the rate within a few sessions, or a fall by the rate within a few sessions of its first held day. A rally by the rate that stays, a crash by the rate weeks after the first held day, and any move of a geared fund are not named. Each named line is told in the same words as today, and the scan still only reads the store.
+  Seen failing: 28 Dec 2026, run read-only on the real store, the scan named 220 lines, nearly all real market days (24 March 2020, late September 2022) and geared funds such as 3AMD and 3TSL; on main today a planted rally that stays and a crash three weeks in are named beside the two true dollar funds.
+  Measured on main: 220 lines named at 8cd9cafbe.
+  Done when: in the test's store, the fund that opens in dollars and the fund that slips into dollars for three days are the only two lines named and told; the rally that stays, the late crash and the geared fund's same slip are not.
+  {id: data-dollar-scan-names-only-plain-funds-stretches; outcome: ag; goal: AG; files: desk/store_repair.py, tests/unit/test_store_repair.py; evidence: his-2026-12-23; check: tests/unit/test_store_repair.py::test_the_whole_store_scan_names_a_dollar_stretch_and_not_a_market_move_by_the_pound_rate}
 
 ## Phase 2 — the money path, in simulation
 
