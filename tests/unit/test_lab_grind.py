@@ -356,3 +356,23 @@ def test_the_grind_command_drops_below_normal_priority_before_it_searches(
     assert grind.main(["40", "ema_cross"], {"KESTREL2_DATA": str(tmp_path)}) == 0
     assert kept_when_quietened == [[]], kept_when_quietened
     assert (folder / f"ema_cross-{line.venue}-{line.symbol}.jsonl").is_file()
+
+
+def test_a_short_call_gives_the_first_line_its_wide_look_in_every_family_before_the_second(
+    tmp_path: Path,
+) -> None:
+    """RB-824: the spaced look goes line by line across every family, so a call's share is not
+    spent on one family's every line while the families behind it get none."""
+    from lab import grind
+
+    lines, walk = grind.order(universe.UNIVERSE[:4])[:2], _walk(3, 400)
+    ranges = {
+        "ema_cross": ((5, 21), (20, 100)),
+        "roc": ((10, 0), (40, 0)),
+        "obv": ((5,), (50,)),
+    }
+    grind.walk(ranges, lines, lambda _: walk, tmp_path, 3, wide=1)
+    first, second = lines
+    for family in ranges:
+        assert (tmp_path / f"{family}-{first.venue}-{first.symbol}.jsonl").is_file(), family
+        assert not (tmp_path / f"{family}-{second.venue}-{second.symbol}.jsonl").is_file(), family
