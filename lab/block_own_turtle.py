@@ -60,14 +60,7 @@ class TwoNUnderBreakout(Block):
     def _ranged(self, bar: Bar) -> None:
         """Take this bar into N."""
         last = bar.close if self._last is None else self._last
-        high, low = (
-            (bar.high, bar.low)
-            if self._last is None
-            else (
-                max(bar.high, last),
-                min(bar.low, last),
-            )
-        )
+        high, low = max(bar.high, last), min(bar.low, last)
         self._last = bar.close
         if self._n is not None:
             self._n = ((self._days - 1) * self._n + high - low) / self._days
