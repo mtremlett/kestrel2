@@ -40,7 +40,9 @@ class CloseOverLowerHigh(Block):
 
 
 class HeldSessions(Block):
-    """Fires on the `n`th close seen held in a row; a flat close starts the count again."""
+    """Fires on the `n`th close seen held in a row; a flat close starts the count again. Not
+    lab.blocks' TimeStop: that file loads this one as it is made, and block_base marks every
+    frozen row (lab.card_freeze), so neither can give it."""
 
     def __init__(self, n: int) -> None:
         self._held: deque[Bar] = deque(maxlen=n)  #: the bars seen held since the last flat one

@@ -51,5 +51,7 @@ def test_a_close_over_the_last_lower_high_is_bought_once_and_held_twenty_one_ses
         assert _held(name, [*early, *rest[:4]]) == []
         even = [*lead[:27], *_flat([107.0, 105, 107], 1), *lead[30:]]
         assert _held(name, [*even, *rest]) == []
+        rise = [*lead[:30], *_flat([112.0, 113, 112], 1), *lead[33:]]
+        assert _held(name, [*rise, *_flat([115.0] * 5, 1)]) == []
         assert _held(name, [*lead, *rest[:2], *_flat([99.9, *[112.0] * 9], 1)]) == [43, 44]
         assert _held(name, [*lead, *rest[:2], *_flat([100.1, *[112.0] * 3], 1)]) == [*range(43, 49)]
