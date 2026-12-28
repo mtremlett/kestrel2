@@ -1419,6 +1419,11 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   Seen failing: 28 Dec 2026, on main each part is the single best of about forty settings spread far apart, with no look at its neighbours, so a lone spike is picked every time.
   Done when: the test plants, for three indicators, one setting that earns most alone and a group of neighbours that all earn well, and finds the middle of the group picked for each, no setting outside the neighbourhoods asked for, and all 489 looks counted.
   {id: grid-combination-parts-picked-among-earning-neighbours; outcome: ag; goal: AG; files: lab/grid_combo_search.py, tests/unit/test_lab_grid_combo_search_command.py; evidence: his-2026-12-28; check: tests/unit/test_lab_grid_combo_search_command.py::test_each_part_is_the_middle_of_a_group_that_earns_never_a_lone_peak}
+- [ ] **URGENT The search's daily command puts what it found on the ladder's waiting list itself, so no find waits for someone to run a second command** Part of RB-829. URGENT: the search is meant to run by itself, and a find that never reaches the waiting list is never judged by the ladder.
+  Must be true: each time the search's daily command ends its walk, it judges what it has kept by the judging rule already in use and adds each new find to the ladder's waiting list once. It says how many finds the list holds. A kept file that cannot be judged is named with its reason and the command ends red, the other files still judged.
+  Seen failing: 28 Dec 2026, read on main: the daily command ends after its walk and adds nothing to the waiting list; only a separate command does.
+  Done when: the test keeps results holding one planted find, runs the daily command, and finds that one find on the waiting list and counted in what it says; with an unreadable kept file beside it the command names it and ends red, and run again without it adds nothing twice.
+  {id: grid-grind-puts-its-own-finds-on-the-waiting-list; after: grid-grind-walks-each-waves-whole-neighbourhood; outcome: ag; goal: AG; files: lab/grind.py, tests/unit/test_lab_grind_judges.py; evidence: his-2026-12-25; check: tests/unit/test_lab_grind_judges.py::test_the_search_command_puts_its_own_finds_on_the_ladders_waiting_list}
 
 ### The rungs lane's book
 
