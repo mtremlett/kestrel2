@@ -453,6 +453,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Measured on main: 17 uses of the two names outside the keeper, at db7a0e2e7; one desk change is held to 409 of 552 test files, at bc0d3d98e.
   Done when: the test finds both names the same object in both places, and the new file loading no desk or lab file.
   {id: data-stale-word-in-a-file-that-loads-nothing; outcome: fl; goal: enabler; files: desk/keeper.py, desk/keeper_words.py, manifest/data.toml, tests/unit/test_keeper_words.py; evidence: his-2026-12-20; waits: 2026-12-30; check: tests/unit/test_keeper_words.py::test_the_keepers_stale_word_stands_in_a_file_that_loads_nothing_of_the_desk}
+- [ ] **Each batch of the price store's fill keeps how long the broker's pages took and how many a minute it answered** Part of RB-700. URGENT: his order of 23 December has the short bars trickle in as fast as the broker allows, and nobody can turn it up safely while its real speed is on no record.
+  Must be true: each batch's kept record holds the seconds from the first page asked to the last one answered, and the pages answered a minute over that time as a whole number; a page the broker never answered is not counted, and a batch with no page answered holds no speed, never a nought or a guess. The words said after the batch name the pages a minute. How many pages a batch asks, its time limit and the broker's pacing stay as they are.
+  Seen failing: 28 December 2026, read on main at f336b0a4c: a batch's record counts its pages and bars but holds no time and no speed, and batches are still sized by a fixed sixty pages a minute, measured between 9 and 13 December.
+  Done when: the test runs a batch on a made-up clock at two seconds a page and reads, in the kept record, twice the pages asked as the seconds and 30 as the pages a minute, and the same 30 in the words said.
+  {id: data-store-fill-batch-record-tells-pages-a-minute; outcome: ag; goal: enabler; files: desk/store_fill.py, tests/unit/test_store_fill.py; evidence: his-2026-12-23; check: tests/unit/test_store_fill.py::test_a_batchs_record_tells_the_seconds_its_pages_took_and_the_pages_a_minute}
 
 ## Phase 2 — the money path, in simulation
 
