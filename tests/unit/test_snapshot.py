@@ -105,3 +105,30 @@ def test_the_newest_copy_is_restored_and_shown_whole_and_one_missing_a_bar_is_na
     ]
     (made / "bars.db").unlink()
     assert any(f.startswith("bars.db will not open") for f in restored_whole(made))
+
+
+def test_the_nightly_copy_holds_the_order_tests_own_book_and_every_message_sent(
+    tmp_path: Path,
+) -> None:
+    """The order tests' own book says whose shares lie at the broker, and the messages record
+    what he was told: neither can be made again, so each night's copy holds both, whole."""
+    data = _data(tmp_path)
+    (data / "conformance").mkdir()
+    book = "execution_id,order_id,symbol,quantity,price,day\ne1,o1,VUSA,1,90,2026-11-13\n"
+    (data / "conformance" / "ledger.csv").write_text(book, encoding="utf-8")
+    (data / "conformance" / "README.md").write_text("words", encoding="utf-8")
+    (data / "desk" / "rehearsals").mkdir()
+    (data / "desk" / "rehearsals" / "ledger.csv").write_text("a,b\n", encoding="utf-8")
+    with closing(sqlite3.connect(data / "desk" / "messages.db")) as db:
+        db.execute("PRAGMA journal_mode=WAL")
+        db.execute("CREATE TABLE messages (at, name UNIQUE, text, number)")
+        db.execute("INSERT INTO messages VALUES ('2026-11-13', 'morning', 'words', 7)")
+        db.commit()
+    made = snapshot(data, START)
+    assert (made / "conformance" / "ledger.csv").read_text(encoding="utf-8") == book
+    assert not (made / "conformance" / "README.md").exists()
+    with closing(sqlite3.connect(made / "messages.db")) as db:
+        assert db.execute("SELECT name, number FROM messages").fetchall() == [("morning", 7)]
+    assert (made / "ledger.csv").read_text(encoding="utf-8") == "a,b\n1,2\n"
+    assert not (made / "rehearsals").exists()
+    assert restored_whole(made) == []
