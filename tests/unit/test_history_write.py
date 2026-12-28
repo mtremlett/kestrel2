@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import socket
 import sqlite3
+import time as clocks
 from collections.abc import Iterable, Iterator
 from contextlib import closing, contextmanager
 from datetime import UTC, date, datetime, time, timedelta
@@ -817,4 +818,4 @@ def test_the_greenkeepers_first_asks_stop_at_the_jobs_one_deadline(
     monkeypatch.setattr(history_write, "green", lambda *_: (0, []))
     monkeypatch.setattr(history_write, "deep_pass", lambda *_, **__: [])
     assert main(tmp_path, datetime(2026, 11, 14, 12, tzinfo=UTC), []) == 0
-    assert seen["clock"] is history_write.clocks.monotonic and seen["ends"] > 0
+    assert seen["clock"] is clocks.monotonic and seen["ends"] > 0
