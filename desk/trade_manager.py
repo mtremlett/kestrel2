@@ -12,12 +12,19 @@ from desk.store import Bar
 class Plan:
     """The caller's numbers: the part sold, the first session it may be sold in (the buy's day is
     session one), the days of the trailing average and, if named, the gain on the price paid (a part
-    of it) at whose reach the part is sold in place of at a close over the price paid."""
+    of it) at whose reach the part is sold in place of at a close over the price paid. Or, in place
+    of a gain, rising whole multiples of the first risk: a part each, due at a close, sold at the
+    next open."""
 
     part: Decimal
     first: int
     days: int
     gain: Decimal | None = None
+    risks: tuple[int, ...] = ()
+
+    def __post_init__(self) -> None:
+        if any(high <= low for low, high in zip((0, *self.risks), self.risks, strict=False)):
+            raise ValueError(f"{self.risks} are not rising whole multiples over nought")
 
 
 @dataclass(frozen=True)
@@ -45,6 +52,13 @@ def sized(risk: Decimal, bought: Decimal, stop: Decimal) -> int:
     return int(risk // (bought - stop)) if bought > stop else 0
 
 
+def multiples_due(
+    close: Decimal, bought: Decimal, stop: Decimal, risks: tuple[int, ...]
+) -> tuple[int, ...]:
+    """The multiples of the first risk (bought less stop) this close is at or over bought by."""
+    return tuple(k for k in risks if close >= bought + k * (bought - stop))
+
+
 def _under(bars: Sequence[Bar], at: int, days: int) -> bool:
     """Whether this close is under the average of the days closes ending with it."""
     if at + 1 < days:
@@ -64,27 +78,59 @@ def _part_price(bar: Bar, session: int, bought: Decimal, plan: Plan) -> Decimal 
     return max(bar.open, target) if session > 1 and bar.high >= target else None
 
 
+@dataclass
+class _Holding:
+    """What is still held of one buy: the sales made, the resting stop and what is waiting."""
+
+    held: int
+    level: Decimal
+    left: tuple[int, ...]
+    made: list[Sale]
+    first_stop: Decimal
+    due: int = 0
+    parted: bool = False
+    trailed_out: bool = False
+
+    def part(self, at: int, price: Decimal, shares: int, bought: Decimal) -> None:
+        """Sell one part (no more than is held); the rest's stop is then the price paid."""
+        shares = min(shares, self.held)
+        if shares:
+            self.made.append(Sale(at, price, shares, "part"))
+        self.level, self.held, self.parted = bought, self.held - shares, True
+
+    def close(
+        self, bars: Sequence[Bar], at: int, session: int, bought: Decimal, part: int, plan: Plan
+    ) -> None:
+        """Judge the close: the trail once a part is sold, then the part it sells or makes due."""
+        bar, was_parted = bars[at], self.parted
+        if was_parted:
+            self.trailed_out = _under(bars, at, plan.days)
+        if plan.risks:
+            stop = self.first_stop
+            now = () if session < plan.first else multiples_due(bar.close, bought, stop, self.left)
+            self.due, self.left = len(now), self.left[len(now) :]
+        elif not was_parted and (price := _part_price(bar, session, bought, plan)) is not None:
+            self.part(at, price, part, bought)
+
+
 def sales(
     bars: Sequence[Bar], entry: int, bought: Decimal, stop: Decimal, shares: int, plan: Plan
 ) -> list[Sale]:
     """Every sale of shares bought on bars[entry]; those not sold by the last bar are still held.
     A stop reached comes before that day's close; on the buy's day only its low can reach it."""
-    made: list[Sale] = []
-    level, held, parted, trailed_out = stop, shares, False, False
+    now = _Holding(shares, stop, plan.risks, [], stop)
+    part = int(shares * plan.part)
     for at in range(entry, len(bars)):
         bar = bars[at]
-        if trailed_out:
-            return [*made, Sale(at, bar.open, held, "average")]
-        price = (stop if bar.low <= stop else None) if at == entry else sold_at(bar, level)
+        if now.trailed_out:
+            return [*now.made, Sale(at, bar.open, now.held, "average")]
+        if now.due and bar.open > now.level:
+            for _ in range(now.due):
+                now.part(at, bar.open, part, bought)
+        if not now.held:
+            break
+        price = (stop if bar.low <= stop else None) if at == entry else sold_at(bar, now.level)
         if price is not None:
-            return [*made, Sale(at, price, held, "stop")]
-        if parted:
-            trailed_out = _under(bars, at, plan.days)
-        elif (price := _part_price(bar, at - entry + 1, bought, plan)) is not None:
-            part = int(shares * plan.part)
-            if part:
-                made.append(Sale(at, price, part, "part"))
-            level, held, parted = bought, held - part, True
-            if not held:
-                break
-    return made
+            return [*now.made, Sale(at, price, now.held, "stop")]
+        now.close(bars, at, at - entry + 1, bought, part, plan)
+    return now.made
