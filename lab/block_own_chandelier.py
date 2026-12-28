@@ -28,10 +28,8 @@ class UnderChandelier(Block):
         self._highs.append(high)
         if self._last is not None:
             self._ranges.append(max(high, self._last) - min(low, self._last))
-        self._last = close
-        if len(self._ranges) < self._n:
-            return False
-        return close < max(self._highs) - self._k * sum(self._ranges) / self._n
+        self._last, stop = close, max(self._highs) - self._k * sum(self._ranges) / self._n
+        return len(self._ranges) == self._n and close < stop
 
 
 CHANDELIER_BLOCKS = {

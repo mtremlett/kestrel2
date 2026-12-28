@@ -21,12 +21,10 @@ class DoubleTopBreakout(Block):
         self._rising: bool | None = None  #: None until the first move of a box or more
         self._end = 0  #: the box at the column's far end: its top if rising, else its bottom
         self._last_top: int | None = None  #: the top of the last rising column that ended
-        self._fired = False
-        self._seen = False
+        self._fired, self._seen = False, False
 
-    def see(self, bar: Bar, holding: bool) -> bool:
-        """Shown the next close: whether it breaks the last rising column's top."""
-        del holding  # the chart is read the same held or not
+    def see(self, bar: Bar, _holding: bool) -> bool:
+        """Shown the next close: whether it breaks the last rising column's top, held or not."""
         at = int(bar.close // self._box)
         if not self._seen:
             self._seen, self._end = True, at
