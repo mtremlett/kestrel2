@@ -357,7 +357,7 @@ def judge_kept(
         known[name] = size, said
         with judged.open("a", encoding="utf-8") as out:  #: begun anew after one cut short
             out.write("\n" + "\t".join((name, str(size), said, LINE_WHOLE)))
-    for old in waiting(path):  #: its own file grown or not; a pooled find has its own search's count
+    for old in waiting(path):  #: its file grown or not; a pooled find has its own count
         if old.line in walked() and tries() > old.tries:
             where = {"line": old.line, "timeframe": old.timeframe, "stop": old.stop}
             again = Found(Kind.FIND, old.setting, "the search has gone on")
