@@ -427,6 +427,18 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 
 
+- [ ] **The store check reads nothing for a time frame it never judges, so it leaves the PC to the search sooner** Part of RB-603. Called by: desk.audit, itself the command the nightly store check runs.
+  Must be true: a line's hour, week, minute and other spans, which the check has always told as not audited, are counted as such without a read of the store. Daily and five-minute bars are summed and judged as now, a venue with no calendar is a fault as now, and the check's line of words is the same to the letter, on a first run and on the next.
+  Seen failing: 28 Dec 2026, on main each such span has the line's daily rows summed in the database for an answer that is always nought, on every run.
+  Measured on main: 40,469 of the 52,312 reads of a run are for spans never judged, at bc0d3d98e; 1,200 of them took 9.2 seconds. The last two whole runs took 4 and 6 minutes, and the settings search stands still while one runs.
+  Done when: the test's line with a day, an hour and a minute has its rows summed for the day alone, on both of two runs, and both say the same words with 2 lines not audited.
+  {id: data-audit-reads-nothing-for-a-span-it-never-judges; outcome: fl; goal: enabler; files: desk/audit.py, tests/unit/test_audit_skips_unread_spans.py; evidence: records-2026-12-28; check: tests/unit/test_audit_skips_unread_spans.py::test_a_span_the_audit_never_judges_costs_it_no_read_of_the_store}
+
+
+
+
+
+
 ## Phase 2 — the money path, in simulation
 
 - [x] One strategy template; the five frozen daily strategies (his choice: five textbook
@@ -726,6 +738,13 @@ day's trading and reconciliation are built, and any broker can stand behind them
   Measured on main: that message is 556 characters and 21 December's 593, the two longest of the desk's record; the other days a halt was in force are 354, at bc0d3d98e.
   Done when: the test's two halts of one long reason read it once with both moments, in under 330 characters, on the day itself and on the day after, and two reasons are each told.
   {id: money-one-reason-of-two-halts-told-once; outcome: fl; goal: FL; files: desk/day_told.py, tests/unit/test_day_told_one_reason.py; evidence: his-2026-12-23; check: tests/unit/test_day_told_one_reason.py::test_two_halts_of_one_reason_tell_it_once_with_both_their_moments}
+
+- [ ] **The watch on his own account does not wake him at midnight to say a holding's bars are old when its market was shut** Part of RB-708. Called by: desk.t212_watch, itself the command of that watch.
+  Must be true: a time frame is said not read for its age when its newest bar is over four days old, as now, and more than one session of the line's own market has ended since. So a long holiday alone is no message, and two sessions missed still are, from the end of the second. A time frame the store cannot read, or short of bars, is told as now, and his fills, his stops and every other message are untouched.
+  Seen failing: 28 Dec 2026, 00:02 UK, his phone was sent three messages that 5SPY's quarter-hour, hour and four-hour figures were not read, its newest bar being of the 23rd. London had held one half session since and was shut until the 29th.
+  Measured on main: 3 of the 3 such messages that night had one session behind them, at bc0d3d98e.
+  Done when: in the test bars of the 23rd are not called old on the 28th nor on the 29th at 09:00, are once that day's session has ended, and a plain week's five days are as before.
+  {id: money-holiday-does-not-make-a-holdings-bars-old; outcome: fl; goal: FL; files: desk/t212_watch.py, tests/unit/test_t212_watch_holidays.py; evidence: records-2026-12-28; check: tests/unit/test_t212_watch_holidays.py::test_bars_are_called_old_only_when_the_market_has_traded_two_sessions_since}
 
 ## Phase 3 — the money path, on paper
 
@@ -1252,6 +1271,18 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   Measured on main: 0 of the test page's 3 rows show it at a9132482d.
   Done when: each of the three rows of the test's page ends with holding the line over the later days, worked out by hand in the test.
   {id: grid-ticker-page-later-years-beside-holding-the-line; outcome: ag; goal: AG; files: lab/ticker_page.py, tests/unit/test_lab_ticker_page.py; evidence: his-2026-12-26; check: tests/unit/test_lab_ticker_page.py::test_each_settings_later_years_stand_beside_holding_the_line_over_those_same_years}
+
+
+**Lane objective:** auto-tune, so a pass can never take the PC down; then the cell's key, the
+first pass and the rest. (A cell names its line and venue, R-DATA-1: done in #73.) Order:
+grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, grid-weekend.
+
+- [ ] **The search counts its tries from the notes it already has, so each run ends about a minute sooner** Part of RB-829. Called by: lab.grind, itself the command the search job runs.
+  Must be true: a finished line's note written before finds were counted holds five figures, the tries and the file's size among them, and answers the count of tries as a note of today does. A file that has grown since its note, or has none, is opened and counted as now, so the number the ladder's luck rung reads is the same. An older note is still not taken for a finished line's day, for it cannot say whether there was a find.
+  Seen failing: 28 Dec 2026, on main every note of five figures is passed over, and the count at the end of each run opens the whole of each such file.
+  Measured on main: 2,906 of 3,000 notes looked at are of the older form; the count took 8.7 seconds for 8,000 files, so near 87 for the 80,301 there are, in a run of about 25 minutes that another job may cut short, and it grows with every file, at bc0d3d98e.
+  Done when: the test's three lines with notes of five figures give 18 tries with no kept file opened, and 21 once one file has grown, with that one alone opened.
+  {id: grid-tries-counted-from-older-notes-too; outcome: ag; goal: AG; files: lab/grind.py, tests/unit/test_lab_grind_tries_notes.py; evidence: his-2026-12-25; check: tests/unit/test_lab_grind_tries_notes.py::test_the_count_of_tries_opens_no_kept_rows_a_note_of_the_older_form_answers_for}
 
 
 **Lane objective:** auto-tune, so a pass can never take the PC down; then the cell's key, the
@@ -1803,6 +1834,24 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
   Measured on main: 0 of its rows stand at bc0d3d98e.
   Done when: the test runs these cases on each row. Eleven month ends at 100, then 101, 99, 101: in after 12 and 14. With only eleven known: nothing. A first month end of 130 keeps it out at the twelfth and not at the thirteenth. A month end equal to its mean keeps what is held, and twelve equal ones buy nothing. The share held is the whole.
   {id: rungs-currency-funds-each-by-its-year-rows; outcome: ag; goal: AG; files: lab/cards/g2943-FXE.toml, lab/cards/g2943-FXF.toml, lab/cards/g2943-FXY.toml, lab/cards/g2943-UUP.toml, tests/unit/test_lab_row_currency_trend.py; evidence: his-2026-12-27; check: tests/unit/test_lab_row_currency_trend.py::test_each_currency_fund_is_held_while_its_month_end_is_over_its_twelve_month_average}
+
+- [ ] **Gold, silver and oil bought when they close under a band and sold at their average become ladder rows for a sideways market** Part of root-blocker row 1033 (RB-1033). The page is outside this repository, so all a builder needs is here. Called by: lab.card_rows
+  Must be true: our form of the contrarian Bollinger bands of Syril and Nagarajan (Global Business Review, 2025), of which only the abstract was read: "Crude Oil (50MA, 2SD), Gold (50MA, 1.5SD) and Silver (30MA, 1.5SD)", against the band, on Indian futures. Here a close more than that many deviations under the mean of the last 50 closes (SLV 30), today's in, buys GLD, SLV or USO at the next open; a close over the mean sells at the next open. Chosen 28 Dec 2026, before any test of returns: each fund its own printed length and width, never tuned here; the mean as the way out, for a price come back to it has made the move the rule bets on; the long side alone, for the desk sells nothing short; the next open. No stop: a contrarian rule that sells lower sells where it should buy, so a long fall is held through, and the row says so. The authors tried twelve settings a market and printed the best, so each row names the other eleven as tried. Prices with dividends in. Parts on main: zscore_under, of n and z, and zscore_over with the same n and z 0. Named our form, never the author's rule. Each number and part is pinned by a case, and no result is read; a seat freezes the rows later.
+  The page reversal/g325-contrarian-bollinger-commodities.md, its digest 4e11e89487017241392ef5635dc9e7f8d1cc8dd30850542d82a470b9d247aed4.
+  It needs no new part: this card writes the rows and the test alone.
+  Seen failing: 28 Dec 2026, on main: no row of this page exists.
+  Measured on main: 0 of its rows stand at bc0d3d98e.
+  Done when: the test works out the deviations apart, in floats. Closes of 101 and 99 by turns, one short of the length, then the first cent under the band: in from that day; a cent higher: nothing; one close fewer: nothing, however low. The first cent over the mean sells; a cent under it does not.
+  {id: rungs-commodity-funds-under-their-bands-rows; outcome: ag; goal: AG; files: lab/cards/g325-GLD.toml, lab/cards/g325-SLV.toml, lab/cards/g325-USO.toml, tests/unit/test_lab_row_commodity_bands.py; evidence: his-2026-12-27; check: tests/unit/test_lab_row_commodity_bands.py::test_each_commodity_fund_is_bought_under_its_own_band_and_sold_over_its_average}
+
+- [ ] **Natural gas, oil and gold bought after a month that seldom rises and sold after one that often does become ladder rows** Part of root-blocker row 1033 (RB-1033). The page is outside this repository, so all a builder needs is here. Called by: lab.card_rows
+  Must be true: our form of thinkorswim's seasonal trading after Perry Kaufman, read second-hand: buy at the end of a month that rose in at most 25 per cent of the last four years, sell at the end of one that rose in at least 75. A month rose when its last close is over the last close of the month before; the four years are those before the month's own, whose rise or fall is not counted. It is asked on a month's first session, of the month just ended, and filled at the next open. Chosen 28 Dec 2026, before any test of returns: 25, 75 and four years, the page's printed defaults; the month's close against the month before's, the plain reading of a point on which the vendors differ; one session later than the page's first open, for a row knows a month is over only when the next has begun; UNG, USO and GLD in place of its single shares, for heating, driving and gifts have seasons and the store holds their opens without a fault. No order in the first 1,030 sessions, for 49 month ends are needed. Prices with dividends in, no stop. One new file of two parts, month_seldom_rose and month_often_rose, both of years, pct and wait. Four years a month is thin proof, and the row says so. Named our form, never the author's rule. Each number and part is pinned by a case, and no result is read; a seat freezes the rows later.
+  The page calendar/g2206-thinkorswim-seasonal-trading-after-kaufman.md, its digest 31acb6934dfd5a2e0927be62c2ab3f3284f194fc9d5f6459f697df056c7904d5.
+  The new part stands in a file of its own, the first named under files, and the one list takes it in by itself; that file gives each part name once, and gets its one line in the lane manifest.
+  Seen failing: 28 Dec 2026, on main: no row of this page exists.
+  Measured on main: 0 of its rows stand at bc0d3d98e.
+  Done when: the test makes five years of bars, March rising in one of the four years before and September in three: in after 2 April 2018, out after 1 October 2018, and March's or September's own rise in 2018 changes nothing. March risen twice: no trade. September risen twice: no sale. With two months fewer known: no trade.
+  {id: rungs-months-that-seldom-rose-on-commodity-funds-rows; outcome: ag; goal: AG; files: lab/block_own_month_habit.py, manifest/rungs.toml, lab/cards/g2206-UNG.toml, lab/cards/g2206-USO.toml, lab/cards/g2206-GLD.toml, tests/unit/test_lab_row_month_habit.py; evidence: his-2026-12-27; check: tests/unit/test_lab_row_month_habit.py::test_a_fund_is_bought_after_a_month_that_seldom_rose_and_sold_after_one_that_did}
 
 ## Phase 5 — the edge
 
