@@ -243,7 +243,7 @@ def ended(
     base, words = with_baseline(root, nights, seeds, dealt, bars or {})
     print_ = fingerprint(bars or {})
     last = beside(night.worlds, nights, seeds)
-    own = any(n.seeds == seeds for n in last)
+    own = any(n.seeds == seeds for n in beside(night.worlds, base, seeds))  #: RB-1094: baseline
     kept = [n for n in nights if n.risen is not None or n.verdict == "RED"]  #: no old green repeat
     reds = [n for n in kept if n.seeds == seeds or not own][-1:]
     said = [a for n in reds for a in standing(night, n, nights[: nights.index(n)])]
