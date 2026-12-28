@@ -9,11 +9,11 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
 from last_year import answered
-from test_lab_judge_handoff import RECORD
 from test_lab_judge_trial import BLEND, _answer, _count
 
 from desk import book, day, halt, strategy, tickets, venues
@@ -88,7 +88,7 @@ def store() -> Store:
 
 
 @pytest.fixture
-def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, store: Store) -> Path:
     """A data folder: the ladder counted, the pound kept, a made-up row and one of the board's own
     rules on paper trial, their death lines kept the day before."""
     folder = tmp_path / "cards"
@@ -104,10 +104,17 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     book.record_rates(tmp_path / ROOT, LAST, RATES)
     for name in (BLEND, "g1"):
         _answer(tmp_path, Verdict.PAPER_TRIAL, ("luck",), 3.2, name)
-        file = kill_board.death_file(name, RECORD, LAST - timedelta(days=3))
-        lines = kill_board.Board(file.fall, file.cost, file.turnover, file.index)
-        kill_board.keep(tmp_path / ROOT, name, lines)
+    _lined(tmp_path, store)
     return tmp_path
+
+
+def _lined(home: Path, store: Store) -> None:
+    """Both strategies' death lines, written from the backtest of the row as it now stands."""
+    for name in (BLEND, "g1"):
+        record = judge_handoff._record(name, store, LAST)
+        file = kill_board.death_file(name, record, LAST - timedelta(days=3))
+        lines = kill_board.Board(file.fall, file.cost, file.turnover, file.index)
+        kill_board.keep(home / ROOT, name, lines, again=True)
 
 
 def _write(fill: str = "next_open", funds: str = '"GLD"', rule: str = WINDOW) -> None:
@@ -128,7 +135,7 @@ def _refused(home: Path, store: Store, why: str) -> None:
     with pytest.raises(ValueError, match=f"^g1: no paper ticket, .*{why}"):
         judge_ticket.make("g1", store, home / ROOT, RATES["USD"], home, NOW)
     said = judge_handoff.hand(home, store, NOW)
-    assert set(_given(home)) == {BLEND}
+    assert set(_given(home)) == {BLEND}, said
     kept = (home / ROOT / judge_ticket.TICKETS).read_text("utf-8")
     assert "-g1-" not in kept and BLEND in kept
     if "no pass" in why:  #: never in standing, so there is nothing to name
@@ -180,6 +187,7 @@ def test_each_fund_of_a_row_is_wanted_by_its_own_decision_whatever_its_place(hom
     _write(funds='"GLD", "SPY"', rule=LOWEST)
     _answer(home, Verdict.PAPER_TRIAL, ("luck",), 3.2, "g1")
     store = Store()
+    _lined(home, store)
     for name, last in (("GLD", ("1.01", "1.02")), ("SPY", ("0.99", "0.98"))):
         for tail in ("", TAG):
             bars = store.held[name + tail]
@@ -230,13 +238,17 @@ def test_a_row_changed_since_its_answer_is_asked_again_and_gets_no_ticket_on_the
 ) -> None:
     """Changed and frozen again under the same ladder: the old trial was another rule's."""
     asked: list[str] = []
+    real = judge_board.command
 
-    def ask(*_: object, only: str, **__: object) -> tuple[str, ...]:
+    def ask(*args: Any, only: str, **kw: Any) -> tuple[str, ...]:
+        if kw.get("take") is not None:  #: the lines' own backtest, not the asking again
+            return real(*args, only=only, **kw)
         asked.append(only)
         return (f"{only}: not held",)
 
-    monkeypatch.setattr(judge_board, "command", ask)
     _write(funds='"GLD", "SPY"')
+    _lined(home, store)
+    monkeypatch.setattr(judge_board, "command", ask)
     _refused(home, store, "its row changed since the board judged it")
     assert asked == ["g1"]
 
