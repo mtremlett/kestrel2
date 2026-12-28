@@ -415,6 +415,13 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Done when: the test's night of a one-row order test ledger and a messages record with one row in it is copied, both read back the same from the copy, a rehearsal's folder is not there, and the restore names no fault.
   {id: data-nightly-copy-holds-order-tests-book-and-messages; outcome: fl; goal: FL; files: desk/snapshot.py, tests/unit/test_snapshot.py; evidence: records-2026-12-28; check: tests/unit/test_snapshot.py::test_the_nightly_copy_holds_the_order_tests_own_book_and_every_message_sent}
 
+- [ ] **A price cell that no trade could have filled is told as no trade, so a quiet holiday no longer reads as 26 faults** Part of RB-947; names the causes of the 27 faults on the table. Called by: desk.quality, the job that checks the prices.
+  Must be true: (1) when the broker's own daily bar of a line's last ended session holds a volume of nought, its shorter spans are no trade for that session, with no source asked, for a line the desk trades too. The four golden lines are never judged so, a daily bar from any other source proves nothing, and one share traded leaves the cell stale. (2) An hour or a four-hour bar is owed a session only when both half hours of some whole hour of it are held, for the store never makes an hour of one half. The age the buy gate reads of a traded line, the asking of sources, and every other cell stay as they are.
+  Seen failing: 28 Dec 2026, on the real store 24 of the 27 faults are the short spans of 2MU, 5SPY and AI3 in both databases, whose broker's bar of 24 December holds no share; 2 are ICDU's hour and four-hour, with one half hour held that day. The last, 3CON's daily, is not this: its price went from 0.017 to 33.21 on the 23rd, a joining of shares its facts do not record.
+  Measured on main: 95 in 100 fresh and 27 faults, against goals of 98 and 5, at bc0d3d98e; a trial of this rule on the same store left 1 fault and 4 gaps of 653 cells.
+  Done when: the test finds a traded and a studied line no trade on such a day, both stale with one share traded or an archive's bar, and an hour owed only where its two halves are held.
+  {id: data-cell-no-trade-could-fill-is-not-stale; outcome: fl; goal: FL; files: desk/quality.py, tests/unit/test_quality_nothing_traded.py; evidence: records-2026-12-28; check: tests/unit/test_quality_nothing_traded.py::test_a_day_with_no_share_traded_and_an_hour_no_two_halves_make_are_not_stale}
+
 
 
 
@@ -718,6 +725,13 @@ day's trading and reconciliation are built, and any broker can stand behind them
 - [ ] **A ratcheting stop follows a rise up, never down, and sells at its raised level on the fall** root-blocker row 243 (RB-243). The ratchet's open half (STP-03): through the pretend broker a holding that rises three days then falls must keep its stop climbing under each close and be sold only on the fall, at the last raised level. Must be true: on each day of a rise the stop moves up but stays under that day's close, it never moves down, and the holding is sold on the day of the fall at the stop's last raised level. Seen failing: 28 Dec, a planted rise of a holding bought at 9 to a close of 10 moved its stop to about 10.59, over the close, and the pretend broker sold the whole holding at 10 on the rise day itself. Done when: the planted rise then fall leaves three rising stop levels, each under its day's close, and one sale on the fall day at the last level.
   {id: money-ratchet-stop-climbs-under-the-close-and-sells-on-the-fall; outcome: fl; goal: FL; files: desk/restop.py, tests/unit/test_restop.py; evidence: his-2026-12-19; check: tests/unit/test_restop.py::test_a_rise_then_fall_sells_at_the_ratcheted_stop_through_the_pretend_broker}
 
+- [ ] **When two halts of a day have the same reason, he is told the reason once with both moments** Part of RB-705, his words of 23 December that the phone messages are too long and confusing. Called by: desk.messenger, in the evening, the morning and the message on a day that did not count.
+  Must be true: the words on why a day did not count give each different reason once, after every moment a halt was called for it, an older day's named as now. Two halts of different reasons each tell their own, two of one moment too, and a halt with no reason kept is said so. Nothing about which days count, or the count by cause, changes.
+  Seen failing: 28 Dec 2026, on main the desk's own record of 22 December tells the pre-flight's reason twice, word for word, for its halts of 07:15 and 08:07 the day before.
+  Measured on main: that message is 556 characters and 21 December's 593, the two longest of the desk's record; the other days a halt was in force are 354, at bc0d3d98e.
+  Done when: the test's two halts of one long reason read it once with both moments, in under 330 characters, on the day itself and on the day after, and two reasons are each told.
+  {id: money-one-reason-of-two-halts-told-once; outcome: fl; goal: FL; files: desk/day_told.py, tests/unit/test_day_told_one_reason.py; evidence: his-2026-12-23; check: tests/unit/test_day_told_one_reason.py::test_two_halts_of_one_reason_tell_it_once_with_both_their_moments}
+
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
@@ -924,6 +938,13 @@ his PC with the desk's own client id (222), never 4001.
   Measured on main: 33 of the 240 alarms on the desk's own messages record were sent over half an hour after their bar had ended, the oldest 201 minutes, read at a9132482d.
   Done when: in the test a bar that ended 90 minutes before the first read sends nothing, and the same bar read as it ends sends one message.
   {id: paper-rsi-alarm-told-while-new-or-not-at-all; outcome: fl; goal: FL; files: desk/rsi_alarm.py, tests/unit/test_rsi_alarm.py; evidence: his-2026-12-14; check: tests/unit/test_rsi_alarm.py::test_an_alarm_first_read_long_after_its_bar_is_not_told_as_if_new}
+
+- [ ] **Why a day did not count reaches his phone in under 200 characters, and stays whole on the desk's own record** Part of RB-705, his words of 23 December that the phone messages are too long and confusing. Called by: desk.running_say, the one sender of the desk's messages.
+  Must be true: the message sent the evening a day is lost opens as today with the day, then gives his phone each cause in the desk's own plain words and how many days are lost of how many, in three lines at most, with none of a program's own error text. The record keeps every word, as the short morning and evening messages already do. When it is sent, once and not past his bedtime, and which days count do not change.
+  Seen failing: 28 Dec 2026, on main the test's lost day of 14 December is 344 characters on his phone, most of them the error a program ended with.
+  Measured on main: 5 of the 5 days a halt was in force since 14 December make 354 to 593 characters, at bc0d3d98e; it is the one daily message without a short form.
+  Done when: the test's lost day is under 200 characters on his phone, names the day, the halt and 5 of 7 days, and the record's text is the whole of today's.
+  {id: paper-lost-days-message-is-short-on-his-phone; outcome: fl; goal: FL; files: desk/messenger.py, tests/unit/test_messenger_short_lost.py; evidence: his-2026-12-23; check: tests/unit/test_messenger_short_lost.py::test_a_lost_days_message_is_short_on_his_phone_and_whole_on_the_record}
 
 **Lane objective:** the real paper-broker adapter behind the same interface as
 `broker.Pretend`, through the one door (`desk/paper.py`) with the standard library alone,
@@ -1219,6 +1240,13 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   Measured on main: 0 of the test page's 3 rows show it at a9132482d.
   Done when: each of the three rows of the test's page ends with holding the line over the later days, worked out by hand in the test.
   {id: grid-ticker-page-later-years-beside-holding-the-line; outcome: ag; goal: AG; files: lab/ticker_page.py, tests/unit/test_lab_ticker_page.py; evidence: his-2026-12-26; check: tests/unit/test_lab_ticker_page.py::test_each_settings_later_years_stand_beside_holding_the_line_over_those_same_years}
+
+- [ ] **A find of any family the search walks can join the ladder's list: ten families' files are no longer refused** Part of RB-828, his order of 25 December that every find goes on to the ladder. Called by: lab.grid_queue, itself the command that judges the search's folder.
+  Must be true: a kept file of each family in the search's own ranges is judged by the same first rung, split, plateau rule and costs as now, and a find goes on the list under its family's own name. A family the search does not walk is refused by name, as today, and the rest still judged. What the families already judged answer does not change.
+  Seen failing: 28 Dec 2026, on main a file is judged through a cell of the ladder, which knows only the names in the lab's rule book, so the ten others end in "no strategy is called obv": roc, ichimoku, parabolic_sar, obv, rel_volume_breakout, z_score_mean_revert, rsi_range_grid, stoch_rsi_revert, mfi_revert and bbands_mean_revert.
+  Measured on main: 27,612 of the 80,301 files the search has kept are of those ten of its 26 families, at bc0d3d98e. The folder has not been judged yet: no job starts this command, which is the runner's part.
+  Done when: the test plants the same find under each of the 26 names and finds 26 on the list, each under its own, and one made-up family refused by name.
+  {id: grid-every-familys-kept-file-can-give-a-find; outcome: ag; goal: AG; files: lab/grid_queue.py, tests/unit/test_lab_grid_queue_families.py; evidence: his-2026-12-25; check: tests/unit/test_lab_grid_queue_families.py::test_a_find_of_every_family_the_search_walks_joins_the_ladders_list}
 
 
 **Lane objective:** auto-tune, so a pass can never take the PC down; then the cell's key, the
