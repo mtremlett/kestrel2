@@ -280,9 +280,16 @@ def kept(folder: Path, strategy: str) -> Board | None:
     )
 
 
+def unsized(folder: Path) -> list[str]:
+    """The strategies whose kept cost line names no size, so that `kept` reads them as unkept."""
+    return [n for n, d in _read(folder / DEATH_LINES_FILE).items() if "size" not in d["cost"]]
+
+
 def keep(folder: Path, strategy: str, board: Board) -> str | None:
     """Keep the lines once, the file swapped in whole; the same again changes nothing, a different
-    set is refused. A cost line kept with no size is replaced alone, the words naming both."""
+    set is refused. A cost line kept with no size is replaced alone, the words naming both; one
+    whose two figures are the new line's own was at one share all along: it is only marked so, and
+    the day it was truly written stands."""
     existing = kept(folder, strategy)
     if existing is not None:
         if existing != board:
@@ -295,12 +302,16 @@ def keep(folder: Path, strategy: str, board: Board) -> str | None:
         everything[strategy] = _stored(board)
         said = None
     else:
-        old_cost = float(str(old["cost"]["cost"]))
-        old["cost"] = _stored(board)["cost"]
+        old_cost, new = float(str(old["cost"]["cost"])), _stored(board)["cost"]
+        same = all(old["cost"][part] == new[part] for part in ("cost", "backtest_cost"))
         said = (
-            f"{strategy}: cost line kept at {old_cost:.2%} before one share is replaced by "
+            f"{strategy}: cost line kept at {old_cost:.2%} was at one share already: marked so, "
+            f"written {old['cost']['written']}"
+            if same
+            else f"{strategy}: cost line kept at {old_cost:.2%} before one share is replaced by "
             f"{board.cost.cost:.2%}; the other three lines stay as kept"
         )
+        old["cost"] = new | ({"written": old["cost"]["written"]} if same else {})
     _keep(path, json.dumps(everything, indent=1, sort_keys=True))
     return said
 
