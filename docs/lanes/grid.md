@@ -796,3 +796,5 @@ claim (runner folder, PLAN); his words "always go with recommended": left to the
 ## 27 Dec: grid-week restart (standing ruling, "always go with recommended")
 Options: restart the week job now and re-date its wait to 3 Jan, or leave it held. Recommended: the
 restart is runner ops and PLAN is not this lane's; this session did not restart it and says so.
+### 2026-12-28 — grid-week's held wait (his standing ruling)
+- *Restart the week job, re-date its wait.* Chosen "please always go with recommended": restart; the job and PLAN are the runner's, not done here.
