@@ -757,3 +757,9 @@ command now takes any frame in `history_bars.READS` but the daily after the tick
   "always go with recommended": restart the job from current main, re-date to restart + 7 days. Left
   to the runner. A note of five figures answers the count of tries only (`lab.grind.tries`), never a day.
 - 28 Dec 2026: lab.grid_walk walks lines through both searches; a refused line counts as done (his "always go with recommended": never asked twice). grid-week restart again left to the runner.
+
+## 28 Dec: kept files judged on the wave neighbourhood (RB-1114)
+- The plateau stands on the declared grid of `lab/search_waves.toml`, so a declared value the file
+  lacks counts as never tried. A family with no wave is refused like a file with none of its own.
+- grid-week held wait (2026-12-06): restart and re-dating are runner ops and PLAN, outside this
+  lane; his words "always go with recommended": left to the runner, not done here.
