@@ -38,8 +38,7 @@ from desk.bars import Source
 from desk.bars_read import one_pass
 from desk.gateway import Known
 from desk.lines import LINES, POLLED_LINES, TRADED, Line
-from desk.quality_due import due as _due
-from desk.quality_due import last_session as _last_session
+from desk.quality_due import due, last_session
 from desk.quality_kinds import GOLDEN, TREAT, Emptied, Finding, Kind, silent_lines, silent_words
 from desk.quality_kinds import emptied as emptied
 from desk.quality_kinds import kind as kind
@@ -423,6 +422,7 @@ BROKER_DOWN_HEAD = "data quality "  #: a broker finding opens so; hover and alar
 OFFERED = {"VUAG": ("1m", "15m", "30m", "4h")}  #: spans a line's venue never supplies: not a gap
 HOVER_SPANS = ("5m", "15m", "30m", "1h", "4h", "daily", "1wk", "1m")  #: every span, as stored
 REMIND = timedelta(minutes=30)  #: while red, one reminder this often
+_last_session, _due = last_session, due  #: desk.quality_due's, by the names used here
 
 
 def _held_on(path: Path, line: Line, span: str, day: date) -> set[datetime]:
