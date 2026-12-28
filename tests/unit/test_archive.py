@@ -506,6 +506,7 @@ def test_a_company_the_archive_calls_delisted_is_held_by_none_and_a_bare_404_sta
 
     monkeypatch.setattr(archive, "_once", once)
     found = archive.gather((gone, bare), date(2026, 12, 27), archive.fetch)
-    assert isinstance(found[gone], Refused) and found[gone].holds_none  # a vanished company
-    assert "SKY" in found[gone].reason and "delisted" in found[gone].reason
-    assert isinstance(found[bare], Refused) and not found[bare].holds_none  # the link's fault
+    sky, zzz = found[gone], found[bare]
+    assert isinstance(sky, Refused) and sky.holds_none  # a vanished company
+    assert "SKY" in sky.reason and "delisted" in sky.reason
+    assert isinstance(zzz, Refused) and not zzz.holds_none  # the link's fault
