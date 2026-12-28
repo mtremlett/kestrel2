@@ -408,7 +408,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Measured on main: 0 of these 2 records in the night's copy at a9132482d.
   Done when: the test's night of a one-row order test ledger and a messages record with one row in it is copied, both read back the same from the copy, a rehearsal's folder is not there, and the restore names no fault.
   {id: data-nightly-copy-holds-order-tests-book-and-messages; outcome: fl; goal: FL; files: desk/snapshot.py, tests/unit/test_snapshot.py; evidence: records-2026-12-28; check: tests/unit/test_snapshot.py::test_the_nightly_copy_holds_the_order_tests_own_book_and_every_message_sent}
-- [ ] **The scan of the whole store for prices kept in dollars names only a plain pound fund's stretch into dollars and back, or its opening days in dollars, never a market day the pound's rate happens to match** Part of RB-919. Re-cuts the set-aside data-dollar-scan-names-stretches-not-market-days, which stopped on a red speed guard of the fast check that it did not cause; that guard passes on main today, and this cut holds only the scan's choice of lines. Called by: desk.store_repair, the repair command, whose scan of every held line is this.
+- [x] **The scan of the whole store for prices kept in dollars names only a plain pound fund's stretch into dollars and back, or its opening days in dollars, never a market day the pound's rate happens to match** Part of RB-919. Re-cuts the set-aside data-dollar-scan-names-stretches-not-market-days, which stopped on a red speed guard of the fast check that it did not cause; that guard passes on main today, and this cut holds only the scan's choice of lines. Called by: desk.store_repair, the repair command, whose scan of every held line is this.
   Must be true: the scan names a pound line only when it holds a stretch kept in dollars: a rise by the day's pound rate that falls back by the rate within a few sessions, or a fall by the rate within a few sessions of its first held day. A rally by the rate that stays, a crash by the rate weeks after the first held day, and any move of a geared fund are not named. Each named line is told in the same words as today, and the scan still only reads the store.
   Seen failing: 28 Dec 2026, run read-only on the real store, the scan named 220 lines, nearly all real market days (24 March 2020, late September 2022) and geared funds such as 3AMD and 3TSL; on main today a planted rally that stays and a crash three weeks in are named beside the two true dollar funds.
   Measured on main: 220 lines named at 8cd9cafbe.
@@ -743,6 +743,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
   Measured on main: 3 of the 3 such messages that night had one session behind them, at bc0d3d98e.
   Done when: in the test bars of the 23rd are not called old on the 28th nor on the 29th at 09:00, are once that day's session has ended, and a plain week's five days are as before.
   {id: money-holiday-does-not-make-a-holdings-bars-old; outcome: fl; goal: FL; files: desk/t212_watch.py, tests/unit/test_t212_watch_holidays.py; evidence: records-2026-12-28; check: tests/unit/test_t212_watch_holidays.py::test_bars_are_called_old_only_when_the_market_has_traded_two_sessions_since}
+- [ ] **An order marked to fill at the close is filled at that day's close by the pretend broker, not at its open** Part of RB-1034. 19 of the 35 frozen researched strategies buy at the same close they decide on, and the desk's orders know only the open, so before the round can send a close-buyer's ticket the order itself must carry the moment and the rehearsal broker must honour it. Must be true: an order can say it fills at the close; the pretend broker fills such an order at the close of the day's bar, its stop resting as for any buy; an order saying nothing fills at the open as today. Seen failing: 28 Dec 2026 on main, an order has no way to say it buys at the close, and every market order fills at the day's open. Done when: the named test places one order marked for the close and one plain order on a day opening at 50 and closing at 51, and sees the first filled at 51 with its stop resting and the second at 50.
+  {id: money-order-marked-for-the-close-fills-at-the-close; outcome: ag; goal: AG; files: desk/orders.py, desk/broker.py, tests/unit/test_broker_close.py; evidence: his-2026-12-27; check: tests/unit/test_broker_close.py::test_an_order_marked_for_the_close_fills_at_the_close_and_a_plain_one_at_the_open}
 
 ## Phase 3 — the money path, on paper
 
@@ -1299,6 +1301,10 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
 **Lane objective:** in-sample and out-of-sample folds: a strategy's history cut into folds,
 each judged after costs, the two shown side by side, and the verdict given on the worst
 fold; every fold is a trial the luck rung counts (canon B6, AG-01).
+
+**A card that adds a row (lab/cards/<row>.toml)** is red on GitHub unless the row's own cases fail when any one
+number moves a step and when any part (stop, exit, filter) is left out. Before you ship, run both on your row:
+`tests/unit/test_lab_card_rows.py` and `tests/unit/test_lab_card_rows_proofs.py` with `-k <row>`, and add cases till green.
 
 - [x] The first rung proven: it catches a planted edge and rejects a planted non-edge, after
 - [x] Luck correction counting every trial: a verdict's chance multiplied by the number of
