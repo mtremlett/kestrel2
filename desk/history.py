@@ -408,14 +408,16 @@ def pull(
     keep: Callable[[Line, str, Got], object],
     limit: int | None = None,
     open_now: Callable[[], bool] = lambda: True,
+    ends: float | None = None,
+    clock: Clock = time.monotonic,
 ) -> int:
     """Make the asks one at a time, as fast as the broker answers (`back` slows where it says
     pacing), each answer given to keep as it comes (the caller notes it done), stopping after limit
-    asks or when open_now says no (a desk round has begun). Returns how many asks were made; those
-    not made are what plan gives again."""
+    asks, when open_now says no (a desk round has begun) or once `clock` reaches the job's
+    deadline `ends`. Returns how many asks were made; those not made are what plan gives again."""
     made = 0
     for line, frame in asks:
-        if made == limit or not open_now():
+        if made == limit or not open_now() or (ends is not None and clock() >= ends):
             break
         keep(line, frame, fetch(line, frame))
         made += 1
@@ -464,6 +466,7 @@ def run(
     wait: Wait = time.sleep,
     limit: int | None = None,
     clock: Clock = time.monotonic,
+    ends: float | None = None,
 ) -> int:
     """The pull over the broker's own conversation, as the history reader, each ask going
     back as far as the broker gives (PAGES); not in a desk round (Busy, nothing sent); ends once
@@ -483,7 +486,7 @@ def run(
         def open_now() -> bool:
             return quiet(now + timedelta(seconds=clock() - began))
 
-        return pull(asks, fetch, keep, limit, open_now)
+        return pull(asks, fetch, keep, limit, open_now, ends, clock)
 
     return paper.dial(paper.Slow(talk, paper.FILL_SECONDS + paper.SECONDS))
 

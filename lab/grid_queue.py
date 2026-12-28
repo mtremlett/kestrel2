@@ -1,9 +1,10 @@
 """grid_queue - THE LADDER'S WAITING_FILE LIST OF THE SEARCH'S FINDS, KEPT IN A FILE (RB-828).
 
 A find, and only a find, is put on the list with its family, setting, line, bar size, stop and the
-count of tries it was picked from. The same find put on twice is kept once; a lead or a refusal is
-refused by name, and a find with no tries is refused, since its luck could not be judged. The file
-holds one line a find, in the order put on, and reading it back gives exactly what was put on. The
+count of tries it was picked from. The same find put on twice is kept once; picked again from more
+tries, it waits under the larger count alone, a new name the board has yet to answer. A lead or a
+refusal is refused by name, and a find with no tries is refused, since its luck could not be judged.
+The file is only ever added to, and is read back in the order the finds were first put on. The
 board is asked a find by its `name`, which says all of it, its tries too (`find_row`).
 
 `judge_kept` is the one caller from the per-ticker grind: each line's kept file is judged for each
@@ -96,14 +97,15 @@ def add(
     stop: str,
     tries: int,
 ) -> None:
-    """Put a find on the list once; a lead, a refusal or a find with no tries is refused."""
+    """Put a find on the list, once at its largest count of tries; a lead, a refusal or a find with
+    no tries is refused."""
     if found.kind is not Kind.FIND or found.setting is None:
         raise ValueError(f"{family} {line}: a {found.kind.value} is not put on: {found.reason}")
     if tries < 1:
         raise ValueError(f"{family} {line}: tries {tries} - a find's luck cannot be judged")
     entry = Entry(family, found.setting, line, timeframe, stop, tries)
-    if any(replace(old, tries=tries) == entry for old in waiting(path)):
-        return  #: the search has gone on since: more tries, the same find
+    if any(replace(entry, tries=old.tries) == old and old.tries >= tries for old in waiting(path)):
+        return
     values = [v if isinstance(v, int) else str(v) for v in found.setting]
     row: list[object] = [family, values, line, timeframe, stop, tries]
     with path.open("a", encoding="utf-8") as kept:
@@ -111,12 +113,17 @@ def add(
 
 
 def waiting(path: Path) -> tuple[Entry, ...]:
-    """The list read back, in order, a line cut short named and passed over; no file is empty."""
+    """The list read back, in order, each find once under the most tries it was picked from; a line
+    cut short is named and passed over; no file is empty."""
     if not path.exists():
         return ()
     with path.open(encoding="utf-8") as kept:
         rows = list(grind_tries.whole(path, kept))
-    return tuple(Entry(f, _value_back(s), ln, tf, st, n) for f, s, ln, tf, st, n in rows)
+    most: dict[Entry, int] = {}
+    for f, s, ln, tf, st, n in rows:
+        find = Entry(f, _value_back(s), ln, tf, st, 0)
+        most[find] = max(n, most.get(find, 0))
+    return tuple(replace(find, tries=n) for find, n in most.items())
 
 
 def _value_back(values: list[Value | str]) -> Setting:

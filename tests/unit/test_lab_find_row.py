@@ -7,6 +7,7 @@ import json
 import runpy
 import sys
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -166,7 +167,8 @@ def test_a_find_the_board_has_no_row_for_is_named_with_why_and_never_among_the_n
     assert find_row.named(absent.name) == absent
     (waits,) = judge_board.command(door, RAN, only=absent.name)
     assert "WAITS DATA" in waits and "BRK-B" in waits
-    for odd in (FIND.name.replace("-30-", "-300-"), FIND.name.replace("900000", "0")):
+    wrong = (("-30-", "-300-"), ("900000", "0"), ("-30-", "-x-"), ("-US-GLD-daily", ""))
+    for odd in (FIND.name.replace(*swap) for swap in wrong):
         with pytest.raises(judge_board.Refused, match="no find the search could have made"):
             judge_board.command(door, RAN, only=odd)
     assert judge_ticket.barred(FIND.name) == find_row.NO_TICKET
@@ -178,6 +180,44 @@ def test_a_find_the_board_has_no_row_for_is_named_with_why_and_never_among_the_n
     monkeypatch.setattr(judge_top, "ranked", lambda names, *_: (RAN, "up", dict.fromkeys(names)))
     ranked = judge_top.rank(tmp_path, door, datetime(2026, 12, 28))
     assert "its own funds" in ranked["out"][FIND.name] and not ranked["figures"]
+
+
+def test_a_find_answered_under_fewer_tries_is_asked_again_under_the_larger_count(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Picked again from more tries, the answer under the smaller count no longer stands for it."""
+    file, env = tmp_path / grid_queue.WAITING_FILE, {"KESTREL2_DATA": str(tmp_path)}
+    found = grid_queue.Found(grid_queue.Kind.FIND, FIND.setting, "a find")
+    where = {"family": FAMILY, "line": FIND.line, "timeframe": "daily", "stop": FIND.stop}
+    grid_queue.add(file, found, tries=FIND.tries, **where)
+    monkeypatch.setattr(judge_results, "newest", lambda _: {FIND.name: {"verdict": "refused"}})
+    assert find_row.names(env) == ()
+    grid_queue.add(file, found, tries=950_000, **where)
+    assert find_row.names(env) == (replace(FIND, tries=950_000).name,)
+
+
+@pytest.mark.parametrize("fault", ["a day twice", "a day more", "a day less"])
+def test_a_line_whose_bars_are_not_the_boards_days_waits_and_is_never_priced_a_day_off(
+    fault: str,
+) -> None:
+    """Its decisions are laid on the board's days from the end, so one bar too many or too few
+    would price each on another day's close: such a line is asked of no rung."""
+    bars = list(HELD["GLD"])
+    after = venues.sessions("US", DAYS[-1], date(2021, 1, 31))[1]
+    odd = {
+        "a day twice": [*bars[:3000], bars[2999], *bars[3000:]],
+        "a day more": [*bars, replace(bars[-1], day=after)],
+        "a day less": bars[:2999] + bars[3000:],
+    }[fault]
+
+    def held(line: Line) -> Sequence[Bar]:
+        return odd if line.symbol == "GLD" else door(line)
+
+    def take(*_given: object, **_more: object) -> tuple[str, ...]:
+        raise AssertionError("a rung was asked")
+
+    (said,) = judge_board.command(held, RAN, only=FIND.name, take=take)
+    assert "WAITS DATA" in said
 
 
 def test_a_find_never_joins_the_candidates_nor_moves_the_mark_the_others_are_picked_at() -> None:

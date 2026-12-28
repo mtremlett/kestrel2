@@ -43,9 +43,12 @@ def named(name: str | None) -> Entry | None:
     """The find a name says, or None for any other name; one that is not whole is refused."""
     if name is None or not name.startswith(grid_queue.FIND_HEAD):
         return None
-    _, family, values, venue, *symbol, timeframe, stop, tries = name.split("-")
-    setting = tuple(int(value) for value in values.split("."))
-    entry = Entry(family, setting, "-".join((venue, *symbol)), timeframe, stop, int(tries))
+    try:
+        _, family, values, venue, *symbol, timeframe, stop, tries = name.split("-")
+        setting = tuple(int(value) for value in values.split("."))
+        entry = Entry(family, setting, "-".join((venue, *symbol)), timeframe, stop, int(tries))
+    except ValueError as fault:
+        raise Refused(f"{name}: no find the search could have made") from fault
     walked = grid_search.WHOLE_RANGES.get(family, ())
     if entry.name != name or entry.tries < 1 or setting not in walked:
         raise Refused(f"{name}: no find the search could have made")
@@ -69,7 +72,8 @@ def unasked(entry: Entry) -> str:
 
 def names(env: Mapping[str, str]) -> tuple[str, ...]:
     """The waiting finds the board can take and no proven ladder has answered, in their order: a
-    find answered once is not asked again here, one in standing is by the hand-off alone."""
+    find answered once is not asked again here until it is picked again from more tries, one in
+    standing is by the hand-off alone."""
     if "KESTREL2_DATA" not in env:
         return ()
     home = Path(env["KESTREL2_DATA"])
@@ -79,9 +83,12 @@ def names(env: Mapping[str, str]) -> tuple[str, ...]:
     return tuple(e.name for e in waiting if not unasked(e) and e.name not in done)
 
 
-def _decided(entry: Entry, bars: Sequence[Bar], sessions: int, wide: int) -> Grid:
-    """What the find holds after each of the last `sessions` closes of these bars, by the search's
-    engine: its line from the close that says buy to the one before the close that says sell."""
+def _decided(entry: Entry, bars: Sequence[Bar], days: Sequence[date], wide: int) -> Grid:
+    """What the find holds after the close of each of `days`, by the search's engine: its line from
+    the close that says buy to the one before the close that says sell. The bars must end on
+    exactly those days, or a decision would be priced on another day's close."""
+    if odd := [d for d, bar in zip(days, bars[-len(days) :], strict=True) if d != bar.day]:
+        raise card_board.Waits(f"{card_board.WAITS}{entry.line}: no one bar a day, first {odd[0]}")
     ints = tuple(int(value) for value in entry.setting)
     decided = cell.family(entry.family, bars, [ints])[0][Overlay(entry.stop)]
     if isinstance(decided, str):
@@ -89,7 +96,7 @@ def _decided(entry: Entry, bars: Sequence[Bar], sessions: int, wide: int) -> Gri
     held = np.zeros((len(bars), wide), dtype=np.int64)
     for bought, sold in decided:
         held[bought : len(bars) if sold is None else sold, -2] = FULL
-    return held[-sessions:]
+    return held[-len(days) :]
 
 
 def _true_moves(line: Line, closes: Grid, days: Sequence[date], door: Door) -> None:
@@ -126,7 +133,7 @@ def row(entry: Entry, door: Door, take: Callable[..., tuple[str, ...]]) -> tuple
             np.column_stack([*(card_board._pence(f, days, of) for f in funds), cash[n]])
             for n, of in enumerate(("close", "open"))
         )
-        decided = _decided(entry, bars, len(days), len(funds) + 1)
+        decided = _decided(entry, bars, days, len(funds) + 1)
     except card_board.Waits as lacks:
         return (f"{entry.name}: {lacks}",)
     except ValueError as why:  #: the door's own word for a line it lacks
@@ -134,7 +141,7 @@ def row(entry: Entry, door: Door, take: Callable[..., tuple[str, ...]]) -> tuple
 
     def cut(sessions: int) -> Grid:
         known = [bar for bar in bars if bar.day <= days[sessions - 1]]
-        return _decided(entry, known, sessions, len(funds) + 1)
+        return _decided(entry, known, days[:sessions], len(funds) + 1)
 
     warm = max(1, sum(int(value) for value in entry.setting) + 1 - (len(bars) - len(days)))
     judge_strategies.register(

@@ -38,15 +38,23 @@ def whole(file: Path, lines: Iterable[str]) -> Iterator[Any]:
             sys.stderr.write(f"passed over {file} line {number}, cut short: {fault}\n")
 
 
-def notes_of(file: Path) -> dict[str, Note]:
-    """The line's notes still true of its file, each by its asking; none where either is missing."""
+def notes_of(file: Path, older: bool = False) -> dict[str, Note]:
+    """The line's notes still true of its file, each by its asking; none where either is missing.
+
+    A note of five figures (written before finds were counted) is taken only `older`: it answers
+    the count of tries, but cannot say whether there was a find, so a day never rests on it."""
     note = file.with_suffix(".note")
     if not (file.is_file() and note.is_file()):
         return {}
     size = file.stat().st_size
     with note.open(encoding="utf-8") as kept:
         read: dict[str, list[Any]] = next(whole(note, kept), {})
-    return {k: n for k, v in read.items() if len(v) == 6 and (n := Note(*v)).size == size}
+    return {
+        k: n
+        for k, v in read.items()
+        if len(v) == 6 or (older and len(v) == 5)
+        if (n := Note(*v, *([False] * (6 - len(v))))).size == size
+    }
 
 
 def tries(folder: Path) -> int:
@@ -54,7 +62,7 @@ def tries(folder: Path) -> int:
     every family, counted once; the number the ladder's luck rung reads."""
     total = 0
     for file in folder.glob("*.jsonl"):
-        if notes := notes_of(file):
+        if notes := notes_of(file, older=True):
             total += next(iter(notes.values())).tries
             continue
         with file.open(encoding="utf-8") as kept:

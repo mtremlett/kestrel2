@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from itertools import product
@@ -285,7 +286,8 @@ def test_a_stopped_run_carries_on_and_a_file_is_judged_again_only_when_it_has_gr
 ) -> None:
     """Stopped at its second line, the next run reads that line alone, a line of its record cut
     short or not; a third run reads none; a
-    file that grew is read again, and its find, now of more tries, is still one entry."""
+    file that grew is read again, and its find is still one entry, now under the larger count and
+    so by a new name; a smaller count never lowers it."""
     bars, path, folder = _flat(1500), tmp_path / "waiting.jsonl", tmp_path / "grind"
     earns: dict[Setting, bool] = dict.fromkeys(((24,), (27,), (30,), (33,), (37,)), True)
     for name in ("GLD", "SPY"):
@@ -310,7 +312,13 @@ def test_a_stopped_run_carries_on_and_a_file_is_judged_again_only_when_it_has_gr
     assert [entry.line for entry in was] == ["US-GLD", "US-SPY"]
     _file(folder, f"{FAMILY}-US-SPY", bars, {(21,): False, **earns})
     grid_queue.judge_kept(folder, door, path)
-    assert read[3:] == ["SPY"] and grid_queue.waiting(path) == was
+    gld, spy = grid_queue.waiting(path)
+    assert read[3:] == ["SPY"] and gld == was[0] and spy == replace(was[1], tries=11)
+    assert was[1].tries == 10 and spy.name != was[1].name
+    kept, again = path.read_bytes(), Found(Kind.FIND, spy.setting, "picked again")
+    where = {"family": FAMILY, "line": spy.line, "timeframe": "daily", "stop": spy.stop}
+    grid_queue.add(path, again, tries=10, **where)
+    assert path.read_bytes() == kept
 
 
 def test_a_find_of_every_family_the_search_walks_joins_the_list_and_no_other_familys(
