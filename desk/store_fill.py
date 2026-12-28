@@ -316,7 +316,8 @@ class Batch:
     archived: set[tuple[Line, str]] = field(default_factory=set)  #: asked of the archive
     cells: dict[Any, dict[str, Any]] = field(default_factory=dict)
     began: float = 0.0  #: the clock as the first page was asked
-    answers: list[float] = field(default_factory=list)  #: the clock at each page answered
+    answered: int = 0  #: pages the broker answered
+    ended_at: float = 0.0  #: the clock as the last page was answered or given up
 
     def late(self) -> bool:
         """The batch has ended (a slow write) or is out of its time."""
@@ -416,9 +417,10 @@ class Batch:
     def answer(self, page: Page, got: Got) -> None:
         """One page's answer counted and written; a cell all answered rests if it had no bar."""
         cell, line = page.cell, page.cell.line
-        unheard = ("no answer", "the broker was not asked")  # no answer of the broker's
-        if not (isinstance(got, Refused) and got.reason.startswith(unheard)):
-            self.answers.append(self.given.tick())
+        why_not = got.reason if isinstance(got, Refused) else ""
+        if not why_not.startswith("the broker was not asked"):
+            self.ended_at = self.given.tick()
+            self.answered += not why_not.startswith("no answer")
         t = self.cells.setdefault(cell, {"done": 0, "bars": 0, "why": ""})
         if isinstance(got, Refused):
             kind, why = ("silent" if got.reason.startswith("no answer") else "refused"), got.reason
@@ -445,11 +447,11 @@ class Batch:
                 _note(self.notes, "quiet", name, t["why"], self.now)
 
     def speed(self) -> dict[str, float]:
-        """The broker's seconds and pages a minute; none answered, or no time passed: not known."""
-        took = self.answers[-1] - self.began if self.answers else 0.0
+        """The broker's seconds and pages a minute; no page asked, or no time passed: not known."""
+        took = self.ended_at - self.began if self.ended_at else 0.0
         if took <= 0:
             return {}
-        return {"fetch_seconds": took, "pages_a_minute": round(len(self.answers) * 60 / took)}
+        return {"fetch_seconds": took, "pages_a_minute": round(self.answered * 60 / took)}
 
     def roll(self, wants: Sequence[Want]) -> None:
         """The lines owed a roll or just written are rolled; one whose roll is slow rests."""
@@ -502,6 +504,7 @@ def _fetch(b: Batch, asks: list[Page], open_: int) -> None:
         if asker.is_alive() and b.given.tick() > b.until + CUT_GRACE:
             with asker.lock:
                 asker.cut = True
+            b.ended_at = b.given.tick()  # the pages still out are given up now
             b.ended.append("a fetch cut at its time")
             return
     if asker.error:
