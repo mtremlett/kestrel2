@@ -798,3 +798,37 @@ def test_one_home_says_how_far_each_broker_fault_reaches() -> None:
     assert book.reach(RuntimeError("fate unknown"), sent=True) is book.Reach.DESK
     with pytest.raises(TypeError, match="no known reach"):
         book.reach(RuntimeError("unmet"), sent=False)
+
+
+def test_the_eleventh_order_inside_a_minute_is_refused_by_the_one_send_with_the_moment_it_may_go(
+    tmp_path: Path,
+) -> None:
+    line, mon = Line("A", "LSE", "GBP", 1), date(2025, 11, 10)
+    bar = Bar(mon, Decimal(50), Decimal(51), Decimal(49), Decimal(51), 1)
+    broker = Pretend({line: (bar,)}, {})
+    broker.open(mon)
+    room = Settings(Decimal(10_000))
+    now = datetime(2025, 11, 10, 8, 5, tzinfo=UTC)
+    ten = tuple(now - timedelta(seconds=s) for s in range(1, 11))
+    order = Order("o-1", line, 10, *map(Decimal, (50, 1, 45)))
+    held = book.send(tmp_path, broker, order, room, sent=ten, now=now)
+    assert held.filled == 0 and held.blocker is Blocker.GATE, held
+    assert "10 orders in a minute" in (held.reason or ""), held.reason
+    assert "08:05:50" in (held.reason or ""), held.reason
+    assert not book.fills(tmp_path), "a held order wrote a fill"
+    assert book.send(tmp_path, broker, order, room, sent=ten[:9], now=now).filled == 10
+
+
+def test_an_order_the_broker_already_filled_is_recorded_though_ten_went_in_the_minute(
+    tmp_path: Path,
+) -> None:
+    line, mon = Line("A", "LSE", "GBP", 1), date(2025, 11, 10)
+    bar = Bar(mon, Decimal(50), Decimal(51), Decimal(49), Decimal(51), 1)
+    broker = Pretend({line: (bar,)}, {})
+    broker.open(mon)
+    room, now = Settings(Decimal(10_000)), datetime(2025, 11, 10, 8, 5, tzinfo=UTC)
+    order = Order("o-1", line, 10, *map(Decimal, (50, 1, 45)))
+    assert book.send(tmp_path, broker, order, room).filled == 10
+    ten = tuple(now - timedelta(seconds=s) for s in range(1, 11))
+    again = book.send(tmp_path, broker, order, room, sent=ten, now=now)
+    assert again.blocker is not Blocker.GATE and again.filled == 10, again

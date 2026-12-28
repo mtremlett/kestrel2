@@ -1,13 +1,16 @@
 """A ticker's page: the best settings of a family by yearly return after costs (RB-912)."""
 
 from collections.abc import Sequence
-from datetime import timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 
 import pytest
+from test_lab_grid_search import _hours
 from test_strategy import _walk
 
+from desk import bars as desk_bars
 from desk.lines import Line
+from desk.spans import Timed
 from desk.store import Bar
 from lab import grid_search, history_bars, ticker_page
 from lab.worlds import YEAR
@@ -132,7 +135,7 @@ def test_the_page_command_finds_his_own_lines_and_tells_london_from_new_york(
     asked: list[tuple[str, str]] = []
 
     class Held:
-        def __init__(self, *path: Path, sealed: bool = False) -> None:
+        def __init__(self, path: Path, sealed: bool = False) -> None:
             assert sealed and path
 
         def __call__(self, line: Line) -> Sequence[Bar]:
@@ -152,3 +155,49 @@ def test_the_page_command_finds_his_own_lines_and_tells_london_from_new_york(
     assert written[1] != written[2]
     with pytest.raises(ValueError, match="ZZZQ"):
         ticker_page.main(["ema_cross", "ZZZQ"], env)
+
+
+def test_the_page_command_gives_a_tickers_page_over_its_hours_in_a_file_named_for_the_hour(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`main([family, ticker, "1h"])` reads the line's hours from the store, none after the
+    sealed year and never its daily bars; it writes a page file named for the hour whose top
+    three are the search's own on the earlier two thirds of the days, holding counted in days."""
+    hours = _hours()
+    asked: list[tuple[str, str, str, datetime]] = []
+
+    def timed(*given: object) -> Sequence[Timed]:
+        _, line, span, _, end = given
+        assert isinstance(line, Line) and isinstance(span, str) and isinstance(end, datetime)
+        asked.append((line.symbol, line.venue, span, end))
+        return hours
+
+    class Never:
+        def __init__(self, *_: object, **__: object) -> None:
+            raise AssertionError("an hourly page read the line's daily bars")
+
+    settings = ((5, 21), (9, 21), (12, 50), (20, 100))
+    monkeypatch.setattr(desk_bars, "timed", timed)
+    monkeypatch.setattr(history_bars, "Daily", Never)
+    monkeypatch.setattr(grid_search, "WHOLE_RANGES", {"ema_cross": settings})
+    env = {"KESTREL2_DATA": str(tmp_path)}
+    capsys.readouterr()
+    assert ticker_page.main(["ema_cross", "3lgo.l", "1h"], env) == 0
+    written = Path(capsys.readouterr().out.strip().splitlines()[-1])
+    assert written.is_file()
+    assert "1h" in written.name
+    sealed = datetime.combine(history_bars.SEALED_TO + timedelta(1), time(), UTC)
+    assert asked == [("3LGO", "LSE", "1h", sealed)]
+    days: list[date] = sorted({h.start.date() for h in hours})
+    first = days[len(days) * 2 // 3]
+    early = [h for h in hours if h.start.date() < first]
+    found = grid_search.search("ema_cross", early, settings, tmp_path / "own.jsonl")
+    figured = [r for r in found.rows if r.yearly is not None and r.fall is not None]
+    ranked = sorted(figured, key=lambda r: r.yearly or 0.0, reverse=True)[:3]
+    assert len(ranked) == 3
+    text = written.read_text(encoding="utf-8")
+    for r in ranked:
+        assert f"{r.setting} stop {r.stop}: {r.yearly:.1%} a year" in text, r
+    hold = float(early[-1].close) / float(early[0].open) * (1 - grid_search.LEG) ** 2
+    covered = len({h.start.date() for h in early})
+    assert f"holding the line {hold ** (YEAR / covered) - 1:.1%} a year" in text

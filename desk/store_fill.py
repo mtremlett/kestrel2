@@ -249,15 +249,20 @@ def gentle(now: datetime, simcity: bool) -> str | None:
     return "a trading day's hours" if busy else "SimCity runs" if simcity else None
 
 
-def say(seen: Seen, given: Given, left: int) -> str:
-    """The fresh figures in words: ours, the store's, what is left, lines with no bar."""
+def say(seen: Seen, given: Given, left: int, gaps: Mapping[Key, Mapping[str, date]]) -> str:
+    """The fresh figures in words: ours, the store's, what is left, lines with no bar, holes."""
+    owing = sorted(
+        f"{'/'.join(k)} {sp} from {d}" for k, got in gaps.items() for sp, d in got.items()
+    )
+    holes_owed = f"; HOLES OWED: {f'{len(owing)}: ' + ', '.join(owing) if owing else 'none'}"
     never = sorted(f"{v}/{s}" for v, s in given.known if (v, s) not in seen)
     own = [f for k, got in seen.items() if k in given.tiers[0] for _, f in got.values()]
     by = {sp: [got[sp][1] for got in seen.values() if sp in got] for sp in SEEN}
     store = ", ".join(f"{sp} {sum(f)} of {len(f)}" for sp, f in by.items())
     ours = f"{sum(own)} of {len(own)} of their spans fresh; whole store, fresh of held: {store}"
     held = f"; NOT WHOLE: {len(never)} known lines hold no bar at all: {', '.join(never)}"
-    return f"; lines we trade: {ours}{held if never else ''}; store work left: {left or 'none'}"
+    work = f"; store work left: {left or 'none'}"
+    return f"; lines we trade: {ours}{held if never else ''}{holes_owed}{work}"
 
 
 def chosen(todo: Sequence[Want], pages: Callable[[Want], int], size: int) -> list[Want]:
@@ -520,8 +525,7 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     notes: dict[str, Any] = {"quiet": {}, "asked": {}, "refused": {}, "daily": {}}
     with suppress(FileNotFoundError, ValueError):  # none yet, or cut short by a kill: ask anew
         notes |= json.loads(given.notes.read_text("utf-8"))  # bounded: a row a line and span
-    venue = {ln.venue: ln for ln in given.known.values()}  # a line for each venue
-    due = {v: quality._last_session(ln, now) for v, ln in venue.items()}
+    due = {ln.venue: quality._last_session(ln, now) for ln in given.known.values()}  # per venue
     seen, small = scan(home, due), gentle(now, simcity)
     budget, most = min(GENTLE_SECONDS if small else FULL_SECONDS, room - SLACK), given.most
     until, brought = given.tick() + budget, 0
@@ -535,12 +539,13 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     daily = f"; {brought} daily bars brought" if brought else ""
     if budget < 60 or not wants:
         given.notes.write_text(json.dumps(notes), "utf-8")
-        return say(seen, given, len(todo)) + daily + ("; the pass left no time" if wants else "")
+        told = say(seen, given, len(todo), gaps) + daily
+        return told + ("; the pass left no time" if wants else "")
     asked = [w for w in wants if w.frame != "roll"]  # a roll asks the broker nothing
     units = _said(given, home, now, asked, notes)
     asks = given.plan([w for w in asked if w.line.symbol in units], now)
-    row: dict[str, Any] = dict.fromkeys(ROW_KEYS, 0)
-    row |= {"at": now.isoformat(), "store": True, "small": small, "pages": len(asks)}
+    row: dict[str, Any] = dict.fromkeys(ROW_KEYS, 0) | {"at": now.isoformat(), "store": True}
+    row |= {"small": small, "pages": len(asks)}
     last = {key: reach(got, due[key[0]]) for key, got in seen.items()}
     b = Batch(given, home, now, notes, row, units, last, until, wants)
     b.sent.update(a.cell for a in asks)
@@ -551,16 +556,16 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
         given.notes.write_text(json.dumps(notes), "utf-8")
     after = scan(home, due) if row["bars"] or row["rolled"] else seen
     left = len(owed(after, due, given, notes, now.date(), first, gaps))
-    row["left"], row["ended"] = left, "; ".join(b.ended)
+    row |= {"left": left, "ended": "; ".join(b.ended)}
     given.record(row)
-    more = f"; ENDED: {row['ended']}" if b.ended else ""
     return (
-        say(after, given, row["left"])
+        say(after, given, row["left"], gaps)
         + daily
         + (
             f"; this batch ({small or 'full size'}): {row['pages']} pages asked, "
             f"{row['with_bars']} with bars, {row['empty']} empty, {row['refused']} refused, "
             f"{row['bars']} bars landed, {row['archived']} from the archive, "
-            f"{row['unvouched']} unvouched, {row['rolled']} rolled{more}"
+            f"{row['unvouched']} unvouched, {row['rolled']} rolled"
+            f"{'; ENDED: ' * bool(b.ended)}{row['ended']}"
         )
     )

@@ -795,3 +795,7 @@ claim (runner folder, PLAN); his words "always go with recommended": left to the
 
 ### 2026-12-27 - superseded or unasked pieces of lab/ go, for room under its ceiling (RB-1089)
 Decided on the 25 Dec entry of docs/DECISIONS.md ("code nothing calls still goes"); the ceiling is not moved. (1) The old search's pass in `lab/sweep.py` and `rulebook.held_cells`, which only it called: its job stands held since 22 Dec, when he said "yes remove it" of the old search (RB-621); `lab/grind.py`, `lab/grid_search.py` and `lab/pooled_run.py` search in its place. Its store reader, journals and lock stay for Monte Carlo, the transfer study and the smoke test. (2) `lab/longrun_kinds.py`: no words of his asked for it, nothing fills or reads it. Option refused: `lab/tune.py` too, since he asked for it on 13 Nov. Lost: the pass's hourly week and its log. No mark, rung, guard or kept result changes.
+
+## 27 Dec: grid-week restart (standing ruling, "always go with recommended")
+Options: restart the week job now and re-date its wait to 3 Jan, or leave it held. Recommended: the
+restart is runner ops and PLAN is not this lane's; this session did not restart it and says so.
