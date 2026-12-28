@@ -13,7 +13,8 @@ def _fires(name: str, kind: Kind, closes: list[int], n: int, wait: int) -> list[
     """The bars, the first being 1, the part fires on with a zone of 20 per cent."""
     part = own_parts()[name]
     assert part.kind is kind
-    block, fired = part.make(n=n, pct=20, wait=wait), []
+    waits = {"wait": wait} if kind is Kind.ENTRY else {}
+    block, fired = part.make(n=n, pct=20, **waits), []
     for at, close in enumerate(closes, 1):
         price = Decimal(close)
         bar = Bar(date(2020, 1, 1) + timedelta(at), price, price, price, price, 1000)
@@ -28,7 +29,7 @@ def test_the_channel_zone_fires_at_the_levels_its_page_works_out() -> None:
         {low, high} == CHANNEL_BLOCKS.keys() <= own_parts().keys()
     ), "no part of its own says this signal"
     assert _fires(low, Kind.ENTRY, [100, 100, 100, 101, 101, 100], 5, 5) == [6]
-    assert _fires(high, Kind.EXIT, [100, 102, 101, 103, 102, 104], 5, 5) == [6]
+    assert _fires(high, Kind.EXIT, [100, 102, 101, 103, 102, 104], 5, 0) == [6]
     lead = [*range(100, 249)]
     assert _fires(low, Kind.ENTRY, [*lead, 229, 230, 229, 228, 227], 40, 150) == []
     assert _fires(low, Kind.ENTRY, [*lead, 249, 230, 229, 228, 227], 40, 150)[:1] == [151]
