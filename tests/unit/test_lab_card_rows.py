@@ -77,9 +77,11 @@ def test_the_same_card_on_its_other_basket_holds_what_the_card_says() -> None:
 @pytest.mark.parametrize("name", ROWS)
 def test_no_holding_moves_when_later_days_are_added(name: str) -> None:
     """On two years and a half of daily closes, what is held after a day is the same with every
-    later day cut off; the row trades, and never holds more than the account."""
+    later day cut off; the row trades, and never holds more than the account. A row that reads
+    longer than two years before its first trade is given four years more."""
     row = card_rows.rows()[name]
-    days = venues.sessions("US", date(2024, 1, 2), date(2026, 6, 30))
+    first = date(2020 if row.warm > 2 * 12 * card_rows.A_MONTH else 2024, 1, 2)
+    days = venues.sessions("US", first, date(2026, 6, 30))
     moves = np.random.default_rng(5).normal(0.0005, 0.01, (len(days), len(row.reads)))
     closes = np.asarray(100 * np.exp(np.cumsum(moves, axis=0)), dtype=np.float64)
     bars = [_swung(days, fund, seed) for seed, fund in enumerate(closes.T)]
