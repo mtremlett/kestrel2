@@ -79,7 +79,7 @@ FEW_REFUSED = 2  #: a rung that refused none of the diagnosis's books may refuse
 #: The diagnosis's counts, widened about two spreads. Two stated afresh on 28 Dec: the walk refuses
 #: no book of one setting (O723); the market takes off just the funds held (O742), so a true 1.0
 #: passes. 0 of 20 seen: over 2 of 20 new come under 1 in 20 (Jeffreys); of 100 fresh, 0. Of a coin
-#: toss's four floors the market's alone votes on real money: it refused 100 of 100
+#: toss's four floors the market's and chance's vote on real money: the market refused 100 of 100
 #: fresh, before its mark was a fixed 3.0 (O860); the next run asks it at that.
 SAID_BEFOREHAND = {
     "edge-1.0": Stated({"market": (0, 2), "crash": (0, 8), "luck": (0, 5)}, (18, 20)),

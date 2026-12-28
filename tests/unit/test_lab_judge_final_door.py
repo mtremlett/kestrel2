@@ -49,3 +49,12 @@ def test_a_find_its_own_tries_explain_is_refused_and_a_row_with_no_search_is_jud
     assert list(inspect.signature(final).parameters) == ["standing", "said"]
     weak = _said(Said(True, 0.06, 0.05)) | {"market": Said(True)}  #: luck 1.0 of 3.87
     assert final(NAMES, weak).verdict is Verdict.PASSED
+
+
+def test_chance_votes_for_real_money_and_never_for_paper() -> None:
+    """RB-1092: a book that beats too few shuffled histories is no real money, chance named; it
+    still reaches the paper trial."""
+    good = _said(Said(True, 0.06, 0.05)) | {"market": Said(True), "chance": Said(True)}
+    assert final(good, good).verdict is Verdict.PASSED
+    got = final(good, good | {"chance": Said(False)})
+    assert got.verdict is Verdict.PAPER_TRIAL and got.refused == ("chance",)

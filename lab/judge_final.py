@@ -1,7 +1,7 @@
 """judge_final - the new ladder's one answer for one strategy, joined from all its rungs.
 
-PASSED, for real money, when every rung that votes passes: luck, chance and years are told as labels
-(O742), luck a veto only where unread or too good. How many settings
+PASSED, for real money, when every rung that votes passes: luck and years are told as labels
+(O742), luck a veto only where unread or too good; chance votes again (RB-1092). How many settings
 were tried, or how often one was run, moves no answer of `final` (his 28 Dec, O860). The PAPER TRIAL
 (O723, his 23 Dec) when it still gains with every cost doubled, whatever else refuses it, but never
 one too good to be true, a fault in what it read. Else REFUSED. Every answer names each rung asked
@@ -57,11 +57,7 @@ from lab.worlds import SWING, YEAR, World
 VERDICTS = Path("judge", "verdicts.jsonl")  #: the saved answers, under KESTREL2_DATA (`record`)
 TRIAL_FLOOR = 2.0  #: the luck figure under which a planted book cannot pass: the rest is not asked
 LUCK, SURVIVAL, MARKET, WALK, CRASH = "luck", "survival", "market", "walk", "crash"
-LABELS = (
-    "luck",
-    "chance",
-    "years",
-)  #: told, and vote no more (his 23 Dec, O742); survival only sizes
+LABELS = ("luck", "years")  #: told, and vote no more (his 23 Dec, O742); survival only sizes
 PAID = "costs"  #: the costs rung, the one the paper door asks
 SAME = 1e-9  #: two daily Sharpes this close are one: rounding is no edge
 STRATEGY_RUNGS = ("costs", MARKET, WALK, CRASH)  #: the rungs asked of a strategy's own book

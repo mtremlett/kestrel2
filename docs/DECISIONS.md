@@ -3556,7 +3556,7 @@ Check: tests/unit/test_lab_judge_own_book.py::test_too_good_on_the_days_it_is_he
 
 ## 2026-12-28 - Real money asks one fixed bar of 3.0; tries count for nothing (O860)
 His words, 28 Dec 2026: "can we not have this rule. if a strategy can beat buy and hold then it should pass. the fact that i have tested it many times should not be a factor in this setup." To 'Strategies with no skill must still fail': "i agree."
-Looser, by that ruling: the market's bar rose with each idea on file, 3.97, now 3.0; a card's own earlier runs shut paper and real money (RB-923), now nothing; the walk's mark rose above 63 settings, now 3.16.
+Looser, by that ruling: the market's bar rose with each idea on file, 3.97, now 3.0; a card's own earlier runs shut paper and real money (RB-923), now nothing; the walk's mark rose above 63 settings, now 3.16. Tighter: chance votes for real money (RB-1092).
 Counted on GitHub at 3.0, seeds 3000-3599, of 600: a true 1.0 passes 542, 0.7 278, 0.4 32; no skill, no skill in a rising fund and rides 0. About 3 of 2,007 with no skill or costs would pass. Real money's bands, of 200, two spreads either side: 1.0 172-190 (was 118-146), 0.7 78-107 (18-39), 0.4 4-18 (0-6), none 0, ride 0. Paper's stand (O757). Known: the best of many settings can pass by luck; the neighbours guard is to come.
 Check: tests/unit/test_lab_judge_catalogue_tries.py::test_real_money_asks_one_fixed_bar_and_just_under_it_fails_whatever_was_tried, and tests/unit/test_lab_judge_rates.py::test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_size
 
