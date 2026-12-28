@@ -4,9 +4,10 @@
 A row's sheet is `lab/cards/sheets/<id>.toml`, apart from the row's file so that no sheet moves a
 row's freeze. It names its `source` and the five `SHEET_POINTS`. Each says whose it is (`author` or
 `ours`), what is printed and, for the author's, the page; `row` names the parts of the row, by
-dotted key, and the value each must hold. An author's point the row lacks or holds otherwise makes
-the row LOOSE; one printed as "none" alone may name no part, and is met; ours never does. It is
-told and never a vote."""
+dotted key, and the value each must hold. An author's point printed as "none" names instead the
+parts the row must not have, `absent`, by dotted key (`no_stop` counts as not having one). An
+author's point the row does not keep to makes the row LOOSE; ours never does. It is told and never a
+vote."""
 
 from __future__ import annotations
 
@@ -34,9 +35,10 @@ def _point(name: str, point: str, said: Any) -> None:
         raise ValueError(f"{name}: its rule sheet lacks {point}, whose it is or what it prints")
     if said["whose"] == "author" and not said.get("page"):
         raise ValueError(f"{name}: its rule sheet gives no page for {point}")
-    if said["whose"] == "author" and said["prints"] != "none" and not said.get("row"):
-        raise ValueError(f"{name}: its rule sheet names no part of the row for {point}")
-    if unknown := sorted(set(said) - {"whose", "page", "prints", "row"}):
+    named = "absent" if said["prints"] == "none" else "row"
+    if said["whose"] == "author" and not said.get(named):
+        raise ValueError(f"{name}: its rule sheet names no part of the row for {point} ({named})")
+    if unknown := sorted(set(said) - {"whose", "page", "prints", "row", "absent"}):
         raise ValueError(f"{name}: its rule sheet's {point} has unknown parts {unknown}")
 
 
@@ -56,13 +58,20 @@ def _sheet(path: Path) -> Mapping[str, Mapping[str, Any]]:
     return {point: raw[point] for point in SHEET_POINTS}
 
 
-def _holds(row: Any, key: str, value: object) -> bool:
-    """Whether the row, as written, holds `value` at the dotted `key`."""
+def _at(row: Any, key: str) -> object:
+    """What the row, as written, holds at the dotted `key`; None, no TOML value, where nothing."""
     for part in key.split("."):
         if not isinstance(row, dict) or part not in row:
-            return False
+            return None
         row = row[part]
-    return bool(row == value)
+    return row
+
+
+def _keeps(row: Any, said: Mapping[str, Any]) -> bool:
+    """Whether the row holds every part the point names, and none it says must be absent."""
+    return all(_at(row, key) == value for key, value in said.get("row", {}).items()) and all(
+        _at(row, key) in (None, "no_stop") for key in said.get("absent", ())
+    )
 
 
 def _missed(path: Path) -> tuple[list[str], list[str]]:
@@ -74,8 +83,7 @@ def _missed(path: Path) -> tuple[list[str], list[str]]:
     loose = [
         point
         for point, said in sheet.items()
-        if said["whose"] == "author"
-        and not all(_holds(row, key, value) for key, value in said.get("row", {}).items())
+        if said["whose"] == "author" and not _keeps(row, said)
     ]
     return loose, [point for point, said in sheet.items() if said["whose"] == "ours"]
 

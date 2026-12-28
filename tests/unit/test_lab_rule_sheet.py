@@ -15,7 +15,7 @@ NO_SHEET = "g72"  #: a row with no sheet yet
 MET = {
     "entry": 'whose = "author", page = "p.21", prints = "over", row = { "each.over_average" = 10 }',
     "exit": 'whose = "author", page = "p.21", prints = "under", row = { "each.over_average" = 10 }',
-    "stop": 'whose = "author", page = "p.21", prints = "none"',
+    "stop": 'whose = "author", page = "p.21", prints = "none", absent = ["stop", "params.stop"]',
     "universe": 'whose = "author", page = "p.29", prints = "SPY first", '
     'row = { lines = ["SPY", "EFA", "IEF", "DBC", "IYR"] }',
     "size": 'whose = "author", page = "p.29", prints = "a fifth", row = { "each.share" = 0.2 }',
@@ -23,7 +23,7 @@ MET = {
 MISSED = {
     "entry": ("= 10 }", "= 12 }"),
     "exit": ("= 10 }", "= 9 }"),
-    "stop": ('"none"', '"8% under the buy", row = { "params.stop.pct" = 8 }'),
+    "stop": ('"none"', '"8% under the buy", row = { "params.stop.pct" = 8 }'),  # row has none
     "universe": ('["SPY", ', '["VTI", '),
     "size": ("0.2 }", "0.25 }"),
 }
@@ -66,6 +66,18 @@ def test_the_nightly_note_says_which_judged_rows_are_loose_and_on_which_point(
         said = note()
         assert "RULE SHEETS: 0 true, 1 loose, 1 with no sheet, of 2 card rows judged" in said
         assert f"{ROW}: LOOSE, not its author's {point}; not counted against the author" in said
+    _sheet(tmp_path / "none", MET)
+    monkeypatch.setattr(rule_sheet, "SHEETS", tmp_path / "none")
+    written = (card_rows.CARDS / f"{ROW}.toml").read_text(encoding="utf-8")
+    monkeypatch.setattr(rule_sheet, "CARDS", tmp_path)
+    for added, kept in (
+        ('stop = "no_stop"', True),
+        ('stop = "stop_from_paid"', False),
+        ("params.stop = { n = 5 }", False),
+    ):
+        (tmp_path / f"{ROW}.toml").write_text(f"{added}\n{written}", encoding="utf-8")
+        assert (true in note()) is kept, f"{added}: the author prints no stop"
+    monkeypatch.setattr(rule_sheet, "CARDS", card_rows.CARDS)
     _sheet(tmp_path / "ours", MET | {"stop": 'whose = "ours", prints = "none printed"'})
     monkeypatch.setattr(rule_sheet, "SHEETS", tmp_path / "ours")
     said = note()
@@ -78,6 +90,7 @@ def test_the_nightly_note_says_which_judged_rows_are_loose_and_on_which_point(
             ("size", MET | {"size": pageless}),
             ("stop", short),
             ("stop", MET | {"stop": unheld}),
+            ("stop", MET | {"stop": 'whose = "author", page = "p.21", prints = "none"'}),
             ("stop", MET | {"stop": unheld + ", row = {}"}),
         )
     ):

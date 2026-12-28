@@ -16,6 +16,7 @@ row = { when = "month_end", "each.over_average" = 10 }
 whose = "author"
 page = "p.21"
 prints = "none"
+absent = ["stop", "params.stop", "trail", "params.trail"]
 
 [universe]
 whose = "author"
