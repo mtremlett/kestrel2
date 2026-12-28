@@ -795,3 +795,5 @@ Options: (a) sum each rule's percent of its own capital, (b) sum pounds a day ov
 ### 2026-12-28 — the first piece of the trade manager (rungs-one-trade-manager, RB-1122)
 - Money: (a) convert dollar prices to pounds; (b) price units, a dollar share told as such. Took (b) (his 13 Nov: "please always go with recommended"): the pound's rates stop at the ladder's end; converting is a later card.
 - A part that rounds to no share: (a) the stop still moves and the trail starts; (b) neither. Took (a): the plan's day has come. An average with too few closes refuses, never "not under".
+### 2026-12-28 — who reads the day's one kind (rungs-each-day-one-of-four-weathers, RB-1118)
+- A function only its test calls is refused (RB-963) and the ranking is a later card. His 13 Nov ruling: "please always go with recommended". Options: (a) the set EPON weather line also says the US market's kind at its last close; (b) rank in the best-five note now, which the card excludes. Took (a): report text, no decision. Check: `test_the_ladders_weather_line_says_the_markets_kind_on_its_last_day`.

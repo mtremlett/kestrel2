@@ -127,13 +127,13 @@ def _notice(
 
 
 def late_spans(now: datetime, newest: Mapping[int, datetime | None], shut: bool) -> list[str]:
-    """A line for each span (by its width in minutes) whose newest bar today is missing, or older
-    than two of its widths; none while the market is shut."""
+    """A line for each span (by its width in minutes) whose newest bar today is missing, or closed
+    over two of its widths ago; none while the market is shut."""
     said = []
     for width, at in {} if shut else newest.items():
         if at is None:
             said.append(f"⚠️ {BAR_WIDTHS[width][0]} bars missing: none today")
-        elif now - at > timedelta(minutes=2 * width):
+        elif now - (at + timedelta(minutes=width)) > timedelta(minutes=2 * width):
             age = (now - at) // timedelta(minutes=1)
             said.append(f"⚠️ {BAR_WIDTHS[width][0]} bars late: the newest is {age} min old")
     return said

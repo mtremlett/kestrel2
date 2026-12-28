@@ -33,6 +33,8 @@ FAULT_MARKS = (" Its fault: ", "nothing sent: ", "FIRST-LIGHT FAULT: ", "the run
 EVERY = timedelta(minutes=15)  #: the runner's round of each soak (its daily.py: every=900)
 LEAD = 10  #: minutes before a desk round's start from which no run begins
 RUNS_A_DAY = 3  #: runs of one market begun in a day, no more (his 18 Dec)
+SESSION_THIRDS = ("opening", "middle", "close")  #: the thirds of a session an order test proves
+PROVEN_FOR = timedelta(days=7)  #: how long a clean run proves its third
 CODE_TRIES = 2  #: of one order code in a day: the roll call, and one more if it was not clean
 #: THE ROLL CALL's hour (UK, his 22 Dec): from when a market's one run a day may begin. Before the
 #: desk's first round there is no room: New York's begins as it opens, and before 09:00 4 of 20
@@ -270,10 +272,29 @@ def _stalled(market: str, begun: datetime | None, now: datetime) -> timedelta | 
     return now - since if now - since >= 2 * EVERY else None
 
 
+def _unproven(root: Path, now: datetime) -> list[str]:
+    """Each market's thirds of its session no clean run was begun in within PROVEN_FOR."""
+    proven = set[tuple[str, int]]()
+    for at, market, said in _rows(root):
+        when = datetime.fromisoformat(at)
+        if not (_clean(said) and now - when < PROVEN_FOR):
+            continue
+        if hours := venues.open_at(MARKETS[market], when):
+            third = len(SESSION_THIRDS) * (when - hours.open) // (hours.close - hours.open)
+            proven.add((market, min(third, len(SESSION_THIRDS) - 1)))  #: the auction is the close's
+    return [
+        f"{MARKET_NAMES[market]} {part}"
+        for market in MARKETS
+        for third, part in enumerate(SESSION_THIRDS)
+        if (market, third) not in proven
+    ]
+
+
 def told(root: Path, now: datetime) -> str:
     """His hourly line: each market's clean runs in a row and the last fault, in its own words;
     and a market whose roll call is two rounds late, said as a FAULT, never silence; and each of
-    today's orders that ended unfilled with none of the broker's words kept (wordless)."""
+    today's orders that ended unfilled with none of the broker's words kept (wordless); and the
+    parts of each session not proven this week."""
     kept = streaks(root)
     said = "\nConformance: " + ", ".join(f"{MARKET_NAMES[m]} {s.clean}" for m, s in kept.items())
     said += " clean in a row"
@@ -282,6 +303,8 @@ def told(root: Path, now: datetime) -> str:
         (at, words), alike = max(faults)
         said += f"; last fault {venues.uk_time(at):%H:%M} UK, {words}"
         said += f"; {alike} in a row for the same reason" * (alike > 1)
+    if parts := _unproven(root, now):
+        said += f"\nNot proven in 7 days: {', '.join(parts)}."
     for market, s in kept.items():
         if late := _stalled(market, s.begun, now):
             name, minutes = MARKET_NAMES[market], int(late.total_seconds() // 60)

@@ -36,6 +36,7 @@ from desk import (
     listing,
     placing,
     rounds,
+    soak_record,
     venues,
     watch,
 )
@@ -232,6 +233,7 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
         + [partial(rounds._round, desk, broker, v, now, s, placed) for v, s in again.items()]
         + [partial(bar_rounds.stops_first, desk, bar, live, now, placed)] * bool(live)
         + [partial(bar_rounds._intraday, desk, bar, v, now, placed) for v in live]
+        + [partial(soak_record.record, desk, v, now) for v in live]
         + [partial(sell_soak, desk, bar, now, placed)] * flat
     )
     for on in owed:  #: a missed session's rates are kept first, as its own day would have
