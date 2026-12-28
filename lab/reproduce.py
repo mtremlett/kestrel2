@@ -23,7 +23,9 @@ dividends paid since give nearly the same gains per cent, and far fewer points.
 
 The rule is shown every bar the line has up to the period's end, so history before the
 period warms it, and a trade belongs to the period it was bought in. A trade is counted once
-both its fills fall on bars the rule was shown: one still held at the end is not. An author
+both its fills fall on bars the rule was shown: one still held at the end is not, unless the
+figure says its author counts it (`held`): then it is marked at that last close, and one already
+held on his first day is counted from that day's close. An author
 whose averages were warm on his market's first day had history before it: the figure names that
 WARM line (the index a fund follows), whose bars before that day, scaled to the market's close
 on it, warm the rule; the calendar is held to the market's own bars, the warm line's to its own
@@ -140,6 +142,8 @@ class Figure:
     cash: Line | None = None  #: the bills line the author's cash earned, or None: it earned nothing
     #: his prices as traded, never with dividends added back (`history_bars.Daily.traded`)
     traded: bool = False
+    #: he counts a position held on his first day, from that close, or still on his last, to it
+    held: bool = False
 
     def __post_init__(self) -> None:
         if self.strategy not in {*published.PUBLISHED, *published_epon.EPONYMOUS_PUBLISHED}:
@@ -254,7 +258,9 @@ def reproduce(
     rates = _rates(figure, cash)
     c = Cell(figure.strategy, figure.line, figure.start, figure.end)
     whole = _warmed(figure, bars, warm)
-    record = cell.run(c, whole)
+    #: a trade held as the years begin was bought before them: the record is asked from earlier
+    since = min(whole[0].day, c.start) if figure.held else c.start
+    record = cell.run(replace(c, start=since), whole)
     read = cell.shown(c, whole)
     first = min(figure.start, bars[0].day)
     traded = set(_calendar(figure, first))
@@ -266,7 +272,7 @@ def reproduce(
             "author's market, so no reproduction"
         )
     with localcontext(ARITHMETIC):
-        fills = _fills(record.trades, read, figure.fill)
+        fills = _fills(record.trades, read, figure)
         if not fills:
             raise ValueError(f"{figure.source}: {c} made no trade to set beside the figure")
         gains = [sold / bought - 1 for _, bought, _, sold in fills]
@@ -279,7 +285,7 @@ def reproduce(
         if any(stated.measure in _POUND for stated in figure.stated):
             made |= _pound(fills, read, figure, rates)
     found = tuple(Found(stated, made[stated.measure]) for stated in figure.stated)
-    return Reproduction(figure, record.key.rung(__name__), found)
+    return Reproduction(figure, cell.key(c, whole).rung(__name__), found)
 
 
 def said(one: Reproduction) -> str:
@@ -344,13 +350,15 @@ def _warmed(figure: Figure, bars: Sequence[Bar], warm: Sequence[Bar]) -> Sequenc
     return (*scaled, *bars)
 
 
-def _fills(trades: Sequence[Trade], read: Sequence[Bar], fill: Fill) -> list[_Legs]:
+def _fills(trades: Sequence[Trade], read: Sequence[Bar], figure: Figure) -> list[_Legs]:
     """Each counted trade's two legs before any cost, bought and sold, each the bar it fills on
-    and its price, both filled where the author's test fills them."""
+    and its price, both filled where the author's test fills them; where the author counts what
+    he holds, a leg outside his years is that of his first or last close."""
     at = {bar.day: n for n, bar in enumerate(read)}
+    first = next(n for n, bar in enumerate(read) if bar.day >= figure.start)
 
     def leg(day: date) -> tuple[int, Decimal] | None:
-        if fill is Fill.CLOSE:
+        if figure.fill is Fill.CLOSE:
             return at[day], read[at[day]].close
         n = at[day] + 1
         return (n, read[n].open) if n < len(read) else None
@@ -359,8 +367,15 @@ def _fills(trades: Sequence[Trade], read: Sequence[Bar], fill: Fill) -> list[_Le
     for trade in trades:
         sold = None if trade.sold is None else leg(trade.sold)
         bought = leg(trade.bought)
-        if bought is not None and sold is not None:
-            fills.append((*bought, *sold))
+        if figure.held and sold is None:
+            sold = len(read) - 1, read[-1].close
+        if bought is None or sold is None:
+            continue
+        if trade.bought < figure.start:  #: only a figure that counts what is held reads one
+            if sold[0] <= first:
+                continue
+            bought = first, read[first].close
+        fills.append((*bought, *sold))
     return fills
 
 
