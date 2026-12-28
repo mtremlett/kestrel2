@@ -26,5 +26,8 @@ def test_the_hourly_line_names_each_part_of_the_session_no_clean_order_test_reac
     short = [(11, 16, 0, "london", CLEAN), (18, 12, 0, "london", FAILED), *proven]
     said = _ledger(tmp_path, short)
     assert "Not proven in 7 days: UK middle, UK close, US middle." in said.splitlines()
-    rest = [(22, 12, 0, "london", CLEAN), (22, 16, 0, "london", CLEAN), (22, 17, 30, "us", CLEAN)]
+    #: 16:32 is London's closing auction, the close's own
+    rest = [(22, 12, 0, "london", CLEAN), (22, 16, 32, "london", CLEAN), (22, 17, 30, "us", CLEAN)]
     assert "Not proven" not in _ledger(tmp_path, [*proven, *rest])
+    every = "UK opening, UK middle, UK close, US opening, US middle, US close"
+    assert f"Not proven in 7 days: {every}." in _ledger(tmp_path, []), "no run is not proven"
