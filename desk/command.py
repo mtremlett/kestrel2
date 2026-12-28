@@ -222,7 +222,8 @@ def _prices(desk: Desk, today: date) -> str:
     saved = desk.held(today)
     opens = [v for v in VENUES if venues.sessions(v, today, today)]
     fits = [rounds._fit(saved, v, today) for v in opens]
-    if bare := [VENUES[v] for v, (lines, _, _) in zip(opens, fits, strict=True) if not lines]:
+    bare = [VENUES[v] for v, (lines, _, _) in zip(opens, fits, strict=True) if not lines]
+    if bare and len(bare) < len(opens):
         raise Stale(f"no line has a bar of the session before in {' or '.join(bare)}")
     fit, out = sum(len(lines) for lines, _, _ in fits), [s for _, left, _ in fits for s in left]
     if not fits:
