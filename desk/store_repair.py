@@ -29,6 +29,7 @@ class Repaired:
 
 MOST_SILENT = 5
 SPLICE_GAP = Decimal("0.25")  #: a join whose price moves more than this fraction is a splice
+FEW = 5  #: sessions a dollar stretch may last, or lie from a line's first held day
 OLD_DESK = "old desk"  #: every source the old desk's stores gave starts so
 
 
@@ -90,13 +91,33 @@ def dollar_days(store: Path, line: Line) -> tuple[date, ...]:
     )
 
 
+def _stretch_days(store: Path, line: Line) -> tuple[date, ...]:
+    """The dollar days of an unleveraged pound line that make a stretch: a fall within FEW sessions
+    of its first held day, or a rise with a fall back within FEW sessions. A move that stays, or
+    any move of a geared fund, is none."""
+    if line.leverage != 1:
+        return ()
+    closes = _closes(store, line)
+    days = sorted(closes)
+    at = {day: n for n, day in enumerate(days)}
+    moves = [(day, closes[days[at[day] - 1]] > closes[day]) for day in dollar_days(store, line)]
+    kept: set[date] = set()
+    for n, (day, falls) in enumerate(moves):
+        if falls and at[day] <= FEW:
+            kept.add(day)
+        elif not falls:
+            back = [d for d, f in moves[n + 1 :] if f and at[d] - at[day] <= FEW]
+            kept.update([day, back[0]] if back else [])
+    return tuple(sorted(kept))
+
+
 def dollar_lines(store: Path) -> dict[tuple[str, str], tuple[date, ...]]:
     """Every held daily line the instrument master names a pound line, with its dollar days: one
     scan over the whole store, naming only the lines that have any. Nothing is changed."""
     query = "SELECT DISTINCT venue, symbol FROM bar WHERE span = ? ORDER BY venue, symbol"
     with closing(bars.opened(bars.files(store)[bars.DAILY], reader=True)) as one:
         names = [(row[0], row[1]) for row in one.execute(query, (bars.DAILY,))]
-    found = {name: dollar_days(store, held(*name)) for name in names if name[0] in CURRENCY}
+    found = {name: _stretch_days(store, held(*name)) for name in names if name[0] in CURRENCY}
     return {name: days for name, days in found.items() if days}
 
 

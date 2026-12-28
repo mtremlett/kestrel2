@@ -13,7 +13,7 @@ import pytest
 
 from desk import bars, store_repair
 from desk.bars import Source
-from desk.lines import POLLED_LINES, POUND, Line
+from desk.lines import POLLED_LINES, POUND, Line, held
 from desk.store import Bar
 
 EWU = Line("EWU", "US", "USD", 1)
@@ -292,3 +292,29 @@ def test_a_brokers_day_in_another_unit_is_put_back_from_the_archive_and_a_sound_
         with closing(sqlite3.connect(tmp_path / bars.HISTORY)) as raw:
             asked = "SELECT close FROM correction WHERE at = ?"
             assert raw.execute(asked, (DAYS[2].toordinal(),)).fetchall() == [("100.00",)]
+
+
+def test_the_whole_store_scan_names_a_dollar_stretch_and_not_a_market_move_by_the_pound_rate(
+    tmp_path: Path,
+) -> None:
+    """RB-919: a stretch into dollars and back, or from the first held day, is named; a move by
+    the rate that stays, or a geared fund's, is not."""
+    days = [d for d in (date(2015, 11, 16) + timedelta(n) for n in range(28)) if d.weekday() < 5]
+    opens, slips = held("LSE", "IITU"), held("LSE", "IUSU")
+    rally, crash, geared = held("LSE", "RIO"), held("LSE", "BLND"), held("LSE", "3LGO")
+    assert geared.leverage == 3 and rally.leverage == crash.leverage == 1
+    store = tmp_path / "bars.db"
+    with bars.writing(store, Source.ARCHIVE) as round_:
+        round_.days(POUND, [_bar(d, "1.2000") for d in days])
+    with bars.writing(store, Source.STOOQ_DAILY) as round_:
+        round_.days(opens, [_bar(d, "6.00" if n < 4 else "5.00") for n, d in enumerate(days)])
+        round_.days(slips, [_bar(d, "4.80" if 3 <= n <= 5 else "4.00") for n, d in enumerate(days)])
+        round_.days(rally, [_bar(d, "10.00" if n < 12 else "12.00") for n, d in enumerate(days)])
+        round_.days(crash, [_bar(d, "10.00" if n < 12 else "8.3333") for n, d in enumerate(days)])
+        round_.days(
+            geared, [_bar(d, "4.80" if 3 <= n <= 5 else "4.00") for n, d in enumerate(days)]
+        )
+    assert store_repair.dollar_lines(store) == {
+        ("LSE", "IITU"): (days[4],),
+        ("LSE", "IUSU"): (days[3], days[6]),
+    }
