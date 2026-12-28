@@ -246,7 +246,7 @@ def _notes(file: Path) -> dict[str, Note]:
         return {}
     size = file.stat().st_size
     read = json.loads(note.read_text(encoding="utf-8"))  # bounded: askings at one size
-    return {k: n for k, v in read.items() if len(v) == len(Note._fields) and (n := Note(*v)).size == size}
+    return {k: n for k, v in read.items() if len(v) == 6 and (n := Note(*v)).size == size}
 
 
 def _write_note(file: Path, asked: str, note: Note) -> None:
