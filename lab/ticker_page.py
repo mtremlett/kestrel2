@@ -1,9 +1,8 @@
 """ticker_page - ONE PAGE OF A TICKER'S BEST SETTINGS BY YEARLY RETURN AFTER COSTS (RB-912).
 
-His 26 Dec question, "how can i see the results?": the search (`grid_search`) keeps every row,
-and this page reads those rows without running anything again. It names the top settings by
-yearly return, each beside its worst fall, trades, share of days held, what holding the line
-over the same days gave a year after the same costs, and the tries it is the best of."""
+His 26 Dec question: the search (`grid_search`) keeps every row; this page reads them, running
+nothing again: the top settings, each beside its worst fall, trades, days held, holding the
+line over the same days, and the tries it is the best of."""
 
 from __future__ import annotations
 
@@ -36,7 +35,7 @@ class Best(NamedTuple):
 
 
 def best(found: Searched, bars: Sequence[Priced], n: int) -> tuple[Best, ...]:
-    """The n highest yearly returns of the search's rows, highest first; unfigured rows left out."""
+    """The n highest yearly returns of the search's rows; unfigured rows left out."""
     last = len(bars) - 1
     hold = float(bars[-1].close) / float(bars[0].open) * (1 - LEG) ** 2
     holding = hold ** (YEAR / len({day_of(b) for b in bars})) - 1
@@ -64,8 +63,7 @@ def page(
     top: Sequence[Best],
     later: Mapping[tuple[tuple[int, ...], str], float | None] | None = None,
 ) -> str:
-    """The page's words: each figure, the tries, and that it was chosen on its own days; with
-    `later`, each setting's yearly return on the unused years, or that it was not figured."""
+    """The page's words; with `later`, each setting's yearly return on the unused years."""
     lines = [f"{symbol}: best {family} settings by yearly return after costs"]
     lines.append("Each figure was chosen on its own days: none was tested on unseen years.")
     for i, b in enumerate(top, 1):
@@ -82,6 +80,25 @@ def page(
     return "\n".join(lines)
 
 
+def _early(
+    family: str,
+    symbol: str,
+    bars: Sequence[Priced],
+    settings: Sequence[tuple[int, ...]],
+    folder: Path,
+    first: date,
+    span: str,
+) -> tuple[list[Priced], Searched, str]:
+    """The bars before `first`, the family's search of them, and this split's file stem."""
+    early = [b for b in bars if day_of(b) < first]
+    if not early:
+        raise ValueError(f"{symbol}: no bars before {first} to choose settings on")
+    folder.mkdir(parents=True, exist_ok=True)
+    stem = f"{family}-{symbol}{span}-{first}-to-{day_of(bars[-1])}"
+    found = grid_search.search(family, early, settings, folder / f"{stem}-early.jsonl")
+    return early, found, stem
+
+
 def family_page(
     family: str,
     symbol: str,
@@ -91,17 +108,10 @@ def family_page(
     first: date,
     span: str = "",
 ) -> str:
-    """Search the bars before `first` alone, keeping its rows in `folder`, and give the family's
-    page words; each top three setting is tried again over the bars from `first` on, which never
-    chose it. A second call reads the kept rows and runs no setting again."""
-    early = [b for b in bars if day_of(b) < first]
+    """The family's page words: chosen on the bars before `first`, its top three tried again
+    over the later bars. A second call reads the kept rows."""
     later = [b for b in bars if day_of(b) >= first]
-    if not early:
-        raise ValueError(f"{symbol}: no bars before {first} to choose settings on")
-    folder.mkdir(parents=True, exist_ok=True)
-    # kept rows belong to this split alone
-    stem = f"{family}-{symbol}{span}-{first}-to-{day_of(bars[-1])}"
-    found = grid_search.search(family, early, settings, folder / f"{stem}-early.jsonl")
+    early, found, stem = _early(family, symbol, bars, settings, folder, first, span)
     top = best(found, early, 3)
     unseen: dict[tuple[tuple[int, ...], str], float | None] = {}
     if later and top:
@@ -122,8 +132,7 @@ def write(
 ) -> Path:
     """Write one family's page in `folder` (see `family_page`) and give its path."""
     out = folder / f"{family}-{symbol}{span}.txt"
-    words = family_page(family, symbol, bars, settings, folder, first, span)
-    out.write_text(words + "\n", "utf-8")
+    out.write_text(family_page(family, symbol, bars, settings, folder, first, span) + "\n", "utf-8")
     return out
 
 
@@ -135,32 +144,32 @@ def write_every(
     first: date,
     span: str = "",
 ) -> Path:
-    """Write ONE page in `folder` holding each family's own page, word for word, one after
-    another, and give its path."""
+    """Write ONE page in `folder`: the three best settings across every family, each the best
+    of all the families' tries, then each family's own page; give its path."""
     pages = [family_page(f, symbol, bars, s, folder, first, span) for f, s in families.items()]
+    found = {f: _early(f, symbol, bars, s, folder, first, span)[1] for f, s in families.items()}
+    tried = sum(x.tried for x in found.values())
+    pool = [(f, r) for f, x in found.items() for r in x.rows if None not in (r.yearly, r.fall)]
+    top = sorted(pool, key=lambda p: p[1].yearly or 0.0, reverse=True)[:3]
+    head = [f"{symbol}: best three across every family by yearly return"]
+    for i, (f, r) in enumerate(top, 1):
+        head.append(f"{i}. {f} {r.setting} stop {r.stop}: {r.yearly or 0.0:.1%} a year, ")
+        head[-1] += f"best of {tried} tries"
+    pages.insert(0, "\n".join(head))
     out = folder / f"{symbol}{span}-every-family.txt"
     out.write_text("\n\n".join(pages) + "\n", encoding="utf-8")
     return out
 
 
 def find(name: str) -> Line:
-    """The line a typed name means: any case, `.L` for London, a bare name New York's when both
-    exist; every line he holds or watches counts as well as the research list."""
+    """The line a typed name means: any case, `.L` for London, else New York's first."""
     base = name.upper()
     london = base.endswith(".L")
     base = base.removesuffix(".L")
-    lists = (universe.SP500, universe.NASDAQ100, universe.MIDCAP400, universe.SMALLCAP600)
-    every = (
-        *(each for one in lists for each in one),
-        *universe.RUSSELL,
-        *universe.FTSE350,
-        *universe.ETFS,
-        *universe.BROADS,
-        *universe.UNIVERSE,
-        *universe.WATCHLIST,
-        *STUDIED,
-        *LINES,
-    )
+    sets = (universe.SP500, universe.NASDAQ100, universe.MIDCAP400, universe.SMALLCAP600)
+    sets += (universe.RUSSELL, universe.FTSE350, universe.ETFS, universe.BROADS)
+    sets += (universe.UNIVERSE, universe.WATCHLIST, STUDIED, LINES)
+    every = [each for one in sets for each in one]
     kinds = ("LSE",) if london else ("US", "LSE")
     for venue in kinds:
         for each in every:
@@ -170,9 +179,8 @@ def find(name: str) -> Line:
 
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
-    """`python -m lab.ticker_page [ema_cross] VUSA [1h]`: the line's sealed bars, daily or of
-    the hour named after the ticker, the earlier two thirds of the days choosing and the last
-    third unused, the page in the data folder; a ticker alone gives one page of every family."""
+    """`python -m lab.ticker_page [ema_cross] VUSA [1h]`: sealed bars, the first two thirds of
+    the days choosing; the page goes in the data folder, a ticker alone giving every family."""
     args = list(argv)
     hour = args.pop() if len(args) > 1 and args[-1] == "1h" else ""
     *named, symbol = args
