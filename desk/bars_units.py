@@ -8,36 +8,43 @@ from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from statistics import median_low
 
+from desk.bars_pound import DAY_CLOSE, by_the_pound
 from desk.bars_schema import Source
-from desk.lines import POUND, Line
-from desk.spans import DAILY, Timed
+from desk.lines import Line
+from desk.spans import Timed
 from desk.store import FAR, Bar, Refused
-from desk.store_parts import FX_STEP, same_as_pound
 
 #: A day's close over this many times, or under its share, of a day held beside it is refused.
 LEAP = Decimal(3)
 #: The nearest day held, not withdrawn, before a day or after it ({}: < DESC, > ASC).
 NEIGHBOUR = (
-    "SELECT close, source FROM bar WHERE venue = ? AND symbol = ? AND span = ? AND at {} ? AND at"
+    "SELECT close, source, at FROM bar WHERE venue = ? AND symbol = ? AND span = ?"
+    " AND at {} ? AND at"
     " NOT IN (SELECT at FROM withdrawn WHERE venue = ? AND symbol = ? AND span = ?)"
     " ORDER BY at {} LIMIT 1"
 )
-#: The close held on one day of one line (the pound's rate, or a day already held).
-DAY_CLOSE = "SELECT close FROM bar WHERE venue = ? AND symbol = ? AND span = ? AND at = ?"
 
 
 def refusal(
-    held: sqlite3.Connection, line: Line, key: tuple[str, ...], at: int, bar: Bar, source: Source
+    held: sqlite3.Connection,
+    line: Line,
+    key: tuple[str, ...],
+    at: int,
+    bar: Bar,
+    source: Source,
+    given: frozenset[int] = frozenset(),
 ) -> str:
     """Why a daily bar is not kept, or "" when it is. A day with no neighbour held is not judged.
-    By the pound's rate is judged only against the broker's days, on a plain pound line. An
+    By the pound's rate is judged in `desk.bars_pound`. An
     archive day the old desk lacks, its days held on both sides, is another price basis: refused;
-    an archive day replacing one of the old desk's own is not in a hole."""
+    an archive day replacing one of the old desk's own is not in a hole. A neighbour the same
+    round gives anew (`given`) is no day to judge the pound's rate by."""
     rows = [
         held.execute(NEIGHBOUR.format(*side), (*key, at, *key)).fetchone()
         for side in (("<", "DESC"), (">", "ASC"))
     ]
     near: list[tuple[Decimal, str]] = [(Decimal(row[0]), row[1]) for row in rows if row]
+    stands = [Decimal(row[0]) for row in rows if row and row[2] not in given]
     if (
         source in (Source.ARCHIVE, Source.BACKFILL)
         and len(near) == 2
@@ -47,16 +54,7 @@ def refusal(
         return "in a hole among the old desk's days, whose closes are on another price basis"
     if near and all(not close / LEAP <= bar.close <= close * LEAP for close, _ in near):
         return "in another unit from the days held either side"
-    if not near or line.currency != "GBP" or line.leverage != 1:
-        return ""
-    got = held.execute(DAY_CLOSE, (POUND.venue, POUND.symbol, DAILY, at)).fetchone()
-    rate = Decimal(got[0]) if got else None
-    if rate and all(
-        source == Source.IBKR.value and same_as_pound(bar.close / close, rate, FX_STEP)
-        for close, source in near
-    ):
-        return "the days held beside it moved by the pound's own rate"
-    return ""
+    return by_the_pound(held, line, at, bar, stands)
 
 
 def alone(
