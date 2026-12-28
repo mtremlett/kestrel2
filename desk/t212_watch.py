@@ -18,12 +18,12 @@ import sqlite3
 import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from desk import bars, messenger, t212
+from desk import bars, messenger, t212, venues
 from desk.book_parts import keep
 from desk.lines import POLLED_LINES, Line
 from desk.paper import Live
@@ -111,6 +111,19 @@ def store_bars(home: Path, line: Line, stored: str, now: datetime) -> Sequence[P
 Reader = Callable[[Line, str], Sequence[Priced]]
 
 
+def _old(line: Line, newest: date, at: datetime) -> bool:
+    """Whether bars of `newest` are over SPAN_STALE old and two sessions of the line's market
+    have ended since: one session missed over a holiday is no fault; no calendar is old."""
+    if at.date() - newest <= SPAN_STALE:
+        return False
+    try:
+        since = venues.sessions(line.venue, newest + timedelta(1), at.date())
+        ended = [d for d in since if venues.hours(line.venue, d).auction <= at]
+    except ValueError:  # reason: no calendar for the venue or year: told as before
+        return True
+    return len(ended) >= 2
+
+
 def crossings(h: Holding, price: Decimal, line: Line, read: Reader, at: datetime) -> dict[str, str]:
     """A holding's RSI and CCI past their lines on each span he named; a span unread, short of
     bars or SPAN_STALE days old is a state of its own, told like any other, never read as calm."""
@@ -124,7 +137,7 @@ def crossings(h: Holding, price: Decimal, line: Line, read: Reader, at: datetime
         when = last.day if isinstance(last, Bar) else last.start.date() if last else None
         if not why and len(seen) < max(RSI_PERIOD + 1, CCI_PERIOD):
             why = f"{len(seen)} bars, {max(RSI_PERIOD + 1, CCI_PERIOD)} needed"
-        elif not why and when is not None and at.date() - when > SPAN_STALE:
+        elif not why and when is not None and _old(line, when, at):
             why = f"the newest bar is of {when}"
         if why:
             out[f"{h.isin} {name} unread"] = f"T212 DATA: {h.ticker} {name} RSI/CCI not read: {why}"
