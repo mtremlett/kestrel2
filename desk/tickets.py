@@ -231,6 +231,9 @@ def trade(
 def _unlike(given: Handed, one: Ticket) -> tuple[str, Blocker] | None:
     """Why a strategy's ticket buys nothing: its own prices were late when it was made, or the board
     has answered it again since."""
+    if one.fills_at != FILL_MOMENTS[0]:
+        words = f"it buys at the {one.fills_at}, and the desk cannot yet buy at the close"
+        return words, Blocker.GATE
     if one.late is not None:
         return f"its own prices were late, its lines are those of {one.late}", Blocker.UNREAD
     if given.newest.get(one.strategy) == one.answer:

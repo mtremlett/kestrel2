@@ -112,6 +112,7 @@ class Delivery:
 MORNING = Daily("morning", time(5, 40), time(5, 50))  #: owed 10 minutes on: alarmed in 15 (MSG-08)
 EVENING = Daily("evening", time(21, 5), time(21, 15))
 NOT_YET = "is not yet recorded"  #: the evening message's words for a day with no record yet
+IDLE_WAIT = timedelta(minutes=90)  #: from a day's first open to the word that it is not trading
 SLEEPS = time(22)  #: the hour he sleeps, on a UK clock: from then a late daily message is not sent
 
 
@@ -523,7 +524,19 @@ def lost(root: Path, now: datetime, post: Post) -> Delivery | None:
         return None
     if not any(d.name == name and NOT_YET in d.text for d in deliveries(root)):
         return None  #: the evening message is still to come, or told it
-    return send(root, now, f"lost {today}", day_told.lost(root, kept[0]), post)
+    told = day_told.lost(root, kept[0])
+    return send(root, now, f"lost {today}", told, post, phone=_brief_lost(told))
+
+
+def _brief_lost(told: str) -> str:
+    """A lost day as his phone gets it (RB-705): the day, each cause in its own plain words, and
+    the days lost of all, three lines; the program's own error text stays on the record."""
+    first, *tally = told.split("\n")
+    head = first.split(": ", 1)[0] + ":"
+    causes = (day_told.BOOK, day_told.PRICE, day_told.HALT, day_told.UNSENT, day_told.CUT_OFF)
+    said = [c for c in causes if c in first] or [day_told.UNNAMED]
+    count = [row.split(" days:")[0] + " days" for row in tally if row.startswith("📊")]
+    return "\n".join([head, "; ".join(said), *count])
 
 
 def _missed(root: Path, now: datetime, this: str = "") -> str:
@@ -623,13 +636,23 @@ def watch(root: Path, now: datetime, post: Post) -> tuple[Delivery, ...]:
 
 
 def idle(root: Path, now: datetime, post: Post) -> Delivery | None:
-    """ "THE DESK IS NOT TRADING", once on a day a venue trades, from 09:30 UK, when the ledger
-    holds no fill dated today. Telegram only; never at his night."""
+    """ "THE DESK IS NOT TRADING", once on a day a venue trades, an hour and a half after the
+    day's first open (09:30 UK when London trades), when the ledger holds no fill dated today.
+    Telegram only; never at his night."""
     name, at = _today(MORNING, now)
-    traded = any(fill.day == at.date() for fill in book.fills(root))
-    if name is None or traded or not time(9, 30) <= at.time() < SLEEPS:
+    if name is None:
         return None
-    return send(root, now, f"idle {name}", NOT_TRADING, post)
+    first = min(
+        venues.hours(venue, at.date()).open
+        for venue in {line.venue for line in LINES}
+        if venues.sessions(venue, at.date(), at.date())
+    )
+    told = venues.uk_time(first) + IDLE_WAIT
+    traded = any(fill.day == at.date() for fill in book.fills(root))
+    if traded or not told.time() <= at.time() < SLEEPS:
+        return None
+    words = NOT_TRADING.replace("09:30", f"{told:%H:%M}")
+    return send(root, now, f"idle {name}", words, post)
 
 
 def _mailed(root: Path, now: datetime, name: str, text: str, mail: Mail) -> None:

@@ -62,8 +62,10 @@ def page(
     symbol: str,
     top: Sequence[Best],
     later: Mapping[tuple[tuple[int, ...], str], float | None] | None = None,
+    later_holding: float | None = None,
 ) -> str:
-    """The page's words; with `later`, each setting's yearly return on the unused years."""
+    """The page's words; with `later`, each setting's yearly return on the unused years,
+    ending with `later_holding`, what holding the line made a year over those same days."""
     lines = [f"{symbol}: best {family} settings by yearly return after costs"]
     lines.append("Each figure was chosen on its own days: none was tested on unseen years.")
     for i, b in enumerate(top, 1):
@@ -72,6 +74,8 @@ def page(
             got = later.get((b.setting, b.stop))
             words = "not figured" if got is None else f"{got:.1%} a year"
             unseen = f", on later unused years {words}"
+            if later_holding is not None:
+                unseen += f", holding the line {later_holding:.1%} a year"
         lines.append(
             f"{i}. {b.setting} stop {b.stop}: {b.yearly:.1%} a year, worst fall {b.fall:.1%}, "
             f"{b.trades} trades, in the market {b.held:.0%} of days, holding the line "
@@ -114,11 +118,14 @@ def family_page(
     early, found, stem = _early(family, symbol, bars, settings, folder, first, span)
     top = best(found, early, 3)
     unseen: dict[tuple[tuple[int, ...], str], float | None] = {}
+    later_hold: float | None = None
     if later and top:
+        hold = float(later[-1].close) / float(later[0].open) * (1 - LEG) ** 2
+        later_hold = hold ** (YEAR / len({day_of(b) for b in later})) - 1
         file = folder / f"{stem}-later.jsonl"
         tried = grid_search.search(family, later, [b.setting for b in top], file)
         unseen = {(r.setting, r.stop): r.yearly for r in tried.rows}
-    return page(family, symbol, top, unseen)
+    return page(family, symbol, top, unseen, later_hold)
 
 
 def write(
@@ -179,10 +186,12 @@ def find(name: str) -> Line:
 
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
-    """`python -m lab.ticker_page [ema_cross] VUSA [1h]`: sealed bars, the first two thirds of
+    """`python -m lab.ticker_page [ema_cross] VUSA [1h|4h|..]`: sealed bars, the first two thirds of
     the days choosing; the page goes in the data folder, a ticker alone giving every family."""
     args = list(argv)
-    hour = args.pop() if len(args) > 1 and args[-1] == "1h" else ""
+    frames = [n for n in history_bars.READS if n != desk_bars.DAILY]
+    hour = args.pop() if len(args) > 1 and args[-1].lower() in frames else ""
+    hour = hour.lower()
     *named, symbol = args
     home = Path(env["KESTREL2_DATA"])
     line = find(symbol)

@@ -1,0 +1,35 @@
+card = "trend/g2012-nasdaq-five-up-weeks.md"
+card_sha256 = "cd74b0dcab386eaad9e3a7794348ea314f9811357fafe3572bfa4ac21dee95aa"
+# Chosen 28 Dec 2026, before any test of returns: QQQ, the fund nearest the Nasdaq, on its own
+# closes, for the index was not in the store; 10 weeks, the middle of his twenty rows.
+variant = "our fund form: QQQ's fifth up week in a row, sold 10 weeks on"
+tried = [ # his other holding times
+  "sold 1 week on", "sold 2 weeks on", "sold 3 weeks on", "sold 4 weeks on", "sold 5 weeks on",
+  "sold 6 weeks on", "sold 7 weeks on", "sold 8 weeks on", "sold 9 weeks on", "sold 11 weeks on",
+  "sold 12 weeks on", "sold 13 weeks on", "sold 14 weeks on", "sold 15 weeks on",
+  "sold 16 weeks on", "sold 17 weeks on", "sold 18 weeks on", "sold 19 weeks on",
+  "sold 20 weeks on",
+]
+lines = ["QQQ"]
+when = "every_close"
+bars = "weekly"
+fill = "same_close"
+prices = "as_traded"
+entry = "up_run_just_made"
+exit = "no_exit"
+stop = "time_stop"
+filter = "no_filter"
+params = { entry = { n = 5 }, stop = { n = 10 } }
+
+[[cases]] # the page, a bar a week: in at the fifth up week, held 10 weeks; a run made while
+# held buys nothing
+closes = [100, 99, 100, 101, 102, 103, 104, 105, 104, 105, 106, 107, 108, 109, 108, 107, 106, 106]
+wants = [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0]
+
+[[cases]] # the page: an equal week is not up, so the run starts again and is too short
+closes = [100, 99, 100, 101, 101, 102, 103, 104]
+wants = [0, 0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # ours: the first week known has nothing before it, so it starts no run
+closes = [99, 100, 101, 102, 103, 104, 105]
+wants = [0, 0, 0, 0, 0, 0, 0]
