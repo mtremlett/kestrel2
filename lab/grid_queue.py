@@ -10,6 +10,8 @@ of his stops apart, picking on the earlier two thirds of the line's bars and tes
 third, every trade after both legs' costs by the first rung's own rule; the plateau rule names the
 centre, and a find goes on the list with the count of every row the file holds. A trade still open,
 or straddling the cut, is counted in neither third.
+The plateau is judged on the neighbourhood the family's wave declares (`lab/search_waves.py`):
+other settings the file holds are tries only, and a file holding none of it is refused.
 A line's hourly file (`-1h`) is judged alike on its sealed hours, named for the hour.
 `python -m lab.grid_queue` judges the data folder's grind on sealed prices; a file it cannot judge
 is named with its reason, the rest still judged, and the command ends red.
@@ -31,7 +33,7 @@ from desk.lines import Line
 from desk.orders import Charges
 from desk.spans import Timed
 from desk.store import Bar
-from lab import grid_finds, grid_search, history_bars, rung, universe
+from lab import grid_finds, grid_search, history_bars, rung, search_waves, universe
 from lab.cell import Cell, Key, Trade
 from lab.grid_finds import Found, Kind
 from lab.grid_search import Priced, day_of
@@ -217,14 +219,16 @@ def _judge_file(file: Path, line: Line, bars: Sequence[Priced], path: Path, time
     grid_search.refuse_sealed(bars)
     key = _key(family, bars)
     rows = _rows(file, key)
+    declared = set(search_waves.settings(family)) if family in search_waves.WAVES else set()
+    near = [row for row in rows if row[0] in declared]
+    if not near:
+        raise ValueError(f"{file}: holds no setting of its neighbourhood: not judged")
+    grid: Grid = search_waves.GRIDS[family]
     base = Cell(family, line, day_of(bars[0]), day_of(bars[-1]))
-    both = _both(base, key, rows, bars)
-    for stop in dict.fromkeys(stop for _, stop, _ in rows):
+    both = _both(base, key, near, bars)
+    for stop in dict.fromkeys(stop for _, stop, _ in near):
         picking = {setting: v[0] for (kept, setting), v in both.items() if kept == stop}
         later = {setting: v[1] for (kept, setting), v in both.items() if kept == stop}
-        grid: Grid = [
-            sorted({setting[n] for setting in picking}) for n in range(len(next(iter(picking))))
-        ]
         found = grid_finds.judge(grid, picking, later, timeframe)
         if found.kind is Kind.FIND:
             add(
