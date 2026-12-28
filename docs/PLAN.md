@@ -135,6 +135,13 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 <!-- cards: data -->
 
+- [ ] **A price move the store refuses is told by the price that made it, not by two closes that agree** Part of RB-702, his words of 23 December that every price is checked and cleaned on its way in. Called by: desk.store, the one writer, which judges each line by this file.
+  Must be true: the store parks a line when a day's high or low stands too far from a neighbouring close, or that neighbour's from this close; its words then name the day, that high or low and the close it was set against, and say nothing of a split. When the closes themselves are too far apart, or stand a pound's rate apart, today's words stay. The words still begin with the day and "moved", which older tests read. Only words change: which bars are kept, which fault lasts and which line is parked stay as they are.
+  Seen failing: 28 Dec 2026, the head start's last run says of OSS "2020-03-17 moved from 1.0300 to 1.0300: a split the archive did not adjust"; whoever mends that line looks for a split there never was.
+  Measured on main: of 19,444 such days in that run's words, 933 have the same close twice and 11,715 two closes within the store's own limit of 1.6, at eb7afc7fb.
+  Done when: in the test a day whose high alone is 1.7 times the close before is told by that high and that close and is kept as before, and a day whose close moved so far keeps today's words.
+  {id: data-refused-move-told-by-the-price-that-made-it; outcome: fl; goal: FL; files: desk/store_parts.py, tests/unit/test_store_rules.py; evidence: his-2026-12-23; check: tests/unit/test_store_rules.py::test_a_move_that_is_not_in_the_closes_is_told_by_the_price_that_made_it}
+
 
 
 
@@ -666,6 +673,13 @@ Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
 
 <!-- cards: paper -->
 
+- [ ] **A message named for its day and saying the same words is kept, and so told to him, once that day** Part of RB-705, his words of 23 December that the phone messages are too long and confusing. Called by: desk.running and desk.rounds, which keep each note through this file.
+  Must be true: a note whose name ends in today's date, with the very words the day's last note of that name had, is not kept again, as a put-right already is not. The same name with new words is kept and told. A name with no date in it, or another day's, is kept each time as now. The record is still only added to.
+  Seen failing: 28 Dec 2026, on the desk's own record of 21 December the line of last week's blocked signals and the drawdown alert were each kept and sent three times, at 09:01 and twice at 14:46, in the same words.
+  Measured on main: 6 such repeats on the desk's record since November, 4 of them on 21 December, at eb7afc7fb.
+  Done when: the test keeps the same dated words three times in a day and finds one, keeps an undated note three times and finds three, and keeps two interest lines of one day whose pounds differ.
+  {id: paper-dated-note-kept-and-told-once-a-day; outcome: fl; goal: FL; files: desk/running_notes.py, tests/unit/test_running_notes.py; evidence: his-2026-12-23; check: tests/unit/test_running_notes.py::test_a_note_that_names_its_day_and_says_the_same_again_is_kept_once_that_day}
+
 **Lane objective:** the real paper-broker adapter behind the same interface as
 `broker.Pretend`, through the one door (`desk/paper.py`) with the standard library alone,
 built from what it reads towards what it sends. The account and each of the twenty lines as
@@ -829,6 +843,13 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
 ### The grid lane's book
 
 <!-- cards: grid -->
+
+- [ ] **His combination search also counts the settings it looked at to pick each part** Part of RB-830, his order of 25 December, where every try is counted. Called by: lab.grid_combo_search, itself the command.
+  Must be true: the file the command writes holds picked_from, every setting times every stop the engine answered on the early years, a refused one too, summed over the families; the command's last words say so: "parts picked from N settings and stops". The count of combinations tried and of all there are, what is picked and what is kept do not change, and no setting is run twice.
+  Seen failing: 28 Dec 2026, on main the file says 5 tried, while each of the test's four families had its best setting picked from many under his stops, and nothing says so. Luck is judged by the count of tries, so a count that leaves them out flatters what is kept.
+  Measured on main: 0 of the picking looks are counted, at eb7afc7fb.
+  Done when: the test counts the engine's own answers for four families and finds that number in the file and in the words, and 5 combinations tried as before.
+  {id: grid-combination-search-counts-its-picking-tries; outcome: ag; goal: AG; files: lab/grid_combo_search.py, tests/unit/test_lab_grid_combo_search_command.py; evidence: his-2026-12-25; check: tests/unit/test_lab_grid_combo_search_command.py::test_the_file_and_the_word_count_every_setting_tried_to_pick_the_parts}
 
 
 **Lane objective:** auto-tune, so a pass can never take the PC down; then the cell's key, the
@@ -1609,6 +1630,18 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
   {id: rungs-delete-old-trawl-judge-and-second-judge; outcome: ag; goal: enabler; files: lab/judge_trawl.py, lab/meta_label.py, manifest/rungs.toml, tests/unit/test_lab_judge_trawl.py, tests/unit/test_lab_meta_label.py, tests/unit/test_lab_judge_final_methods.py; evidence: his-2026-12-10; check: tests/unit/test_lab_judge_final_methods.py::test_no_module_judges_the_deleted_wide_searchs_winners_or_sizes_by_a_second_judge}
 - [ ] **A paper trial's cost death line kept before the one-share rule is written again, said by name with both figures, and the trial waits a session for its ticket** Part of RB-1006. Must be true: at the hand-off, a strategy whose kept cost line is not the one its own backtest gives at one share, the size its trial trades, has that line written again from the backtest, dated that session, and the night's words name the strategy with the old line and the new one; it gets no ticket that session; its fall, turnover and index lines stay exactly as kept; a line already at one share is never written again and no mark or rate moves. Seen failing: 27 Dec 2026, the cost line became a one-share figure today, but the hand-off never writes a kept strategy's lines again, so a line kept earlier at the million-pound size, about a fifth of what one share pays, stands in silence and would stop that trial on cost the day the lines are read. Done when: the test named in check: keeps a strategy's lines with its cost line cut to a fifth, runs the hand-off, and finds the strategy named with both figures, no ticket that night, the cost line back at the one-share figure and the other three lines as kept.
   {id: rungs-cost-line-kept-at-another-size-written-again; outcome: ag; goal: AG; files: lab/judge_handoff.py, tests/unit/test_lab_judge_handoff.py; evidence: his-2026-12-25; check: tests/unit/test_lab_judge_handoff.py::test_a_cost_line_kept_tighter_than_one_share_pays_is_written_again_by_name}
+- [ ] **The second hundred planted no-edge worlds are judged side by side, as the first hundred already are, so no judge test stands near its time limit and turns a whole batch red** root-blocker row 1049 (RB-1049). Batch 7994 went red on 27 Dec for one judge test alone at 209 seconds against the 200 allowed; the first hundred seeds were then handed to four workers, but the other hundred are still judged one after another in one process.
+  Must be true: the second hundred no-edge seeds are judged by workers side by side, the same way the first hundred are; the same seeds, the same crash, the same limits of at most one passed and at most 22 passed or paper; no seed, case or mark is dropped, split away or moved; no test of the judge file judges more than 25 planted worlds one after another in its own process.
+  Seen failing: 27 Dec 2026, batch 7994 red at 209 seconds for the first hundred; on main the second hundred still judges 100 worlds in a row.
+  Measured on main: the second hundred 66.1 seconds on the PC, the first hundred side by side 32.5 seconds, at a27f0b97a.
+  Done when: the test named in check: reads the judge test file and finds no planted world judged one after another more than 25 times in one test.
+  {id: rungs-second-hundred-no-edge-judged-side-by-side; outcome: ag; goal: enabler; files: tests/unit/test_lab_judge.py; evidence: records-batch-7994; check: tests/unit/test_lab_judge.py::test_no_test_here_judges_a_hundred_planted_worlds_one_after_another}
+- [ ] **The old house code's Chaikin money flow rule becomes a ladder row on SPY, from blocks already on main** Part of RB-1033 (root-blocker row 1033 (RB-1033)). The money flow block and every other part the page needs landed on 27 Dec, yet no row names them, so the ladder cannot judge the page. The page is outside this repository, so all a builder needs is here. Called by: lab.card_rows
+  Must be true: on SPY, prices with dividends in, filled at the next open: each day's close location is the close less the low, less the high less the close, over the high less the low; the money flow is the 20-day sum of location times volume over the 20-day sum of volume, with no value on any of the 20 days whose window holds a day whose high equals its low. Flat, from bar 121 on, a close with money flow over 0.10 and over the plain 50-day average of closes buys once, nothing added while held. Held, a close under that average, or at or under 94 per cent of the buying signal's close, sells. The 0.10 is the middle of three levels the code tried, 0.05, 0.10 and 0.20, and the row records the other two. The rule is the old house code's, whose numbers are not trusted, so the row says no figure is printed. The page is trend/g654-old-code-chaikin-money-flow.md, its digest a0e4dbc796c57c7565907bd27390b5a64c5cc3c28d6007427e780642408abeb8. The page's cases are the row's own and no result is read; a seat freezes the row later.
+  Seen failing: 28 Dec 2026, on main no row of this page exists.
+  Measured on main: 0 rows of this page at a27f0b97a.
+  Done when: the test named in check: runs the page's five cases. Volume a million, each day opening at its close. 130 days of high 101, low 99, close 100, then for i from 1 to 10 a high of 101 plus i, a low of 99.5 plus i, a close of 100.9 plus i, then a day of high 110, low 90, close 99: in after days 133 to 140. The same with closes of 100.2 plus i and highs of 102 plus i: never in. Closes of 100 up to 220 with the high 0.1 over and the low 1.1 under, then a close of 205 (high 220.1, low 204.9): in after day 121 alone, sold by the stop. 100 days of high 201, low 199, close 200, then 30 of high 101, low 99, close 100.9: never in. Closes of 100 up to 229 as before, the day closing 209 with high and low at the close: in after day 130 alone.
+  {id: rungs-chaikin-money-flow-row; outcome: ag; goal: AG; files: lab/cards/g654.toml, tests/unit/test_lab_row_chaikin.py; evidence: his-2026-12-27; check: tests/unit/test_lab_row_chaikin.py::test_the_money_flow_row_trades_on_the_days_its_page_works_out}
 
 ## Phase 5 — the edge
 
