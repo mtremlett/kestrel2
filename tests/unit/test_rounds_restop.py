@@ -46,7 +46,7 @@ from desk.paper import Account, Holding, Resting
 from desk.placing import NotCancelled, Stop, Unprotected
 from desk.rollup import Candle
 from desk.store import Bar
-from desk.strategy import Action
+from desk.strategy import STRATEGIES, Action
 
 #: a desk buy under a rule outside the five: it keeps its trail and its thirds
 OUTSIDE = "20261113-ema_9_21-IITU"
@@ -740,3 +740,32 @@ def test_every_broker_call_the_stop_pass_makes_failing_on_one_line_names_it_and_
     got = {"restop": (["B", "C"], []), "sides": (["B", "C"], [])}
     got["report"] = ([], [f"{ids['B']}-tp1", f"{ids['C']}-tp1"])
     assert (moved[call == "sides" :], sold) == got[call], (moved, sold)
+
+
+def test_a_desk_buy_outside_the_five_sells_its_thirds_and_names_a_broker_fault(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """RB-1100: with no profit taken on a buy of the five, every test of the thirds still holds."""
+    whole = restop._profits
+
+    def others(root: Path, broker: Any, held: Any, *rest: Any) -> None:
+        kept = {o: buy for o, buy in held.items() if o.split("-")[1] not in STRATEGIES}
+        whole(root, broker, kept, *rest)
+
+    monkeypatch.setattr(restop, "_profits", others)
+    thirds = test_a_round_sells_a_third_of_a_desk_holding_at_1r_and_tells_a_refused_one
+    late = test_a_pass_after_the_close_moves_the_stop_and_sends_no_part_filled_third_again
+    fault = test_a_broker_fault_on_one_lines_profit_names_it_and_every_other_line_goes_on
+    lists = test_a_broker_that_refuses_its_list_of_stops_is_named_and_no_level_is_lost
+    calls = test_every_broker_call_the_stop_pass_makes_failing_on_one_line_names_it_and_every_other_line_goes_on  # noqa: E501 - the test's own name
+    cases: list[tuple[Any, tuple[Any, ...]]] = [
+        *((thirds, x) for x in ((True, 6, "3 shares done"), (False, 9, "0 shares"))),
+        *((late, (x,)) for x in (True, False)),
+        *((fault, (x("the gateway says 2110"),)) for x in (Disconnected, TimeoutError)),
+        *((lists, (x,)) for x in ("due stops", "raise to the buy price")),
+        *((calls, (x,)) for x in ("restop", "report", "sides")),
+    ]
+    for n, (case, given) in enumerate(cases):
+        (root := tmp_path / str(n)).mkdir()
+        with monkeypatch.context() as patch:
+            case(patch, root, *given)
