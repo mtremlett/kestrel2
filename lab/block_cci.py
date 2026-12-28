@@ -22,8 +22,7 @@ class CciFallsUnder(Block):
     def __init__(self, n: int, level: Decimal) -> None:
         self._prices: deque[Fraction] = deque(maxlen=n)
         self._gaps: deque[Fraction] = deque(maxlen=n)
-        self._level = Fraction(level)
-        self._was_under = False
+        self._level, self._was_under = Fraction(level), False
 
     def _under(self, bar: Bar) -> bool:
         price = Fraction(bar.high + bar.low + bar.close) / 3
@@ -34,9 +33,7 @@ class CciFallsUnder(Block):
         gap = price - sum(self._prices, Fraction(0)) / n
         self._gaps.append(abs(gap))
         spread = sum(self._gaps, Fraction(0))
-        if len(self._gaps) < n or not spread:
-            return False
-        return gap * n < -self._level * _CONSTANT * spread
+        return len(self._gaps) == n and bool(spread) and gap * n < -self._level * _CONSTANT * spread
 
     def see(self, bar: Bar, _holding: bool) -> bool:
         """Shown the next bar: whether the block fires."""
