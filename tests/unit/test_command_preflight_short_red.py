@@ -32,5 +32,5 @@ def test_a_red_check_of_many_lines_is_short_on_his_phone_and_whole_on_the_record
     home = replace(command._desk(desk, phone, tmp_path), mail=None)
     running_say._say(home, tc.MON + timedelta(hours=1), running.UNASKED)
     (said,) = {str(c.args[0]) for c in phone.call_args_list if command.QUALITY in str(c.args[0])}
-    assert "stops no buying" in said and "L00" in said and "20" in said, said
+    assert "stops no buying" in said and "L00" in said and "(20 in all)" in said, said
     assert len(said) < 300, f"{len(said)} characters: {said[:200]}"
