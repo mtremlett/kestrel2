@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from test_simcity import BRIEF, LATE, MARKET, NOW, RATES, ROOM, SESSIONS, busy
+from test_simcity import BRIEF, LATE, MARKET, NOW, RATES, ROOM, busy
 
 from desk import book, day, halt, orders, simcity, simcity_checks, simcity_night
 from desk.broker import Fill
@@ -208,7 +208,8 @@ def test_a_weekend_break_of_the_books_agreement_turns_red_in_two_lives_of_two_do
     together 24 desk days or fewer (100 on main, 26 Dec)."""
     monkeypatch.setattr(simcity, "EVENTS", ((THROUGH, _through),))
     promise = simcity.NO_FAULT
-    weeks = {x: [b for b in bars if b.day <= SESSIONS[11]] for x, bars in MARKET.items()}
+    twelfth = sorted({b.day for bars in MARKET.values() for b in bars})[11]
+    weeks = {x: [b for b in bars if b.day <= twelfth] for x, bars in MARKET.items()}
     plain = simcity.run(tmp_path / "plain", weeks, ROOM, RATES, NOW, (0,))
     assert not [b for b in plain.broken if promise in b], "a kept world was red"
     night = simcity.run(tmp_path / "broken", weeks, ROOM, RATES, NOW, (0,), planted=promise)
