@@ -104,7 +104,7 @@ def test_every_london_line_has_its_confirmed_stamp_duty() -> None:
     kinds = {ln.symbol: "fund" if ln.symbol in FUNDS else "note" for ln in london}
     assert not FUNDS & NOTES and {*FUNDS, *NOTES} == set(kinds), "each London line has one kind"
     assert {ln.uk_tax for ln in london} == {NO_TAX}, "a fund or a note pays nil"
-    assert len(london) == 54 and sum(k == "fund" for k in kinds.values()) == 25
+    assert len(london) == 48 and sum(k == "fund" for k in kinds.values()) == 25
 
 
 def test_every_london_share_and_irish_line_has_its_duty_by_name() -> None:
@@ -354,24 +354,22 @@ def test_no_code_reads_a_tickers_facts_from_its_name_and_a_planted_reading_is_na
 
 def test_the_lines_strategies_wait_for_hold_their_currency_and_signed_factor() -> None:
     """The archive's currency of each London line, read 27 Dec 2026 (pence is GBP here), and the
-    factor its issuer states: 14 London lines and 18 American funds, each once."""
+    factor its issuer states: 8 London lines and 18 American funds, each once."""
     london = {ln.symbol: ln for ln in AWAITED if ln.venue == "LSE"}
     american = {ln.symbol: ln for ln in AWAITED if ln.venue == "US"}
-    assert (len(london), len(american), len(AWAITED)) == (14, 18, 32)
+    assert (len(london), len(american), len(AWAITED)) == (8, 18, 26)
     dollars = "QQQ3 CSPX CNDX COPA 3GOS".split()
     assert {s for s, ln in london.items() if ln.currency == "USD"} == set(dollars)
     assert all(ln.isin and ln.underlying and ln.source for ln in london.values())
     assert {ln.currency for ln in american.values()} == {"USD"}
     assert {ln.symbol: ln.factor for ln in AWAITED if ln.factor < 0} == {
-        **dict.fromkeys("3GOS SGDX 3BAS SPXS SOXS TZA FAZ".split(), -3),
+        **dict.fromkeys("3GOS SPXS SOXS TZA FAZ".split(), -3),
         "SDS": -2,
         "1GIS": -1,
     }
-    longs = "QQQ3 3XLF 3SLV 3PLT".split()
-    assert {ln.symbol: ln.factor for ln in AWAITED if ln.factor > 1} == {
-        **dict.fromkeys(longs, 3),
-        "2BUL": 2,
-    }
+    assert {ln.symbol: ln.factor for ln in AWAITED if ln.factor > 1} == {"QQQ3": 3}
+    pounds = {s for s, ln in london.items() if ln.currency == "GBP" and ln.leverage > 1}
+    assert not pounds, "a geared pound line's dollar day is not yet judged on entry"
     assert (held("LSE", "QQQ3").currency, held("LSE", "3GOS").factor) == ("USD", -3)
 
 

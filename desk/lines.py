@@ -29,8 +29,7 @@ FUNDS = frozenset(
 )
 NOTES = frozenset(
     "3LGO 2MU 5QQQ IB1T SGLN AI3 3SMH SOX4 MUSK 3NVD 3AMD 3ANT"
-    " 3LSI 5SPY MAG5 3CON 3TSL SPLT LPLA QQQ3 2BUL 3GOS COPA 3BAS"
-    " 1GIS 3XLF SGDX 3SLV 3PLT".split()
+    " 3LSI 5SPY MAG5 3CON 3TSL SPLT LPLA QQQ3 3GOS COPA 1GIS".split()
 )
 
 
@@ -415,13 +414,15 @@ BOARD = tuple(
 #: Every studied line is one of his named: watched too, so none is left out of the light.
 WATCHED = (*WATCHED, *NAMED_14_DEC, *STUDIED, *BOARD)
 #: LINES STRATEGIES WAIT FOR (the notes' survey of 27 Dec 2026), data only: on the research list
-#: (`lab.universe.UNIVERSE`), which the night refreshes and the greenkeeper fills, and in no list
-#: above, so no round asks one in market hours, no rule buys one and none has a kept listing.
+#: (`lab.universe.UNIVERSE`), which the night refreshes and the greenkeeper fills from the
+#: broker in small batches, in market hours too. In no list above: no round of the desk asks one, no
+#: rule buys one and none has a kept listing.
 #: Currency as the archive quoted each on 27 Dec 2026 (pence is GBP). Factor and ISIN from the
-#: issuer: Leverage Shares' and SDS's pages read that day; WisdomTree's, iShares' and
-#: Direxion's as a web search of their own sites gave them. ISA and retail are unrecorded.
-#: Left out: 3LUS, 3SGO and 3SSI, pound lines the archive priced in dollars on 21 Dec 2026 (3LUS on
-#: 24 Oct 2025 too), which the store's check keeps for a geared line (3GOS is 3SGO in dollars);
+#: issuer: SDS's page read that day; WisdomTree's, iShares' and Direxion's as a web search of
+#: their own sites gave them. ISA and retail are unrecorded.
+#: Left out: every geared pound line (3LUS, 3SGO, 3SSI, 2BUL, 3BAS, 3XLF, SGDX, 3SLV, 3PLT), for the
+#: archive gives a day of one in dollars at times (3LUS on 24 Oct 2025 and 21 Dec 2026) and the
+#: store's check keeps it for a geared line, until that is judged (3GOS is 3SGO in dollars);
 #: UVXY and SVXY, whose factor is no whole number; SARK, whose factor may have changed; 3USL, 3UKL,
 #: 3LOI, 3LNV, 2OIG, 3XLE and SXLG, whose archive prices step 7 to 370 times in a day or over a gap
 #: with no notice read that says why, so pence, pounds or a split is not known.
@@ -434,17 +435,9 @@ AWAITED = tuple(
     for venue, issuer, rows in (
         ("LSE", "WisdomTree", (
             ("QQQ3", "USD", 3, "NASDAQ 100", "IE00BLRPRL42"),
-            ("2BUL", "GBP", 2, "GOLD", "JE00B2NFTL95"),
             ("3GOS", "USD", -3, "GOLD", "IE00B6X4BP29"),
             ("COPA", "USD", 1, "COPPER", "GB00B15KXQ89"),
-            ("3BAS", "GBP", -3, "EURO STOXX BANKS", "XS2637076568"),
             ("1GIS", "GBP", -1, "UK LONG GILT FUTURE", "IE00BF4TW560"),
-        )),
-        ("LSE", "Leverage Shares", (
-            ("3XLF", "GBP", 3, "XLF", "XS2399369540"),
-            ("SGDX", "GBP", -3, "GDX", "XS3072228334"),
-            ("3SLV", "GBP", 3, "SILVER", "XS2472195952"),
-            ("3PLT", "GBP", 3, "PLTR", "XS2663694680"),
         )),
         ("LSE", "iShares", (
             ("CSPX", "USD", 1, "S&P 500", "IE00B5BMR087"),

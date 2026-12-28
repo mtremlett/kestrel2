@@ -74,7 +74,7 @@ def test_the_research_list_is_the_six_lists_each_on_its_own_venue() -> None:
         len(named)
         == len(set(named))
         == len(set(american + universe.FTSE350)) + 1 + len(universe.BROADS) + len(AWAITED)
-        == 3629
+        == 3623
     )
     #: ISF, London's yardstick, is studied so that the store holds LSE/ISF.csv for the ladder
     assert [x.symbol for x in universe.YARDSTICKS] == ["ISF"]
