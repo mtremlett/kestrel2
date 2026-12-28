@@ -330,3 +330,16 @@ page left unanswered, or a fetch cut at its time, was not timed. A batch whose p
 unanswered now reads 0 pages a minute (asked, none answered: a measured nought); one that asked
 no page still has no speed. Options: that, or no speed for it (hides a silent broker). Taken on
 his "always go with recommended". Broker-silence: already on main (entries above).
+
+## 28 Dec: past company earnings (data-past-earnings-asked-by-the-evening-collection)
+Options: ask all seven companies each evening (rejected: nine calls in a few seconds of a free
+tier) or one a weekday in turn (taken: each company every seven weekdays). Companies are the US
+lines whose `underlying` is themselves. Its facts are kind `quarter`, never `earnings`.
+
+## 28 Dec: the broker-silence wait (data-quality-broker-silence)
+Taken for the operator by his standing ruling ("always go with recommended"): "runner ops: claim
+gap data-quality-broker-silence lists docs/FAILURE_PATTERNS.md, which no lane may change; the
+coordinator writes the pattern-15 twin line naming `desk/backfill.py` on main, then the box's
+files become desk/backfill.py, tests/unit/test_backfill.py and the fix is reopened from
+1b68873b". Recorded here; the line on main and the box's file list are the coordinator's, not
+this session's card.
