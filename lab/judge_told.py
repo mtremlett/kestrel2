@@ -102,6 +102,7 @@ def told(h: Holdings, traded: Grid | None) -> Told:
     market = judge_rung_market.left(h)
     if market is None:
         faults.append("left after the market: nothing to read")
+    faults += [f"{fund.line}: {fund.why}" for fund in judge_rung_command.refused(h)]
     return Told(worst, capacity, tuple(faults), edge, market, _printed(h, book))
 
 
