@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import inspect
 import socket
 import sqlite3
 from collections.abc import Iterable, Iterator
@@ -780,7 +779,9 @@ def test_the_greenkeepers_deep_pages_ask_nothing_past_the_jobs_one_deadline_and_
     assert told[3:] == [f"not reached: {x.symbol} 5m" for x in lines[3:]]
 
 
-def test_the_greenkeepers_first_asks_stop_at_the_jobs_one_deadline() -> None:
+def test_the_greenkeepers_first_asks_stop_at_the_jobs_one_deadline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Past the deadline no ask is made; with time left all are; the job hands run its deadline."""
     asks, gone, made = [(x, "1d") for x in POLLED_LINES[:4]], [0.0], list[str]()
 
@@ -800,5 +801,20 @@ def test_the_greenkeepers_first_asks_stop_at_the_jobs_one_deadline() -> None:
         )
         == 4
     )
-    assert "ends" in inspect.signature(history.run).parameters
-    assert "ends=ends" in inspect.getsource(history_write.main)
+
+    both = {x.symbol: listing.Listing(x, "1", "SMART", 1, STEP) for x in POLLED_LINES}
+    monkeypatch.setattr(listing, "kept", lambda *_: both)
+    day = Bar(date(2026, 11, 12), PRICE, PRICE, PRICE, PRICE, 7)
+    for x in POLLED_LINES:
+        keeper(tmp_path / bars.LIVE, {x.symbol: 1})(x, "1d", (day,))
+    seen: dict[str, Any] = {}
+
+    def run(*_: Any, **kw: Any) -> int:
+        seen.update(kw)
+        return 0
+
+    monkeypatch.setattr(history, "run", run)
+    monkeypatch.setattr(history_write, "green", lambda *_: (0, []))
+    monkeypatch.setattr(history_write, "deep_pass", lambda *_, **__: [])
+    assert main(tmp_path, datetime(2026, 11, 14, 12, tzinfo=UTC), []) == 0
+    assert seen["clock"] is history_write.clocks.monotonic and seen["ends"] > 0

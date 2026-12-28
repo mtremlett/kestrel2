@@ -404,7 +404,7 @@ def main(home: Path, now: datetime, wanted: Sequence[str]) -> int:
         asks = [a for a in history.plan(lines, held(path, lines))
                 if (a[0].symbol, a[1]) not in rests]  # fmt: skip
         made = history.run(asks, keeper(path, units), now.date(), now, limit=limit,
-                           ends=ends) if asks else 0  # fmt: skip
+                           clock=clocks.monotonic, ends=ends) if asks else 0  # fmt: skip
         rolled, faults = green(path, lines, now, max(ends - clocks.monotonic(), 0.0))
         deeper = deep_pass(path, lines, units, ("1m", "5m"), now, clocks.sleep,
                            clock=clocks.monotonic, ends=ends)  # fmt: skip
