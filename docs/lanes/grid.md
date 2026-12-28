@@ -757,3 +757,7 @@ command now takes any frame in `history_bars.READS` but the daily after the tick
   "always go with recommended": restart the job from current main, re-date to restart + 7 days. Left
   to the runner. A note of five figures answers the count of tries only (`lab.grind.tries`), never a day.
 - 28 Dec 2026: lab.grid_walk walks lines through both searches; a refused line counts as done (his "always go with recommended": never asked twice). grid-week restart again left to the runner.
+- 28 Dec 2026 (grid-row-pick-passes-over-its-best): a row's pick may say `after`. It passes over the
+  best of the picked-from funds only, never of `else`'s best. The grid-week restart and its re-date
+  are not done here (runner folder and PLAN are not this lane's), by his ruling "always go with
+  recommended": left to the runner, from current main, restart date plus seven days.
