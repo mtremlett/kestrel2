@@ -1,0 +1,43 @@
+card = "breakout/g2068-follow-through-day.md"
+card_sha256 = "65422ea3f63ddfb4ad7fc136cb78527bcc458e4a33032f9faa79000d4ac8af75"
+variant = "our form of the page on SPY, its failure test's index; long only; Hanna counts it right about 55 per cent of the time"
+tried = []
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "follow_through_day"
+exit = "close_under_rally_low"
+stop = "time_stop"
+filter = "no_filter"
+params = { entry = { n = 126, fall = 8, first = 4, last = 10, gain = 1 }, exit = { n = 126, fall = 8, first = 4, last = 10, gain = 1 }, stop = { n = 60 } }
+
+[[cases]] # ours: 90 is 10 per cent under 100, the low; day 4 closes up 1.2 per cent on 1,500 shares
+before = { bars = 130, close = 100 }
+bars = [[90, 90, 90], [90.5, 90.5, 90.5], [90.6, 90.6, 90.6], [90.7, 90.7, 90.7], [91, 92, 90.6, 91.8, 1500], [91.8, 91.8, 91.8], [89.9, 89.9, 89.9]]
+wants = [0, 0, 0, 0, 1, 1, 0]
+
+[[cases]] # ours: a close at the low of 90 sells not; the time stop sells after 60 sessions
+before = { bars = 130, close = 100 }
+bars = [[90, 90, 90], [90.5, 90.5, 90.5], [90.6, 90.6, 90.6], [90.7, 90.7, 90.7], [91, 92, 90.6, 91.8, 1500], [90, 90, 90]]
+wants = [0, 0, 0, 0, 1, 1]
+
+[[cases]] # ours: equal volume, so no follow-through day
+before = { bars = 130, close = 100 }
+bars = [[90, 90, 90], [90.5, 90.5, 90.5], [90.6, 90.6, 90.6], [90.7, 90.7, 90.7], [91, 92, 90.6, 91.8, 1000]]
+wants = [0, 0, 0, 0, 0]
+
+[[cases]] # ours: 91.6 is under 1 per cent over 90.7
+before = { bars = 130, close = 100 }
+bars = [[90, 90, 90], [90.5, 90.5, 90.5], [90.6, 90.6, 90.6], [90.7, 90.7, 90.7], [91, 92, 90.6, 91.6, 1500]]
+wants = [0, 0, 0, 0, 0]
+
+[[cases]] # ours: day 3 buys not
+before = { bars = 130, close = 100 }
+bars = [[90, 90, 90], [90.5, 90.5, 90.5], [90.6, 90.6, 90.6], [91, 92, 90.6, 91.8, 1500]]
+wants = [0, 0, 0, 0]
+
+[[cases]] # ours: a low of 93 is 7 per cent under 100, no decline
+before = { bars = 130, close = 100 }
+bars = [[93, 93, 93], [93.5, 93.5, 93.5], [93.6, 93.6, 93.6], [93.7, 93.7, 93.7], [94, 95, 93, 95, 1500]]
+wants = [0, 0, 0, 0, 0]
