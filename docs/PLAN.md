@@ -1412,14 +1412,6 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
 
 <!-- cards: rungs -->
 
-**Lane objective:** in-sample and out-of-sample folds: a strategy's history cut into folds,
-each judged after costs, the two shown side by side, and the verdict given on the worst
-fold; every fold is a trial the luck rung counts (canon B6, AG-01).
-
-**A card that adds a row (lab/cards/<row>.toml)** is red on GitHub unless the row's own cases fail when any one
-number moves a step and when any part (stop, exit, filter) is left out. Before you ship, run both on your row:
-`tests/unit/test_lab_card_rows.py` and `tests/unit/test_lab_card_rows_proofs.py` with `-k <row>`, and add cases till green.
-
 - [x] The first rung proven: it catches a planted edge and rejects a planted non-edge, after
 - [x] Luck correction counting every trial: a verdict's chance multiplied by the number of
 - [x] Its costs whole: spread, slippage and the sale's own fees, from the desk's one cost
@@ -1978,7 +1970,7 @@ number moves a step and when any part (stop, exit, filter) is left out. Before y
   Measured on main: 0 of its rows stand at 569a450fc.
   Done when: the test runs the page's cases. The wide day down and the narrow day after it: held from day 8, sold on day 13, a second signal on day 10 ignored. A second day not the narrowest, a tie, a first day not the widest, a wide day up, or one day fewer known: nothing.
   {id: rungs-narrowest-day-after-a-wide-down-day-row; outcome: ag; goal: AG; files: lab/block_own_wide_then_narrow.py, manifest/rungs.toml, lab/cards/g2163.toml, tests/unit/test_lab_row_wide_then_narrow.py; evidence: his-2026-12-26; check: tests/unit/test_lab_row_wide_then_narrow.py::test_the_narrowest_day_after_the_widest_down_day_is_bought_and_sold_five_days_on}
-- [ ] **URGENT Each day is given one kind of weather out of four: up, down, choppy or high swing** Part of RB-1118. Replaces rungs-weather-names-one-of-four-kinds. Re-cut of that set-aside box, which was refused only because it brought no failing test; this one brings it. He asked on 28 Dec for five strategies in each of the four kinds, and no strategy can be ranked in a kind until each day has exactly one.
+- [x] **URGENT Each day is given one kind of weather out of four: up, down, choppy or high swing** Part of RB-1118. Replaces rungs-weather-names-one-of-four-kinds. Re-cut of that set-aside box, which was refused only because it brought no failing test; this one brings it. He asked on 28 Dec for five strategies in each of the four kinds, and no strategy can be ranked in a kind until each day has exactly one.
   Must be true: one new function in the weather's own file, four_kinds, gives each day one name: high swing when the swing layer says stormy, else choppy when the chop layer says so, else the trend's own up or down, and warming while any of the three layers is still warming; it reads closes up to that day only and works out nothing the three layers already work out; the trend alone still decides everything it decides today, so no strategy's trades, rank or answer changes. Not in this card: the best-five note ranking by the four kinds, which is the next step once that note's file is free.
   Seen failing: 28 Dec 2026, read on main: the three layers are named apart and nothing gives a day one of the four kinds.
   Done when: the test named in check: plants a rising, a back and forth, a falling and a wild stretch and finds the end of each named up, choppy, down and high swing, a wild day inside a back and forth stretch named high swing, every day before the slowest layer is ready named warming, bars out of order refused, and cutting the history after a day changing no name up to it.
@@ -2034,7 +2026,7 @@ number moves a step and when any part (stop, exit, filter) is left out. Before y
   Measured on main: 0 of its rows stand at 7395f861b.
   Done when: the test runs real weeks of 2024 with made-up closes. A Friday up 1.2 per cent, or one exactly, is held over that one close alone; 0.99 per cent, a fall, and every other weekday as strong buy nothing; a shut Monday sells on Tuesday; a shut Friday buys nothing; two strong Fridays are two trades.
   {id: rungs-strong-friday-bought-until-mondays-close-row; outcome: ag; goal: AG; files: lab/block_own_strong_friday.py, manifest/rungs.toml, lab/cards/g2207.toml, tests/unit/test_lab_row_strong_friday.py; evidence: his-2026-12-26; check: tests/unit/test_lab_row_strong_friday.py::test_a_friday_up_one_per_cent_is_bought_and_sold_at_the_next_close}
-- [ ] **The shared trade manager can sell its part when the price first reaches a set gain on the buy, as Zanger prints it** Part of RB-1122, its next piece: today the part is sold only at a close over the price paid, from a set session on. It can start now: every shared piece it needs is on main and no open box holds its files. Called by: lab.share_exits
+- [x] **The shared trade manager can sell its part when the price first reaches a set gain on the buy, as Zanger prints it** Part of RB-1122, its next piece: today the part is sold only at a close over the price paid, from a set session on. It can start now: every shared piece it needs is on main and no open box holds its files. Called by: lab.share_exits
   Must be true: the plan handed to the trade manager may name a gain, a part of the price paid, given as one more last word of the command; with none named every sale is exactly as today. With one, the part is sold the first day after the buy's day, and not before the plan's first session, whose high reaches the price paid with the gain on it: at that price, or at the day's open when it opens over it. A day that reaches the stop too is taken as stopped first, the worse case of the two unknown inside one bar, and on the buy's own day no part is sold. After the part, the stop moves to the price paid and the rest is trailed as today. Share prices alone, before costs; no mark, rung or row moves.
   Seen failing: 28 Dec 2026, Zanger's republished rule sells a fifth to a third once a share is up 15 to 20 in the hundred, and the trade manager has no way to say it, so his row cannot be written as he printed it.
   Done when: the test named in check: buys 20 shares at 100 with the stop at 95 and finds a quarter sold at 115 the first day the high reaches it and not a cent short of it, at 118 when the day opens there, none sold when the gain is not reached or is reached on the buy's day, the whole sold at 95 when one day reaches both, and the rest sold at the price paid.
