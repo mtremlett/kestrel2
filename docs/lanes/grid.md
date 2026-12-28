@@ -786,3 +786,10 @@ sleep, cut in their run, 6 of 6 cuts printed a FAILED. The stop ends pytest's wo
 before pytest, which calls the test in hand red. Options: ship again until green (refused, A3); no
 cut (the 90 s cap goes); drop what is said after the cut (chosen). No limit moves, and a red said
 before the cut still stops the ship. This box was shipped by the mended `check.py`.
+
+### 2026-12-28 — a stretch of the grind ends itself after five minutes
+
+The command starts no further line five minutes in, once it has tried something new. A line
+already started is finished. grid-week: by his "please always go with recommended to avoid
+waiting for me to attend", restart the job from current main and re-date its wait to the restart
+date plus 7 days; runner ops and docs/PLAN.md, neither a lane's, so left to the runner.
