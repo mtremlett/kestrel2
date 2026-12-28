@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+import json
 from datetime import date
 from pathlib import Path
 
@@ -200,3 +201,42 @@ def test_a_one_share_trade_at_the_schedules_cost_breaks_no_cost_line_and_one_at_
     assert kill_board.cost_broken(line, shares) == ""
     assert kill_board.cost_broken(line, [2 * share for share in shares]).startswith("broken")
     assert "kill_board.one_share_costs(" in inspect.getsource(judge_handoff._record)
+
+
+def test_a_cost_line_kept_with_no_size_reads_unkept_and_is_replaced_once_by_name_with_both_figures(  # noqa: E501 - the box's named check
+    tmp_path: Path,
+) -> None:
+    """RB-1006: a cost line kept before the one-share rule carries no size; it reads as not kept,
+    is replaced once with both figures said, and the other three lines stay exactly as kept."""
+    on, later = date(2026, 12, 20), date(2026, 12, 28)
+    first = kill_board.Board(
+        kill_board.written([100.0, 80.0, 120.0], on),
+        kill_board.cost_written([0.002, 0.004], on),
+        kill_board.turnover_written(3.0, on),
+        kill_board.index_written([0.01, -0.02, 0.03, 0.0], [0.02, -0.01, 0.01, 0.01], on),
+    )
+    kill_board.keep(tmp_path, "dual momentum", first)
+    path = tmp_path / kill_board.DEATH_LINES_FILE
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    stored["dual momentum"]["cost"].pop("size", None)
+    path.write_text(json.dumps(stored), encoding="utf-8")
+    assert kill_board.kept(tmp_path, "dual momentum") is None
+    new_cost = kill_board.cost_written([0.010, 0.020], later)
+    fresh = kill_board.Board(
+        kill_board.written([100.0, 70.0, 130.0], later),
+        new_cost,
+        kill_board.turnover_written(9.0, later),
+        kill_board.index_written([0.02, -0.01, 0.01, 0.0], [0.02, -0.01, 0.01, 0.01], later),
+    )
+    said = kill_board.keep(tmp_path, "dual momentum", fresh)
+    assert said and "dual momentum" in said
+    assert f"{first.cost.cost:.2%}" in said and f"{new_cost.cost:.2%}" in said
+    now = kill_board.Board(first.fall, new_cost, first.turnover, first.index)
+    assert kill_board.kept(tmp_path, "dual momentum") == now
+    other = kill_board.Board(
+        first.fall, kill_board.cost_written([0.03], later), first.turnover, first.index
+    )
+    with pytest.raises(ValueError, match="dual momentum"):
+        kill_board.keep(tmp_path, "dual momentum", other)
+    assert not kill_board.keep(tmp_path, "dual momentum", now)
+    assert kill_board.kept(tmp_path, "dual momentum") == now
