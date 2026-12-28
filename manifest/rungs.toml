@@ -1,6 +1,7 @@
 # THE RUNGS LANE'S MODULES - each with the one thing it owns. Only rungs lane
 # branches edit this file, and only its module lines (tests/guards/test_lanes.py).
 [modules]
+"lab/real_bets.py" = "how many different bets a pot of books holds from their pairwise correlation, today and in a crash, told and never a vote"
 "lab/judge_pot.py" = "a named set of books judged as one pot on its later days: its luck against the ladder's mark, its yearly gain over the market at equal swing, and the share of drawn years inside a 20 per cent fall against 95 in 100"
 "lab/ablation.py" = "the ladder's ablation: each condition of a passing rule dropped in turn on the same days, and one whose days kept in earn no more than those it turned away, by two errors, named idle"
 "lab/share_holes.py" = "an answer judged on shares that still trade today: the companies of its list the store lacks, named and counted, its gain bounded by a full stop lost on each of their trades, and no paper trial while any is missing"
@@ -165,9 +166,11 @@
 "lab/judge_catalogue.py" = "a catalogue rule as the board's holdings: run on each of the ten funds, a ninth of the account in each risky fund it is in after a close, the cash fund never; Grimes's ten the same way and the board's other four at their own weights; its row's next open is the price it trades at; a rule the funds' daily bars cannot feed is refused by name"
 "lab/judge_listing.py" = "every rule the desk has written, one line each, `python -m lab.judge_listing`: judged by the board, or refused with its class of reason and what would feed it; a rule with neither stops it by name; it judges nothing"
 "lab/halting_replay.py" = "every pre-flight check that can halt buying, asked read-only of the store's last 20 held sessions as the next morning would ask it: each answer printed, kept in lab/halting_replays.json with the reason for each RED, and refused while one is missing"
+"lab/death_watch.py" = "each strategy that has bought on paper set beside its own four death lines for the nightly note: its account from its fills, and each broken line told by name; it sells, sends and writes nothing"
 "lab/kill_board.py" = "the kill board's fall line: one and a half times the deepest fall from a high in a strategy's own backtest, dated the day written; a paper record falling past it is named broken, and a backtest that never fell is refused; the four death lines are one dated file per strategy, a ticket is refused without it, and a break names its line"
 "lab/judge_leans.py" = "how a result reads beside its answer without its best fund and without its best year, told and never a vote: no pass mark, rung or door moves"
 "lab/share_rank.py" = "single shares ranked by their gain over a chosen span of sessions on a day, from that day's prices alone, ties by name, a share not yet listed or gone by that day left out"
+"lab/trade_manager.py" = "a share's trade after the buy: the shares sized from the risk, a part sold into strength, the stop then moved to the price paid and the rest sold under an average of closes"
 "lab/share_exits.py" = "a single share's buy on a price reached and its stop filled inside the day from one bar: a gap under the stop sold at the open, a dip at the stop, a day touching both taken at the stop, and a stop wider than the author's widest share skipped"
 "lab/block_weekly.py" = "weekly bars made from a line's daily ones: each week its first open, last close, highest high, lowest low and summed volume, dated its last day, given on its Friday, or once a later week's day is seen"
 "lab/researched_states.py" = "every researched strategy page counted in exactly one state, the furthest it has reached, the counts adding to the total, a page in no state named, and the block the most waiting pages need named next"
