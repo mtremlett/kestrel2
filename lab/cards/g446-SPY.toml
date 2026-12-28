@@ -1,0 +1,149 @@
+card = "trend/g446-old-code-rsi-60-over-sma-50-five-names.md"
+card_sha256 = "2653595c9e26ec58730462a46d15ab64a9ebe672c9754eabac1df3993391373a"
+variant = "the old house code's rule on SPY alone; its numbers untrusted, so no figure is printed"
+lines = ["SPY"] # the code trades five names; the funds are ours
+when = "every_close"
+fill = "next_open"
+prices = "with_dividends"
+entry = "house_fresh_strength"
+exit = "close_under_house_ema"
+stop = "trailing_stop"
+filters = ["bar_or_later"]
+
+[params]
+entry = { n = 14, pct = 60, days = 50 }
+exit = { n = 9 }
+stop = { pct = 4 } # the trail on main
+filters = [{ n = 121 }]
+
+[[cases]] # the page: bought after bar 127, sold after bar 129 on a close under the 9-day average
+before = { bars = 125, close = 100 }
+closes = [
+    99, 102, 102, 100.3,
+]
+wants = [
+    0, 1, 1, 0,
+]
+
+[[cases]] # the page: an RSI under 60 for good, no trade
+before = { bars = 125, close = 100 }
+closes = [
+    99, 100.2, 100.2, 100.2, 100.2, 100.2, 100.2, 100.2, 100.2, 100.2, 100.2, 100.2, 100.2,
+    100.2, 100.2, 100.2, 100.2, 100.2, 100.2, 100.2, 100.2,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+]
+
+[[cases]] # the page: sold after bar 129 by the trail, 107 at 4% or more under 112
+before = { bars = 125, close = 100 }
+closes = [
+    99, 102, 112, 107,
+]
+wants = [
+    0, 1, 1, 0,
+]
+
+[[cases]] # the page: 94 is under its 50-day average, no trade
+before = { bars = 100, close = 100 }
+closes = [
+    90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90,
+    90, 90, 94,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+]
+
+[[cases]] # the page: strong from bar 117, before bar 121, so never on a first day after it
+before = { bars = 115, close = 100 }
+closes = [
+    99, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102,
+    102, 102,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+]
+
+[[cases]] # ours: no close has fallen, an RSI of 50, no trade
+before = { bars = 125, close = 100 }
+closes = [
+    101, 102,
+]
+wants = [
+    0, 0,
+]
+
+[[cases]] # ours: an RSI of 59.9 by 14 days is no trade; by 13 days, or at 59, it would buy
+before = { bars = 125, close = 100 }
+closes = [
+    99, 100.39,
+]
+wants = [
+    0, 0,
+]
+
+[[cases]] # ours: an RSI of 60.0 by 14 days buys; by 15 days, or at 61, it would not
+before = { bars = 125, close = 100 }
+closes = [
+    99, 100.395,
+]
+wants = [
+    0, 1,
+]
+
+[[cases]] # ours: 100.55 is under the 9-day average, 100.592, and over the 10-day's
+before = { bars = 125, close = 100 }
+closes = [
+    99, 102, 102, 100.55,
+]
+wants = [
+    0, 1, 1, 0,
+]
+
+[[cases]] # ours: 100.6 is over the 9-day average and under the 8-day's, 100.656
+before = { bars = 125, close = 100 }
+closes = [
+    99, 102, 102, 100.6,
+]
+wants = [
+    0, 1, 1, 1,
+]
+
+[[cases]] # ours: 108 is 3.6% under 112, held by the 4% trail
+before = { bars = 125, close = 100 }
+closes = [
+    99, 102, 112, 108,
+]
+wants = [
+    0, 1, 1, 1,
+]
+
+[[cases]] # ours: bar 121 is the first that may buy
+before = { bars = 119, close = 100 }
+closes = [
+    99, 102,
+]
+wants = [
+    0, 1,
+]
+
+[[cases]] # ours: strong first on bar 120 is no trade
+before = { bars = 118, close = 100 }
+closes = [
+    99, 102,
+]
+wants = [
+    0, 0,
+]
+
+[[cases]] # ours: 110 leaves the 50 closes on bar 126, the first day 108 pulls the average under 109
+before = { bars = 75, close = 100 }
+closes = [
+    110, 108, 109, 109, 109, 109, 109, 109, 109, 109, 109, 109, 109, 109, 109, 109, 109, 109,
+    109, 109, 109, 109, 109, 109, 109, 109, 109, 109, 109, 109, 109, 109, 109, 109, 109, 109,
+    109, 109, 109, 109, 109, 109, 109, 109, 109, 109, 109, 109, 109, 109, 109, 109,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1,
+]
