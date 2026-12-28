@@ -382,7 +382,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Done when: the test plants a plain line and a line whose old open disagrees with its adjusted line, lets the replacer take one line, and sees the second asked and replaced while the plain one keeps its old row.
   {id: data-old-rows-with-false-opens-replaced-first; outcome: ag; goal: AG; files: lab/headstart_days.py, tests/unit/test_lab_headstart_days.py; evidence: his-2026-12-23; check: tests/unit/test_lab_headstart_days.py::test_old_rows_whose_opens_its_adjusted_twin_disagrees_with_are_replaced_first}
 
-- [ ] **The store check reads nothing for a time frame it never judges, so it leaves the PC to the search sooner** Part of RB-603. Called by: desk.audit, itself the command the nightly store check runs.
+- [x] **The store check reads nothing for a time frame it never judges, so it leaves the PC to the search sooner** Part of RB-603. Called by: desk.audit, itself the command the nightly store check runs.
   Must be true: a line's hour, week, minute and other spans, which the check has always told as not audited, are counted as such without a read of the store. Daily and five-minute bars are summed and judged as now, a venue with no calendar is a fault as now, and the check's line of words is the same to the letter, on a first run and on the next.
   Seen failing: 28 Dec 2026, on main each such span has the line's daily rows summed in the database for an answer that is always nought, on every run.
   Measured on main: 40,469 of the 52,312 reads of a run are for spans never judged, at bc0d3d98e; 1,200 of them took 9.2 seconds. The last two whole runs took 4 and 6 minutes, and the settings search stands still while one runs.
