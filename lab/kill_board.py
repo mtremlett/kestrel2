@@ -266,7 +266,9 @@ def _line(kind: type[_Line], data: dict[str, Any]) -> _Line:
 
 
 def kept(folder: Path, strategy: str) -> Board | None:
-    """The strategy's kept lines, or None when it has none or its cost line names no size."""
+    """The strategy's kept lines, or None when it has none or its cost line names no size. Read only
+    by `keep` and the handoff, both of which treat None as no ticket yet; `keep` then patches the
+    old cost line alone, so the other three lines are never lost."""
     data = _read(folder / DEATH_LINES_FILE).get(strategy)
     if data is None or "size" not in data["cost"]:
         return None
@@ -297,7 +299,7 @@ def keep(folder: Path, strategy: str, board: Board) -> str | None:
         old["cost"] = _stored(board)["cost"]
         said = (
             f"{strategy}: cost line kept at {old_cost:.2%} before one share is replaced by "
-            f"{board.cost.cost:.2%}"
+            f"{board.cost.cost:.2%}; the other three lines stay as kept"
         )
     _keep(path, json.dumps(everything, indent=1, sort_keys=True))
     return said
