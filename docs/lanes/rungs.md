@@ -1,11 +1,7 @@
 # The rungs lane
 
-The rungs lane's own decisions, each a dated `###` entry saying what was decided, the
-options, why, and the evidence; newest last. Only this lane's scribe writes here, so no
-other lane's pull request touches these lines. Held to a size a session reads whole
-(`BUDGET.json`, `max_lines_per_lane_doc`): when it is full, the scribe folds the oldest
-settled entries into one short summary entry; git keeps every word.
-## Decisions
+The rungs lane's own decisions, each a dated `###` entry saying what was decided, the options, why, and the evidence; newest last. Only this lane's scribe writes here, so no other lane's pull request touches these lines. Held to a size a session reads whole
+(`BUDGET.json`, `max_lines_per_lane_doc`): when it is full, the scribe folds the oldest settled entries into one short summary entry; git keeps every word. ## Decisions
 
 ### 2026-11-13 to 22 Nov — folded: the first rungs and the lane's early boxes (#65-#1587)
 Settled entries folded by the scribe (git keeps every word); each is one decision per box, all taken as the recommended option under his standing ruling of 13 November:
@@ -796,3 +792,6 @@ Options: (a) sum each rule's percent of its own capital, (b) sum pounds a day ov
 - His 28 Dec ask: up, down, choppy and high-swing weather; his 13 Nov ruling: "please always go with recommended". Options: (a) net move over the last weeks against the sum of the daily moves; (b) crossings of a moving average. Took (a), `weather.chop`: 20 sessions, choppy under 0.3 of the distance travelled or when nothing moved, a rise and a fall alike; it gates no trade. The 20 and 0.3 are unfitted first values. Check: `test_chop_labels_are_the_hand_worked_ones_and_future_blind`.
 ### 2026-12-28 — a paper trial's yearly turnover (rungs-nightly-note-names-a-paper-trial-past-its-death-line, RB-788)
 - The card ends a sold-out trial's account at its last sale and its test read one seven-session trip as 60 to 95 times a year; the blind review of 96e87fdb8 blocked both, for any young trial would be named broken. His 13 Nov ruling: "please always go with recommended". Options: (a) the card's window; (b) say nothing of turnover in the first year; (c) every session since the first buy, those in cash too as the backtest's own line counts them, over a full year at the least. Took (c): what is traded already is the least a first year can show, so real churn is still told early. The card's test moves from 60-95 to 1.9-2.1 times, the same trade by hand; the fall and the index keep the card's window. Check: `test_a_years_trading_counts_the_sessions_in_cash_and_never_less_than_a_year`.
+### 2026-12-28 — the first piece of the trade manager (rungs-one-trade-manager, RB-1122)
+- Money: (a) convert dollar prices to pounds; (b) price units, a dollar share told as such. Took (b) (his 13 Nov: "please always go with recommended"): the pound's rates stop at the ladder's end; converting is a later card.
+- A part that rounds to no share: (a) the stop still moves and the trail starts; (b) neither. Took (a): the plan's day has come. An average with too few closes refuses, never "not under".
