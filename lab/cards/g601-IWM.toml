@@ -1,0 +1,37 @@
+card = "reversal/g601-old-code-three-lower-highs-lows-dip.md"
+card_sha256 = "f9d2ee8f4e351e337ee8273151c9a0bfb579b110830b0df053aff0e747f0ad63"
+variant = "the old house code's rule, IWM or out; its numbers untrusted, so no figure is printed"
+lines = ["IWM"] # the code trades every ticker; the fund is ours
+when = "every_close"
+fill = "next_open" # ours: the next open
+prices = "with_dividends" # ours: the desk's bars, dividends in
+entry = "lower_run"
+exit = "close_over_prior_high"
+stop = "no_stop"
+filter = "close_above_average"
+params = { entry = { n = 3 }, filter = { n = 200 } }
+
+[[cases]] # the page: in on the third lower high and low; a close at the high held, out over it
+before = { bars = 200, close = 90, beyond = 1 }
+bars = [[90.9, 88.9, 90.5], [90.8, 88.8, 90.4], [90.7, 88.7, 90.3], [90.8, 88.6, 90.7], [91.2, 89, 91]]
+wants = [0, 0, 1, 1, 0]
+
+[[cases]] # the page: the second high not lower, no run of three, nothing bought
+before = { bars = 200, close = 90, beyond = 1 }
+bars = [[90.9, 88.9, 90.5], [91, 88.8, 90.4], [90.7, 88.7, 90.3], [90.6, 88.6, 90.2]]
+wants = [0, 0, 0, 0]
+
+[[cases]] # the page: the third low not lower, nothing bought
+before = { bars = 200, close = 90, beyond = 1 }
+bars = [[90.9, 88.9, 90.5], [90.8, 88.8, 90.4], [90.7, 88.8, 90.3]]
+wants = [0, 0, 0]
+
+[[cases]] # the page: the run of three under the 200-day average buys nothing
+before = { bars = 200, close = 100, beyond = 1 }
+bars = [[90.9, 88.9, 90.5], [90.8, 88.8, 90.4], [90.7, 88.7, 90.3], [90.6, 88.6, 90.2]]
+wants = [0, 0, 0, 0]
+
+[[cases]] # ours: 199 bars known by the third, no 200-day average yet; the fourth has one
+before = { bars = 196, close = 90, beyond = 1 }
+bars = [[90.9, 88.9, 90.5], [90.8, 88.8, 90.4], [90.7, 88.7, 90.3], [90.6, 88.6, 90.2]]
+wants = [0, 0, 0, 1]
