@@ -15,9 +15,10 @@ FUNDS = {"g601-SPY": "SPY", "g601-QQQ": "QQQ", "g601-IWM": "IWM"}  #: each row a
 
 def _held(name: str, shapes: list[Shape]) -> list[int]:
     """The days, the first being 1, after whose closes the row is in; weekdays from a Monday."""
+    days = [date(2018, 1, 8) + timedelta(n // 5 * 7 + n % 5) for n in range(len(shapes))]
     bars = [
-        Bar(date(2018, 1, 8) + timedelta(n // 5 * 7 + n % 5), *(Decimal(str(p)) for p in ohlc), v)
-        for n, (*ohlc, v) in enumerate(shapes)
+        Bar(day, Decimal(str(o)), Decimal(str(h)), Decimal(str(lo)), Decimal(str(c)), v)
+        for day, (o, h, lo, c, v) in zip(days, shapes, strict=True)
     ]
     wants = card_rows.one(name).asked([bars], tuple(bar.day for bar in bars))[:, 0]
     return [n for n, want in enumerate(wants, 1) if want]
