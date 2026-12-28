@@ -1,4 +1,0 @@
-- [ ] **URGENT The golden cross is held to the figure Arthur Hill printed** Part of RB-832. Part of the check that every known rule reproduces its author's figure.
-  Must be true: the reproduction list holds Hill's figure (StockCharts, April 2018: SPY, April 1993 to April 2018, warmed by the index, open positions counted at both ends; 22 crosses, one loser, almost 10 per cent a year, a fall of 19), and the command tells the desk's figures beside his, a miss told as a miss. No tolerance is widened to pass it.
-  Seen failing: 28 Dec 2026, on main the reproduction list holds no figure for trend_50_200. Done when: the test finds the figure in the list and the command's line naming both.
-  {id: rungs-golden-cross-held-to-hills-figure; outcome: ag; goal: AG; files: lab/reproduce.py, tests/unit/test_lab_reproduce_golden_cross.py; evidence: his-2026-12-22; check: tests/unit/test_lab_reproduce_golden_cross.py::test_the_golden_cross_is_told_beside_hills_printed_figure}

@@ -1,4 +1,0 @@
-- [ ] **URGENT A row can test each pick on its own, its share staying in cash when it fails** Part of RB-1032. Seven pages wait for this (RP127 RP130 g1404 g2493 g2494 g3235 and others).
-  Must be true: a row may say that each picked fund must pass a named test of its own; a pick that fails is not replaced and its share stays in cash; a row that does not say so holds what it held.
-  Seen failing: 28 Dec 2026, read on main: a row's else names other funds for the whole choice, so no pick can be dropped to cash alone. Done when: the test plants three funds, picks two, fails one and finds one share held and one in cash.
-  {id: grid-row-each-pick-tested-else-cash; outcome: ag; goal: AG; files: lab/card_rows.py, tests/unit/test_lab_card_rows.py; evidence: his-2026-12-22; check: tests/unit/test_lab_card_rows.py::test_a_pick_that_fails_its_test_leaves_its_share_in_cash}
