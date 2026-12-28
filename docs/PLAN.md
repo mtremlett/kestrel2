@@ -433,11 +433,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Measured on main: 40,469 of the 52,312 reads of a run are for spans never judged, at bc0d3d98e; 1,200 of them took 9.2 seconds. The last two whole runs took 4 and 6 minutes, and the settings search stands still while one runs.
   Done when: the test's line with a day, an hour and a minute has its rows summed for the day alone, on both of two runs, and both say the same words with 2 lines not audited.
   {id: data-audit-reads-nothing-for-a-span-it-never-judges; outcome: fl; goal: enabler; files: desk/audit.py, tests/unit/test_audit_skips_unread_spans.py; evidence: records-2026-12-28; check: tests/unit/test_audit_skips_unread_spans.py::test_a_span_the_audit_never_judges_costs_it_no_read_of_the_store}
-
-
-
-
-
+- [ ] **The greenkeeper's first step, the broker asks for missing history, stops at the job's one deadline too, so the job ends itself before the runner kills it** Part of RB-702. Its row RB-1105: the greenkeeper job still dies at 3,300 seconds because its first step, the asks for missing history, ignores the job's deadline that only its later steps obey. Measured on main: the job's deadline of 2,400 seconds is not handed to its first step at eaa6f66e7.
+  Must be true: once the job's one deadline set at its start is spent, the first step asks the broker for nothing more and the asks left are made by the next run; with time left every ask is made as now.
+  Seen failing: 28 Dec 2026, the greenkeeper job failed three times in a day with no end after 3,300 seconds although its later steps stop at their deadline; read on main, the first step is handed the job's ask limit but not its deadline.
+  Done when: the test sees the asks stop at the deadline with the rest left for the next run, the job handing its deadline to the first step, and every ask made when time is left.
+  {id: data-greenkeeper-first-asks-stop-at-the-jobs-one-deadline; outcome: fl; goal: FL; files: desk/history.py, desk/history_write.py, tests/unit/test_history_write.py; evidence: job-greenkeeper; check: tests/unit/test_history_write.py::test_the_greenkeepers_first_asks_stop_at_the_jobs_one_deadline}
 
 ## Phase 2 — the money path, in simulation
 
