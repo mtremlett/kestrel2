@@ -1,0 +1,80 @@
+card = "trend/g1355-our-20-day-hull-average-turns.md"
+card_sha256 = "162a6e718408883d4321ac28dbef4e915e056629d1654497f5ef4703447e5418"
+# printed: no figure at all; never read here
+variant = "Hull's turning points as the signals, our 20 days, IWM long only, next open"
+lines = ["IWM"]
+when = "every_close"
+fill = "next_open" # the page does not say when it fills; the next open is ours
+prices = "with_dividends" # ours: the desk's bars, dividends in
+entry = "hull_turns_up"
+exit = "hull_turns_down"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { n = 20 }, exit = { n = 20 } }
+
+[[cases]] # the page's: down 0.5 a day to 87.5 on day 26, up 1 to 95.5, down 1: in 29 to 37
+closes = [
+    100, 99.5, 99, 98.5, 98, 97.5, 97, 96.5, 96, 95.5, 95, 94.5, 94, 93.5, 93, 92.5, 92, 91.5, 91,
+    90.5, 90, 89.5, 89, 88.5, 88, 87.5, 88.5, 89.5, 90.5, 91.5, 92.5, 93.5, 94.5, 95.5, 94.5,
+    93.5, 92.5, 91.5, 90.5, 89.5, 88.5,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 0, 0, 0, 0,
+]
+
+[[cases]] # the page's: sixty closes rising by one, the first move up, so no turn: no trade
+closes = [
+    100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118,
+    119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137,
+    138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156,
+    157, 158, 159,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+]
+
+[[cases]] # the page's: sixty closes all at 100, the average never moving: no trade
+closes = [
+    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    100, 100, 100,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+]
+
+# ours: 30 days at 100, then walks found to tell each 20 from one a day away
+[[cases]] # a buy of 19 days would buy elsewhere
+before = { bars = 30, close = 100 }
+closes = [99, 98, 96, 94, 97, 95, 92, 94, 93, 95, 96, 95, 98, 99, 98]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1]
+
+[[cases]] # a buy of 21 days would buy elsewhere
+before = { bars = 30, close = 100 }
+closes = [97, 100, 98, 99, 102, 101, 102, 101, 104, 103, 104, 101, 100, 103, 105, 104]
+wants = [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1]
+
+[[cases]] # a sell of 19 days would sell elsewhere
+before = { bars = 30, close = 100 }
+closes = [97, 99, 101, 104, 102, 101, 98, 100, 103, 100]
+wants = [0, 0, 0, 1, 1, 1, 1, 0, 1, 1]
+
+[[cases]] # a sell of 21 days would sell elsewhere
+before = { bars = 30, close = 100 }
+closes = [98, 99, 102, 99, 96, 98, 95, 94, 96, 93, 95, 93, 90]
+wants = [0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # a still average keeps its way: bought as it comes back up, kept at 88
+before = { bars = 30, close = 100 }
+closes = [
+    96, 92, 88, 88, 88, 88, 88, 88, 88, 88, 88, 88, 88, 88, 88, 88, 88, 88, 88, 88, 88, 88, 88,
+    88, 88, 88, 88, 88, 88, 88, 88, 88, 88,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1,
+]
