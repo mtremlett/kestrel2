@@ -1033,6 +1033,11 @@ check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1,
   Seen failing: 28 Dec 2026, the hourly message tells only lines with no fresh price and never which span of bars is late; the soak row asks for it.
   Done when: the test feeds the hour's newest bar of each span and sees one late, one missing and one on time told exactly so, and nothing when the market is shut.
   {id: paper-hourly-names-each-late-or-missing-bar-span; outcome: fl; goal: FL; files: desk/pnl.py, tests/unit/test_pnl_fresh.py; evidence: his-2026-12-27; check: tests/unit/test_pnl_fresh.py::test_each_bar_span_late_or_missing_is_named_and_one_on_time_is_not}
+- [ ] **Each evening one message says what the intraday soak trades cost him, stamp duty named apart, and which of them was not sold by the close** Part of RB-1125: the soak's strategies trade one share each as a test of the machine, and his message tells only how many of their orders were filled.
+  Must be true: once every market the day's intraday soak trades were in has shut, one short message, sent once and under 200 characters, says it is a machinery test and not evidence, how many of its strategies traded, their whole cost in pounds and the stamp duty within it (nil said as nil), each priced from the soak's own list of lines, and names each line still held with the strategy holding it, or says all were flat; the daily machinery trades are not counted in it, and a day with no intraday soak trade sends nothing.
+  Seen failing: 28 Dec 2026, a day of soak trades with one line left unsold after the close sends no word of the costs, the stamp duty or the line left held.
+  Done when: the test records one strategy's bought and sold share and another's unsold share, runs the desk's evening message step twice, and sees one message with the ledger's own cost and stamp duty and the unsold line named; it sees none while the market is open, none on a day without such trades, and flat told when all were sold.
+  {id: paper-soak-evening-costs-duty-and-flat-by-the-close; outcome: fl; goal: FL; files: desk/running_say.py, tests/unit/test_running_say_soak.py; evidence: his-2026-12-27; check: tests/unit/test_running_say_soak.py::test_the_soaks_costs_stamp_duty_and_unsold_line_are_told_once_after_the_close}
 
 ## Phase 4 — the ladder
 
