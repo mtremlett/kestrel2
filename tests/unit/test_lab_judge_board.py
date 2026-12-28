@@ -566,8 +566,10 @@ def test_a_month_end_form_is_walked_forward_on_its_own_month_end_holdings(
     built: Built, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The walk rung reads a month-end name on its month-end holdings, which a later close never
-    changes in an earlier row, and its daily form on its own."""
+    changes in an earlier row, and its daily form on its own; the smooth fund given a swing, else
+    sized by its risk it holds the whole account and the walk stops it as too good."""
     closes = built.closes()
+    closes[:, 0] = closes[:, 0] * (1 + 0.01 * (-1) ** np.arange(len(closes)))
     days = tuple(DAYS[-len(closes) :])
     monkeypatch.setattr(judge_rung_walk, "OWN_YEARS", 1)
     monkeypatch.setattr(judge_rung_walk, "YEAR", len(closes) // 4)

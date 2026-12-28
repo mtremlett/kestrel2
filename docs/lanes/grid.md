@@ -741,3 +741,5 @@ restart is runner ops and PLAN is not this lane's; this session did not restart 
 - *Restart the week job, re-date its wait.* Chosen "please always go with recommended": restart; the job and PLAN are the runner's, not done here.
 
 ## 28 Dec: grid-week restart left to the runner (ruling "always go with recommended"); PLAN not ours. The combination search counts its picking looks (picked_from).
+- 28 Dec (#8301): the board's walk test gives its smooth fund a swing; sized by risk, a fund that
+  never moves takes the whole account and reads too good (13.4 a year). Grid-week restart: as above.
