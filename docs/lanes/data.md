@@ -286,3 +286,11 @@ gives no company name, so the symbol stands there. Options for one spoiled value
 answer by the figure's name (the box's words), or drop that figure. Took the refusal.
 The reader of the regulator's own file is removed (its site is not a listed address) and
 `accounts_store` keeps what `read_reported` gives: one reader for one job.
+
+### 2026-12-28 — a company's filings asked of the listed free service (RB-1087)
+(data-company-figures-asked-through-the-store-that-calls-it) Options: a company with no filing of
+either kind is named and owed (chosen: "could not tell" is not "none"), or kept as having no figures.
+A refusal other than "slow down" names that company and asks the next. A page keeps the service's
+symbol, and an answer for another company number is refused rather than relabelled.
+Broker-silence (data-quality-broker-silence), his "always go with recommended": the pattern-15 twin
+line naming `desk/backfill.py` is now on main; the reopened fix is that box's, not this change's.
