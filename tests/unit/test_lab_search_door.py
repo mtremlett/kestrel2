@@ -225,9 +225,10 @@ def test_the_nine_names_are_found_counted_as_tries_and_each_waits_or_keeps_the_c
             assert np.array_equal(cut, whole[:stop]), (name, stop)
 
 
-#: the four's holdings on whole-number closes, as read on main before the door (729590b0)
+#: the four's holdings on whole-number closes, as read on main before the door (729590b0);
+#: the trend blend's re-read once it sized each kind by its own risk (RB-741, #8301)
 AS_BEFORE = {
-    "trend blend": "d611e4921bacaf98",
+    "trend blend": "1f402a8bcd31054c",
     "dual momentum": "5574cd5c0c701a05",
     "asset-class ranking": "8410643eb236f4b2",
     "ten-month average": "70e9819bee06ca25",
