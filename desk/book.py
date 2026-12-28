@@ -244,8 +244,8 @@ def send(
     moves and the pounds traded, the gate also refuses a buy past a limit (orders.gate; None
     checks nothing); a desk buy past its share of the capital is refused (O236 (d)).
     Ten orders in the last minute, the moments given or those the send kept, hold the next."""
-    now, path = now or datetime.now(UTC), root / "sent_moments.csv"
-    held = _held(order, _moments(path) if sent is None else sent, now)
+    path = root / "sent_moments.csv"
+    held = _held(order, _moments(path) if sent is None and now else sent, now)
     judged = partial(collect, lines=(*TRADED, order.line), settings=settings, tell=tell)
     try:  #: every broker read before the place: nothing placed by this send, it ends alone
         limits = standing, exposure, moves, traded
@@ -259,7 +259,8 @@ def send(
             report = _place(root, broker, order, tell, judged)
         except Disconnected as lost:  #: never received: stated, and sent again next time
             return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
-        _note_moment(path, now)
+        if now:  #: a drill's or an order test's send gives no moment, and is never counted
+            _note_moment(path, now)
     filled, short = sum(abs(f.quantity) for f in report.fills), report.reason is not None
     try:
         judged(root, broker)  #: a stop sold on its buy's day

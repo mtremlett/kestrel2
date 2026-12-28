@@ -249,7 +249,6 @@ def test_a_desk_that_died_mid_send_has_what_it_left_working_cancelled_before_it_
         book.STOPS,
         book.CANCELS,
         book_parts2.SIZE_FILE,
-        "sent_moments.csv",
     }, "a note left"
 
 
