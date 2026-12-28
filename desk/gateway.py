@@ -36,7 +36,7 @@ from desk.venues import uk_time
 FROM, RESTART, UNTIL = time(2, 55), time(3), time(3, 15)
 #: The weekly login, on a UK clock: its day, the hour by which the broker's weekend reset is
 #: over (01:00 in New York: 05:00 or 06:00 here), and the hour he wakes (docs/DECISIONS.md).
-SUNDAY, RESET, WAKES = 6, time(6), time(8)
+SUNDAY, WAKES = 6, time(8)
 Knock = Callable[[], object]  #: what asks the gateway whether it is ready; it raises if not
 
 ANSWERED = "the paper Gateway answered the desk's knock"
@@ -46,16 +46,12 @@ WAITING = (
 )
 UNWELL = "the paper Gateway is there but did not say it is ready: {}"
 SILENT = (
-    f"The paper Gateway does not answer: {{}}. This is outside the {FROM:%H:%M} to "
-    f"{UNTIL:%H:%M} the desk allows for its daily restart. The Gateway is restarted through "
-    "its IBC task with his saved login, and no order is sent until it answers; only a refused "
-    "login needs his credentials (the desk keeps no password)."
+    "The paper Gateway does not answer: {}. No order is sent until it answers. "
+    "The desk keeps no password; only a refused login needs his credentials."
 )
 WEEKLY = (
-    "Sunday: the paper Gateway's weekly login is due. After its weekend reset the broker asks "
-    f"for the password again: the Gateway is restarted through its IBC task after {RESET:%H:%M} "
-    "with his saved login; the desk keeps no password and tries none. Only a refused login "
-    f"needs his credentials, and the desk will say so before its {RESTART:%H:%M} restart tonight."
+    "Sunday: the paper Gateway's weekly login is due. The desk keeps no password; "
+    "only a refused login needs his credentials."
 )
 
 
