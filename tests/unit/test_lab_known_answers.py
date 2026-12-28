@@ -212,9 +212,9 @@ def test_a_rung_that_refuses_fewer_than_stated_is_red_by_name(
 
 
 def test_a_coin_toss_is_kept_from_real_money_by_a_rung_that_votes_and_its_silence_is_red() -> None:
-    """What four rungs refuse of coin tosses is stated, and only the market rung of them votes
-    (O742). Once it lets coin tosses by, the ladder's own join gives them real money: red twice. A
-    walk that refuses them again, or a true 1.0 the market refuses, is red too."""
+    """What four rungs refuse of coin tosses is stated, and only the market and chance of them
+    vote (O742, RB-1092). Once both let coin tosses by, the ladder's own join gives them real
+    money: red. A walk that refuses them again, or a true 1.0 the market refuses, is red too."""
     refuses = known_answers.SAID_BEFOREHAND["no-skill"].refuses
     floors = {rung for rung, (least, _) in refuses.items() if least}
     assert floors == {"luck", "survival", "chance", "market"}
@@ -223,15 +223,18 @@ def test_a_coin_toss_is_kept_from_real_money_by_a_rung_that_votes_and_its_silenc
         said = {r: judge_final.Said(r not in refused, 1.0, 3.0, 0.5) for r in ASKED}
         return judge_final.final(ASKED, said)
 
-    assert joined(floors).refused == ("market",)
-    slipped = joined(floors - {"market"})
+    assert joined(floors).refused == ("chance", "market")
+    assert joined(floors - {"market"}).refused == ("chance",), "a second lock"
+    slipped = joined(floors - {"chance", "market"})
     assert slipped.verdict is Verdict.PASSED
     good = _as_stated()
     assert min(refuses[rung][0] for rung in floors) >= 17
     through = tuple(
-        Answer(slipped.verdict, tuple(floors - {"market"}), ASKED, 0.3) for _ in good["no-skill"]
+        Answer(slipped.verdict, tuple(floors - {"chance", "market"}), ASKED, 0.3)
+        for _ in good["no-skill"]
     )
     assert known_answers.faults(good | {"no-skill": through}) == (
+        "chance lets books of no skill by: refused 0 of 20 no-skill, at least 18",
         "market lets books of no skill by: refused 0 of 20 no-skill, at least 18",
         "20 of 20 books of no skill were let through",
     )

@@ -347,7 +347,8 @@ def test_a_raised_count_of_tries_raises_the_luck_mark_the_command_judges_at(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Through the command: a strategy whose luck figure passes the 3.16 of one try fails once
-    many rules were tried, and its row prints the raised mark."""
+    many rules were tried, and its row prints the raised mark. The market's mark, every other rung
+    and the final answer are the same words as with none tried (O860)."""
     from datetime import timedelta
     from decimal import Decimal
 
@@ -385,6 +386,9 @@ def test_a_raised_count_of_tries_raises_the_luck_mark_the_command_judges_at(
     assert (
         f"luck no (mark {mark})" in raised and f"luck figure {figure:.2f} (mark {mark})" in raised
     )
+    alone = jb.command(door, RAN)[0]
+    assert "(mark 3.16)" in alone and "(left 3.0)" in alone and "(left 3.0)" in raised
+    assert raised.partition(jb.FINAL)[2] == alone.partition(jb.FINAL)[2] != ""
 
 
 def test_the_command_fails_the_years_of_a_strategy_whose_edge_died_five_years_ago(
@@ -585,9 +589,10 @@ def test_a_month_end_form_is_walked_forward_on_its_own_month_end_holdings(
 def test_the_board_joins_a_rows_find_under_the_count_of_tries_its_own_record_holds(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """RB-923: one planted answer, luck short at 2.5. A row whose record lists no other setting
-    passes as now; the same row listed as the best of 1,000 is refused, luck named; one whose
-    record cannot give its count is refused by name, never read as one try."""
+    """His 28 Dec (O860), over RB-923: one planted answer, luck short at 2.5. A row whose record
+    lists no other setting passes, and so does the same row with 2 or 999 more tries on record,
+    its own earlier runs among them; a record that is no count is still refused by name. (Its name
+    is a ticked box's, kept.)"""
     folder, prices = map(request.getfixturevalue, ("cards", "store"))
     planted = {r.name: judge_final.Said(True) for r in jb.BOARD_RUNGS} | {
         "costs": judge_final.Said(True, 0.06, 0.05),
@@ -596,10 +601,9 @@ def test_the_board_joins_a_rows_find_under_the_count_of_tries_its_own_record_hol
     }
     monkeypatch.setattr(jb, "_asked", lambda _name, rung, *_, **__: planted[rung.name].passed)
     monkeypatch.setattr(jb, "_said", lambda _name, rung, *_: planted[rung.name])
-    _write(folder, "g2", "SPY", "next_open", more="tried = 0")
-    assert "; final: passed;" in jb.command(prices, RAN, only="g2")[0]
-    _write(folder, "g2", "SPY", "next_open", more="tried = 999")
-    assert "; final: refused by luck;" in jb.command(prices, RAN, only="g2")[0]
+    for tried in (0, 2, 999):
+        _write(folder, "g2", "SPY", "next_open", more=f"tried = {tried}")
+        assert "; final: passed;" in jb.command(prices, RAN, only="g2")[0], tried
     _write(folder, "g2", "SPY", "next_open", more="tried = -1")
     with pytest.raises(ValueError, match="g2: tried: -1 is no whole number"):
         jb.command(prices, RAN, only="g2")

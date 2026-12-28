@@ -88,7 +88,7 @@ def _chance(h: Holdings, marks: Marks) -> Figure:
 def _market(h: Holdings, marks: Marks) -> Figure:
     """What is left after SPY and every fund it held, in errors from nothing."""
     got = judge_rung_market.left(h)
-    return None if got is None else got[0], max(marks["left"], judge_rung_market.BATCH_MARK)
+    return None if got is None else got[0], max(marks["left"], judge_rung_market.REAL_MONEY)
 
 
 def _crash(h: Holdings, marks: Marks) -> Figure:
@@ -259,10 +259,10 @@ def candidates(rows: Mapping[str, Mapping[str, Any]], tries: int) -> tuple[float
     """The false discovery mark over every strategy tried (`judge_tries.found`), never under the
     market rung's least, and the strategies picked by it, best first: what each has left beyond the
     market clears it and is worth having, and no other rung that votes refused it. A pick opens no
-    door: real money asks the strictest mark, paper its own (his 27 Dec, O835)."""
+    door and a miss shuts none: real money asks one fixed bar, whatever was tried (O835, O860)."""
     left = {n: r["rungs"][MARKET][1] for n, r in rows.items() if r["rungs"].get(MARKET)}
     read = {n: float(figure) for n, figure in left.items() if figure is not None}
-    mark = max(judge_rung_market.BATCH_MARK, judge_tries.found(read.values(), tries))
+    mark = max(judge_rung_market.REAL_MONEY, judge_tries.found(read.values(), tries))
     quiet = {*judge_final.LABELS, judge_final.SURVIVAL, MARKET}
 
     def stands(name: str) -> bool:
@@ -277,12 +277,12 @@ def candidates(rows: Mapping[str, Mapping[str, Any]], tries: int) -> tuple[float
 
 
 def picked(rows: Mapping[str, Mapping[str, Any]]) -> str:
-    """The candidates in words, with the two marks and the count of tries both are read from."""
+    """The candidates in words, with their mark, the count of tries it is read from, and the bar."""
     tries = max(judge_catalogue_tries.ledger(), len(rows))
     mark, names = candidates(rows, tries)
     return (
         f"CANDIDATES {len(names)} at {mark:.2f} errors beyond the market (false discovery over "
-        f"{tries} tried; real money asks {judge_catalogue_tries.real_money():.2f}): "
+        f"{tries} tried; real money asks {judge_rung_market.REAL_MONEY:.2f}, whatever was tried): "
         + (", ".join(names) or "none")
     )
 
