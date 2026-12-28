@@ -1062,6 +1062,11 @@ check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1,
   Measured on main: 1 share left held of 1 at 30b31ca31.
   Done when: the test buys one share for a machinery test beside the desk's own shares in the same line, gives no more bars, and sees nothing sold an hour before the close, only the one machinery share sold three minutes before it under the test's name, and nothing more sent by a second step.
   {id: paper-intraday-soak-share-sold-before-the-close-without-its-bar; outcome: fl; goal: FL; files: desk/running.py, desk/running_parts.py, tests/unit/test_running_soak_flat.py; evidence: his-2026-12-28; check: tests/unit/test_running_soak_flat.py::test_a_soak_share_is_sold_before_the_close_though_its_last_bar_never_came}
+- [ ] **Each hour his message names the parts of each market's day that no order test has proven in the last seven days** Part of RB-1115, the report of what is not proven; the rota that chooses the test trades is a later card.
+  Must be true: the order-test words of the hourly message say, for London and for New York, which of the opening, middle and closing third of the session has had no clean order test in the last seven days, and say nothing of it when all six are proven. A failed or part-run test proves nothing. No order, hour of a test or rule changes.
+  Seen failing: 28 Dec 2026, he asked for order tests spread over the day; on main the message tells only how many runs were clean in a row, so a week with no test near any close reads the same as a week that covered it.
+  Done when: the test keeps a week of runs with no clean one in London's middle or close or in New York's middle, and finds those three named and no other; with all six proven it finds no such line.
+  {id: paper-order-test-parts-of-the-day-not-proven-told; outcome: fl; goal: FL; files: desk/conformance_tape.py, tests/unit/test_conformance_parts_of_day_told.py; evidence: his-2026-12-28; check: tests/unit/test_conformance_parts_of_day_told.py::test_the_hourly_line_names_each_part_of_the_session_no_clean_order_test_reached_this_week}
 
 ## Phase 4 — the ladder
 
