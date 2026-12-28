@@ -714,20 +714,21 @@ def test_a_stray_left_over_a_shut_market_carries_yesterdays_cause_and_one_with_a
     assert simcity_world.excused(kept, {"ERNS"}, even, uneven) == "", "shares moved"
 
 
+def _bar(close: str) -> Bar:
+    price = Decimal(close)
+    return Bar(date(2026, 12, 23), price, price, price, price, 100)
+
+
 def test_seeds_with_no_night_are_set_beside_their_own_baseline_on_the_same_bars_alone(
     tmp_path: Path,
 ) -> None:
     """`keep_baseline` writes the night, its commit, the files taken from a later day and a
-    fingerprint of each line's bars; `with_baseline` gives the nights to be judged beside, the
+    fingerprint of each line's bars; `judged_beside` gives the nights to be judged beside, the
     baseline among them only if every seed, dealing, line and bar is the same, and what it says
     (RB-899)."""
 
-    def bar(close: str) -> Bar:
-        price = Decimal(close)
-        return Bar(date(2026, 12, 23), price, price, price, price, 100)
-
     seeds, dealt = simcity_night.mark(range(40), ("VUSA", "CSPX")), "one way"
-    bars = {"VUSA": (bar("90"),), "CSPX": (bar("600"),)}
+    bars = {"VUSA": (_bar("90"),), "CSPX": (_bar("600"),)}
     others = [
         simcity_night.Past(
             "2026-12-25", 40, "GREEN", {"apart": 5},
@@ -741,12 +742,11 @@ def test_seeds_with_no_night_are_set_beside_their_own_baseline_on_the_same_bars_
     def red(count: int, held: Mapping[str, tuple[Bar, ...]], asked: str = seeds, how: str = dealt,
             nights: list[simcity_night.Past] = others) -> tuple[tuple[str, ...], str]:  # fmt: skip
         rows = {"apart": simcity_night.Finding(count, 19)}
-        beside, said = simcity_night.with_baseline(tmp_path, nights, asked, how, held)
+        beside, said = simcity_night.judged_beside(tmp_path, nights, asked, how, held)
         return simcity_night.alarms(rows, 40, beside, asked, how), " ".join(said)
 
     alone = simcity_night.alarms({"apart": simcity_night.Finding(16, 19)}, 40, others, seeds, dealt)
     assert alone[0].startswith("DOUBLED: apart (was 5, now 16"), "today's false alarm"
-
     alarms, said = red(16, bars)
     assert alarms == (), "a night like its baseline raises nothing"
     assert "f1611aa8e" in said and "desk/lines.py" in said, "it names its commit and later files"
@@ -754,18 +754,15 @@ def test_seeds_with_no_night_are_set_beside_their_own_baseline_on_the_same_bars_
     tonight = _made({"apart": simcity_night.Finding(16, 19)})
     made = simcity_night.ended(tmp_path, NOW, others, tonight, seeds, dealt, bars)
     assert made.green and "f1611aa8e" in made.words(), "the night ends green, saying its baseline"
-
-    moved = {**bars, "CSPX": (bar("600.01"),)}
+    moved = {**bars, "CSPX": (_bar("600.01"),)}
     alarms, said = red(16, moved)
     assert alarms == alone, "one bar moved: judged as it is today"
     assert "CSPX" in said and "VUSA" not in said, "it says which line's bars moved"
-
     fewer = {"VUSA": bars["VUSA"]}
     assert red(16, fewer)[0] == alone, "a line gone: not used"
     assert red(16, bars, how="another way")[0] == (), "no night dealt so: none beside it, as today"
     other = simcity_night.mark(range(1, 41), ("VUSA", "CSPX"))
     assert red(16, bars, asked=other)[0] == alone, "one seed apart: not used"
-
     print_ = simcity_night.fingerprint(bars)
     own = [*others, replace(lived, at="2026-12-26", rows={"apart": 4}, bars=print_)]
     (rise,) = red(16, bars, nights=own)[0]
@@ -776,19 +773,18 @@ def test_a_baseline_kept_under_code_he_did_not_approve_is_set_aside_by_name(
     tmp_path: Path,
 ) -> None:
     """RB-943: only the desk he approved on 26 Dec may stand as SimCity's baseline."""
-    price = Decimal("90")
-    bars = {"VUSA": (Bar(date(2026, 12, 23), price, price, price, price, 100),)}
+    bars = {"VUSA": (_bar("90"),)}
     seeds, dealt = simcity_night.mark(range(40, 80), bars), "one way"
     friday = simcity_night.Past("2026-12-25", 40, "RED", {"apart": 5}, seeds, dealt=dealt)
     lived = replace(friday, at="2026-12-21", verdict="GREEN", rows={"apart": 16})
 
     simcity_night.keep_baseline(tmp_path, lived, "0123abcd9", (), bars)
-    beside, said = simcity_night.with_baseline(tmp_path, [friday], seeds, dealt, bars)
+    beside, said = simcity_night.judged_beside(tmp_path, [friday], seeds, dealt, bars)
     assert lived not in beside, "a baseline of code he never approved is judged beside"
     assert any("set aside" in s and "0123abcd9" in s for s in said), said
 
     simcity_night.keep_baseline(tmp_path, lived, "f1611aa8e plus 77484cb1f", (), bars)
-    beside, said = simcity_night.with_baseline(tmp_path, [friday], seeds, dealt, bars)
+    beside, said = simcity_night.judged_beside(tmp_path, [friday], seeds, dealt, bars)
     assert beside[0] == lived, "the approved baseline is set beside the night, as today"
     assert any("f1611aa8e plus 77484cb1f" in s for s in said), said
 
@@ -822,11 +818,7 @@ def test_a_night_of_the_same_seeds_on_other_prices_gives_way_to_their_baseline(
     seeds, other worlds. It must not keep their approved baseline out, or Monday's night is red on
     13 counts of nothing. A night ended on the same bars comes first, as before."""
 
-    def bar(close: str) -> Bar:
-        price = Decimal(close)
-        return Bar(date(2026, 12, 23), price, price, price, price, 100)
-
-    bars = {"VUSA": (bar("90"),), "SGLN": (bar("70"),)}
+    bars = {"VUSA": (_bar("90"),), "SGLN": (_bar("70"),)}
     seeds, dealt = simcity_night.mark(range(40, 80), bars), "one way"
     friday = simcity_night.Past("2026-12-25", 40, "RED", {"apart": 5}, seeds, dealt=dealt)
     lived = replace(friday, at="2026-12-21", verdict="GREEN", rows={"apart": 16})
@@ -834,7 +826,7 @@ def test_a_night_of_the_same_seeds_on_other_prices_gives_way_to_their_baseline(
 
     def judged(count: int, nights: list[simcity_night.Past]) -> tuple[tuple[str, ...], str]:
         rows = {"apart": simcity_night.Finding(count, 41)}
-        beside, said = simcity_night.with_baseline(tmp_path, nights, seeds, dealt, bars)
+        beside, said = simcity_night.judged_beside(tmp_path, nights, seeds, dealt, bars)
         return simcity_night.alarms(rows, 40, beside, seeds, dealt), " ".join(said)
 
     alarms, said = judged(16, [friday])
@@ -859,8 +851,7 @@ def test_seeds_with_a_baseline_of_their_own_carry_no_other_worlds_red_night(
     """RB-1094: worlds 80-99's red night carried its alarms onto worlds 0-39 that have a baseline
     of their own; judged so, their baseline itself was red. A seed with a baseline is compared
     with it alone, and a real rise beside that baseline is still red."""
-    price = Decimal("90")
-    bars = {"VUSA": (Bar(date(2026, 12, 23), price, price, price, price, 100),)}
+    bars = {"VUSA": (_bar("90"),)}
     seeds, far, dealt = "range(0, 40)", "range(80, 100)", "one way"
     base = simcity_night.Past("2026-12-21", 40, "GREEN", {"apart": 16}, seeds, dealt=dealt)
     simcity_night.keep_baseline(tmp_path, base, simcity_night.APPROVED, (), bars)
@@ -874,3 +865,12 @@ def test_seeds_with_a_baseline_of_their_own_carry_no_other_worlds_red_night(
     worse = _made({"apart": simcity_night.Finding(32, 19)})
     rise = simcity_night.ended(tmp_path, NOW, [red], worse, seeds, dealt, bars)
     assert rise.alarms == ("DOUBLED: apart (was 16, now 32, first world 19)",)
+
+
+def test_one_rule_judges_a_night_beside_its_own_and_the_file_is_shorter(tmp_path: Path) -> None:
+    """One rule names the nights a night is judged beside (RB-952); the file is shorter."""
+    own = simcity_night.Past("a", 2, "GREEN", {}, "range(0, 2)", dealt="d")
+    other = replace(own, at="b", seeds="range(5, 7)")
+    nights, _ = simcity_night.judged_beside(tmp_path, [other, own], "range(0, 2)", "d", {})
+    assert nights[-1] == own and not hasattr(simcity_night, "with_baseline")
+    assert Path(simcity_night.__file__).read_text("utf-8").count("\n") < 372

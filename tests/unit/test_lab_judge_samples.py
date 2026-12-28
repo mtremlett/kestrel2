@@ -4,6 +4,7 @@ import ast
 from pathlib import Path
 
 import pytest
+from books_once import books_once
 
 from lab import judge, judge_rung_survival, judge_rung_walk
 from lab.worlds import make, settings_market
@@ -32,11 +33,14 @@ def test_the_frozen_rates_are_judged_on_every_market_they_were_fixed_on() -> Non
 
 
 @pytest.mark.parametrize("kind", ["none", "stretch"])
-def test_each_walk_kind_is_judged_on_every_market_of_its_column(kind: str) -> None:
+def test_each_walk_kind_is_judged_on_every_market_of_its_column(
+    kind: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The walk's frozen rate for one planted kind, over every market its column was fixed on."""
     marks, column = judge.DOOR_COLUMNS["walk"]
     a = column[f"settings-{kind}"]  #: its markets by their names in the walk rung's own place
     markets = [settings_market(s, kind) for s in range(a.markets)]
+    books_once(monkeypatch)
     passed = sum(judge_rung_walk.fitted(m, dict(marks)) for m in markets)
     right = passed if a.passes else a.markets - passed
     assert right >= a.rate * a.markets, (kind, passed)

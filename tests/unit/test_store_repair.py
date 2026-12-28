@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from contextlib import closing
 from datetime import date, timedelta
 from decimal import Decimal
@@ -13,7 +13,7 @@ import pytest
 
 from desk import bars, store_repair
 from desk.bars import Source
-from desk.lines import POLLED_LINES, POUND, Line
+from desk.lines import POLLED_LINES, POUND, Line, held
 from desk.store import Bar
 
 EWU = Line("EWU", "US", "USD", 1)
@@ -215,6 +215,34 @@ def test_every_pound_line_in_the_store_is_scanned_for_dollar_days_and_only_those
     assert store_repair.dollar_lines(store) == {("LSE", "IITU"): (days[4],)}
     assert store_repair.main(store, ["SCAN"], lambda *_: []) == 0
     assert capsys.readouterr().out == f"DOLLAR DAYS LSE IITU: {days[4]}\n"
+
+
+def test_the_whole_store_scan_names_a_dollar_stretch_and_not_a_market_move_by_the_pound_rate(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """RB-919: on 28 Dec the scan named 220 lines, nearly all real market days (24 Mar 2020, Sep
+    2022) and geared funds. IITU opens in dollars and falls back by the pound's 1.51 on its fifth
+    day; IUSU slips into dollars for three days and back: both named. VUAG's rally by the rate that
+    stays, ICDU's crash by the rate three weeks after its first day, and 3TSL's same three-day slip
+    (a geared fund) are not."""
+    days = [d for d in (date(2015, 11, 16) + timedelta(n) for n in range(30)) if d.weekday() < 5]
+    store = tmp_path / "bars.db"
+    with bars.writing(store, Source.ARCHIVE) as round_:
+        round_.days(POUND, [_bar(d, "1.5100") for d in days])
+    shapes: dict[str, Callable[[int], str]] = {
+        "IITU": lambda n: "5.0330" if n < 4 else "3.3331",
+        "IUSU": lambda n: "6.04" if 3 <= n <= 5 else "4.00",
+        "VUAG": lambda n: "4.00" if n < 10 else "6.04",
+        "ICDU": lambda n: "5.0330" if n < 15 else "3.3331",
+        "3TSL": lambda n: "6.04" if 3 <= n <= 5 else "4.00",
+    }
+    with bars.writing(store, Source.STOOQ_DAILY) as round_:
+        for symbol, shape in shapes.items():
+            round_.days(held("LSE", symbol), [_bar(d, shape(n)) for n, d in enumerate(days)])
+    assert set(store_repair.dollar_lines(store)) == {("LSE", "IITU"), ("LSE", "IUSU")}
+    assert store_repair.main(store, ["SCAN"], lambda *_: []) == 0
+    told = sorted(line.split(":")[0] for line in capsys.readouterr().out.splitlines())
+    assert told == ["DOLLAR DAYS LSE IITU", "DOLLAR DAYS LSE IUSU"]
 
 
 def test_a_pound_lines_stretch_kept_in_dollars_is_named_from_its_first_dollar_day_to_its_last(

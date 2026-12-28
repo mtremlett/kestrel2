@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from desk import golive
 
-WHOLE, LIGHT = golive.Count(3, 3), golive.Count(10, 10)
+WHOLE, LIGHT = golive.Count(6, 6), golive.Count(10, 10)
 CLEAN: dict[str, tuple[str, ...]] = {kind: () for kind in golive.FAULT_KINDS}
 SELLER = "a second person who can sell"
 
