@@ -1,0 +1,24 @@
+card = "allocation/X37-ten-against-thirty-year-treasury.md"
+card_sha256 = "9dd3786bd119a7fe942ec8fc17765a32b4023d785e510e6eefff29c4b3c1ce66"
+variant = "our IEF, TLT and SPY form of the Gayed and Bilello (2014) bond race, read second-hand"
+# CXO's figures for the page's rule end in 2013 and are before costs; no result is read here
+lines = ["SPY", "TLT"]
+reads = ["IEF", "TLT"]
+when = "month_end"
+score = { months = 1 }
+pick = { top = 1, of = ["TLT", "IEF"], ties = "listed" }
+map = { IEF = "SPY" }
+fill = "next_open"
+prices = "with_dividends" # the page: the interest is most of a bond's return
+
+[[cases]] # nothing at the first month end; IEF ahead holds SPY, then TLT ahead holds TLT
+first = "2019-01"
+closes.IEF = [100, 101, 101]
+closes.TLT = [100, 100, 102]
+wants = ["", "SPY", "TLT"]
+
+[[cases]] # both fell and IEF fell less: SPY; then both unmoved, a tie to TLT though SPY is held
+first = "2019-01"
+closes.IEF = [100, 98, 98]
+closes.TLT = [100, 97, 97]
+wants = ["", "SPY", "TLT"]
