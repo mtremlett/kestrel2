@@ -15,6 +15,9 @@ other settings the file holds are tries only, and a file holding none of it is r
 A line's hourly file (`-1h`) is judged alike on its sealed hours, named for the hour.
 `python -m lab.grid_queue` judges the data folder's grind on sealed prices; a file it cannot judge
 is named with its reason, the rest still judged, and the command ends red.
+A file judged is noted beside the list with its size and time, its prices, its
+neighbourhood, a leg's cost and the version of every module the verdict reaches (`cell.RUNGS`), and
+is not opened again while all stand and the list holds its finds.
 """
 
 from __future__ import annotations
@@ -25,16 +28,18 @@ import json
 import os
 import sys
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 from desk.lines import Line
 from desk.orders import Charges
 from desk.spans import Timed
 from desk.store import Bar
 from lab import grid_finds, grid_search, history_bars, rung, search_waves, universe
-from lab.cell import Cell, Key, Trade
+from lab.cell import RUNGS, Cell, Key, Trade
 from lab.grid_finds import Found, Kind
 from lab.grid_search import Priced, day_of
 from lab.history_bars import SEALED_TO
@@ -85,10 +90,8 @@ def add(
     entry = Entry(family, found.setting, line, timeframe, stop, tries)
     if entry in waiting(path):
         return
-    values = [v if isinstance(v, int) else str(v) for v in found.setting]
-    row: list[object] = [family, values, line, timeframe, stop, tries]
     with path.open("a", encoding="utf-8") as kept:
-        kept.write(json.dumps(row) + "\n")
+        kept.write(json.dumps(_row_of(entry)) + "\n")
 
 
 def waiting(path: Path) -> tuple[Entry, ...]:
@@ -97,7 +100,19 @@ def waiting(path: Path) -> tuple[Entry, ...]:
         return ()
     with path.open(encoding="utf-8") as kept:
         rows = [json.loads(r) for r in kept]
-    return tuple(Entry(f, _value_back(s), ln, tf, st, n) for f, s, ln, tf, st, n in rows)
+    return tuple(map(_entry, rows))
+
+
+def _row_of(entry: Entry) -> list[object]:
+    """A find as written: a decimal value quoted."""
+    values = [v if isinstance(v, int) else str(v) for v in entry.setting]
+    return [entry.family, values, entry.line, entry.timeframe, entry.stop, entry.tries]
+
+
+def _entry(row: list[Any]) -> Entry:
+    """A written find read back whole."""
+    family, values, line, timeframe, stop, tries = row
+    return Entry(family, _value_back(values), line, timeframe, stop, tries)
 
 
 def _value_back(values: list[Value | str]) -> Setting:
@@ -213,8 +228,25 @@ def _made_of(trade: grid_search.Trade) -> Made:
     return bought, sold, paid, got
 
 
-def _judge_file(file: Path, line: Line, bars: Sequence[Priced], path: Path, timeframe: str) -> None:
-    """Judge each stop of one line's kept file apart and put each find on the list once."""
+def _noted(record: Path) -> dict[str, tuple[str, list[list[object]]]]:
+    """Each file judged before, with what it was judged on and its finds; a later note wins. A
+    line cut short by a stopped run notes nothing, so its file is judged again."""
+    if not record.exists():
+        return {}
+    notes = {}
+    with record.open(encoding="utf-8") as kept:
+        for line in kept:
+            with suppress(json.JSONDecodeError):  # a torn note is no note: judged again
+                name, stamp, finds = json.loads(line)
+                notes[name] = (stamp, finds)
+    return notes
+
+
+def _judge_file(
+    file: Path, line: Line, bars: Sequence[Priced], path: Path, timeframe: str
+) -> list[Entry]:
+    """Judge each stop of one line's kept file apart, put each find on the list once and give
+    the finds back."""
     family = file.stem.split("-")[0]
     grid_search.refuse_sealed(bars)
     key = _key(family, bars)
@@ -226,20 +258,52 @@ def _judge_file(file: Path, line: Line, bars: Sequence[Priced], path: Path, time
     grid: Grid = search_waves.GRIDS[family]
     base = Cell(family, line, day_of(bars[0]), day_of(bars[-1]))
     both = _both(base, key, near, bars)
+    finds: list[Entry] = []
     for stop in dict.fromkeys(stop for _, stop, _ in near):
         picking = {setting: v[0] for (kept, setting), v in both.items() if kept == stop}
         later = {setting: v[1] for (kept, setting), v in both.items() if kept == stop}
         found = grid_finds.judge(grid, picking, later, timeframe)
-        if found.kind is Kind.FIND:
+        if found.kind is Kind.FIND and found.setting is not None:
+            where = f"{line.venue}-{line.symbol}"
+            finds.append(Entry(family, found.setting, where, timeframe, stop, len(rows)))
             add(
                 path,
                 found,
                 family=family,
-                line=f"{line.venue}-{line.symbol}",
+                line=where,
                 timeframe=timeframe,
                 stop=stop,
                 tries=len(rows),
             )
+    return finds
+
+
+def _judge_new(
+    file: Path,
+    line: Line,
+    bars: Sequence[Priced],
+    path: Path,
+    hourly: bool,
+    judged_on: str,
+    note: tuple[str, list[list[object]]] | None,
+    listed: set[Entry],
+) -> None:
+    """Judge a file unless it, what it is judged on and its finds on the list all stand as noted;
+    a file judged is noted, a refused one never."""
+    size, changed = file.stat().st_size, file.stat().st_mtime_ns
+    wave = search_waves.WAVES.get(file.stem.split("-")[0])
+    stamp = f"{size} {changed} {judged_on} {wave}"
+    if note and note[0] == stamp and {_entry(row) for row in note[1]} <= listed:
+        return
+    finds = _judge_file(file, line, bars, path, HOURLY_SPAN if hourly else "daily")
+    done = [file.name, stamp, [_row_of(f) for f in finds]]
+    with _record(path).open("a", encoding="utf-8") as notes:
+        notes.write(f"\n{json.dumps(done)}\n")  # its own line, past a torn one
+
+
+def _record(path: Path) -> Path:
+    """The notes of the files judged, beside the list."""
+    return path.with_name(f"{path.stem}_judged.jsonl")
 
 
 def judge_kept(
@@ -253,6 +317,9 @@ def judge_kept(
     with its reason, and the files after it are judged."""
     lines = {(each.venue, each.symbol): each for each in universe.UNIVERSE}
     refused: dict[str, str] = {}
+    noted, listed = _noted(_record(path)), set(waiting(path))
+    code = f"{RUNGS['lab.grid_queue']} {grid_search.LEG}"  #: every file the verdict reaches
+    prices: dict[tuple[Line, bool], str] = {}
     for file in sorted(folder.glob("*.jsonl")):
         family, *where = file.stem.split("-")
         hourly = len(where) == 3 and where[2] == HOURLY_SPAN
@@ -265,7 +332,10 @@ def judge_kept(
             if hourly and hours_of is None:
                 raise ValueError(f"{file}: no hourly bars were given to judge it on")
             bars = hours_of(line) if hourly and hours_of else bars_of(line)
-            _judge_file(file, line, bars, path, HOURLY_SPAN if hourly else "daily")
+            if (line, hourly) not in prices:
+                prices[line, hourly] = _key("", bars)
+            judged_on = f"{prices[line, hourly]} {code}"
+            _judge_new(file, line, bars, path, hourly, judged_on, noted.get(file.name), listed)
         except ValueError as fault:  # told by name below and in main's red end, never dropped
             refused[file.name] = str(fault)
     return refused
