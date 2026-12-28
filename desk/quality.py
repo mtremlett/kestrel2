@@ -38,6 +38,7 @@ from desk.bars import Source
 from desk.bars_read import one_pass
 from desk.gateway import Known
 from desk.lines import LINES, POLLED_LINES, TRADED, Line
+from desk.quality_due import due, last_session
 from desk.quality_kinds import GOLDEN, TREAT, Emptied, Finding, Kind, silent_lines, silent_words
 from desk.quality_kinds import emptied as emptied
 from desk.quality_kinds import kind as kind
@@ -421,15 +422,7 @@ BROKER_DOWN_HEAD = "data quality "  #: a broker finding opens so; hover and alar
 OFFERED = {"VUAG": ("1m", "15m", "30m", "4h")}  #: spans a line's venue never supplies: not a gap
 HOVER_SPANS = ("5m", "15m", "30m", "1h", "4h", "daily", "1wk", "1m")  #: every span, as stored
 REMIND = timedelta(minutes=30)  #: while red, one reminder this often
-
-
-def _last_session(line: Line, now: datetime) -> date:
-    """The last session of the line's venue that had ended by now."""
-    for back in range(10):
-        day = now.date() - timedelta(back)
-        if venues.sessions(line.venue, day, day) and venues.hours(line.venue, day).auction <= now:
-            return day
-    raise LookupError(f"{line.venue}: no session ended in the ten days to {now}")
+_last_session, _due = last_session, due  #: desk.quality_due's, by the names used here
 
 
 def _held_on(path: Path, line: Line, span: str, day: date) -> set[datetime]:
@@ -460,13 +453,6 @@ def _outage(path: Path, line: Line, span: str, day: date) -> list[datetime]:
         if not gone:
             return []
     return sorted(gone) if seen else []
-
-
-def _due(line: Line, name: str, now: datetime) -> date:
-    """The session a span's newest bar is due to be of: the venue's last ended one (a week's: of
-    that week or the one before)."""
-    due = _last_session(line, now)
-    return due - timedelta(due.weekday() + 7) if name == "1wk" else due
 
 
 def behind(path: Path, line: Line, span: str, now: datetime) -> Finding | None:

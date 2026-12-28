@@ -477,7 +477,13 @@ def _brief(
     causes += [back] if back else []
     if last is None or last.profit is None:
         first, second = f"🌙 ⏸️ {head}: no profit published", "🎯 £100 a day: not known"
-        causes += ["📅 No day on the desk's record yet"] if last is None else []
+        if last is None:  #: an older day on record is never told as no day at all
+            kept = day.records(root)
+            causes.append(
+                f"📅 Today not on record yet; last {kept[-1].day:%a %d %b}"
+                if kept
+                else "📅 No day on the desk's record yet"
+            )
     else:
         far = 100 - last.profit
         first = f"🌙 {_made('', last.profit).strip()} after costs · {head}"
