@@ -752,3 +752,5 @@ command now takes any frame in `history_bars.READS` but the daily after the tick
 
 - 28 Dec 2026: grid-week restart and its re-dating in PLAN are runner ops outside a lane PR (runner
   folder and PLAN are not ours); taken as "always go with recommended": left to the runner.
+
+- 28 Dec 2026: lab.grid_walk walks lines through both searches; a refused line counts as done (his "always go with recommended": never asked twice). grid-week restart again left to the runner.
