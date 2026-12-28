@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections import deque
 from decimal import Decimal
+from functools import partial
 
 from desk.store import Bar
 from lab.block_base import DAYS_RANGE, Block, Kind, Param, Spot
@@ -28,19 +29,8 @@ class CloseNearHigh(Block):
         return near != self._under
 
 
-def _near(n: int, pct: int) -> CloseNearHigh:
-    """The buy: a close at or over 100 - pct hundredths of the n-bar high."""
-    return CloseNearHigh(n, pct, under=False)
-
-
-def _under(n: int, pct: int) -> CloseNearHigh:
-    """The sell: a close under 100 - pct hundredths of the n-bar high."""
-    return CloseNearHigh(n, pct, under=True)
-
-
+_NEAR = {"n": DAYS_RANGE, "pct": Param(int, 1, 50)}  #: both switches' settings
 NEAR_HIGH_BLOCKS = {
-    "close_near_year_high": Spot(Kind.ENTRY, _near, {"n": DAYS_RANGE, "pct": Param(int, 1, 50)}),
-    "close_far_under_year_high": Spot(
-        Kind.EXIT, _under, {"n": DAYS_RANGE, "pct": Param(int, 1, 50)}
-    ),
+    "close_near_year_high": Spot(Kind.ENTRY, partial(CloseNearHigh, under=False), _NEAR),
+    "close_far_under_year_high": Spot(Kind.EXIT, partial(CloseNearHigh, under=True), _NEAR),
 }
