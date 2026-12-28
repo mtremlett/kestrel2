@@ -2,8 +2,10 @@
 
 RB-829. The one search command (`grid_search.search`) runs one family on one line; this walks the
 lines in his order (`universe.WATCHLIST`, then the list's others, no line twice), each line kept
-in its own file, and called again carries on from the first setting not yet tried. It reads no
-model and spends no token. Each call ends with one line: the family, the lines done of those
+in its own file, and called again carries on from the first setting not yet tried. The command
+takes the waves in their order (RB-1114, `search_waves`), each wave's whole neighbourhood on
+every line before the next. It reads no model and spends no token.
+Each call ends with one line: the family, the lines done of those
 asked, the settings tried, the settings left, the finds, the hours left at the speed it just ran,
 and each line passed over for no prices before the sealed year (RB-946) or no daily bars at all
 (RB-1069), asked again next call and taking none of its settings.
@@ -28,7 +30,7 @@ from desk import bars
 from desk.lines import Line
 from desk.spans import Timed
 from desk.store import Bar
-from lab import grid_search, history_bars, known_answers, ticker_page, universe
+from lab import grid_search, history_bars, known_answers, search_waves, ticker_page, universe
 from lab.grid_search import Priced
 from lab.presets import STOP_BLOCKS
 
@@ -239,8 +241,14 @@ def _kept(
     if daily := [b for b in bars if isinstance(b, Bar)]:  # the page's hours are not told yet
         words = ticker_page.page(family, line.symbol, ticker_page.best(found, daily, 3))
         file.with_suffix(".txt").write_text(words + "\n", encoding="utf-8")
-    kept = found.tried // len(STOP_BLOCKS)
-    return kept - held, kept, found.tried, any((r.yearly or 0) > 0 for r in found.rows)
+    now = found.tried // len(STOP_BLOCKS) - held
+    have = {r.setting for r in found.rows}  # the file may hold settings not asked
+    return (
+        now,
+        sum(s in have for s in settings),
+        found.tried,
+        any((r.yearly or 0) > 0 for r in found.rows),
+    )
 
 
 def _notes(file: Path, older: bool = False) -> dict[str, Note]:
@@ -288,16 +296,18 @@ def _sealed(read: Callable[[Line], Sequence[object]]) -> Callable[[Line], Sequen
 
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
-    """`python -m lab.grind 500 [family ...]`: whole ranges, 500 settings this call in all."""
+    """`python -m lab.grind 500 [family ...]`: 500 settings this call in all, by wave."""
     known_answers.quiet()
     most, named = int(argv[0]), argv[1:]
     home = Path(env["KESTREL2_DATA"])
     daily = history_bars.Daily(history_bars.database(home), sealed=True)
     folder = home / "grind"
     folder.mkdir(exist_ok=True)
-    ranges = {f: grid_search.WHOLE_RANGES[f] for f in named or grid_search.WHOLE_RANGES}
+    ranges = {f: search_waves.settings(f) for f in named or search_waves.GRIDS}
     frames = {n: _sealed(history_bars.reader(home, n)) for n in FRAMES}
-    sys.stdout.write(walk(ranges, order(universe.UNIVERSE), daily, folder, most, 3, frames) + "\n")
+    sys.stdout.write(
+        walk(ranges, order(universe.UNIVERSE), daily, folder, most, frames_of=frames) + "\n"
+    )
     return 0
 
 

@@ -14,10 +14,10 @@ NOW = datetime(2026, 12, 1, 12, tzinfo=UTC)
 
 
 def _page(company: int, value: object) -> bytes:
-    """A made-up company's file of one figure, in the regulator's own shape."""
-    row = {"end": "2025-12-31", "val": value, "accn": "1-26-1", "filed": "2026-02-10"}
-    units = {"units": {"USD": [row]}}
-    return json.dumps({"cik": company, "facts": {"us-gaap": {"Assets": units}}}).encode()
+    """A made-up company's filing of one figure, in the listed service's shape."""
+    row = {"concept": "us-gaap_Assets", "unit": "usd", "value": value}
+    filing = {"endDate": "2025-12-31", "filedDate": "2026-02-10", "report": {"bs": [row]}}
+    return json.dumps({"cik": str(company), "data": [filing]}).encode()
 
 
 def test_the_accounts_are_kept_once_a_day_and_a_company_refused_is_named_and_owed(

@@ -19,13 +19,20 @@ SLOW_DOWN = 429
 
 
 def _page(company: int, get: Callable[[str], bytes]) -> bytes:
-    """One company's two kinds of filing in one page; a LookupError when it has neither."""
+    """One company's two kinds of filing in one page, under the service's symbol: a LookupError
+    when it has neither, a ValueError when an answer's filings are another company's."""
     filings: list[object] = []
+    symbol = ""
     for kind in FILING_KINDS:
-        filings += json.loads(get(f"cik={company}&freq={kind}"))["data"]
+        body = json.loads(get(f"cik={company}&freq={kind}"))
+        if body["data"]:
+            if int(body["cik"]) != company:
+                raise ValueError("another company's filings")
+            symbol = str(body.get("symbol", ""))
+            filings += body["data"]
     if not filings:
         raise LookupError
-    return json.dumps({"cik": company, "data": filings}).encode()
+    return json.dumps({"cik": company, "symbol": symbol, "data": filings}).encode()
 
 
 def asker(key: str, fetch: Callable[[str], bytes], sleep: Callable[[float], None]) -> Ask:

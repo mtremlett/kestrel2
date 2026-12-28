@@ -29,9 +29,12 @@ def test_the_store_asks_each_companys_two_kinds_of_filing_slowly_and_a_refusal_l
         if company == 11:
             raise URLError(address)
         form = "10-K" if "freq=annual" in address else "10-Q"
-        report = {"form": form, "filedDate": "2026-02-10 00:00:00", "report": {}}
+        row = {"concept": "us-gaap_Assets", "unit": "usd", "value": 5}
+        days = {"endDate": "2025-12-31 00:00:00", "filedDate": "2026-02-10 00:00:00"}
+        report = {"form": form, **days, "report": {"bs": [row]}}
         data = [] if company == 12 else [report]
-        return json.dumps({"cik": str(company), "symbol": "X", "data": data}).encode()
+        said = 8 if company == 13 else company
+        return json.dumps({"cik": str(said), "symbol": "X", "data": data}).encode()
 
     ask = accounts_ask.asker(KEY, fetch, pauses.append)
     assert accounts_store.main(tmp_path, (7, 9, 10), NOW, ask) == 1
@@ -41,7 +44,9 @@ def test_the_store_asks_each_companys_two_kinds_of_filing_slowly_and_a_refusal_l
     assert len(pauses) == 2 and all(p >= 1 for p in pauses)
     assert "asking: company 9" in said.err and "10" in said.err.split("asking: company 9")[1]
     assert KEY not in said.out + said.err
-    pages, faults = accounts_ask.asker(KEY, fetch, pauses.append)((11, 12, 7))
-    assert [f.split(":")[0] for f in faults] == ["company 11", "company 12"]
+    kept = accounts_store.known(tmp_path, 7, "Assets", NOW.date())
+    assert [(f.entity, f.value) for f in kept] == [("X", 5)]
+    pages, faults = accounts_ask.asker(KEY, fetch, pauses.append)((11, 12, 13, 7))
+    assert [f.split(":")[0] for f in faults] == ["company 11", "company 12", "company 13"]
     assert KEY not in "".join(faults) and list(pages) == [7]
     assert sorted(r["form"] for r in json.loads(pages[7])["data"]) == ["10-K", "10-Q"]

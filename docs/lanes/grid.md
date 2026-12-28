@@ -757,3 +757,12 @@ command now takes any frame in `history_bars.READS` but the daily after the tick
   "always go with recommended": restart the job from current main, re-date to restart + 7 days. Left
   to the runner. A note of five figures answers the count of tries only (`lab.grind.tries`), never a day.
 - 28 Dec 2026: lab.grid_walk walks lines through both searches; a refused line counts as done (his "always go with recommended": never asked twice). grid-week restart again left to the runner.
+
+### 2026-12-28 — the grind command walks the waves, each whole neighbourhood (RB-1114)
+
+The command no longer asks for the three-setting spread or the closer look. Options: delete that
+code; keep it, unused by the command. Kept: five ticked boxes in docs/PLAN.md name its tests, and
+PLAN is not a lane's. A line counts only the settings asked: older rows in a file stay, and still
+count as tries. grid-week: the restart and re-date are runner ops and docs/PLAN.md, neither a
+lane's; by his "always go with recommended", left to the runner (job on current main, wait set to
+the restart date plus 7 days).
