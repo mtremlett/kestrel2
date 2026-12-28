@@ -463,8 +463,6 @@ REFERENCE_SERIES = _lines(
 REFERENCE_SERIES += _lines("US", "^VIX ^VIX3M ^VVIX ^GSPC ^IXIC ^NDX ^DJI ^RUT")
 #: Nine continuous front-contract futures (S&P 500, note, gold, soybeans, five currencies).
 REFERENCE_SERIES += _lines("US", "ES=F ZN=F GC=F ZS=F 6A=F 6B=F 6C=F 6E=F 6S=F")
-#: Brent's front contract, the dollar index and the nine-day VIX, which waiting cards read.
-REFERENCE_SERIES += _lines("US", "BZ=F DX-Y.NYB ^VIX9D")
 #: The US Treasury yield curve: three months, five, ten and thirty years, in percent.
 REFERENCE_SERIES += _lines("US", "^IRX ^FVX ^TNX ^TYX")
 #: Brent's front future, the dollar index, bond volatility and the nine-day VIX.

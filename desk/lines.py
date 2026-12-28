@@ -29,7 +29,7 @@ FUNDS = frozenset(
 )
 NOTES = frozenset(
     "3LGO 2MU 5QQQ IB1T SGLN AI3 3SMH SOX4 MUSK 3NVD 3AMD 3ANT"
-    " 3LSI 5SPY MAG5 3CON 3TSL SPLT LPLA 3LUS QQQ3 2BUL 3SGO 3GOS 3SSI COPA 3BAS"
+    " 3LSI 5SPY MAG5 3CON 3TSL SPLT LPLA QQQ3 2BUL 3GOS COPA 3BAS"
     " 1GIS 3XLF SGDX 3SLV 3PLT".split()
 )
 
@@ -420,9 +420,11 @@ WATCHED = (*WATCHED, *NAMED_14_DEC, *STUDIED, *BOARD)
 #: Currency as the archive quoted each on 27 Dec 2026 (pence is GBP). Factor and ISIN from the
 #: issuer: Leverage Shares' and SDS's pages read that day; WisdomTree's, iShares' and
 #: Direxion's as a web search of their own sites gave them. ISA and retail are unrecorded.
-#: Left out: UVXY and SVXY, whose factor is no whole number; SARK, whose factor may have changed;
-#: 3USL, 3UKL, 3LOI, 3LNV, 2OIG, 3XLE and SXLG, whose archive prices step 7 to 370 times in a day
-#: or over a gap with no notice read that says why, so pence, pounds or a split is not known.
+#: Left out: 3LUS, 3SGO and 3SSI, pound lines the archive priced in dollars on 21 Dec 2026 (3LUS on
+#: 24 Oct 2025 too), which the store's check keeps for a geared line (3GOS is 3SGO in dollars);
+#: UVXY and SVXY, whose factor is no whole number; SARK, whose factor may have changed; 3USL, 3UKL,
+#: 3LOI, 3LNV, 2OIG, 3XLE and SXLG, whose archive prices step 7 to 370 times in a day or over a gap
+#: with no notice read that says why, so pence, pounds or a split is not known.
 _PAGE = "issuer's site, read 27 Dec 2026"
 AWAITED = tuple(
     Line(
@@ -431,12 +433,9 @@ AWAITED = tuple(
     )
     for venue, issuer, rows in (
         ("LSE", "WisdomTree", (
-            ("3LUS", "GBP", 3, "S&P 500", "IE00B7Y34M31"),
             ("QQQ3", "USD", 3, "NASDAQ 100", "IE00BLRPRL42"),
             ("2BUL", "GBP", 2, "GOLD", "JE00B2NFTL95"),
-            ("3SGO", "GBP", -3, "GOLD", "IE00B6X4BP29"),
             ("3GOS", "USD", -3, "GOLD", "IE00B6X4BP29"),
-            ("3SSI", "GBP", -3, "SILVER", "XS3306517924"),
             ("COPA", "USD", 1, "COPPER", "GB00B15KXQ89"),
             ("3BAS", "GBP", -3, "EURO STOXX BANKS", "XS2637076568"),
             ("1GIS", "GBP", -1, "UK LONG GILT FUTURE", "IE00BF4TW560"),
