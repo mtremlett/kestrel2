@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from contextlib import closing
 from datetime import date, timedelta
 from decimal import Decimal
@@ -229,7 +229,7 @@ def test_the_whole_store_scan_names_a_dollar_stretch_and_not_a_market_move_by_th
     store = tmp_path / "bars.db"
     with bars.writing(store, Source.ARCHIVE) as round_:
         round_.days(POUND, [_bar(d, "1.5100") for d in days])
-    shapes = {
+    shapes: dict[str, Callable[[int], str]] = {
         "IITU": lambda n: "5.0330" if n < 4 else "3.3331",
         "IUSU": lambda n: "6.04" if 3 <= n <= 5 else "4.00",
         "VUAG": lambda n: "4.00" if n < 10 else "6.04",
