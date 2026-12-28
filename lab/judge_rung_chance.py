@@ -1,6 +1,9 @@
 """judge_rung_chance - the chance rung of the new ladder (root-blocker row 280): a strategy's
-gain on a market passes only when it beats what it earns on the market's days shuffled, so a market
-with no edge is refused. Its column is frozen in `placed()`."""
+gain on a market passes only when what it holds beats the same holdings on the market's days in
+shuffled order, so a market with no edge is refused. The days are shuffled in runs, each day's moves
+measured in the swings of the days just before it: shuffled one by one and in plain moves, two
+crashes let 14 no-edge markets in 200 through where 1 in 100 is chance (RB-1062). A label, told and
+never voting (O742). Its column is frozen in `placed()`."""
 
 from __future__ import annotations
 
@@ -60,7 +63,8 @@ def chance(world: World, marks: dict[str, float]) -> bool:
 
 def beaten(h: Holdings) -> float:
     """The share, 0 to 1, of shuffled histories a strategy's holdings beat: their gain beside the
-    same holdings' gains on its days' moves in shuffled order (a close of nothing moves nothing),
+    same holdings' gains on its days' moves in shuffled order, each measured in the swings before it
+    (a close of nothing moves nothing),
     from the first day it holds anything (its days before, a look-back filling, bet nothing);
     each line counted by the share of the account it is asked, and holdings whose gain no order of
     days changes left to the market rung. A day a strategy trades at a price of its own

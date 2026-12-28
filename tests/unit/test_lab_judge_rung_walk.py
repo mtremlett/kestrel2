@@ -176,7 +176,7 @@ def test_a_registered_rule_that_peeks_a_day_ahead_is_caught_by_deciding_again_on
     """RB-1059: on 20 markets of 20 a rule that holds the fund rising tomorrow, its stored decisions
     all in order, is refused by name with the day it was caught on; the same rule on yesterday's
     rise is decided alike on every cut and is read. One registered with no way to be asked again,
-    a planted book, is read."""
+    a planted book, is read and told so."""
     marks = dict(judge_rung_walk.WALK_MARKS)
 
     def decide(closes: NDArray[np.int64], ahead: int) -> NDArray[np.int64]:
@@ -205,8 +205,12 @@ def test_a_registered_rule_that_peeks_a_day_ahead_is_caught_by_deciding_again_on
                     judge_rung_walk.read(h, marks)
             else:
                 assert judge_rung_walk.read(h, marks)[0] is not None, seed
-    h = _ruled(decide(closes, 1), closes, None)
-    assert judge_rung_walk.read(h, marks)[0] is not None
+        assert (
+            judge_rung_walk.words(h)
+            == "walk at its one setting, no other on file, asked for peeking"
+        )
+    _ruled(decide(closes, 1), closes, None)
+    assert judge_rung_walk.words(h).endswith("not asked for peeking")
 
 
 @pytest.mark.parametrize("rate", [0.1, 0.03, 0.01])
@@ -250,12 +254,13 @@ def _picked(name: str, seed: int, pays: Mapping[str, float]) -> Holdings:
 
 def test_a_rule_filed_at_one_setting_stands_or_falls_on_its_own_book_never_its_parents() -> None:
     """RB-1118: a variant filed beside its base was judged on the base's book: a worthless one
-    passed on its parent's edge, a true one fell for want of it."""
+    passed on its parent's edge, a true one fell for want of it. Its row says none was chosen."""
     name, marks = "trend_50_200[slow=250]", dict(judge_rung_walk.WALK_MARKS)
     for seed in range(400, 405):
         for pays in (name, "trend_50_200"):
             h = _picked(name, seed, {pays: 1.5})
             assert judge_rung_walk.holdings(h, marks) is (pays == name), (seed, pays)
+    assert "at its own setting, one of 5 on file, none chosen" in judge_rung_walk.words(h)
 
 
 def test_a_grid_of_three_by_three_is_chosen_from_and_not_always_at_its_middle() -> None:
@@ -269,6 +274,7 @@ def test_a_grid_of_three_by_three_is_chosen_from_and_not_always_at_its_middle() 
         assert judge_rung_walk.holdings(stretch, marks), seed
         h = _picked("cci_trend", seed, dict.fromkeys(near, -1.0) | {peak: 1.5})
         assert not judge_rung_walk.holdings(h, marks), (seed, peak)
+    assert "chosen again each year from 9 settings" in judge_rung_walk.words(h)
 
 
 def test_a_walk_asked_again_at_another_mark_answers_at_that_mark() -> None:
@@ -311,6 +317,7 @@ def test_each_year_is_judged_at_the_setting_its_own_past_would_have_chosen() -> 
     figure, mark = judge_rung_walk.read(h, marks)
     assert mark == max(3.16, judge_tries.mark(5)) and figure is not None
     assert not judge_rung_walk.holdings(h, marks)
+    assert "chosen again each year from 5 settings" in judge_rung_walk.words(h)
 
 
 def test_the_settings_a_rule_was_searched_over_are_its_own_rows_or_the_ones_filed_beside_it() -> (

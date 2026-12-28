@@ -225,6 +225,18 @@ def _read(
     return figure, mark
 
 
+def words(h: Holdings) -> str:
+    """What the walk of one strategy was, for its row: what was chosen, and whether it was decided
+    again on its first days alone."""
+    again = _again(h)
+    chose = "one setting, none chosen" if fixed(h.name) else "at its one setting, no other on file"
+    if again and (near := again.searched):
+        own = f"at its own setting, one of {len(near)} on file, none chosen"
+        chose = own if h.name in near else f"chosen again each year from {len(near)} settings"
+    asked = again is not None or h.name not in judge_strategies.REGISTERED
+    return f"walk {chose}, " + ("asked for peeking" if asked else "not asked for peeking")
+
+
 def fixed(name: str) -> bool:
     """Whether a rule had one setting, so nothing was chosen: a faithful card's row, a catalogue row
     with no range of settings, or a planted book that has none. Any other name may be chosen on

@@ -198,7 +198,7 @@ def _whole(read: dict[str, list[Bar]], lines: Sequence[Line]) -> NDArray[np.int6
     """The lines' closes in whole pence, a session a row, once the command has read them: one of two
     units, too young or lacking a session is refused, by name. A jump the size of a split refuses
     no line here, for it is no fault of a strategy off that line: the command rung refuses the
-    strategies on it, and `judge_fresh` still refuses every ticket while one stands."""
+    strategies on it, and their tickets buy nothing until it is checked (`judge_ticket.doubt`)."""
     world, command = real_world(lambda ln: read[ln.symbol], lines), EVERY_FILE["command"]
     pence, days = world.prices * 100, sorted({b.day for ln in lines for b in read[ln.symbol]})
     funds = [ln.symbol.removesuffix(TAG) for ln in lines]
@@ -486,9 +486,8 @@ def _card(
         return (f"{name}: {lacks}",)
     try:
         fed.register(name)
-        command = RUNG_FILES["command"]
-        command.check(door, [card_board._listed(fund) for fund in command.funds_of(name)])
-        judge_strategies.told_again(name, judge_again.card(name, door, fed.days))
+        read = RUNG_FILES["command"].read_by(name, door)
+        judge_strategies.told_again(name, judge_again.card(name, door, fed.days), read)
         return (take or _rows)(
             (name,),
             fed.closes,

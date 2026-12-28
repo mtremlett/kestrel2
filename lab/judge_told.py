@@ -22,6 +22,7 @@ from lab import (
     judge_catalogue_tries,
     judge_rung_command,
     judge_rung_market,
+    judge_rung_walk,
 )
 from lab.judge_book import Book
 from lab.judge_holdings import Holdings
@@ -47,6 +48,7 @@ class Told(NamedTuple):
     faults: tuple[str, ...]
     edge_gone: float | None = None  #: pounds of account at which costs take all of its gain
     market: tuple[float, float] | None = None  #: the market rung's errors left, and a year's gain
+    walk: str = ""  #: what the walk chose, and whether the rule was asked for peeking
     printed: Printed | None = None  #: None where nothing is held before the judged days
 
     def words(self) -> str:
@@ -69,6 +71,7 @@ class Told(NamedTuple):
         return (
             f"; told: worst fold {fold}, capacity {pounds}, edge gone at {gone}, "
             f"left after the market {left}, since printed {since}"
+            + f"; {self.walk}" * bool(self.walk)
             + "".join(f" ({fault})" for fault in self.faults)
         )
 
@@ -103,7 +106,8 @@ def told(h: Holdings, traded: Grid | None) -> Told:
     if market is None:
         faults.append("left after the market: nothing to read")
     faults += [f"{fund.line}: {fund.why}" for fund in judge_rung_command.refused(h)]
-    return Told(worst, capacity, tuple(faults), edge, market, _printed(h, book))
+    walked = judge_rung_walk.words(h)
+    return Told(worst, capacity, tuple(faults), edge, market, walked, _printed(h, book))
 
 
 def _printed(h: Holdings, book: Book) -> Printed | None:
