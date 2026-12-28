@@ -72,8 +72,16 @@ def test_the_nightly_note_says_which_judged_rows_are_loose_and_on_which_point(
     assert true in said and "ours where the author prints nothing: stop" in said
     pageless = MET["size"].replace('page = "p.29", ', "")
     short = {point: how for point, how in MET.items() if point != "stop"}
-    for lacks, points in (("size", MET | {"size": pageless}), ("stop", short)):
-        folder = tmp_path / f"without {lacks}"
+    unheld = 'whose = "author", page = "p.21", prints = "8% under the buy"'
+    for at, (lacks, points) in enumerate(
+        (
+            ("size", MET | {"size": pageless}),
+            ("stop", short),
+            ("stop", MET | {"stop": unheld}),
+            ("stop", MET | {"stop": unheld + ", row = {}"}),
+        )
+    ):
+        folder = tmp_path / f"unfinished {at}"
         _sheet(folder, points)
         monkeypatch.setattr(rule_sheet, "SHEETS", folder)
         with pytest.raises(ValueError, match=f"{ROW}: .*{lacks}"):

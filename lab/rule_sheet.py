@@ -5,8 +5,8 @@ A row's sheet is `lab/cards/sheets/<id>.toml`, apart from the row's file so that
 row's freeze. It names its `source` and the five `SHEET_POINTS`. Each says whose it is (`author` or
 `ours`), what is printed and, for the author's, the page; `row` names the parts of the row, by
 dotted key, and the value each must hold. An author's point the row lacks or holds otherwise makes
-the row LOOSE; one printed as "none" names no part, so is met;
-ours never does. It is told and never a vote."""
+the row LOOSE; one printed as "none" alone may name no part, and is met; ours never does. It is
+told and never a vote."""
 
 from __future__ import annotations
 
@@ -28,6 +28,18 @@ def _toml(path: Path) -> dict[str, Any]:
         return tomllib.load(written)
 
 
+def _point(name: str, point: str, said: Any) -> None:
+    """One point of the row's sheet, refused when it is unfinished."""
+    if not isinstance(said, dict) or said.get("whose") not in WHOSE or not said.get("prints"):
+        raise ValueError(f"{name}: its rule sheet lacks {point}, whose it is or what it prints")
+    if said["whose"] == "author" and not said.get("page"):
+        raise ValueError(f"{name}: its rule sheet gives no page for {point}")
+    if said["whose"] == "author" and said["prints"] != "none" and not said.get("row"):
+        raise ValueError(f"{name}: its rule sheet names no part of the row for {point}")
+    if unknown := sorted(set(said) - {"whose", "page", "prints", "row"}):
+        raise ValueError(f"{name}: its rule sheet's {point} has unknown parts {unknown}")
+
+
 def _sheet(path: Path) -> Mapping[str, Mapping[str, Any]]:
     """The five points of one sheet, refused by the row's name when any is unfinished."""
     name = path.stem
@@ -40,13 +52,7 @@ def _sheet(path: Path) -> Mapping[str, Mapping[str, Any]]:
     if not raw.get("source"):
         raise ValueError(f"{name}: its rule sheet names no source")
     for point in SHEET_POINTS:
-        said = raw.get(point)
-        if not isinstance(said, dict) or said.get("whose") not in WHOSE or not said.get("prints"):
-            raise ValueError(f"{name}: its rule sheet lacks {point}, whose it is or what it prints")
-        if said["whose"] == "author" and not said.get("page"):
-            raise ValueError(f"{name}: its rule sheet gives no page for {point}")
-        if unknown := sorted(set(said) - {"whose", "page", "prints", "row"}):
-            raise ValueError(f"{name}: its rule sheet's {point} has unknown parts {unknown}")
+        _point(name, point, raw.get(point))
     return {point: raw[point] for point in SHEET_POINTS}
 
 
