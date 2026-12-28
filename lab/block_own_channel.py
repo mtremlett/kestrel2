@@ -5,8 +5,9 @@ line at n - i, so today's close is left out and the one before the fit is in: th
 distance, never under nothing, is HighDev; the lowest, never over nothing, LowDev. The zone is
 `pct` hundredths of HighDev plus LowDev, signs kept, as she kept it, though it can lie outside
 the bands. A close under today's line plus LowDev plus the zone is a buy; one over today's line
-plus HighDev less the zone a sell. Silent on the first `wait` bars and until n + 1 closes are
-seen. Exact fractions throughout, never rounded."""
+plus HighDev less the zone a sell. The buy is silent on the first `wait` bars, and both until n + 1
+closes are seen; the sell has no wait, as it counts only once held, after the buy's. Exact
+fractions throughout, never rounded."""
 
 from __future__ import annotations
 
@@ -54,9 +55,9 @@ def _low(n: int, pct: int, wait: int) -> CloseInChannelZone:
     return CloseInChannelZone(n, pct, wait, high=False)
 
 
-def _high(n: int, pct: int, wait: int) -> CloseInChannelZone:
-    """The sell: a close in the channel's high zone."""
-    return CloseInChannelZone(n, pct, wait, high=True)
+def _high(n: int, pct: int) -> CloseInChannelZone:
+    """The sell: a close in the channel's high zone, from its first full channel."""
+    return CloseInChannelZone(n, pct, 0, high=True)
 
 
 _ZONE, _WAIT = Param(int, 1, 50), Param(int, 0, 400)
@@ -64,7 +65,5 @@ CHANNEL_BLOCKS = {
     "close_in_channel_low_zone": Spot(
         Kind.ENTRY, _low, {"n": DAYS_RANGE, "pct": _ZONE, "wait": _WAIT}
     ),
-    "close_in_channel_high_zone": Spot(
-        Kind.EXIT, _high, {"n": DAYS_RANGE, "pct": _ZONE, "wait": _WAIT}
-    ),
+    "close_in_channel_high_zone": Spot(Kind.EXIT, _high, {"n": DAYS_RANGE, "pct": _ZONE}),
 }
