@@ -1,0 +1,78 @@
+card = "trend/g1968-200-38-rule-weekly.md"
+card_sha256 = "26b747fdbd84623873ad82c25e6f55f1c295ca2ae191bd1cfb3ba65fde431f4c"
+# odin, ProRealCode, 17 April 2018: the weekly 200 and 38 day rule, printed with its code. The
+# settings are the page's, fixed before any test of returns.
+variant = """\
+our fund form on QQQ: a fund for the author's indices, prices with dividends in, and cash, \
+not bonds, while out"""
+lines = ["QQQ"]
+when = "every_close"
+bars = "weekly"
+fill = "next_open"
+prices = "with_dividends"
+entry = "average_clear_over_average"
+exit = "average_clear_under_average"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { short = 8, long = 40, pct = 3 }, exit = { short = 8, long = 40, pct = 3 } }
+
+[[cases]] # ours: the 8-week average exactly 3 parts in 100 over the 40-week one buys nothing
+before = { bars = 32, close = 79.4 }
+closes = [
+  82.4, 82.4, 82.4, 82.4, 82.4, 82.4, 82.4, 82.4,
+]
+wants = [
+  0, 0, 0, 0, 0, 0, 0, 0,
+]
+
+[[cases]] # ours: a hair past that line buys, at the first week both averages are known
+before = { bars = 32, close = 79.4 }
+closes = [
+  82.5, 82.5, 82.5, 82.5, 82.5, 82.5, 82.5, 82.5,
+]
+wants = [
+  0, 0, 0, 0, 0, 0, 0, 1,
+]
+
+[[cases]] # ours: 39 weeks make no 40-week average
+before = { bars = 29, close = 100 }
+closes = [
+  200, 200, 200, 200, 200, 200, 200, 200, 200, 200,
+]
+wants = [
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+]
+
+[[cases]] # ours: exactly 3 in 100 under is still held
+before = { bars = 32, close = 79.4 }
+closes = [
+  82.5, 82.5, 82.5, 82.5, 82.5, 82.5, 82.5, 82.5, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6,
+  80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6,
+  80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 77.6, 77.6, 77.6, 77.6, 77.6, 77.6, 77.6, 77.6,
+]
+wants = [
+  0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+  1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+]
+
+[[cases]] # ours: a hair further under sells
+before = { bars = 32, close = 79.4 }
+closes = [
+  82.5, 82.5, 82.5, 82.5, 82.5, 82.5, 82.5, 82.5, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6,
+  80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6,
+  80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 80.6, 77.6, 77.6, 77.6, 77.6, 77.6, 77.6, 77.6, 77.5,
+]
+wants = [
+  0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+  1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0,
+]
+
+[[cases]] # the page, a bar a week: in at week 46's close, out at week 62's
+before = { bars = 40, close = 100 }
+closes = [
+  102, 104, 106, 108, 110, 112, 114, 116, 118, 120, 122, 124, 120, 116, 112, 108, 104, 100, 96,
+  92, 88, 84, 80, 76, 72, 68, 64,
+]
+wants = [
+  0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0,
+]
