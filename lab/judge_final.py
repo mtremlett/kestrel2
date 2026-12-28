@@ -1,6 +1,7 @@
 """judge_final - the new ladder's one answer for one strategy, joined from all its rungs.
 
-PASSED, for real money, when every rung passes. The PAPER TRIAL (O723, his 23 Dec) when it still
+PASSED, for real money, when every rung that votes passes: luck, chance and years are told as labels
+(O742), luck a veto only where unread or too good. The PAPER TRIAL (O723, his 23 Dec) when it still
 gains with every cost doubled, whatever else refuses it, but never one too good to be true, a
 fault in what it read. Else REFUSED. Every answer names each rung asked that refused.
 The size is the survival rung's. A rung that gave no answer is a fault said by name, never a pass.

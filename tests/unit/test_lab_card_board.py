@@ -9,6 +9,7 @@ from dataclasses import replace
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -27,6 +28,7 @@ from lab import (
     judge_book,
     judge_catalogue_tries,
     judge_results,
+    judge_rung_command,
     judge_strategies,
     judge_ticket,
     judge_told,
@@ -741,3 +743,50 @@ def test_a_calm_weight_under_its_average_is_left_in_cash_and_a_wrong_weighing_is
         with pytest.raises(ValueError, match="g6: "):
             card_rows.one("g6", cards)
         path.write_text(path.read_text("utf-8").replace(new, old, 1), "utf-8")
+
+
+def test_a_jump_in_a_fund_a_card_only_reads_is_refused_as_one_in_the_fund_it_holds_is(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """28 Dec: g2344 holds gold on what gold and Treasuries did over a year. An unrecorded 2 for 1
+    split planted in the Treasuries it only reads changed its gold days and refused nothing, while
+    the same split in gold was refused. Each is refused by name now; whole prices are not."""
+    days = venues.sessions("US", date(2005, 1, 3), date(2008, 12, 31))
+    split = days[600]
+
+    def bars(line: Line, jumped: str) -> Sequence[Bar]:
+        if line.symbol == "USBILL":
+            return [
+                Bar(date(y, m, 1), *(Decimal(5),) * 4, 0)
+                for y in range(2005, 2009)
+                for m in range(1, 13)
+            ]
+        fund = line.symbol.removesuffix(TAG)
+        rise = {"GLD": 0.02, "IEF": 0.01, "SPY": 0.01, "SHY": 0.001}[fund]
+        out = []
+        for n, day in enumerate(days):
+            price = 100 + rise * n + (fund != "SHY") * (n % 5) * 0.1
+            half = 0.5 if fund == jumped and day >= split else 1.0
+            out.append(Bar(day, *(Decimal(str(round(price * half, 2))),) * 4, 1000))
+        return out
+
+    monkeypatch.setattr(card_board, "gate", lambda _: None)
+    held: dict[str, int] = {}
+    got: dict[str, tuple[str, ...]] = {}
+
+    def take(names: tuple[str, ...], closes: Any, days: Any, *_: Any, **__: Any) -> tuple[str, ...]:
+        h = Holdings(names[0], closes, days)
+        left = judge_rung_command.refused(h)
+        held[jumped] = int((h.held()[:, 1] > 0).sum())
+        assert judge_rung_command.holdings(h, {"refused": 0.0}) is (not left)
+        return tuple(x.line for x in left)
+
+    for jumped in ("", "IEF", "GLD"):
+
+        def door(line: Line, fund: str = jumped) -> Sequence[Bar]:
+            return bars(line, fund)
+
+        door.traded = door  # type: ignore[attr-defined]
+        got[jumped] = judge_board._card("g2344", door, RAN, (), None, take)
+    assert held["IEF"] < held[""], "the split it only reads changed what it held"
+    assert got == {"": (), "IEF": ("IEF" + TAG,), "GLD": ("GLD" + TAG,)}

@@ -22,7 +22,7 @@ from desk.store import Bar
 from lab import judge_inputs, universe
 from lab.judge_holdings import Holdings
 from lab.judge_rung import Answer, Placed, Rung
-from lab.judge_strategies import ALL_HISTORY
+from lab.judge_strategies import ALL_HISTORY, REGISTERED
 from lab.universe_parts import BROAD
 from lab.worlds import BROKEN, FALSE, HISTORY, MENDED, YEAR, World
 
@@ -124,6 +124,25 @@ def funds_of(name: str) -> tuple[str, ...]:
     return (ends[0], *(fund for fund in asked if fund not in ends), ends[1])
 
 
+def read_by(
+    card: str, door: Callable[[Line], Sequence[Bar]]
+) -> dict[str, tuple[tuple[date, ...], list[float]]]:
+    """The prices a faithful card decides on, held or only read, by fund: with dividends added back
+    or as traded, as its row says, from their first day; and the true moves of all its funds are
+    checked at the `door`. A reference series is no fund: left out."""
+    from lab import card_board, card_rows  #: as in `funds_of`
+
+    row, out = card_rows.one(card, card_rows.CARDS), {}
+    whole = row.says["prices"] == "with_dividends"
+    for fund in (f for f in row.reads if f not in card_board._published()):
+        bars = card_board._bars(door, fund, whole)
+        pence = [float(bar.close * 100) for bar in bars]
+        out[fund + TAG * whole] = (tuple(bar.day for bar in bars), pence)
+    funds = {*funds_of(card), *(fund.removesuffix(TAG) for fund in out)}
+    check(door, [card_board._listed(fund) for fund in sorted(funds)])
+    return out
+
+
 def confirmed(fund: str) -> dict[date, Decimal]:
     """The desk's own record of a fund's true moves, never a split: each day, and the close as
     traded it was recorded at."""
@@ -156,7 +175,8 @@ def jump(
 def refused(h: Holdings) -> tuple[judge_inputs.Left, ...]:
     """Each fund of a strategy's own grid that either question refuses, by its name and why; its
     prices are read as what they are, with dividends added back and every split mended. A jump is
-    asked of the whole history it is held for, as a fall is; the sessions, of its judged years."""
+    asked of the whole history it is held for, as a fall is, and of every price it was decided on,
+    of a fund it only reads too (`read_by`); the sessions, of its judged years."""
     funds, whole = funds_of(h.name), h.whole
     prices = np.where(h.closes > 0, h.closes, np.nan).T.astype(np.float64)
     named = funds if len(funds) == len(prices) else tuple(f"line-{i}" for i in range(len(prices)))
@@ -165,6 +185,10 @@ def refused(h: Holdings) -> tuple[judge_inputs.Left, ...]:
     for fund, closes in zip(named, lived, strict=True):
         if got := jump(fund, whole.days or range(len(closes)), closes.tolist()):
             left.append(judge_inputs.Left(fund + TAG, str(got)))
+    rule, held = REGISTERED.get(h.name), {x.line for x in left}
+    for fund, (days, pence) in (rule.read if rule else {}).items():
+        got = None if fund in held else jump(fund.removesuffix(TAG), days, pence)
+        left += [judge_inputs.Left(fund, str(got))] if got else []
     blank = np.zeros_like(prices)
     every = tuple(range(len(prices)))
     world = World(returns=blank, swing=blank[0], falls=(), prices=prices, adjusted=every)

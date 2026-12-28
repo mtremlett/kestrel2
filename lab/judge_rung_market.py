@@ -1,11 +1,11 @@
 """judge_rung_market - the market rung of the new ladder: what is left of the daily book after the
-market's share, and again after its own lines held equally, must each stand 2 widened errors above
-nothing, both read on the days the lines are judged. Its column is frozen in `placed()`.
+market's share. Its column is frozen in `placed()`.
 
-The market is the grid's first fund, traded or not. A strategy's book must stand beside every fund
-of the grid held equally, as it always has, and beside the funds it traded itself: past its share of
-them all together, and, of two or more, past them held equally and as it held them (RB-506). Asked
-alike for paper and for real money."""
+The planted markets of that column are asked it twice, after the market's share and after the lines
+held equally, 2 widened errors above nothing each. A strategy is asked it once (`holdings`, O742):
+past its share of the grid's first fund, traded or not, and of every fund it held, all together; it
+is not asked to beat those funds held equally. It votes on real money alone: the paper door asks
+costs, and a better Sharpe than holding the same funds (`judge_final`)."""
 
 from __future__ import annotations
 

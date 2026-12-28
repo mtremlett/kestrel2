@@ -486,9 +486,8 @@ def _card(
         return (f"{name}: {lacks}",)
     try:
         fed.register(name)
-        command = RUNG_FILES["command"]
-        command.check(door, [card_board._listed(fund) for fund in command.funds_of(name)])
-        judge_strategies.told_again(name, judge_again.card(name, door, fed.days))
+        read = RUNG_FILES["command"].read_by(name, door)
+        judge_strategies.told_again(name, judge_again.card(name, door, fed.days), read)
         return (take or _rows)(
             (name,),
             fed.closes,

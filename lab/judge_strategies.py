@@ -243,6 +243,9 @@ class Decided(NamedTuple):
     days: tuple[date, ...] = ()  #: told where they are not the days the board judges
     whole: Decided | None = None  #: the same rule over all its history, where it is judged on less
     again: Again | None = None  #: how it is decided again; none told: it cannot be
+    read: Mapping[
+        str, tuple[tuple[date, ...], list[float]]
+    ] = {}  #: prices it is decided on, by name, in pence
 
 
 REGISTERED: dict[str, Decided] = {}  #: the one rule being judged (`register`), by its name
@@ -320,9 +323,12 @@ def register(name: str, closes: Grid, decided: Grid, **trades: Any) -> None:
         REGISTERED[name + ALL_HISTORY] = rule.whole
 
 
-def told_again(name: str, again: Again) -> None:
-    """Say how the rule registered under this name is decided again, where its own file cannot."""
-    REGISTERED[name] = REGISTERED[name]._replace(again=again)
+def told_again(
+    name: str, again: Again, read: Mapping[str, tuple[tuple[date, ...], list[float]]] | None = None
+) -> None:
+    """Say how the rule registered under this name is decided again, where its own file cannot, and
+    the prices it `read` to decide, held or not."""
+    REGISTERED[name] = REGISTERED[name]._replace(again=again, read=read or {})
 
 
 def as_held(decided: Grid, same_close: bool = False) -> Grid:
