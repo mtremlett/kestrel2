@@ -1,0 +1,51 @@
+card = "reversal/g3403-weekly-rsi-consumer-staples.md"
+card_sha256 = "f39d1634ae613fe5a949c2bcf751fc2f45db97b31829df3ce6ffa36ad6cf3e8f"
+# Quantified Strategies, "Quantitative Trading Strategies", section 5: "When the 2-week RSI
+# crosses below 15, we go long at Friday's close" and "We sell when the 2-weekly RSI crosses
+# above 20".
+# The author's figure, written down before any run: 1.2 per cent a trade, 4.2 per cent a year,
+# 11 per cent of the time invested, a chart from about 1999 to early 2023; its trades and costs
+# are not told, and it is not audited.
+# Ours, where the page is silent or the desk cannot do otherwise: Wilder's RSI, its first value
+# from the plain average of two changes; a cross as 15 or more then under 15, and 20 or less then
+# over 20; closes without dividends; the whole pot; and a week whose Friday is shut is known, and
+# traded, at the close of its next trading day, where the page would take Thursday's.
+variant = "our form: Wilder's RSI, whole pot, no dividends; a shut Friday trades the next day"
+lines = ["XLP"]
+when = "every_close"
+bars = "weekly"
+fill = "same_close"
+prices = "as_traded"
+entry = "rsi_falls_under"
+exit = "rsi_climbs_over"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { n = 2, pct = 15 }, exit = { n = 2, pct = 20 } }
+
+[[cases]] # the page, a bar a week: in at week 6's close, out at week 7's
+closes = [100, 101, 102, 101, 99, 98, 98.20, 99.50]
+wants = [0, 0, 0, 0, 0, 1, 0, 0]
+
+[[cases]] # the page: held to week 9, bought once
+closes = [100, 101, 102, 101, 99, 98, 98.12, 97.12, 98.12]
+wants = [0, 0, 0, 0, 0, 1, 1, 1, 0]
+
+[[cases]] # the first RSI is low already, so nothing crossed
+closes = [100, 99, 98, 97, 97]
+wants = [0, 0, 0, 0, 0]
+
+[[cases]] # no close has moved, so no RSI is known when the first fall comes
+closes = [100, 100, 100, 99, 99]
+wants = [0, 0, 0, 0, 0]
+
+[[cases]] # ours: an RSI of 15.5 is not under 15
+closes = [100, 101, 100, 97.77, 98.5]
+wants = [0, 0, 0, 0, 0]
+
+[[cases]] # ours: an RSI of 14.5 is under 15, and one of 20.5 over 20
+closes = [100, 101, 100, 97.55, 97.68, 97.6]
+wants = [0, 0, 0, 1, 0, 0]
+
+[[cases]] # ours: an RSI of 19.6 is not over 20
+closes = [100, 101, 100, 97.55, 97.66, 98.5]
+wants = [0, 0, 0, 1, 1, 0]
