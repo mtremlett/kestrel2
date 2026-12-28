@@ -70,6 +70,29 @@ def test_the_contact_goes_to_the_two_sites_and_no_other(wire: type[Wire], tmp_pa
     assert wire.sent == []
 
 
+def test_a_path_the_robots_file_closes_is_never_asked(wire: type[Wire], tmp_path: Path) -> None:
+    closed = (
+        "/cgi-bin", "/cgi-bin/browse-edgar?action=getcompany", "/CGI-BIN/x", "//cgi-bin/x",
+        "/files/../cgi-bin/x", "/./cgi-bin", "/%63gi-bin/x", "/%2563gi-bin/x",
+        "/files/%2e%2e/cgi-bin",
+        "/files/%3F/../../cgi-bin/x", "/files%2F..%2Fcgi-bin/x", "/files\\..\\cgi-bin/x",
+        "/search", "/search/", "/search?q=x", "/search%3Fq=x", "/node/1", "/user/login",
+        "/index.php/search/x", "/en/media/oembed", "/Archives/edgar/VPRR/bin/x", "/video/live",
+    )  # fmt: skip
+    for path in closed:
+        with pytest.raises(Refused, match="robots file closes"):
+            sec.ask(Site.FILES, path, tmp_path)
+    assert wire.sent == []
+    for path in (
+        "/files/company_tickers.json",
+        "/Archives/edgar/data/320193/",
+        "/search-filings",
+        "/files/x?next=/cgi-bin",
+    ):
+        assert sec.ask(Site.FILES, path, tmp_path) == b"page"
+    assert sec.ask(Site.DATA, "/submissions/CIK0000320193.json", tmp_path) == b"page"
+
+
 @pytest.mark.parametrize("words", [None, "", " \n", "no address", "a@example.com\nX: b"])
 def test_with_no_address_nothing_is_asked(
     wire: type[Wire], tmp_path: Path, words: str | None

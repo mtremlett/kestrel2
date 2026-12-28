@@ -20,10 +20,13 @@ def _sec_breach(name: str, text: str) -> str:
         return f"{said.group()!r} is for {SEC_READER} alone: call its `ask`" if said else ""
     sends = [ast.unparse(n) for n in ast.walk(ast.parse(text)) if isinstance(n, ast.Call)
              and isinstance(n.func, ast.Attribute) and n.func.attr in CHANGES]  # fmt: skip
-    ways = re.findall(r"^\s*(?:from|import)\s+(\w+)", text, re.M)
+    ways = re.findall(r"^\s*(?:from|import)\s+([\w.]+)", text, re.M)
     others = [h for h in SOURCES if h in text and not SEC_ONLY.search(h)]
-    right = sends == ["link.request('GET', path, headers=headers)"] and ways.count("http") == 1
-    alone = not others and not (WAYS_OUT - {"http"} | {"urllib"}) & set(ways)
+    right = (
+        sends == ["link.request('GET', path, headers=headers)"] and ways.count("http.client") == 1
+    )
+    more = [w for w in ways if w.split(".")[0] in WAYS_OUT | {"urllib"}]
+    alone = not others and sorted(more) == ["http.client", "urllib.parse"]
     return "" if right and alone else f"more than its one message to the SEC: {sends} {others}"
 
 
@@ -46,6 +49,7 @@ def test_the_sec_is_named_only_by_its_one_reader() -> None:
         ],
         SEC_READER: [
             reader + 'A = "https://www.cftc.gov/x"\n', reader + "import socket\n",
+            reader + "from urllib import request\n", reader + "import http.server\n",
             reader + "from urllib.request import urlopen\n", reader + sends,
             reader.replace(sends, 'link.request("POST", path, headers=headers)'),
             reader.replace(sends, 'link.request("GET", path, form, headers)'),
