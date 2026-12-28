@@ -24,7 +24,7 @@ from typing import Any
 
 from desk import bars_read
 from desk.bars_form import HOLDING, barred, entered, restated
-from desk.bars_parts import CLOSES, OTHERS, RESTORE, WITHDRAW, drifted, named, over_given
+from desk.bars_parts import CLOSES, OTHERS, RESTORE, WITHDRAW, drifted, named, unfit_days
 from desk.bars_parts import READ as READ
 from desk.bars_parts import StoreWait as StoreWait
 from desk.bars_parts import checked as checked
@@ -42,7 +42,6 @@ from desk.bars_schema import MADE as MADE
 from desk.bars_schema import PUT as PUT
 from desk.bars_schema import SCHEMA as SCHEMA
 from desk.bars_schema import Source as Source
-from desk.bars_units import refusal
 from desk.compare import AGREE as AGREE
 from desk.compare import Verdict, judge
 from desk.lines import Line
@@ -208,14 +207,10 @@ class Round:
         """The daily bars whose close is not over three times, nor under a third, of every day
         held either side of them; the others are named in `astray`, never kept. A recorded split,
         move or change of quote, and a day with no neighbour held, are not judged."""
-        known = {d for d, _ in line.splits} | {d for d, _ in line.real_moves} | line.requoted
+        unfit = unfit_days(held, line, key, given, self._source)
         kept = []
-        order = sorted((at, b.close, b.day in known) for at, b in given)
-        ats = frozenset(at for at, _ in given)
         for at, bar in given:
-            why = "" if bar.day in known else refusal(held, line, key, at, bar, self._source, ats)
-            if not why and bar.day not in known and over_given(order, at, bar.close):
-                why = "in another unit from the days given beside it"
+            why = unfit.get(at)
             if not why:
                 kept.append((at, bar))
                 continue
