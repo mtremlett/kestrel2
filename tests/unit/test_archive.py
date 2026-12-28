@@ -10,6 +10,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from email.message import Message
 from http.client import IncompleteRead
+from io import BytesIO
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 
@@ -487,3 +488,24 @@ def test_a_one_minute_answer_is_kept_raw_and_read_instead_of_asked_again_and_a_r
             archive.fetch_timed(US, later, "1m")
     assert len(asked) == 3  # a refused answer was never kept, so it was asked again
     assert len([p for p in (tmp_path / "archive").rglob("AAA*") if p.is_file()]) == 1
+
+
+def test_a_company_the_archive_calls_delisted_is_held_by_none_and_a_bare_404_stays_the_links(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("time.sleep", lambda _s: None)
+    gone, bare = Line("SKY", "LSE", "GBP", 1), Line("ZZZ", "LSE", "GBP", 1)
+    said = (
+        b'{"chart":{"result":null,"error":{"code":"Not Found",'
+        b'"description":"No data found, symbol may be delisted"}}}'
+    )
+
+    def once(address: str, _left: Callable[[], float]) -> bytes:
+        body = said if "SKY.L" in address else b"<html>not found</html>"
+        raise HTTPError(address, 404, "Not Found", Message(), BytesIO(body))
+
+    monkeypatch.setattr(archive, "_once", once)
+    found = archive.gather((gone, bare), date(2026, 12, 27), archive.fetch)
+    assert isinstance(found[gone], Refused) and found[gone].holds_none  # a vanished company
+    assert "SKY" in found[gone].reason and "delisted" in found[gone].reason
+    assert isinstance(found[bare], Refused) and not found[bare].holds_none  # the link's fault
