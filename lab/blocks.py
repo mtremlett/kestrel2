@@ -27,7 +27,7 @@ from lab.block_bands import (
     PercentBUnderRun,
     TrendTemplate,
 )
-from lab.block_base import DAYS_RANGE, Block, Kind, Param, Spot, TimeStop
+from lab.block_base import DAYS_RANGE, Block, Kind, Param, Spot
 from lab.block_box import DarvasBreakout, DarvasStop
 from lab.block_breadth import BreadthThrust
 from lab.block_cards import CARD_BLOCKS
@@ -254,6 +254,18 @@ class CloseUnderCloseAgo(Block):
         fires = len(self._closes) == self._closes.maxlen and bar.close < self._closes[0]
         self._closes.append(bar.close)
         return fires
+
+
+class TimeStop(Block):
+    """Fires once the position has been seen held for `n` bars, however it stands."""
+
+    def __init__(self, n: int) -> None:
+        self._n, self._held = n, 0
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Shown the next bar: whether the block fires."""
+        self._held = self._held + 1 if holding else 0
+        return self._held >= self._n
 
 
 class TrailingStop(Block):
