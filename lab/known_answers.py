@@ -6,7 +6,7 @@ judged at. Each risky fund is held or not in spells of a month: a book peeks at 
 just often enough to earn a known yearly Sharpe after costs, or never peeks and tosses a coin.
 `lab.judge_rates` counts made-up markets; this asks on the prices real strategies are judged on.
 
-`SAID_BEFOREHAND` was written on 21 Dec from RB-383's diagnosis, before these seeds were asked. RED:
+`SAID_BEFOREHAND` was written on 21 Dec before these seeds were asked, but for two (28 Dec). RED:
 a rung refuses more or fewer books of any kind than stated, more or fewer true edges pass, a book
 earns something else than was planted, or a book of no skill passes or reaches a paper trial; or a
 paper ticket's prices are not those of the last finished session (`stale`; the books' own end where
@@ -75,18 +75,18 @@ class Stated(NamedTuple):
 
 
 FEW_REFUSED = 2  #: a rung that refused none of the diagnosis's books may refuse this many
-#: Of the diagnosis's 30 books at 1.0, market refused 24, crash 5, luck 2 and 6 passed; of 30 at
-#: 1.5 the walk stopped 11 as too good to be true, crash 1, and 19 passed; of 10 at 1.3 crash
-#: refused 2 and 8 passed. Each widened by about two spreads. It asked no coin tosses: theirs is
-#: from what simply holding the nine funds earned (Sharpe 0.40, luck 1.81, walk 2.32).
+#: The diagnosis's counts, widened about two spreads. Two stated afresh on 28 Dec: the walk refuses
+#: no book of one setting (O723); the market takes off just the funds held (O742), so a true 1.0
+#: passes. 0 of 20 seen: over 2 of 20 new come under 1 in 20 (Jeffreys); of 100 fresh, 0. Of a coin
+#: toss's four floors the market's alone votes on real money: it refused 100 of 100 fresh.
 SAID_BEFOREHAND = {
-    "edge-1.0": Stated({"market": (10, 20), "crash": (0, 8), "luck": (0, 5)}, (0, 9)),
+    "edge-1.0": Stated({"market": (0, 2), "crash": (0, 8), "luck": (0, 5)}, (18, 20)),
     "edge-1.3": Stated({"crash": (0, 8), "market": (0, 3)}, (11, 20)),
     "edge-1.5": Stated({"walk": (0, 12), "crash": (0, 4)}, (8, 20)),
     "no-skill": Stated(
         dict.fromkeys(("costs", "years", "crash"), (0, 20))
         | dict.fromkeys(("chance", "market"), (18, 20))
-        | {"luck": (17, 20), "survival": (17, 20), "walk": (14, 20)},
+        | {"luck": (17, 20), "survival": (17, 20), "walk": (0, 2)},
         (0, 0),
     ),
 }
