@@ -8,7 +8,6 @@ from decimal import Decimal
 
 from desk.store import Bar
 from lab.block_base import DAYS_RANGE, Block, Kind, Spot
-from lab.block_own_lower_high import HeldSessions
 
 _FIFTH = Decimal("0.2")  #: the bottom fifth buys, the top fifth sells, each edge itself neither
 
@@ -25,12 +24,13 @@ class CloseInTopFifthOrDaysHeld(Block):
     """Fires on a close over four fifths of the day's range, or on the `n`th close seen held."""
 
     def __init__(self, n: int) -> None:
-        self._days = HeldSessions(n)
+        self._n = n
+        self._held = 0  #: the closes seen held in a row; a flat close starts the count again
 
     def see(self, bar: Bar, holding: bool) -> bool:
         """Shown the next bar: whether either sale fires."""
-        days = self._days.see(bar, holding)
-        return days or bar.high - bar.close < _FIFTH * (bar.high - bar.low)
+        self._held = self._held + 1 if holding else 0
+        return self._held >= self._n or bar.high - bar.close < _FIFTH * (bar.high - bar.low)
 
 
 DAY_RANGE_BLOCKS = {
