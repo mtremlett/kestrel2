@@ -92,7 +92,8 @@ def test_a_closed_trades_review_says_whether_its_days_and_size_were_kept(tmp_pat
     shares than its order too, and a trade that followed its rule as kept."""
     now, ready = MON.replace(hour=19), gateway.Known(gateway.State.READY, "ready")
     today, friday = now.date(), MON.date() - timedelta(days=3)
-    bars = [Bar(on, *[Decimal(38)] * 4, 900) for on in (friday, today)]
+    d38 = Decimal(38)
+    bars = [Bar(on, d38, d38, d38, d38, 900) for on in (friday, today)]
 
     def told(name: str, ruled: date, ordered: int | None) -> str:
         root = tmp_path / name
