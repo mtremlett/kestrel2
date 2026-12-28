@@ -723,3 +723,8 @@ After the blind review of #6506: an account not checked yet was left off the car
 Measured on the desk's records: 7 to 10 Dec (VHYG, MSTR, NVDA) were the zoo's share under two stops, sold twice, the cause mended by #4680; 15 to 18 Dec (NVDA 486, VUSA 1) were order tests that died, booked from their trail only since #5909. Still open until now: a leftover on a line the desk holds too, a test's stop selling after its run ended (IB1T, 9 Dec), a buy with no fill in the trail.
 Options: excuse the tests' lines from the check, or book them from the broker's fills of the tests' own client and order ids, only where they come to exactly the shares in no book (chosen: nothing is excused). A ledger line sold short, the zoo's too, still fails the day. One share a buy, never the desk's size: his "YES TO ALL. I trust your recommendations" of 22 Dec 11:50 (O661).
 A one-share buy made a clean run's trail look like any stray share, so an order already in the tests' own book now explains nothing more.
+
+- 28 Dec 2026, late bar spans (RB-1125): the hourly message reads the fast store only and takes each
+  span's newest bar across the lines whose market is open, so one line behind is not named (option:
+  line by line, too long for his phone). A bar's age runs from its start. A span is not asked about
+  until its market has been open two of its widths.
