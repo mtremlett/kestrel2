@@ -1,6 +1,7 @@
-"""judge_rung_stress - the stress rung of the new ladder: a line held long through a true fall of
-more than its mark in five sessions refuses the strategy; 20% of the capital lost in a named crash
-stays the crash rung's (docs/lanes/rungs.md). Placed fifth, its column frozen in `placed()`."""
+"""judge_rung_stress - the stress rung of the new ladder: a true fall of more than its mark inside
+five sessions, while a line is held, however short the hold, refuses the strategy; 20% of the
+capital lost in a named crash stays the crash rung's (docs/lanes/rungs.md). Placed fifth, its column
+frozen in `placed()`."""
 
 from __future__ import annotations
 

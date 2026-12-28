@@ -1,6 +1,8 @@
 """judge_rung_span - the span rung of the new ladder (root-blocker row 279): a market with a
-session that every one of its lines lacks (its last, its first or one in the middle) is refused.
-Its column is frozen in `placed()`."""
+session that every one of its lines lacks (its last, its first or one in the middle) is refused, and
+so is one with a line that lacks a session since its own first, beside others that have it. A
+strategy's days are set against New York's calendar to the day they are due (RB-1056). Its column is
+frozen in `placed()`."""
 
 from __future__ import annotations
 

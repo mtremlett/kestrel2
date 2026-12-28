@@ -3,10 +3,13 @@
 A line whose prices turn from pounds to pence, or sit one day in pence, or fall by a split nobody
 recorded, scores a lie (13 Dec: the London Stock Exchange Group, -4.70 standard errors on its pence
 days, 0.15 on mended ones). `refusal` reads one line's closes and its recorded splits and names
-the first day, and the two prices, that cannot be one unit; `read_lines` says each line too young
-(under 252 sessions before its first judged day), holed (each missing session named, never filled)
-or on the wrong price basis, leaves each out by name and counts it; it knows nothing of the
-ladder."""
+the first day, and the two prices, that cannot be one unit: a jump within 2% of a split of
+`FALSE_SPLITS`, up or down, that no record explains waits to be checked, and goes on once its split
+or its true move is on record (RB-1061). Any other jump under 20 times (a 7 for 2, or a split on a
+day the market itself moved over 2%) is not asked about, for true falls are of those sizes too;
+`read_lines` says each line too young (under 252 sessions before its first judged day), holed (each
+missing session named, never filled) or on the wrong price basis, leaves each out by name and
+counts it; it knows nothing of the ladder."""
 
 from __future__ import annotations
 

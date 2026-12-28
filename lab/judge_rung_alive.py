@@ -1,6 +1,7 @@
 """judge_rung_alive - the alive rung: a market in which any line's price has not moved for a whole
-year or more up to its last day is refused (a dead line flatters or hides figures). Placed sixth;
-its answers fixed on pilot seeds 0-199 before it was written: died refused on 200, others passed."""
+year or more up to its last day is refused, and so is one whose line stood still that long at any
+time while it was held (a dead line flatters or hides figures; RB-1060). Placed sixth; its answers
+fixed on pilot seeds 0-199 before it was written: died refused on 200, others passed."""
 
 from __future__ import annotations
 

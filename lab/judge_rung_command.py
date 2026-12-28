@@ -2,8 +2,10 @@
 questions of every line: is it one unit, and is its history there on traded prices.
 `mend` hands every rung the market with the lines either question refuses left out, and the market
 as planted rides beside it, so this rung reads what was taken out from that one place on every
-path: the door's board, the final answer and the real prices alike. Its column is frozen in
-`placed()`."""
+path: the door's board, the final answer and the real prices alike. A strategy's own prices are the
+funds' with their dividends added back, and are named so; a jump in them is set against the desk's
+record of each fund's confirmed moves, and one it does not explain waits, named, to be checked
+(RB-1061). Its column is frozen in `placed()`."""
 
 from __future__ import annotations
 

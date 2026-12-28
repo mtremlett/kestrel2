@@ -5,8 +5,10 @@ average gain halved and the swings kept (a past gain is not trusted at full weig
 lives the years asked; a size scales every day's return. The answer is the largest size, to the
 next 5% down and never above the most the desk may hold, at which the worst fall of the account from
 its highest stands inside the limit in at least the asked share of histories, or None, said plainly.
-The same seed gives the same size. The limit, its record and the pass or refusal are another
-card's."""
+The days are drawn three times, in runs of a month, a quarter and a year, for short runs break up a
+slide of years; the smallest size of the three stands, and never one at which the book's own days,
+as they came and with their whole gain, broke the limit (RB-1058). The same seed gives the same
+size. The limit, its record and the pass or refusal are another card's."""
 
 from __future__ import annotations
 
@@ -26,7 +28,8 @@ def size(
     book: judge_book.Book, limit: float, share: float, years: int, seed: int, most: float
 ) -> float | None:
     """The largest size (a fraction of the account, a multiple of 5%, at most `most`) at which the
-    worst fall stays within `limit` in `share` of histories drawn again over `years`, else None."""
+    worst fall stays within `limit` in the book's own past and in `share` of the histories drawn
+    again over `years` in runs of each length, else None."""
     if not 0 < limit < 1 or not 0 < share <= 1 or years < 1:
         raise ValueError(
             f"limit and share must be fractions, years at least 1: {limit} {share} {years}"
@@ -51,7 +54,8 @@ def calm(days: NDArray[np.float64]) -> NDArray[np.float64]:
 
 
 def days_drawn(available: int, years: int, seed: int, together: int = RUN_DAYS) -> NDArray[np.intp]:
-    """Which day each drawn history takes on each of its days: runs of days, wrapping round."""
+    """Which day each drawn history takes on each of its days: runs of `together` days, wrapping
+    round."""
     count, run = years * YEAR, min(together, available)
     starts = np.random.default_rng(seed).integers(0, available, (HISTORIES, -(-count // run)))
     return ((starts[:, :, None] + np.arange(run)) % available).reshape(HISTORIES, -1)[:, :count]

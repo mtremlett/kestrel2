@@ -67,10 +67,12 @@ class Holdings(NamedTuple):
 
     def own_book(self, held: NDArray[np.int64] | None = None) -> tuple[judge_book.Book, int]:
         """Its daily book, the part of the account it asks no line to hold, and no more than no line
-        holds (one may stand over its ask; a fixed sum asks nothing of the account, so what it
-        holds is what is used), paid the cash fund's (the last line's) daily gain,
-        less that same gain on the whole account; and its trades: the days its
-        holdings changed. So cash alone comes out at nothing, a full book is paid nothing."""
+        holds (one may stand over its ask; a fixed sum asks nothing of the account, so what it holds
+        is what is used), paid the cash fund's (the last line's) daily gain, less that same gain on
+        the whole account; what it `held` told, that book's; and its trades: the days its holdings
+        changed. So cash alone comes out at nothing, a full book is paid nothing. Beside go the days
+        it had its usual part at risk in lines but cash: idle money in the cash line, in none or in
+        a sliver of another fund alike."""
         closes = self.closes
         held = self.held() if held is None else held
         book = self.book(BOOK_PENCE, judge_book.Costs(), held)
