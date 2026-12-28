@@ -47,3 +47,25 @@ def test_a_strategy_is_asked_chance_from_its_first_holding_day(
     marks = dict(judge_rung_chance.CHANCE_RUNG.marks)
     assert judge_rung_chance.holdings(Holdings("every", closes, ()), marks)
     assert judge_rung_chance.holdings(Holdings("up", closes, ()), marks)
+
+
+def test_about_one_market_in_a_hundred_with_no_edge_passes_and_the_edges_still_do() -> None:
+    """RB-1062: of 200 no-edge markets, two crashes in each, no more than 1 in 100 and two spreads
+    of luck pass (4 at most; shuffled a day at a time, in plain moves, 14 did), and a true edge of a
+    yearly Sharpe of 1.0 passes on each of 20. A shuffle keeps runs of days together, loses none,
+    and a day's size is read from the days before it alone."""
+    rung = judge_rung_chance.CHANCE_RUNG
+    marks = dict(rung.marks)
+    none, edge = (judge_rung_chance.CHANCED[kind] for kind in ("none", "edge-1.0"))
+    passed = [s for s in range(200) if rung.judge(judge.market(s, none), marks)]
+    assert len(passed) <= 4, passed
+    assert all(rung.judge(judge.market(s, edge), marks) for s in range(20))
+    order = judge_rung_chance.shuffled(np.random.default_rng(1), 1000)
+    assert sorted(order) == list(range(1000))
+    together = np.count_nonzero(np.diff(order) == 1)
+    assert together >= 1000 - 2 * (1000 // judge_rung_chance.RUN + 2)
+    moves = np.random.default_rng(2).normal(0, 0.01, (3, 100))
+    later = moves.copy()
+    later[:, 60:] *= 9
+    same = judge_rung_chance.swings(moves)[:61] == judge_rung_chance.swings(later)[:61]
+    assert same.all() and judge_rung_chance.swings(later)[70] > judge_rung_chance.swings(moves)[70]

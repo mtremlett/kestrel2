@@ -132,9 +132,9 @@ def test_one_seeded_strategy_is_answered_by_every_rung_on_one_market_with_a_cras
     strategy, named = judge_final.crashed(0, 1.0)
     said = judge_final.asked(strategy, named, 0.3)
     assert set(said) == set(judge_final.STRATEGY_RUNGS) and said["crash"].passed
-    assert judge_final.answer_on_one_market(0, 1.0) == (Verdict.PASSED, (), 0.3)
+    assert judge_final.answer(strategy, named, 0) == (Verdict.PASSED, (), 0.3)
     assert judge_final.answer(strategy, [], 0) == (Verdict.PAPER_TRIAL, ("crash",), 0.3)
-    assert judge_final.answer_on_one_market(0, 0.0).verdict is Verdict.REFUSED
+    assert judge_final.answer(*judge_final.crashed(0, 0.0), 0).verdict is Verdict.REFUSED
 
 
 KEPT = Path(tempfile.gettempdir()) / "kestrel2_short_counts"  #: kept across runs

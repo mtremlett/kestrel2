@@ -498,7 +498,7 @@ Blind review (opus): fixed, the board is only told from 22:00 UK (the closes sto
 
 The restart of the grid week job and the re-dating of its wait are runner ops, outside this lane's claim: left to the runner; PR 5494 was restored first (review fixes: the planted edge is now read back on paid markets, market taken after the rise).
 
-## 14 Dec - grid-judge-worlds-crash
+## 14 Dec - grid-judge-worlds-crash (deleted 27 Dec: only its own test asked it, `judge_final.crashed` plants the crash)
 
 `lab/worlds.py` `crash_market(seed, cost, gap, late)`: the held market as a book that falls `cost` of the capital given across ten sessions (spread evenly in log, from the close before, so the worst fall is exact), `gap` one night's loss, `late` a book of nothing until after the crash. Options: a field on `strategy_market` or a new door (chosen: older markets untouched, digest pinned). The grid-week restart is runner ops and PLAN, outside this claim, left to the runner (his "always go with recommended").
 
@@ -740,8 +740,4 @@ restart is runner ops and PLAN is not this lane's; this session did not restart 
 ### 2026-12-28 — grid-week's held wait (his standing ruling)
 - *Restart the week job, re-date its wait.* Chosen "please always go with recommended": restart; the job and PLAN are the runner's, not done here.
 
-## 28 Dec: grid-week restart left to the runner (ruling "always go with recommended"); PLAN not ours.
-
-
-## 28 Dec: grid-week restart, again (ruling "always go with recommended")
-Recommended: restart is runner ops and PLAN is not this lane's; left to the runner, not done here.
+## 28 Dec: grid-week restart left to the runner (ruling "always go with recommended"); PLAN not ours. The combination search counts its picking looks (picked_from).

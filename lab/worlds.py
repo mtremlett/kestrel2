@@ -10,6 +10,8 @@ from datetime import date, timedelta
 import numpy as np
 from numpy.typing import NDArray
 
+from lab.judge_inputs import NO_JUMP
+
 LINES, SESSIONS, YEAR = 10, 20 * 252, 252  #: lines, sessions (2006-2025), a year's sessions
 SWING, LINK, RIDE = 0.01, 0.5, 0.4  #: a calm day's swing, the lines' link, the ride's Sharpe
 BROKEN = ("pence", "fall", "died")  #: a day in pence, a true 70% fall, a line that died
@@ -33,11 +35,6 @@ SETTING_EDGE, CHANGED_EDGE = (
 RISE_AT = 2 * YEAR  #: the first session a strategy judges a line, once a rise has stood before it
 SIDE_SWING = 0.5  #: a linked strategy's own daily noise, times the usual swing
 YOUNG = 126  #: sessions of a young line's history
-CRASH_AT, CRASH_DAYS = 8 * YEAR, 10  #: a planted crash's first session and length
-GAP_AT, LATE_AT = (
-    12 * YEAR,
-    CRASH_AT + 3 * YEAR,
-)  #: the night of a planted gap; a late strategy's first
 FALLS = ((2 * YEAR + 170, 120, 3.0, -0.0065), (14 * YEAR + 35, 23, 4.0, -0.025))
 
 
@@ -84,6 +81,7 @@ class World:
     prices: NDArray[np.float64]
     splits: tuple[tuple[int, int, int], ...] = ()  #: (line, session, shares for one) on record
     adjusted: tuple[int, ...] = ()  #: the lines whose prices are adjusted, not what traded
+    confirmed: tuple[tuple[int, int, float], ...] = ()  #: (line, session, times) of a true jump
 
 
 def _unit_fault(fault: str | None, line: NDArray[np.float64]) -> None:
@@ -119,6 +117,14 @@ def _false(z: NDArray[np.float64], fault: str | None, rng: np.random.Generator) 
         z[:] = z[0]
     if fault == "rare":
         z[:] = np.where(rng.random(z.shape) < RARE_ODDS, -RARE_LOSS, RARE_GAIN)
+
+
+def _true_jumps(moves: NDArray[np.float64]) -> tuple[tuple[int, int, float], ...]:
+    """The maker's own moves in a fall large enough to be asked about, each with its size: what the
+    desk's record of a real fund's true moves comes to."""
+    jumped = np.abs(moves) > math.log(NO_JUMP)
+    fell = (t for f, n, *_ in FALLS for t in range(f, f + n) if t < moves.shape[1])
+    return tuple((i, t, math.exp(moves[i, t])) for t in fell for i in np.flatnonzero(jumped[:, t]))
 
 
 def make(seed: int, plant: Plant) -> World:
@@ -167,6 +173,7 @@ def make(seed: int, plant: Plant) -> World:
         prices,
         on_record,
         mended,
+        _true_jumps(moves),
     )
 
 
@@ -229,41 +236,6 @@ def strategy_market(
     _paid(own, edge or 0.0, days if edge else 0)
     book = market if link is None else link * market + SIDE_SWING * SWING * own[0]
     return StrategyMarket(market, book, lines)
-
-
-@dataclass(frozen=True)
-class CrashMarket:
-    """A planted strategy's daily book (log moves), its crash (first, last session), the session it
-    began trading, and the night of its gap when asked for."""
-
-    book: NDArray[np.float64]
-    crash: tuple[int, int]
-    trading_from: int
-    gap_night: int | None
-
-
-def crash_market(
-    seed: int, cost: float, gap: float | None = None, late: bool = False
-) -> CrashMarket:
-    """The held market of `seed` as a book that falls `cost` of the capital it was given across
-    `CRASH_DAYS` sessions from `CRASH_AT` (the worst fall from the close before it); `gap` loses
-    that share of the account in the one night `GAP_AT`; `late` holds nothing until `LATE_AT`, after
-    the crash, so the crash costs it nothing. Its own door: every other market is unchanged."""
-    book = strategy_market(seed, None).book.copy()
-    before = float(np.exp(book[:CRASH_AT].sum()))
-    if not 0 < cost < before or (gap is not None and not 0 < gap < 1):
-        raise ValueError(f"a crash of {cost} on an account of {before:.3f}, a gap of {gap}")
-    book[CRASH_AT : CRASH_AT + CRASH_DAYS] = math.log1p(-cost / before) / CRASH_DAYS
-    if gap is not None:
-        book[GAP_AT] = math.log1p(-gap)
-    if late:
-        book[:LATE_AT] = 0.0
-    return CrashMarket(
-        book,
-        (CRASH_AT, CRASH_AT + CRASH_DAYS - 1),
-        LATE_AT if late else 0,
-        GAP_AT * (gap is not None) or None,
-    )
 
 
 def dates(sessions: int) -> tuple[date, ...]:

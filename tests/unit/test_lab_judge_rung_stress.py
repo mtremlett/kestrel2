@@ -98,3 +98,20 @@ def test_a_next_open_line_held_on_through_a_fall_from_close_to_close_is_refused(
     #: its opens lose nothing, and from an open to the fifth close it keeps 60%
     fills = np.column_stack([np.full(len(closes), 5000)] * 2)
     assert not _asked(closes, How(fills=fills), slice(4, 15))[0]
+
+
+@pytest.mark.parametrize("sessions", [1, 2, 3, 4, 5])
+@pytest.mark.parametrize("at_opens", [False, True])
+def test_a_fall_over_the_mark_is_refused_however_short_the_hold(
+    sessions: int, at_opens: bool
+) -> None:
+    """RB-1055: a price of 100 is 30 the next day. A line held one to five closes across that night
+    lost 70% and is refused, at closes and at opens; the same hold ended the night before, or begun
+    the night after, lost nothing and passes, as does a hold across a fall of 64%."""
+    for after, passes in ((3000, False), (3600, True)):
+        closes = [10_000] * 10 + [after] * 10
+        how = _opens(closes, 0, 10_000) if at_opens else None
+        #: traded at the open, a sale that day is at the fallen price: held to it, it fell
+        assert _asked(closes, how, slice(10 - sessions, 10))[0] is passes, after
+        assert _asked(closes, how, slice(9 - sessions, 9)) == (True, 1.0)
+        assert _asked(closes, how, slice(11, 11 + sessions)) == (True, 1.0)
