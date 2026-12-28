@@ -788,10 +788,13 @@ cut (the 90 s cap goes); drop what is said after the cut (chosen). No limit move
 before the cut still stops the ship. This box was shipped by the mended `check.py`.
 
 ### 2026-12-28 — the finds job judges only new or changed kept files (RB-828)
-A note beside the list holds each judged file's size, time, prices, wave, a leg's cost and the
-code's version. Options for the code: none; four modules by name (#8580's review blocked it); every
-module the judge reaches (`cell.RUNGS`, chosen). A lost find or a refused file is judged again.
-#8580 was BLOCKED on a file it never changed: GitHub held its base at old main, listing 33 files for
-its 3. Options: wait for RUNGS; push again; a new pull request from today's main (chosen).
-grid-week ("always go with recommended"): the restart on current main and the re-date to that day
-plus seven are runner ops and docs/PLAN.md, neither a lane's: left to the runner.
+A judged file's note holds the version of every module the judge reaches (`cell.RUNGS`), not four
+by name (#8580's review). #8580 was BLOCKED on a file it never changed: GitHub held its base at old
+main and listed 33 files for its 3, so a new pull request took its place, not a wait for RUNGS.
+
+### 2026-12-28 — a wave's results told from the kept rows (RB-1114)
+
+`python -m lab.search_waves <family>` reads `grind` only, the walk's files; a line half written is
+skipped. "Tried", for the half rule and the middle, is a worked-out result. grid-week's held restart,
+his words "always go with recommended": runner ops and docs/PLAN.md, neither a lane's; left to the
+runner (job on current main, wait set to the restart date plus 7 days).

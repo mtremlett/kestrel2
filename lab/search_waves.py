@@ -1,12 +1,21 @@
 """search_waves - THE SEARCH IN WAVES, AN INDICATOR AT A TIME, PRICE AGAINST THE EMA FIRST (RB-1114)
 A wave is one family of `search_waves.toml`: every line gets its whole neighbourhood of settings.
-Here, the waves in their order and each one's settings; the walk over the lines comes next."""
+Here, the waves in their order and each one's settings, and what a wave found:
+`python -m lab.search_waves <family>` reads the rows the walk (`lab.grind`) kept, running none."""
 
 from __future__ import annotations
 
 import itertools
+import json
+import os
+import statistics
+import sys
 import tomllib
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+
+from desk import bars
+from lab import history_bars
 
 WAVES = tomllib.loads(Path(__file__).with_suffix(".toml").read_text("utf-8"))  # bounded: one table
 GRIDS = {f: tuple(map(tuple, wave["values"])) for f, wave in WAVES.items()}
@@ -18,3 +27,75 @@ def settings(family: str) -> list[tuple[int, ...]]:
     if keep == "rising":
         return [s for s in whole if list(s) == sorted(set(s))]
     return [s for s in whole if not keep or (s[0] > s[1]) == (keep == "falling")]
+
+
+Got = dict[tuple[tuple[int, ...], str], float]  #: a setting and stop to its yearly return
+
+
+def _kept(file: Path) -> tuple[Got, int]:
+    """A line's figured rows and every try its file holds; a line still being written is not one."""
+    got, tries = {}, 0
+    with file.open(encoding="utf-8") as lines:
+        next(lines, None)  # the key of the bars searched
+        for line in lines:
+            if not line.endswith("\n"):
+                continue
+            for setting, stop, _, _, yearly, *_ in json.loads(line):
+                tries += 1
+                if yearly is not None:
+                    got[tuple(setting), stop] = yearly
+    return got, tries
+
+
+def _told(found: Mapping[str, Got], declared: set[tuple[int, ...]]) -> list[str]:
+    """One time frame's words: the steadiest setting across the tickers, then three tickers' own."""
+    near = {name: {k: v for k, v in got.items() if k[0] in declared} for name, got in found.items()}
+    pooled: dict[tuple[tuple[int, ...], str], list[float]] = {}
+    for got in near.values():
+        for key, yearly in got.items():
+            pooled.setdefault(key, []).append(yearly)
+    middle = {k: statistics.median(v) for k, v in pooled.items() if len(v) * 2 > len(found)}
+    if middle:
+        key = max(middle, key=middle.__getitem__)
+        earned = sum(v > 0 for v in pooled[key])
+        said = [
+            f"  all tickers: {key[0]} stop {key[1]}: {middle[key]:.1%} a year in the middle, "
+            f"earned on {earned} of {len(pooled[key])} that tried it"
+        ]
+    else:
+        said = ["  all tickers: none ranked, no setting was worked out on more than half of them"]
+    own = {name: max(got.items(), key=lambda p: p[1]) for name, got in near.items() if got}
+    for name, ((setting, stop), yearly) in sorted(own.items(), key=lambda p: -p[1][1])[:3]:
+        said.append(f"  {name} on its own: {setting} stop {stop}: {yearly:.1%} a year")
+    return said
+
+
+def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
+    """`python -m lab.search_waves price_vs_ema_vs_time`: what the wave has found so far."""
+    (family,) = argv
+    if family not in WAVES:
+        raise ValueError(f"{family}: is no wave of the search: one of {', '.join(WAVES)}")
+    frames: dict[str, dict[str, Got]] = {}
+    tries: dict[str, int] = {}
+    for file in sorted((Path(env["KESTREL2_DATA"]) / "grind").glob(f"{family}-*.jsonl")):
+        name = file.stem.removeprefix(f"{family}-")
+        ticker, _, span = name.rpartition("-")
+        if span not in history_bars.READS:
+            ticker, span = name, bars.DAILY
+        got, tried = _kept(file)
+        if tried:
+            frames.setdefault(span, {})[ticker] = got
+            tries[span] = tries.get(span, 0) + tried
+    if not frames:
+        raise ValueError(f"{family}: the search has kept no result of this wave")
+    said = [f"{family}: yearly returns after costs; each figure was chosen on its own days"]
+    for span in sorted(frames, key=(bars.DAILY, *history_bars.READS).index):
+        label = "daily" if span == bars.DAILY else span
+        said.append(f"{label}: {len(frames[span])} tickers tried, {tries[span]} tries")
+        said += _told(frames[span], set(settings(family)))
+    sys.stdout.write("\n".join(said) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:], os.environ))
