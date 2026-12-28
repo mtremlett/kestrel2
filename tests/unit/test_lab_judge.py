@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from books_once import books_once
 from numpy.typing import NDArray
 
 from lab import (
@@ -169,6 +170,7 @@ def test_the_door_shuts_on_a_broken_rung_or_a_missed_frozen_rate_in_the_final_an
     stricter = {**judge_final.SHORT_RATES, "edge": (len(judge_final.SHORT_SEEDS), 40)}
     assert "edge" in judge.missed(shipped, stricter)[0]
     assert judge.missed(shipped, {}) == [f"no frozen rate for {k}" for k in judge.SHORT_KINDS]
+    books_once(monkeypatch)  #: never above: the shipped run is timed as it is
     monkeypatch.setattr(judge_final, "walk_of", lambda _: judge_final.Said(False))
     for finals, why in (
         (judge.whole, "edge .* refused most by walk"),
@@ -608,6 +610,7 @@ def test_a_setting_that_changes_half_way_is_told_apart_and_a_later_day_changes_n
     that holds passes in 20 or more, no edge in 1 at most; PF47 a day changed after a window's end
     changes no setting chosen for it or before it, and does for the next."""
     marks = dict(judge_rung_walk.WALK_MARKS)
+    books_once(monkeypatch)
 
     def pass_of(kind: str) -> int:
         return sum(judge_rung_walk.fitted(settings_market(s, kind), marks) for s in range(100))
@@ -649,8 +652,10 @@ def test_a_ride_on_the_market_and_holding_its_own_funds_are_refused_and_a_true_e
 
 
 def _no_edge(seed: int, crash: list[judge_crash.Crash]) -> judge_final.Verdict:
-    """The final answer for one planted world with no edge."""
-    return judge_final.answer(planted_market(seed, 0.0), crash, seed).verdict
+    """The final answer for one planted world with no edge, each of its books run once."""
+    with pytest.MonkeyPatch.context() as patch:
+        books_once(patch)
+        return judge_final.answer(planted_market(seed, 0.0), crash, seed).verdict
 
 
 def test_a_planted_strategy_with_no_edge_or_only_riding_the_market_is_refused_at_the_frozen_rates() -> (  # noqa: E501 - the card names this check
