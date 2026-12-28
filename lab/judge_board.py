@@ -45,7 +45,6 @@ from lab import (
     judge_luck,
     judge_results,
     judge_rung,
-    judge_rung_market,
     judge_strategies,
     judge_told,
     judge_tries,
@@ -260,7 +259,7 @@ def _rows(
     line traded each day, only told of. The `tries` raise luck's told mark and no answer (O860)."""
     mark = judge_tries.mark(max(1, judge_tries.count(tries)))  #: never under the rung's 3.16
     proved = _up() if store is None else _proved(store)
-    up = _marked(proved, mark, judge_rung_market.REAL_MONEY)
+    up = _marked(proved, mark, RUNG_FILES["market"].REAL_MONEY)
     ask = partial(_asked, closes=closes, days=days)
     kept = extend(
         {}, up, ask if store is None else remembered(store, closes, days, ask), judged, limit, names
@@ -662,7 +661,7 @@ def asked_whole(name: str, closes: NDArray[np.int64], days: tuple[date, ...]) ->
     by the same hands as a row of the board (`extend`, `_asked`, `answered`): what the count of the
     ladder's pass rates asks (`judge_rates`), so a rung added to the board is counted at once."""
     _ladder_whole()
-    up = _marked(BOARD_RUNGS, judge_tries.mark(1), judge_rung_market.REAL_MONEY)
+    up = _marked(BOARD_RUNGS, judge_tries.mark(1), RUNG_FILES["market"].REAL_MONEY)
     kept = extend({}, up, partial(_asked, closes=closes, days=days), FILED, names=(name,))
     if name not in kept:
         raise Hung(f"{name}: not answered in {HUNG_AFTER:g}s")
