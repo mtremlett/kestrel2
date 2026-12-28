@@ -741,3 +741,8 @@ restart is runner ops and PLAN is not this lane's; this session did not restart 
 - *Restart the week job, re-date its wait.* Chosen "please always go with recommended": restart; the job and PLAN are the runner's, not done here.
 
 ## 28 Dec: grid-week restart left to the runner (ruling "always go with recommended"); PLAN not ours. The combination search counts its picking looks (picked_from).
+
+### 2026-12-28 — the page command takes every time frame the grind searches (RB-912)
+His "always go with recommended": the grid-week restart and its re-dating in docs/PLAN.md are
+runner ops and PLAN is never a lane's; left to the runner (restart date plus seven days). The page
+command now takes any frame in `history_bars.READS` but the daily after the ticker.
