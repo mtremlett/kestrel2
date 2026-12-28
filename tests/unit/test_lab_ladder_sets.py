@@ -23,7 +23,6 @@ from lab import (
     cell,
     folds,
     history_bars,
-    intraday,
     ladder,
     ladder_epon,
     ladder_kept,
@@ -145,7 +144,8 @@ def test_a_set_whose_cells_all_fault_ends_red_naming_the_rung_and_real_fails_end
     assert "FAULT" not in capsys.readouterr().out
     assert _door(tmp_path / "m", ["FAIL"] * 3, monkeypatch, met=False) == 1  #: known answer missed
     assert "NOT PUBLISHED: missed" in capsys.readouterr().out
-    assert _door(tmp_path / "c", ["FAULT"] * 3, monkeypatch, ("intraday",)) == 0  #: own table
+    monkeypatch.setitem(ladder_sets.SETS, "own", ladder_sets.Set(None, lambda _: ""))
+    assert _door(tmp_path / "c", ["FAULT"] * 3, monkeypatch, ("own",)) == 0  #: own table
     assert "FAULT" not in capsys.readouterr().out
 
 
@@ -271,12 +271,12 @@ def test_the_weather_contest_tries_the_vix_layer_the_collector_holds(
     assert (home, name, began.tzinfo) == (tmp_path, "VIXCLS", UTC)
 
 
-def test_the_door_takes_intraday_and_refuses_an_unknown_set(
+def test_the_door_takes_a_named_set_and_refuses_an_unknown_one(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(history_bars, "pounds", lambda _: {})
     monkeypatch.setattr(history_bars, "lines", lambda _: ())
-    monkeypatch.setattr(intraday, "judge_set", lambda *_: "SET INTRADAY: stub")
+    monkeypatch.setitem(ladder_sets.SETS, "own", ladder_sets.Set(None, lambda _: "SET OWN: stub"))
     env, phone, noon = (
         {"KESTREL2_DATA": str(tmp_path)},
         list[str](),
@@ -291,16 +291,17 @@ def test_the_door_takes_intraday_and_refuses_an_unknown_set(
         return post
 
     for _ in range(2):  #: a finished set is told his phone once a day, under its tag
-        assert ladder_sets.main(env, ["intraday"], door, lambda: noon) == 0
-        assert capsys.readouterr().out == "SET INTRADAY: stub\ntelegram: told, message 1\n"
-    monkeypatch.setattr(intraday, "judge_set", lambda *_: "SET INTRADAY: judged again")
-    assert ladder_sets.main(env, ["intraday"], door, lambda: noon) == 0  #: another answer: told
-    assert phone == ["SET INTRADAY: stub", "SET INTRADAY: judged again"]
-    assert ladder_sets.main(env, ["intraday"], messenger.telegram) == 1  #: no key: said, red
+        assert ladder_sets.main(env, ["own"], door, lambda: noon) == 0
+        assert capsys.readouterr().out == "SET OWN: stub\ntelegram: told, message 1\n"
+    again = ladder_sets.Set(None, lambda _: "SET OWN: judged again")
+    monkeypatch.setitem(ladder_sets.SETS, "own", again)
+    assert ladder_sets.main(env, ["own"], door, lambda: noon) == 0  #: another answer: told
+    assert phone == ["SET OWN: stub", "SET OWN: judged again"]
+    assert ladder_sets.main(env, ["own"], messenger.telegram) == 1  #: no key: said, red
     assert "judged again\ntelegram: NOT TOLD, no TELEGRAM_BOT_TOKEN" in capsys.readouterr().out
     cut = ladder_sets.told(tmp_path, "3 cells, 1 not judged", noon, lambda: door(0))
     assert cut == "telegram: not told, the set ended with no SET line" and len(phone) == 2
-    with pytest.raises(SystemExit, match="intraday"):
+    with pytest.raises(SystemExit, match="simple"):
         ladder_sets.main(env, ["nonsense"])
 
 

@@ -1,9 +1,9 @@
 """ladder_sets - THE LADDER'S SETS AS A COMMAND, the `python -m lab.ladder` door: `SETS` names each
 set by its word, its plan and its judge, each set in its own module, so a new set is a new file and
-one row here. Nothing runs set EPON (`lab/ladder_set_epon.py`); `intraday` is set INTRADAY
-(five-minute rules). Every table is PRE-REVIEW until the blind review (R-RUNNER-40) is clean. A
-set that ends with its `SET` line is told to his phone once (LAD-09), through the one door. A set
-refused by its pre-flight for gaps in its inputs exits `WAITS` (3) for the store's next fill.
+one row here. Nothing runs set EPON (`lab/ladder_set_epon.py`). Every table is PRE-REVIEW until
+the blind review (R-RUNNER-40) is clean. A set that ends with its `SET` line is told to his phone
+once (LAD-09), through the one door. A set refused by its pre-flight for gaps in its inputs exits
+`WAITS` (3) for the store's next fill.
 """
 
 from __future__ import annotations
@@ -18,7 +18,6 @@ from pathlib import Path
 from desk import messenger
 from lab import (
     folds,
-    intraday,
     ladder_pool,
     ladder_set_epon,
     ladder_set_simple,
@@ -45,9 +44,6 @@ class Set:
 #: them here.
 SETS = {
     "": Set(EPON, ladder_set_epon.judge),
-    "intraday": Set(
-        None, lambda home: intraday.judge_set(home, ladder_set_epon.store(home).pounds)
-    ),
     "simple": Set(ladder_set_simple.SIMPLE, ladder_set_simple.judge),
 }
 
@@ -81,8 +77,8 @@ def main(
     home = Path(env["KESTREL2_DATA"])
     words = [word for word in SETS if word]
     if list(argv) not in [[word] if word else [] for word in SETS]:
-        named = ", ".join(f"`{word}`" for word in words[:-1]) + f" or `{words[-1]}`"
-        sys.exit(f"ladder: {list(argv)} is no set; the command takes nothing, {named}")
+        named = " or ".join(f"`{word}`" for word in words)
+        sys.exit(f"ladder: {list(argv)} is no set; the command takes nothing or {named}")
     try:
         said = _judged(home, argv)
     except folds.Gaps as gaps:  #: no table, no phone: the set waits for the store's next fill
