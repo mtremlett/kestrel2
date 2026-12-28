@@ -720,11 +720,12 @@ def test_a_ship_runs_the_guards_and_its_own_tests_and_leaves_the_rest_to_github(
     """RB-926: --ship took 45 of 121 builder hours on 26 Dec, on steps GitHub runs again."""
     _small_desk(tmp_path, monkeypatch)
     own = "tests/unit/test_apart.py"
-    assert check.ship_steps(["desk/store_parts.py", "desk/apart.py", own], None) == [
+    assert check.ship_steps(code := ["desk/store_parts.py", "desk/apart.py", own], None) == [
+        ("added types", ["mypy", *code]),
         *check.FAST,
         ("unit", [*check.CHANGED_UNIT, own]),
     ]
-    for path in ("desk/store_parts.py", "manifest/money.toml", "docs/lanes/money.md"):
+    for path in ("manifest/money.toml", "docs/lanes/money.md"):
         assert check.ship_steps([path]) == check.FAST, f"{path} brings a step GitHub runs"
     lane = dict(check.changed_steps(["desk/store_parts.py"]))["unit"]  # --changed is as it was
     assert "tests/unit/test_store_shelf.py" in lane
