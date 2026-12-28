@@ -1024,6 +1024,27 @@ check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1,
 - [ ] **The paper broker's door no longer pulls in the order-test command, so a change to most of the desk stops running three quarters of all tests** Part of RB-1102, root-blocker row 1078 (RB-1078). Must be true: the module that is the desk's one door to the paper broker names the order-test command nowhere, the order-test command starts from its own module, and the old way of starting it by the broker door's name still runs the same command. Seen failing: on 27 December one desk change touching a single file still ran all eight test shares for fourteen minutes, because the broker door's start-up lines name the order-test command and so tie 368 of 510 test files to it. Done when: the test reads the broker door and finds no mention of the order-test command, and reads the order-test command and finds it starts by itself.
   {id: paper-broker-door-names-no-order-test-command; outcome: fl; goal: enabler; files: desk/paper.py, desk/conformance.py, tests/unit/test_paper_door_imports.py; evidence: his-2026-12-20; waits: 2026-12-29; check: tests/unit/test_paper_door_imports.py::test_the_broker_door_imports_no_command_and_the_command_starts_by_itself}
 
+- [ ] **On a day London is shut he is no longer told at 09:33 that the desk is not trading, five hours before New York opens** Part of NORTH_STAR O2: an action message comes only when something changed. Called by: desk.running_say, the desk's step.
+  Must be true: the message that the desk is not trading waits until an hour and a half after the first open of a market of the desk that trades that day, and names that hour. On a day London trades that is 09:30 UK, with today's words; on a day New York alone trades it is 16:00 UK, or 15:00 in the weeks the two clocks differ. A fill that day, a day no market trades and his night stay silent, and it is told once.
+  Seen failing: 28 Dec 2026, his phone was told at 09:33 "The desk is not trading: no fill on the ledger for today by 09:30 UK"; London was shut all day and New York opened at 14:30.
+  Measured on main: 5 weekdays of 2027 have London shut and New York open, each a false alarm, at 78174a654.
+  Done when: the test asks on 28 December at 09:33, 14:29 and 15:59 and nothing is sent, at 16:00 one message names 16:00 UK, and a usual London day reads as before.
+  {id: paper-not-trading-told-only-once-a-market-was-open; outcome: fl; goal: FL; files: desk/messenger.py, tests/unit/test_messenger_idle_shut.py; evidence: records-2026-12-28; check: tests/unit/test_messenger_idle_shut.py::test_on_a_day_london_is_shut_not_trading_is_told_from_new_yorks_hours}
+
+- [ ] **On a day one market is shut the hourly message says its lines are shut today, and warns of no missing price** Part of RB-705, his words of 23 December that the phone messages are confusing. Called by: desk.command, after each real step.
+  Must be true: a held line whose market has no session today reads "shut today" in place of "no bar yet", and so does holding the market when its own fund's market is shut; neither is named in the warning of no fresh price. A line of a market that trades today and has no bar is warned of as now, the day's pounds are worked out as now, and so is the message for a market whose daily prices were not readied.
+  Seen failing: 28 Dec 2026, on main the test's message for that day warns "No fresh price for VHYG, the market: the day's figure holds them at the Thu close", though London had no session.
+  Measured on main: all 6 lines the desk held on 28 December are London's, so each hour of that day would warn of all six and of the market, at 78174a654.
+  Done when: the test's message of 28 December has VHYG and the market shut today, AAPL with its move and no warning, and a day both trade warns as before.
+  {id: paper-hourly-message-says-a-market-is-shut-today; outcome: fl; goal: FL; files: desk/pnl.py, tests/unit/test_pnl_shut.py; evidence: records-2026-12-28; check: tests/unit/test_pnl_shut.py::test_on_a_day_a_market_is_shut_its_lines_read_shut_and_none_is_warned_of}
+
+- [ ] **The paper Gateway's two lines for him are under 200 characters each** Part of RB-705, his words of 23 December that the phone messages are too long and confusing. Called by: desk.running_say and desk.messenger, which send them.
+  Must be true: the line for a Gateway that does not answer still opens with those words and the cause, and says no order is sent until it answers; the Sunday line still says the weekly login is due; both still say the desk keeps no password. Both ask nothing of him. When each is told, and what counts as down, do not change. The two cases of the Gateway's own tests that hold the old words hold the new ones.
+  Seen failing: 28 Dec 2026, on main the first is 308 characters; his phone got it at 320 on 24 December at 13:59.
+  Measured on main: 308 and 320 characters for the two causes, at 78174a654.
+  Done when: the test reads the line for a closed port, for silence and for Sunday, each 200 characters or fewer with those words kept.
+  {id: paper-gateway-lines-are-short-on-his-phone; outcome: fl; goal: FL; files: desk/gateway.py, tests/unit/test_gateway_short.py, tests/unit/test_gateway.py; evidence: his-2026-12-23; check: tests/unit/test_gateway_short.py::test_the_gateways_lines_for_him_are_two_short_sentences_each}
+
 ## Phase 4 — the ladder
 
 Runs now as two lanes, GRID and RUNGS, by his ruling of 13 November. `lab/` may use numpy
@@ -1327,6 +1348,20 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   Measured on main: 2,906 of 3,000 notes looked at are of the older form; the count took 8.7 seconds for 8,000 files, so near 87 for the 80,301 there are, in a run of about 25 minutes that another job may cut short, and it grows with every file, at bc0d3d98e.
   Done when: the test's three lines with notes of five figures give 18 tries with no kept file opened, and 21 once one file has grown, with that one alone opened.
   {id: grid-tries-counted-from-older-notes-too; outcome: ag; goal: AG; files: lab/grind.py, tests/unit/test_lab_grind_tries_notes.py; evidence: his-2026-12-25; check: tests/unit/test_lab_grind_tries_notes.py::test_the_count_of_tries_opens_no_kept_rows_a_note_of_the_older_form_answers_for}
+
+- [ ] **One command walks his lines through the hourly pairs and the combinations, and carries on where it stopped** Part of RB-830, his order of 25 December: both searches are built, one line at a time by hand, and nothing has run them. Called by: lab.grid_walk, itself the command; the runner's job for it comes after.
+  Must be true: given how many lines to do, the command takes them in the grind's own order, his held lines first, and runs each through the hourly pairs' command and then the combinations' command, each once. A line one of them refuses is named with its reason, the other still runs, and the walk goes on. Which lines are done is kept in the search's folder after each line, so a call cut short loses one line at most and none is asked twice. It ends with how many of all the lines are done; fewer than one line is refused. It judges nothing and sends nothing to the ladder.
+  Seen failing: 28 Dec 2026, on main there is no such command.
+  Measured on main: 0 of the 3,614 lines have a result of either search in the data folder, at 78174a654.
+  Done when: the test calls it twice for two lines and sees the first four lines each through both searches in order, one refusal named, and 2 then 4 lines done.
+  {id: grid-one-command-walks-his-lines-through-pairs-and-combinations; outcome: ag; goal: AG; files: lab/grid_walk.py, manifest/grid.toml, tests/unit/test_lab_grid_walk.py; evidence: his-2026-12-25; check: tests/unit/test_lab_grid_walk.py::test_one_command_walks_his_lines_through_the_pairs_and_the_combinations_and_carries_on}
+
+- [ ] **Each shadow account's gain is told apart for a rising and a falling market** Part of NORTH_STAR S6: every strategy keeps its score by market weather, which no check on main asks. Called by: lab.shadow, the board run each weekday at 22:10.
+  Must be true: each of the fifty rows also says what its account made on days after the market's own fund closed over its 200-day average, and on days after it closed at or under it, by the trend rule the lab already has; a day's own close never decides its own label. The two add up to the row's gain. While the fund has no 200 closes, or no bar that day, the row reads as today. It judges nothing, moves no money and changes no account.
+  Seen failing: 28 Dec 2026, on main a row says its gain, trades, worst fall and first day, and nothing of the market.
+  Measured on main: 0 of 50 rows, at 78174a654.
+  Done when: the test's market rises to 14 December and falls under its average on the 15th, and the row gives the 15th's change to the rising market and the 16th's to the falling one.
+  {id: grid-shadow-accounts-gain-told-by-rising-and-falling-market; outcome: ag; goal: AG; files: lab/shadow.py, tests/unit/test_lab_shadow_weather.py; evidence: his-2026-12-22; check: tests/unit/test_lab_shadow_weather.py::test_each_shadow_accounts_gain_is_told_apart_for_a_rising_and_a_falling_market}
 
 
 **Lane objective:** auto-tune, so a pass can never take the PC down; then the cell's key, the
