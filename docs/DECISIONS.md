@@ -700,35 +700,6 @@ sale; a partial fill if the paper broker gives one; a rejection. Each real resul
 recorded beside the pretend broker's, and the pretend broker is fixed where they differ.
 A small matrix, not the old desk's 48 cells.
 
-## 2026-11-13 — Fable's figure is a share of Fable's own allowance: switch at 97%
-
-**The evidence.** From 17:37 to 20:08 every lane ran on Fable. The Fable window the plan
-reports (`seven_day_overage_included`) rose from 20% to 33%, 13 points, while the
-all-models week rose from 25% to 33%, 8 points. Were Fable's figure a share of the week,
-the week would have risen at least as much. So it is a share of Fable's own allowance
-(about half the week), and 100% means Fable is full. Switching to Opus at 45% would have
-thrown away more than half of the allowance his Fable resets give back.
-
-**His ruling**, in his own chat at 20:12 UK: "Please use all fable tokens and then flip to
-opus overnight. I can then reset fable in the morning around 8am". So:
-- the lanes stay on Fable until 97% of Fable's own allowance, or until Fable refuses a
-  session, then run on Opus;
-- no request to press the Fable reset before bed or overnight: at 21:45 the runner only
-  logs its forecast;
-- "press the Fable reset now" is sent by day only (08:00 to 22:00) at 95% or more, with the
-  week's reset more than 36 hours away; so a Fable that filled overnight is asked for at
-  08:00. The Fable figure is read every 15 minutes, so the lanes return to Fable as soon as
-  the reset shows;
-- the weekly 80% pause reads only the all-models window, and stands as ruled, at all
-  hours. Asked at 20:16 whether to run up to 95% of the week overnight instead, he answered
-  "Keep 80": an option he considered and declined. He accepts that the lanes may pause at
-  80% overnight until he presses the Fable reset at about 08:00.
-
-**Driven** in a scratch home: the lanes on Fable at 33% and 96%, on Opus at 97%, and on
-Fable when no figure is known; at 14:00, 94% asks nothing and 95% asks once; at 23:00 and
-03:00, 99% asks nothing; at 08:00, 99% asks once; at 21:45, Fable at 60% rising four points
-an hour and at 96% bring no request, only the forecast in the log.
-
 ## 2026-11-13 — the paper account is the old desk's
 
 **His ruling**, from options: "The same paper account (Recommended)". The new desk connects
@@ -3612,3 +3583,10 @@ It replaces "What still halts" in this day's SimCity entry. Unchanged: his halt,
 While the price check is red a buy of a line it names, or one priced over a tenth under a known live price, is refused that day (`desk/doubt.py`). Left open: an unnamed line with a too-low price and no live price still trades on paper.
 Room: the 13 Nov entry "auto-merge: a green pull request lands with no one present" is removed, superseded by "one merge train" of 14 Nov. Git keeps it.
 Check: tests/unit/test_command_preflight_warns.py::test_on_paper_a_red_check_is_told_by_name_and_halts_no_buying, seen failing first, and ::test_at_any_door_but_the_paper_one_the_same_red_halts_buying.
+
+## 2026-12-28 - Any free data source is approved, beside its record
+His words, 28 Dec 2026, about 10:30 UK, typed to the chat seat, asked whether the desk may read sec.gov, ishares.com, cftc.gov and Ken French's data library: "i approve all of them. any free tier data source is approved. remember this."
+A later change adds a host to `SOURCES` (tests/guards/test_guards.py) with its record: what it gives, no sign-up, no key, robots file and terms that allow a program, the rate asked, the day looked at. An exact name only; a file that names one may not send or log in. A source that needs a key, or refuses programs, does not join this way.
+Looked at that day. On: data.sec.gov, www.cftc.gov, mba.tuck.dartmouth.edu. Off: www.ishares.com, whose terms (BlackRock's, which it links) refuse "any robot, spider" without permission; www.sec.gov, which answered a client with no contact address 403; efts.sec.gov, which nothing here uses.
+Room: the 13 Nov entry on Fable's figure and its 97% switch, the runner's own matter and since overtaken, is removed. Git keeps it.
+Check: tests/guards/test_guards.py::test_a_free_source_is_listed_only_beside_its_whole_record
