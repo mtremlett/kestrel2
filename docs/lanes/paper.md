@@ -742,3 +742,8 @@ known, never nil. Check: `tests/unit/test_running_say_soak.py`.
   day with nothing dealt names what is held and says "nothing dealt today", no cost. A held line
   whose market is shut today is listed if another of the soak's markets trades (option: leave it
   out, which could read as sold).
+- 28 Dec 2026, the order test's rota: open, middle, close in turn, each market counting its own
+  sessions from 29 December (option: one shared count of days, which skips turns at a holiday). A
+  turn that leaves no 15-minute round before the last start (30 minutes before the close) uses the
+  open's hour: half days, and New York's close turn in the weeks it shuts at 20:00 UK.
+  Check: `tests/unit/test_conformance_rota.py`.
