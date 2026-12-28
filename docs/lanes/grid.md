@@ -786,3 +786,14 @@ sleep, cut in their run, 6 of 6 cuts printed a FAILED. The stop ends pytest's wo
 before pytest, which calls the test in hand red. Options: ship again until green (refused, A3); no
 cut (the 90 s cap goes); drop what is said after the cut (chosen). No limit moves, and a red said
 before the cut still stops the ship. This box was shipped by the mended `check.py`.
+
+### 2026-12-28 — the finds job judges only new or changed kept files (RB-828)
+A note beside the list (`ladder_waiting_judged.jsonl`) holds each judged file's size and time, its
+prices, its wave, a leg's cost and the code's version. Options for the code: leave it out
+(old verdicts would stand after a change); hash four modules by name (the blind review of #8580
+blocked it: costs and cells lie outside them); the version of every module the judge reaches
+(`cell.RUNGS`, the lines' own facts with them), taken, so any landed change there judges all once more. A file
+with a find is judged again if the list no longer holds the find. A refused file is never noted.
+grid-week (held back, waits on 2026-12-06; "always go with recommended"): restart and re-date are
+runner ops and docs/PLAN.md, neither a lane's: restart the job on a clone brought up to current
+main, set the wait to the restart date plus seven days. Left to the runner.
