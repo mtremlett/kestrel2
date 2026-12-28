@@ -135,6 +135,13 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 <!-- cards: data -->
 
+- [ ] **A price move the store refuses is told by the price that made it, not by two closes that agree** Part of RB-702, his words of 23 December that every price is checked and cleaned on its way in. Called by: desk.store, the one writer, which judges each line by this file.
+  Must be true: the store parks a line when a day's high or low stands too far from a neighbouring close, or that neighbour's from this close; its words then name the day, that high or low and the close it was set against, and say nothing of a split. When the closes themselves are too far apart, or stand a pound's rate apart, today's words stay. The words still begin with the day and "moved", which older tests read. Only words change: which bars are kept, which fault lasts and which line is parked stay as they are.
+  Seen failing: 28 Dec 2026, the head start's last run says of OSS "2020-03-17 moved from 1.0300 to 1.0300: a split the archive did not adjust"; whoever mends that line looks for a split there never was.
+  Measured on main: of 19,444 such days in that run's words, 933 have the same close twice and 11,715 two closes within the store's own limit of 1.6, at eb7afc7fb.
+  Done when: in the test a day whose high alone is 1.7 times the close before is told by that high and that close and is kept as before, and a day whose close moved so far keeps today's words.
+  {id: data-refused-move-told-by-the-price-that-made-it; outcome: fl; goal: FL; files: desk/store_parts.py, tests/unit/test_store_rules.py; evidence: his-2026-12-23; check: tests/unit/test_store_rules.py::test_a_move_that_is_not_in_the_closes_is_told_by_the_price_that_made_it}
+
 
 
 
@@ -664,6 +671,13 @@ Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
 
 <!-- cards: paper -->
 
+- [ ] **A message named for its day and saying the same words is kept, and so told to him, once that day** Part of RB-705, his words of 23 December that the phone messages are too long and confusing. Called by: desk.running and desk.rounds, which keep each note through this file.
+  Must be true: a note whose name ends in today's date, with the very words the day's last note of that name had, is not kept again, as a put-right already is not. The same name with new words is kept and told. A name with no date in it, or another day's, is kept each time as now. The record is still only added to.
+  Seen failing: 28 Dec 2026, on the desk's own record of 21 December the line of last week's blocked signals and the drawdown alert were each kept and sent three times, at 09:01 and twice at 14:46, in the same words.
+  Measured on main: 6 such repeats on the desk's record since November, 4 of them on 21 December, at eb7afc7fb.
+  Done when: the test keeps the same dated words three times in a day and finds one, keeps an undated note three times and finds three, and keeps two interest lines of one day whose pounds differ.
+  {id: paper-dated-note-kept-and-told-once-a-day; outcome: fl; goal: FL; files: desk/running_notes.py, tests/unit/test_running_notes.py; evidence: his-2026-12-23; check: tests/unit/test_running_notes.py::test_a_note_that_names_its_day_and_says_the_same_again_is_kept_once_that_day}
+
 **Lane objective:** the real paper-broker adapter behind the same interface as
 `broker.Pretend`, through the one door (`desk/paper.py`) with the standard library alone,
 built from what it reads towards what it sends. The account and each of the twenty lines as
@@ -827,6 +841,13 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
 ### The grid lane's book
 
 <!-- cards: grid -->
+
+- [ ] **His combination search also counts the settings it looked at to pick each part** Part of RB-830, his order of 25 December, where every try is counted. Called by: lab.grid_combo_search, itself the command.
+  Must be true: the file the command writes holds picked_from, every setting times every stop the engine answered on the early years, a refused one too, summed over the families; the command's last words say so: "parts picked from N settings and stops". The count of combinations tried and of all there are, what is picked and what is kept do not change, and no setting is run twice.
+  Seen failing: 28 Dec 2026, on main the file says 5 tried, while each of the test's four families had its best setting picked from many under his stops, and nothing says so. Luck is judged by the count of tries, so a count that leaves them out flatters what is kept.
+  Measured on main: 0 of the picking looks are counted, at eb7afc7fb.
+  Done when: the test counts the engine's own answers for four families and finds that number in the file and in the words, and 5 combinations tried as before.
+  {id: grid-combination-search-counts-its-picking-tries; outcome: ag; goal: AG; files: lab/grid_combo_search.py, tests/unit/test_lab_grid_combo_search_command.py; evidence: his-2026-12-25; check: tests/unit/test_lab_grid_combo_search_command.py::test_the_file_and_the_word_count_every_setting_tried_to_pick_the_parts}
 
 
 **Lane objective:** auto-tune, so a pass can never take the PC down; then the cell's key, the
