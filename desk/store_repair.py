@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from statistics import median
 from typing import Any
 
 from desk import bars, history, paper
@@ -323,9 +324,79 @@ def _scan(store: Path) -> int:
     return 0
 
 
+def _strays(
+    bars_read: Sequence[Bar], first: date, last: date
+) -> list[tuple[Decimal, Sequence[Bar]]]:
+    """Each run of days from first to last in another unit than the read days either side of it,
+    with the factor it stands from them. A level that never comes back is no run."""
+    found: list[tuple[Decimal, Sequence[Bar]]] = []
+    at = 1
+    while at < len(bars_read):
+        before = bars_read[at - 1].close
+        end = at
+        while end < len(bars_read) and _off(bars_read[end].close, [before]):
+            end += 1
+        run = bars_read[at:end]
+        if run and end < len(bars_read) and first <= run[0].day and run[-1].day <= last:
+            sides = [before, bars_read[end].close]
+            if all(_off(bar.close, sides) for bar in run):
+                found.append((median(b.close for b in run) / median(sides), run))
+                at = end
+        at += 1
+    return found
+
+
+def _withdraw(store: Path, line: Line, first: date, last: date, write: bool) -> int:
+    """Each stretch in another unit told with its factor and days, and only if `write` read by
+    nothing from then on, its rows kept; no source is asked. 1 when there is none."""
+    try:
+        found = _strays(bars.daily(store, line), first, last)
+        if not found:
+            sys.stderr.write(
+                f"NOT REPAIRED: {line.symbol}: no stretch from {first} to {last} stands in another"
+                " unit from a day before it and a day after it: nothing withdrawn\n"
+            )
+            return 1
+        if write:
+            with bars.writing(store, bars.Source.IBKR) as round_:
+                round_.daily(line, [], withdrawn=[bar.day for _, run in found for bar in run])
+    except (ValueError, OSError, history.Busy) as err:
+        sys.stderr.write(f"NOT REPAIRED: {err}\n")
+        return 1
+    verb = "WITHDRAWN" if write else "WOULD WITHDRAW"
+    for factor, run in found:
+        sys.stdout.write(f"FACTOR {line.symbol}: x{factor:.3f} of the days either side\n")
+        for bar in run:
+            sys.stdout.write(f"{verb} {line.symbol} {bar.day}: {bar.close}\n")
+    return 0
+
+
+def _homes(store: Path, symbol: str) -> list[Line]:
+    """The line of each venue whose daily bars hold the symbol."""
+    return [held(venue, symbol) for venue in CURRENCY if _closes(store, held(venue, symbol))]
+
+
+def _told(symbol: str, done: Repaired, write: bool) -> None:
+    """Each day changed, old close and new, and each day withdrawn, printed."""
+    verb = "CHANGED" if write else "WOULD CHANGE"
+    for day, was, now in done.changed:
+        sys.stdout.write(f"{verb} {symbol} {day}: {was} -> {now}\n")
+    sys.stdout.write("".join(f"WITHDRAWN {symbol} {day}\n" for day in done.unavailable))
+
+
+def _withdrawing(store: Path, argv: Sequence[str]) -> int:
+    """`SYMBOL FIRST LAST WITHDRAW [WRITE]`: 1 on a wrong word or a symbol not in one venue."""
+    homes = _homes(store, argv[0])
+    if list(argv[4:]) not in ([], ["WRITE"]) or len(homes) != 1:
+        sys.stderr.write("USAGE: SYMBOL FIRST LAST WITHDRAW [WRITE], the symbol in one venue\n")
+        return 1
+    first, last = date.fromisoformat(argv[1]), date.fromisoformat(argv[2])
+    return _withdraw(store, homes[0], first, last, len(argv) == 5)
+
+
 def _doubtful(store: Path, argv: Sequence[str], ask: Ask) -> int:
     """`SYMBOL DOUBTFUL [WRITE]`: the line's doubtful days asked of the broker; 1 on a refusal."""
-    homes = [held(venue, argv[0]) for venue in CURRENCY if _closes(store, held(venue, argv[0]))]
+    homes = _homes(store, argv[0])
     if len(homes) != 1 or list(argv[2:]) not in ([], ["WRITE"]):
         sys.stderr.write("USAGE: SYMBOL DOUBTFUL [WRITE], the symbol held in one venue\n")
         return 1
@@ -335,30 +406,29 @@ def _doubtful(store: Path, argv: Sequence[str], ask: Ask) -> int:
     except (ValueError, OSError, history.Busy) as err:
         sys.stderr.write(f"NOT REPAIRED: {err}\n")
         return 1
-    for day, was, now in done.changed:
-        sys.stdout.write(
-            f"{'CHANGED' if write else 'WOULD CHANGE'} {argv[0]} {day}: {was} -> {now}\n"
-        )
-    sys.stdout.write("".join(f"WITHDRAWN {argv[0]} {day}\n" for day in done.unavailable))
+    _told(argv[0], done, write)
     return 0
 
 
 def main(store: Path, argv: Sequence[str], ask: Ask) -> int:
-    """`SYMBOL FIRST LAST [ARCHIVE] [WRITE]`: the stretch asked of the source and each day it would
-    change printed with its old and new close; written only when told WRITE. ARCHIVE after the
-    last day puts back from the free archive only the broker's days in another unit. 1 on a symbol
-    the store holds in no venue or two (before anything is asked), an empty
-    answer or a refusal, the store unchanged."""
+    """`SYMBOL FIRST LAST [ARCHIVE | WITHDRAW] [WRITE]`: the stretch asked of the source, each day
+    it would change printed with its old and new close; written only when told WRITE. ARCHIVE after
+    the last day puts back from the free archive only the broker's days in another unit. WITHDRAW
+    there instead asks no source and takes each stretch in another unit out of what is read. 1 on a
+    symbol the store holds in no venue or two (before anything is asked), an empty answer or a
+    refusal, the store unchanged."""
     if list(argv) == ["SCAN"]:
         return _scan(store)
     if argv[1:2] == ["DOUBTFUL"]:
         return _doubtful(store, argv, ask)
+    if argv[3:4] == ["WITHDRAW"]:
+        return _withdrawing(store, argv)
     flags = _flags(argv)
     if flags is None:
-        sys.stderr.write("USAGE: SYMBOL FIRST LAST [ARCHIVE] [WRITE]\n")
+        sys.stderr.write("USAGE: SYMBOL FIRST LAST [ARCHIVE | WITHDRAW] [WRITE]\n")
         return 1
     archive, write = flags
-    homes = [held(venue, argv[0]) for venue in CURRENCY if _closes(store, held(venue, argv[0]))]
+    homes = _homes(store, argv[0])
     if len(homes) != 1:
         sys.stderr.write(f"UNKNOWN SYMBOL: {argv[0]} is held in {len(homes)} venues, not one\n")
         return 1
@@ -371,10 +441,7 @@ def main(store: Path, argv: Sequence[str], ask: Ask) -> int:
     except (ValueError, OSError, history.Busy) as err:
         sys.stderr.write(f"NOT REPAIRED: {err}\n")
         return 1
-    verb = "CHANGED" if write else "WOULD CHANGE"
-    for day, was, now in done.changed:
-        sys.stdout.write(f"{verb} {line.symbol} {day}: {was} -> {now}\n")
-    sys.stdout.write("".join(f"WITHDRAWN {line.symbol} {day}\n" for day in done.unavailable))
+    _told(line.symbol, done, write)
     return 0
 
 

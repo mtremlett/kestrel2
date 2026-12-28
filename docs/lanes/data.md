@@ -286,3 +286,10 @@ gives no company name, so the symbol stands there. Options for one spoiled value
 answer by the figure's name (the box's words), or drop that figure. Took the refusal.
 The reader of the regulator's own file is removed (its site is not a listed address) and
 `accounts_store` keeps what `read_reported` gives: one reader for one job.
+
+## 28 Dec: a stretch in another unit withdrawn (RB-854)
+`python -m desk.store_repair SYMBOL FIRST LAST WITHDRAW [WRITE]`. A stretch is days over 3 times
+off the read day before and the one after it, the stretch itself within FIRST to LAST. Options
+for a stretch with no day on one side (the start of a history): (a) judge it by one side;
+(b) refuse. Took (b): one side cannot tell a stray from a split. The held broker-silence ruling
+needs no build (entry above).
