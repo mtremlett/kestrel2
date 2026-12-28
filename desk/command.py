@@ -467,6 +467,13 @@ def on_paper(desk: Desk, wrong: Sequence[str]) -> bool:
     return type(desk.door) is paper.Door and not live
 
 
+def _short(red: str) -> str:
+    """A red for his phone: its name, its first finding and, past one, how many there are."""
+    first, *more = red.split("; ")
+    first = first if len(first) <= 150 else f"{first[:147]}..."
+    return f"{first} ({len(more) + 1} in all)" if more else first
+
+
 def _tell(root: Path, now: datetime, reds: Sequence[str], green: bool) -> list[str]:
     """On paper, what the reds leave: a red price check's findings kept for the day's buys
     (doubt.ask) until a green one, and a note of each cause for his phone, once a day. What cannot
@@ -477,7 +484,7 @@ def _tell(root: Path, now: datetime, reds: Sequence[str], green: bool) -> list[s
         what = (
             f"{TROUBLE} pre-flight {red.partition(':')[0]} {crc32(AGE.sub('', red).encode()):08x}"
         )
-        keeps.append(partial(_note, root, now, what, RED_TOLD.format(red)))
+        keeps.append(partial(_note, root, now, what, RED_TOLD.format(_short(red))))
     failed = list[str]()
     for keep in keeps:
         try:
