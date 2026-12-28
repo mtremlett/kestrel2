@@ -422,6 +422,13 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Done when: the test finds a traded and a studied line no trade on such a day, both stale with one share traded or an archive's bar, and an hour owed only where its two halves are held.
   {id: data-cell-no-trade-could-fill-is-not-stale; outcome: fl; goal: FL; files: desk/quality.py, tests/unit/test_quality_nothing_traded.py; evidence: records-2026-12-28; check: tests/unit/test_quality_nothing_traded.py::test_a_day_with_no_share_traded_and_an_hour_no_two_halves_make_are_not_stale}
 
+- [ ] **The store check reads nothing for a time frame it never judges, so it leaves the PC to the search sooner** Part of RB-603. Called by: desk.audit, itself the command the nightly store check runs.
+  Must be true: a line's hour, week, minute and other spans, which the check has always told as not audited, are counted as such without a read of the store. Daily and five-minute bars are summed and judged as now, a venue with no calendar is a fault as now, and the check's line of words is the same to the letter, on a first run and on the next.
+  Seen failing: 28 Dec 2026, on main each such span has the line's daily rows summed in the database for an answer that is always nought, on every run.
+  Measured on main: 40,469 of the 52,312 reads of a run are for spans never judged, at bc0d3d98e; 1,200 of them took 9.2 seconds. The last two whole runs took 4 and 6 minutes, and the settings search stands still while one runs.
+  Done when: the test's line with a day, an hour and a minute has its rows summed for the day alone, on both of two runs, and both say the same words with 2 lines not audited.
+  {id: data-audit-reads-nothing-for-a-span-it-never-judges; outcome: fl; goal: enabler; files: desk/audit.py, tests/unit/test_audit_skips_unread_spans.py; evidence: records-2026-12-28; check: tests/unit/test_audit_skips_unread_spans.py::test_a_span_the_audit_never_judges_costs_it_no_read_of_the_store}
+
 
 
 
@@ -732,6 +739,13 @@ day's trading and reconciliation are built, and any broker can stand behind them
   Done when: the test's two halts of one long reason read it once with both moments, in under 330 characters, on the day itself and on the day after, and two reasons are each told.
   {id: money-one-reason-of-two-halts-told-once; outcome: fl; goal: FL; files: desk/day_told.py, tests/unit/test_day_told_one_reason.py; evidence: his-2026-12-23; check: tests/unit/test_day_told_one_reason.py::test_two_halts_of_one_reason_tell_it_once_with_both_their_moments}
 
+- [ ] **The watch on his own account does not wake him at midnight to say a holding's bars are old when its market was shut** Part of RB-708. Called by: desk.t212_watch, itself the command of that watch.
+  Must be true: a time frame is said not read for its age when its newest bar is over four days old, as now, and more than one session of the line's own market has ended since. So a long holiday alone is no message, and two sessions missed still are, from the end of the second. A time frame the store cannot read, or short of bars, is told as now, and his fills, his stops and every other message are untouched.
+  Seen failing: 28 Dec 2026, 00:02 UK, his phone was sent three messages that 5SPY's quarter-hour, hour and four-hour figures were not read, its newest bar being of the 23rd. London had held one half session since and was shut until the 29th.
+  Measured on main: 3 of the 3 such messages that night had one session behind them, at bc0d3d98e.
+  Done when: in the test bars of the 23rd are not called old on the 28th nor on the 29th at 09:00, are once that day's session has ended, and a plain week's five days are as before.
+  {id: money-holiday-does-not-make-a-holdings-bars-old; outcome: fl; goal: FL; files: desk/t212_watch.py, tests/unit/test_t212_watch_holidays.py; evidence: records-2026-12-28; check: tests/unit/test_t212_watch_holidays.py::test_bars_are_called_old_only_when_the_market_has_traded_two_sessions_since}
+
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
@@ -945,6 +959,13 @@ his PC with the desk's own client id (222), never 4001.
   Measured on main: 5 of the 5 days a halt was in force since 14 December make 354 to 593 characters, at bc0d3d98e; it is the one daily message without a short form.
   Done when: the test's lost day is under 200 characters on his phone, names the day, the halt and 5 of 7 days, and the record's text is the whole of today's.
   {id: paper-lost-days-message-is-short-on-his-phone; outcome: fl; goal: FL; files: desk/messenger.py, tests/unit/test_messenger_short_lost.py; evidence: his-2026-12-23; check: tests/unit/test_messenger_short_lost.py::test_a_lost_days_message_is_short_on_his_phone_and_whole_on_the_record}
+
+- [ ] **His phone no longer reads "is on main": the day's code is told once a day, in a sentence that stands by itself** Part of RB-705, his words of 23 December that the phone messages are too long and confusing. Called by: desk.running_say, the desk's step.
+  Must be true: the note of which code a day trades on is told him once that day, in plain words that hold no code, however many pre-flights kept one. The desk's record keeps every one whole, as now. No other note's words or moment change.
+  Seen failing: 28 Dec 2026, on main the words are "commit f89c33f346 is on main", and the one door to his phone takes every such mark out of a message, so what is left is "is on main". It was asked twice that morning, for two pre-flights.
+  Measured on main: 2 messages of three words each in the test's morning, at bc0d3d98e; the desk's record holds 3 so worded since 25 December.
+  Done when: the test's two pre-flights of one morning give one message that, after the door has taken the marks out, is a sentence about the desk's code, and the record holds both codes.
+  {id: paper-days-code-told-once-in-whole-words; outcome: fl; goal: FL; files: desk/running_say.py, tests/unit/test_running_say_code_words.py; evidence: his-2026-12-23; check: tests/unit/test_running_say_code_words.py::test_the_days_code_is_told_once_in_words_that_stand_without_the_code}
 
 **Lane objective:** the real paper-broker adapter behind the same interface as
 `broker.Pretend`, through the one door (`desk/paper.py`) with the standard library alone,
@@ -1247,6 +1268,13 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   Measured on main: 27,612 of the 80,301 files the search has kept are of those ten of its 26 families, at bc0d3d98e. The folder has not been judged yet: no job starts this command, which is the runner's part.
   Done when: the test plants the same find under each of the 26 names and finds 26 on the list, each under its own, and one made-up family refused by name.
   {id: grid-every-familys-kept-file-can-give-a-find; outcome: ag; goal: AG; files: lab/grid_queue.py, tests/unit/test_lab_grid_queue_families.py; evidence: his-2026-12-25; check: tests/unit/test_lab_grid_queue_families.py::test_a_find_of_every_family_the_search_walks_joins_the_ladders_list}
+
+- [ ] **The search counts its tries from the notes it already has, so each run ends about a minute sooner** Part of RB-829. Called by: lab.grind, itself the command the search job runs.
+  Must be true: a finished line's note written before finds were counted holds five figures, the tries and the file's size among them, and answers the count of tries as a note of today does. A file that has grown since its note, or has none, is opened and counted as now, so the number the ladder's luck rung reads is the same. An older note is still not taken for a finished line's day, for it cannot say whether there was a find.
+  Seen failing: 28 Dec 2026, on main every note of five figures is passed over, and the count at the end of each run opens the whole of each such file.
+  Measured on main: 2,906 of 3,000 notes looked at are of the older form; the count took 8.7 seconds for 8,000 files, so near 87 for the 80,301 there are, in a run of about 25 minutes that another job may cut short, and it grows with every file, at bc0d3d98e.
+  Done when: the test's three lines with notes of five figures give 18 tries with no kept file opened, and 21 once one file has grown, with that one alone opened.
+  {id: grid-tries-counted-from-older-notes-too; outcome: ag; goal: AG; files: lab/grind.py, tests/unit/test_lab_grind_tries_notes.py; evidence: his-2026-12-25; check: tests/unit/test_lab_grind_tries_notes.py::test_the_count_of_tries_opens_no_kept_rows_a_note_of_the_older_form_answers_for}
 
 
 **Lane objective:** auto-tune, so a pass can never take the PC down; then the cell's key, the
