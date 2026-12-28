@@ -770,3 +770,12 @@ the restart date plus 7 days).
 ## 28 Dec: kept files judged on the wave neighbourhood (RB-1114)
 - The plateau stands on the declared grid of `lab/search_waves.toml`, so a declared value the file
   lacks counts as never tried. A family with no wave is refused like a file with none of its own.
+
+### 2026-12-28 — the finds job judges only new or changed kept files (RB-828)
+A note beside the list (`ladder_waiting_judged.jsonl`) holds each judged file's size and time, its
+prices, its wave and the judging code's hash. Options: ignore the code's hash (faster after a
+change, but old verdicts would stand); hash it. Hashed. A file with a find is judged again if the
+list no longer holds the find. A refused file is never noted.
+grid-week (held back, waits on 2026-12-06; "always go with recommended"): restart and re-date are
+runner ops and docs/PLAN.md, neither a lane's: restart the job on a clone brought up to current
+main, set the wait to the restart date plus seven days. Left to the runner.
