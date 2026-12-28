@@ -1305,7 +1305,7 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   Done when: the test calls it twice for two lines and sees the first four lines each through both searches in order, one refusal named, and 2 then 4 lines done.
   {id: grid-one-command-walks-his-lines-through-pairs-and-combinations; outcome: ag; goal: AG; files: lab/grid_walk.py, manifest/grid.toml, tests/unit/test_lab_grid_walk.py; evidence: his-2026-12-25; check: tests/unit/test_lab_grid_walk.py::test_one_command_walks_his_lines_through_the_pairs_and_the_combinations_and_carries_on}
 
-- [ ] **Each shadow account's gain is told apart for a rising and a falling market** Part of NORTH_STAR S6: every strategy keeps its score by market weather, which no check on main asks. Called by: lab.shadow, the board run each weekday at 22:10.
+- [x] **Each shadow account's gain is told apart for a rising and a falling market** Part of NORTH_STAR S6: every strategy keeps its score by market weather, which no check on main asks. Called by: lab.shadow, the board run each weekday at 22:10.
   Must be true: each of the fifty rows also says what its account made on days after the market's own fund closed over its 200-day average, and on days after it closed at or under it, by the trend rule the lab already has; a day's own close never decides its own label. The two add up to the row's gain. While the fund has no 200 closes, or no bar that day, the row reads as today. It judges nothing, moves no money and changes no account.
   Seen failing: 28 Dec 2026, on main a row says its gain, trades, worst fall and first day, and nothing of the market.
   Measured on main: 0 of 50 rows, at 78174a654.
