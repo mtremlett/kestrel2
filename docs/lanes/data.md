@@ -267,3 +267,16 @@ Check: `test_a_day_with_no_share_traded_and_an_hour_no_two_halves_make_are_not_s
   of the broker alone (`store_repair.mend_doubtful`); an empty answer withdraws it, a refusal changes
   nothing. Options: ask traded days too (refused: a trade is evidence). The pattern-15 twin line
   naming `desk/backfill.py` is the coordinator's.
+
+## 28 Dec: the dollar stretches made pounds by one command; data-quality-broker-silence ruling
+data-quality-broker-silence, ruled on his standing ruling ("always go with recommended"): "runner
+ops: claim gap ... lists docs/FAILURE_PATTERNS.md, which no lane may change; the coordinator writes
+the pattern-15 twin line naming `desk/backfill.py` on main, then the box's files become
+desk/backfill.py, tests/unit/test_backfill.py and the fix is reopened from 1b68873b". Nothing of it
+is a lane's to write; recorded for the coordinator.
+
+`python -m desk.store_dollars [WRITE]`. Options for a pound day the broker does not answer in the
+few sessions either side: (a) withdraw it, as a typed repair does; (b) leave it as it stands.
+Took (b): no day is lost. A dollar day neither answered nor turned leaves its whole fund untouched.
+When it is run: never on bars of 24 December or earlier between Monday 28 December 15:00 and
+Tuesday 29 December 01:00 UK (a SimCity night is judged on them). Not run by this change.
