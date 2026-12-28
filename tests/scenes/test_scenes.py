@@ -218,7 +218,13 @@ def test_scene_6_the_book_is_the_brokers(tmp_path: Path) -> None:
     assert last.profit is None, "a mismatched day was reported as a plain number"
 
 
-def test_scene_7_a_day_that_counts_and_the_same_day_replayed(tmp_path: Path) -> None:
+def test_scene_7_a_day_that_counts_and_the_same_day_replayed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    #: the five's rules under names outside the five, so every cost line is charged on buys
+    #: that trail and sell in thirds
+    twins = {f"twin_{n}": rule for n, rule in strategy.STRATEGIES.items()}
+    monkeypatch.setattr(strategy, "STRATEGIES", twins)
     broker = Pretend(MARKET, {})
     records = _run_days(tmp_path, broker, SESSIONS[1:])
 
