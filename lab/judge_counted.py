@@ -32,6 +32,21 @@ NOT_LADDER = frozenset(  #: the strategies judged and the count: a change to the
 )
 
 
+TELLS: Mapping[str, frozenset[str]] = {  #: by file, the parts that make no answer, each by name
+    "judge": frozenset(  #: the command, and the short planted run it alone asks and tells
+        {"main", "tell", "told", "render", "show", "go", "whole", "missed", "short_answer"}
+        | {"SHORT_KINDS", "Run", "Finals", "Ask", "counts", "most_refusing"}
+    ),
+    "judge_final": frozenset(
+        {"VERDICTS", "record", "_door", "_rows", "short_counts", "_sources", "_code_hash"}
+        | {"passed_strategies", "judged_size", "trial_sizes", "PLANTED_KINDS"}
+    ),
+    "judge_rung_walk": frozenset(
+        {"words", "planted_passes", "planted_market", "PLANTED_YEARS", "PLANTED_WORLDS"}
+    ),
+}
+
+
 def _any(_: str) -> bool:
     """Every module is followed."""
     return True
@@ -82,8 +97,96 @@ def files() -> tuple[Path, ...]:
     return tuple(sorted(set(sources(start, _own))))
 
 
+Part = tuple[str, str]  #: a file, and a name it gives
+ANY_FILE = "*"  #: the file of a part asked for by a word or through another's, whichever it is
+
+
+def _gives(node: ast.stmt) -> set[str]:
+    """The names one statement of a file gives; an import's are judged apart."""
+    if isinstance(node, ast.FunctionDef | ast.ClassDef):
+        return {node.name}
+    if isinstance(node, ast.Assign | ast.AnnAssign):
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        return {name.id for t in targets for name in ast.walk(t) if isinstance(name, ast.Name)}
+    return set()
+
+
+def _reads(stem: str, body: Iterable[ast.stmt]) -> set[Part]:
+    """Every part these statements of a file read: its own by name, another file's through it, and,
+    in any file, what is asked of something not a plain name or is written as a word."""
+    out = set[Part]()
+    for node in (n for top in body for n in ast.walk(top)):
+        if isinstance(node, ast.Name):
+            out.add((stem, node.id))
+        elif isinstance(node, ast.Attribute):
+            named = node.value.id if isinstance(node.value, ast.Name) else ANY_FILE
+            out.add((named, node.attr))
+        elif isinstance(node, ast.ImportFrom):
+            out |= {(str(node.module).split(".")[-1], alias.name) for alias in node.names}
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            out.add((ANY_FILE, node.value))
+    return out
+
+
+def _unsaid(path: Path) -> list[ast.stmt]:
+    """What a file does when it is read: no docstring, nothing done only when it is started."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))  # bounded: one source file
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef) and ast.get_docstring(
+            node
+        ):
+            node.body = node.body[1:] or [ast.Pass()]
+    return [
+        node
+        for node in tree.body
+        if not isinstance(node, ast.If)
+        or all(getattr(part, "id", "") != "__name__" for part in ast.walk(node.test))
+    ]
+
+
+def _imports_read(body: Iterable[ast.stmt]) -> list[str]:
+    """What a file's statements import and then read, each name with where it is from."""
+    body = list(body)
+    plain = [n for n in body if not isinstance(n, ast.Import | ast.ImportFrom)]
+    read = {name for home, name in _reads("", plain) if home in ("", ANY_FILE)}
+    out = []
+    for node in body:
+        if isinstance(node, ast.Import | ast.ImportFrom):
+            home = f"{node.module}." if isinstance(node, ast.ImportFrom) else ""
+            out += [
+                f"{home}{a.name} as {a.asname or a.name}"
+                for a in node.names
+                if (a.asname or a.name).split(".")[0] in read
+            ]
+    return sorted(out)
+
+
+def does(paths: Iterable[Path]) -> str:
+    """What the files do, by name, with the costs every rung charges. A part `TELLS` names is left
+    out only while nothing that stays in reads it, and an import while nothing that stays in does;
+    anything else a file does moves the mark."""
+    files = {path.stem: _unsaid(path) for path in paths}
+    out = {(stem, name) for stem in files for name in TELLS.get(stem, ())}
+    while True:  #: a part read by one that stays in stays in too, and so does what it reads
+        kept = {
+            stem: [n for n in body if not {(stem, name) for name in _gives(n)} & out]
+            for stem, body in files.items()
+        }
+        read = set[Part]().union(*(_reads(stem, body) for stem, body in kept.items()))
+        needed = {(stem, name) for stem, name in out if {(stem, name), (ANY_FILE, name)} & read}
+        if not needed:
+            break
+        out -= needed
+    whole = hashlib.sha256(repr(judge_book.Costs()).encode())
+    for stem, body in sorted(kept.items()):
+        does = [ast.dump(n) for n in body if not isinstance(n, ast.Import | ast.ImportFrom)]
+        whole.update("\n".join((stem, *_imports_read(body), *does, "\0")).encode())
+    return whole.hexdigest()
+
+
 def digest(paths: Iterable[Path]) -> str:
-    """The files by name and text, with the costs every rung charges."""
+    """The files by name and text, with the costs every rung charges: the ladder's mark until the
+    rung mends land, which then read it from what the files `does` (RB-1051)."""
     whole = hashlib.sha256(repr(judge_book.Costs()).encode())
     for path in paths:
         text = path.read_text(encoding="utf-8")  # bounded: one source file

@@ -21,15 +21,7 @@ from lab.judge_rung import BOOK_PENCE as CAPITAL  #: the account in pence, read 
 from lab.judge_rung import Answer as Answer
 from lab.judge_rung import Column as Column
 from lab.judge_rung import Rung as Rung
-from lab.worlds import (
-    BROKEN,
-    FALSE,
-    HISTORY,
-    MENDED,
-    Plant,
-    World,
-    make,
-)
+from lab.worlds import BROKEN, FALSE, HISTORY, MENDED, Plant, World, make
 
 __all__ = ["CAPITAL"]  #: `BOOK_PENCE` under the name the board reads
 PLANTED = {f"edge-{e}": Plant(e) for e in (1.0, 0.7, 0.4)}

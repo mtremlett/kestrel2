@@ -179,7 +179,8 @@ def _carried(band: Floats, close: Floats) -> Floats:
     return np.array(out)
 
 
-def _supertrend(p: Prices, length: int = 10, multiple: Decimal = Decimal(3)) -> tuple[Bools, Bools]:
+def supertrend(p: Prices, length: int = 10, multiple: Decimal = Decimal(3)) -> tuple[Bools, Bools]:
+    """His SuperTrend: each bar's enter if out, stay if in, at `length` bars by `multiple`."""
     high, low, close, total = p.high, p.low, p.close, len(p.close)
     first, times = length - 1, float(multiple)
     spread = high - low
@@ -195,23 +196,15 @@ def _supertrend(p: Prices, length: int = 10, multiple: Decimal = Decimal(3)) -> 
     return _late(length, enter, total), _late(length, stay, total)
 
 
-#: The rules whose sweeps the fast engine answers at any listed setting, by the desk's name.
 _SWEPT: Mapping[str, Callable[..., tuple[Bools, Bools]]] = {
     "rsi2_pullback": _rsi2,
     "bollinger_pullback": _bollinger,
     "breakout_20_10": _breakout,
     "trend_50_200": _trend,
-    "supertrend_10_3": _supertrend,
+    "supertrend_10_3": supertrend,
 }
 
-#: The desk's five, by its names: for every bar, would it enter if out, would it stay if in.
-RULES: Mapping[str, Callable[[Prices], tuple[Bools, Bools]]] = {
-    "rsi2_pullback": _rsi2,
-    "bollinger_pullback": _bollinger,
-    "breakout_20_10": _breakout,
-    "trend_50_200": _trend,
-    "supertrend_10_3": _supertrend,
-}
+RULES: Mapping[str, Callable[[Prices], tuple[Bools, Bools]]] = _SWEPT
 
 
 def _rule(name: str, p: Prices) -> tuple[Bools, Bools]:
