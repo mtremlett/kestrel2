@@ -107,3 +107,12 @@ def test_a_method_whose_cards_own_check_already_exists_is_pinned_to_its_module_n
         if test_file.is_file() and f"def {name}" in test_file.read_text(encoding="utf-8"):
             landed.append(f"{method}: card {home[1]} already has its test {name} in {path}")
     assert not landed, "pin these to their module: " + "; ".join(landed)
+
+
+def test_no_module_judges_the_deleted_wide_searchs_winners_or_sizes_by_a_second_judge() -> None:
+    """The wide search was deleted (RB-621), so the judge of its winners' file has nothing to
+    read; the second judge has no caller. Neither stands in lab nor in the lane's list."""
+    gone = ("lab/judge_trawl.py", "lab/meta_label.py")
+    listed = (ROOT / "manifest" / "rungs.toml").read_text(encoding="utf-8")
+    assert not [p for p in gone if (ROOT / p).exists()], "a module nothing runs still stands"
+    assert not [p for p in gone if p in listed], "a deleted module is still in the lane's list"
