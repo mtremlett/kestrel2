@@ -34,6 +34,7 @@ from desk.orders import strategy_of
 from desk.store import Bar
 from lab import (
     card_board,
+    death_watch,
     history_bars,
     judge_board,
     judge_counted,
@@ -171,8 +172,7 @@ def on_trial(data: Path, day: date) -> tuple[str, ...]:
 def paper(root: Path, name: str) -> str:
     """The strategy's paper result so far on the desk's own ledger, after every cost."""
     said = name.replace("-", " ")  #: as its order's id carries it
-    bought = [f for f in book.fills(root) if strategy_of(f.order_id) == said]
-    if not bought:
+    if not death_watch.filled(root, name):
         return "paper result: no fill yet"
     trips = [t for t in book.round_trips(root, TRADED) if strategy_of(t.buy.order_id) == said]
     made = sum((t.profit for t in trips), Decimal(0))
@@ -229,10 +229,12 @@ def told(
 
 
 def main(data: Path, door: Door, at: datetime, fresh: Door | None = None) -> int:
-    """Rank, keep the run and print the note."""
+    """Rank, keep the run and print the note, each paper trial beside its death lines."""
     last = (judge_final._rows(data / TOP_KEPT) or [{}])[-1]
     row = rank(data, door, at, fresh)
-    sys.stdout.write("\n".join(told(row, last, data, data / ROOT)) + "\n")
+    note = told(row, last, data, data / ROOT)
+    watched = death_watch.told(data / ROOT, judge_results.newest(data), fresh or door)
+    sys.stdout.write("\n".join((*note, *watched)) + "\n")
     return 0
 
 
