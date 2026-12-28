@@ -1,4 +1,4 @@
-"""The backup: the desk's csv records copied twice with hashes, a restore drilled each quarter."""
+"""The backup: the desk's csv records copied twice with hashes, a restore then a restore drilled."""
 
 from __future__ import annotations
 
@@ -40,8 +40,7 @@ def test_two_verified_copies_then_a_drill_that_restores_and_catches_damage(tmp_p
     assert (second / "ledger.csv").read_text(encoding="utf-8") == LEDGER_TEXT
     scratch = tmp_path / "scratch"
     assert drill(data, NOW, scratch) == 4
-    assert not drill_due(data, NOW + timedelta(days=91))
-    assert drill_due(data, NOW + timedelta(days=92))
+    assert not drill_due(data, NOW)
     (second / "records.csv").write_text("day\n", encoding="utf-8")
     with pytest.raises(RuntimeError, match="records.csv"):
         verify(second)

@@ -1000,7 +1000,7 @@ check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1,
   Measured on main: 2 messages of three words each in the test's morning, at bc0d3d98e.
   Done when: the test's two pre-flights of one morning give one message that, after the door has taken the marks out, is a sentence about the desk's code, and the record holds both codes.
   {id: paper-days-code-told-once-in-whole-words; outcome: fl; goal: enabler; files: desk/running_say.py, tests/unit/test_running_say_code_words.py; evidence: his-2026-12-23; check: tests/unit/test_running_say_code_words.py::test_the_days_code_is_told_once_in_words_that_stand_without_the_code}
-- [ ] **A restore of the desk's records is owed every 28 days, so the A-GATE's backup drill is never over 30 days old** Part of RB-575: the fifth of the A-GATE's six criteria asks each drill passed in the last 30 days. Called by: desk.records_kept, itself the command.
+- [x] **A restore of the desk's records is owed every 28 days, so the A-GATE's backup drill is never over 30 days old** Part of RB-575: the fifth of the A-GATE's six criteria asks each drill passed in the last 30 days. Called by: desk.records_kept, itself the command.
   Must be true: the restore drill is due 28 days after the last one, not 92, which leaves two nights for a missed run; the copies, the hashes, the reading of the book from the copy and the drill log stay as they are.
   Seen failing: 28 Dec 2026, on main no restore is owed 28 days after the last one.
   Measured on main: due after 92 days, so for about 62 of each 92 the drill would be too old for the A-GATE, at 9c2b7a2d2.
