@@ -52,13 +52,12 @@ def test_the_ladders_mark_moves_with_every_rungs_file_and_with_no_strategys(tmp_
     assert len(rungs) >= 12 and names >= rungs
     assert names >= {"judge", "judge_final", "judge_board_crash", "judge_book", "judge_luck"}
     assert not names & {"judge_strategies", "judge_catalogue", "judge_rates", "rulebook", "cell"}
-    assert judge_counted.mark() == judge_counted.digest(files)  #: until the rung mends land
-    now = judge_counted.does(files)
+    assert judge_counted.mark() == judge_counted.digest(files)
     for i, file in enumerate(files):
         changed = tmp_path / file.name
         changed.write_text(file.read_text(encoding="utf-8") + "\nMORE = 1\n", encoding="utf-8")
-        moved = judge_counted.does((*files[:i], changed, *files[i + 1 :]))
-        assert moved != now, file.stem
+        moved = judge_counted.digest((*files[:i], changed, *files[i + 1 :]))
+        assert moved != judge_counted.mark(), file.stem
 
 
 def _edited(home: Path, stem: str, *edits: tuple[str, str]) -> str:
@@ -70,7 +69,7 @@ def _edited(home: Path, stem: str, *edits: tuple[str, str]) -> str:
         text = text.replace(old, new, 1)
     changed = home / file.name
     changed.write_text(text, encoding="utf-8")
-    return judge_counted.does(changed if f == file else f for f in judge_counted.files())
+    return judge_counted.digest(changed if f == file else f for f in judge_counted.files())
 
 
 def test_a_change_that_only_tells_or_keeps_leaves_every_answer_standing_and_one_to_a_rung_does_not(
@@ -81,7 +80,7 @@ def test_a_change_that_only_tells_or_keeps_leaves_every_answer_standing_and_one_
     what a file does as a command leave the mark as it is; so does a figure only printed. One mark,
     one sign or one number in what each rung answers by moves it, and a part named as only told
     moves it all the same once a rung reads it."""
-    mark = judge_counted.does(judge_counted.files())
+    mark = judge_counted.mark()
     walk, final = "judge_rung_walk", "judge_final"
     sums = "import hashlib\n", "import hashlib\nimport statistics\n"
     same: dict[str, tuple[str, list[tuple[str, str]]]] = {
@@ -100,7 +99,7 @@ def test_a_change_that_only_tells_or_keeps_leaves_every_answer_standing_and_one_
         "judge_rung_years": ('("worst", -2.0)', '("worst", -3.0)'),
         "judge_rung_survival": ("FALL_LIMIT = 0.15", "FALL_LIMIT = 0.16"),
         "judge_rung_stress": ('("most", 0.65)', '("most", 0.66)'),
-        "judge_rung_alive": ("tail, axis=1) >", "tail, axis=1) >="),
+        "judge_rung_alive": ("n >= most", "n > most"),
         walk: ("figure >= mark or not chosen", "figure > mark or not chosen"),
         "judge_rung_command": ('<= marks["refused"]', '< marks["refused"]'),
         "judge_rung_chance": ('("beaten", 0.99)', '("beaten", 0.98)'),
@@ -180,11 +179,11 @@ def test_the_deep_count_is_kept_for_the_ladder_it_asked_red_or_green_and_the_mea
     assert f"kept for ladder {judge_counted.mark()[:12]}" in said
     monkeypatch.setattr(judge_rates, "counted", lambda *_, **__: _finals(short=20))
     assert judge_rates.main([]) == 1
-    assert "edge-1.0 misses its bands: passed 163" in judge_counted.standing(tmp_path).why
+    assert "edge-1.0 misses its bands: passed 112" in judge_counted.standing(tmp_path).why
     row = json.loads(
         (tmp_path / judge_counted.KEPT_COUNTS).read_text(encoding="utf-8").splitlines()[0]
     )
-    assert row["rates"]["edge-0.7"] == [96, 197] and row["faults"] == []
+    assert row["rates"]["edge-0.7"] == [28, 197] and row["faults"] == []
     assert row["asked"] == sorted(judge_counted.landed())
 
 

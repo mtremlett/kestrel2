@@ -1,9 +1,11 @@
 """judge_counted - WHICH LADDER GAVE AN ANSWER, AND WHETHER THAT LADDER'S PASS RATES WERE COUNTED.
 
-The mark is a digest of the ladder's own files: every rung's, the final judge's and what they judge
-by, never the strategies judged nor the count itself. `judge_rates` keeps each count here under the
-mark it counted; the board reads the newest one of its own mark. A ladder with no count since a
-rung last changed, or whose newest count missed a frozen band, is not proven."""
+The mark is a digest of what the ladder's own files do: every rung's, the final judge's and what
+they judge by, never the strategies judged nor the count itself, nor a word, a comment or a part
+that only tells, keeps or prints (`TELLS`, RB-1051), so an answer stands while all that makes it
+does. `judge_rates` keeps each count here under the mark it counted; the board reads the newest one
+of its own mark. A ladder with no count since a rung last changed, or whose newest count missed a
+frozen band, is not proven."""
 
 from __future__ import annotations
 
@@ -161,7 +163,7 @@ def _imports_read(body: Iterable[ast.stmt]) -> list[str]:
     return sorted(out)
 
 
-def does(paths: Iterable[Path]) -> str:
+def digest(paths: Iterable[Path]) -> str:
     """What the files do, by name, with the costs every rung charges. A part `TELLS` names is left
     out only while nothing that stays in reads it, and an import while nothing that stays in does;
     anything else a file does moves the mark."""
@@ -181,16 +183,6 @@ def does(paths: Iterable[Path]) -> str:
     for stem, body in sorted(kept.items()):
         does = [ast.dump(n) for n in body if not isinstance(n, ast.Import | ast.ImportFrom)]
         whole.update("\n".join((stem, *_imports_read(body), *does, "\0")).encode())
-    return whole.hexdigest()
-
-
-def digest(paths: Iterable[Path]) -> str:
-    """The files by name and text, with the costs every rung charges: the ladder's mark until the
-    rung mends land, which then read it from what the files `does` (RB-1051)."""
-    whole = hashlib.sha256(repr(judge_book.Costs()).encode())
-    for path in paths:
-        text = path.read_text(encoding="utf-8")  # bounded: one source file
-        whole.update(f"{path.name}\n{text}\0".encode())
     return whole.hexdigest()
 
 

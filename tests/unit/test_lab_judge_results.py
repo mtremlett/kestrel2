@@ -11,7 +11,14 @@ import pytest
 from numpy.typing import NDArray
 
 from lab import judge_board as jb
-from lab import judge_final, judge_path, judge_results, judge_rung_survival, judge_strategies
+from lab import (
+    judge_final,
+    judge_path,
+    judge_results,
+    judge_rung_survival,
+    judge_strategies,
+    judge_tries,
+)
 from lab.judge_final import Final, Said, Verdict
 from lab.judge_holdings import Holdings
 
@@ -82,7 +89,9 @@ def test_the_table_names_each_rung_a_strategy_failed_with_its_figure_and_mark(
     untested: dict[str, list[object]] = {**first, "crash": [False, None, 0.2]}
     assert keep(tmp_path, "new", "refused", untested, DAY, "a" * 64)
     assert judge_results.main([], tmp_path) == 0
-    assert capsys.readouterr().out.splitlines() == [
+    *said, picks = capsys.readouterr().out.splitlines()
+    assert picks.startswith("CANDIDATES 0 at ") and picks.endswith(": none")
+    assert said == [
         "new: REFUSED; FAILED ON luck 3.4 (errors above nothing, at least 3.87), crash nothing to "
         "read (worst fall in a named crash, at most 0.2); passed no rung; gain not kept; "
         "judged 2026-12-21, ladder aaaaaaaaaaaa",
@@ -106,7 +115,7 @@ def test_each_answer_tells_its_gain_beside_half_of_it_and_beside_holding_its_fun
     steps[:, -1] = 0.0001 + steps[:, -1] / 100
     closes = np.round(10_000 * np.exp(np.cumsum(steps, axis=0))).astype(np.int64)
     told = judge_results.told(Holdings("trend blend", closes, days))
-    assert set(told) == {"gain", "half", "holding"}
+    assert set(told) == {"gain", "half", "holding", "beyond"} and told["beyond"] < 0.02
     assert told["half"] == pytest.approx(told["gain"] / 2)
     assert told["holding"] > 0
     row = {"strategy": "trend blend", "verdict": "refused", "rungs": {}, "judged": "2026-12-25"}
@@ -129,3 +138,29 @@ def test_a_strategy_holding_only_cash_or_nothing_holds_the_cash_fund(
         monkeypatch.setattr(judge_strategies, "held", lambda *_a, held=held: held)
         got = judge_results.told(Holdings("trend blend", closes, days))
         assert np.isfinite(got["holding"]) and got["holding"] > 0
+
+
+def test_the_table_picks_candidates_by_the_false_discovery_count_and_passes_none_by_it() -> None:
+    """O835: thirty strategies with 3.4 errors beyond the market, of 1,300 tried, are each picked,
+    though the strictest mark, real money's, refuses all of them; one alone is not. Never picked:
+    one whose other rung refused it, one whose luck was unread or too good, one with under 1% a year
+    of its own, one with no figure. What a label or survival said keeps none out."""
+    market = [False, 3.4, 3.95]
+
+    def row(own: float = 0.02, **rungs: list[object]) -> dict[str, object]:
+        plain = {"luck": [True, 3.5, 3.16], "walk": [True, 2.0, 3.16], "market": market}
+        return {"rungs": plain | rungs, "told": {"beyond": own}}
+
+    good = {f"s{n:02d}": row() for n in range(30)}
+    odd = {
+        "walked out": row(walk=[False, 1.0, 3.16]),
+        "too good": row(luck=[False, None, 3.16]),
+        "tiny": row(own=0.005),
+        "blank": row(market=[False, None, 3.95]),
+        "a label": row(chance=[False, 0.5, 0.99], years=[False, 0.1, 0.0]),
+        "weak": row(market=[False, 1.0, 3.95]),
+    }
+    mark, names = judge_results.candidates(good | odd, 1300)
+    assert 2.96 < mark < 3.4 < judge_tries.shared(1300)
+    assert set(names) == {*good, "a label"}
+    assert judge_results.candidates({"s": row()}, 1300) == (judge_tries.shared(1300), ())

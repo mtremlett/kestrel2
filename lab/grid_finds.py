@@ -19,15 +19,8 @@ from lab.plateau import Grid, Setting
 from lab.rung import Answer, Verdict
 
 #: The bars the desk reads, by every name a caller gives them: True where an hour or longer.
-HOUR_OR_LONGER = {
-    "daily": True,
-    "1d": True,
-    "1h": True,
-    "hourly": True,
-    "five-minute": False,
-    "5m": False,
-    "15m": False,
-    "30m": False,
+HOUR_OR_LONGER = {name: True for name in ("daily", "1d", "1h", "hourly", "2h", "4h", "1wk")} | {
+    name: False for name in ("five-minute", "5m", "10m", "15m", "30m")
 }
 
 

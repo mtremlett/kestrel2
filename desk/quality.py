@@ -295,8 +295,10 @@ def fill_cells(path: Path, lines: Iterable[Line], pulls: Pulls, now: datetime) -
                 wrote.append(f"{line.symbol}/{span}: {source.value}")
                 if not _wants(cell(path, line, span, now)):
                     break
-            if pulls and all(a.holds_none if isinstance(a, Refused) else not a for a in answers):
-                backfill.keep_cell_empty(path, line, span, names, now.date())
+            due = _due(line, FIVE if span == "5m" else span, now)
+            backfill.keep_answers(
+                path, line, span, names, answers, now.date(), due, cell(path, line, span, now)
+            )
     return wrote
 
 
@@ -496,13 +498,11 @@ def _no_trade(path: Path, line: Line, span: str, now: datetime) -> Finding | Non
     source answered the span empty today and another line of its venue holds the due session's
     bar: the line did not trade, the feed did not stop. Else None, and the cell stays stale."""
     name = FIVE if span == "5m" else span
-    if (
-        name not in SHORT
-        or line in TRADED
-        or (line.symbol, name) not in backfill.cells_empty(path, backfill.PULL_SOURCES, now.date())
-    ):
+    if name not in SHORT or line in TRADED:
         return None
     due = _due(line, name, now)
+    if not backfill.cell_quiet(path, line.symbol, name, due, now.date()):
+        return None
     if not any(
         _held_on(path, o, name, due) for o in POLLED_LINES if o.venue == line.venue and o != line
     ):
