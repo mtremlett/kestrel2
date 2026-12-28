@@ -135,6 +135,13 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 <!-- cards: data -->
 
+- [ ] **The nightly copy also holds the order tests' own book and the record of every message he was sent** Part of NORTH_STAR D4 (DQ-05): two backups, nothing lost. Called by: desk.snapshot, itself the command of the nightly copy.
+  Must be true: each night's copy also holds every csv at the top of the order tests' folder (conformance), in a folder of that name inside the copy, and the messages record of the desk's folder, copied as a database so a copy taken while the desk writes is whole. The restore check counts the messages record as it counts the price databases. A data folder without either is copied as today, and nothing below those two folders (a rehearsal's) is taken. No kept copy is removed sooner, and the live files are only read.
+  Seen failing: 28 Dec 2026, on main the copy of 28 December 01:30 UTC holds the desk's csv files and the price databases, and neither the order tests' ledger, which says whose shares lie at the broker, nor the messages record.
+  Measured on main: 0 of these 2 records in the night's copy at a9132482d.
+  Done when: the test's night of a one-row order test ledger and a messages record with one row in it is copied, both read back the same from the copy, a rehearsal's folder is not there, and the restore names no fault.
+  {id: data-nightly-copy-holds-order-tests-book-and-messages; outcome: fl; goal: FL; files: desk/snapshot.py, tests/unit/test_snapshot.py; evidence: records-2026-12-28; check: tests/unit/test_snapshot.py::test_the_nightly_copy_holds_the_order_tests_own_book_and_every_message_sent}
+
 
 
 
@@ -396,6 +403,13 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 
 <!-- cards: money -->
+
+- [ ] **Paper fills that cost far less than the cost table are named a drift too, no longer said to be within it** Part of RB-794 and NORTH_STAR M4: a drift of 20 per cent or less, either way. Called by: lab.cost_drift, itself the command of the monthly drift.
+  Must be true: fills over a fifth dearer than the table read over, as now; fills over a fifth cheaper read under, a new word; a fifth or less either way reads within; too few fills read too few. The line still ends with the per cent dearer or cheaper. No rate, no record and no exit code changes. One case of this file's older command test, thirty fills at exactly the market's price and so 100 per cent cheaper than the table, is written there as within: it becomes under, and no other line of that test changes.
+  Seen failing: 28 Dec 2026, on main thirty fills at half the table's cost read "within, 30 fills, 50% cheaper". A table that charges too much turns down strategies that would have earned.
+  Measured on main: 2 of the test's 5 months are said to be within and are not, at a9132482d.
+  Done when: the test's fills 50 and 21 per cent cheaper read under, 20 per cent either way within, and 30 per cent dearer over.
+  {id: money-cost-drift-names-fills-far-cheaper-than-the-table; outcome: ag; goal: AG; files: lab/cost_drift.py, tests/unit/test_lab_cost_drift.py; evidence: his-2026-12-25; check: tests/unit/test_lab_cost_drift.py::test_fills_far_cheaper_than_the_table_are_a_drift_too_never_within}
 
 
 
@@ -665,6 +679,13 @@ Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
 
 <!-- cards: paper -->
 
+- [ ] **An RSI alarm reaches his phone while it is new, or not at all** His alarm of 14 December: it tells him what a line is doing now. Called by: desk.running_say, the desk's step.
+  Must be true: a line that entered overbought or oversold on a bar that ended more than half an hour before the desk's read is not sent; the limit is the one this file already keeps for a refused alarm (UNREAD_AFTER), with no second number. An alarm read within it goes as now, once, in the same words, and a refused one goes again as now. Nothing here sends an order.
+  Seen failing: 28 Dec 2026, on main a desk that was away for an hour and a half tells the old alarm as if new.
+  Measured on main: 33 of the 240 alarms on the desk's own messages record were sent over half an hour after their bar had ended, the oldest 201 minutes, read at a9132482d.
+  Done when: in the test a bar that ended 75 minutes or more before the first read sends nothing, and the same bar read as it ends sends one message.
+  {id: paper-rsi-alarm-told-while-new-or-not-at-all; outcome: fl; goal: FL; files: desk/rsi_alarm.py, tests/unit/test_rsi_alarm.py; evidence: his-2026-12-14; check: tests/unit/test_rsi_alarm.py::test_an_alarm_first_read_long_after_its_bar_is_not_told_as_if_new}
+
 **Lane objective:** the real paper-broker adapter behind the same interface as
 `broker.Pretend`, through the one door (`desk/paper.py`) with the standard library alone,
 built from what it reads towards what it sends. The account and each of the twenty lines as
@@ -826,6 +847,13 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
 ### The grid lane's book
 
 <!-- cards: grid -->
+
+- [ ] **On a ticker's page each setting's later years stand beside what holding the line made over those same years** Part of RB-912, his question of 26 December: how can i see the results? Called by: lab.ticker_page, itself the command that writes the page.
+  Must be true: after a setting's yearly return on the unused years, its row ends with what holding the line made a year over those same days, after the same two legs of cost, by the same sum the page already uses for the earlier years; hourly bars count days, not bars. A setting not figured on those years still shows the holding. With no later bars nothing is added. No setting is run again and no choice changes.
+  Seen failing: 28 Dec 2026, on main the first row of the test's page ends "on later unused years -2.3% a year" and says nothing more, while holding the line lost 40.7% a year over those days.
+  Measured on main: 0 of the test page's 3 rows show it at a9132482d.
+  Done when: each of the three rows of the test's page ends with holding the line over the later days, worked out by hand in the test.
+  {id: grid-ticker-page-later-years-beside-holding-the-line; outcome: ag; goal: AG; files: lab/ticker_page.py, tests/unit/test_lab_ticker_page.py; evidence: his-2026-12-26; check: tests/unit/test_lab_ticker_page.py::test_each_settings_later_years_stand_beside_holding_the_line_over_those_same_years}
 
 
 **Lane objective:** auto-tune, so a pass can never take the PC down; then the cell's key, the
