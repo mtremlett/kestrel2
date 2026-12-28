@@ -42,8 +42,9 @@ def test_the_filter_is_in_after_a_fifth_up_and_out_after_fifteen_per_cent_down()
         assert (card_rows.one(name).lines, card_rows.one(name).fill) == ((fund,), "next_open")
         rule = card_rows.one(name).rule
         assert rule and rule.params["exit"] == rule.params["entry"]
-        falls = [100, 101, 102, 103, 90, 87.5, 80, 92, 95.9, 96.1, 97]
+        falls = [100, 101, 102, 103, 90, 87.5, 80, 95.6, 81, 96.1, 96.2]
         assert _held(name, _flat(falls)) == [4, 5, 10, 11]
+        assert _held(name, _flat([97, 98, 99, 100, 85.5, 101, 85.8, 102.7, 103])) == [4, 5, 6, 9]
         assert _held(name, _flat([100, 101, 102, 103, 120, 103, 101.9])) == [4, 5, 6]
         assert _held(name, _flat([100, 99, 98, 97, 116, 116.5])) == [6]
         assert _held(name, _flat([100, 101, 100, 102, 99, 98, 97, 103])) == []

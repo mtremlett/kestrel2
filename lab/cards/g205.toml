@@ -12,8 +12,12 @@ filter = "no_filter"
 params = { entry = { up = 20, down = 15 }, exit = { up = 20, down = 15 } }
 
 [[cases]] # three lifts start a bull market; 87.5, under 0.85 of 103, a bear; 96.1, over 1.2 of 80
-closes = [100, 101, 102, 103, 90, 87.5, 80, 92, 95.9, 96.1, 97]
+closes = [100, 101, 102, 103, 90, 87.5, 80, 95.6, 81, 96.1, 96.2] # 95.6 to 81 is no new trough
 wants = [0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1]
+
+[[cases]] # 85.5 is 14.5 per cent under 100, no bear; 85.8 under 0.85 of the new peak 101 is
+closes = [97, 98, 99, 100, 85.5, 101, 85.8, 102.7, 103] # 102.7 under 1.2 of 85.8, out still
+wants = [0, 0, 0, 1, 1, 1, 0, 0, 1]
 
 [[cases]] # the peak rises to 120; 103 keeps it, 101.9 under 102 turns it bear
 closes = [100, 101, 102, 103, 120, 103, 101.9]
