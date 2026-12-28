@@ -415,6 +415,18 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Done when: in the test's store, the fund that opens in dollars and the fund that slips into dollars for three days are the only two lines named and told; the rally that stays, the late crash and the geared fund's same slip are not.
   {id: data-dollar-scan-names-only-plain-funds-stretches; outcome: ag; goal: AG; files: desk/store_repair.py, tests/unit/test_store_repair.py; evidence: his-2026-12-23; check: tests/unit/test_store_repair.py::test_the_whole_store_scan_names_a_dollar_stretch_and_not_a_market_move_by_the_pound_rate}
 
+- [ ] **A price cell that no trade could have filled is told as no trade, so a quiet holiday no longer reads as 26 faults** Part of RB-947; names the causes of the 27 faults on the table. Called by: desk.quality, the job that checks the prices.
+  Must be true: (1) when the broker's own daily bar of a line's last ended session holds a volume of nought, its shorter spans are no trade for that session, with no source asked, for a line the desk trades too. The four golden lines are never judged so, a daily bar from any other source proves nothing, and one share traded leaves the cell stale. (2) An hour or a four-hour bar is owed a session only when both half hours of some whole hour of it are held, for the store never makes an hour of one half. The age the buy gate reads of a traded line, the asking of sources, and every other cell stay as they are.
+  Seen failing: 28 Dec 2026, on the real store 24 of the 27 faults are the short spans of 2MU, 5SPY and AI3 in both databases, whose broker's bar of 24 December holds no share; 2 are ICDU's hour and four-hour, with one half hour held that day. The last, 3CON's daily, is not this: its price went from 0.017 to 33.21 on the 23rd, a joining of shares its facts do not record.
+  Measured on main: 95 in 100 fresh and 27 faults, against goals of 98 and 5, at bc0d3d98e; a trial of this rule on the same store left 1 fault and 4 gaps of 653 cells.
+  Done when: the test finds a traded and a studied line no trade on such a day, both stale with one share traded or an archive's bar, and an hour owed only where its two halves are held.
+  {id: data-cell-no-trade-could-fill-is-not-stale; outcome: fl; goal: FL; files: desk/quality.py, tests/unit/test_quality_nothing_traded.py; evidence: records-2026-12-28; check: tests/unit/test_quality_nothing_traded.py::test_a_day_with_no_share_traded_and_an_hour_no_two_halves_make_are_not_stale}
+
+
+
+
+
+
 ## Phase 2 — the money path, in simulation
 
 - [x] One strategy template; the five frozen daily strategies (his choice: five textbook
@@ -706,6 +718,13 @@ day's trading and reconciliation are built, and any broker can stand behind them
 - [ ] **The gap promises' slowest test goes, its every case already proved on the five-day world in a fifth of the time** Part of RB-891. Must be true: no test of the gaps file lives the thirty-session world, whose one case plants the same three gap promises the five-day case plants, under the same events and the same fall, and takes twelve seconds of the file's thirty-three; the five-day case keeps all three planted breaks and the weekend's. Seen failing: 28 Dec 2026, measured on main at ff74856d5: that one case 12.3 seconds, the five-day case covering it 3.9. Done when: the test finds no case of the gaps file living the thirty-session world, and the file's other cases pass unchanged.
   {id: money-gaps-file-drops-its-thirty-session-case; outcome: fl; goal: enabler; files: tests/unit/test_simcity_gaps.py; evidence: his-2026-12-22; check: tests/unit/test_simcity_gaps.py::test_no_gap_case_lives_the_thirty_session_world_the_five_day_one_covers}
 
+- [ ] **When two halts of a day have the same reason, he is told the reason once with both moments** Part of RB-705, his words of 23 December that the phone messages are too long and confusing. Called by: desk.messenger, in the evening, the morning and the message on a day that did not count.
+  Must be true: the words on why a day did not count give each different reason once, after every moment a halt was called for it, an older day's named as now. Two halts of different reasons each tell their own, two of one moment too, and a halt with no reason kept is said so. Nothing about which days count, or the count by cause, changes.
+  Seen failing: 28 Dec 2026, on main the desk's own record of 22 December tells the pre-flight's reason twice, word for word, for its halts of 07:15 and 08:07 the day before.
+  Measured on main: that message is 556 characters and 21 December's 593, the two longest of the desk's record; the other days a halt was in force are 354, at bc0d3d98e.
+  Done when: the test's two halts of one long reason read it once with both moments, in under 330 characters, on the day itself and on the day after, and two reasons are each told.
+  {id: money-one-reason-of-two-halts-told-once; outcome: fl; goal: FL; files: desk/day_told.py, tests/unit/test_day_told_one_reason.py; evidence: his-2026-12-23; check: tests/unit/test_day_told_one_reason.py::test_two_halts_of_one_reason_tell_it_once_with_both_their_moments}
+
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
@@ -930,6 +949,18 @@ check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1,
   Measured on main: 1 of 1 old gate of three passes as whole, at 899b131d6.
   Done when: in the test three of three reads 3 of 6 and five of five reads 5 of 6, both short, no record stays short, and only six of six may be considered.
   {id: paper-going-live-asks-all-six-criteria; outcome: ag; goal: AG; files: desk/golive.py, tests/unit/test_golive_six.py, tests/unit/test_golive.py, tests/unit/test_golive_needs.py; evidence: his-2026-12-22; check: tests/unit/test_golive_six.py::test_an_a_gate_of_fewer_than_six_criteria_is_never_whole}
+- [ ] **Why a day did not count reaches his phone in under 200 characters, and stays whole on the desk's own record** Part of RB-705, his words of 23 December that the phone messages are too long and confusing. Called by: desk.running_say, the one sender of the desk's messages.
+  Must be true: the message sent the evening a day is lost opens as today with the day, then gives his phone each cause in the desk's own plain words and how many days are lost of how many, in three lines at most, with none of a program's own error text. The record keeps every word, as the short morning and evening messages already do. When it is sent, once and not past his bedtime, and which days count do not change.
+  Seen failing: 28 Dec 2026, on main the test's lost day of 14 December is 344 characters on his phone, most of them the error a program ended with.
+  Measured on main: 5 of the 5 days a halt was in force since 14 December make 354 to 593 characters, at bc0d3d98e; it is the one daily message without a short form.
+  Done when: the test's lost day is under 200 characters on his phone, names the day, the halt and 5 of 7 days, and the record's text is the whole of today's.
+  {id: paper-lost-days-message-is-short-on-his-phone; outcome: fl; goal: FL; files: desk/messenger.py, tests/unit/test_messenger_short_lost.py; evidence: his-2026-12-23; check: tests/unit/test_messenger_short_lost.py::test_a_lost_days_message_is_short_on_his_phone_and_whole_on_the_record}
+
+**Lane objective:** the real paper-broker adapter behind the same interface as
+`broker.Pretend`, through the one door (`desk/paper.py`) with the standard library alone,
+built from what it reads towards what it sends. The account and each of the twenty lines as
+the broker lists it are read (`desk/listing.py`). Next, first a short step: the account
+check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1, done in
 ## Phase 4 — the ladder
 
 Runs now as two lanes, GRID and RUNGS, by his ruling of 13 November. `lab/` may use numpy
