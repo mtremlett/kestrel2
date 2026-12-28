@@ -9,9 +9,9 @@ from decimal import Decimal
 from pathlib import Path
 
 from desk.store import Bar
+from desk.trade_manager import Plan, sales, sized
+from desk.trade_manager import sold_at as sold_at
 from lab import history_bars, universe
-from lab.trade_manager import Plan, sales, sized
-from lab.trade_manager import sold_at as sold_at
 
 
 def entry_day(
