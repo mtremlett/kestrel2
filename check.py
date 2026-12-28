@@ -906,7 +906,9 @@ def _linked(paths: list[str], owned: Collection[str]) -> dict[str, Counter[str]]
     for kind in kinds(paths):
         for test, n in table.get(kind, {}).items():
             file, _, name = test.partition("::")
-            if file not in owned and (ROOT / file).is_file():
+            #: the table is data: it may name a unit test file, and no other
+            known = re.fullmatch(rf"{UNIT_DIR}/test_\w+\.py", file)
+            if known and file not in owned and (ROOT / file).is_file():
                 reds.setdefault(file, Counter())[name] += n
     return reds
 
