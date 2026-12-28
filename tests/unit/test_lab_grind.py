@@ -1,5 +1,6 @@
 """The grind walks his own lines first, then the research list, and carries on where it stopped."""
 
+import json
 import sqlite3
 from pathlib import Path
 
@@ -305,3 +306,53 @@ def test_the_grind_command_walks_his_four_hour_bars_beside_the_day_and_the_hour(
     kept = {p.name for p in (tmp_path / "grind").glob("*.jsonl")}
     stem = f"ema_cross-{line.venue}-{line.symbol}"
     assert {f"{stem}.jsonl", f"{stem}-1h.jsonl", f"{stem}-4h.jsonl"} <= kept, kept
+
+
+def test_the_grind_day_line_counts_its_finds_among_the_lines_it_searched(tmp_path: Path) -> None:
+    """Part of RB-829: the day line names its finds, each line on which some setting under one
+    of his stops earned above nothing a year after costs, counted from the kept rows."""
+    from lab import grid_search, grind
+
+    lines = grind.order(universe.UNIVERSE[:4])[:3]
+    walks = {ln: _walk(3 + n, 400) for n, ln in enumerate(lines)}
+    said = grind.run("ema_cross", SETTINGS, lines, lambda ln: walks[ln], tmp_path, most=9)
+    found = 0
+    for line in lines:
+        file = tmp_path / f"ema_cross-{line.venue}-{line.symbol}.jsonl"
+        rows = grid_search.search("ema_cross", walks[line], (), file, 0).rows
+        found += any(r.yearly is not None and r.yearly > 0 for r in rows)
+    words = f"{found} finds earning above nothing after costs"
+    assert found > 0 and words in said, said
+    again = grind.run("ema_cross", SETTINGS, lines, lambda ln: walks[ln], tmp_path, most=9)
+    assert words in again, again
+    for note in tmp_path.glob("*.note"):  # notes written before finds were kept
+        old = json.loads(note.read_text(encoding="utf-8"))
+        note.write_text(json.dumps({k: v[:5] for k, v in old.items()}), encoding="utf-8")
+    old_said = grind.run("ema_cross", SETTINGS, lines, lambda ln: walks[ln], tmp_path, most=9)
+    assert words in old_said, old_said
+
+
+def test_the_grind_command_drops_below_normal_priority_before_it_searches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Part of RB-829: the grind yields to trading, the deep runs and the sweep. Its command puts
+    its own process below normal priority through the known-answer check's one way of doing so,
+    once, before any line's kept file is written; the line is searched after."""
+    from desk import bars
+    from lab import grind, known_answers
+
+    line = next(ln for ln in universe.UNIVERSE if ln not in REFERENCE)
+    monkeypatch.setattr(universe, "WATCHLIST", (line,))
+    monkeypatch.setattr(universe, "UNIVERSE", (line,))
+    with bars.writing(tmp_path / bars.LIVE) as opened:
+        opened.days(line, _walk(3, 400))
+    kept_when_quietened: list[list[Path]] = []
+    folder = tmp_path / "grind"
+    monkeypatch.setattr(
+        known_answers,
+        "quiet",
+        lambda: kept_when_quietened.append(sorted(folder.glob("*.jsonl"))),
+    )
+    assert grind.main(["40", "ema_cross"], {"KESTREL2_DATA": str(tmp_path)}) == 0
+    assert kept_when_quietened == [[]], kept_when_quietened
+    assert (folder / f"ema_cross-{line.venue}-{line.symbol}.jsonl").is_file()

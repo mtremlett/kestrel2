@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import functools
 import multiprocessing
 import time
@@ -516,6 +517,17 @@ def test_the_mark_rises_with_each_rule_tried_never_a_line_or_a_fold_and_a_sharpe
     for seed in range(20):
         line = judge.market(seed, Plant(1.0, years=10)).returns[-1]
         assert not judge_rung_luck.too_good(_copies(line))
+    #: RB-1057: held 3 days in 100 at a Sharpe of 5 on them, under 1 with the days in cash
+    on = np.random.default_rng(6).random(25 * 252) < 0.03
+    rare = np.where(
+        on, 0.01 * (np.random.default_rng(7).standard_normal(len(on)) + 5 / 252**0.5), 0
+    )
+    assert float(rare.mean() / rare.std()) * 252**0.5 < 1.5
+    assert judge_rung_luck.paper_only(judge_book.Book((), rare))
+    assert not judge_rung_luck.stands(judge_book.Book((), rare), 9, marks)
+    for seed in range(40):  #: a true 1.0 held half its days is 1.4 on them, never stopped by chance
+        book = planted_market(seed, 1.0).book
+        assert not judge_rung_luck.too_good(book) and not judge_rung_luck.paper_only(book), seed
 
 
 def test_an_edge_that_died_five_years_ago_is_refused_and_a_living_one_is_not(
@@ -664,13 +676,43 @@ def test_a_planted_strategy_with_no_edge_or_only_riding_the_market_is_refused_at
 
 def test_the_second_hundred_seeds_of_no_edge_are_refused_at_the_same_rate() -> None:
     """The other half of the 200 above, its own test for the unit ceiling; each half holds half
-    the limit, so both passing is never looser than the 200 at once."""
+    the limit, so both passing is never looser than the 200 at once; judged four side by side
+    as the first hundred are (RB-1049)."""
     first = 84 * 12 * 3 + 2
     crash = [judge_crash.Crash("planted", first, first + 30)]
     better = (judge_final.Verdict.PASSED, judge_final.Verdict.PAPER_TRIAL)
-    none = [judge_final.answer(planted_market(s, 0.0), crash, s).verdict for s in range(100, 200)]
+    with ProcessPoolExecutor(4, mp_context=multiprocessing.get_context("spawn")) as pool:
+        none = list(pool.map(functools.partial(_no_edge, crash=crash), range(100, 200)))
+    assert len(none) == 100
     assert none.count(judge_final.Verdict.PASSED) <= 1
     assert sum(v in better for v in none) <= 22
+
+
+def test_no_test_here_judges_a_hundred_planted_worlds_one_after_another() -> None:
+    """RB-1049: a planted no-edge world takes about 0.66 s to judge whole, so a hundred of them
+    in one process stood over a minute and, crowded on a shared machine, past the 200 s ceiling.
+    No test of this file judges more than 25 planted worlds one after another in its own
+    process; a larger count is handed to workers side by side, every seed and mark kept."""
+    serial = []
+    for comp in ast.walk(ast.parse(Path(__file__).read_text(encoding="utf-8"))):
+        if not isinstance(comp, ast.ListComp | ast.GeneratorExp | ast.SetComp | ast.For):
+            continue
+        judged = any(
+            isinstance(call, ast.Call)
+            and ast.unparse(call.func) == "judge_final.answer"
+            and call.args
+            and isinstance(call.args[0], ast.Call)
+            and ast.unparse(call.args[0].func) == "planted_market"
+            for call in ast.walk(comp)
+        )
+        iters = [comp.iter] if isinstance(comp, ast.For) else [g.iter for g in comp.generators]
+        for seeds in iters:
+            if judged and isinstance(seeds, ast.Call) and ast.unparse(seeds.func) == "range":
+                bounds = [ast.literal_eval(arg) for arg in seeds.args]
+                count = bounds[0] if len(bounds) == 1 else bounds[1] - bounds[0]
+                if count > 25:
+                    serial.append((comp.lineno, count))
+    assert not serial, f"planted worlds judged one after another, line and count: {serial}"
 
 
 def test_a_planted_ride_of_the_market_is_refused_at_its_frozen_rate() -> None:

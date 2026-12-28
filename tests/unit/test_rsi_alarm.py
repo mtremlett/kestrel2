@@ -163,3 +163,36 @@ def test_alarms_his_phone_missed_go_again_as_one_message(tmp_path: Path) -> None
     ], sent
     assert rsi_alarm.tell(tmp_path, tmp_path, now + timedelta(minutes=5), post) is None
     assert len(sent) == 1, sent
+
+
+def test_an_alarm_first_read_long_after_its_bar_is_not_told_as_if_new(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """His alarm is for now: a bar that ended over half an hour before the desk's first read of
+    it is as old as a refused one that is no longer sent again, so it is not told either."""
+    begins = datetime(2026, 12, 21, 8, 0, tzinfo=UTC)  # a London trading Monday
+    climb, waver = [4] * 6, [1, -1] * 8
+    series = [
+        Candle(begins + n * FIFTEEN, bar.open, bar.high, bar.low, bar.close, bar.volume, "test")
+        for n, bar in enumerate(bars(*WAVE, *climb, *waver))
+    ]
+    line = intraday.zoo_lines()[0]
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: (line,))
+    monkeypatch.setattr(intraday, "session", lambda *_: tuple(series[: int(held)]))
+    sent: list[str] = []
+
+    def post(words: str) -> int:
+        sent.append(words)
+        return len(sent)
+
+    enters = read(line.symbol, series[:24], after(series[:24])).alarms[0].at
+    at_once = next(n for n, bar in enumerate(series, 1) if bar.start == enters)
+    held = at_once + 6  # the desk was away: its first read is an hour and a half after the bar
+    late = tmp_path / "late"
+    late.mkdir()
+    assert rsi_alarm.tell(late, late, after(series[:held]), post) is None, sent
+    held = at_once  # read as the bar ends, it is told as now
+    soon = tmp_path / "soon"
+    soon.mkdir()
+    assert rsi_alarm.tell(soon, soon, after(series[:held]), post) is not None
+    assert len(sent) == 1 and "overbought" in sent[0]

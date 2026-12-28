@@ -17,7 +17,6 @@ import os
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
 from pathlib import Path
 
 import numpy as np
@@ -67,22 +66,23 @@ def _parts(variant: Variant, blocks: Mapping[str, NDArray[np.bool_]]) -> tuple[P
     return tuple(Part(f"{f}[{at}]", f, blocks[f][at]) for f, at in variant)
 
 
-Pick = tuple[tuple[int, ...], str]  #: a family's setting and the stop it trades under
+Pick = tuple[tuple[int, ...], str, int]  #: its setting, its stop, the settings and stops looked at
 
 
 def _pick(family: str, early: Sequence[Bar]) -> Pick:
     """The setting and stop of a spread of the family's range that grew most after costs."""
     whole = WHOLE_RANGES[family]
     settings = whole[:: max(1, len(whole) // SPACED)]
-    opens, best = [bar.open for bar in early], None
+    opens, best, looked = [bar.open for bar in early], None, 0
     for setting, stops in zip(settings, cell.family(family, early, settings), strict=True):
+        looked += len(stops)
         for stop, decided in stops.items():
             if not isinstance(decided, str):
                 grew = float(np.prod(1 + daily_gains(trades_of(decided, opens), early)))
                 best = max(best or (grew, setting, stop.value), (grew, setting, stop.value))
     if best is None:
         raise ValueError(f"{family}: no setting of its spread could be called on the early years")
-    return best[1], best[2]
+    return best[1], best[2], looked
 
 
 def _held(family: str, pick: Pick, bars: Sequence[Bar]) -> NDArray[np.bool_]:
@@ -99,13 +99,11 @@ def _held(family: str, pick: Pick, bars: Sequence[Bar]) -> NDArray[np.bool_]:
 
 def _day(bars: Sequence[Bar], at: int) -> str:
     """The day of bar `at`, as text."""
-    day: date = bars[at].day
-    return day.isoformat()
+    return bars[at].day.isoformat()
 
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
-    """`python -m lab.grid_combo_search VUSA [family ...]`: every family when none is named;
-    its file in the data folder's grid_search, named for the line."""
+    """`python -m lab.grid_combo_search VUSA [family ...]`: every family when none is named."""
     symbol, *families = argv
     families = families or sorted(WHOLE_RANGES)
     if len(families) < FEWEST_PARTS:
@@ -122,7 +120,8 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     file.parent.mkdir(exist_ok=True)
     kept = [[f for f, _ in variant] for variant in found.kept]
     written = {
-        "settings": {f: {"setting": list(s), "stop": stop} for f, (s, stop) in picks.items()},
+        "settings": {f: {"setting": list(s), "stop": stop} for f, (s, stop, _) in picks.items()},
+        "picked_from": sum(p[2] for p in picks.values()),
         "first": _day(bars, 0),
         "cut": _day(bars, cut),
         "last": _day(bars, -1),
@@ -133,7 +132,8 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     }
     file.write_text(json.dumps(written, indent=1), encoding="utf-8")
     sys.stdout.write(
-        f"{found.tried} combinations tried of {found.total}, {len(kept)} kept, gains before"
+        f"{found.tried} combinations tried of {found.total}, {len(kept)} kept, parts picked from"
+        f" {written['picked_from']} settings and stops, gains before"
         f" costs (the ladder charges them), in {file}\n"
     )
     return 0

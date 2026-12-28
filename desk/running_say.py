@@ -10,13 +10,16 @@ import csv
 import sqlite3
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from functools import partial
 from pathlib import Path
 
-from desk import book, gateway, keeper, messenger, rsi_alarm, venues
+from desk import book, book_parts2, gateway, keeper, messenger, rsi_alarm, trade_review, venues
+from desk.broker import Fill
 from desk.gateway import Known, State
 from desk.messenger_parts import DOOR_SECONDS, SUMMARY_SECONDS, Mail, Patience, Unsure
 from desk.running_notes import DAY, RECOVERED, TROUBLE, UNCLEAN, ZOO_NOTE, Desk, Note, _note, notes
+from desk.trade_review import ClosedTrade
 
 Tell = Callable[[], object]  #: one message, sent when called
 COMMIT_NOTE = "traded on commit"  #: kept whole on the record, told to him short and in words
@@ -126,6 +129,28 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
     _raise_or_note(root, now, faults)
 
 
+def _ruled_day(order_id: str) -> date | None:
+    """The day an order's own name carries (YYYYMMDD first), or None when it holds none."""
+    try:
+        return datetime.strptime(order_id[:8], "%Y%m%d").date()
+    except ValueError:
+        return None
+
+
+def _kept_rule(root: Path, sale: Fill, buy: Fill, start: date, today: date) -> str:
+    """The trade's days and size judged by trade_review: rules kept, or broken with each cause;
+    a day or size the rule did not leave is told as not known, never as kept."""
+    entry, exit_ = _ruled_day(buy.order_id), _ruled_day(sale.order_id)
+    row = book_parts2._sizes(root).get(buy.order_id)
+    if entry is None or exit_ is None or row is None or not row[1].isdigit():
+        return "its rule's days and size are not known"
+    trade = ClosedTrade(
+        buy.symbol, entry, start, exit_, today, int(row[1]), buy.quantity,
+        Decimal(0), Decimal(0), Decimal(0), Decimal(0), Decimal(0),
+    )  # fmt: skip
+    return trade_review.told(trade_review.review(trade)).split(": ", 1)[1]
+
+
 def _closed_review(desk: Desk, now: datetime, post: messenger.Post) -> None:
     """One message for each trade closed today: the lowest and highest price it stood at from the
     day it was bought to the day it was sold, read from the daily bars once its venue has shut and
@@ -133,11 +158,11 @@ def _closed_review(desk: Desk, now: datetime, post: messenger.Post) -> None:
     under its own name (the sale's id), so once; read as a tell, so a fault is the step's, not
     the others' lost."""
     today = venues.uk_time(now).date()
-    shares, opened = dict[str, int](), dict[str, date]()
+    shares, opened, buys = dict[str, int](), dict[str, date](), dict[str, Fill]()
     for fill in book.fills(desk.root):
         before = shares.get(fill.symbol, 0)
         if before <= 0:
-            opened[fill.symbol] = fill.day
+            opened[fill.symbol], buys[fill.symbol] = fill.day, fill
         shares[fill.symbol] = before + fill.quantity
         if not (before > 0 >= shares[fill.symbol] and fill.day == today):
             continue
@@ -154,6 +179,7 @@ def _closed_review(desk: Desk, now: datetime, post: messenger.Post) -> None:
         if not held or not any(b.day == today for b in seen):
             continue  #: waits at a later step for today's whole bar: told once, never revised
         words = f"lowest {min(b.low for b in seen)}, highest {max(b.high for b in seen)}"
+        words += "; " + _kept_rule(desk.root, fill, buys[fill.symbol], start, today)
         text = f"🔎 {fill.symbol} closed, bought {start:%d %b}, sold {today:%d %b}: {words}"
         name = f"review {fill.symbol} {book._revision(fill.execution_id)[0]}"
         messenger.send(desk.root, now, name, text, post)

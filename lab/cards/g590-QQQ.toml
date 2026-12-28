@@ -1,0 +1,38 @@
+card = "breakout/g590-old-code-1-8-down-day-swing-over-open.md"
+card_sha256 = "cf696409975148c19060540ff9e9d7236cb55ff908293f7ed1d4a7e3764b64c6"
+variant = "the old house code's rule, QQQ or out; its numbers untrusted, so no figure is printed"
+tried = []
+lines = ["QQQ"]
+when = "every_close"
+fill = "next_open"
+prices = "with_dividends"
+entry = "high_clears_down_swings"
+exit = "open_over_swing_mark"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { n = 4, k = "1.8" }, exit = { n = 4, k = "1.8" } }
+
+[[cases]] # the page: four down days of swing 2, so bar 13's trigger is 98.6; out on 98.9 over 98.5
+before = { bars = 6, close = 100 }
+bars = [[100, 102, 97, 98, 1000], [98, 98.5, 97.5, 98.4, 1000], [99, 101, 96, 97, 1000], [97, 97.4, 96.5, 97.3, 1000], [98, 100, 95, 96, 1000], [96, 98, 93, 94, 1000], [95, 99, 94, 98.5, 1000], [98, 98.6, 97, 97.5, 1000], [98.9, 99.2, 98, 98.5, 1000]]
+wants = [0, 0, 0, 0, 0, 0, 1, 1, 0]
+
+[[cases]] # the page: bar 13's high of 98 under its trigger; ours: 98.59 under, 98.6 at it buys
+before = { bars = 6, close = 100 }
+bars = [[100, 102, 97, 98, 1000], [98, 98.5, 97.5, 98.4, 1000], [99, 101, 96, 97, 1000], [97, 97.4, 96.5, 97.3, 1000], [98, 100, 95, 96, 1000], [96, 98, 93, 94, 1000], [95, 98, 94, 97.5, 1000], [95, 98.59, 94, 95, 1000], [95, 98.6, 94, 97, 1000]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 1]
+
+[[cases]] # the page: one down day fewer, so no trigger yet
+before = { bars = 7, close = 100 }
+bars = [[98, 98.5, 97.5, 98.4, 1000], [99, 101, 96, 97, 1000], [97, 97.4, 96.5, 97.3, 1000], [98, 100, 95, 96, 1000], [96, 98, 93, 94, 1000], [95, 99, 94, 98.5, 1000], [98, 98.6, 97, 97.5, 1000]]
+wants = [0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # ours: bar 14 reaches its own trigger, 102.1, held, so the mark moves to 101; 101 holds
+before = { bars = 6, close = 100 }
+bars = [[100, 102, 97, 98, 1000], [98, 98.5, 97.5, 98.4, 1000], [99, 101, 96, 97, 1000], [97, 97.4, 96.5, 97.3, 1000], [98, 100, 95, 96, 1000], [96, 98, 93, 94, 1000], [95, 99, 94, 98.5, 1000], [98.5, 102.5, 98, 101, 1000], [101, 101.5, 100.5, 101.2, 1000], [101.3, 101.6, 101, 101.2, 1000]]
+wants = [0, 0, 0, 0, 0, 0, 1, 1, 1, 0]
+
+[[cases]] # ours: a first swing of 4, a mean of 2.5: 103 unmet on bar 14, out on 101 over 98.5
+before = { bars = 6, close = 100 }
+bars = [[100, 104, 97, 98, 1000], [98, 98.5, 97.5, 98.4, 1000], [99, 101, 96, 97, 1000], [97, 97.4, 96.5, 97.3, 1000], [98, 100, 95, 96, 1000], [96, 98, 93, 94, 1000], [95, 100, 94, 98.5, 1000], [98.5, 102.5, 98, 101, 1000], [101, 101.5, 100.5, 101.2, 1000]]
+wants = [0, 0, 0, 0, 0, 0, 1, 1, 0]

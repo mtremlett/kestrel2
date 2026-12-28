@@ -148,7 +148,81 @@ def test_a_book_too_good_to_be_true_is_given_no_paper_trial_by_the_board(
     assert judge_rung_luck.too_good(Holdings(NAME, closes, DAYS).own_book()[0])
     assert final() is Verdict.REFUSED
     monkeypatch.setattr(judge_rung_luck, "too_good", lambda _: False)
+    monkeypatch.setattr(judge_rung_luck, "paper_only", lambda _: False)
     assert final() is Verdict.PASSED  #: luck is a label (O742): the stop was the veto
+
+
+def test_a_leak_held_a_few_days_is_stopped_with_its_idle_money_in_cash_or_in_none() -> None:
+    """Held 3 days in 100, days it knew would rise: its yearly Sharpe over every day is under 2, on
+    the days it held a fund far over. Money parked in the cash line is no fund held (RB-1057), and
+    neither is a ten-millionth of noise on the days between."""
+    on = np.random.default_rng(1).random(len(DAYS)) < 0.03
+    moves = 0.01 * np.random.default_rng(2).standard_normal(len(DAYS))
+    gains = np.column_stack([np.where(on, np.abs(moves) + 0.001, moves), np.full(len(on), 1e-4)])
+    closes: Grid = np.rint(1_000_000 * np.cumprod(1 + gains, axis=0)).astype(np.int64)
+    asked = _asks(np.append(on[2:], [False, False]), closes, FULL)
+    for parked in (False, True):
+        asked[:, 1] = FULL - asked[:, 0] if parked else 0
+        judge_strategies.register(NAME, closes, asked, warm=1)
+        book = Holdings(NAME, closes, DAYS).own_book()[0]
+        assert book.exposed is not None and not (book.exposed ^ on)[3:].any()
+        assert book.returns.mean() / book.returns.std() * YEAR**0.5 < 2
+        assert judge_rung_luck.paper_only(book), parked
+    rare = np.where(on, 0.01 * np.random.default_rng(3).standard_normal(len(on)) + 0.0045, 0.0)
+    assert rare.mean() / rare.std() * YEAR**0.5 < 2
+    for noise in (0.0, 1e-7 * np.random.default_rng(4).standard_normal(len(on))):
+        assert judge_rung_luck.paper_only(judge_book.Book((), rare + noise))
+
+
+@pytest.mark.parametrize("sliver", [0, 100])
+def test_a_sliver_always_in_a_second_fund_is_no_day_held(sliver: int) -> None:
+    """RB-1118: 1% kept in a second fund made every day a day held, and hid the leak. A day counts
+    by what is at risk on it; a rule held half its days at 90% is barred neither way."""
+    rng = np.random.default_rng(1)
+    noise, rare = rng.standard_normal((len(DAYS), 2)), rng.random(len(DAYS)) < 0.03
+    half = np.arange(len(DAYS)) // 60 % 2 == 0
+    for on, share, sharpe in ((rare, FULL - sliver, 14.0), (half, FULL * 9 // 10, 1.4)):
+        paid = 0.01 * np.where(on, sharpe / YEAR**0.5, 0.0)
+        moves = np.column_stack([0.01 * noise + paid[:, None] * [1, 0], np.zeros(len(DAYS))])
+        closes: Grid = np.rint(1_000_000 * np.cumprod(1 + moves, axis=0)).astype(np.int64)
+        asked = _asks(np.append(on[2:], [False, False]), closes, share)
+        asked[:, 1] = sliver
+        judge_strategies.register(NAME, closes, asked, warm=1)
+        book = Holdings(NAME, closes, DAYS).own_book()[0]
+        assert book.exposed is not None and not (book.exposed ^ on)[3:].any()
+        assert judge_rung_luck.paper_only(book) is (on is rare)
+
+
+@pytest.mark.parametrize(
+    ("held", "sharpe", "seed", "verdict"),
+    [(0.03, 5.0, 0, "paper"), (0.03, 0.03**-0.5, 0, "paper"), (1.0, 2.6, 0, "refused")],
+)
+def test_too_good_on_the_days_it_is_held_bars_real_money_alone(
+    held: float, sharpe: float, seed: int, verdict: str
+) -> None:
+    """RB-1118: a rare bug (a Sharpe of 5 on 3 days in 100) and a true yearly 1.0 held as seldom are
+    the same book to any reading of its days. Both are kept from real money and both reach paper, as
+    before the stop; one too good over all its days is refused paper too, as it always was."""
+    rng = np.random.default_rng(seed)
+    on, costs = rng.random(len(DAYS)) < held, 0.0022 * (held < 1)
+    noise = rng.standard_normal(len(DAYS))
+    paid = np.where(on, sharpe / YEAR**0.5, 0.0)
+    moves = np.column_stack([0.01 * (noise - noise[on].mean() + paid) + costs * on, 0 * noise])
+    closes: Grid = np.rint(1_000_000 * np.cumprod(1 + moves, axis=0)).astype(np.int64)
+    judge_strategies.register(
+        NAME, closes, _asks(np.append(on[2:], [held == 1, False]), closes, FULL), warm=1
+    )
+    luck = next(r for r in judge_board.BOARD_RUNGS if r.name == judge_final.LUCK)
+    whole = {r.name: Said(True) for r in judge_board.BOARD_RUNGS}
+    whole |= {"costs": Said(True, 1.0, 0.5), "survival": Said(True, 4.0, 3.0, 0.2)}
+    answer = judge_rung_luck.holdings(Holdings(NAME, closes, DAYS), dict(luck.marks))
+    said = judge_board._said(NAME, luck, answer, closes, DAYS)
+    got = judge_final.final(whole, whole | {judge_final.LUCK: said})
+    assert got.refused == (judge_final.LUCK,) and not answer
+    wanted = {"paper": Verdict.PAPER_TRIAL, "refused": Verdict.REFUSED}[verdict]
+    assert got.verdict is wanted and (said.paper_only or verdict == "refused")
+    words = "too good on the days it is held: no real money until its paper record has shown it"
+    assert (words in judge_board._luck_figure(NAME, closes, DAYS, 3.16)) is (verdict == "paper")
 
 
 def test_on_the_boards_own_path_a_ride_ties_and_is_shut_and_a_timer_that_beats_it_is_not() -> None:

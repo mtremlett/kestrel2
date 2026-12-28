@@ -851,3 +851,26 @@ def test_a_night_of_the_same_seeds_on_other_prices_gives_way_to_their_baseline(
     kept = simcity_night.past(tmp_path)
     (rise,) = judged(24, kept)[0]
     assert rise.startswith("DOUBLED: apart (was 12, now 24"), "a night on the same bars comes first"
+
+
+def test_seeds_with_a_baseline_of_their_own_carry_no_other_worlds_red_night(
+    tmp_path: Path,
+) -> None:
+    """RB-1094: worlds 80-99's red night carried its alarms onto worlds 0-39 that have a baseline
+    of their own; judged so, their baseline itself was red. A seed with a baseline is compared
+    with it alone, and a real rise beside that baseline is still red."""
+    price = Decimal("90")
+    bars = {"VUSA": (Bar(date(2026, 12, 23), price, price, price, price, 100),)}
+    seeds, far, dealt = "range(0, 40)", "range(80, 100)", "one way"
+    base = simcity_night.Past("2026-12-21", 40, "GREEN", {"apart": 16}, seeds, dealt=dealt)
+    simcity_night.keep_baseline(tmp_path, base, simcity_night.APPROVED, (), bars)
+    alarm = "DOUBLED: apart (was 2, now 8, first world 84)"
+    red = simcity_night.Past(
+        "2026-12-27", 40, "RED", {"apart": 8}, far, dealt=dealt, risen=(alarm,)
+    )
+    same = _made({"apart": simcity_night.Finding(16, 19)})
+    night = simcity_night.ended(tmp_path, NOW, [red], same, seeds, dealt, bars)
+    assert night.alarms == () and night.green, "its own baseline alone: the same rows are green"
+    worse = _made({"apart": simcity_night.Finding(32, 19)})
+    rise = simcity_night.ended(tmp_path, NOW, [red], worse, seeds, dealt, bars)
+    assert rise.alarms == ("DOUBLED: apart (was 16, now 32, first world 19)",)

@@ -237,7 +237,7 @@ def test_one_purchase_is_charged_londons_costs_to_the_penny_and_twice_them_doubl
 
 
 def test_both_figures_stop_on_the_last_london_day() -> None:
-    """The US funds hold two more years, up a half: the dollar figure does not take them in."""
+    """The US funds hold two more years, up two fifths: the dollar figure does not take them in."""
     door, rates = _planted(0.0)
     end = date(2023, 12, 29)
 
@@ -245,7 +245,7 @@ def test_both_figures_stop_on_the_last_london_day() -> None:
         bars = door(line)
         if line.venue == "LSE":
             return [bar for bar in bars if bar.day <= end]
-        up = Decimal("1.5") if line.symbol == "VTI" + TAG else Decimal(1)
+        up = Decimal("1.4") if line.symbol == "VTI" + TAG else Decimal(1)
         return [replace(b, close=b.close * up) if b.day > end else b for b in bars]
 
     got = jt.read(HOLDS, ended, rates)

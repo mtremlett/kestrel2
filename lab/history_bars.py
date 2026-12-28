@@ -21,12 +21,12 @@ from desk.spans import EPOCH, SPANS, Five, Timed
 from desk.store import Bar
 from lab import ladder, universe
 from lab.batch import Bars
+from lab.universe_parts import SEALED_TO as SEALED_TO
+from lab.universe_parts import VAULT as VAULT
 
 FACTS = "SELECT at, value FROM fact WHERE kind = 'macro' AND subject = ? ORDER BY at"
 HELD = "SELECT venue, symbol FROM held WHERE span = ?"
 T = TypeVar("T")
-VAULT = timedelta(days=365)  #: the last year before the window's end, sealed from every judging run
-SEALED_TO = ladder.END - VAULT  #: the last day a sealed door gives: one date for every line
 READS = tuple(n for n, s in SPANS.items() if s.seconds >= SPANS[bars.FIVE].seconds)  #: 5m to 1wk
 
 

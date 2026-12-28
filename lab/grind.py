@@ -4,15 +4,14 @@ RB-829. The one search command (`grid_search.search`) runs one family on one lin
 lines in his order (`universe.WATCHLIST`, then the list's others, no line twice), each line kept
 in its own file, and called again carries on from the first setting not yet tried. It reads no
 model and spends no token. Each call ends with one line: the family, the lines done of those
-asked, the settings tried, the settings left and the hours left at the speed it just ran, and
-each line passed over because it has no prices before the sealed year (RB-946) or because the
-store holds no daily bars for it at all (RB-1069), asked again next call and taking none of
-its settings.
+asked, the settings tried, the settings left, the finds, the hours left at the speed it just ran,
+and each line passed over for no prices before the sealed year (RB-946) or no daily bars at all
+(RB-1069), asked again next call and taking none of its settings.
 
 RB-994: a line that has tried all it was asked keeps a small note beside its file, one entry an
-asking (a digest of the family, the settings, the close look and the bars): what it held, whether
-full or sampled, its tries and the file's size. The same asking at the same size takes the note
-and opens no kept rows; anything else goes as before, so other bars are still refused."""
+asking (a digest of the family, settings, close look and bars): what it held, full or sampled,
+its tries, its find and the file's size. The same asking at the same size takes the note and
+opens no kept rows; anything else goes as before, so other bars are still refused."""
 
 from __future__ import annotations
 
@@ -29,7 +28,7 @@ from desk import bars
 from desk.lines import Line
 from desk.spans import Timed
 from desk.store import Bar
-from lab import grid_search, history_bars, ticker_page, universe
+from lab import grid_search, history_bars, known_answers, ticker_page, universe
 from lab.grid_search import Priced
 from lab.presets import STOP_BLOCKS
 
@@ -44,6 +43,7 @@ class Note(NamedTuple):
     sampled: bool  #: all it was asked tried, the range not
     tries: int  #: rows the file holds, each setting under each stop
     size: int  #: the file's size in bytes when the note was written
+    found: bool  #: some setting under some stop earned above nothing after costs
 
 
 def order(among: Sequence[Line]) -> tuple[Line, ...]:
@@ -162,7 +162,7 @@ def _day(
     suffix: str = "",
 ) -> tuple[int, int, str]:
     """(settings tried now, lines done, the day line) of one family."""
-    tried_now, tried, done, total, sampled = 0, 0, 0, 0, 0
+    tried_now, tried, done, total, sampled, finds = 0, 0, 0, 0, 0, 0
     passed: list[str] = []
     started = time.monotonic()
     for line in lines:
@@ -177,28 +177,37 @@ def _day(
         asked = hashlib.sha256(repr((family, settings, close_of, tuple(bars))).encode()).hexdigest()
         if (note := _notes(file).get(asked)) is None:
             todo = _todo(settings, close_of, file, family, bars)
-            now, held, rows = _kept(file, tried_now, most, family, line, todo, bars)
+            now, held, rows, found = _kept(file, tried_now, most, family, line, todo, bars)
             tried_now += now
             full = held == len(settings)
-            note = Note(held, full, held == len(todo) and not full, rows, file.stat().st_size)
+            note = Note(
+                held, full, held == len(todo) and not full, rows, file.stat().st_size, found
+            )
             if held == len(todo):
                 _write_note(file, asked, note)
         tried += note.held
+        finds += note.found
         total += len(settings)
         done += note.full
         sampled += note.sampled
-    left = total - tried
     kept = f"; {sampled} lines sampled, never called full" if sampled else ""
-    seconds = max(time.monotonic() - started, 1e-9)
-    hours = f"{left * seconds / tried_now / 3600:.1f}" if tried_now else "not known"
+    hours = _hours(total - tried, tried_now, started)
     return (
         tried_now,
         done,
         (
-            f"{family}: {done} of {len(lines)} lines done, {tried} settings tried, {left} left, "
+            f"{family}: {done} of {len(lines)} lines done, {tried} settings tried, "
+            f"{total - tried} left, {finds} finds earning above nothing after costs, "
             f"{hours} hours left at this speed{kept}{''.join(passed)}"
         ),
     )
+
+
+def _hours(left: int, tried_now: int, started: float) -> str:
+    """The hours left at the speed this call ran; "not known" where it tried nothing."""
+    if not tried_now:
+        return "not known"
+    return f"{left * max(time.monotonic() - started, 1e-9) / tried_now / 3600:.1f}"
 
 
 def _bars(bars_of: Callable[[Line], Sequence[Priced]], line: Line) -> tuple[Sequence[Priced], str]:
@@ -218,8 +227,8 @@ def _kept(
     line: Line,
     settings: Sequence[tuple[int, ...]],
     bars: Sequence[Priced],
-) -> tuple[int, int, int]:
-    """(settings tried by this call, settings the file holds, rows it holds) for one line."""
+) -> tuple[int, int, int, bool]:
+    """(settings tried by this call, settings held, rows held, a find) for one line."""
     held = _held(file, family, bars)
     room = max(most - spent, 0)
     found = grid_search.search(family, bars, settings, file, room)
@@ -227,7 +236,7 @@ def _kept(
         words = ticker_page.page(family, line.symbol, ticker_page.best(found, daily, 3))
         file.with_suffix(".txt").write_text(words + "\n", encoding="utf-8")
     kept = found.tried // len(STOP_BLOCKS)
-    return kept - held, kept, found.tried
+    return kept - held, kept, found.tried, any((r.yearly or 0) > 0 for r in found.rows)
 
 
 def _notes(file: Path) -> dict[str, Note]:
@@ -237,7 +246,7 @@ def _notes(file: Path) -> dict[str, Note]:
         return {}
     size = file.stat().st_size
     read = json.loads(note.read_text(encoding="utf-8"))  # bounded: askings at one size
-    return {k: n for k, v in read.items() if (n := Note(*v)).size == size}
+    return {k: n for k, v in read.items() if len(v) == 6 and (n := Note(*v)).size == size}
 
 
 def _write_note(file: Path, asked: str, note: Note) -> None:
@@ -268,15 +277,15 @@ def _sealed(read: Callable[[Line], Sequence[object]]) -> Callable[[Line], Sequen
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     """`python -m lab.grind 500 [family ...]`: whole ranges, 500 settings this call in all."""
+    known_answers.quiet()
     most, named = int(argv[0]), argv[1:]
     home = Path(env["KESTREL2_DATA"])
     daily = history_bars.Daily(history_bars.database(home), sealed=True)
     folder = home / "grind"
     folder.mkdir(exist_ok=True)
-    lines = order(universe.UNIVERSE)
     ranges = {f: grid_search.WHOLE_RANGES[f] for f in named or grid_search.WHOLE_RANGES}
     frames = {n: _sealed(history_bars.reader(home, n)) for n in FRAMES}
-    sys.stdout.write(walk(ranges, lines, daily, folder, most, 3, frames) + "\n")
+    sys.stdout.write(walk(ranges, order(universe.UNIVERSE), daily, folder, most, 3, frames) + "\n")
     return 0
 
 

@@ -115,6 +115,7 @@ class Book:
     equity: tuple[int, ...]
     returns: NDArray[np.float64]
     held: tuple[tuple[int, ...], ...] = ()  #: the shares of each line held after each day's trades
+    exposed: NDArray[np.bool_] | None = None  #: the days a line but cash moved it, where it is told
 
 
 @dataclass(frozen=True, eq=False)

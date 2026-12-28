@@ -8,69 +8,10 @@ settled entries into one short summary entry; git keeps every word.
 
 ## Decisions
 
-### 2026-11-13 — the fast grid engine: it holds what the desk holds, or it refuses
+### 2026-11-13 — the fast grid engine (folded)
 
-**Decided.** The grid engine (`lab/grid.py`) works out, for one strategy on one line, whether
-it is in the market after every bar, on whole arrays at once. It is a second implementation
-of the five rules, so it stays only while a parity test shows it holds what the desk's own
-engine holds after every bar (canon B2). Where it cannot be sure it raises `TooClose` and
-gives no answer: the desk's own engine must decide that cell.
-
-**The choices, and why.**
-- *The arithmetic.* The desk works in exact decimals at 28 digits; numpy works in floating
-  point, which is fast and rounds at about 16. Options: trust floating point and accept a
-  rare different answer; do the grid in decimals too (no faster than the desk); floating
-  point that knows when it cannot be sure. Chosen: the last. Prices become whole numbers of
-  the line's last decimal place; while a rule's sums of them stay under 2**53 they are
-  exact and a tie is a true tie, called as the desk calls it. Everything else (prices as
-  long as the archive's seventeen digits, Wilder's smoothing) is trusted only when the two
-  sides differ by more than one part in a thousand million of the prices they were worked
-  out from, ten thousand times further than rounding can move them. Closer than that is
-  refused, never guessed. Prices too long for the desk's own 28 digits to add exactly are
-  refused whole. On prices like the archive's nothing was refused; on made-up prices on a
-  coarse tick, a close exactly on a Supertrend band is.
-- *A refusal is not a failure.* The desk's engine is the truth and the grid is its
-  shortcut. When the unit of work is moved onto the grid, a refused cell is run by the
-  desk's engine, the one other path, and its record is the same record.
-- *What it answers.* Options: the desk's `Decision` for every bar; the position after each
-  bar as an array. Chosen: the array. Making one object per bar costs more than the rules
-  do, and a cell needs only the days a position opens and closes.
-- *The settings.* The five rules at their published settings only. The desk's rules take
-  no settings, so parity at any other setting cannot be shown yet; a grid over settings
-  waits for the desk's rules to take theirs (asked of the money lane in `docs/STATUS.md`).
-- *The golden data.* The series in the money lane's `tests/unit/test_strategy.py` on which
-  a second implementation written apart agreed with the desk (five walks of 1,200 days and
-  two short jumpy series), read from that file, never copied; each also cut short either
-  side of every rule's warm-up. Beside them, three walks of 1,500 days at prices as long
-  as the archive's, since the golden series sit on a 25p tick and real prices do not.
-
-**Evidence.** The parity test was seen failing first (no engine), and each later fix's test
-was seen failing on the engine before the fix. On the golden series the grid answers 477 of
-490 askings (seven series, five rules, fourteen lengths) and refuses 13, every one a close
-exactly on a Supertrend band; the test holds that count. Measured from outside the
-repository on 4,000 days of one line: the desk's engine about 100 ms for the five rules,
-the grid about 6 to 8 ms, after 17 ms once per line to read the prices in.
-
-Two blind reviews, each comparing the grid with the desk on thousands of random series of
-its own making. The first found one wrong answer: an RSI on days that move a
-thousand-millionth of the price, where the day's change is mostly rounding (53 of 1,201
-placements wrong). The second, of the repaired engine, found two more: a Supertrend band
-when a close sits far outside its day's range, and exact ties called among prices of 26
-digits and more, which the desk's own 28 digits cannot add exactly. None arises on prices
-like the archive's, but the rule is never a different answer, so each was made a failing
-test and fixed at its cause: a comparison's margin is now measured against the prices it
-was worked out from, and prices too long for the desk are refused. The second review's
-whole comparison was then run again on the repaired engine: twelve kinds of series, 120 of
-each, every rule, no difference from the desk and no error; its three searches that had
-found wrong answers found none. There was no third blind review.
-
-Deliberate breaks: 64 in the first round, 42 caught. The 22 left showed that a bar on which
-a rule would enter and would not stay never arose in any test, that five safeguards
-(a tie on each Supertrend band, the RSI's tie, the edge of exact arithmetic, the margin
-itself) were held by none, and one piece of code that could never run, since removed.
-Tests were added and those breaks driven again: all caught. What still survives, each
-recorded in `docs/STATUS.md`: breaks that cannot differ (a tie's direction where ties are
-already refused), a more cautious margin, and a few no series found can show.
+The fast engine (`lab/grid.py`) is a second implementation of the five rules: it stays only while a
+parity test shows it holds what the desk's engine holds, and raises `TooClose` where unsure. Git has the full entry.
 
 ### 2026-11-13 — the unit of work on the grid: one record, whichever engine answered
 
@@ -557,7 +498,7 @@ Blind review (opus): fixed, the board is only told from 22:00 UK (the closes sto
 
 The restart of the grid week job and the re-dating of its wait are runner ops, outside this lane's claim: left to the runner; PR 5494 was restored first (review fixes: the planted edge is now read back on paid markets, market taken after the rise).
 
-## 14 Dec - grid-judge-worlds-crash
+## 14 Dec - grid-judge-worlds-crash (deleted 27 Dec: only its own test asked it, `judge_final.crashed` plants the crash)
 
 `lab/worlds.py` `crash_market(seed, cost, gap, late)`: the held market as a book that falls `cost` of the capital given across ten sessions (spread evenly in log, from the close before, so the worst fall is exact), `gap` one night's loss, `late` a book of nothing until after the crash. Options: a field on `strategy_market` or a new door (chosen: older markets untouched, digest pinned). The grid-week restart is runner ops and PLAN, outside this claim, left to the runner (his "always go with recommended").
 
@@ -797,4 +738,14 @@ claim (runner folder, PLAN); his words "always go with recommended": left to the
 Decided on the 25 Dec entry of docs/DECISIONS.md ("code nothing calls still goes"); the ceiling is not moved. (1) The old search's pass in `lab/sweep.py` and `rulebook.held_cells`, which only it called: its job stands held since 22 Dec, when he said "yes remove it" of the old search (RB-621); `lab/grind.py`, `lab/grid_search.py` and `lab/pooled_run.py` search in its place. Its store reader, journals and lock stay for Monte Carlo, the transfer study and the smoke test. (2) `lab/longrun_kinds.py`: no words of his asked for it, nothing fills or reads it. Option refused: `lab/tune.py` too, since he asked for it on 13 Nov. Lost: the pass's hourly week and its log. No mark, rung, guard or kept result changes. **28 Dec, the same ground:** (3) `lab/calibration.py`: nothing calls it; its noise worlds live on in its own test, which still holds each old rung to its rate, and only the printed line is lost (the new ladder's rates are `lab/judge_rates.py`'s). (4) `slippage.by_strategy`, a second home of `judge` with `say`. Kept: `lab/judge_trawl.py`, the one code that puts a single line's own rule to every rung, still owed (RB-611); set INTRADAY, `lab/montecarlo.py` and `lab/meta_label.py`, which he asked for.
 
 ## 27 Dec: grid-week restart (standing ruling, "always go with recommended")
-Options: restart the week job now and re-date its wait to 3 Jan, or leave it held. Recommended: the restart is runner ops and PLAN is not this lane's; this session did not restart it and says so.
+Options: restart the week job now and re-date its wait to 3 Jan, or leave it held. Recommended: the
+restart is runner ops and PLAN is not this lane's; this session did not restart it and says so.
+### 2026-12-28 — grid-week's held wait (his standing ruling)
+- *Restart the week job, re-date its wait.* Chosen "please always go with recommended": restart; the job and PLAN are the runner's, not done here.
+
+## 28 Dec: grid-week restart left to the runner (ruling "always go with recommended"); PLAN not ours. The combination search counts its picking looks (picked_from).
+
+### 2026-12-28 — the page command takes every time frame the grind searches (RB-912)
+His "always go with recommended": the grid-week restart and its re-dating in docs/PLAN.md are
+runner ops and PLAN is never a lane's; left to the runner (restart date plus seven days). The page
+command now takes any frame in `history_bars.READS` but the daily after the ticker.

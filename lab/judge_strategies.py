@@ -11,8 +11,8 @@ each rule's author trades month-ends and we decide at every close. No real price
 from __future__ import annotations
 
 from bisect import bisect_right
-from collections.abc import Callable
-from dataclasses import astuple, replace
+from collections.abc import Callable, Mapping
+from dataclasses import astuple, dataclass, field, replace
 from datetime import date, timedelta
 from typing import Any, NamedTuple
 
@@ -219,6 +219,18 @@ def _at_month_ends(given: Grid, dates: Dates, rule: Callable[[Grid], Grid] = lam
     return np.asarray(kept[taken + 1], dtype=np.int64)
 
 
+@dataclass(frozen=True, eq=False)
+class Again:
+    """How a rule is decided again (`judge_again`): on its first `cut` sessions alone; `searched`,
+    every setting it was picked from with those beside it; and `at` one of them. What was read of
+    it is kept in `said`, so a walk asked twice is walked once."""
+
+    cut: Callable[[int], Grid]
+    searched: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    at: Callable[[str], Grid] | None = None
+    said: dict[str, Any] = field(default_factory=dict)
+
+
 class Decided(NamedTuple):
     """One rule's decisions, a day by line, on the closes they were made on, and how it trades: at
     the decision's own close or a session later, at what price, and after how many sessions."""
@@ -230,6 +242,10 @@ class Decided(NamedTuple):
     warm: int = WARM_UP
     days: tuple[date, ...] = ()  #: told where they are not the days the board judges
     whole: Decided | None = None  #: the same rule over all its history, where it is judged on less
+    again: Again | None = None  #: how it is decided again; none told: it cannot be
+    read: Mapping[
+        str, tuple[tuple[date, ...], list[float]]
+    ] = {}  #: prices it is decided on, by name, in pence
 
 
 REGISTERED: dict[str, Decided] = {}  #: the one rule being judged (`register`), by its name
@@ -307,6 +323,22 @@ def register(name: str, closes: Grid, decided: Grid, **trades: Any) -> None:
         REGISTERED[name + ALL_HISTORY] = rule.whole
 
 
+def told_again(
+    name: str, again: Again, read: Mapping[str, tuple[tuple[date, ...], list[float]]] | None = None
+) -> None:
+    """Say how the rule registered under this name is decided again, where its own file cannot, and
+    the prices it `read` to decide, held or not."""
+    REGISTERED[name] = REGISTERED[name]._replace(again=again, read=read or {})
+
+
+def as_held(decided: Grid, same_close: bool = False) -> Grid:
+    """What a book holds each day of these decisions: the day before's, the first day nothing, or
+    that day's own where they trade at the `same_close`."""
+    if same_close:
+        return decided
+    return np.vstack([np.zeros((1, decided.shape[1]), dtype=np.int64), decided[:-1]])
+
+
 def on_its_days(name: str, days: tuple[date, ...]) -> None:
     """Refused when a registered rule that told its days is asked on others: its crashes are found
     by them."""
@@ -358,9 +390,7 @@ def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
         decided = OTHER_FOUR[name](closes, dates)
     if dates is not None and name in SOURCES and SOURCES[name].our_timing == MONTH_TURN:
         decided = _at_month_ends(decided, dates)
-    if own is not None and own.same_close:
-        return decided
-    return np.vstack([np.zeros((1, closes.shape[1]), dtype=np.int64), decided[:-1]])
+    return as_held(decided, own is not None and own.same_close)
 
 
 ONE_BET_OVER = 0.6  #: days moving together by more than this are one bet

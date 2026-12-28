@@ -2,9 +2,9 @@
 final answer of every rung the board asks (`judge_board.asked_whole`) passes, and reaches the paper
 trial or better, on 200 planted markets of 25 years of each kind. The bands are two binomial spreads
 either side of what seeds 0-199 and 400-599 gave, never moved without his words (O701, O716, O718,
-O719). These are of 24 Dec, at that day's lower costs: shown that fakes on paper rise from 28 to 39
-of 400, and none reaches real money, he left the choice to the desk (O757, docs/DECISIONS.md); the
-desk kept his paper mark. The ride's alone is his ruling of 22 Dec (none, since O742). Those of
+O719). These are of 28 Dec, for the rung mends, whose stricter market mark lets fewer true edges
+through to real money: he said yes to them (docs/DECISIONS.md). Paper's are those of 24 Dec (O757):
+fakes 39 of 400. The ride's alone is his ruling of 22 Dec (none, since O742). Those of
 18 Dec (O460) were measured on six rungs asked of the planted book alone; since RB-377 the planted
 strategy is put on the board's ten lines and every rung is asked, one try made, by the board's own
 path. Span, alive, command and stress read whole live lines
@@ -29,14 +29,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from desk import venues
-from lab import (
-    judge,
-    judge_board,
-    judge_board_crash,
-    judge_counted,
-    judge_final,
-    judge_strategies,
-)
+from lab import judge, judge_board, judge_board_crash, judge_counted, judge_final, judge_strategies
 from lab.judge_final import Final, Verdict
 from lab.judge_planted import FIRST_CLOSE, PERIOD, PLANTED_YEARS, planted_market
 from lab.worlds import LAST_YEAR, SWING, YEAR
@@ -52,10 +45,10 @@ RATE_KINDS = {  #: a planted strategy's kind -> its yearly Sharpe after costs; a
 }
 PER_KIND = 200  #: planted markets a kind, each its own seed
 FRESH_SEEDS = range(PER_KIND, 2 * PER_KIND)  #: the deep count's seeds, never those measured
-OF_400 = {  #: of seeds 0-199 and 400-599, 24 Dec (O757): (PASSED, paper or better)
-    "edge-1.0": (367, 400),
-    "edge-0.7": (192, 395),
-    "edge-0.4": (28, 287),
+OF_400 = {  #: of seeds 0-199 and 400-599, 28 Dec (RB-1118): (PASSED, paper or better)
+    "edge-1.0": (264, 400),
+    "edge-0.7": (57, 395),
+    "edge-0.4": (5, 287),
     "none": (0, 39),
     "ride": (0, 0),
 }
@@ -142,9 +135,7 @@ Mapper = Callable[[Callable[[tuple[str, int]], Final], list[tuple[str, int]]], I
 
 
 def counted(
-    seeds: range = FRESH_SEEDS,
-    ask: Callable[[tuple[str, int]], Final] = one,
-    mapper: Mapper = map,
+    seeds: range = FRESH_SEEDS, ask: Callable[[tuple[str, int]], Final] = one, mapper: Mapper = map
 ) -> judge.Finals:
     """Every kind asked on every seed, its answers in seed order."""
     jobs = [(kind, seed) for kind in RATE_KINDS for seed in seeds]

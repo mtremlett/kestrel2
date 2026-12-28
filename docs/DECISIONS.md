@@ -3448,13 +3448,6 @@ Check: drive: drive_stackchain
 Check: gate: rungs-judge-rates-on-their-full-samples
 Open debt: the other drives (R24) are not yet built.
 
-His words, 20 Dec 2026: "raise to 30,000 lines in this time of development." (O584, BUDGET.json lab_lines 27,000 -> 30,000)
-
-## 2026-12-21 - A paper trial by a strategy's own merit gets a one-share ticket (RB-382)
-His words, 21 Dec 2026, typed to the runner seat #987: "yes, loosen the luck rung to the per-strategy mark with a paper trial tier, as in RB-382". RB-382's terms: a strategy whose luck figure clears its own mark (3.16) and fails only the mark raised by how many rules were tried trades one share a line, a machinery test like the zoo, never one survival or the walk refused.
-Options: every PAPER TRIAL (from a figure of 2, the walk's and survival's near misses with it), or luck's alone from its own mark. The second is what he approved. No mark or verdict moves; a trial is no graduate and counts for no A-GATE. A pass and a trial alike now need an answer of the ladder as it is, counted, and neither gets a ticket under a halt or a NO-GO pre-flight.
-Check: tests/unit/test_lab_judge_trial.py::test_any_other_answer_gets_no_ticket
-
 ## 2026-12-21 - A judged strategy's ticket goes down the desk's own order path (RB-388)
 His words, 21 Dec 2026, typed to the runner seat #987: "i expect a list of strategies that i can paper trade by tomorrow morning". Options: a new sender (a second road to the broker, refused), the desk's own side at its full size, or the incubation's side and limits (two lines open, 250 pounds each). The third is built, one share a line even for a pass; the desk buys the London twin of each US fund, on lines it trades already. The 1% liquidity limit, asked until now only when a buy was sized, is asked of every trading round's buy at the gate.
 Check: tests/unit/test_tickets_door.py::test_a_ticket_reaches_the_paper_account_whole_as_one_share_under_its_stop
@@ -3485,11 +3478,6 @@ Options: 5 points alone (a tenth-size line could grow by half untrimmed, and the
 With it, idle money earns the cash fund's gain on no more than the account truly has idle, since a line may now stand over its ask.
 Check: tests/unit/test_lab_judge_book.py::test_a_small_drift_is_never_traded_and_one_past_the_band_is_trimmed_once
 Check: tests/unit/test_lab_judge_book.py::test_simply_holding_is_banded_as_any_strategy_in_dollars_and_in_pounds
-
-## 2026-12-22 - Up to 2 of 200 market-riders may pass the count; no edge stays at none (RB-457, RB-471)
-His words, 22 Dec 2026, typed to chat seat #992: "Yes to all recommendations". They answered that morning's report, which recommended: "allow up to 2 in 200 market-riders, no-edge stays at 0".
-Measured on the banded book, seeds 0-199: ride 1, no edge 0. Without the daily fees a ride beats the market rung's 2.0 by luck about once in 100, so a third ride, RED, will still come up by chance in about a third of counts. The ride's band is 0 to 2, passed and on trial alike; no other band, mark or seed moves.
-Check: tests/unit/test_lab_judge_rates.py::test_one_ride_or_one_no_edge_book_passing_real_money_is_red
 
 ## 2026-12-22 - One book of requirements, docs/NORTH_STAR.md; every other list is history (RB-574)
 His words, 22 Dec 2026, typed to chat seat #1001: "can we consolidate this list once and for all ? collate it all into the current repo and archive the rest?" And, the draft before him, about 13:12: "i agree to the requirements." So the fixed document set gains this one file (ALLOWED_DOCS).
@@ -3556,13 +3544,6 @@ Check: tests/unit/test_lab_ladder_sets.py::test_the_old_ladders_retired_sets_are
 No job ran them. chain's range tests moved to the rulebook's. Lost: set 1's table on each rule's declared lines (the board judges each by name), VAR's register, the rehearsal. `set1.jsonl` has no pooled row, so no graduate rested on it.
 Check: tests/unit/test_lab_ladder_sets.py::test_the_old_ladders_retired_sets_are_offered_by_no_door
 
-## 2026-12-24 - The ladder's bands are frozen again at the lower costs; the paper mark stays (O757)
-The one cost table let more books on to paper, so a recount missed one band by 2 (147, band 118-145). Shown two options, the 28 to 39 of 400 no-edge fakes on paper, that this breaks his 22 Dec condition, and that a second test let in about 16 in 100, he typed: "i keep asking you to make your own decisions ... i am not the expert". He did not name a range; the desk chose. (a) today's paper mark, new bands; (b) paper asks 2.25 errors of luck: 2 fakes of 400, but 134 true 0.4 edges against 287. **(a)**: paper costs nothing, and no fake of 600 reached real money, whose door is unchanged. "Make paper harder" reverses it.
-Check: tests/unit/test_lab_judge_rates.py::test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_size
-
-## 2026-12-24: two desk modules deleted
-`desk/tiers.py` and `desk/events.py` are gone; nothing called them. Lost: the A/B/C data tiers, and the one view of a line's bank-decision and earnings day. The calendar and earnings data stay.
-
 ## 2026-12-22 - One file per card (O637)
 His words: "yes, one file per card, no cap on the total".
 Check: tests/guards/test_plan_cards.py::test_each_card_file_is_one_box_of_its_lane
@@ -3594,6 +3575,21 @@ Check: tests/unit/test_command_preflight_died.py::test_a_red_simcity_night_is_to
 ## 2026-12-27 - A plan edit landing on main skips the unit tests that do not read it
 His words, 27 Dec: "yes", to 'May plan-only edits landing on main skip the tests that don't read the plan?' Measured from main's last green commit, so unproven code still brings every test. About 50 machine-minutes a landing become 10.
 Check: tests/unit/test_check.py::test_a_landing_of_docs_alone_since_mains_last_green_check_runs_their_readers_alone, seen failing first.
+
+## 2026-12-27 - Candidates by the false discovery count, real money by the strictest (O835, RB-1057)
+His words, 27 Dec about 15:40, to "should picking candidates use the fairer way of counting tries, with the strictest count kept for real money?": "yes". The 2.96 of 33 cards was fixed while 1,305 were tried: now Bonferroni over all, 3.95, and rising. Planted, of 200: a true 1.0 passes 141 (was 186), 0.7 26 (94), 0.4 2 (12), no edge and rides 0. Benjamini-Hochberg picks, opening no door. No mark falls. Room: 22 Dec's "2 of 200 riders", ended by O742.
+Check: tests/unit/test_lab_judge_catalogue_tries.py::test_the_real_money_mark_is_shared_over_every_strategy_tried_and_rises_with_each_one
+## 2026-12-27 - Too good on the days it is held bars real money, never paper (RB-1118)
+The coordinating seat, on two blind readings. A planted bug held 3 days in 100 (a Sharpe of 5 on them) and a true yearly 1.0 held as seldom read the same: no figure of the days parts them. Options: stop both everywhere (shut paper to true edges held seldom); stop neither (main, which gave both real money); bar both from real money alone until paper has shown the fills. The third is built. Paper's door is as it was: a yearly Sharpe over 2 is refused there. A few rare-day bugs can still reach real money: with all else passed 11 of 40 (main: 40); and of 40 at 3.3 held 10% of days in blocks the stop missed 18, 2 of them past costs, market and years. A second holding of 20% hides the bug; a true 1.0 held one day in ten is barred 7 times in 40. A lower mark would bar more. Room: 21 Dec's own-merit ticket (RB-382), ended by O723.
+Check: tests/unit/test_lab_judge_own_book.py::test_too_good_on_the_days_it_is_held_bars_real_money_alone
+
+## 2026-12-28 - The ladder's bands frozen for the rung mends: real money is harder to reach (RB-1118)
+His words, 28 Dec 2026, about 04:36 UK, typed to the chat seat: "Yes to ladder changes. I told you to go with your recommendations". Put to him minutes before, recommended yes: new BANDS in lab/judge_rates.py, of 200 each: real money 1.0 118-146 (was 175-192), 0.7 18-39 (81-111), 0.4 0-6 (6-22), no edge 0, ride 0, paper unchanged; told as strong strategies passing about 67% instead of 92%, medium 14% instead of 48%. Paper's mark stays as O757 left it (its entry, 24 Dec, is in git). Known: 0.4's floor of 0 no longer catches a rung that refuses them all.
+Check: tests/unit/test_lab_judge_rates.py::test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_size
+
+## 2026-12-28 - lab/ may hold 41,000 lines, for the rung mends (RB-1118)
+His words, 28 Dec 2026, about 04:36 UK, typed to the chat seat: "Yes to ladder changes. I told you to go with your recommendations". Put to him minutes before, recommended yes: `lab_lines` of phase 3-money-paper in BUDGET.json, 40,000 -> 41,000. No other limit moves.
+Check: tests/guards/test_guards.py::test_the_tree_is_inside_this_phases_ceiling
 
 ## 2026-12-27 - GitHub runs only the unit tests a change can alter
 His words, 27 Dec, typed in chat: "GitHub still runs all 3,553 every time"......we must stop this functionality asap." And: "can any re-work only test the updates and not re-run the whole list of tests because most will have not changed? i.e. only test what was touched?"

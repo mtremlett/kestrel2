@@ -158,8 +158,13 @@ def test_the_board_hands_take_what_its_rungs_would_judge_and_judges_nothing(
     assert np.array_equal(closes, own[1])
 
     card = sorted(card_board.names())[0]
-    fed = SimpleNamespace(closes=closes, days=days, said="", register=lambda _: None)
+
+    def register(name: str) -> None:
+        judge_strategies.register(name, closes, np.zeros_like(closes))
+
+    fed = SimpleNamespace(closes=closes, days=days, said="", register=register)
     monkeypatch.setattr(card_board, "gate", lambda _: "")
+    monkeypatch.setattr(jb.RUNG_FILES["command"], "read_by", lambda *_: {})  #: a made-up fed
     monkeypatch.setattr(card_board, "read", lambda *_: fed)
     monkeypatch.setattr(judge_counted, "standing", lambda _: judge_counted.Standing("c" * 64))
     monkeypatch.setattr(judge_told, "card_volumes", lambda *_: None)

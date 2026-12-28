@@ -8,6 +8,7 @@ import csv
 import shutil
 import sys
 from collections import Counter
+from collections.abc import Iterator
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -29,13 +30,15 @@ from desk import (
     orders,
     restop,
     simcity_fills,
+    strategy,
     venues,
 )
 from desk.broker import Fill, Pretend
 from desk.lines import YARDSTICK
-from desk.orders import Settings, stop_under, zoo_level
+from desk.orders import Settings, stop_under, strategy_of, zoo_level
 from desk.rollup import Candle
 from desk.simcity_fills import SCHEDULES, Mismatch, Rules, replay
+from desk.strategy import STRATEGIES
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "scenes"))  #: the scenes' rehearsal data
 from rehearsal import CLEAN as SCENE  # noqa: E402  the path above comes first
@@ -56,6 +59,15 @@ def desk_base(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def counted() -> list[int]:
     """The holdings each day's end held, as the shared life's counts watched them."""
     return []
+
+
+@pytest.fixture(scope="module", autouse=True)
+def wired() -> Iterator[None]:
+    """The months' desk trades the five's rules under names outside the five (twin_<rule>), so
+    the trail and the thirds stay tested once the five keep their own exits."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(strategy, "STRATEGIES", {f"twin_{n}": r for n, r in STRATEGIES.items()})
+        yield
 
 
 @pytest.fixture(scope="module")
@@ -738,3 +750,14 @@ def test_a_rules_buy_onto_a_strangers_or_a_buy_backs_shares_is_named_the_lines_h
     ):
         past.add(fill(name, quantity, n))
     assert past.rules(simcity_fills._Owner.DESK) == {"NVDA": "rsi2"}
+
+
+def test_a_trailed_world_trails_a_rule_outside_the_five(
+    lived: tuple[tuple[Fill, ...], dict[str, Decimal]],
+) -> None:
+    """money-simcity-trails-on-a-rule-outside-the-five: the months' raised stops all sit under
+    holdings of a rule outside the five, so the trail stays tested once the five keep their own."""
+    _, levels = lived
+    trailed = [k.removesuffix("-trail") for k in levels if k.endswith("-trail")]
+    assert trailed
+    assert [o for o in trailed if strategy_of(o) in STRATEGIES] == []

@@ -111,9 +111,6 @@ DRAWN_DAYS = 5675  #: days to mid-2021, whose draws chose the drifts below; late
 DRIFT = (0.0004, 0.0, *(0.0,) * 7, 0.0001)  #: US shares rise; developed shares trend (`SPELLS`)
 #: the night after the planted market's last session: when its ticket is made
 PLANTED_NIGHT = datetime.combine(FIRST + timedelta(PLANTED_DAYS), datetime.min.time(), UTC)
-DRAWN_NIGHT = PLANTED_NIGHT - timedelta(
-    PLANTED_DAYS - DRAWN_DAYS
-)  #: the night after the first draws' end
 SPELL, SPELLS = 1000, (0.0015, -0.0007)  #: up, then down, four years each: an edge in the order
 #: of days chance sees (rising alike, chance passed 0 seeds of 10; walk and chance pass 11 of 11)
 SPREAD = (0.0, *(0.01,) * 8, 0.001)  #: cash, last, rises slowly and barely moves

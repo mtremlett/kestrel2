@@ -201,3 +201,79 @@ def test_the_page_command_gives_a_tickers_page_over_its_hours_in_a_file_named_fo
     hold = float(early[-1].close) / float(early[0].open) * (1 - grid_search.LEG) ** 2
     covered = len({h.start.date() for h in early})
     assert f"holding the line {hold ** (YEAR / covered) - 1:.1%} a year" in text
+
+
+def test_the_every_family_page_opens_with_the_tickers_top_three_across_all_families(
+    tmp_path: Path,
+) -> None:
+    """`write_every` opens with the three highest yearly returns over every family's rows chosen
+    on the earlier days, each naming its family, setting and stop, each the best of all the
+    families' tries together; each family's own page follows."""
+    families = {"ema_cross": SETTINGS, "roc": ((10, 0), (20, 5), (50, 10), (100, 2))}
+    bars = _walk(3, 1000)
+    first = bars[800].day
+    early = bars[:800]
+    pooled = []
+    total = 0
+    for family, settings in families.items():
+        found = grid_search.search(family, early, settings, tmp_path / f"{family}.jsonl")
+        total += found.tried
+        pooled += [(family, r) for r in found.rows if r.yearly is not None and r.fall is not None]
+    ranked = sorted(pooled, key=lambda p: p[1].yearly or 0.0, reverse=True)[:3]
+    assert len(ranked) == 3
+    written = ticker_page.write_every("XYZ", bars, families, tmp_path / "pages", first)
+    opening = written.read_text(encoding="utf-8").split("\n\n")[0].splitlines()
+    assert "every family" in opening[0], opening[0]
+    tops = [ln for ln in opening if ln[:3] in ("1. ", "2. ", "3. ")]
+    assert len(tops) == 3, opening
+    for i, (line, (_, best)) in enumerate(zip(tops, ranked, strict=True), 1):
+        named = [
+            f"{i}. {f} {r.setting} stop {r.stop}: {r.yearly:.1%} a year"
+            for f, r in pooled
+            if f"{r.yearly:.1%}" == f"{best.yearly:.1%}"
+        ]
+        assert any(line.startswith(n) for n in named), line
+        assert f"best of {total} tries" in line, line
+
+
+def test_the_page_command_gives_a_tickers_page_over_its_four_hour_bars_in_a_file_named_for_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`main([family, ticker, "4h"])` reads the line's four-hour bars from the store, none after
+    the sealed year and never its daily bars, and writes a page file named for four hours whose
+    top three are the search's own on the earlier two thirds of the days."""
+    bars = _hours()
+    asked: list[tuple[str, str, str, datetime]] = []
+
+    def timed(*given: object) -> Sequence[Timed]:
+        _, line, span, _, end = given
+        assert isinstance(line, Line) and isinstance(span, str) and isinstance(end, datetime)
+        asked.append((line.symbol, line.venue, span, end))
+        return bars
+
+    class Never:
+        def __init__(self, *_: object, **__: object) -> None:
+            raise AssertionError("a four-hour page read the line's daily bars")
+
+    settings = ((5, 21), (9, 21), (12, 50), (20, 100))
+    monkeypatch.setattr(desk_bars, "timed", timed)
+    monkeypatch.setattr(history_bars, "Daily", Never)
+    monkeypatch.setattr(grid_search, "WHOLE_RANGES", {"ema_cross": settings})
+    env = {"KESTREL2_DATA": str(tmp_path)}
+    capsys.readouterr()
+    assert ticker_page.main(["ema_cross", "3lgo.l", "4h"], env) == 0
+    written = Path(capsys.readouterr().out.strip().splitlines()[-1])
+    assert written.is_file()
+    assert "4h" in written.name
+    sealed = datetime.combine(history_bars.SEALED_TO + timedelta(1), time(), UTC)
+    assert asked == [("3LGO", "LSE", "4h", sealed)]
+    days: list[date] = sorted({b.start.date() for b in bars})
+    first = days[len(days) * 2 // 3]
+    early = [b for b in bars if b.start.date() < first]
+    found = grid_search.search("ema_cross", early, settings, tmp_path / "own.jsonl")
+    figured = [r for r in found.rows if r.yearly is not None and r.fall is not None]
+    ranked = sorted(figured, key=lambda r: r.yearly or 0.0, reverse=True)[:3]
+    assert len(ranked) == 3
+    text = written.read_text(encoding="utf-8")
+    for r in ranked:
+        assert f"{r.setting} stop {r.stop}: {r.yearly:.1%} a year" in text, r

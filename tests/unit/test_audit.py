@@ -360,7 +360,7 @@ def test_a_studied_leveraged_line_is_audited_on_its_own_facts_never_as_a_plain_o
         return store_clean(line, *rest)
 
     monkeypatch.setattr("desk.audit.cleaned", spy)
-    assert audit._audited(store, "LSE", "3AMD", bars.DAILY) == (8, [])
+    assert audit._audited(store, "LSE", "3AMD", bars.DAILY) == (8, [], 0)
     audit._audited(store, "LSE", "ZZZZ", bars.DAILY)
     assert [(x.symbol, x.leverage) for x in judged] == [("3AMD", 3), ("ZZZZ", 1)]
     assert judged[0] is studied
@@ -405,18 +405,18 @@ def test_a_daily_line_that_moves_over_a_quarter_on_the_day_its_price_source_chan
     with bars.writing(store, bars.Source.IBKR) as round_:
         round_.daily(spliced, [bar(n, Decimal("6.5")) for n in new])
         round_.daily(mild, [bar(n, Decimal(8)) for n in new])
-    count, found = audit._audited(store, "LSE", "ZZSP", bars.DAILY)
+    count, found, _ = audit._audited(store, "LSE", "ZZSP", bars.DAILY)
     assert count == 8
     named = [what for what in found if joined.isoformat() in what]
     assert len(named) == 1, found
     assert bars.Source.IBKR.value in named[0], named
     assert bars.Source.ARCHIVE.value in named[0], named
-    assert audit._audited(store, "LSE", "ZZOK", bars.DAILY) == (8, [])
+    assert audit._audited(store, "LSE", "ZZOK", bars.DAILY) == (8, [], 0)
     real = replace(spliced, real_moves=frozenset({(joined, Decimal("6.5"))}))
     with pytest.MonkeyPatch.context() as patch:
         for held in (real, replace(spliced, leverage=3)):
             patch.setattr(audit, "line_of", lambda *_, held=held: held)
-            assert audit._audited(store, "LSE", "ZZSP", bars.DAILY) == (8, []), held
+            assert audit._audited(store, "LSE", "ZZSP", bars.DAILY) == (8, [], 0), held
 
 
 def test_a_lines_daily_bars_are_judged_once_and_its_intraday_spans_never_counted_as_them(
@@ -525,10 +525,10 @@ def test_the_audit_names_a_pound_lines_day_that_moves_by_the_days_pound_rate(
     with bars.writing(store, bars.Source.STOOQ_DAILY) as round_:
         round_.days(dollars, [bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
         round_.days(fifth, [bar(d, "5.00" if n < 4 else "4.00") for n, d in enumerate(days)])
-    _, found = audit._audited(store, "LSE", "ZZDL", bars.DAILY)
+    _, found, _ = audit._audited(store, "LSE", "ZZDL", bars.DAILY)
     named = [w for w in found if days[4].isoformat() in w and "pound" in w.lower()]
     assert len(named) == 1, found
-    _, real = audit._audited(store, "LSE", "ZZFF", bars.DAILY)
+    _, real, _ = audit._audited(store, "LSE", "ZZFF", bars.DAILY)
     assert not [w for w in real if "pound" in w.lower()], real
 
 
@@ -554,15 +554,41 @@ def test_the_audit_names_dollar_days_by_the_stores_one_rule_and_its_number_moves
     on_day = days[4].isoformat()
 
     monkeypatch.setattr(audit, "line_of", lambda *_: plain)
-    _, found = audit._audited(store, "LSE", "ZZDL", bars.DAILY)
+    _, found, _ = audit._audited(store, "LSE", "ZZDL", bars.DAILY)
     assert len([w for w in found if on_day in w and "dollar" in w.lower()]) == 1, found
 
     requoted = Line("ZZDL", "LSE", "GBP", 1, requoted=frozenset({days[4]}))
     monkeypatch.setattr(audit, "line_of", lambda *_: requoted)
-    _, found = audit._audited(store, "LSE", "ZZDL", bars.DAILY)
+    _, found, _ = audit._audited(store, "LSE", "ZZDL", bars.DAILY)
     assert not [w for w in found if on_day in w and "dollar" in w.lower()], found
 
     assert not hasattr(audit, "DOLLAR_DAY"), "one home for the dollar-day number"
     before = audit._rules()
     monkeypatch.setattr(store_parts, "POUND_DAY", Decimal("0.05"))
     assert audit._rules() != before
+
+
+def test_days_older_than_the_calendar_are_counted_apart_and_never_told_as_faults(
+    tmp_path: Path,
+) -> None:
+    """RB-603: a day no calendar of the store covers cannot be judged, so it is no fault; it is
+    counted in words. A bar on a day the market was shut stays a fault, named as today."""
+    store, line = tmp_path / "bars.db", LINES[0]
+
+    def bar(on: date, price: int) -> Bar:
+        ten = Decimal(price)
+        return Bar(on, ten, ten + 1, ten - 1, ten, 5)
+
+    old = [bar(date(1989, 5, day), 10 + day % 2) for day in (2, 3, 4)]
+    shut = bar(date(2026, 12, 5), 11)  # a Saturday
+    new = [bar(DAY - timedelta(1), 10), bar(DAY, 11)]
+    with bars.writing(store) as round_:
+        round_.daily(line, [*old, bar(date(2026, 12, 4), 10), *new])
+    told = audit.audit(store)
+    assert told.startswith("bars audit: 1 lines, 6 bars, 0 faults"), told
+    assert "3 bars older than the calendar" in told, told
+    with bars.writing(store) as round_:
+        round_.daily(line, [shut])
+    told = audit.audit(store)
+    assert "7 bars, 1 faults (1 is not a closed session" in told, told
+    assert "3 bars older than the calendar" in told, told

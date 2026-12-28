@@ -3,26 +3,36 @@
 from __future__ import annotations
 
 import inspect
+from collections.abc import Iterator, Mapping
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 
+import numpy as np
 import pytest
+from numpy.typing import NDArray
 
 from lab import (
+    judge_again,
     judge_board,
+    judge_catalogue,
     judge_final,
     judge_luck,
     judge_rates,
     judge_rung_luck,
     judge_rung_walk,
+    judge_strategies,
+    judge_tries,
     known_answers,
     rulebook,
     variants,
     worlds,
 )
+from lab.judge_holdings import Holdings
 from lab.judge_kept import Store
 from lab.judge_planted import planted_market
+from lab.worlds import YEAR
 
 market = judge_rung_walk.planted_market
 
@@ -135,3 +145,194 @@ def test_the_walk_rungs_kept_count_is_made_again_when_code_it_reaches_changes(
         assert len(lived) == before + 200, module.__name__
         monkeypatch.undo()
         monkeypatch.setattr(judge_rung_walk, "fitted", lambda *_: _live(lived))
+
+
+def _ruled(
+    decided: NDArray[np.int64], closes: NDArray[np.int64], again: judge_strategies.Again | None
+) -> Holdings:
+    """A rule registered with these decisions, and how it is decided again."""
+    judge_strategies.register("searched rule", closes, decided, warm=1, again=again)
+    return Holdings("searched rule", closes, ())
+
+
+def _walked_market(seed: int) -> NDArray[np.int64]:
+    """Two funds that move apart and cash that pays nothing, twelve years."""
+    rng = np.random.default_rng(seed)
+    moves = np.column_stack([rng.normal(0, 0.01, (12 * YEAR, 2)), np.zeros(12 * YEAR)])
+    closes = np.rint(1_000_000 * np.exp(np.cumsum(moves, axis=0)))
+    return np.asarray(closes, dtype=np.int64)
+
+
+@pytest.fixture(autouse=True)
+def _forgets() -> Iterator[None]:
+    """No made-up rule outlives its test."""
+    yield
+    judge_strategies.REGISTERED.clear()
+
+
+def test_a_registered_rule_that_peeks_a_day_ahead_is_caught_by_deciding_again_on_cut_prices() -> (
+    None
+):
+    """RB-1059: on 20 markets of 20 a rule that holds the fund rising tomorrow, its stored decisions
+    all in order, is refused by name with the day it was caught on; the same rule on yesterday's
+    rise is decided alike on every cut and is read. One registered with no way to be asked again,
+    a planted book, is read and told so."""
+    marks = dict(judge_rung_walk.WALK_MARKS)
+
+    def decide(closes: NDArray[np.int64], ahead: int) -> NDArray[np.int64]:
+        rose = np.zeros(len(closes), dtype=bool)
+        rises = closes[1:, 0] > closes[:-1, 0]
+        if ahead:
+            rose[:-1] = rises  #: tomorrow's
+        else:
+            rose[1:] = rises  #: today's
+        out = np.zeros(closes.shape, dtype=np.int64)
+        out[:, 0] = np.where(rose, 9_000, 0)
+        return out
+
+    def cut(closes: NDArray[np.int64], ahead: int, sessions: int) -> NDArray[np.int64]:
+        return decide(closes[:sessions], ahead)
+
+    for seed in range(20):
+        closes = _walked_market(seed)
+        for ahead in (0, 1):
+            again = judge_strategies.Again(partial(cut, closes, ahead))
+            h = _ruled(decide(closes, ahead), closes, again)
+            if ahead:
+                with pytest.raises(
+                    ValueError, match="searched rule: holdings by day .* later days"
+                ):
+                    judge_rung_walk.read(h, marks)
+            else:
+                assert judge_rung_walk.read(h, marks)[0] is not None, seed
+        assert (
+            judge_rung_walk.words(h)
+            == "walk at its one setting, no other on file, asked for peeking"
+        )
+    _ruled(decide(closes, 1), closes, None)
+    assert judge_rung_walk.words(h).endswith("not asked for peeking")
+
+
+@pytest.mark.parametrize("rate", [0.1, 0.03, 0.01])
+def test_a_rule_that_peeks_and_seldom_buys_is_caught_on_the_days_it_changes_its_mind(
+    rate: float,
+) -> None:
+    """RB-1118: a peek shows only on a cut that ends on a day it bought, and cuts on any day missed
+    one that buys 10, 3 or 1 days in 100. The same rule on a rise already seen is never refused."""
+
+    def decide(closes: NDArray[np.int64], least: float, ahead: int, upto: int) -> NDArray[np.int64]:
+        rose = np.flatnonzero(closes[1:upto, 0] / closes[: upto - 1, 0] > least) + 1 - ahead
+        out = np.zeros((upto, closes.shape[1]), dtype=np.int64)
+        out[rose, 0] = 9_000
+        return out
+
+    for seed in range(300, 310):
+        closes = _walked_market(seed)
+        least = float(np.quantile(closes[1:, 0] / closes[:-1, 0], 1 - rate))
+        for ahead in (0, 1):
+            asked = partial(decide, closes, least, ahead)
+            h = _ruled(asked(len(closes)), closes, judge_strategies.Again(asked))
+            assert (judge_rung_walk.peeks(h) is not None) is bool(ahead), seed
+
+
+def _picked(name: str, seed: int, pays: Mapping[str, float]) -> Holdings:
+    """A name on 25 years, each setting it was searched over holding a line of its own, a yearly
+    Sharpe of `pays` or nothing; the name itself holds its own setting's, or the grid's first."""
+    near = judge_again.searched(name)
+    edge = np.array([*(pays.get(n, 0.0) for n in near), 0.0]) / np.sqrt(YEAR)
+    swing = np.array([0.01] * len(near) + [0.0])
+    noise = np.random.default_rng(seed).standard_normal((25 * YEAR, len(edge)))
+    closes = np.rint(1e6 * np.exp(np.cumsum(swing * (noise + edge), axis=0))).astype(np.int64)
+    held = {n: np.zeros_like(closes) for n in near}
+    for line, grid in enumerate(held.values()):
+        grid[:, line] = 9_000
+    own = held.get(name, next(iter(held.values())))
+    again = judge_strategies.Again(lambda k: own[:k], near, held.__getitem__)
+    judge_strategies.register(name, closes, own, warm=1, again=again)
+    return Holdings(name, closes, ())
+
+
+def test_a_rule_filed_at_one_setting_stands_or_falls_on_its_own_book_never_its_parents() -> None:
+    """RB-1118: a variant filed beside its base was judged on the base's book: a worthless one
+    passed on its parent's edge, a true one fell for want of it. Its row says none was chosen."""
+    name, marks = "trend_50_200[slow=250]", dict(judge_rung_walk.WALK_MARKS)
+    for seed in range(400, 405):
+        for pays in (name, "trend_50_200"):
+            h = _picked(name, seed, {pays: 1.5})
+            assert judge_rung_walk.holdings(h, marks) is (pays == name), (seed, pays)
+    assert "at its own setting, one of 5 on file, none chosen" in judge_rung_walk.words(h)
+
+
+def test_a_grid_of_three_by_three_is_chosen_from_and_not_always_at_its_middle() -> None:
+    """RB-1118: only its middle had most neighbours, so nothing was chosen. Now a stretch at its
+    corner is walked and passes; a peak alone among settings that lose does not."""
+    near, marks = judge_again.searched("cci_trend"), dict(judge_rung_walk.WALK_MARKS)
+    middle, corner = max(near, key=lambda n: len(near[n])), next(iter(near))
+    assert len(near) == 9 and len(near[middle]) == 4
+    for seed, peak in ((500, corner), (501, middle)):
+        stretch = _picked("cci_trend", seed, dict.fromkeys((corner, *near[corner]), 1.5))
+        assert judge_rung_walk.holdings(stretch, marks), seed
+        h = _picked("cci_trend", seed, dict.fromkeys(near, -1.0) | {peak: 1.5})
+        assert not judge_rung_walk.holdings(h, marks), (seed, peak)
+    assert "chosen again each year from 9 settings" in judge_rung_walk.words(h)
+
+
+def test_a_walk_asked_again_at_another_mark_answers_at_that_mark() -> None:
+    """RB-1118: the answer kept was the first mark's, whatever mark was asked next."""
+    h = _picked("trend_50_200", 600, {"trend_50_200": 1.0})
+    assert [judge_rung_walk.read(h, {"mark": m})[1] for m in (3.16, 9.0, 3.16)] == [3.16, 9.0, 3.16]
+
+
+def test_each_year_is_judged_at_the_setting_its_own_past_would_have_chosen() -> None:
+    """RB-1059: of five settings in a row, 1 to 3 earn for eight years and lose after; 5 loses, then
+    earns from the ninth year on. Judged at setting 5, picked with hindsight, the later years looked
+    good. Walked, the first years take setting 2, the middle of the stretch, never 5, till its own
+    past would have; its mark is raised by every setting; and a lone peak is not chosen."""
+    closes = _walked_market(7)
+    n, turn = len(closes), 8 * YEAR
+    spell = np.arange(0, n - 21, 20)  #: twenty sessions at a time, so costs do not eat the gain
+    ahead = closes[spell + 21, 0] > closes[spell + 1, 0]
+    rng = np.random.default_rng(3)
+    grids = {}
+    for setting, (early, late) in enumerate(
+        ((0.75, 0.3), (0.85, 0.3), (0.75, 0.3), (0.5, 0.5), (0.2, 0.95)), start=1
+    ):
+        right = rng.random(len(spell)) < np.where(spell < turn, early, late)
+        grid = np.zeros(closes.shape, dtype=np.int64)
+        held = np.repeat(np.where(right, ahead, ~ahead), 20)
+        grid[: len(held), 0] = np.where(held, 9_000, 0)
+        grids[f"r[n={setting}]"] = grid
+    names = tuple(grids)
+    near = {a: tuple(names[j] for j in (i - 1, i + 1) if 0 <= j < 5) for i, a in enumerate(names)}
+    last = names[-1]
+    again = judge_strategies.Again(lambda k: grids[last][:k], near, grids.__getitem__)
+    h = _ruled(grids[last], closes, again)
+    marks = dict(judge_rung_walk.WALK_MARKS)
+    walked, whole = judge_rung_walk.chosen(h, again), h.own_book()[0]
+    middle = h.own_book(judge_strategies.as_held(grids[names[1]]))[0]
+    first = slice(5 * YEAR + 1, turn)
+    assert np.array_equal(walked.returns[first], middle.returns[first])
+    part = slice(5 * YEAR, None)
+    assert walked.returns[part].mean() < whole.returns[part].mean()
+    figure, mark = judge_rung_walk.read(h, marks)
+    assert mark == max(3.16, judge_tries.mark(5)) and figure is not None
+    assert not judge_rung_walk.holdings(h, marks)
+    assert "chosen again each year from 5 settings" in judge_rung_walk.words(h)
+
+
+def test_the_settings_a_rule_was_searched_over_are_its_own_rows_or_the_ones_filed_beside_it() -> (
+    None
+):
+    """A ranged row's settings are its variants, each beside those one step away; a rule with others
+    filed beside it as rules is searched over those; a rule of one setting over none. Asked at one
+    of them on the funds' own bars it decides as the board has it decide."""
+    book = rulebook.specs()
+    ranged = next(n for n in judge_catalogue.fed() if n in book and len(book[n].ranges) == 2)
+    got = judge_again.searched(ranged)
+    assert set(got) == {v.spec.name for v in variants.variants(book[ranged])}
+    assert all(1 <= len(beside) <= 4 for beside in got.values())
+    assert judge_again.searched(next(iter(got))) == got, "a setting's walk is its row's"
+    filed = judge_again.searched("trend_50_200[fast=40]")
+    assert len(filed) >= 3 and filed["trend_50_200[fast=40]"] == ("trend_50_200",)
+    one = next(n for n, spec in book.items() if not spec.ranges)
+    assert judge_again.searched(one) == {} == judge_again.searched("dual momentum")

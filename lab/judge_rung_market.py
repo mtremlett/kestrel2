@@ -1,11 +1,11 @@
 """judge_rung_market - the market rung of the new ladder: what is left of the daily book after the
-market's share, and again after its own lines held equally, must each stand 2 widened errors above
-nothing, both read on the days the lines are judged. Its column is frozen in `placed()`.
+market's share. Its column is frozen in `placed()`.
 
-The market is the grid's first fund, traded or not. A strategy's book must stand beside every fund
-of the grid held equally, as it always has, and beside the funds it traded itself: past its share of
-them all together, and, of two or more, past them held equally and as it held them (RB-506). Asked
-alike for paper and for real money."""
+The planted markets of that column are asked it twice, after the market's share and after the lines
+held equally, 2 widened errors above nothing each. A strategy is asked it once (`holdings`, O742):
+past its share of the grid's first fund, traded or not, and of every fund it held, all together; it
+is not asked to beat those funds held equally. It votes on real money alone: the paper door asks
+costs, and a better Sharpe than holding the same funds (`judge_final`)."""
 
 from __future__ import annotations
 
@@ -26,7 +26,9 @@ from lab.worlds import SIDE_SWING, SWING, YEAR, Plant, StrategyMarket, World, st
 MARKET_MARKS = (
     ("left", 2.0),
 )  #: widened errors above nothing, after the market and after the lines
-BATCH_MARK = NormalDist().inv_cdf(1 - 0.05 / 33)  #: 5% over the 33 cards filed (O742)
+#: the least the rung asks of a strategy, 5% over the 33 cards first filed (O742); a real one is
+#: asked what the count of all ever tried comes to (`judge_catalogue_tries.real_money`)
+BATCH_MARK = NormalDist().inv_cdf(1 - 0.05 / 33)
 JOIN = 500  #: sessions a line is held back from the judged days, its rise or fall inside them
 #: the strategies it is asked: (link to the market, true edge, what line 3 does before it joins,
 #: the market's own yearly Sharpe); a rising market is where a ride earns on its own book
@@ -193,8 +195,9 @@ def left(h: Holdings) -> tuple[float, float] | None:
 
 def holdings(h: Holdings, marks: dict[str, float]) -> bool:
     """This rung asked of a strategy's own holdings, the one proof (his 23 Dec, O742): what is left
-    of its book once SPY, the first fund, and every fund it held are taken off together stands
-    `BATCH_MARK` errors above nothing and is at least `MIN_GAIN` a year. A fixed mix of them has
-    nothing left; a book in more than one of them is not asked to beat holding them at its risk."""
+    of its book once SPY, the first fund, and every fund it held are taken off together stands its
+    mark of errors above nothing, never under `BATCH_MARK`, and is at least `MIN_GAIN` a year. A
+    fixed mix of them has nothing left; a book in more than one of them is not asked to beat holding
+    them at its risk."""
     got = left(h)
     return got is not None and got[0] >= max(marks["left"], BATCH_MARK) and got[1] >= MIN_GAIN

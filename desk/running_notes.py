@@ -98,8 +98,9 @@ def _note(root: Path, now: datetime, what: str, words: str) -> None:
     today = [n for n in notes(root) if (n.what, n.at.date()) == (what, now.date())]
     if what.split()[0] in ONCE and today:
         return
-    if what == RECOVERED and today and today[-1].words == words:  #: the same put-right again
-        return
+    named_for_today = now.date().isoformat() in what  #: a note of this day, by its name
+    if (what == RECOVERED or named_for_today) and today and today[-1].words == words:
+        return  #: the same put-right, or the same day's words, again
     if path.exists():
         with path.open(newline="", encoding="utf-8") as kept:
             if next(csv.reader(kept), None) != list(HEAD):

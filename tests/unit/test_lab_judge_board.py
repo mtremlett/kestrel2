@@ -19,6 +19,7 @@ from test_lab_card_board import _write, cards, store  # noqa: F401 - asked for b
 from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import (
+    history_bars,
     judge,
     judge_board_crash,
     judge_book,
@@ -98,7 +99,8 @@ FOUR = {
     "idle": _only(-1),
 }
 RUN = date(2026, 12, 14)
-DAYS = [d for d in (date(2010, 1, 1) + timedelta(n) for n in range(3700)) if d.weekday() < 5]
+FROM = history_bars.SEALED_TO - timedelta(3699)  #: ten years, to the last day a history is due
+DAYS = [d for d in (FROM + timedelta(n) for n in range(3700)) if d.weekday() < 5]
 STAGGER = 3  #: the funds start on different days, the last latest
 
 
@@ -146,7 +148,7 @@ def built() -> Iterator[Built]:
     mp.setattr(judge_final, "SAME", -math.inf)  #: the door's holding test has its own (O734)
     lines = jb.funds()
     rng = np.random.default_rng(7)
-    cut = sum(d.year < 2015 for d in DAYS)
+    cut = sum(d < DAYS[-1] - timedelta(5 * 365) for d in DAYS)
     drift = [0.0] * 10
     drift[2], drift[9] = 0.0016, 0.0001  # fund 2 clearly beats the market, fund 0
     sd = [0.01] * 9 + [0.001]
@@ -405,8 +407,23 @@ def test_the_board_asks_each_strategys_own_holdings_whether_they_keep_the_accoun
     assert "stress yes (most 0.65)" in built.rows["strong"]
     assert "alive yes (sessions 252.0)" in built.rows["strong"]
     assert "command yes (refused 0.0)" in built.rows["strong"]
-    assert "(mark 3.16) [walk: nothing was chosen, no proof]" in built.rows["strong"]
+    assert "(mark 3.16) [walk: of one setting nothing was chosen, no proof]" in built.rows["strong"]
     assert "0 rungs still to come" in built.rows["strong"]
+
+
+def test_a_rule_whose_setting_the_walk_chose_is_not_said_to_have_chosen_nothing() -> None:
+    up = tuple(r for r in jb.BOARD_RUNGS if r.name == "walk")
+    closes = np.full((3, 2), 100, dtype=np.int64)
+    asked, label = np.zeros_like(closes), "of one setting nothing was chosen"
+    near = {"r[a]": ("r[b]",), "r[b]": ("r[a]",)}
+    try:
+        for name, chose in (("r", True), ("r[a]", False)):
+            again = judge_strategies.Again(lambda k: asked[:k], near, lambda _: asked)
+            judge_strategies.register(name, closes, asked, again=again)
+            said = jb._cells(name, up, {"walk": jb.Cell(True, RUN)})
+            assert "walk yes (" in said and (label in said) is not chose, said
+    finally:
+        judge_strategies.REGISTERED.clear()
 
 
 def test_each_strategys_board_row_ends_with_its_final_answer_or_names_the_rungs_still_to_come(
