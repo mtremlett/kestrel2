@@ -201,3 +201,36 @@ def test_the_page_command_gives_a_tickers_page_over_its_hours_in_a_file_named_fo
     hold = float(early[-1].close) / float(early[0].open) * (1 - grid_search.LEG) ** 2
     covered = len({h.start.date() for h in early})
     assert f"holding the line {hold ** (YEAR / covered) - 1:.1%} a year" in text
+
+
+def test_the_every_family_page_opens_with_the_tickers_top_three_across_all_families(
+    tmp_path: Path,
+) -> None:
+    """`write_every` opens with the three highest yearly returns over every family's rows chosen
+    on the earlier days, each naming its family, setting and stop, each the best of all the
+    families' tries together; each family's own page follows."""
+    families = {"ema_cross": SETTINGS, "roc": ((10, 0), (20, 5), (50, 10), (100, 2))}
+    bars = _walk(3, 1000)
+    first = bars[800].day
+    early = bars[:800]
+    pooled = []
+    total = 0
+    for family, settings in families.items():
+        found = grid_search.search(family, early, settings, tmp_path / f"{family}.jsonl")
+        total += found.tried
+        pooled += [(family, r) for r in found.rows if r.yearly is not None and r.fall is not None]
+    ranked = sorted(pooled, key=lambda p: p[1].yearly or 0.0, reverse=True)[:3]
+    assert len(ranked) == 3
+    written = ticker_page.write_every("XYZ", bars, families, tmp_path / "pages", first)
+    opening = written.read_text(encoding="utf-8").split("\n\n")[0].splitlines()
+    assert "every family" in opening[0], opening[0]
+    tops = [ln for ln in opening if ln[:3] in ("1. ", "2. ", "3. ")]
+    assert len(tops) == 3, opening
+    for i, (line, (_, best)) in enumerate(zip(tops, ranked, strict=True), 1):
+        named = [
+            f"{i}. {f} {r.setting} stop {r.stop}: {r.yearly:.1%} a year"
+            for f, r in pooled
+            if f"{r.yearly:.1%}" == f"{best.yearly:.1%}"
+        ]
+        assert any(line.startswith(n) for n in named), line
+        assert f"best of {total} tries" in line, line
