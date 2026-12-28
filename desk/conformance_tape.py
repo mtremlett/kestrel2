@@ -40,6 +40,10 @@ CODE_TRIES = 2  #: of one order code in a day: the roll call, and one more if it
 #: desk's first round there is no room: New York's begins as it opens, and before 09:00 4 of 20
 #: of London's test buys filled, 334 of 341 after. So it is next after it (December's: 09:01-09:11).
 ROLL_CALL = {"london": hour(9, 30), "us": hour(15, 0)}
+#: THE ROTA (RB-1115, 28 Dec): a session's turn is its open (ROLL_CALL), middle or close hour (UK),
+#: in that order from ROTA_FROM, counted in the market's own sessions; never by chance.
+ROTA = {"london": (hour(12), hour(14)), "us": (hour(17, 30), hour(19, 30))}
+ROTA_FROM = date(2026, 12, 29)
 #: The files an order goes through: a change to one is owed a run of its own.
 ORDER_FILES = "book* broker clearance conformance* gateway kill order* paper placing* restop"
 ORDER_CODE = hashlib.sha256(  #: a hash of them as this run loaded them, kept in its end mark
@@ -111,6 +115,18 @@ def made(root: Path, market: str, now: datetime) -> tuple[str, bool]:
         return "today's run is made, clean", True
     spent = len(ours) >= CODE_TRIES or len(ran) >= RUNS_A_DAY
     return f"{len(ran)} runs are made today, none clean of the order code as it is" * spent, False
+
+
+def turn(market: str, session: venues.Hours) -> datetime:
+    """From when the market's run of this session may begin. A turn too late for a round to fall
+    between it and the last moment a run may begin before the close gives way to the open's."""
+    day = venues.uk_time(session.open)
+    held = venues.sessions(MARKETS[market], ROTA_FROM, day.date())
+    hours = (ROLL_CALL[market], *ROTA[market])
+    at = datetime.combine(day.date(), hours[max(len(held) - 1, 0) % len(hours)], day.tzinfo)
+    if at + RUN_LONGEST + EVERY > session.close:
+        at = datetime.combine(day.date(), ROLL_CALL[market], day.tzinfo)
+    return at
 
 
 def round_at(now: datetime, lead: int) -> bool:
@@ -244,7 +260,7 @@ def _after(was: Streak, market: str, when: datetime, said: str) -> Streak:
 
 
 def _stalled(market: str, begun: datetime | None, now: datetime) -> timedelta | None:
-    """How long the market's roll call has been owed today with no run begun, from its hour, when
+    """How long the market's roll call has been owed today with no run begun, from its turn, when
     that is two rounds (EVERY) or more; else None. A day whose run was begun is owed no other."""
     hours = venues.open_at(MARKETS[market], now)
     if hours is None or now >= hours.close or round_at(now, LEAD):
@@ -252,7 +268,7 @@ def _stalled(market: str, begun: datetime | None, now: datetime) -> timedelta | 
     uk = venues.uk_time(now)
     if begun and venues.uk_time(begun).date() == uk.date():
         return None
-    since = max(datetime.combine(uk.date(), ROLL_CALL[market], uk.tzinfo), hours.open)
+    since = max(turn(market, hours), hours.open)
     return now - since if now - since >= 2 * EVERY else None
 
 

@@ -29,7 +29,7 @@ and its client's orders are not seen by this run's door (its Door's apart), so i
 quiet read the account as this desk's own; it ends flat in its own lines, and a desk holding
 found changed at its end is named a FIRST-LIGHT FAULT. It never begins within ten minutes of
 a desk round, or in one (ROUNDS): the desk's round has the account. THE ROLL CALL (his 22 Dec):
-one clean run a market a day, next after the desk's first round there (tape.ROLL_CALL), a second
+one clean run a market a day, from its turn of the rota (tape.turn: open, middle, close), a second
 try when it was not clean, one more after the order code changed (tape.made).
 
 NOTHING IS DONE, code 0: the market is not in continuous trading, a desk round is near, or no run
@@ -219,8 +219,8 @@ def _barred(
         return True, NOTHING.format(market, f"{VENUES[venue]} closes at {hours.close:%H:%M} UTC")
     if tape.round_at(now, tape.LEAD):
         return True, NOTHING.format(market, "a desk round runs 08:00-08:30 and 14:30-15:00")
-    if venues.uk_time(now).time() < tape.ROLL_CALL[market]:
-        return True, NOTHING.format(market, "the desk's first round goes before the day's run")
+    if now < (at := tape.turn(market, hours)):
+        return True, NOTHING.format(market, f"the day's run waits for its turn, {at:%H:%M} UK")
     owed_none, clean = tape.made(root, market, now)
     if owed_none:  #: after a clean run no share is left to book: the broker is not asked
         return True, NOTHING.format(market, owed_none) + _said(() if clean else book_died())

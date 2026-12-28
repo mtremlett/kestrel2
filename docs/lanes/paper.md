@@ -742,8 +742,18 @@ known, never nil. Check: `tests/unit/test_running_say_soak.py`.
   day with nothing dealt names what is held and says "nothing dealt today", no cost. A held line
   whose market is shut today is listed if another of the soak's markets trades (option: leave it
   out, which could read as sold).
+- 28 Dec 2026, the order test's rota: open, middle, close in turn, each market counting its own
+  sessions from 29 December (option: one shared count of days, which skips turns at a holiday). A
+  turn that leaves no 15-minute round before the last start (30 minutes before the close) uses the
+  open's hour: half days, and New York's close turn in the weeks it shuts at 20:00 UK.
+  Check: `tests/unit/test_conformance_rota.py`.
 
 ## The parts of the day no order test has proven (28 Dec 2026)
 A clean run proves the third of its market's session it was begun in (an early close cuts the
 thirds of the shorter day; the closing auction is the close's) for seven days. No ledger names all
 six: not proven is never silence. Check: `tests/unit/test_conformance_parts_of_day_told.py`.
+
+## The intraday soak's own switch (28 Dec 2026)
+The file `intraday-soak-on-paper` in the desk's folder trades the intraday machinery tests with the
+daily zoo off; the rehearsal rehearses it too (option: leave the rehearsal out, which would pass a
+day the desk then trades differently). Check: `tests/unit/test_running_notes_soak_switch.py`.
