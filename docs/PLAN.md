@@ -459,6 +459,12 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Seen failing: 28 Dec 2026, read on main, a batch's record counts its pages and bars but holds no time for them, and batches are still sized by a fixed figure measured from 9 to 13 December.
   Done when: the test runs a batch on a made-up clock at two seconds a page and reads two seconds for each page asked, thirty pages a minute, and the same figure in the words said; with one page left unanswered, that page's time is counted and the page is not.
   {id: data-history-fill-keeps-the-brokers-true-speed; outcome: ag; goal: enabler; files: desk/store_fill.py, tests/unit/test_store_fill_speed.py; evidence: his-2026-12-23; check: tests/unit/test_store_fill_speed.py::test_a_batch_keeps_the_seconds_its_pages_took_and_the_pages_answered_a_minute}
+- [ ] **URGENT A stretch of days held in another unit can be taken out of what is read, so the NVDA 1999 and MSTR 2000 to 2002 closes no longer mislead the backtest (re-cut of data-stray-unit-stretches-of-nvda-and-mstr-withdrawn)**
+  URGENT: the backtest and the ladder read these closes today. Re-cut of set-aside data-stray-unit-stretches-of-nvda-and-mstr-withdrawn, which gave no failing test; this one gives it. Part of RB-854. The run that writes to the real store is the runner seat's.
+  Must be true: told to withdraw a stretch, the repair command asks no price source, says by what factor the stretch stands from the days either side, and shows each day it would take out. Only when also told to write are those days read by nothing, their old rows kept and noted. A day in the normal unit, a fall of a third in one day, and a lasting change of level such as a split are left alone.
+  Seen failing: 26 Dec 2026, a dry look at the live store: the repair command refused both stretches whole, so the stray closes stayed.
+  Done when: the test plants three days ten times under their neighbours and sees them told with their factor, untouched until told to write, then read by nothing with every row still kept, while a one-day fall of a third stays and a lasting change of level is refused.
+  {id: data-withdraw-a-stretch-held-in-another-unit; outcome: ag; goal: AG; files: desk/store_repair.py, tests/unit/test_store_repair_stray.py; evidence: his-2026-12-22; check: tests/unit/test_store_repair_stray.py::test_a_stretch_in_another_unit_is_withdrawn_and_noted}
 
 ## Phase 2 — the money path, in simulation
 
