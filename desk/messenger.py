@@ -335,7 +335,11 @@ def _goal(last: day.Record) -> str:
         far = goal - profit
         return f"£{abs(far):,.2f} {'short of' if far > 0 else 'over'} £{goal:,}"
 
-    told = f"🎯 {gap(100)} a day; {gap(1000)}"
+    from desk.command import CAPITAL  #: command imports this
+    from desk.risk import TRADING_DAYS_A_YEAR
+
+    yearly = profit * TRADING_DAYS_A_YEAR / CAPITAL * 100
+    told = f"🎯 {gap(100)} a day; {gap(1000)}\n📈 {yearly:.1f}% a year on the £{CAPITAL:,} pot"
     if profit >= 100:
         return told
     before = profit + last.costs.total
