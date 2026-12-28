@@ -69,6 +69,20 @@ def test_a_stretch_in_another_unit_is_withdrawn_and_noted(
     assert f"FACTOR {LINE.symbol}: x9.951" in capsys.readouterr().out
 
     split = _store(tmp_path / "split", "100 101 10 10.1 10.2 10.3 10.4 10.5")
-    told = [LINE.symbol, str(DAYS[2]), str(DAYS[4]), "WITHDRAW", "WRITE"]
+    told = [LINE.symbol, str(DAYS[1]), str(DAYS[7]), "WITHDRAW", "WRITE"]
     assert store_repair.main(split, told, _unasked) == 1
     assert _read(split) == DAYS
+
+    twice = _store(tmp_path / "twice", "100 10 100 100 10 100 100 100")
+    told = [LINE.symbol, str(DAYS[2]), str(DAYS[4]), "WITHDRAW", "WRITE"]
+    assert store_repair.main(twice, told, _unasked) == 0
+    assert _read(twice) == [*DAYS[:4], *DAYS[5:]]
+
+    told = [LINE.symbol, str(DAYS[0]), str(DAYS[7]), "WITHDRAW", "WRITE"]
+    for name, closes in (
+        ("begins", "10 100 100 10 100 100 100 100"),
+        ("both", "10 100 100 100 100 100 100 10"),
+    ):
+        doubtful = _store(tmp_path / name, closes)
+        assert store_repair.main(doubtful, told, _unasked) == 1
+        assert _read(doubtful) == DAYS

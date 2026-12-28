@@ -324,25 +324,48 @@ def _scan(store: Path) -> int:
     return 0
 
 
+def _levels(bars_read: Sequence[Bar]) -> list[Sequence[Bar]]:
+    """The days cut wherever a close is in another unit than the day before it."""
+    cuts = [
+        at
+        for at in range(1, len(bars_read))
+        if _off(bars_read[at].close, [bars_read[at - 1].close])
+    ]
+    return [bars_read[a:b] for a, b in zip([0, *cuts], [*cuts, len(bars_read)], strict=True)]
+
+
+def _returns(levels: Sequence[Sequence[Bar]], at: int) -> bool:
+    """Whether a level stands off days either side of it that are in one unit."""
+    if not 0 < at < len(levels) - 1:
+        return False
+    before, after = levels[at - 1][-1].close, levels[at + 1][0].close
+    return not _off(after, [before]) and all(_off(b.close, [before, after]) for b in levels[at])
+
+
 def _strays(
     bars_read: Sequence[Bar], first: date, last: date
 ) -> list[tuple[Decimal, Sequence[Bar]]]:
-    """Each run of days from first to last in another unit than the read days either side of it,
-    with the factor it stands from them. A level that never comes back is no run."""
+    """Each run of days from first to last in another unit, with the factor it stands from the
+    days around it. Levels that come and go together are judged by the days outside them all:
+    none unless those agree and outnumber the strays. A level that never comes back is no run."""
+    levels = _levels(bars_read)
     found: list[tuple[Decimal, Sequence[Bar]]] = []
-    at = 1
-    while at < len(bars_read):
-        before = bars_read[at - 1].close
-        end = at
-        while end < len(bars_read) and _off(bars_read[end].close, [before]):
+    start = 1
+    while start < len(levels):
+        end = start
+        while _returns(levels, end):
             end += 1
-        run = bars_read[at:end]
-        if run and end < len(bars_read) and first <= run[0].day and run[-1].day <= last:
-            sides = [before, bars_read[end].close]
-            if all(_off(bar.close, sides) for bar in run):
-                found.append((median(b.close for b in run) / median(sides), run))
-                at = end
-        at += 1
+        if end > start:
+            sides = [levels[start - 1][-1].close, levels[end][0].close]
+            runs = [r for r in levels[start:end] if all(_off(b.close, sides) for b in r)]
+            sound = len(levels[start - 1]) + len(levels[end])
+            if not _off(sides[1], sides[:1]) and sum(map(len, runs)) < sound:
+                found += [
+                    (median(b.close for b in run) / median(sides), run)
+                    for run in runs
+                    if first <= run[0].day and run[-1].day <= last
+                ]
+        start = end + 1
     return found
 
 

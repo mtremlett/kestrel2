@@ -291,7 +291,10 @@ The reader of the regulator's own file is removed (its site is not a listed addr
 `python -m desk.store_repair SYMBOL FIRST LAST WITHDRAW [WRITE]`. A stretch is days over 3 times
 off the read day before and the one after it, the stretch itself within FIRST to LAST. Options
 for a stretch with no day on one side (the start of a history): (a) judge it by one side;
-(b) refuse. Took (b): one side cannot tell a stray from a split. The held broker-silence ruling
+(b) refuse. Took (b): one side cannot tell a stray from a split. After the review block: levels
+that come and go together are judged by the days outside them all, and refused unless those agree
+and outnumber the strays (options: judge each by its neighbours, which withdrew sound days; or
+refuse every such group, which left plain strays in). The held broker-silence ruling
 needs no build (entry above).
 
 ### 2026-12-28 — a company's filings asked of the listed free service (RB-1087)
