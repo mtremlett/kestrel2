@@ -23,6 +23,7 @@ from desk.lines import Line
 from desk.orders import Sale, Settings, atr, is_zoo, stop_under
 from desk.store import Bar
 from desk.store_parts import astray
+from desk.strategy import STRATEGIES
 
 T = TypeVar("T")
 STOPS_FILE = "stops-owed.txt"  #: one line a change: the day, owed or done, the venue
@@ -103,6 +104,12 @@ def _trail(line: Line, seen: Sequence[Bar], entered: date, at: Decimal) -> Decim
     return max((x for x in levels if x is not None), default=None)
 
 
+def _five(order_id: str) -> bool:
+    """Whether the buy's order names one of the five frozen strategies: it keeps every share and
+    its first stop as it rises, and leaves by its own rule's sell or that stop (his 22 Dec)."""
+    return order_id.split("-")[1:2] != [] and order_id.split("-")[1] in STRATEGIES
+
+
 def _level(name: str, line: Line, fill: Decimal, kept: Decimal | None) -> Decimal:
     """The level a buy's stop is due: 10% under its fill, or, for a zoo buy, the tighter level its
     rule kept that is still under the fill: a zoo rule's stop is never loosened to the floor."""
@@ -160,7 +167,7 @@ def _due(
         was = kept.get(name := f"{order_id}-stop")
         line = named[symbol]
         seen = bars.get(line, ())
-        trail = _trail(line, seen, entered, at)
+        trail = None if _five(order_id) else _trail(line, seen, entered, at)
         fresh = not seen or entered >= seen[-1].day
         under = _level(name, line, at, was)
         if (
@@ -399,7 +406,7 @@ def _profits(
         closed = [bar for bar in bars.get(named[symbol], ()) if bar.day <= day]
         if book.kind(order_id) != "desk" or not closed or closed[-1].day < entered:
             continue
-        if order_id.split("-")[1:2] == [HOLDING_PART]:
+        if order_id.split("-")[1:2] == [HOLDING_PART] or _five(order_id):
             continue
         if (risk := kept.get(f"{order_id}-risk")) is None:
             words = f"{order_id}-tp1: no first stop to measure R by: no profit taken"
@@ -525,9 +532,9 @@ def move(
     moves nothing. The stop moved is the side's of the buy (zoo or desk). A held line not in
     `lines` is one fault on the round's answers (_unlisted); a line whose side rests no stop of
     its own (IDTL, 4 Dec: the other side's guarded it) is left to the day's list (day._bare);
-    either way every other line still moves. A desk buy's stop also ratchets to the
-    chandelier of the `bars` given (never lower than the stop resting). Given the `settings`
-    too (and the round's answers, `round_`, to add each sale's to), a desk buy also takes its
+    either way every other line still moves. A desk buy outside the five (_five) also ratchets
+    its stop to the chandelier of the `bars` given (never lower than the stop resting). Given the
+    `settings` too (and the round's answers, `round_`, to add each sale's to), it also takes its
     profit in thirds (_profits) while `selling`, its sales dated the session `day` decided on, a
     disagreement at the broker told by `tell`. R is kept before a stop rises to the trail, so a
     buy held before its R was first kept still has its first stop to measure R by.
