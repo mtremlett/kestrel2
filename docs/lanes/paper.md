@@ -786,3 +786,15 @@ gateway down) is not named here. Option: name each line (too long for a phone). 
   the busiest geared line offered; the other four stay on plain lines. Options: that, or let a geared
   line take the four kinds too (a 5x line could then take most sessions). Chosen: the fifth turn.
   Geared lines are offered only beside a free plain one, so "no plain line" stays the fault it was.
+
+## The week's kept and broken trades (29 Dec 2026, RB-795)
+Its own message after the evening's on the week's last trading day, so a holiday Friday still tells
+it (option: inside the evening's five phone lines, which would push causes out). A trade is a line
+from held to none, as the daily review counts it; one with no kept size or day is said as not
+judged, never as kept. Check: `tests/unit/test_trade_review_week.py`.
+
+## A part-filled buy whose cancel is refused (29 Dec 2026, RB-249)
+Its shares are put under the buy's stop before the refusal goes on; the larger stop waiting on the
+buy is then cancelled, as the card says (option: keep it for the rest, which could leave stops for
+more shares than are held). The rest is cancelled at the next step. None filled, or a line not long:
+no stop is sent. Check: `tests/unit/test_placing_part_fill.py`.

@@ -12,8 +12,8 @@ environment names (KESTREL2_DATA), with the desk's own capital and the pound's r
 adds the night's one record to the desk's folder, red or green. Its answer is the night in words,
 and the code is 0 for a green night, 1 for a red one. A deep run appends its words as one line to
 the deep record the pre-flight reads (`DEEP_RECORD`), `RED: ` first when it is red.
-A --full night first rehearses the restart and lost broker link drills (desk.drills): a broken
-one is named in its words and makes it red.
+A --full night first rehearses the restart, lost broker link and go-flat drills (desk.drills):
+a broken one is named in its words and makes it red.
 
 THE DEEP RUN (--full, --soak) ends in named lines more, none left out (`DEEP`). STRESS: the saved
 history lived once in its true order through the money path, and the yardstick's worst days told,
@@ -326,7 +326,7 @@ def main(
 
 
 def _drilled(argv: Sequence[str], root: Path, now: datetime) -> list[str]:
-    """A full night's two drills (desk.drills), each broken one printed as it is found."""
+    """A full night's drills (desk.drills), each broken one printed as it is found."""
     broken = drills.rehearse(root, now) if argv == ["--full"] else []
     sys.stdout.write("".join(f"{words}\n" for words in broken))
     return broken

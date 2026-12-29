@@ -382,11 +382,40 @@ Decided on his standing ruling ("always go with recommended"). A notice is Alpha
 services' "error" words as a notice (rejected: a bad question would be owed for ever). Owed
 questions are asked at the next run, oldest day first, and are not asked twice in that run.
 
+## 29 Dec: the London bond, gilt and cash funds (data-london-hedged-bond-gilt-and-cash-funds...)
+AGBP, VAGP, IGLS, IGLT, INXG and CSH2 are on the research list in pounds, studied, never traded.
+The first night's fetch is the proof the archive names each; a refusal is named in its words.
+His ruling on data-quality-broker-silence ("always go with recommended"): already recorded above
+as met on main, nothing changed.
+
+## 29 Dec: the scan names one-day jumps (data-repair-scan-names-a-jump-that-comes-straight-back)
+"More than a quarter" is strict, above the higher or below the lower of the two days either side;
+those two count as within a quarter measured from the earlier. `SCAN` is told as the one word it
+was, so the spike days print after the dollar days. A first or last held day is not judged.
+His ruling on data-quality-broker-silence ("always go with recommended"): already met on main,
+nothing changed.
+
+## 29 Dec: US listing status kept each evening (data-us-listing-status-kept-each-evening-...)
+Decided on his standing ruling ("always go with recommended"). Options: (a) judge each state's answer
+alone; (b) know no symbol until both the listed and the left list have been had. Took (b): half a list
+would read a leaver as never there. Both come from one run: a later run with only one list leaves
+the last complete pair standing (blind review of #8754). A ticker both left and listed again reads
+as listed; one left twice takes the later day; a left one told with no day, or in a row cut short
+before it, stays in the raw answer only.
+His ruling, "always go with recommended", on data-quality-broker-silence, handed again as
+"runner ops: claim gap ... the fix is reopened from 1b68873b": the pattern-15 line naming
+`desk/backfill.py` is on main, the box is ticked and its check is on main: nothing to reopen.
+
+**29 Dec, data-audit-names-untraded-days-between-traded-days:** Decided on his standing ruling ("always go with recommended"). "The broker's" means IBKR paper and the old desk's two ibkr_store sources; every other source is free. "Day before and after" are the held days either side. A run of two or more untraded days is not named (the box asks both sides traded). Also the ruling handed over for data-quality-broker-silence: nothing to build, the pattern-15 twin line naming `desk/backfill.py` and `test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it` are on main. Check: `test_the_audit_names_a_free_sources_untraded_day_between_two_traded_days`.
+
 ## 29 Dec: a free five-minute price far off the held ones (data-free-five-minute-price-far-off-held-refused)
 Decided on his standing ruling ("always go with recommended"). "Far off" is a high or low over
-three times above, or under a third of, the middle close held for that UTC day. The broker's
-own bars and the two-minute and ten-minute fold of them are not judged, and a day with nothing
-held is not judged. It is judged where answers enter (`bars.keep`). Options: judge every
+three times above, or under a third of, the middle of the broker's closes held for that UTC day, or with
+none the newest daily close held before the day: a free bar never sets what free bars are
+judged by, so a bad first one cannot refuse the true ones after it. The broker's own bars and
+the two-minute and ten-minute fold of them are not judged; with neither close held the day
+cannot be judged and is kept. It is judged where answers enter (`bars.keep`). Options: judge every
 five-minute write (rejected: the old desk import and the broker's writers go round `keep`, and
-the store's own contract writes such values); judge against any one held bar (rejected: one bad
-bar held would let the next in).
+the store's own contract writes such values); judge against the day's held free bars (rejected by the
+blind review: one bad bar arriving first would lock the true ones out); judge against any one
+held bar (rejected: one bad bar held would let the next in).

@@ -7,11 +7,14 @@ error's kind and words, and the next step is lived all the same; one that failed
 was open is a lost round. What the stretch did is then
 read from what the desk itself wrote: the orders its book says may have reached the broker in
 the stretch, and whether that day's record counts by the desk's own verdict (no record: it
-does not count), and why it does not, in the words the desk sends him that evening."""
+does not count), and why it does not, in the words the desk sends him that evening.
+Run as a command, it says how many of December's eighteen real faults a rehearsal lives
+(DECEMBER, in the order of the 22 December review), and names each that none does."""
 
 from __future__ import annotations
 
 import logging
+import sys
 from dataclasses import dataclass, replace
 from datetime import datetime
 
@@ -20,6 +23,65 @@ from desk.book_fills import positions
 from desk.command import EVERY  #: how often the runner asks the desk for a step
 from desk.day_parts import records
 from desk.running_notes import VENUES, Desk
+
+GATE_FAULTS = 15  #: the faults of December's eighteen the A-GATE asks the rehearsals to live
+_STEP = "tests/unit/test_running"  #: where the scenes of the desk's own step stand
+
+
+@dataclass(frozen=True)
+class Fault:
+    """One of December's real paper faults, and the one test that lives it."""
+
+    number: int  #: its row in the review of 22 December
+    words: str  #: the fault in plain words
+    scene: str = ""  #: "file::test" living it through the desk's step or send; "" if none does
+
+
+DECEMBER = (
+    Fault(1, "1 Dec: a zoo order failed, the gateway unable to connect"),
+    Fault(2, "4 Dec: two stops on one line stopped the rounds"),
+    Fault(
+        3,
+        "4 to 18 Dec: a lost link or data farm failed rounds",
+        f"{_STEP}.py::test_a_step_that_fails_tells_him_once_and_is_an_error_and_a_silent_"
+        "gateway_is_his",
+    ),
+    Fault(4, "5 Dec: the gateway refused for three hours, and a cancel was refused"),
+    Fault(5, "7 Dec: the pre-flight was not ready, a stop's shares not the holding's"),
+    Fault(6, "7 and 8 Dec: no US bars were held, and reads timed out"),
+    Fault(7, "8 Dec: the ledger sold more than it bought, and rounds failed"),
+    Fault(
+        8,
+        "15 Dec: an order test's buy timed out and was left unbooked",
+        "tests/unit/test_rehearse_stalls.py::test_shares_a_timed_out_order_test_left_"
+        "unbooked_go_to_its_own_book_never_the_desks",
+    ),
+    Fault(9, "16 to 18 Dec: unbooked order-test shares left three mornings not clean"),
+    Fault(10, "18 to 21 Dec: the loss limit could not be judged after a withheld day"),
+    Fault(11, "21 Dec: a price check went falsely red, pence set against pounds"),
+    Fault(12, "21 Dec: a sale was accepted and never filled, and London's order tests stopped"),
+    Fault(13, "21 Dec: the zoo rules judged nothing, with no fresh bar"),
+    Fault(
+        14,
+        "21 and 22 Dec: a history fill held the price store locked",
+        "tests/unit/test_rehearse.py::test_a_rehearsal_counts_the_rounds_lost_while_the_"
+        "price_store_is_locked_and_the_market_open",
+    ),
+    Fault(15, "22 Dec: prices were collected for the wrong session"),
+    Fault(
+        16,
+        "22 Dec: one undelivered phone message failed a round",
+        f"{_STEP}_phone.py::test_every_trading_step_is_done_whatever_his_phone_does_and_"
+        "each_message_goes_once",
+    ),
+    Fault(17, "18 Dec on: the index filter refused the buys, leaving days with no order"),
+    Fault(
+        18,
+        "19 Dec: orders an order test left resting stood at the desk's first step",
+        f"{_STEP}.py::test_an_order_test_leftover_is_cancelled_by_the_days_first_step_"
+        "before_any_order",
+    ),
+)
 
 
 @dataclass(frozen=True)
@@ -69,3 +131,17 @@ def lived(desk: Desk, start: datetime, end: datetime) -> Lived:
     why = day_told.lost(desk.root, kept[-1]) if kept else f"{start:%a %d %b} has no record"
     held = positions(desk.root)
     return Lived(steps, tuple(faults), sent, counts, tuple(told), held, stopped, why)
+
+
+def main() -> int:
+    """Say how many of December's faults are lived and name the rest; 1 while under the mark."""
+    missing = [f for f in DECEMBER if not f.scene]
+    lived_ = len(DECEMBER) - len(missing)
+    said = f"The rehearsals live {lived_} of {len(DECEMBER)} December faults; {GATE_FAULTS} needed."
+    rest = [f"No rehearsal: {fault.number}. {fault.words}" for fault in missing]
+    sys.stdout.write("".join(f"{line}\n" for line in (said, *rest)))
+    return int(lived_ < GATE_FAULTS)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

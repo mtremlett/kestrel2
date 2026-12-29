@@ -1,11 +1,12 @@
 """collector - THE FREE COLLECTOR: `python -m desk.collector`, run once a day (R-RUNNER-15). It
 asks the free tiers the desk already holds a key for, a few dozen calls a day, and keeps
 what they say before any use is made of it, because history a free tier does not keep cannot
-be bought back (BIC-06, DAT-01). Six kinds of fact land in the one store (the long database
+be bought back (BIC-06, DAT-01). Seven kinds of fact land in the one store (the long database
 of desk.bars): a PRICE second opinion on each US line's last session (Massive, Tiingo; EODHD one
 London line a day), MACRO series (FRED, BLS, BEA, EIA), EARNINGS dates (Finnhub), a company's
 past QUARTERS of earnings (Alpha Vantage, desk.earnings_history), its past DIVIDENDS (the same,
-desk.dividends) and NEWS with the moment each was published (Finnhub, Marketaux, GNews). Every
+desk.dividends), NEWS with the moment each was published (Finnhub, Marketaux, GNews) and the
+LISTING status of every American symbol, listed and left (Alpha Vantage; `listed`). Every
 answer is also kept raw and timestamped, under its source and subject; a notice of a limit is
 not one: its question is owed (desk.free_asks) and asked first at the next run. A PRICE is kept
 as the vendor told it and, beside that, turned once into its line's currency by the unit the
@@ -49,6 +50,8 @@ from desk.lines import LINES
 
 Ask = Callable[[str], bytes]
 PRICE, MACRO, EARNINGS, NEWS = "price", "macro", "earnings", "news"
+LISTING = "listing"  #: a symbol, listed or left, with the day it left
+LISTING_SOURCE = "alphavantage-listing"
 FIRST_PRINT = "first"  #: a macro figure as first published, kept with its release day
 FIRST_SERIES = (  #: the figures waiting strategies read as first published
     "RSAFS INDPRO HOUST PERMIT UNRATE CCSA NFCI HTRUCKSSAAR USCONS TEMPHELPS"
@@ -244,6 +247,22 @@ def _earnings_read(_: str, answer: Any, _day: date) -> Iterator[Fact]:
             yield Fact(EARNINGS, row["symbol"], row["date"], row.get("hour") or "")
 
 
+def _listing(key: str, _: date) -> Iterator[tuple[str, str]]:
+    address = "https://www.alphavantage.co/query?function=LISTING_STATUS"
+    for state in ("active", "delisted"):
+        yield state, f"{address}&state={state}&apikey={key}"
+
+
+def _listing_read(state: str, answer: Any, _: date) -> Iterator[Fact]:
+    """A left symbol told with no day is in the raw answer only: when it left is not known."""
+    if not answer:  # the whole market is never empty: a fault's words read as no rows
+        raise ValueError("a listing answer with no symbol")
+    for row in answer:
+        left = "" if state == "active" else row["delistingDate"]
+        if state == "active" or left not in (None, "", "null"):
+            yield Fact(LISTING, row["symbol"], left, state)
+
+
 def _page(subject: str, address: str) -> Callable[[str, date], Iterator[tuple[str, str]]]:
     """A question that is the same every day: its subject and its address, the key put last."""
     return lambda key, _day: iter([(subject, address + key)])
@@ -288,6 +307,7 @@ SOURCES = (
     ),
     Source("fred-first", "FRED", FIRST_PRINT, _fred_first, _first_read),
     Source("bls", "BLS", MACRO, _bls, _bls_read),
+    Source(LISTING_SOURCE, "ALPHAVANTAGE", LISTING, _listing, _listing_read, _csv),
     Source("eia", "EIA", MACRO, _eia, _eia_read),
     Source("bea", "BEA", MACRO, _bea, _bea_read),
     Source("finnhub", "FINNHUB", EARNINGS, _earnings, _earnings_read),
@@ -583,6 +603,31 @@ def macro(root: Path, series: str, moment: datetime) -> tuple[tuple[date, Decima
             (date.fromisoformat(f"{at}-01" if len(at) == 7 else at), v) for at, v in held.items()
         )
     )
+
+
+def listed(root: Path, moment: datetime) -> dict[str, date | None]:
+    """Every American symbol as the collector knew it at a moment: a listed one with no last
+    day, a left one with the day it left. From the newest run by then that had both lists, never
+    one list of one run beside the other of another; before such a run, none is known."""
+    if moment.tzinfo is None:
+        raise ValueError(f"a moment in no time zone: {moment}")
+    source = next(source for source in SOURCES if source.name == LISTING_SOURCE)
+    address = (root / bars.HISTORY).as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(address, uri=True, timeout=bars.WAIT)) as store:
+        newest = store.execute(  # one run's answers share their fetch time
+            "SELECT subject, body FROM raw WHERE source = ?1 AND fetched = (SELECT fetched"
+            " FROM raw WHERE source = ?1 AND fetched <= ?2 GROUP BY fetched"
+            " HAVING count(DISTINCT subject) = 2 ORDER BY fetched DESC LIMIT 1)"
+            " ORDER BY subject DESC",  # left first: listed again is listed
+            (source.name, moment.astimezone(UTC).isoformat()),
+        ).fetchall()
+    symbols: dict[str, date | None] = {}
+    for state, body in newest:
+        for fact in source.read(state, source.parse(body), moment.date()):
+            last = date.fromisoformat(fact.at) if fact.at else None
+            held = symbols.get(fact.subject)
+            symbols[fact.subject] = max(held, last) if held and last else last
+    return symbols
 
 
 def first_prints(root: Path, series: str, day: date) -> tuple[tuple[date, Decimal, date], ...]:

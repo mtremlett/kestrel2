@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -19,13 +20,19 @@ BUSY, DEAR, CHEAP = POUNDS[:3]
 DOLLAR = next(x for x in PLAIN if x.currency == "USD")
 #: each line's close and the shares it traded
 LAST = {BUSY: (50, 100_000), DEAR: (200, 10), CHEAP: (5, 10), DOLLAR: (40, 10)}
+GEARED = next(x for x in LINES if x.symbol == "3LGO")
+LAST[GEARED] = (100, 1_000_000)  #: it trades the most money of all
 FX = {"GBP": Decimal(1), "USD": Decimal("0.8")}
-DAYS = (date(2026, 12, 29), date(2026, 12, 30), date(2026, 12, 31), date(2027, 1, 4))
+DAYS = (
+    date(2026, 12, 29),
+    date(2026, 12, 30),
+    date(2026, 12, 31),
+    date(2027, 1, 4),
+    date(2027, 1, 5),
+)
 
 
-def test_four_sessions_buy_the_busiest_the_dearest_the_cheapest_and_the_dollar_line(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def _rota(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Callable[[date, list[Line]], Line]:
     def saved(
         _home: Path, day: date, lines: list[Line]
     ) -> tuple[dict[Line, tuple[Bar, ...]], set[Line]]:
@@ -46,8 +53,24 @@ def test_four_sessions_buy_the_busiest_the_dearest_the_cheapest_and_the_dollar_l
         run = conformance.plan(lines, REFERENCE[0], day, FX, "1000", tmp_path)
         return run.second.line
 
-    bought = [buys(day, list(LAST)) for day in DAYS]
+    return buys
+
+
+def test_four_sessions_buy_the_busiest_the_dearest_the_cheapest_and_the_dollar_line(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    buys = _rota(monkeypatch, tmp_path)
+    bought = [buys(day, list(LAST)) for day in DAYS[:4]]
     assert [x.symbol for x in bought] == [x.symbol for x in (BUSY, DEAR, CHEAP, DOLLAR)]
     #: a turn with no line of its kind takes the busiest: here no dollar line
     assert buys(DAYS[3], [BUSY, DEAR, CHEAP]) == BUSY
     assert buys(date(2026, 12, 23), list(LAST)) == BUSY  #: before the rota's first turn
+
+
+def test_the_fifth_session_buys_a_geared_line_and_no_other_turn_does(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    buys = _rota(monkeypatch, tmp_path)
+    assert [buys(day, list(LAST)) == GEARED for day in DAYS] == [False] * 4 + [True]
+    #: no geared line free: the fifth and the tenth turn take the busiest, the rota five long
+    assert [buys(x, [BUSY, DEAR, CHEAP]) for x in (DAYS[4], date(2027, 1, 12))] == [BUSY] * 2

@@ -14,7 +14,7 @@ from test_strategy import _walk
 
 from desk.spans import Timed
 from desk.store import Bar
-from lab import cell, grid_queue, grid_search, search_waves, universe
+from lab import cell, grid_judge, grid_queue, grid_search, search_waves, universe
 from lab.grid_finds import Found, Kind
 from lab.rung import Answer
 
@@ -217,13 +217,13 @@ def test_each_kept_setting_is_answered_on_the_picking_years_and_the_later_years_
     thin = _turns(early, ("0.02", "0.04")) + _turns(range(1010, 1130, 12), ("0.02", "0.04"))
     unworked = grid_search.Row((40,), "fixed", (), None, None, None, None, "floating point")
     rows = [_row(30, winner), _row(10, loser), _row(50, thin), unworked]
-    assert grid_queue.halves(rows, bars) == {
+    assert grid_judge.halves(rows, bars) == {
         ("fixed", (30,)): (Answer.PASS, Answer.PASS),
         ("fixed", (10,)): (Answer.FAIL, Answer.FAIL),
         ("fixed", (50,)): (Answer.PASS, Answer.THIN),
     }
     level = _turns(early, ("0.002", "0.002")) + _turns(late, ("0.002", "0.002"))
-    assert grid_queue.halves([_row(20, level)], bars) == {}
+    assert grid_judge.halves([_row(20, level)], bars) == {}
 
 
 def _hours(n: int) -> list[Timed]:
@@ -313,7 +313,13 @@ def test_a_kept_file_already_judged_and_unchanged_is_not_judged_again(
     monkeypatch.setattr(grid_search, "LEG", grid_search.LEG * 2)
     assert judged() == both
     needs = {"desk/orders.py", "lab/cell.py", "lab/grid_search.py", "lab/judge_book.py"}
-    needs |= {"lab/grid_finds.py", "lab/grid_queue.py", "lab/plateau.py", "lab/rung.py"}
+    needs |= {
+        "lab/grid_judge.py",
+        "lab/grid_finds.py",
+        "lab/grid_queue.py",
+        "lab/plateau.py",
+        "lab/rung.py",
+    }
     assert needs <= set(cell.reached(cell.ROOT, "lab.grid_queue"))
     monkeypatch.setitem(cell.RUNGS, "lab.grid_queue", "a judge changed anywhere it reaches")
     assert judged() == both

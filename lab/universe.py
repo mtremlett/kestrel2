@@ -319,6 +319,9 @@ YARDSTICKS = _lines("LSE", "ISF")
 BROADS = _lines("US", "EWU DBC DBA DBB DBE DBP FXF FXY FXE UUP FEZ PALL ICF RWX IEV GSG")
 BROADS += _lines("LSE", "VUSA SGLN IWDP ERNS XMWX")
 BROADS += _lines("LSE", "IDTL EIMI CBU7 CMOD", currency="USD")
+#: The plan's core, studied and never traded (RB-517): bonds hedged to the pound, gilt funds of
+#: short, ordinary and index-linked kinds, and a sterling cash fund.
+BROADS += _lines("LSE", "AGBP VAGP IGLS IGLT INXG CSH2")
 #: The American funds waiting strategy cards read (root-blocker rows 515, 659, 660): country funds,
 #: the petrol fund, two times funds and, signed as ProShares' fund pages state them, inverse ones.
 BROADS += _lines("US", "UGA EWA EWD EWH EWK EWL EWM EWN EWO EWP EWQ EWS EWW EZA EPI EIS ECH TUR")
