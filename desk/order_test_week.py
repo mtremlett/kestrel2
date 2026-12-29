@@ -32,9 +32,10 @@ def tell(root: Path, now: datetime, post: messenger.Post) -> None:
         words = f"🧪 No clean order test in the last 7 days: {gaps}."
         messenger.send(root, now, f"order-test-week {today}", words, post)
     proven = tape.lines_proven(runs, now)
-    traded_kinds = {_kind(x) for x in lines.LINES if x.symbol in proven}
-    london = dict.fromkeys(_kind(x) for x in lines.LINES if x.venue == tape.MARKETS["london"])
-    if untried := ", ".join(kind for kind in london if kind not in traded_kinds):
+    london = [x for x in lines.LINES if x.venue == tape.MARKETS["london"]]
+    traded_kinds = {_kind(x) for x in london if x.symbol in proven}
+    kinds = dict.fromkeys(_kind(x) for x in london)
+    if untried := ", ".join(kind for kind in kinds if kind not in traded_kinds):
         words = f"🧪 London line kinds not order-tested in the last 7 days: {untried}."
         messenger.send(root, now, f"order-test-kinds {today}", words, post)
 

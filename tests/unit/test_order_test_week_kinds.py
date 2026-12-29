@@ -26,6 +26,8 @@ def _week(data: Path, lines: tuple[str, ...], failed: tuple[str, ...] = ()) -> N
         for line in lines:
             said = f"CONFORMANCE London: 6 of 6 steps done on {line}, each recorded."
             rows.writerow((at, "london", said))
+        said = "CONFORMANCE New York: 6 of 6 steps done on AAPL, each recorded."
+        rows.writerow((at, "us", said))  # a clean dollar line, not London's
         for line in failed:
             said = f"CONFORMANCE London: 5 of 6 steps done on {line}, FAILED: the sale."
             rows.writerow((at, "london", said))
