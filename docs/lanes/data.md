@@ -338,3 +338,15 @@ import the board's limit (taken: one home) or call the board's `_opens` (refused
 other causes too). Ruling under his "please always go with recommended to avoid waiting for me to
 attend" on data-quality-broker-silence: already met on main (the pattern-15 line names
 `desk/backfill.py`); nothing built for it here.
+
+## 28 Dec: past company earnings (data-past-earnings-asked-by-the-evening-collection)
+Options: ask all seven companies each evening (rejected: nine calls in a few seconds of a free
+tier) or one a weekday in turn (taken: each company every seven weekdays). Companies are the US
+lines whose `underlying` is themselves. Its facts are kind `quarter`, never `earnings`.
+
+## 28 Dec: the broker-silence wait (data-quality-broker-silence)
+Taken for the operator by his standing ruling ("always go with recommended"): "runner ops: claim
+gap data-quality-broker-silence lists docs/FAILURE_PATTERNS.md, which no lane may change; the
+coordinator writes the pattern-15 twin line naming `desk/backfill.py` on main, then the box's
+files become desk/backfill.py, tests/unit/test_backfill.py and the fix is reopened from
+1b68873b". Main already holds that line (the entry above): nothing left to build here.
