@@ -312,7 +312,9 @@ class _Look:
                 self.note(f"Take-profit {now.taken} was counted with no price at it: put right")
             if ask is not None and part:
                 least = ask.base * (3 - n) / 3
-                ask = replace(ask, leaves=max(ask.leaves, least)) if n else None
+                leaves = max(ask.leaves, least)
+                kind = _kind_of(s.held.shares - leaves, ask.base)
+                ask = replace(ask, kind=kind, leaves=leaves) if n else None
             now = replace(now, taken=n, ask=ask, ended=ended)  #: the base stays: he may have sold
             if self.now.ended and n:
                 now = self._still_due(now, n)
@@ -328,7 +330,7 @@ class _Look:
             return now
         by = self._by(self._proof(n))
         self.note(f"It did reach take-profit {n}{by}: that sale stands")
-        kind = Kind.TWO if n == 2 else Kind.THIRD
+        kind = _kind_of(s.held.shares - leaves, base)
         return replace(now, base=base, ask=Ask(kind, leaves, base, s.until or s.day))
 
     def _proof(self, n: int) -> Hit | None:
@@ -475,7 +477,7 @@ class _Look:
                 #: never more than a third a take-profit, what he sold on a count since
                 #: withdrawn counted in
                 leaves = max(left - (hits - was) * base / 3, base * (3 - hits) / 3)
-                kind = Kind.TWO if held - leaves > base / 2 else Kind.THIRD
+                kind = _kind_of(held - leaves, base)
                 due: Ask | None = Ask(kind, leaves, base, s.until or s.day)
                 if held <= leaves + PER_CENT * base:
                     due = None
@@ -549,6 +551,11 @@ class _Look:
         covered = sum((n for _, n in s.stops), ZERO) + part + self._waiting()
         levels = tuple(sorted(at for at, _ in s.stops)) if covered > s.held.shares else ()
         return levels, self._limits()
+
+
+def _kind_of(part: Decimal, base: Decimal) -> Kind:
+    """A sale at a take-profit by its size: over half of what it was reckoned on is two thirds."""
+    return Kind.TWO if part > base / 2 else Kind.THIRD
 
 
 def _plan_anew(now: Mind) -> Mind:

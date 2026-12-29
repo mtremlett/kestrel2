@@ -61,6 +61,22 @@ def test_a_third_is_asked_only_on_a_named_price_that_reached_the_take_profit() -
         now = sold.look("104.60")
         assert now.order.kind not in (Kind.THIRD, Kind.TWO, Kind.ALL), "sold twice"
 
+    #: two thirds cut to what is proved: it is a third, and lapses in that name
+    for taken, shares, price in ((2, D(10), "104.60"), (3, D(20) / 3, "108.60")):
+        cut = Told()
+        cut.look("100")
+        cut.seen = replace(cut.seen, held=replace(HELD, shares=shares))
+        cut.look("100")
+        assert cut.mind is not None
+        two = None if taken == 3 else Ask(Kind.TWO, D(10) / 3, D(10), AT.date(), True)
+        kept = packed(replace(cut.mind, taken=taken, ended=taken == 3, base=D(10), ask=two))
+        kept.pop("hit", None)
+        cut.mind = unpacked(kept)
+        assert cut.look(price).order.kind is Kind.THIRD
+        later = cut.look("101", day=date(2026, 12, 30))
+        words = " ".join(text for _, text in later.events)
+        assert "The third asked for" in words, words
+
     told = Told()
     told.look("100")
     hit = told.look("104.60")
