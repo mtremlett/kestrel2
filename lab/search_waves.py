@@ -65,10 +65,13 @@ def _kept(file: Path) -> tuple[Got, int]:
 
 
 def kept_files(folder: Path) -> list[tuple[Path, list[str]]]:
-    """A folder's kept files by name, each with its venue, symbol and any frame as named; a
-    file named for no line is none."""
-    named = [(file, file.stem.split("-")[1:]) for file in sorted(folder.glob("*.jsonl"))]
-    return [(file, where) for file, where in named if len(where) in (2, 3)]
+    """A folder's kept files in the waves' order, a family that is no wave after them all and
+    each family's by name, each with its venue, symbol and any frame as named; a file named for
+    no line is none."""
+    turn = {family: at for at, family in enumerate(WAVES)}
+    named = [(file, file.stem.split("-")) for file in sorted(folder.glob("*.jsonl"))]
+    named.sort(key=lambda each: turn.get(each[1][0], len(turn)))
+    return [(file, where) for file, (_, *where) in named if len(where) in (2, 3)]
 
 
 def holding(held: Sequence[Priced]) -> float:
