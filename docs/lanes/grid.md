@@ -795,3 +795,6 @@ runner (job on current main, wait set to the restart date plus 7 days).
   a file it cannot judge named and the command red. grid-week's held restart (his "always go with
   recommended": restart the grid week job from current main, re-date its wait to restart + 7 days):
   runner ops and docs/PLAN.md, neither a lane's; not done here, left to the runner.
+## 29 Dec - the queue leaves out a half of all-equal gains (still a try); grid-week order:
+- "restart the grid week job on current main, re-date grid-week's wait" ("always go with
+  recommended"): needs the runner and docs/PLAN.md, barred to a lane; left to runner ops.

@@ -12,6 +12,7 @@ centre, and a find goes on the list with the count of every row the file holds. 
 or straddling the cut, is counted in neither third.
 The plateau is judged on the neighbourhood the family's wave declares (`lab/search_waves.py`):
 other settings the file holds are tries only, and a file holding none of it is refused.
+A setting with a half whose trades all gained the same is left out of the judging, still a try.
 A line's file of another frame (`-1h`, `-4h`, `-1wk`) is judged alike on that frame's sealed
 bars, named for the frame; a find on bars under an hour is a lead only, never listed.
 `python -m lab.grid_queue` judges the data folder's grind on sealed prices; a file it cannot judge
@@ -196,6 +197,12 @@ def _unvarying(trades: Sequence[Made]) -> bool:
     return len(trades) > 1 and len({sold / bought for _, _, bought, sold in trades}) == 1
 
 
+def _workable(trades: Sequence[Made], bars: Sequence[object]) -> bool:
+    """Neither half's trades all gained the same."""
+    cut = len(bars) * 2 // 3
+    return not any(_unvarying(_part(trades, cut, n)) for n in (0, 1))
+
+
 def halves(
     rows: Sequence[grid_search.Row], bars: Sequence[Bar], base: Cell | None = None
 ) -> dict[tuple[str, Setting], tuple[rung.Answer, rung.Answer]]:
@@ -204,11 +211,10 @@ def halves(
     whose trades all gained the same) is left out. The cell
     is the caller's, or the first family's on the first line of the universe."""
     cell = base or Cell(NAMING_FAMILY, universe.UNIVERSE[0], bars[0].day, bars[-1].day)
-    cut = len(bars) * 2 // 3
     kept = [
         (r.setting, r.stop, _closed(r))
         for r in rows
-        if not r.refused and not any(_unvarying(_part(_closed(r), cut, n)) for n in (0, 1))
+        if not r.refused and _workable(_closed(r), bars)
     ]
     return {k: (a.answer, b.answer) for k, (a, b) in _both(cell, "halves", kept, bars).items()}
 
@@ -255,7 +261,7 @@ def _judge_file(
         raise ValueError(f"{file}: holds no setting of its neighbourhood: not judged")
     grid: Grid = search_waves.GRIDS[family]
     base = Cell(family, line, day_of(bars[0]), day_of(bars[-1]))
-    both = _both(base, key, near, bars)
+    both = _both(base, key, [row for row in near if _workable(row[2], bars)], bars)
     finds: list[Entry] = []
     for stop in dict.fromkeys(stop for _, stop, _ in near):
         picking = {setting: v[0] for (kept, setting), v in both.items() if kept == stop}
