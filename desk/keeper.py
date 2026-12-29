@@ -24,6 +24,7 @@ from desk import (
     archive,
     bars,
     carry,
+    fallbacks,
     history,
     history_write,
     keeper_live,
@@ -143,6 +144,7 @@ def _refresh(
     refused = {ln.symbol for ln, a in answers.items() if isinstance(a, Refused) and ln not in heard}
     given = {line: answer for line, answer in answers.items() if line.symbol not in refused}
     found, notes = _kept_in(hot, given if same else answers, readied, first, last is not None)
+    _keep_fallbacks(hot, answers, first)
     parked = {
         symbol: why for symbol, why in before.items() if symbol not in {ln.symbol for ln in given}
     }
@@ -160,6 +162,25 @@ def _refresh(
     )
     _record(folder, kept)
     return kept
+
+
+def _keep_fallbacks(
+    hot: Path, answers: Mapping[Line, object], first: Mapping[Line, object]
+) -> None:
+    """Each line's newest archive day now held from a lower source, though the broker was asked
+    for it, kept with the broker's words (RB-1181: no fallback loses the broker's reason)."""
+    for line, ibkr in first.items():
+        theirs = answers.get(line)
+        if not isinstance(theirs, tuple) or not theirs:
+            continue
+        day = theirs[-1].day
+        try:
+            source = bars.by_day(hot, line).get(day)
+        except (LookupError, FileNotFoundError):  # a line never written holds nothing
+            continue
+        if source is not None and source != bars.Source.IBKR:
+            said = ibkr.reason if isinstance(ibkr, Refused) else "it gave no bar for the day"
+            fallbacks.keep(hot, line, day, source, [f"ibkr: {said}"])
 
 
 def _both(

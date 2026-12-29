@@ -842,3 +842,33 @@ def test_a_daily_move_over_three_times_no_split_explains_is_refused_on_entry(
     with bars.writing(tmp_path / "split.db", Source.IBKR) as held:
         held.days(split, [bar(tue - timedelta(1), "1000"), bar(tue + timedelta(1), "1000")])
         assert held.days(split, [bar(tue, "100")]) == 1  # a recorded split is not judged
+
+
+def test_a_free_sources_five_minute_price_far_off_the_held_ones_is_refused_and_named(
+    tmp_path: Path,
+) -> None:
+    """RB-703: a planted split and jump are each refused at the one door, the broker's not."""
+    spy = next(line for line in LINES if line.symbol == "SPY")
+    store, first = tmp_path / bars.LIVE, datetime(2026, 11, 16, 14, 30, tzinfo=UTC)
+
+    def five(n: int, price: int) -> Five:
+        return Five(first + n * timedelta(minutes=5), *(Decimal(price),) * 4, 1000)
+
+    bars.keep(store, {spy: [five(0, 600), five(1, 601)]}, Source.IBKR)
+    said = bars.keep(store, {spy: [five(0, 600), five(2, 3000), five(3, 120), five(4, 602)]})
+    held = bars.five(store, spy, first, first + timedelta(hours=1))
+    assert [bar.close for bar in held] == [600, 601, 602]
+    assert [why.split()[4] for why in said[spy] if "not kept" in why] == ["14:40", "14:45"]
+    assert not any("differ" in why for why in said[spy])  # a refused bar gave way to nothing
+    assert bars.keep(store, {spy: [five(5, 3000)]}, Source.IBKR)[spy] == ()  # as before
+    split = replace(spy, splits=frozenset({(first.date(), Decimal(5))}))
+    assert bars.keep(store, {split: [five(6, 120)]})[split] == ()  # on record: not judged
+    fresh = tmp_path / "fresh" / bars.LIVE  # an empty day: the bad bar comes first
+    with bars.writing(fresh, Source.IBKR) as round_:
+        round_.days(spy, [Bar(first.date() - timedelta(3), *(Decimal(600),) * 4, 1000)])
+    assert "not kept" in bars.keep(fresh, {spy: [five(0, 3000)]})[spy][0]
+    assert bars.keep(fresh, {spy: [five(1, 600)]})[spy] == ()
+    bare = tmp_path / "bare" / bars.LIVE  # no close to judge by: nothing locks the day
+    bars.keep(bare, {spy: [five(0, 3000)]})
+    bars.keep(bare, {spy: [five(1, 600)]})
+    assert len(bars.five(bare, spy, first, first + timedelta(hours=1))) == 2
