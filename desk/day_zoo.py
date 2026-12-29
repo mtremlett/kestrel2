@@ -178,9 +178,8 @@ def _zoo_buy(
     holder and stop apart), sized on the zoo's side, within its pounds."""
     held, name = book.positions(root), order_id_of(d)
     mine = book.side(root, held, name)
-    if no := refusal(root, name, line, mine, bars, by_symbol):
-        return book.Sent(name, 0, *no)
-    if no := sold_refusal(root, name, d.symbol, day, ("zoo", "inc", "desk")):
+    no = refusal(root, name, line, mine, bars, by_symbol)
+    if no := no or sold_refusal(root, name, d.symbol, day, ("zoo", "inc", "desk")):
         return book.Sent(name, 0, *no)
     try:
         level = zoo_level(line, price[0], bars)

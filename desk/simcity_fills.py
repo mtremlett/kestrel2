@@ -62,9 +62,7 @@ class Rules:
 
     zoo_atr: date = date.min  #: a zoo buy rests 2 ATR under, the floor before it (money-zoo-stops)
     lock: date = date.min  #: a raised desk stop may be the gain's lock (STP-03)
-    tiered: date = (
-        date.min
-    )  #: the Tiered fee's first day: a London buy before it paid the fixed one
+    tiered: date = date.min  #: the Tiered fee's first day: a London buy before paid the fixed one
     grid: date = date.min  #: a trail is floored onto the price grid from here; before, unrounded
 
 
