@@ -144,7 +144,7 @@ SITES = dict(
             ("keeper_round._upheld", "bars_form.marked"),
             ("keeper_round._upheld",),
             ("bars_form._barred", "bars_form.restated"),
-            ("bars_form.barred", "bars_form.marked"),
+            ("bars_form.unlifted", "bars_form.marked"),
         ),
         strict=True,
     )

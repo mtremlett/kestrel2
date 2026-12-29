@@ -39,9 +39,7 @@ def same(held: Sequence[str | int], given: Row) -> bool:
     return prices == [Decimal(p) for p in given[:4]] and held[4] == given[4]
 
 
-def _holding(
-    held: sqlite3.Connection, key: tuple[str, str, str], ats: Sequence[int]
-) -> dict[int, tuple[Any, ...]]:
+def _holding(held: sqlite3.Connection, key: Key, ats: Sequence[int]) -> dict[int, tuple[Any, ...]]:
     """The rows held for a line's span between the first and last of the days given, marked
     withdrawn or not."""
     lo, hi = min(ats, default=0), max(ats, default=0)
@@ -56,21 +54,15 @@ def _barred(source: str, now: dict[int, tuple[Any, ...]]) -> set[int]:
     return {at for at, r in now.items() if r[6] == RANKED[0].value}
 
 
-def barred(
-    held: sqlite3.Connection, source: str, key: tuple[str, str, str], ats: Sequence[int]
+def unlifted(
+    held: sqlite3.Connection, source: Source, key: Key, bars: list[tuple[int, Any]], over: set[int]
 ) -> set[int]:
-    """Of the days given, those a daily write from `source` may not take (see `_barred`)."""
-    return _barred(source, _holding(held, key, ats)) & set(ats)
-
-
-def repeated(
-    held: sqlite3.Connection, source: Source, key: Key, bars: Sequence[tuple[int, Any]]
-) -> set[int]:
-    """The days a source other than the broker only says again: prices and volume as held."""
-    if source in BROKER_FIVES:
-        return set()
+    """The days whose withdrawn mark a daily write leaves: one it may not take (`_barred`) unless
+    in `over`, and one a source other than the broker only says again: prices and volume as held."""
     now = _holding(held, key, [at for at, _ in bars])
-    return {at for at, b in bars if at in now and same(now[at][1:6], entered(b))}
+    said = [] if source in BROKER_FIVES else [(at, b) for at, b in bars if at in now]
+    again = {at for at, b in said if same(now[at][1:6], entered(b))}
+    return _barred(source.value, now) - over | again
 
 
 def marked(held: sqlite3.Connection, key: Key, back: set[int], gone: set[int]) -> None:
@@ -88,7 +80,7 @@ def marked(held: sqlite3.Connection, key: Key, back: set[int], gone: set[int]) -
 def restated(
     held: sqlite3.Connection,
     source: str,
-    key: tuple[str, str, str],
+    key: Key,
     prices: list[tuple[int, Row]],
     rows: list[tuple[Any, ...]],
     over: bool = False,

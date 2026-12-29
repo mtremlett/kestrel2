@@ -30,3 +30,12 @@ def test_a_withdrawn_day_the_archive_only_repeats_stays_withdrawn(tmp_path: Path
     with bars.writing(store, Source.IBKR) as round_:
         round_.daily(LINE, [days[1]])
     assert [b.day for b in bars.daily(store, LINE)] == [b.day for b in days]
+    other = replace(days[1], volume=7)
+    with bars.writing(store, Source.IBKR) as round_:
+        round_.daily(LINE, [], withdrawn=[second])
+    with bars.writing(store) as round_:
+        round_.daily(LINE, [other])  # the broker's own day: the archive's answer is not taken
+    assert second not in {b.day for b in bars.daily(store, LINE)}
+    with bars.writing(store) as round_:
+        round_.daily(LINE, [other], over_broker=[second])
+    assert other in bars.daily(store, LINE)
