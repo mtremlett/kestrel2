@@ -38,7 +38,11 @@ ALARMS = (
     UNCLEAN,
     TROUBLE,
     RECOVERED,
-    *"stop-refused disagree gap stranger halt".split(),
+    "stop-refused",
+    "disagree",
+    "gap",
+    "stranger",
+    "halt",
 )
 DROPPED_LINK = ("Disconnected", "Timeout", "Connection")  #: an error so named: the link dropped
 WHY = ((True, "the broker link dropped or fell silent"), (False, "a step of the desk failed"))
