@@ -45,6 +45,26 @@ def test_labels_are_the_hand_worked_ones_and_future_blind(monkeypatch: pytest.Mo
         weather.trend(_bars(1, 2, 3)[::-1])
 
 
+def test_chop_labels_are_the_hand_worked_ones_and_future_blind(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(weather, "CHOP_WINDOW", 3)
+    monkeypatch.setattr(weather, "CHOP_LIMIT", Decimal("0.5"))
+    closes = (10, 11, 10, 11, 12, 13, 12)
+    #: net move over the last three moves against the path travelled: 1/3, 1/3, 3/3, 1/3
+    by_hand = ["warming", "warming", "warming", "choppy", "choppy", "trending", "choppy"]
+    labels = weather.chop(_bars(*closes))
+    assert list(labels.values()) == by_hand
+    assert list(weather.chop(_bars(*closes[:5])).values()) == by_hand[:5]
+    # a straight fall gets somewhere; a flat line does not; exactly the limit is trending
+    last = [list(weather.chop(_bars(*c)).values())[-1] for c in ((13, 12, 11, 10), (9, 9, 9, 9))]
+    assert last == ["trending", "choppy"]
+    assert list(weather.chop(_bars(10, 13, 11, 11)).values())[-1] == "choppy"
+    assert list(weather.chop(_bars(10, 13, 12, 12)).values())[-1] == "trending"
+    with pytest.raises(ValueError, match="oldest first"):
+        weather.chop(_bars(1, 2, 3, 4)[::-1])
+
+
 def test_every_regime_and_weather_module_is_read_by_the_ladder() -> None:
     lab = Path(weather.__file__).parent
     named = {p.stem for p in lab.glob("*.py") if "regime" in p.stem or "weather" in p.stem}

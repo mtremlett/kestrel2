@@ -183,7 +183,9 @@ def test_what_was_stated_is_green_and_each_fault_is_red_by_name() -> None:
     )
 
 
-def test_a_rung_that_refuses_fewer_than_stated_is_red_by_name() -> None:
+def test_a_rung_that_refuses_fewer_than_stated_is_red_by_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The other side of every band: coin tosses no longer refused though another rung still stops
     them, an edge refused less often, a rung gone from the board, and more edges passing."""
     good = _as_stated()
@@ -199,12 +201,52 @@ def test_a_rung_that_refuses_fewer_than_stated_is_red_by_name() -> None:
     assert known_answers.faults(without("no-skill", "chance")) == (
         "chance lets books of no skill by: refused 0 of 20 no-skill, at least 18",
     )
-    gone = without("no-skill", "walk")
-    left = tuple(r for r in ASKED if r != "walk")
+    gone = without("no-skill", "market")
+    left = tuple(r for r in ASKED if r != "market")
     gone = gone | {"no-skill": tuple(a._replace(asked=left) for a in gone["no-skill"])}
-    assert known_answers.faults(gone)[0].startswith("walk lets books of no skill by")
+    assert known_answers.faults(gone)[0].startswith("market lets books of no skill by")
+    fewer = known_answers.SAID_BEFOREHAND["edge-1.0"]._replace(passes=(0, 9))
+    monkeypatch.setitem(known_answers.SAID_BEFOREHAND, "edge-1.0", fewer)
     more = good | {"edge-1.0": tuple(a._replace(verdict=Verdict.PASSED) for a in good["edge-1.0"])}
     assert known_answers.faults(more) == ("20 of 20 edge-1.0 books pass, at most 9",)
+
+
+def test_a_coin_toss_is_kept_from_real_money_by_a_rung_that_votes_and_its_silence_is_red() -> None:
+    """What four rungs refuse of coin tosses is stated, and only the market and chance of them
+    vote (O742, RB-1092). Once both let coin tosses by, the ladder's own join gives them real
+    money: red. A walk that refuses them again, or a true 1.0 the market refuses, is red too."""
+    refuses = known_answers.SAID_BEFOREHAND["no-skill"].refuses
+    floors = {rung for rung, (least, _) in refuses.items() if least}
+    assert floors == {"luck", "survival", "chance", "market"}
+
+    def joined(refused: set[str]) -> judge_final.Final:
+        said = {r: judge_final.Said(r not in refused, 1.0, 3.0, 0.5) for r in ASKED}
+        return judge_final.final(ASKED, said)
+
+    assert joined(floors).refused == ("chance", "market")
+    assert joined(floors - {"market"}).refused == ("chance",), "a second lock"
+    slipped = joined(floors - {"chance", "market"})
+    assert slipped.verdict is Verdict.PASSED
+    good = _as_stated()
+    assert min(refuses[rung][0] for rung in floors) >= 17
+    through = tuple(
+        Answer(slipped.verdict, tuple(floors - {"chance", "market"}), ASKED, 0.3)
+        for _ in good["no-skill"]
+    )
+    assert known_answers.faults(good | {"no-skill": through}) == (
+        "chance lets books of no skill by: refused 0 of 20 no-skill, at least 18",
+        "market lets books of no skill by: refused 0 of 20 no-skill, at least 18",
+        "20 of 20 books of no skill were let through",
+    )
+    walked = good | {"no-skill": _refusing(good["no-skill"], "walk", 3)}
+    assert known_answers.faults(walked) == (
+        "walk refuses books of no skill: 3 of 20 no-skill books, at most 2",
+    )
+    held = good | {"edge-1.0": _refusing(good["edge-1.0"], "market", 3)}
+    assert known_answers.faults(held) == (
+        "market refuses true edges: 3 of 20 edge-1.0 books, at most 2",
+        "only 17 of 20 edge-1.0 books pass, at least 18",
+    )
 
 
 def test_each_rung_has_one_line_with_what_was_stated_and_a_strange_count_is_said() -> None:

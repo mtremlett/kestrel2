@@ -15,8 +15,9 @@ def _planted(seed: int, factor: float, *, one_day: bool = False) -> list[float]:
     before's, kept from then on, or for that one day only."""
     rng = np.random.default_rng(seed)
     quiet = list(100 * np.cumprod(1 + rng.uniform(-0.01, 0.01, len(DAYS))))
+    scale = factor * quiet[CUT - 1] / quiet[CUT]  #: read once: the day's own price is moved by it
     for day in range(CUT, CUT + 1 if one_day else len(DAYS)):
-        quiet[day] *= factor * quiet[CUT - 1] / quiet[CUT]
+        quiet[day] *= scale
     return quiet
 
 
@@ -36,6 +37,32 @@ def test_a_line_of_two_units_or_an_unrecorded_split_is_refused_by_day_and_prices
         for n in judge_inputs.FALSE_SPLITS:
             assert judge_inputs.refusal(DAYS, _planted(seed, 1 / n), {DAYS[CUT]: n}) is None
         assert judge_inputs.refusal(DAYS, _planted(seed, 0.3), {}) is None
+
+
+def test_every_split_is_set_against_the_record_and_a_true_fall_on_it_goes_on() -> None:
+    """RB-1061: an 8 for 1, a 3 for 2 and a ten-to-one consolidation nobody recorded are named and
+    wait to be checked, in 20 of 20; on record they are fit. A true fall of 49.5% is the size of a 2
+    for 1 and waits too, not refused for good: confirmed as the market's own it goes on, and a day
+    confirmed excuses no other day. Falls of 28% and 70% and a rise of 40% are nobody's split."""
+    named = {
+        1 / 8: (8, "8-for-1 split"),
+        2 / 3: (1.5, "3-for-2 split"),
+        10.0: (0.1, "1-for-10 consolidation"),
+        0.505: (2, "2-for-1 split"),
+    }
+    for seed in range(20):
+        for factor, (shares, words) in named.items():
+            closes = _planted(seed, factor)
+            got = judge_inputs.refusal(DAYS, closes, {})
+            assert got is not None and got.day == DAYS[CUT], (factor, seed)
+            assert words in got.why and "waits to be checked" in got.why, got.why
+            assert judge_inputs.refusal(DAYS, closes, {DAYS[CUT]: shares}) is None
+            assert judge_inputs.refusal(DAYS, closes, {}, {DAYS[CUT]: factor}) is None
+            for other in ({DAYS[CUT + 1]: factor}, {DAYS[CUT]: 1.0}, {DAYS[CUT]: factor / 2}):
+                assert judge_inputs.refusal(DAYS, closes, {}, other) is not None, "another's record"
+            assert judge_inputs.refusal(DAYS, closes, {}, units_alone=True) is None
+        for factor in (0.72, 0.3, 1.4):
+            assert judge_inputs.refusal(DAYS, _planted(seed, factor), {}) is None, factor
 
 
 def test_a_young_a_holed_and_an_adjusted_line_are_each_said_by_name_and_the_rest_are_fit() -> None:

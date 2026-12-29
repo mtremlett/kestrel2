@@ -43,7 +43,6 @@ from desk import (
     running_notes,
     venues,
 )
-from desk.clearance import Check
 from desk.lines import TRADED, Line
 from desk.messenger_parts import SMTP
 from desk.orders import Settings
@@ -118,6 +117,18 @@ def _world(
     return answers
 
 
+class _Elsewhere(paper.Door):
+    """A door that is not the desk's paper one, as real money's would be: it answers alike."""
+
+
+def _elsewhere(patch: pytest.MonkeyPatch) -> None:
+    """The desk on that door: there a red pre-flight still halts buying (O848 is paper alone)."""
+    made = command._desk
+    patch.setattr(
+        command, "_desk", lambda *given: replace(made(*given), door=_Elsewhere(paper.DESK))
+    )
+
+
 def _git_says(changed: str = "", on_main: bool = True) -> Callable[..., tuple[int, str]]:
     """The code folder's git: commit abcdef0123456789, the files it says changed, on main or not."""
 
@@ -133,6 +144,7 @@ def test_the_day_starts_only_on_a_commit_checked_on_main_and_names_it_and_a_chan
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _world(monkeypatch)
+    _elsewhere(monkeypatch)
     assert _run(tmp_path, MON, "--preflight", **KEYS) == 0
     assert "the code: commit abcdef0123 is on main, no file changed;" in capsys.readouterr().out
     assert [n.words for n in running_notes.notes(tmp_path / "desk")] == ["abcdef0123456789"]
@@ -296,6 +308,7 @@ def test_the_preflight_reads_the_quality_record_where_the_nightly_job_writes_it_
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _world(monkeypatch)
+    _elsewhere(monkeypatch)
     red = "RED: VUSA's last bar is 3 sessions old at 2026-11-16T06:45Z"
     (tmp_path / "quality.record").write_text(red + "\n", encoding="utf-8")  # where quality writes
     assert _run(tmp_path, MON, "--preflight", **KEYS) == 1
@@ -311,6 +324,7 @@ def test_each_record_the_preflight_reads_is_read_from_the_one_home_its_writer_wr
     from desk import conformance, quality
 
     _world(monkeypatch)
+    _elsewhere(monkeypatch)
     homes = {name: tmp_path / home for name, home in command.RECORD_HOMES.items()}
     assert homes["trades"].name == conformance.ROOT and not hasattr(command, "HOME_KEPT")
     monkeypatch.setattr(quality, "check_records", lambda *_: ["VUSA: planted at the writer"])
@@ -351,6 +365,7 @@ def test_a_preflight_with_no_conformance_run_since_the_last_trading_day_is_not_r
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _world(monkeypatch)
+    _elsewhere(monkeypatch)
     runs = tmp_path / "conformance"
     runs.mkdir()
     (runs / "trades-london-20261106-1005.csv").write_text("at,step\n", encoding="utf-8")
@@ -364,6 +379,7 @@ def test_a_preflight_with_a_stale_order_test_halts_buying_until_one_has_run(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     _world(monkeypatch)
+    _elsewhere(monkeypatch)
     runs, desk = tmp_path / "conformance", tmp_path / "desk"
     runs.mkdir()
     (runs / "trades-london-20261106-1005.csv").write_text("at,step\n", encoding="utf-8")
@@ -380,6 +396,7 @@ def test_the_preflight_proves_his_phone_by_a_delivered_message(
 ) -> None:
     """A refused message, or one unrecorded, is NO-GO by name; a delivered one is not sent again."""
     _world(monkeypatch)
+    _elsewhere(monkeypatch)
     desk, name = tmp_path / "desk", "'pre-flight 2026-11-16'"
     refused = Mock(side_effect=messenger.Undelivered("refused, 403"))
     monkeypatch.setattr(messenger, "telegram", lambda _env: refused)
@@ -393,6 +410,7 @@ def test_the_preflight_proves_his_phone_by_a_delivered_message(
     assert f"NO-GO. his phone: Undelivered: no {name} on the delivery record" in said
     monkeypatch.undo()
     _world(monkeypatch)
+    _elsewhere(monkeypatch)
     assert _run(tmp_path, MON, "--preflight", **KEYS) == 0 and not halt.in_force(desk)
     assert f"READY. his phone: {name} delivered, number 7;" in capsys.readouterr().out
     (told,) = messenger.deliveries(desk)
@@ -404,6 +422,7 @@ def test_a_no_go_preflight_halts_buying_and_the_next_ready_one_lifts_its_halt(
 ) -> None:
     """A red record halts buying under the pre-flight's name; the next READY lifts it, never his."""
     _world(monkeypatch)
+    _elsewhere(monkeypatch)
     desk, record = tmp_path / "desk", tmp_path / "quality.record"
     his = halt.call(desk, MON, "his word")
     assert _run(tmp_path, MON, "--preflight") == 1 and halt.in_force(desk) == (his,)  # NOT READY
@@ -425,11 +444,13 @@ def test_a_preflight_whose_no_go_cause_is_gone_lifts_its_halt_though_another_pro
 ) -> None:
     """O365: a cleared NO-GO lifts though another probe is NOT READY; no key, its halt stays."""
     _world(monkeypatch)
+    _elsewhere(monkeypatch)
     monkeypatch.setattr(messenger, "deliveries", lambda _root: ())  # his phone unheard: NO-GO
     assert _run(tmp_path, MON, "--preflight", **KEYS) == 1
     (own,) = halt.in_force(desk := tmp_path / "desk")
     monkeypatch.undo()
     _world(monkeypatch)
+    _elsewhere(monkeypatch)
     tue = MON + timedelta(days=1)
     assert _run(tmp_path, tue, "--preflight") == 1 and halt.in_force(desk) == (own,)  # no key
     assert "NOT READY, BUT NO BUY GOES: a halt is in force." in capsys.readouterr().out
@@ -487,11 +508,12 @@ def test_a_real_step_is_followed_by_the_hourly_pnl_once_an_hour(
     told, post = Mock(return_value="the day so far"), Mock(side_effect=range(1, 9))
     monkeypatch.setattr(pnl, "told", told)
     monkeypatch.setattr(conformance_tape, "told", lambda *_: "")  #: its own test: progress's
+    monkeypatch.setattr(pnl, "spans_told", lambda *_: ", spans")
     _world(monkeypatch)
     desk, open_london = command._desk(tmp_path, post, tmp_path), MON.replace(hour=9, minute=0)
     for moment in (open_london, open_london + timedelta(minutes=5), open_london.replace(hour=10)):
         command.hourly(desk, moment)
-    assert [call.args[0] for call in post.call_args_list] == ["the day so far"] * 2
+    assert [call.args[0] for call in post.call_args_list] == ["the day so far, spans"] * 2
     assert told.call_args.args[-1] == open_london.replace(hour=10)
     post = Mock(side_effect=range(1, 9))
     monkeypatch.setattr(pnl, "told", Mock(side_effect=AssertionError("profit told while down")))
@@ -565,27 +587,6 @@ def test_the_paper_capital_is_his_pot_of_234000() -> None:
     assert Decimal(9_360) == command.CAPITAL * Settings(command.CAPITAL).day_loss
 
 
-def test_the_preflight_parks_a_line_the_account_differs_on_and_stops_only_for_a_stranger(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """7 Dec, VHYG: one line's difference is parked alone; a stranger's order is still NOT READY."""
-    door = paper.Door(paper.DESK)
-    line = "VHYG: the desk's own stop resting at the broker is for 25, the desk's book 24"
-    stranger = f"VHYG: an order resting at the broker to BUY 1, {clearance.NOT_OURS}"
-    for found in ((line,), (line, stranger)):
-        monkeypatch.setattr(clearance, "check", lambda *_, f=found: Check(MON, f))
-        if found == (line,):
-            assert (
-                command._account(tmp_path, MON, door)
-                == "it is the desk's book, but VHYG parked alone"
-            )
-        else:
-            with pytest.raises(
-                ValueError, match="it is not the desk's book: VHYG: an order resting"
-            ):
-                command._account(tmp_path, MON, door)
-
-
 def test_a_venue_the_keeper_has_not_readied_parks_only_its_own_lines(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -608,6 +609,7 @@ def test_a_venue_the_keeper_has_not_readied_parks_only_its_own_lines(
 
 def _probe(mp: pytest.MonkeyPatch, tmp: Path, cap: pytest.CaptureFixture[str], c: Probe) -> None:
     (probe, name, busy, on), desk, _ = c, tmp / "desk", _world(mp)
+    _elsewhere(mp)
     mp.setattr(audit, probe, asked := Mock(side_effect=[audit.Broken("RED"), "ok", busy]))
     for code, wanted, halts in (
         (1, f"NO-GO. {name}: Broken: RED", [command.PREFLIGHT]),

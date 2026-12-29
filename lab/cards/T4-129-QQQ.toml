@@ -1,0 +1,32 @@
+card = "reversal/T4-129-pattern-01-directional-bars-pullback.md"
+card_sha256 = "d84eb000bf6ca9a9bf5fa9b192a272599425e017f16e376e2b590265ba88938a"
+# Ours, fixed 28 Dec 2026 before any test of returns: QQQ daily for his futures, long only; 10
+# days counted, 3 days back and 5 held, which he leaves open; prices with dividends in. He calls
+# the pattern an entry and no full strategy. time_stop 6: the day bought at the open counts 0, so
+# the close of the fifth day after it sells, filled at the next open.
+variant = "our fund form of his entry pattern, no full strategy: QQQ, long only, 10, 3 and 5 days"
+lines = ["QQQ"]
+when = "every_close"
+fill = "next_open"
+prices = "with_dividends"
+entry = "dip_among_up_days"
+exit = "rise_among_down_days"
+stop = "time_stop"
+filter = "no_filter"
+params = { entry = { n = 10, back = 3 }, exit = { n = 10, back = 3 }, stop = { n = 6 } }
+
+[[cases]] # nine up days and a dip: in at day 10, sold at the close of day 16
+bars = [[100, 101, 100, 101, 1], [101, 102, 101, 102, 1], [102, 103, 102, 103, 1], [103, 104, 103, 104, 1], [104, 105, 104, 105, 1], [105, 106, 105, 106, 1], [106, 107, 106, 107, 1], [107, 108, 107, 108, 1], [108, 109, 108, 109, 1], [109, 109, 106.5, 106.5, 1], [106.5, 106.6, 106.5, 106.6, 1], [106.6, 106.7, 106.6, 106.7, 1], [106.7, 106.8, 106.7, 106.8, 1], [106.8, 106.9, 106.8, 106.9, 1], [106.9, 107, 106.9, 107, 1], [107, 107.1, 107, 107.1, 1], [107.1, 107.2, 107.1, 107.2, 1]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0]
+
+[[cases]] # ours: more down days than up and a close over three days before sells at once
+bars = [[100, 101, 100, 101, 1], [101, 103, 101, 103, 1], [103, 103, 101, 101, 1], [101, 102, 101, 102, 1], [102, 102, 101, 101, 1], [101, 101, 101, 101, 1], [101, 102, 101, 102, 1], [102, 102, 100, 100, 1], [100, 100, 99, 99, 1], [99, 101, 99, 101, 1], [101, 101, 98, 98, 1], [98, 100, 98, 100, 1]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0]
+
+[[cases]] # ours: nine days are too few
+bars = [[101, 102, 101, 102, 1], [102, 103, 102, 103, 1], [103, 104, 103, 104, 1], [104, 105, 104, 105, 1], [105, 106, 105, 106, 1], [106, 107, 106, 107, 1], [107, 108, 107, 108, 1], [108, 109, 108, 109, 1], [109, 109, 106.5, 106.5, 1]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # ours: over the close three days before, though under the one two days before
+bars = [[100, 101, 100, 101, 1], [101, 102, 101, 102, 1], [102, 103, 102, 103, 1], [103, 104, 103, 104, 1], [104, 105, 104, 105, 1], [105, 106, 105, 106, 1], [106, 107, 106, 107, 1], [107, 108, 107, 108, 1], [108, 109, 108, 109, 1], [109, 109, 107.5, 107.5, 1]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]

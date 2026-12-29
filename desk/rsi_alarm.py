@@ -140,7 +140,11 @@ def tell(root: Path, hot: Path, now: datetime, post: messenger.Post) -> Delivery
             bars = intraday.session(hot, line, intraday.Span.FIFTEEN_MINUTES, now.date())
         except LookupError:  # the store never held this line's bars: nothing to read
             continue
-        fresh += [a for a in read(line.symbol, bars, now).alarms if _key(a) not in told]
+        fresh += [
+            a
+            for a in read(line.symbol, bars, now).alarms
+            if _key(a) not in told and now - (a.at + FIFTEEN) <= UNREAD_AFTER
+        ]
     if not fresh:
         return None
     rows = (

@@ -14,7 +14,6 @@ five-minute bars for one moment differ, that is counted (`apart`)."""
 from __future__ import annotations
 
 import sqlite3
-import sys
 from collections.abc import Collection, Iterable, Iterator, Mapping
 from contextlib import ExitStack, closing, contextmanager
 from datetime import date, datetime
@@ -35,14 +34,14 @@ from desk.bars_read import LIVE as LIVE
 from desk.bars_read import OFF_IBKR as OFF_IBKR
 from desk.bars_read import UNDER as UNDER
 from desk.bars_read import files as files
+from desk.bars_refused import judged, tell
 from desk.bars_schema import ADD as ADD
-from desk.bars_schema import FILL, MARK, MARK_ALL, MARKED, SOURCED
+from desk.bars_schema import FILL, MARK, MARK_ALL, MARKED, PUT_OVER, SOURCED
 from desk.bars_schema import HOLD as HOLD
 from desk.bars_schema import MADE as MADE
 from desk.bars_schema import PUT as PUT
 from desk.bars_schema import SCHEMA as SCHEMA
 from desk.bars_schema import Source as Source
-from desk.bars_units import refusal
 from desk.compare import AGREE as AGREE
 from desk.compare import Verdict, judge
 from desk.lines import Line
@@ -133,6 +132,7 @@ class Round:
         self._held, self._source, self._path, self._tags = held, source, path, tags
         self._begun: set[str] = set()
         self.astray: list[str] = []  #: the days this round refused as in another unit, named
+        self.doubted: list[str] = []  #: held days re-answered so: noted, no fault
         self._turned: set[tuple[tuple[str, ...], int]] = set()  #: (line key, day) refused so
 
     def _db(self, home: str) -> sqlite3.Connection:
@@ -192,8 +192,8 @@ class Round:
         held.execute("SAVEPOINT line")
         try:
             held.execute(HOLD, key)
-            if span == DAILY and put == PUT:
-                rows = restated(held, self._source.value, key, prices, rows)
+            if span == DAILY and put in (PUT, PUT_OVER):
+                rows = restated(held, self._source.value, key, prices, rows, put == PUT_OVER)
             landed = self._landed(held, put, key, rows, SPANS[span].home == FIVE)
         except BaseException:
             if held.in_transaction:
@@ -208,18 +208,18 @@ class Round:
         """The daily bars whose close is not over three times, nor under a third, of every day
         held either side of them; the others are named in `astray`, never kept. A recorded split,
         move or change of quote, and a day with no neighbour held, are not judged."""
+        kept: list[Any] = []
         known = {d for d, _ in line.splits} | {d for d, _ in line.real_moves} | line.requoted
-        kept = []
+        order = sorted((at, b.close, b.day in known) for at, b in given)
+        ats = frozenset(at for at, _ in given)
         for at, bar in given:
-            why = "" if bar.day in known else refusal(held, line, key, at, bar, self._source)
+            row = held.execute(HOLDING, (*key, at, at)).fetchone()
+            why, again = judged(held, line, key, at, bar, self._source, ats, order, row)
             if not why:
                 kept.append((at, bar))
                 continue
             self._turned.add((tuple(key), at))
-            self.astray.append(
-                f"{line.symbol} on {line.venue}: {bar.day} from {self._source.value} is {why}: "
-                f"not kept"
-            )
+            (self.doubted if again else self.astray).append(why)
         return kept
 
     @staticmethod
@@ -247,21 +247,27 @@ class Round:
         bars: Iterable[Bar],
         withdrawn: Iterable[date] = (),
         restored: Iterable[date] = (),
+        over_broker: Iterable[date] = (),
     ) -> None:
         """A line's daily bars from this source, joined by day into what the store holds, and
         none held is ever deleted (B3): a fresh source's bar takes the day of another's, the old
         value kept in `correction` if it differs. A day in `withdrawn` was judged untrue: its row
         stays, marked, unread until a bar given for it lands or it is `restored`: its mark
-        lifted, its bar and source as held. A day given twice is refused."""
+        lifted, its bar and source as held. A day given twice is refused.
+        The archive takes a day of the broker's only when named in `over_broker`."""
         if not self._source.fresh:
             raise ValueError(f"{self._source.value} is no fresh source: it restates nothing")
-        given = [(b.day.toordinal(), b) for b in bars]
-        if len({at for at, _ in given}) < len(given):
+        over = {day.toordinal() for day in over_broker}
+        every = [(b.day.toordinal(), b) for b in bars]
+        given = [(at, b) for at, b in every if at not in over]
+        if len({at for at, _ in every}) < len(every):
             what = f"{line.symbol} on {line.venue}: its history gives a day twice; none kept"
             raise ValueError(what)
         key, held = (line.venue, line.symbol, DAILY), self._db(DAILY)
         refused = barred(held, self._source.value, key, [at for at, _ in given])
         self._write(PUT, line, DAILY, given)
+        self._write(PUT_OVER, line, DAILY, [(at, b) for at, b in every if at in over])
+        given = every
         refused = set(refused) | {at for turned, at in self._turned if turned == key}
         held.execute("SAVEPOINT marks")
         try:  # a day the writer refused keeps its mark: only a bar that lands lifts it
@@ -342,8 +348,7 @@ def writing(path: Path, source: Source = Source.ARCHIVE) -> Iterator[Round]:
                     for home in round_._begun:  # SQLite dropped one database's round: none lands
                         held[home].rollback()
             finally:
-                for told in round_.astray:
-                    sys.stderr.write(f"FAULT {told}\n")
+                tell(round_.astray, round_.doubted)
 
 
 def keep(

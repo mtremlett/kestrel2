@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import contextlib
+import io
 import json
 import os
 import re
@@ -316,13 +317,23 @@ def test_every_test_pytest_collects_is_one_a_split_files_shares_hand_out() -> No
 def _gate(monkeypatch: pytest.MonkeyPatch, paths: list[str]) -> list[str]:
     """Every unit test a pull request of these changed paths runs on GitHub, all shares together,
     through check.py's own command line; a whole file is its tests."""
-    asked: list[check.Step] = []
     monkeypatch.setenv("GITHUB_BASE_REF", "main")
     monkeypatch.delenv("KESTREL2_SECONDS_OUT", raising=False)
     monkeypatch.setattr(check, "changed", lambda *_: paths)
+    return _ran(monkeypatch)
+
+
+def _ran(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Every unit test the shares run once --plan, GitHub's first job, has told them its choice."""
+    said, asked = io.StringIO(), list[check.Step]()
+    with contextlib.redirect_stdout(said):
+        assert check.main(["--plan"]) == 0
+    told = dict(x.split("=", 1) for x in said.getvalue().splitlines() if "=" in x)
+    monkeypatch.setenv("KESTREL2_TESTS", told["tests"])
     monkeypatch.setattr(check, "_steps", lambda steps, _: asked.extend(steps))
-    for part in range(1, 17):
-        check.main(["--only", "unit", "--shard", f"{part}/16"])
+    for machine in json.loads(told["machines"]):
+        if machine["step"] == "unit":
+            check.main(["--only", "unit", "--shard", machine["shard"]])
     args = [a for _, command in asked for a in command if a.startswith("tests/")]
     return sorted(t for a in args for t in ([a] if "::" in a else check._tests(a)))
 
@@ -363,10 +374,10 @@ def test_a_landing_of_docs_alone_since_mains_last_green_check_runs_their_readers
     monkeypatch.setattr(
         check, "changed", lambda base=None: since if base == (green or None) else []
     )
-    parts = [check.share([check.UNIT_DIR], part, 16) for part in range(1, 17)]
-    asked = [a.partition("::")[0] for steps in parts for _, command in steps for a in command]
-    tests = sorted(a for a in asked if a.startswith("tests/"))
-    assert (sorted(set(tests)) == _unit_files()) if whole else tests == check.changed_tests([DOC])
+    ran = _ran(monkeypatch)
+    tests = {t.partition("::")[0] for t in ran}
+    readers = set(check.changed_tests([DOC]))
+    assert (ran == _every_test()) if whole else (readers <= tests and len(tests) < 50), tests
 
 
 def test_a_docs_landing_hands_on_the_seconds_main_measured_once(
@@ -381,12 +392,13 @@ def test_a_docs_landing_hands_on_the_seconds_main_measured_once(
     assert kept == [{"test_a.py": 7.5, "test_b.py": 2.0}, *[{}] * 15]
 
 
-@pytest.mark.parametrize("path", ["desk/no_test_names_me.py", "check.py", "tests/unit/conftest.py"])
+@pytest.mark.parametrize("path", [".github/workflows/x.yml", "check.py", "tests/unit/conftest.py"])
 def test_a_pull_request_runs_every_unit_test_even_when_none_is_named_for_the_changed_file(
     path: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Premortem 1 (RB-393), a changed file whose tests are not selected: --changed finds none for
-    these paths, and GitHub's shares select nothing, so each test still runs, once."""
+    these paths. What every test stands on brings every test, once; a module, what can read it
+    (his 27 Dec "only test what was touched": test_check_affected.py)."""
     assert check.changed_tests([path]) == [], "the path must be one the inner loop misses"
     assert _gate(monkeypatch, [path]) == _every_test()
 
@@ -407,15 +419,17 @@ def test_no_kept_pass_and_no_stale_seconds_take_a_test_out_of_a_pull_request(
     (tmp_path / "weights").mkdir()
     (tmp_path / "weights" / "main.json").write_text(json.dumps(stale), encoding="utf-8")
     monkeypatch.setenv("KESTREL2_WEIGHTS", str(tmp_path / "weights"))
-    assert _gate(monkeypatch, [files[0]]) == _every_test()
+    assert _gate(monkeypatch, ["check.py"]) == _every_test()
+    assert set(check._tests(files[0])) <= set(_gate(monkeypatch, [files[0]]))
 
 
-@pytest.mark.parametrize("path", ["BUDGET.json", "manifest/money.toml", "tests/unit/rows.csv"])
+@pytest.mark.parametrize("path", ["BUDGET.json", "pyproject.toml", "tests/unit/rows.csv"])
 def test_a_changed_data_file_runs_every_unit_test_on_a_pull_request(
     path: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Premortem 3 (RB-393), a test that depends on a data file: no import names one, so --changed
-    cannot see its readers; GitHub runs every test. Only docs/*.md alone runs its readers."""
+    cannot see its readers; one whose readers are not found brings every test (a row's or a
+    manifest's are: test_check_affected.py)."""
     assert _gate(monkeypatch, [path]) == _every_test()
     assert _gate(monkeypatch, ["docs/PLAN.md", path]) == _every_test()
 
@@ -501,10 +515,9 @@ def test_a_green_share_that_ran_no_pytest_writes_no_seconds(
 
 
 def test_the_workflow_runs_the_unit_step_in_sixteen_shares() -> None:
-    text = (check.ROOT / ".github" / "workflows" / "check.yml").read_text(encoding="utf-8")
-    shares = re.findall(r"- step: unit\n\s+shard: (\d+)/(\d+)\n", text)
-    assert sorted(int(n) for n, _ in shares) == list(range(1, 9)), f"unit shares {shares}"
-    assert {total for _, total in shares} == {"8"}, f"unit shares {shares}"
+    """Every unit test is run in eight shares; a choice of them in as many as it weighs."""
+    shares = [m["shard"] for m in check.machines(None, {}) if m["step"] == "unit"]
+    assert shares == [f"{n}/8" for n in range(1, 9)], f"unit shares {shares}"
 
 
 PLANTED = (
@@ -707,11 +720,12 @@ def test_a_ship_runs_the_guards_and_its_own_tests_and_leaves_the_rest_to_github(
     """RB-926: --ship took 45 of 121 builder hours on 26 Dec, on steps GitHub runs again."""
     _small_desk(tmp_path, monkeypatch)
     own = "tests/unit/test_apart.py"
-    assert check.ship_steps(["desk/store_parts.py", "desk/apart.py", own], None) == [
+    assert check.ship_steps(code := ["desk/store_parts.py", "desk/apart.py", own], None) == [
+        ("added types", ["mypy", *code]),
         *check.FAST,
         ("unit", [*check.CHANGED_UNIT, own]),
     ]
-    for path in ("desk/store_parts.py", "manifest/money.toml", "docs/lanes/money.md"):
+    for path in ("manifest/money.toml", "docs/lanes/money.md"):
         assert check.ship_steps([path]) == check.FAST, f"{path} brings a step GitHub runs"
     lane = dict(check.changed_steps(["desk/store_parts.py"]))["unit"]  # --changed is as it was
     assert "tests/unit/test_store_shelf.py" in lane
@@ -860,17 +874,3 @@ def test_a_test_that_hangs_on_the_old_code_is_red_there_and_its_run_is_ended(
     monkeypatch.setattr(check, "ROOT", tmp_path)
     monkeypatch.setattr(check, "OLD_CODE_SECONDS", 5)
     assert check.never_red(paths, base) == ([], 1)
-
-
-def test_a_file_run_in_part_is_not_kept_as_passed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """One named test of a heavy file passed: the file's other tests were not run."""
-    _small_desk(tmp_path, monkeypatch)
-    report = tmp_path / "r.xml"
-    report.write_text(
-        '<s><testcase classname="tests.unit.test_apart" name="test_a"/></s>', encoding="utf-8"
-    )
-    name = "tests/unit/test_apart.py"
-    assert name in check.keep(report, {})
-    assert name not in check.keep(report, {}, {name})

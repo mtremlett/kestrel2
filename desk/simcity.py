@@ -121,6 +121,8 @@ MORNINGS = (
     (simcity_incidents.ROLL_WAIT, simcity_incidents.keeper_roll_wait),
     (simcity_incidents.DIED_NIGHT, simcity_incidents.died_night),
     (simcity_incidents.NO_ANSWER, simcity_incidents.phone_cut_off),
+    (simcity_incidents.STRANDED, simcity_incidents.stranded),
+    (simcity_incidents.PART_FILLED, simcity_incidents.part_filled),
 )
 
 
@@ -224,6 +226,8 @@ def live_world(
 ) -> Account:
     """One world lived from its seed alone, under folder (kept, emptied as the world starts),
     on a census of its own, and its account; if it dies, its account so far and what it died of."""
+    book_fills._kind.cache_clear()  #: a world is lived cold: a part a warm cache spares is
+    book_fills._side.cache_clear()  #: still a part the census sees, in a spawned process or not
     census = Census(PATH)  #: the making of a world is SimCity's own work, and no scenario's
     life, died, fault = None, "", None
     try:
@@ -284,11 +288,12 @@ def _first_stops(life: _Life) -> None:
     life.census.now(DAY)
 
 
-def _break(life: _Life, on: date, fit: bool) -> bool:
-    """The weekend's break of the book, on the first fit morning with a line no fault explains: a
-    stranger's share, with no random fault in the world to hide it. True: the day is lived."""
+def _break(life: _Life, on: date, agreed: bool) -> bool:
+    """The weekend's break of the book, on the first morning after a day the book agreed, with a
+    line no fault explains: a stranger's share, no random fault in the world to hide it, no stop
+    needed (so a world of twelve sessions breaks). True: the day is lived."""
     free = _free(life, on)
-    if not (fit and life.planted == NO_FAULT and NO_FAULT not in life.done and free):
+    if not (agreed and life.planted == NO_FAULT and NO_FAULT not in life.done and free):
         return False
     life.done.add(NO_FAULT)
     life.pretend.inject(free[0], 1)
@@ -320,10 +325,10 @@ def _live(life: _Life) -> None:
     for left, on in _sessions(life):
         census.now(DAY)
         morning(life, on)
-        fit = life.records and not life.records[-1].mismatches and pretend.stops()
-        if fit and STOPS not in life.done:
+        agreed = bool(life.records) and not life.records[-1].mismatches
+        if (fit := agreed and pretend.stops()) and STOPS not in life.done:
             _first_stops(life)
-        if _break(life, on, bool(fit)):
+        if _break(life, on, agreed):
             continue
         weekend = life.planted not in ("", NO_FAULT) and THROUGH not in life.done  #: no draw
         if fit and (weekend or eventful(life.rng, left, len(todo) or len(EVENTS))):

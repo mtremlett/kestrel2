@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Mapping
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -50,6 +51,11 @@ def _gap(text: str) -> Decimal:
     return gap
 
 
+def _said(judged: Mapping[str, slippage.Verdict], least: int) -> dict[str, str]:
+    """One sentence per strategy, from `judge`'s verdicts."""
+    return {name: slippage.say(name, got, least) for name, got in judged.items()}
+
+
 def test_known_slips_are_measured_beside_the_models_charge() -> None:
     fills = [
         _fill("a", 10, "100.20"),  # bought 0.2% over the close
@@ -81,13 +87,13 @@ def test_each_strategy_has_its_own_slip_and_too_few_fills_say_so() -> None:
     ]
     moments = {f.order_id: AT for f in fills}
     sent_by = {"o-a-1": "rsi2", "o-a-2": "rsi2", "o-a-3": "rsi2", "o-b-1": "donchian"}
-    said = slippage.by_strategy(fills, moments, _prices, sent_by, least=3)
+    said = _said(slippage.judge(fills, moments, _prices, sent_by, 3), 3)
     assert set(said) == {"rsi2", "donchian"}
     assert "3 fills" in said["rsi2"] and "measured 0.2333%" in said["rsi2"]
     assert "gap" in said["rsi2"]
     assert "too few fills" in said["donchian"] and "gap" not in said["donchian"]
     with pytest.raises(ValueError, match="no strategy"):
-        slippage.by_strategy(fills, moments, _prices, {}, least=3)
+        slippage.judge(fills, moments, _prices, {}, 3)
 
 
 def test_a_fill_of_a_line_the_zoo_alone_trades_is_measured_never_refused(
@@ -186,8 +192,8 @@ def test_each_strategys_slip_is_judged_against_the_a_gates_limit_of_one_and_a_qu
         Fill("e", "o-c-1", line.symbol, 10, close, day),
     ]
     sent = {"o-a-1": "calm", "o-a-2": "calm", "o-b-1": "dear", "o-b-2": "dear", "o-c-1": "rare"}
-    said = slippage.by_strategy(
-        fills, {f.order_id: at for f in fills}, lambda _l, _m: close, sent, least=2
+    said = _said(
+        slippage.judge(fills, {f.order_id: at for f in fills}, lambda _l, _m: close, sent, 2), 2
     )
     assert "within the A-GATE's 1.25 times the model" in said["calm"]
     assert "over the A-GATE's 1.25 times the model" in said["dear"]

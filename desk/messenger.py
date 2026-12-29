@@ -35,7 +35,19 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from desk import book, clearance, day, day_told, gateway, halt, kill, pnl, streak, venues
+from desk import (
+    book,
+    clearance,
+    day,
+    day_told,
+    gateway,
+    halt,
+    kill,
+    pnl,
+    streak,
+    trade_review,
+    venues,
+)
 from desk.broker import Fill
 from desk.gateway import Known
 from desk.halt import Blocker
@@ -45,6 +57,7 @@ from desk.messenger_parts import SECONDS as SECONDS
 from desk.messenger_parts import Undelivered as Undelivered
 from desk.messenger_parts import smtp as smtp
 from desk.orders import Leg, Refused, leg_of, strategy_of
+from desk.strategy_credits import said
 from desk.supervisor import WAIT
 
 MESSAGES = "messages.db"
@@ -82,6 +95,7 @@ NOT_READY = "⛔ NOT ready: the desk would send NO order today"
 PUT_BACK = "; put back "  #: where day._bare's reason names the stop to put back
 STALE = "⚠️ Paper Gateway not ready just now: ledger as last read ({})"
 Post = Callable[[str], int]  #: the door: words to his phone, Telegram's number for them back
+SHORT_LINES = 5  #: the most lines a morning that stops the day takes on his phone
 DOWN = 2  #: strikes
 MAIL_SECONDS = 3.0  #: the most the fallback email holds back the Telegram try after it
 AGAIN = timedelta(hours=1)  #: how long a message that may have arrived is not sent again
@@ -110,6 +124,7 @@ class Delivery:
 MORNING = Daily("morning", time(5, 40), time(5, 50))  #: owed 10 minutes on: alarmed in 15 (MSG-08)
 EVENING = Daily("evening", time(21, 5), time(21, 15))
 NOT_YET = "is not yet recorded"  #: the evening message's words for a day with no record yet
+IDLE_WAIT = timedelta(minutes=90)  #: from a day's first open to the word that it is not trading
 SLEEPS = time(22)  #: the hour he sleeps, on a UK clock: from then a late daily message is not sent
 
 
@@ -225,12 +240,19 @@ def plain(text: str) -> str:
 
 
 def send(
-    root: Path, now: datetime, name: str, text: str, post: Post, alarm: bool = False
+    root: Path,
+    now: datetime,
+    name: str,
+    text: str,
+    post: Post,
+    alarm: bool = False,
+    phone: str = "",
 ) -> Delivery:
     """A MESSAGE THROUGH THE ONE DOOR, ONCE. It is written on the record as asked first: a
     record that cannot be written stops it unsaid. Already delivered under its name, it is not
     sent again. Else it goes, cut where Telegram would refuse its length, and its number is
-    kept. Undelivered, it stays asked and goes at the next asking; one whose call was cut short
+    kept; phone, when given, is what his phone gets in its place, the record keeping text whole.
+    Undelivered, it stays asked and goes at the next asking; one whose call was cut short
     may have arrived, so it goes again saying so, an alarm at once, any other after AGAIN. A
     moment not in UTC, or no words, is refused."""
     sound(now, name, text)
@@ -240,7 +262,7 @@ def send(
         kept = "SELECT at, number, text FROM messages WHERE name = ?"
         at, number, words = record.execute(kept, (name,)).fetchone()
         if number is None:
-            said = opens + plain(words)
+            said = opens + plain(phone or words)
             try:
                 number = post(said if len(said) <= LIMIT else said[: LIMIT - len(CUT)] + CUT)
             except Unsure:
@@ -326,7 +348,11 @@ def _goal(last: day.Record) -> str:
         far = goal - profit
         return f"£{abs(far):,.2f} {'short of' if far > 0 else 'over'} £{goal:,}"
 
-    told = f"🎯 {gap(100)} a day; {gap(1000)}"
+    from desk.command import CAPITAL  #: command imports this
+    from desk.risk import TRADING_DAYS_A_YEAR
+
+    yearly = profit * TRADING_DAYS_A_YEAR / CAPITAL * 100
+    told = f"🎯 {gap(100)} a day; {gap(1000)}\n📈 {yearly:.1f}% a year on the £{CAPITAL:,} pot"
     if profit >= 100:
         return told
     before = profit + last.costs.total
@@ -399,6 +425,26 @@ def _heat(root: Path, capital: Decimal) -> str:
     return f"\n🔥 Stops held at its end: heat £{heat:,.0f} ({heat / capital:.1%})"
 
 
+def _short(opens: str, causes: list[str], root: Path) -> str:
+    """The morning as his phone gets it: two lines on a clear morning, else the desk is not
+    ready and each cause follows, five lines at most, the rest counted."""
+    head = opens.split(" ", 2)[2].replace(" UK", "")
+    if not causes:
+        kept = day.records(root)
+        if not kept:
+            last = "none on record yet"
+        elif kept[-1].profit is None:
+            last = f"{kept[-1].day:%a %d %b}: no profit published"
+        else:
+            last = f"{kept[-1].day:%a %d %b}: {_made('', kept[-1].profit).strip()}"
+        return f"✅ Desk ready · {head}\n📅 Last day {last}"
+    room = SHORT_LINES - 1
+    shown = (
+        causes if len(causes) <= room else [*causes[: room - 1], f"+{len(causes) - room + 1} more"]
+    )
+    return "\n".join([f"⛔ Desk NOT ready · {head}", *shown])
+
+
 def morning(
     root: Path, now: datetime, known: Known, post: Post, capital: Decimal
 ) -> Delivery | None:
@@ -418,14 +464,57 @@ def morning(
     halts = f"\n{why}" if why else ""
     gate = f"{_lost(root, today)}{_gate(root)}{halts}"
     told = f"{opens}\n{said}\n{gate}\n{_state(root)}{_heat(root, capital)}"
-    return send(root, now, name, told, post)
+    lost_ = _lost(root, today).strip()
+    causes = [r.rstrip(".") for r in found] + ([why] if why else []) + ([lost_] if lost_ else [])
+    brief = _short(opens, [" ".join(c.split()) for c in causes], root)
+    return send(root, now, name, told, post, phone=brief)
+
+
+def _brief(
+    root: Path, today: date, opens: str, known: Known, stopped: str, waited: str = ""
+) -> str:
+    """The evening as his phone gets it (RB-705): the day's profit and its gap from 100 pounds
+    in two lines of 60 characters; a stop filled, a halt, the kill switch, stops to put back,
+    no profit published and a gateway not ready add a line each, five lines at most."""
+    head = opens.split(" ", 2)[2].replace(" UK", "")
+    last = next((r for r in day.records(root)[-1:] if r.day == today), None)
+    causes = [f"🛑 {stopped.count('🛑')} stop(s) filled"] * bool(stopped)
+    causes += waited.split("\n")[:-1] if waited.endswith("\n") else waited.split("\n")
+    causes = [c for c in causes if c]
+    if halt.in_force(root):
+        causes.append("⛔ Halt in force")
+    if book.killed(root):
+        causes.append("🔌 Kill switch on")
+    back = " ".join(_lost(root, today).split())
+    causes += [back] if back else []
+    if last is None or last.profit is None:
+        first, second = f"🌙 ⏸️ {head}: no profit published", "🎯 £100 a day: not known"
+        if last is None:  #: an older day on record is never told as no day at all
+            kept = day.records(root)
+            causes.append(
+                f"📅 Today not on record yet; last {kept[-1].day:%a %d %b}"
+                if kept
+                else "📅 No day on the desk's record yet"
+            )
+    else:
+        far = 100 - last.profit
+        first = f"🌙 {_made('', last.profit).strip()} after costs · {head}"
+        second = f"🎯 £{abs(far):,.2f} {'short of' if far > 0 else 'over'} £100 a day"
+    causes += [] if known else [f"⚠️ Gateway not ready: {known.words.rstrip('.')}"]
+    room = SHORT_LINES - 2
+    more = f"+{len(causes) - room + 1} more"
+    shown = causes if len(causes) <= room else [*causes[: room - 1], more]
+    rows = [first, second, *shown]
+    told = "\n".join(row if len(row) <= 60 or "📭" in row else f"{row[:59]}…" for row in rows)
+    return told + "\n" * bool(waited)
 
 
 def evening(root: Path, now: datetime, known: Known, post: Post, late: int = 0) -> Delivery | None:
     """THE EVENING MESSAGE, once on each day a venue trades, five minutes after every market
     shuts: the day's fills, what is held, the last day on record; and, if the gateway was not
     ready, that the ledger may be behind the broker; and how many of the day's messages waited
-    for his phone (late). None when none goes now."""
+    for his phone (late); on the week's last trading day, the week's closed trades counted in
+    a message of their own. None when none goes now."""
     name, opens = _goes(EVENING, now)
     if name is None:
         return None
@@ -440,7 +529,14 @@ def evening(root: Path, now: datetime, known: Known, post: Post, late: int = 0) 
     waited = _missed(root, now) + (WAITED_LINE.format(late) if late else "")
     told = f"{opens}{stale}\n{fills}{_extras(root, today)}{waited}{_gate(root)}"
     told += f"\n{_state(root, today)}"
-    return send(root, now, name, told, post)
+    brief = _brief(root, today, opens, known, _stopped(root, today), waited)
+    sent = send(root, now, name, told, post, phone=brief)
+    sunday = today + timedelta(days=6 - today.weekday())
+    venues_ = {line.venue for line in LINES}
+    if not any(venues.sessions(v, today + timedelta(days=1), sunday) for v in venues_):
+        words = trade_review.week_told(trade_review.week(root, today))
+        send(root, now, f"week {today}", f"📋 {words}", post)
+    return sent
 
 
 def lost(root: Path, now: datetime, post: Post) -> Delivery | None:
@@ -453,7 +549,19 @@ def lost(root: Path, now: datetime, post: Post) -> Delivery | None:
         return None
     if not any(d.name == name and NOT_YET in d.text for d in deliveries(root)):
         return None  #: the evening message is still to come, or told it
-    return send(root, now, f"lost {today}", day_told.lost(root, kept[0]), post)
+    told = day_told.lost(root, kept[0])
+    return send(root, now, f"lost {today}", told, post, phone=_brief_lost(told))
+
+
+def _brief_lost(told: str) -> str:
+    """A lost day as his phone gets it (RB-705): the day, each cause in its own plain words, and
+    the days lost of all, three lines; the program's own error text stays on the record."""
+    first, *tally = told.split("\n")
+    head = first.split(": ", 1)[0] + ":"
+    causes = (day_told.BOOK, day_told.PRICE, day_told.HALT, day_told.UNSENT, day_told.CUT_OFF)
+    said = [c for c in causes if c in first] or [day_told.UNNAMED]
+    count = [row.split(" days:")[0] + " days" for row in tally if row.startswith("📊")]
+    return "\n".join([head, "; ".join(said), *count])
 
 
 def _missed(root: Path, now: datetime, this: str = "") -> str:
@@ -522,7 +630,8 @@ def _fill(local: datetime, fill: Fill) -> str:
         rule = ""
     side, shares = ("BUY" if fill.quantity > 0 else "SELL"), abs(fill.quantity)
     many = f"{shares} share{'s' if shares != 1 else ''}"
-    return f"{local:%H:%M} UK · {fill.symbol} · {rule}{side} · {many} · {fill.price}"
+    told = f"{local:%H:%M} UK · {fill.symbol} · {rule}{side} · {many} · {fill.price}"
+    return told + said(rule.partition(" · ")[0])
 
 
 def remind(root: Path, now: datetime, post: Post) -> Delivery | None:
@@ -552,13 +661,23 @@ def watch(root: Path, now: datetime, post: Post) -> tuple[Delivery, ...]:
 
 
 def idle(root: Path, now: datetime, post: Post) -> Delivery | None:
-    """ "THE DESK IS NOT TRADING", once on a day a venue trades, from 09:30 UK, when the ledger
-    holds no fill dated today. Telegram only; never at his night."""
+    """ "THE DESK IS NOT TRADING", once on a day a venue trades, an hour and a half after the
+    day's first open (09:30 UK when London trades), when the ledger holds no fill dated today.
+    Telegram only; never at his night."""
     name, at = _today(MORNING, now)
-    traded = any(fill.day == at.date() for fill in book.fills(root))
-    if name is None or traded or not time(9, 30) <= at.time() < SLEEPS:
+    if name is None:
         return None
-    return send(root, now, f"idle {name}", NOT_TRADING, post)
+    first = min(
+        venues.hours(venue, at.date()).open
+        for venue in {line.venue for line in LINES}
+        if venues.sessions(venue, at.date(), at.date())
+    )
+    told = venues.uk_time(first) + IDLE_WAIT
+    traded = any(fill.day == at.date() for fill in book.fills(root))
+    if traded or not told.time() <= at.time() < SLEEPS:
+        return None
+    words = NOT_TRADING.replace("09:30", f"{told:%H:%M}")
+    return send(root, now, f"idle {name}", words, post)
 
 
 def _mailed(root: Path, now: datetime, name: str, text: str, mail: Mail) -> None:

@@ -25,8 +25,14 @@ ORDERS, RECOVERED, UNCLEAN, TROUBLE = "orders {}", "recovered", "unclean", "trou
 ONCE = (UNCLEAN, TROUBLE)  #: told once a day, the first: of a failure, the first of its kind
 ZOO_NOTE = "zoo"  #: the name the zoo's notes are kept under: told in the hourly message alone
 MACHINERY = "MACHINERY TEST, NOT EVIDENCE OF AN EDGE"  #: said of every zoo order, never a verdict
+SOAK_ON = "intraday-soak-on-paper"  #: this file in the desk's root: the intraday soak runs
 Rules = Mapping[str, Callable[[], intraday.IntradayRule]]
 Saved = tuple[Mapping[Line, Sequence[Bar]], Collection[str]]  #: bars by line; who is parked
+
+
+def soaking(root: Path, rules: Rules) -> Rules:
+    """The rules given, and the intraday soak's machinery tests if its own switch is on."""
+    return {**rules, **intraday.ZOO_RULES} if (root / SOAK_ON).exists() else rules
 
 
 @dataclass(frozen=True)
@@ -98,8 +104,9 @@ def _note(root: Path, now: datetime, what: str, words: str) -> None:
     today = [n for n in notes(root) if (n.what, n.at.date()) == (what, now.date())]
     if what.split()[0] in ONCE and today:
         return
-    if what == RECOVERED and today and today[-1].words == words:  #: the same put-right again
-        return
+    named_for_today = now.date().isoformat() in what  #: a note of this day, by its name
+    if (what == RECOVERED or named_for_today) and today and today[-1].words == words:
+        return  #: the same put-right, or the same day's words, again
     if path.exists():
         with path.open(newline="", encoding="utf-8") as kept:
             if next(csv.reader(kept), None) != list(HEAD):

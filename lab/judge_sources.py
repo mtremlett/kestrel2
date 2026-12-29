@@ -118,7 +118,7 @@ SOURCE_OF: dict[str, Source] = {
 DIFFERENT: dict[str, str] = {
     **dict.fromkeys(("dual momentum", "ten-month average"), "daily; his is 'at month ends'"),
     **dict.fromkeys(("trend blend", "trend blend at month ends"), "his sizes by risk, both ways"),
-    "risk-balanced holding": "his is levered, on 36 months",
+    "risk-balanced holding": "his is levered; ours borrows nothing",
     "dual momentum at month ends": "his bonds are the US aggregate; ours, medium Treasuries",
     "dual_momentum": "each fund against itself, not his two share markets or bonds",
     "rsi2_pullback[length=4]": "his RSI is of 2 days",

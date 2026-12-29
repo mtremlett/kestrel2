@@ -1,5 +1,6 @@
 """Known answers for the calendar windows a card may name: the dates its own test names."""
 
+import tomllib
 from datetime import date
 from typing import Any
 
@@ -7,6 +8,7 @@ import pytest
 
 from desk import venues
 from lab.card_dates import Window
+from lab.card_rows import Row
 
 GOLD_AT_CHRISTMAS = {"anchor": "12-25", "from": -3, "to": 5}  #: g2715
 LAST_THREE = {"anchor": "month_end", "from": -4, "to": -1}  #: g2704
@@ -148,3 +150,94 @@ def test_a_missing_trading_day_is_refused_never_moved(gone: date) -> None:
     days = venues.sessions("US", date(2026, 12, 1), date(2027, 1, 29))
     with pytest.raises(ValueError, match=str(gone)):
         Window.parse(GOLD_AT_CHRISTMAS).held(tuple(d for d in days if d != gone))
+
+
+#: a row's own dates, planted: each with the day it was published
+PLANTED = [
+    {"day": date(2024, 3, 12), "known": date(2024, 1, 2)},
+    {"day": date(2024, 7, 23), "known": date(2024, 6, 3)},
+    {"day": date(2024, 11, 5), "known": date(2024, 9, 3)},
+]
+OWN = {"dates": PLANTED, "source": "a planted calendar", "from": -2, "to": 2}
+
+
+def test_a_rows_own_dates_are_held_in_their_windows_and_nowhere_else() -> None:
+    """Three planted dates, three trades, each counted from its date on the planned sessions."""
+    assert _trades(OWN, date(2024, 1, 2), date(2024, 10, 25)) == [
+        (date(2024, 3, 8), date(2024, 3, 13)),
+        (date(2024, 7, 19), date(2024, 7, 24)),
+    ]
+    later = {**OWN, "dates": [*PLANTED, {"day": date(2025, 3, 11), "known": date(2025, 1, 2)}]}
+    assert _trades(later, date(2024, 10, 1), date(2024, 12, 31)) == [
+        (date(2024, 11, 1), date(2024, 11, 6))
+    ]
+
+
+@pytest.mark.parametrize(
+    ("bought", "known", "refused"),
+    [
+        (-2, date(2024, 7, 18), False),  #: the eve of the close it is bought at
+        (-2, date(2024, 7, 19), True),  #: the day of that close
+        (-2, date(2024, 7, 24), True),  #: after its day
+        (1, date(2024, 7, 22), False),
+        (1, date(2024, 7, 23), True),  #: its own day
+        (1, date(2024, 8, 1), True),
+    ],
+)
+def test_a_date_published_too_late_to_be_used_is_refused(
+    bought: int, known: date, refused: bool
+) -> None:
+    """Nothing is bought, on or before its date, on a date nobody had yet published."""
+    window = {**OWN, "dates": [{"day": date(2024, 7, 23), "known": known}], "from": bought}
+    if not refused:
+        Window.parse(window)
+        return
+    with pytest.raises(ValueError, match="2024-07-23 was not known"):
+        Window.parse(window)
+
+
+@pytest.mark.parametrize(
+    ("change", "why"),
+    [
+        ({"dates": []}, "no dates"),
+        ({"dates": PLANTED[::-1]}, "order"),
+        ({"dates": [PLANTED[0], PLANTED[0]]}, "order"),
+        ({"dates": [{"day": date(2024, 7, 23)}]}, "day and known"),
+        ({"dates": [{"day": "2024-07-23", "known": date(2024, 1, 2)}]}, "day and known"),
+        ({"source": " "}, "source"),
+        ({"anchor": "12-25"}, "anchor"),
+        ({"to_next": -1}, "to"),
+    ],
+)
+def test_a_rows_own_dates_of_unknown_parts_are_refused(change: dict[str, Any], why: str) -> None:
+    """A list with no source, out of order or half written is refused, saying which."""
+    with pytest.raises(ValueError, match=why):
+        Window.parse({**OWN, **change})
+
+
+def test_a_rows_own_dates_answer_for_no_day_outside_them() -> None:
+    """From the first date's year, and, as a list on file, to a week before its last date."""
+    window = Window.parse(OWN)
+    assert window.known == date(2024, 1, 1)
+    with pytest.raises(ValueError, match="begin on 2024-01-01"):
+        window.held(venues.sessions("US", date(2023, 12, 1), date(2024, 2, 1)))
+    with pytest.raises(ValueError, match="end on"):
+        window.held(venues.sessions("US", date(2024, 10, 1), date(2024, 11, 5)))
+
+
+def test_a_rows_own_dates_stand_in_its_file_and_answer_its_cases() -> None:
+    """A row written as a file, its dates TOML's own, read as any other row."""
+    text = """
+    card = "planted"
+    card_sha256 = "0"
+    lines = ["SPY"]
+    fill = "same_close"
+    cases = [{from = "2024-03-01", to = "2024-03-28", trades = ["2024-03-08", "2024-03-13"]}]
+    [when.window]
+    source = "a planted calendar"
+    from = -2
+    to = 2
+    dates = [{day = 2024-03-12, known = 2024-01-02}, {day = 2024-07-23, known = 2024-06-03}]
+    """
+    row = Row.parse("planted", tomllib.loads(text))
+    assert isinstance(row.when, Window) and row.when.known == date(2024, 1, 1)

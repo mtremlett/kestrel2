@@ -7,7 +7,6 @@ from numpy.typing import NDArray
 from lab import judge_rung_market, judge_strategies, judge_told
 from lab.judge_book import Book
 from lab.judge_holdings import Holdings
-from lab.judge_rung_market import BATCH_MARK, MARKET_MARKS
 from lab.worlds import YEAR
 
 DAYS = 40
@@ -73,7 +72,7 @@ def test_the_market_rungs_left_over_figure_is_told_beside_its_mark() -> None:
     mix[:, 0], mix[:, 1] = 3000, 6000
     timer = np.zeros(closes.shape, dtype=np.int64)
     timer[up, 0] = 9000
-    mark = max(dict(MARKET_MARKS)["left"], BATCH_MARK)
+    mark = judge_rung_market.REAL_MONEY
     read, said = {}, {}
     try:
         for name, weights in (("a mix", mix), ("a timer", timer)):
@@ -88,3 +87,31 @@ def test_the_market_rungs_left_over_figure_is_told_beside_its_mark() -> None:
         words = f"left after the market {got[0]:.2f} errors against a mark of {mark:.2f}"
         assert words in said[name].words()
     assert read["a timer"][0] > mark > read["a mix"][0]  # type: ignore[index]
+
+
+def test_a_rule_judged_from_its_printed_day_is_told_its_gain_since_beside_its_gain_before() -> None:
+    """RB-1064: a rule judged from its printed day is told its yearly gain over every day after
+    it beside every held day before it; one held from its first day is told it has none before."""
+    n, cut = 4 * YEAR, 2 * YEAR
+    fund = np.where(np.arange(n) < cut, 1.001, 1.0).cumprod() * 100_000
+    closes = np.column_stack([np.rint(fund), np.full(n, 10_000)]).astype(np.int64)
+    decided = np.zeros(closes.shape, dtype=np.int64)
+    decided[:, 0] = 9000
+    days = tuple(date(2000, 1, 3) + timedelta(i) for i in range(n))
+    whole = judge_strategies.Decided(closes, decided, warm=1, days=days)
+    try:
+        judge_strategies.register(
+            "printed", closes[cut:], decided[cut:], warm=1, days=days[cut:], whole=whole
+        )
+        since = judge_told.told(Holdings("printed", closes[cut:], days[cut:]), None)
+        judge_strategies.register("held from the first", closes, decided, warm=1, days=days)
+        alone = judge_told.told(Holdings("held from the first", closes, days), None)
+    finally:
+        for name in ("printed", "held from the first"):
+            judge_strategies.REGISTERED.pop(name, None)
+            judge_strategies.REGISTERED.pop(name + judge_strategies.ALL_HISTORY, None)
+    assert since.printed is not None and alone.printed is None
+    assert since.printed.before > 0.2
+    assert since.printed.after == pytest.approx(0.0, abs=1e-2)
+    assert "since printed" in since.words() and "since printed" in alone.words()
+    assert "no days before" in alone.words()

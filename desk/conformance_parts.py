@@ -19,9 +19,10 @@ from typing import Protocol, cast
 from desk import bars as hot_bars
 from desk import book, day, keeper, listing, order_times, paper, venues
 from desk.book_parts2 import swap
-from desk.broker import Broker, Disconnected, Fill, Pretend, Restopping
+from desk.broker import Broker, Crash, Disconnected, Fill, Pretend, Restopping
 from desk.command import CAPITAL
 from desk.command import ROOT as DESK
+from desk.conformance_tape import ROTA_FROM
 from desk.halt import Blocker, Stopped
 from desk.lines import LINES, REFERENCE, Line
 from desk.orders import Order, Refused, Sale, Settings, order_id_of, size
@@ -419,6 +420,29 @@ def _draw(rng: random.Random) -> tuple[tuple[int, ...], int]:
     return (*slots, 3, 3), moves
 
 
+def _turn(bars: Mapping[Line, Bar], fx: Mapping[str, Decimal], today: date) -> Line:
+    """The session's line, by a written rota of the market's sessions, never by chance: of the
+    plain lines the one that traded the most money, the dearest share in pounds, the cheapest,
+    a dollar-priced one where pound-priced ones are listed too, and the geared line that traded
+    the most (RB-1115). No line of a turn's kind, or before the rota: the busiest."""
+
+    def money(x: Line) -> Decimal:
+        return bars[x].close * bars[x].volume * fx[x.currency]
+
+    def price(x: Line) -> Decimal:
+        return bars[x].close * fx[x.currency]
+
+    plain = [x for x in bars if x.leverage == 1] or list(bars)
+    geared = [x for x in bars if x.leverage > 1]
+    busiest = max(plain, key=money)
+    dollar = [x for x in plain if x.currency == "USD"]
+    other = max(dollar, key=money) if dollar else busiest  #: all dollar: that is the busiest
+    turns = [busiest, max(plain, key=price), min(plain, key=price), other]
+    turns.append(max(geared, key=money) if geared else busiest)
+    held = venues.sessions(busiest.venue, ROTA_FROM, today)
+    return turns[max(len(held) - 1, 0) % len(turns)]
+
+
 def plan(
     lines: Sequence[Line],
     refused: Line,
@@ -428,8 +452,8 @@ def plan(
     home: Path,
     seed: int | None = None,
 ) -> Plan:
-    """The run's orders: on the line given that traded the most money in its last session (or,
-    given a seed, the line that seed draws of them, the same line for the same seed and lines),
+    """The run's orders: on the line given whose turn the session is (_turn) (or, given a seed,
+    the line that seed draws of them, the same line for the same seed and lines),
     sized at its close by the desk's own sizer (a line with no bar of the session before, or one
     with no price of today or one the sizer refuses (trading under its stop) is left out; none left,
     the first refusal that is no outage is raised, or every line's when none has a price of today);
@@ -440,9 +464,9 @@ def plan(
         raise ValueError("the broker lists no plain line of the market for the run to trade")
     found = _found(lines, today, fx, home)
     bars = {line: bar for line, (bar, _) in found.items()}
-    line = max(bars, key=lambda line: bars[line].close * bars[line].volume * fx[line.currency])
+    line = _turn(bars, fx, today)
     rng = random.Random(seed)  # noqa: S311 - a drawn line and order, no secret
-    if seed is not None:  #: a soak's round, drawn so the rounds reach every plain line
+    if seed is not None:  #: a soak's round, drawn so the rounds reach every line
         line = rng.choice(sorted(bars, key=lambda line: line.symbol))
     draw, moves = _draw(rng) if seed is not None else (DEFAULT_DRAW, 1)
     its = line.venue.lower() + stamp  #: each run names its orders its own: the refusal's too
@@ -563,8 +587,7 @@ def _leave(side: Side, run: Plan) -> str:
     did = [f"cancelled {name}" for name in cancelled]
     book.collect(side.root, side.broker)
     lines, kept = {x.symbol: x for x in known()}, book.positions(side.root)
-    odd = [s for s in kept if s not in lines]
-    strange = [f"{s} {kept[s]} held, a line the desk does not know" for s in odd]
+    strange = [f"{s} {kept[s]} held, a line the desk does not know" for s in kept if s not in lines]
     for symbol, shares in kept.items():
         line = lines.get(symbol)
         if line is None or line.venue != run.second.line.venue or symbol in side.out:
@@ -572,7 +595,9 @@ def _leave(side: Side, run: Plan) -> str:
         name = _named(line, run.today, f"conf9{run.second.line.venue.lower()}{run.stamp}")
         try:
             did.append(_send(side, Sale(order_id_of(name), line, shares, session=name.day)))
-        except (TimeoutError, book.Alarm) as silent:
+        except (Crash, TimeoutError, book.Alarm) as silent:
+            side.broker.cancel()  #: the sale left working is pulled, a fill of it booked
+            book.collect(side.root, side.broker)
             if not _silence(silent):
                 raise
             bare = ", ".join(f"{s} {n}" for s, n in _here(side.root, line.venue).items())
@@ -580,18 +605,15 @@ def _leave(side: Side, run: Plan) -> str:
     if strange:
         raise ValueError(f"the account is not as found: {'; '.join(strange)}")
     unsold = tuple(side.broker.cancel())  #: a halted line leaves its sale working: pulled
-    did += _unstop(side, {s for s, x in lines.items() if x.venue == run.second.line.venue})
-    found, here = side.check(), _here(side.root, run.second.line.venue)
-    held = {s: n for s, n in here.items() if s not in side.out}
-    resting = {  #: a stop left over a share the desk no longer holds could sell one it lacks
-        s: n
-        for s, n in side.broker.stops()
-        if s in lines and lines[s].venue == run.second.line.venue and s not in side.out
-    }
+    mine = {s for s, x in lines.items() if x.venue == run.second.line.venue and s not in side.out}
+    did += _unstop(side, mine)
+    found, venue = side.check(), run.second.line.venue
+    held = {s: n for s, n in _here(side.root, venue).items() if s not in side.out}
+    resting = {s: n for s, n in side.broker.stops() if s in mine}  #: over a share not held: unsafe
     if found or held or unsold or resting:
         raise ValueError(
             f"the account is not as found: the book holds {held}; the check: {found}; "
-            f"left working and cancelled: {unsold}; stops still resting: {resting}"
+            f"left working: {unsold}; stops still resting: {resting}"
         )
     return "; ".join(did) or PUT_BACK
 

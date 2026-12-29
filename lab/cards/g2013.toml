@@ -1,0 +1,46 @@
+card = "trend/g2013-dow-seventh-up-close-above-200-day.md"
+card_sha256 = "f99b0d8c35e404f953781bd209da6f4bd2d05f6b5ad8d2f34ae0ed06ed965cb5"
+# Chosen 28 Dec 2026, before any test of returns: DIA, the fund nearest the Dow, on its own
+# closes, for the index was not in the store; a plain 200-day average of closes, today's in.
+variant = "our fund form: DIA's seventh up close over its 200-day average, sold 19 days on"
+tried = [ # his other holding times
+  "sold 1 day on", "sold 2 days on", "sold 3 days on", "sold 4 days on", "sold 5 days on",
+  "sold 6 days on", "sold 7 days on", "sold 8 days on", "sold 9 days on", "sold 10 days on",
+  "sold 11 days on", "sold 12 days on", "sold 13 days on", "sold 14 days on", "sold 15 days on",
+  "sold 16 days on", "sold 17 days on", "sold 18 days on", "sold 20 days on",
+]
+lines = ["DIA"]
+when = "every_close"
+fill = "same_close"
+prices = "as_traded"
+entry = "up_run_just_made"
+exit = "no_exit"
+stop = "time_stop"
+filter = "close_above_average"
+params = { entry = { n = 7 }, stop = { n = 19 }, filter = { n = 200 } }
+
+[[cases]] # the page: in at the seventh up close, held 19 days; the runs that end while held or
+# on the day of the sale buy nothing
+before = { bars = 200, close = 100 }
+closes = [99, 100, 101, 102, 103, 104, 105, 106, 107, 106, 107, 108, 109, 110, 111, 112, 113, 112, 111, 110, 111, 112, 113, 114, 115, 116, 117, 117]
+wants = [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0]
+
+[[cases]] # the page: a seventh up close under the 200-day average
+before = { bars = 200, close = 120 }
+closes = [99, 100, 101, 102, 103, 104, 105, 106, 107]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # ours: 199 closes known at the seventh up close, so no average yet
+before = { bars = 191, close = 100 }
+closes = [99, 100, 101, 102, 103, 104, 105, 106, 107]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # the page: six up closes are no seventh; an equal close is not up and starts again
+before = { bars = 200, close = 100 }
+closes = [99, 100, 101, 102, 103, 104, 105, 105, 106, 107, 108, 109, 110, 111, 112]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+
+[[cases]] # ours: 200 closes known at the seventh up close, the first with an average: it buys
+before = { bars = 192, close = 100 }
+closes = [99, 100, 101, 102, 103, 104, 105, 106, 107]
+wants = [0, 0, 0, 0, 0, 0, 0, 1, 1]

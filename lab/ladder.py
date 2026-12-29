@@ -81,14 +81,13 @@ from lab.ladder_parts import (
 from lab.ladder_preflight import _priced, preflight
 from lab.market import line_for
 from lab.rung import Answer, Rates
+from lab.universe_parts import END as END
+from lab.universe_parts import START as START
 
 #: What other modules take from here.
 __all__ = ["FAILED", "MARKETS", "RUNGS", "Shared", "_count", "_resolve"]
 ME = "lab.ladder"  #: this module as the cell knows it, however the process was started
 QUESTION = "set 1: does a published rule earn on one of the desk's lines?"
-#: The one window: from where the daily history is carried back to, to the last session
-#: before the set first ran. A later end is a new set of trials, on purpose.
-START, END = date(2000, 1, 1), date(2026, 11, 13)
 FOLDS = verdict.FOLDS
 FOLDER, RESULTS = "ladder", "set1.jsonl"
 

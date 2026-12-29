@@ -9,6 +9,7 @@ What a step owes, in this order, and only of a gateway that says it is ready:
 - THE DAY'S ORDERS (desk/rounds.py), a round for each venue while it trades; the send path asks
   the broker of every order first, so a round begun twice sends nothing twice. THE INTRADAY
   ROUNDS (desk/bar_rounds.py) follow; ZOO_ON adds the zoo's: a MACHINERY TEST, NOT EVIDENCE.
+  Near a close, a share an intraday test still holds is then sold, bar or none (sell_soak).
 - THE DAY'S RECORD (day.publish), once each market that traded has its closes kept.
 - HIS MESSAGES (desk/running_say.py), last: no trading waits on one, none untaken fails a step.
 """
@@ -35,6 +36,7 @@ from desk import (
     listing,
     placing,
     rounds,
+    soak_record,
     venues,
     watch,
 )
@@ -51,7 +53,13 @@ from desk.running_notes import (
     Desk,
     _note,
 )
-from desk.running_parts import PUT_RIGHT, order_test_leftovers, unrested
+from desk.running_parts import (
+    PUT_RIGHT,
+    order_test_leftovers,
+    sell_soak,
+    soak_held,
+    unrested,
+)
 from desk.running_parts import recover as recover
 from desk.running_say import _say as _say
 
@@ -129,10 +137,15 @@ def _owed(desk: Desk, now: datetime) -> list[date]:
     )
     if shut and today in traded:
         try:
-            desk.held(today + DAY)
+            tomorrow = {line.venue for line in desk.held(today + DAY)[0]}
         except keeper.Stale as unready:
             _note(root, now, f"{TROUBLE} not readied", NOT_READIED.format(unready))
             shut = False
+        else:
+            late = {v for v in VENUES if venues.sessions(v, today, today)} - tomorrow
+            if late:
+                _note(root, now, f"{TROUBLE} not readied", NOT_READIED.format(sorted(late)))
+                shut = False
     return [on for on in sorted(traded) if on < today or shut]
 
 
@@ -197,7 +210,8 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
         live = rounds._pending(root, now, seen, False) if bar_rounds._rules(desk) else []
         again = rounds._again(root, now, seen)
         awake = venues.uk_time(now).time() >= gateway.WAKES
-        check = bool(due or owed or live or again) or (awake and not checked)
+        flat = bool(soak_held(root, now))
+        check = bool(due or owed or live or again or flat) or (awake and not checked)
         if not (check or owed or any(venues.open_at(venue, now) for venue in VENUES)):
             return
         listings = _listed(desk, now)
@@ -209,7 +223,7 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
         _stand(root, broker, now)
         sound = True
         if check and not _clean(desk, broker, listings, now):
-            due, live, again = [], [], {}
+            due, live, again, flat = [], [], {}, False
     finally:  #: a check that raises never holds back go flat's halt; its sales are refused
         if sold := goflat.step(root, broker, desk.room, now, sell=sound):
             _note(root, now, "go flat", f"{goflat.state(root)}: {'; '.join(sold)}")
@@ -219,6 +233,8 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
         + [partial(rounds._round, desk, broker, v, now, s, placed) for v, s in again.items()]
         + [partial(bar_rounds.stops_first, desk, bar, live, now, placed)] * bool(live)
         + [partial(bar_rounds._intraday, desk, bar, v, now, placed) for v in live]
+        + [partial(soak_record.record, desk, v, now) for v in live]
+        + [partial(sell_soak, desk, bar, now, placed)] * flat
     )
     for on in owed:  #: a missed session's rates are kept first, as its own day would have
         book.record_rates(root, on, desk.rates(on))

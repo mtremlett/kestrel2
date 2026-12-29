@@ -113,6 +113,20 @@ def _refused(home: Home, on: date, why: str, blocker: Blocker = Blocker.GATE) ->
     ]
 
 
+def test_a_close_buyers_ticket_is_not_bought_at_the_next_open_and_says_why_by_name(
+    home: Home,
+) -> None:
+    """Part of RB-1034: a strategy that buys at the close it decided on is never bought at the
+    next open as if it were another strategy; the round names it, its moment and the reason, and
+    sends nothing."""
+    row = {"strategy": "dual-momentum", "tier": "passed", "symbols": ["SGLN"], "answer": ANSWER}
+    row |= {"judged": tickets.DOLLARS, "fills_at": "close"}
+    words = json.dumps({"day": DAYS[0].isoformat(), "tickets": [row]})
+    (home.root / tickets.TICKETS_ON).write_text(words, encoding="utf-8")
+    _refused(home, DAYS[1], "buys at the close")
+    assert dict(home.broker.holdings()) == {}
+
+
 def test_a_ticket_is_one_share_under_its_stop_on_its_own_strategys_line_and_sent_once(
     home: Home,
 ) -> None:
@@ -154,10 +168,14 @@ def test_nothing_is_sent_under_a_halt_or_the_kill_switch(home: Home) -> None:
     _refused(home, DAYS[1], "the kill switch is on", Blocker.KILL)
 
 
-def _record(home: Home, on: date, profit: str) -> None:
-    """One published record of the desk, its own side's profit the whole of it."""
-    made = Decimal(profit)
-    nil = day_parts.Record(on, made, book._NONE, Decimal(0), (), Decimal(0), 0, own=made)
+def _record(home: Home, on: date, profit: str | None, inc: str | None = None) -> None:
+    """One published record of the desk, its own side's profit the whole of it. None: its whole
+    book was not the broker's, the desk's own side priced at 0, the tickets' side (inc) as given."""
+    made, gap = (Decimal(profit), ()) if profit else (None, ("ISF",))
+    side = None if inc is None else Decimal(inc)
+    nil = day_parts.Record(
+        on, made, book._NONE, Decimal(0), gap, Decimal(0), 0, own=made or Decimal(0), inc=side
+    )
     add(home.root / day_parts.RECORDS, day_parts.HEADER, [day_parts._row(nil)])
 
 
@@ -268,6 +286,26 @@ def test_it_is_sold_when_the_strategy_leaves_the_line_whatever_stops_a_buy(home:
     assert (sold.order_id, sold.filled) == ("20251111-inc_board dual momentum-SGLN", 1)
     assert (bought.filled, bought.blocker) == (0, Blocker.HALT)
     _sound(home)
+
+
+@pytest.mark.parametrize(
+    ("profit", "inc", "on", "blocked"),
+    [(None, None, 1, True), (None, "0", 1, False), ("5", None, 1, False), (None, None, 0, False)],
+)
+def test_no_ticket_is_bought_after_a_day_whose_tickets_side_has_no_profit_and_a_sale_still_goes(
+    home: Home, profit: str | None, inc: str | None, on: int, blocked: bool
+) -> None:
+    """RB-1005: Tuesday's record has no whole profit and no figure for the tickets' side, so
+    Wednesday's new ticket is refused naming Tuesday, and the line no longer wanted is sold; a
+    tickets' side priced, a whole profit, or last week's record (a Sunday) changes nothing."""
+    home.round(DAYS[1])
+    home.hand(DAYS[1], (ANSWER, "passed", ["ISF"]))
+    _record(home, DAYS[1] if on else DAYS[0] - timedelta(1), profit, inc)
+    sold, bought = _next(home, DAYS[2])
+    assert (sold.order_id, sold.filled) == ("20251111-inc_board dual momentum-SGLN", 1)
+    assert (bought.filled, bought.blocker) == ((0, Blocker.GATE) if blocked else (1, None))
+    assert ("2025-11-11" in str(bought.reason)) is blocked
+    assert book.positions(home.root) == ({} if blocked else {"ISF": 1})
 
 
 @pytest.mark.parametrize("how", ["dropped", "refused", "file gone", "lapsed"])
@@ -506,3 +544,31 @@ def test_every_ticket_shows_its_currency_cost_and_every_close_a_reason(
             f"{apple_id},dual momentum,passed,{tickets.DOLLARS},{paid}",
         ]
     )
+
+
+def test_a_ticket_names_when_its_strategy_fills_and_an_unmeetable_moment_is_refused(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "desk"
+    root.mkdir()
+
+    def row(name: str, **more: object) -> dict[str, object]:
+        base: dict[str, object] = {
+            "strategy": name,
+            "tier": "paper trial",
+            "symbols": ["GLD"],
+            "answer": {"verdict": "paper trial"},
+            "judged": tickets.DOLLARS,
+        }
+        return base | more
+
+    def write(*rows: dict[str, object]) -> None:
+        kept = {"day": "2026-12-24", "tickets": list(rows)}
+        (root / tickets.TICKETS_ON).write_text(json.dumps(kept), encoding="utf-8")
+
+    write(row("closer", fills_at="close"), row("opener"))
+    got = {t.strategy: t.fills_at for t in tickets.handed(root).tickets}
+    assert got == {"closer": "close", "opener": "next open"}
+    write(row("noon buyer", fills_at="noon"))
+    with pytest.raises(ValueError, match="noon buyer.*noon"):
+        tickets.handed(root)

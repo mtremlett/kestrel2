@@ -2,7 +2,7 @@
 # branches edit this file, and only its module lines (tests/guards/test_lanes.py).
 [modules]
 "desk/goflat.py" = "go flat, a second kill level: a flag file halts all buying and each step sells every held line through the one send path until the operator lifts it"
-"desk/records_kept.py" = "the ledger and day records copied twice, each with its hashes, and a restore drilled each quarter"
+"desk/records_kept.py" = "the ledger and day records copied twice, each with its hashes, and a restore drilled every 28 days"
 "desk/paper.py" = "the one door to the paper broker: the paper account's holdings and resting orders, read and set against the desk's book"
 "desk/listing.py" = "each line as the paper broker knows it: its contract there, its exchange, the unit of its prices and its price steps, asked through the one door"
 "desk/reports.py" = "what the paper broker reports was done: the day's fills on the account, each of the desk's own under the broker's id and priced in its line's currency, and the desk's own fills, orders and stops told from anyone else's"
@@ -11,10 +11,14 @@
 "desk/placing.py" = "the paper account behind the send path: what the desk asks of any broker answered through the one door, its fills, holdings, stops and what it did with an order, and the kill switch's cancel of the desk's own working orders; placing itself is not built"
 "desk/order_times.py" = "when the broker did what with an order at the market: sent, first accepted, each fill and the cancel, in UTC, taken from the gateway's own messages and kept beside the day's orders"
 "desk/placing_parts.py" = "what placing is built of, apart from the account: the messages that place an order and a stop, the stop a line is due, and the stop a resting one is moved to"
+"desk/strategy_credits.py" = "whose signal each of the five traded strategies is: author, source and signal, apart from the desk's own stop, for his message of a fill"
 "desk/messenger.py" = "the desk's one voice: every message to the operator through one door and onto one delivery record, each delivered once under its name; the morning and the evening message of a trading day, his weekly login's reminder, and the alarm when a daily message is not delivered by its hour"
 "desk/messenger_parts.py" = "what the messenger is built of, apart from its record and the Telegram door: the refusal of a door, the soundness of a message, the daily message's hours and the email door"
 "desk/pnl.py" = "the hourly profit and loss for his phone: the day's profit after every cost, each holding's move and the market held simply, from the book and the five-minute bars, as a few lines of words"
 "desk/running.py" = "the desk unattended: one step that does what the desk owes at its moment, once, from its records alone (the crash watch's look, the ledger, the kill drill, the day's check, the rounds in their order, the day's record, what he is told), and what a desk that died part-way left at the broker put right"
+"desk/soak_record.py" = "the intraday soak's record: each strategy given a fresh bar in a day, with its bar span, once, and each market's span whose due bar was not there, told once after the close"
+"desk/order_test_week.py" = "what he is told each evening of the week's order tests: the parts of each market's day proven today, and unproven this week, once"
+"desk/running_reviews.py" = "what he is told of trades once their markets shut: each closed trade's review and the intraday soak's costs, stamp duty and lines not sold, and how many intraday tests were given bars, each once"
 "desk/running_say.py" = "what a step of the desk tells him once its trading is done: everything owed at the moment, each once and all inside a few seconds, what his phone did not take kept for a later step, and the alarms of earlier days in one line"
 "desk/running_notes.py" = "what the desk unattended is given and its record: the Desk a step is given beside the moment, its records and its doors out, and the record of each thing it did, read by the step, its rounds and his messages"
 "desk/running_parts.py" = "what running is built of, apart from the step: the recovery of a desk that died part-way through an order, the one stop a line is left under, and the cancel of what an order test left resting"

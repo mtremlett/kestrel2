@@ -4,13 +4,23 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+from functools import cache, partial
 from pathlib import Path
-from typing import Any
 
 import pytest
+from test_lab_proof_alone import _add, _said, tree  # noqa: F401 - asked for by name
 
 from desk import orders
-from lab import history_bars, judge, judge_counted, judge_final, judge_path, judge_rates, judge_rung
+from lab import (
+    history_bars,
+    judge,
+    judge_counted,
+    judge_final,
+    judge_path,
+    judge_rates,
+    judge_rung,
+    proof_alone,
+)
 from lab import judge_board as jb
 from lab.judge_final import Final, Verdict
 from lab.judge_kept import Store
@@ -34,7 +44,8 @@ def _finals(short: int = 0) -> judge.Finals:
 
 def test_the_ladders_mark_moves_with_every_rungs_file_and_with_no_strategys(tmp_path: Path) -> None:
     """Every landed rung's file, the final judge, the crash rung and the one book are in the mark,
-    and one letter changed in any moves it; the strategies judged and the count are not in it."""
+    and one thing more that any of them does moves it; the strategies judged and the count are not
+    in it."""
     files = judge_counted.files()
     names = {f.stem for f in files}
     rungs = {m.__name__.removeprefix("lab.") for m in judge_rung.modules()}
@@ -44,9 +55,64 @@ def test_the_ladders_mark_moves_with_every_rungs_file_and_with_no_strategys(tmp_
     assert judge_counted.mark() == judge_counted.digest(files)
     for i, file in enumerate(files):
         changed = tmp_path / file.name
-        changed.write_text(file.read_text(encoding="utf-8") + "#", encoding="utf-8")
+        changed.write_text(file.read_text(encoding="utf-8") + "\nMORE = 1\n", encoding="utf-8")
         moved = judge_counted.digest((*files[:i], changed, *files[i + 1 :]))
         assert moved != judge_counted.mark(), file.stem
+
+
+def _edited(home: Path, stem: str, *edits: tuple[str, str]) -> str:
+    """The mark of the ladder with one file's words changed."""
+    (file,) = (f for f in judge_counted.files() if f.stem == stem)
+    text = file.read_text(encoding="utf-8")
+    for old, new in edits:
+        assert old in text, (stem, old)
+        text = text.replace(old, new, 1)
+    changed = home / file.name
+    changed.write_text(text, encoding="utf-8")
+    return judge_counted.digest(changed if f == file else f for f in judge_counted.files())
+
+
+def test_a_change_that_only_tells_or_keeps_leaves_every_answer_standing_and_one_to_a_rung_does_not(
+    tmp_path: Path,
+) -> None:
+    """RB-1051: on 27 Dec a planted count kept and read back voided 128 answers, and the 35 asked
+    again were the same. A comment, a docstring, that very kept count, an import for it alone and
+    what a file does as a command leave the mark as it is; so does a figure only printed. One mark,
+    one sign or one number in what each rung answers by moves it, and a part named as only told
+    moves it all the same once a rung reads it."""
+    mark = judge_counted.mark()
+    walk, final = "judge_rung_walk", "judge_final"
+    sums = "import hashlib\n", "import hashlib\nimport statistics\n"
+    same: dict[str, tuple[str, list[tuple[str, str]]]] = {
+        "a comment": (walk, [("OWN_YEARS = 5", "OWN_YEARS = 5  # five\n#")]),
+        "a docstring": (walk, [('"""judge_rung_walk', '"""Another word. judge_rung_walk')]),
+        "the kept count": (walk, [('"kind": "walk-planted"', '"kind": "walk-counted"'), sums]),
+        "a row printed": (final, [("beat holding: short by", "beat simply holding: short by")]),
+        "the command": ("judge", [("chr(10).join([head, *lines, verdict])", "verdict")]),
+    }
+    for what, (stem, edits) in same.items():
+        assert _edited(tmp_path, stem, *edits) == mark, what
+    moved = {
+        "judge_rung_span": ('("lacked", 0.0)', '("lacked", 1.0)'),
+        "judge_rung_costs": ('("floor", 0.0)', '("floor", -1.0)'),
+        "judge_rung_luck": ("TOO_GOOD = 2.0", "TOO_GOOD = 2.5"),
+        "judge_rung_years": ('("worst", -2.0)', '("worst", -3.0)'),
+        "judge_rung_survival": ("FALL_LIMIT = 0.15", "FALL_LIMIT = 0.16"),
+        "judge_rung_stress": ('("most", 0.65)', '("most", 0.66)'),
+        "judge_rung_alive": ("n >= most", "n > most"),
+        walk: ("figure >= mark or not chosen", "figure > mark or not chosen"),
+        "judge_rung_command": ('<= marks["refused"]', '< marks["refused"]'),
+        "judge_rung_chance": ('("beaten", 0.99)', '("beaten", 0.98)'),
+        "judge_rung_market": ("got[1] >= MIN_GAIN", "got[1] > MIN_GAIN"),
+        "judge_rung_crash": ("> MOST_COST", ">= MOST_COST"),
+        final: ("own - hold > SAME", "own - hold >= SAME"),
+    }
+    assert {m.__name__.removeprefix("lab.") for m in judge_rung.modules()} <= set(moved)
+    for stem, edit in moved.items():
+        assert _edited(tmp_path, stem, edit) != mark, stem
+    read = ("def votes(", "ASKED_AT = planted_passes\n\n\ndef votes(")
+    kept = same["the kept count"][1][0]
+    assert _edited(tmp_path, walk, read) != _edited(tmp_path, walk, read, kept) != mark
 
 
 def test_a_strategy_every_rung_passes_reads_unproven_until_the_ladder_as_it_is_now_is_counted(
@@ -113,11 +179,11 @@ def test_the_deep_count_is_kept_for_the_ladder_it_asked_red_or_green_and_the_mea
     assert f"kept for ladder {judge_counted.mark()[:12]}" in said
     monkeypatch.setattr(judge_rates, "counted", lambda *_, **__: _finals(short=20))
     assert judge_rates.main([]) == 1
-    assert "edge-1.0 misses its bands: passed 163" in judge_counted.standing(tmp_path).why
+    assert "edge-1.0 misses its bands: passed 160" in judge_counted.standing(tmp_path).why
     row = json.loads(
         (tmp_path / judge_counted.KEPT_COUNTS).read_text(encoding="utf-8").splitlines()[0]
     )
-    assert row["rates"]["edge-0.7"] == [96, 197] and row["faults"] == []
+    assert row["rates"]["edge-0.7"] == [92, 197] and row["faults"] == []
     assert row["asked"] == sorted(judge_counted.landed())
 
 
@@ -146,10 +212,13 @@ def test_a_count_that_asked_fewer_rungs_than_stand_proves_no_ladder(
 
 
 def test_a_change_to_a_desk_fee_file_makes_the_proofs_that_charge_it_made_again(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    tree: Path,  # noqa: F811
 ) -> None:
     """RB-979: a proof's name covers the desk files its making imports, the fees among them; a
-    desk file none reads renames none, so the tree it leaves reads every proof back."""
+    desk file none reads renames none, so the tree it leaves reads every proof back. RB-1044: the
+    desk's command is such a file, though a rung's door reaches it by import when told."""
     made: list[str] = []
 
     def stands(rung: judge.Rung) -> bool:
@@ -157,16 +226,14 @@ def test_a_change_to_a_desk_fee_file_makes_the_proofs_that_charge_it_made_again(
         return True
 
     monkeypatch.setattr(jb, "_stands", stands)
-    store, real, fees = Store(tmp_path), Path.read_text, Path(str(orders.__file__)).parts[-2:]
+    store, fees = Store(tmp_path / "kept"), "/".join(Path(str(orders.__file__)).parts[-2:])
+    alone = {r.name for r in judge.WRITTEN}
+    monkeypatch.setattr(proof_alone, "name", cache(partial(_said, tree)))
     jb._proved(store)
     assert sorted(made) == sorted(r.name for r in jb.BOARD_RUNGS)
-    for changed, remade in (((fees[0], "golive.py"), set()), (fees, {"costs", "walk", "survival"})):
-
-        def planted(self: Path, *args: Any, edit: tuple[str, ...] = changed, **kw: Any) -> str:
-            text = real(self, *args, **kw)
-            return text + "\n# a planted change\n" if self.parts[-2:] == edit else text
-
-        monkeypatch.setattr(Path, "read_text", planted)
+    for changed, remade in (("desk/golive.py", set()), ("desk/command.py", set()), (fees, alone)):
+        _add(tree, changed, "\n# a planted change\n")
+        monkeypatch.setattr(proof_alone, "name", cache(partial(_said, tree)))  #: a new process
         made.clear()
         jb._proved(store)
-        assert remade <= set(made) if remade else not made, f"{changed} remade: {made}"
+        assert set(made) == remade, f"{changed} remade: {made}"

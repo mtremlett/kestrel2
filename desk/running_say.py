@@ -9,17 +9,26 @@ from __future__ import annotations
 import csv
 import sqlite3
 from collections.abc import Callable, Mapping, Sequence
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from functools import partial
 from pathlib import Path
 
-from desk import book, gateway, keeper, messenger, rsi_alarm, venues
+from desk import (
+    gateway,
+    messenger,
+    order_test_week,
+    rsi_alarm,
+    running_reviews,
+    soak_record,
+    venues,
+)
 from desk.gateway import Known, State
 from desk.messenger_parts import DOOR_SECONDS, SUMMARY_SECONDS, Mail, Patience, Unsure
 from desk.running_notes import DAY, RECOVERED, TROUBLE, UNCLEAN, ZOO_NOTE, Desk, Note, _note, notes
 
 Tell = Callable[[], object]  #: one message, sent when called
-COMMIT_NOTE = "traded on commit"  #: kept whole on the record, told to him short and in words
+COMMIT_NOTE = "traded on commit"  #: each code kept whole on the record
+CODE_SAID = "The desk's code for the day is checked, with no file changed"  #: once a day
 WAITED = "waited"  #: a message his phone did not take, once a day each: counted, never itself told
 WATCH_WORD = "watch"  #: the first word of each of the crash watch's messages
 #: The first word of each alarm: the market's, a stop's, or the book differing from the broker's.
@@ -54,14 +63,11 @@ def _owed(
     if told := awake and did is not None:
         past = {a.name for a in messenger.waiting(root) if a.at.date() < now.date()}
         for note in (n for n in did or () if n.what.split()[0] not in (ZOO_NOTE, WAITED)):
-            done.add(name := f"{note.what} {note.at:%Y-%m-%d %H:%M:%S}")
+            code = note.what == COMMIT_NOTE
+            stamp = "%Y-%m-%d" if code else "%Y-%m-%d %H:%M:%S"  #: the code: one name a day
+            done.add(name := f"{note.what} {note.at.strftime(stamp)}")
             if now - note.at < DAY and name not in past:
-                words = (
-                    f"commit {note.words[:10]} is on main"
-                    if note.what == COMMIT_NOTE
-                    else note.words
-                )
-                fresh.setdefault(name, words)
+                fresh.setdefault(name, CODE_SAID if code else note.words)
     messenger.ask(root, now, fresh)
     left = [a for a in messenger.waiting(root) if a.name in done or a.name.split()[0] == WATCH_WORD]
     lines = [d.at for d in messenger.deliveries(root) if d.name.split()[0] == OLDER]
@@ -110,7 +116,11 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
         told.insert(0, partial(messenger.send, root, now, gate, known.words, post))
     if gateway.WAKES <= local.time() < messenger.SLEEPS:
         told.append(partial(messenger.remind, root, now, post))
-    told.append(partial(_closed_review, desk, now, post))
+    told.append(partial(running_reviews.closed_review, desk, now, post))
+    told.append(partial(running_reviews.soak_day, root, now, post))
+    told.append(partial(order_test_week.tell, root, now, post))
+    told.append(partial(running_reviews.soak_ran, root, now, post))
+    told.append(partial(soak_record.tell_late, root, now, post))
     told += did
     for tell in (t for t in told if sum(map(_shut, faults)) < 2):
         try:  #: a door shut twice is knocked on no more
@@ -124,39 +134,6 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
     if desk.mail:
         _mail_summary(root, now, desk.mail, faults)
     _raise_or_note(root, now, faults)
-
-
-def _closed_review(desk: Desk, now: datetime, post: messenger.Post) -> None:
-    """One message for each trade closed today: the lowest and highest price it stood at from the
-    day it was bought to the day it was sold, read from the daily bars once its venue has shut and
-    the bar of the day of the sale is in (held is every line's saved bars, held or not). Each goes
-    under its own name (the sale's id), so once; read as a tell, so a fault is the step's, not
-    the others' lost."""
-    today = venues.uk_time(now).date()
-    shares, opened = dict[str, int](), dict[str, date]()
-    for fill in book.fills(desk.root):
-        before = shares.get(fill.symbol, 0)
-        if before <= 0:
-            opened[fill.symbol] = fill.day
-        shares[fill.symbol] = before + fill.quantity
-        if not (before > 0 >= shares[fill.symbol] and fill.day == today):
-            continue
-        try:  #: asked as the day's record asks (desk/running.py): the door gives days before
-            lines = {k.symbol: (k, v) for k, v in desk.held(today + DAY)[0].items()}
-        except keeper.Stale:
-            return  #: the closes are not yet held: the day's record notes it; reviews wait
-        if fill.symbol not in lines:
-            continue  #: no saved bars for it: nothing to review from, so nothing is told
-        line, series = lines[fill.symbol]
-        start = opened[fill.symbol]
-        seen = [b for b in series if start <= b.day <= today]
-        held = now >= venues.hours(line.venue, today).auction + keeper.HELD
-        if not held or not any(b.day == today for b in seen):
-            continue  #: waits at a later step for today's whole bar: told once, never revised
-        words = f"lowest {min(b.low for b in seen)}, highest {max(b.high for b in seen)}"
-        text = f"🔎 {fill.symbol} closed, bought {start:%d %b}, sold {today:%d %b}: {words}"
-        name = f"review {fill.symbol} {book._revision(fill.execution_id)[0]}"
-        messenger.send(desk.root, now, name, text, post)
 
 
 def _mail_summary(root: Path, now: datetime, mail: Mail, faults: list[Exception]) -> None:

@@ -9,17 +9,9 @@ from decimal import Decimal
 from pathlib import Path
 
 from desk.store import Bar
+from desk.trade_manager import Plan, sales, sized
+from desk.trade_manager import sold_at as sold_at
 from lab import history_bars, universe
-
-
-def sold_at(bar: Bar, stop: Decimal) -> Decimal | None:
-    """The price a held share's stop sells at on this bar: its open when the day opens at or
-    under the stop, the stop when the day only trades down to it, else None (still held)."""
-    if bar.open <= stop:
-        return bar.open
-    if bar.low <= stop:
-        return stop
-    return None
 
 
 def entry_day(
@@ -56,6 +48,17 @@ def _sale(bars: Sequence[Bar], start: int, stop: Decimal) -> tuple[int, Decimal]
     return None
 
 
+def _buy(
+    bars: Sequence[Bar], i: int, look_back: int, widest: Decimal
+) -> tuple[Decimal, Decimal, Decimal | None] | None:
+    """The next session's buy of a breakout close on bars[i]: (bought, stop, same-day sell)."""
+    day = bars[i]
+    if day.close <= max(b.high for b in bars[i - look_back : i]):
+        return None
+    bought, same_day = entry_day(bars[i + 1], day.high, day.low, widest)
+    return None if bought is None else (bought, day.low, same_day)
+
+
 def trades(bars: Sequence[Bar], look_back: int, widest: Decimal) -> list[Trade]:
     """Each close over the highest high of the look_back sessions before it buys the next session
     at that day's high, its stop that day's low (skipped when wider than widest); sold by the stop
@@ -63,21 +66,49 @@ def trades(bars: Sequence[Bar], look_back: int, widest: Decimal) -> list[Trade]:
     made: list[Trade] = []
     i = look_back
     while i < len(bars) - 1:
-        day = bars[i]
-        if day.close <= max(b.high for b in bars[i - look_back : i]):
+        entry = _buy(bars, i, look_back, widest)
+        if entry is None:
             i += 1
             continue
-        bought, same_day = entry_day(bars[i + 1], day.high, day.low, widest)
-        if bought is None:
-            i += 1
-            continue
-        sale = (i + 1, same_day) if same_day is not None else _sale(bars, i + 2, day.low)
+        bought, stop, same_day = entry
+        sale = (i + 1, same_day) if same_day is not None else _sale(bars, i + 2, stop)
         if sale is None:
-            made.append(Trade(bars[i + 1].day, bought, day.low, None, None))
+            made.append(Trade(bars[i + 1].day, bought, stop, None, None))
             break
-        made.append(Trade(bars[i + 1].day, bought, day.low, bars[sale[0]].day, sale[1]))
+        made.append(Trade(bars[i + 1].day, bought, stop, bars[sale[0]].day, sale[1]))
         i = sale[0]
     return made
+
+
+def managed(
+    symbol: str, bars: Sequence[Bar], look_back: int, widest: Decimal, risk: Decimal, plan: Plan
+) -> list[str]:
+    """The same breakouts, each sized from the risk and sold by the plan, told a line a deal; a
+    breakout while any share is held is ignored, a risk too small for one share is no trade."""
+    told: list[str] = []
+    i = look_back
+    while i < len(bars) - 1:
+        entry = _buy(bars, i, look_back, widest)
+        shares = 0 if entry is None else sized(risk, entry[0], entry[1])
+        if entry is None or not shares:
+            i += 1
+            continue
+        bought, stop, _ = entry
+        sold = sales(bars, i + 1, bought, stop, shares, plan)
+        told.append(f"{symbol} bought {bars[i + 1].day} at {bought}, stop {stop}, {shares} shares")
+        told += [
+            f"{symbol} sold {bars[s.at].day} at {s.price}, {s.shares} shares ({s.why})"
+            for s in sold
+        ]
+        held = shares - sum(s.shares for s in sold)
+        if held:
+            told.append(f"{symbol} still held, {held} shares")
+        made = sum((s.price - bought) * s.shares for s in sold)
+        told.append(f"{symbol} made {made} pounds before costs")
+        if held:
+            break
+        i = sold[-1].at
+    return told
 
 
 def _door() -> Callable[[str], Sequence[Bar]]:
@@ -94,16 +125,34 @@ def _door() -> Callable[[str], Sequence[Bar]]:
 
 
 def main(argv: Sequence[str], door: Callable[[str], Sequence[Bar]] | None = None) -> int:
-    """Print each trade of SYMBOL LOOK_BACK WIDEST from its sealed daily bars; 1 if not held."""
-    symbol, look_back, widest = argv
+    """Print each trade of SYMBOL LOOK_BACK WIDEST from its sealed daily bars, and with RISK PART
+    FIRST DAYS [GAIN] each trade sized and sold by that plan (GAIN written 1R,2R names multiples of
+    the first risk); 1 if it cannot be told."""
+    symbol, look_back, widest, *words = argv
+    held = next((line for line in universe.UNIVERSE if line.symbol == symbol), None)
     try:
         bars = (door or _door())(symbol)
+        if words:
+            risk, part, first, days, gain = words if len(words) == 5 else [*words, ""]
+            named = gain.split(",") if "R" in gain else []
+            if not all(word.endswith("R") and word[:-1].isdecimal() for word in named):
+                raise ValueError(f"{gain} is not a list of whole multiples of the risk, as 1R,2R")
+            risks = tuple(int(word[:-1]) for word in named)
+            rise = Decimal(gain) if gain and not named else None
+            plan = Plan(Decimal(part), int(first), int(days), rise, risks)
+            if held is not None and held.currency != "GBP":
+                sys.stdout.write(f"{symbol} is priced in {held.currency}: read pounds as that\n")
+            for told in managed(symbol, bars, int(look_back), Decimal(widest), Decimal(risk), plan):
+                sys.stdout.write(f"{told}\n")
+        else:
+            for t in trades(bars, int(look_back), Decimal(widest)):
+                end = "still held (open)" if t.sold is None else f"sold {t.sold_on} at {t.sold}"
+                sys.stdout.write(
+                    f"{symbol} bought {t.bought_on} at {t.bought}, stop {t.stop}, {end}\n"
+                )
     except ValueError as fault:
         sys.stdout.write(f"refused: {fault}\n")
         return 1
-    for t in trades(bars, int(look_back), Decimal(widest)):
-        end = "still held (open)" if t.sold is None else f"sold {t.sold_on} at {t.sold}"
-        sys.stdout.write(f"{symbol} bought {t.bought_on} at {t.bought}, stop {t.stop}, {end}\n")
     sys.stdout.write("a share that still trades today, no answer\n")
     return 0
 

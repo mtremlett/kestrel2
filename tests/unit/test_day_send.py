@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import Mock
@@ -12,7 +12,19 @@ from unittest.mock import Mock
 import pytest
 from test_running import FLAT_, MON, _desk
 
-from desk import bar_rounds, book, day, day_send, day_zoo, handpark, intraday, paper, trend, venues
+from desk import (
+    bar_rounds,
+    book,
+    day,
+    day_send,
+    day_zoo,
+    handpark,
+    intraday,
+    paper,
+    risk,
+    trend,
+    venues,
+)
 from desk.broker import Pretend
 from desk.halt import Blocker
 from desk.lines import LINES, YARDSTICK
@@ -130,23 +142,35 @@ def test_the_one_refusal_refuses_a_buy_against_the_trend_or_market_filter(tmp_pa
 def test_a_line_whose_fourth_buy_filled_today_is_parked_by_the_desk_and_its_sale_still_goes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Three filled buys of a line leave it free; the fourth parks it under the desk's name, the
-    fifth is refused by name with the reason, a sale still goes, lifting frees it."""
+    _parks_past(tmp_path, monkeypatch, 3)
+
+
+def test_the_parker_reads_the_one_limit_on_a_lines_buys_in_a_day(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _parks_past(tmp_path, monkeypatch, 2)
+
+
+def _parks_past(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, limit: int) -> None:
+    """One home for the limit: the parker follows it under the desk's name; part fills count once,
+    another day's buy not at all; the next buy is refused, a sale goes, lifting frees it."""
     from desk.broker import Fill
     from desk.orders import Sale
 
     line, mon, five = LINES[0], date(2025, 11, 10), Decimal(5)
-    made: list[Fill] = []
+    made = [Fill("old", "o0", line.symbol, 1, five, mon - timedelta(days=3))]
+    monkeypatch.setattr(risk, "BUYS_PER_LINE_PER_DAY", limit)
     monkeypatch.setattr(book, "fills", lambda _root: tuple(made))
     monkeypatch.setattr(book, "send", lambda *a: book.Sent(a[2].order_id, 1, None))
-    for n in range(4):
-        assert not handpark.parked(tmp_path)
-        made.append(Fill(f"e{n}", f"o{n}", line.symbol, 1, five, mon))
-        order = Order(f"o{n}", line, 1, five, Decimal(1), Decimal(4))
+    for n, order_id in enumerate(["o1", *(f"o{i}" for i in range(1, limit + 2))]):
+        assert not handpark.parked(tmp_path), f"parked before {order_id}"
+        made.append(Fill(f"e{n}", order_id, line.symbol, 1, five, mon))
+        order = Order(order_id, line, 1, five, Decimal(1), Decimal(4))
         day_send._send(tmp_path, Mock(), order, Settings(Decimal(10_000)), None, None)
-    parked = day_send.refusal(tmp_path, "n", line, {}, (), {})
-    assert parked and parked[1] is Blocker.GATE and "4 buys filled" in parked[0]
-    assert handpark.held(tmp_path, "desk")
+    why = handpark.held(tmp_path, "desk").get(line.symbol, "")
+    assert f"{limit + 1} buys filled" in why, f"not parked past a limit of {limit}: {why!r}"
+    refused = day_send.refusal(tmp_path, "n", line, {}, (), {})
+    assert refused and refused[1] is Blocker.GATE and why in refused[0]
     sale = Sale("s1", line, 1)
     assert day_send._send(tmp_path, Mock(), sale, Settings(Decimal(10_000)), None, None).filled == 1
     handpark.release(tmp_path, "desk", [line.symbol])
@@ -252,3 +276,34 @@ def test_a_buy_still_resting_unfilled_counts_toward_the_five_lines(tmp_path: Pat
         day.run(tmp_path, saved, broker, Settings(Decimal(10_000)), on, rates)
         taken = {s for s, _ in broker.holdings()} | {i.rsplit("-", 1)[1] for i in broker.working()}
         assert len(taken) <= 5, f"{on}: {sorted(taken)} held or resting"
+
+
+def test_a_five_times_buy_passes_only_on_a_clear_trend_of_its_200_closes_at_the_one_refusal(
+    tmp_path: Path,
+) -> None:
+    """His 22 Dec ruling, the trend clear, asked of every five-times buy at the one refusal
+    every buyer asks: 200 rising closes pass; too few, a fall, a 50-day under the 200-day or a
+    close that is not a number refuse by name; a three-times line is never asked."""
+    five = next(line for line in LINES if line.leverage == 5)
+    three = replace(five, leverage=3)
+
+    def bars(closes: list[Decimal]) -> list[Bar]:
+        start = date(2025, 1, 1)
+        return [Bar(start + timedelta(n), c, c, c, c, 10**7) for n, c in enumerate(closes)]
+
+    rising = [Decimal(100) + Decimal("0.1") * n for n in range(200)]
+    not_a_number = [*rising]
+    not_a_number[100] = Decimal("NaN")
+    refused = {
+        "too few": rising[1:],
+        "a fall": [*rising[:-1], Decimal(90)],
+        "a 50-day under the 200-day": [Decimal(100)] * 150 + [Decimal(50)] * 49 + [Decimal(150)],
+        "a close not a number": not_a_number,
+    }
+    assert day_send.rule_refusal(tmp_path, "buy-1", five, {}, bars(rising)) is None
+    for why, closes in refused.items():
+        answer = day_send.rule_refusal(tmp_path, "buy-1", five, {}, bars(closes))
+        assert answer is not None, f"a five-times buy on {why} was let through"
+        assert five.symbol in answer[0], f"the refusal on {why} does not name the line"
+        assert answer[1] is Blocker.GATE
+        assert day_send.rule_refusal(tmp_path, "buy-2", three, {}, bars(closes)) is None, why

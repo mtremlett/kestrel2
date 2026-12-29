@@ -19,9 +19,12 @@ from desk.broker import Fill
 from desk.day_parts import records
 from desk.lines import YARDSTICK, Line
 from desk.orders import charges, leg_of, pennies
+from desk.spans import Five, Timed
 from desk.store import Bar
 
 BAR = timedelta(minutes=5)
+#: each span of bars by its width in minutes: his name for it and the store's
+BAR_WIDTHS = {1: ("1m", "1m"), 5: ("5m", bars.FIVE), 60: ("1h", "1h")}
 
 
 class Mood(Enum):
@@ -56,9 +59,9 @@ def _move(close: Decimal, now: Decimal | None) -> Decimal | None:
     return None if now is None else now / close - 1
 
 
-def _percent(move: Decimal | None, base: str) -> str:
+def _percent(move: Decimal | None, base: str, shut: bool = False) -> str:
     if move is None:
-        return "no bar yet"
+        return "shut today" if shut else "no bar yet"
     percent = pennies(move * 100)
     return f"{_sign(percent)}{abs(percent)}% {base}"
 
@@ -102,15 +105,65 @@ def _gain(
     return held, gain
 
 
-def _notice(held: Mapping[str, int], moves: Mapping[str, Decimal | None], since: str) -> list[str]:
-    """One line naming each held line (and the market) with no fresh price, or none."""
-    unpriced = [s for s, shares in sorted(held.items()) if shares and moves.get(s) is None]
-    if moves[YARDSTICK.symbol] is None:
+def _shut(lines: Sequence[Line], today: date) -> set[str]:
+    """The symbols whose market has no session today."""
+    return {x.symbol for x in lines if venues.sessions(x.venue, today, today) != (today,)}
+
+
+def _notice(
+    held: Mapping[str, int], moves: Mapping[str, Decimal | None], since: str, shut: set[str]
+) -> list[str]:
+    """One line naming each held line (and the market) with no fresh price, or none; a line
+    whose market has no session today is shut, not unpriced."""
+    unpriced = [
+        s for s, shares in sorted(held.items()) if shares and moves.get(s) is None and s not in shut
+    ]
+    if moves[YARDSTICK.symbol] is None and YARDSTICK.symbol not in shut:
         unpriced.append("the market")
     if not unpriced:
         return []
     who = ", ".join(unpriced)
     return [f"⚠️ No fresh price for {who}: the day's figure holds them at the {since[6:]}"]
+
+
+def late_spans(now: datetime, newest: Mapping[int, datetime | None], shut: bool) -> list[str]:
+    """A line for each span (by its width in minutes) whose newest bar today is missing, or closed
+    over two of its widths ago; none while the market is shut."""
+    said = []
+    for width, at in {} if shut else newest.items():
+        if at is None:
+            said.append(f"⚠️ {BAR_WIDTHS[width][0]} bars missing: none today")
+        elif now - (at + timedelta(minutes=width)) > timedelta(minutes=2 * width):
+            age = (now - at) // timedelta(minutes=1)
+            said.append(f"⚠️ {BAR_WIDTHS[width][0]} bars late: the newest is {age} min old")
+    return said
+
+
+def _newest(hot: Path, line: Line, span: str, now: datetime) -> datetime | None:
+    """The start of a line's newest bar of a span today in the fast store; none if it has none."""
+    try:
+        since = datetime.combine(now.date(), time(), UTC)
+        held: Sequence[Five | Timed] = (
+            bars.five(hot, line, since, now)
+            if span == bars.FIVE
+            else bars.timed(hot, line, span, since, now)
+        )
+    except (FileNotFoundError, LookupError):  #: never held: the span is told missing
+        return None
+    return held[-1].start if held else None
+
+
+def spans_told(hot: Path, lines: Sequence[Line], now: datetime) -> str:
+    """The late or missing spans across the lines whose market is open, each on its own line. A
+    span is not asked about until its market has been open for two of its widths."""
+    open_now = [(line, hours) for line in lines if (hours := venues.open_at(line.venue, now))]
+    since = min((hours.open for _, hours in open_now), default=now)
+    newest = {
+        width: max(filter(None, (_newest(hot, x, span, now) for x, _ in open_now)), default=None)
+        for width, (_, span) in BAR_WIDTHS.items()
+        if now - since >= timedelta(minutes=2 * width)
+    }
+    return "".join(f"\n{said}" for said in late_spans(now, newest, shut=not open_now))
 
 
 def report(
@@ -139,23 +192,24 @@ def report(
     held = held_now if held is None else held
     day = pennies(gain if own is None else own)
     since = f"since {closed:%a} close"
-    moves, names = {}, {}
+    shut, moves, names = _shut(lines, now.date()), {}, {}
     for symbol, close in closes.items():
         start, names[symbol] = _base(symbol, close, before, fills, since)
         moves[symbol] = _move(start, last.get(symbol))
     rows = [
-        f"{icon(moves[symbol])} {symbol} {shares} sh {_percent(moves[symbol], names[symbol])}"
+        f"{icon(moves[symbol])} {symbol} {shares} sh "
+        + _percent(moves[symbol], names[symbol], symbol in shut)
         for symbol, shares in sorted(held.items())
         if shares
     ]
     move = moves[YARDSTICK.symbol]
     pounds = f"{_pounds(pennies(capital * move))} (" if move else ""
-    worth = f"{pounds}{_percent(move, since)}{')' if move else ''}"
+    worth = f"{pounds}{_percent(move, since, YARDSTICK.symbol in shut)}{')' if move else ''}"
     return "\n".join(
         [
             f"📊 Desk {venues.uk_time(now):%H:%M} UK",
             f"{icon(day)} Day {_pounds(day)} since {base or closed:%a} close, after costs",
-            *_notice(held, moves, since),
+            *_notice(held, moves, since, shut),
             *rows,
             f"{icon(move)} Holding the market: {worth}",
             mood.value,
@@ -194,12 +248,51 @@ def told(
         mood = Mood.HALTED
     if book.killed(root):
         mood = Mood.KILLED
-    own, base = _records_basis(root, daily, closes, last, rates, today)
     held = book.positions(root)
+    if missing := sorted(
+        s for s in {*before, *held, *(f.symbol for f in fills)} if s not in closes
+    ):
+        return _unpriced(now, closed, held, closes, last, missing, mood) + _wordless(root, now)
+    own, base = _records_basis(root, daily, closes, last, rates, today)
     said = report(
         now, closed, list(daily), before, fills, closes, last, rates, capital, mood, own, held, base
     )
     return said + _wordless(root, now)
+
+
+def _unpriced(
+    now: datetime,
+    closed: date,
+    held: Mapping[str, int],
+    closes: Mapping[str, Decimal],
+    last: Mapping[str, Decimal],
+    missing: Sequence[str],
+    mood: Mood,
+) -> str:
+    """The message when a line's market gave no daily prices: each such line named with its
+    shares and no price, the day's profit not known (no pounds), the rest told as usual."""
+    since = f"since {closed:%a} close"
+    rows = [
+        f"⚪ {symbol} {shares} sh no price"
+        if symbol in missing
+        else f"{icon(move := _move(closes[symbol], last.get(symbol)))} {symbol} {shares} sh "
+        + _percent(move, since)
+        for symbol, shares in sorted(held.items())
+        if shares
+    ]
+    if YARDSTICK.symbol in closes:
+        market = _percent(_move(closes[YARDSTICK.symbol], last.get(YARDSTICK.symbol)), since)
+    else:
+        market = "no price"
+    return "\n".join(
+        [
+            f"📊 Desk {venues.uk_time(now):%H:%M} UK",
+            f"⚪ Day not known: no price for {', '.join(missing)}",
+            *rows,
+            f"⚪ Holding the market: {market}",
+            mood.value,
+        ]
+    )
 
 
 def _wordless(root: Path, now: datetime) -> str:

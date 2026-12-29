@@ -319,6 +319,9 @@ YARDSTICKS = _lines("LSE", "ISF")
 BROADS = _lines("US", "EWU DBC DBA DBB DBE DBP FXF FXY FXE UUP FEZ PALL ICF RWX IEV GSG")
 BROADS += _lines("LSE", "VUSA SGLN IWDP ERNS XMWX")
 BROADS += _lines("LSE", "IDTL EIMI CBU7 CMOD", currency="USD")
+#: The plan's core, studied and never traded (RB-517): bonds hedged to the pound, gilt funds of
+#: short, ordinary and index-linked kinds, and a sterling cash fund.
+BROADS += _lines("LSE", "AGBP VAGP IGLS IGLT INXG CSH2")
 #: The American funds waiting strategy cards read (root-blocker rows 515, 659, 660): country funds,
 #: the petrol fund, two times funds and, signed as ProShares' fund pages state them, inverse ones.
 BROADS += _lines("US", "UGA EWA EWD EWH EWK EWL EWM EWN EWO EWP EWQ EWS EWW EZA EPI EIS ECH TUR")
@@ -365,13 +368,20 @@ FUNDS_READ = tuple(
     )
     if _US[s] not in FUNDS_SCORED and _US[s] not in _KEPT_ELSEWHERE
 )
+#: The plain inverse funds a strategy that gains from a fall may hold (RB-1040), never a geared one.
+INVERSE_READ = tuple(ln for ln in BROADS if ln.factor == -1)
 #: Each of them again with its dividends in, kept under its own name beside the price as traded.
 FUNDS_ADJUSTED = tuple(
-    replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in (*FUNDS_SCORED, *FUNDS_READ)
+    replace(ln, symbol=ln.symbol + TAG, adjusted=True)
+    for ln in (*FUNDS_SCORED, *FUNDS_READ, *INVERSE_READ)
 )
-#: And every S&P 500 share the same way, so single-share strategies are judged on total returns.
+#: And every held S&P 500, Nasdaq 100 and MidCap 400 share the same way, once each, so
+#: single-share strategies are judged on total returns.
 SHARES_ADJUSTED = tuple(
-    replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in SP500 if ln.venue == "US"
+    replace(ln, symbol=ln.symbol + TAG, adjusted=True)
+    for ln in {
+        ln.symbol: ln for ln in (*MIDCAP400, *NASDAQ100, *SP500) if ln.venue == "US"
+    }.values()
 )
 
 
@@ -457,6 +467,8 @@ REFERENCE_SERIES += _lines("US", "^VIX ^VIX3M ^VVIX ^GSPC ^IXIC ^NDX ^DJI ^RUT")
 REFERENCE_SERIES += _lines("US", "ES=F ZN=F GC=F ZS=F 6A=F 6B=F 6C=F 6E=F 6S=F")
 #: The US Treasury yield curve: three months, five, ten and thirty years, in percent.
 REFERENCE_SERIES += _lines("US", "^IRX ^FVX ^TNX ^TYX")
+#: Brent's front future, the dollar index, bond volatility and the nine-day VIX.
+REFERENCE_SERIES += _lines("US", "BZ=F DX-Y.NYB ^MOVE ^VIX9D")
 
 
 def keep_series(root: Path, day: date, ask: Callable[[Line, date], tuple[Bar, ...]]) -> str:
@@ -602,6 +614,28 @@ def _note_leavers(home: Path, day: date, names: list[str]) -> None:
     listed.write_text(chr(10).join((*names, "")), encoding="utf-8")
 
 
+def _leavers_told(home: Path, day: date, names: list[str]) -> str:
+    """Once a week, the first night that runs: how many of the shares that left the list still
+    read from the database, naming each that holds none. Nothing on other nights, or when none
+    has left. No price is touched."""
+    told = home / "LEAVERS_TOLD.txt"
+    week = day.isocalendar()[:2]
+    if told.exists():
+        said = told.read_text(encoding="utf-8").strip()  # bounded: one date
+        last = date.fromisoformat(said)
+        if last.isocalendar()[:2] == week:
+            return ""
+    gone = [name for name in leavers(home.parent.parent) if name not in names]
+    if not gone:
+        return ""
+    every = {f"{ln.venue}:{ln.symbol}": ln for found in LISTS.values() for ln in found}
+    path = home.parent.parent / bars.LIVE
+    bare = [name for name in gone if name not in every or not _held(path, every[name])]
+    told.write_text(f"{day}{chr(10)}", encoding="utf-8")
+    kept = f"{len(gone) - len(bare)} of {len(gone)} leavers keep their prices"
+    return f"; {kept}" + "".join(f", none held of {name}" for name in bare)
+
+
 def nightly(
     data: Path,
     day: date,
@@ -632,9 +666,59 @@ def nightly(
     held = (f"day {day}", f"lines {len(names)} {sizes}", f"fingerprint {finger}")
     home.mkdir(parents=True, exist_ok=True)
     _note_leavers(home, day, names)
+    said += _leavers_told(home, day, names)
     (home / "REFLECTS.txt").write_text(chr(10).join((*held, "")), encoding="utf-8")
     said = f"{said}; {noon(data / bars.LIVE)}{pound_gaps(data / bars.LIVE, day)}" if noon else said
     return f"{said}; {listed(day)}" if listed else said
+
+
+#: A page's note lacking only named funds' dividend-added series (RB-857), around their names.
+LACKS_ONLY = ("no dividend-adjusted bars for ", "; every other part is there")
+#: A page's note waiting on one reference series alone, word for word, and the series it names.
+WAITS_ON = {"VIX index": "^VIX"}
+
+
+def _first_held(live: Path, symbol: str) -> date | None:
+    """The first day the store holds the American series; None when it holds none of it. No store
+    there at all is a FileNotFoundError: that is not knowing, never a no."""
+    try:
+        kept = bars.daily(live, Line(symbol, "US", CURRENCY["US"], 1))
+    except LookupError:
+        return None
+    return kept[0].day if kept else None
+
+
+def _read_again(live: Path, needs: str) -> tuple[str, str] | None:
+    """A waiting page's new class and need, read against the series kept now; None: as it was."""
+    start, end = LACKS_ONLY
+    names = needs[len(start) : -len(end)].split() if needs.startswith(start) else []
+    if needs.endswith(end) and names and all(_first_held(live, s + TAG) for s in names):
+        return "RUNS TODAY", ""
+    series = WAITS_ON.get(needs)
+    first = _first_held(live, series) if series else None
+    return ("UNSURE", f"{series} held from {first}: read the page again") if first else None
+
+
+def landed(data: Path, old: Path, new: Path) -> str:
+    """Read the list's pages waiting for data (class DATA) again against the series kept at data,
+    write the list to new (old is never written over) and say how many waited, how many still
+    wait and which were freed. A note the reading does not know is left word for word."""
+    if new.resolve() == old.resolve():
+        raise ValueError(f"{old}: the list read is never written over; name a new list")
+    waited, freed = 0, []
+    with old.open(encoding="utf-8") as given, new.open("w", encoding="utf-8") as out:
+        head = given.readline().rstrip("\n").split("\t")
+        ident, kind, need = (head.index(n) for n in ("id", "class", "what it needs"))
+        out.write("\t".join(head) + chr(10))
+        for row in (ln.rstrip("\n").split("\t") for ln in given):
+            waited += row[kind] == "DATA"
+            again = _read_again(data / bars.LIVE, row[need]) if row[kind] == "DATA" else None
+            if again:
+                row[kind], row[need] = again
+                freed.append(row[ident])
+            out.write("\t".join(row) + chr(10))
+    still, named = waited - len(freed), ", ".join(freed) or "none"
+    return f"{waited} pages waited for data, {still} still wait; freed: {named}"
 
 
 def import_history(data: Path, day: date) -> str:
@@ -668,6 +752,8 @@ if __name__ == "__main__":
         listed = {(ln.symbol, ln.venue): ln for ln in UNIVERSE}
         found = stand(DATA / bars.LIVE, TODAY, pounds, listed)
         sys.stdout.write(chr(10).join(s.says() for s in found) + chr(10))
+    elif sys.argv[1:2] == ["landed"] and len(sys.argv) == 4:
+        sys.stdout.write(landed(DATA, Path(sys.argv[2]), Path(sys.argv[3])) + chr(10))
     elif sys.argv[1:] == ["noon"]:
         sys.stdout.write(universe_history.noon(DATA / bars.LIVE) + chr(10))
     else:

@@ -86,7 +86,15 @@ def first(wire: BinaryIO, send: paper.Send, line: Line) -> date | Refused:
     """The day of the broker's first bar of a line's trades, over an open conversation, or its
     words for refusing. No page before it holds a bar, and the broker answers a page wholly
     before it with silence, never its 162 (O75, 28 Nov: FERG, DATA, POLN, SUPN, PNN)."""
-    send(paper.message(HEAD_ASK, ID, *_contract(line), "", "", 0, 1, "TRADES", 2))
+    return first_of(wire, send, _contract(line), "TRADES")
+
+
+def first_of(
+    wire: BinaryIO, send: paper.Send, contract: tuple[object, ...], what: str
+) -> date | Refused:
+    """The day of the broker's first bar of any contract, a line's or not (an index, a future,
+    a currency pair), of what it shows (TRADES, or a pair's MIDPOINT), or its words."""
+    send(paper.message(HEAD_ASK, ID, *contract, "", "", 0, 1, what, 2))
     while True:
         fields = paper.receive(wire)
         if fields[0] == HEAD and fields[1] == str(ID):
@@ -125,13 +133,21 @@ def request(
     timeframe (daily unless said), their times as epoch seconds for an intraday one. A year or
     more is asked in whole years. A timeframe the database does not keep is a KeyError.
     It carries its own request id (ident); what names the broker's bid and ask instead."""
+    shown = what or ("MIDPOINT" if line == POUND else "TRADES")
+    return _page(_contract(line), shown, day, since, timeframe, ident)
+
+
+def _page(
+    contract: tuple[object, ...], what: str, day: date, since: date, timeframe: str, ident: int
+) -> bytes:
+    """The ask `request` makes, for any contract and what it shows."""
     span = (day - since).days
     length = f"{span} D" if span <= 365 else f"{span // 365 + 1} Y"
     end = f"{day:%Y%m%d} 00:00:00 UTC"
     return paper.message(
         ASK,
         ident,
-        *_contract(line),
+        *contract,
         "",
         "",
         0,
@@ -139,7 +155,7 @@ def request(
         SIZES[timeframe],
         length,
         1,
-        what or ("MIDPOINT" if line == POUND else "TRADES"),
+        what,
         1 if timeframe in DAILY else 2,
         0,
         "",
@@ -214,20 +230,45 @@ def ask(
     was killed), and past it, or a gateway silent past the socket's wait, it is Unheard, the line
     named; the conversation is then asked nothing more."""
     send(request(line, day, since, timeframe))
+    fields = _answered(wire, f"{line.symbol}: no {timeframe} bars", clock)
+    if isinstance(fields, Refused):
+        return fields
+    return (_bars if timeframe in DAILY else _candles)(fields, day, since)
+
+
+def _answered(wire: BinaryIO, unheard: str, clock: Clock) -> list[str] | Refused:
+    """The fields of the bars answering the ask just sent, or the broker's words for refusing,
+    under `ask`'s one deadline."""
     end = clock() + ANSWER_SECONDS
-    unheard = f"{line.symbol}: no {timeframe} bars heard in {ANSWER_SECONDS} s of asking"
+    unheard = f"{unheard} heard in {ANSWER_SECONDS} s of asking"
     while True:
         try:
             fields = paper.receive(wire)
         except TimeoutError as silent:
             raise Unheard(unheard) from silent
         if fields[0] == BARS and fields[1] == str(ID):
-            return (_bars if timeframe in DAILY else _candles)(fields, day, since)
+            return fields
         if fields[0] == NEWS and fields[2] == str(ID):
             return Refused(f"the broker's {fields[3]}: {fields[4]}")
         paper.other(fields)  # news of the feeds is let by; any other stops the read
         if clock() > end:
             raise Unheard(unheard)
+
+
+def week(
+    wire: BinaryIO,
+    send: paper.Send,
+    contract: tuple[object, ...],
+    what: str,
+    day: date,
+    timeframe: str,
+) -> int | Refused:
+    """How many intraday bars of a timeframe the broker gives any contract in the week before a
+    day: whether it reaches so far back, asked without fetching its history (RB-1035)."""
+    since = day - timedelta(days=DEEP_REACH["1m"])
+    send(_page(contract, what, day, since, timeframe, ID))
+    fields = _answered(wire, f"{contract[1]}: no {timeframe} bars", time.monotonic)
+    return fields if isinstance(fields, Refused) else len(_candles(fields, day, since))
 
 
 def slowed(got: Got, wait: Wait) -> None:
@@ -367,14 +408,16 @@ def pull(
     keep: Callable[[Line, str, Got], object],
     limit: int | None = None,
     open_now: Callable[[], bool] = lambda: True,
+    ends: float | None = None,
+    clock: Clock = time.monotonic,
 ) -> int:
     """Make the asks one at a time, as fast as the broker answers (`back` slows where it says
     pacing), each answer given to keep as it comes (the caller notes it done), stopping after limit
-    asks or when open_now says no (a desk round has begun). Returns how many asks were made; those
-    not made are what plan gives again."""
+    asks, when open_now says no (a desk round has begun) or once `clock` reaches the job's
+    deadline `ends`. Returns how many asks were made; those not made are what plan gives again."""
     made = 0
     for line, frame in asks:
-        if made == limit or not open_now():
+        if made == limit or not open_now() or (ends is not None and clock() >= ends):
             break
         keep(line, frame, fetch(line, frame))
         made += 1
@@ -423,6 +466,7 @@ def run(
     wait: Wait = time.sleep,
     limit: int | None = None,
     clock: Clock = time.monotonic,
+    ends: float | None = None,
 ) -> int:
     """The pull over the broker's own conversation, as the history reader, each ask going
     back as far as the broker gives (PAGES); not in a desk round (Busy, nothing sent); ends once
@@ -442,7 +486,7 @@ def run(
         def open_now() -> bool:
             return quiet(now + timedelta(seconds=clock() - began))
 
-        return pull(asks, fetch, keep, limit, open_now)
+        return pull(asks, fetch, keep, limit, open_now, ends, clock)
 
     return paper.dial(paper.Slow(talk, paper.FILL_SECONDS + paper.SECONDS))
 

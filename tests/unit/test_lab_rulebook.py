@@ -18,7 +18,7 @@ import desk
 from desk.lines import LINES
 from desk.store import Bar
 from desk.strategy import STRATEGIES, VARIANTS, Rule, _run
-from lab import rulebook, spec, trials, universe, variants
+from lab import rulebook, spec, variants
 from lab.cell import Cell
 from lab.rulebook import CATALOGUE
 
@@ -153,21 +153,6 @@ def test_a_catalogue_rule_asked_twice_is_one_class_read_once(
     assert rulebook.specs(book)["donchian_channel_breakout"].source.startswith("R. Faith")
 
 
-def test_declared_cells_include_each_held_line_by_each_daily_rule(tmp_path: Path) -> None:
-    first, last = date(2020, 1, 2), date(2026, 11, 27)
-    made = rulebook.held_cells(first, last)
-    daily = {n for n, r in rulebook.rules().items() if r.declared.bar.name == "DAILY"} - {*VARIANTS}
-    assert {*STRATEGIES} <= daily
-    assert {(c.line, c.strategy) for c in made} == {
-        (ln, n) for ln in universe.WATCHLIST for n in daily
-    }
-    assert len(made) == len(universe.WATCHLIST) * len(daily) == len(set(made)), "each once"
-    register = tmp_path / "trials"
-    trials.start(register)
-    trials.ask(register, "his 22")
-    assert trials.enter(register, "his 22", [trials.name(c) for c in made]) == len(made)
-
-
 FIVE_MINUTE = """
 from dataclasses import replace
 from desk.strategy import STRATEGIES
@@ -189,8 +174,6 @@ def test_a_five_minute_row_never_reaches_a_daily_job(
     assert "session_vwap" in rulebook.rules(tmp_path), "the book holds it"
     assert "session_vwap" not in rulebook.daily(tmp_path)
     assert {*STRATEGIES} <= {*rulebook.daily(tmp_path)}
-    day = date(2026, 1, 5)
-    assert all(c.strategy != "session_vwap" for c in rulebook.held_cells(day, day, tmp_path))
 
 
 def test_the_daily_door_leaves_out_a_row_on_five_minute_bars(

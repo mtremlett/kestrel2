@@ -1,0 +1,28 @@
+card = "trend/T4-1-turtle-system-1-daily-bar-reading.md"
+card_sha256 = "6609caca9f9b50be87fd4f47ea3855bc34e1d1d04a2b6c3e397923fe8755fb52"
+# Ours, not the author's: funds for futures; long only, though breaks downward are followed for the
+# skip; filled at the next open, not inside the day; one whole position, no adding each half N and
+# no size from N; the trade on paper that says how a breakout ended is read on daily bars: on
+# the day one ends only the other side's breakout is taken to come after it, and a ten-day
+# sale at a loss short of two N counts as a loser.
+variant = "Turtle System 1 on a fund, long only, next open, one position, paper skip daily, SPY"
+lines = ["SPY"] # ours, a US share fund
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "turtle_one_breakout"
+exit = "low_under_days"
+stop = "two_n_under_turtle_one"
+filter = "no_filter"
+params = { exit = { n = 10 } }
+
+[[cases]] # the page: day 56 breaks 101; ours: a low of 98 ten days back is in, not eleven
+before = { bars = 55, close = 100, beyond = 1 }
+bars = [[101,98,100],[101.5,99.5,101],[101.5,99.5,101],[101.5,99.5,101],[101.5,99.5,101],
+    [101.5,99.5,101],[101.5,99.5,101],[101.5,99.5,101],[101.5,99.5,101],[101.5,99.5,101],
+    [101.5,98.5,101],[101.5,98.4,101]]
+wants = [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]
+[[cases]] # ours: an open of 110 over the level, N of 2: held at 106.01, out at 106
+before = { bars = 55, close = 100, beyond = 1 }
+bars = [[110, 111, 109, 110, 1], [110, 111, 106.01, 110, 1], [110, 111, 106, 110, 1]]
+wants = [1, 1, 0]

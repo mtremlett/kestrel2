@@ -23,6 +23,7 @@ from http.client import HTTPException
 from pathlib import Path
 from typing import Any, TypeVar
 from urllib.error import HTTPError, URLError
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 from desk import store
@@ -48,6 +49,9 @@ KEPT = timedelta(days=59)
 #: yf.download to access and store all this data"). Beyond it the archive refuses the answer.
 SHORT_REACH = {"1m": timedelta(days=7), "15m": KEPT, "30m": KEPT, "1h": timedelta(days=729)}
 STORE = "archive"  #: the folder of a home that holds the raw answers, a folder to a day
+#: How far back a first day is asked in each short span: the reach above, and for one-minute
+#: bars the archive's own words when asked beyond it (27 Dec 2026): "within the last 30 days".
+FIRST_EDGE = {**SHORT_REACH, "1m": timedelta(days=29), FIVE: KEPT}
 MIDNIGHT = timedelta(hours=1)  #: London's midnight in summer, behind UTC's by this
 #: Slow: the least gap between two asks. Backing off: the waits, in seconds, before each retry
 #: of an ask the archive turned away (too many asks, or its own fault) or did not answer.
@@ -330,6 +334,33 @@ def fetch_timed(
     )
 
 
+def first_day(name: str, span: str, now: datetime, born: date | None = None) -> date | None:
+    """The first day the archive has of a series, by its own name for it, in bars of a span;
+    None where it gives none. Asked small, never the history. Daily: the series' first trade
+    date, read off one day's answer. A shorter span: five days at the far edge of what the
+    archive keeps of it, or born (the daily answer) where the series began after that edge."""
+    if span == DAILY:
+        query = "range=1d"
+    else:
+        start = now - FIRST_EDGE[span]
+        if born is not None and born > start.date():
+            return born
+        first, end = (int(at.timestamp()) for at in (start, start + timedelta(days=5)))
+        query = f"period1={first}&period2={end}"
+    payload = _ask(f"{SOURCE}{quote(name)}?{query}&interval={span}")
+    chart = json.loads(payload)["chart"]
+    if chart["error"] is not None or not chart["result"]:
+        raise Holds(f"{name}: the archive gave no answer: {chart['error']}")
+    meta = chart["result"][0]["meta"]
+    if (meta["symbol"], meta["dataGranularity"]) != (name, span):
+        raise Holds(f"{name}: the archive answered {meta['symbol']} {meta['dataGranularity']}")
+    if span == DAILY:
+        stamp = meta.get("firstTradeDate")  # below nothing before 1970
+    else:
+        stamp = next(iter(chart["result"][0].get("timestamp", [])), None)
+    return None if stamp is None else (EPOCH + timedelta(seconds=stamp)).date()
+
+
 def gather(
     lines: Iterable[Line], when: When, ask: Callable[[Line, When], Read]
 ) -> dict[Line, Read | Refused]:
@@ -348,8 +379,19 @@ def gather(
             answers[line] = spared = Refused(f"{type(refusal).__name__}: {refusal}")
         except (OSError, HTTPException, ValueError) as refusal:  # the network's or the answer's
             said = f"{type(refusal).__name__}: {refusal}"
-            answers[line] = Refused(said, holds_none=isinstance(refusal, Holds))
+            gone = _delisted(refusal)
+            if gone:
+                said = f"{line.symbol}: the archive holds nothing, it said: {gone}"
+            answers[line] = Refused(said, holds_none=isinstance(refusal, Holds) or bool(gone))
     return answers
+
+
+def _delisted(refusal: Exception) -> str:
+    """The archive's own words when a 404 says the company may have left the market, else ''."""
+    if not isinstance(refusal, HTTPError) or refusal.code != 404:
+        return ""
+    words = refusal.read(4096).decode("utf-8", "replace")  # bounded: an error page, 4 KB
+    return words if "delisted" in words else ""
 
 
 def five_pull(now: datetime) -> Callable[[Line, str], Sequence[Five | Timed] | Refused]:

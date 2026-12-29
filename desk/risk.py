@@ -24,6 +24,7 @@ class Standing:
     new_lines: int
     fall: Decimal = Decimal(0)  #: pounds the book stands below its highest point (0 at it)
     restart: Restart | None = None  #: once a fall stopped buying, the restart rule's record
+    resumed: Resumed | None = None  #: once buying began again after a fall, since when
 
     def __post_init__(self) -> None:
         if min(self.day_loss, self.week_loss, self.fall) < 0 or self.new_lines < 0:
@@ -43,6 +44,16 @@ class Restart:
     def __post_init__(self) -> None:
         if self.days_since_sale < 0:
             raise ValueError(f"a restart of {self}: the days since the fall are never below 0")
+
+
+@dataclass(frozen=True)
+class Resumed:
+    """What the half-size rule (restart_size) reads once buying began again after a fall: the
+    trading days since, and the pot's worth in pounds now and on the day it began again."""
+
+    days_since_restart: int
+    worth: Decimal
+    restarted_at: Decimal
 
 
 @dataclass(frozen=True)
@@ -118,6 +129,22 @@ def restart_refused(restart: Restart) -> str | None:
     if not restart.cause_written:
         unmet.append("the cause of the fall is not written down")
     return "restart refused: " + "; ".join(unmet) if unmet else None
+
+
+#: trading days buying stays at half size after it restarts (his 22 Dec ruling)
+FULL_SIZE_WAIT_DAYS = 60
+
+
+def restart_size(*, days_since_restart: int, worth: Decimal, restarted_at: Decimal) -> Decimal:
+    """The share of its usual room a line may fill once buying restarted after a big fall: half,
+    and the whole only when sixty trading days have passed and the pot is worth more than
+    when buying began again."""
+    if days_since_restart < 0:
+        raise ValueError(
+            f"the days since buying began again are never below 0: {days_since_restart}"
+        )
+    full = days_since_restart >= FULL_SIZE_WAIT_DAYS and worth > restarted_at
+    return Decimal(1) if full else Decimal("0.5")
 
 
 ORDERS_PER_MINUTE = 10
@@ -219,6 +246,8 @@ def five_times_refusal(leverage: Decimal, returns: tuple[float, ...]) -> str | N
         return None
     if len(returns) != SWING_DAYS:
         raise ValueError(f"the swing needs {SWING_DAYS} daily returns, got {len(returns)}")
+    if any(r != r for r in returns):  # a not-a-number is the only float unequal to itself
+        return "the five-times limit: its market's recent moves hold a not a number"
     swing = volatility(returns) * Decimal(TRADING_DAYS_A_YEAR).sqrt()
     if swing >= FIVE_TIMES_SWING_LIMIT:
         return (

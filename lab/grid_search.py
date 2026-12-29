@@ -43,8 +43,8 @@ from lab.worlds import YEAR
 #: stochastic RSI, money flow) at his whole ranges; his Bollinger band mean reversion whole (band
 #: 10 to 40, low 10 to 30 per cent, run 1 to 4, high 60 to 90: 80,724). Spaced, each whole range
 #: passing 100,000: RSI mean reversion (length 7 to 21, trend 5 to 201 by 2, buy 30 to 45 and sell
-#: 55 to 70 by 5: 23,760); EMA pullback and reclaim (trend over entry, both 5 to 201 by 4, RSI 7 to
-#: 21 by 7, its max 55 to 70 by 5: 14,700); RSI momentum (exit under trend, both 5 to 201 by 8, RSI
+#: 55 to 75 by 5: 29,700); EMA pullback and reclaim (trend over entry, both 5 to 201 by 4, RSI 7 to
+#: 21 by 7, its max 55 to 75 by 5: 18,375); RSI momentum (exit under trend, both 5 to 201 by 8, RSI
 #: 7 to 21 by 7, buy 45 to 60 by 5, sell 65 to 85 by 5: 18,000).
 WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
     "ema_cross": tuple((f, s) for f in range(5, 202) for s in range(f + 1, 202)),
@@ -58,6 +58,9 @@ WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
     ),
     "parabolic_sar": tuple((s, c) for s in range(1, 21) for c in range(10, 51) if c >= s),
     "obv": tuple((n,) for n in range(2, 251)),
+    "connors_double_7": tuple((i, o) for i in range(2, 31) for o in range(2, 31)),
+    "connors_three_day_high_low": tuple((r, o) for r in range(1, 8) for o in range(2, 31)),
+    "super_trend": tuple((n, m) for n in range(7, 22) for m in (20, 25, 30, 35)),
     "rel_volume_breakout": tuple(
         (n, tenths, h)
         for n in range(5, 51, 5)
@@ -101,7 +104,10 @@ WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
         (n, low, high) for n in range(5, 31) for low in range(5, 16) for high in range(5, 16)
     ),
     "z_score_mean_revert": tuple(
-        (n, z_in, z_out) for n in range(20, 121) for z_in in range(5, 26) for z_out in (0, 5)
+        (n, z_in, z_out)
+        for n in range(20, 121)
+        for z_in in range(5, 26)
+        for z_out in (0, 5, 10, 15)
     ),
     "rsi_range_grid": tuple(
         (n, under, over) for n in range(5, 56) for under in range(1, 41) for over in range(60, 91)
@@ -124,14 +130,14 @@ WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
         for n in range(7, 22)
         for trend in range(5, 202, 2)
         for buy in range(30, 46, 5)
-        for sell in range(55, 71, 5)
+        for sell in range(55, 76, 5)
     ),
     "ema_pullback_reclaim": tuple(
         (trend, entry, n, most)
         for trend in range(5, 202, 4)
         for entry in range(5, trend, 4)
         for n in range(7, 22, 7)
-        for most in range(55, 71, 5)
+        for most in range(55, 76, 5)
     ),
     "rsi_momentum_ema": tuple(
         (trend, leave, n, buy, sell)
@@ -146,6 +152,7 @@ STAKE = int(command.CAPITAL * 100)  #: the pence each leg trades, so the table's
 LEG = judge_book.Costs().of(STAKE) / STAKE  #: a leg's every cost, a part of what it trades
 TOGETHER = 200  #: settings whose averages are worked out together
 
+Floats = NDArray[np.float64]
 Trade = tuple[int, int | None, Decimal, Decimal | None]  #: bar bought, bar sold, their two opens
 
 
@@ -188,10 +195,15 @@ def day_of(bar: Priced) -> date:
     return bar.day if isinstance(bar, Bar) else bar.start.date()
 
 
-def daily_gains(trades: Sequence[Trade], bars: Sequence[Priced]) -> NDArray[np.float64]:
+def daily_gains(trades: Sequence[Trade], bars: Sequence[Priced]) -> Floats:
     """Each bar's gain after costs: a held day marked at its close, a trade's legs paying `LEG`."""
     opens, closes = (np.array([float(getattr(b, k)) for b in bars]) for k in ("open", "close"))
-    grows = np.ones(len(bars))
+    return marked(trades, opens, closes)
+
+
+def marked(trades: Sequence[Trade], opens: Floats, closes: Floats) -> Floats:
+    """`daily_gains` on prices already read into arrays."""
+    grows = np.ones(len(opens))
     for bought, sold, _, _ in trades:
         if sold is not None:
             grows[bought] = (1 - LEG) * closes[bought] / opens[bought]
@@ -200,7 +212,7 @@ def daily_gains(trades: Sequence[Trade], bars: Sequence[Priced]) -> NDArray[np.f
     return grows - 1
 
 
-def _row(setting: tuple[int, ...], stop: str, decided: cell.Decided, bars: Sequence[Priced]) -> Row:
+def row(setting: tuple[int, ...], stop: str, decided: cell.Decided, bars: Sequence[Priced]) -> Row:
     """The row of one setting's trades under one stop, its bars marked at each close, its year
     the days the bars cover, its Sharpe's year the bars those days make."""
     if isinstance(decided, str):
@@ -226,7 +238,7 @@ def _row(setting: tuple[int, ...], stop: str, decided: cell.Decided, bars: Seque
 def _rows(family: str, bars: Sequence[Priced], settings: Sequence[tuple[int, ...]]) -> list[Row]:
     """Each setting's rows, a stop each, in the order of his stops."""
     return [
-        _row(tuple(setting), stop.value, decided, bars)
+        row(tuple(setting), stop.value, decided, bars)
         for setting, stops in zip(settings, cell.family(family, bars, settings), strict=True)
         for stop, decided in stops.items()
     ]

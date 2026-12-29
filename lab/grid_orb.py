@@ -6,6 +6,7 @@ from numpy.typing import NDArray
 
 def opening_range_in(
     highs: NDArray[np.float64],
+    lows: NDArray[np.float64],
     closes: NDArray[np.float64],
     days: NDArray[np.int64],
     minutes: NDArray[np.int64],
@@ -16,7 +17,8 @@ def opening_range_in(
     """In the market after each bar, one column per range, out by the session's last bar.
 
     A range is the bars that close by its minutes; the rule enters on the first later close above
-    the range's high and is held to the session's last bar. A range that is not whole bars raises.
+    the range's high, sells on a close under its low, may enter again, and is out at the last bar.
+    A range that is not whole bars raises.
     """
     for opening in ranges.tolist():
         if opening < bar or opening % bar:
@@ -30,8 +32,9 @@ def opening_range_in(
     for column, opening in enumerate(ranges.tolist()):
         in_range = minutes + bar <= opening
         top = np.maximum.reduceat(np.where(in_range, highs, -np.inf), starts)[day_of]
-        above = (~in_range) & (closes > top)
-        total = np.cumsum(above)
-        before = np.concatenate(([0], total))[starts][day_of]
-        held[:, column] = (total > before) & not_last
+        bottom = np.minimum.reduceat(np.where(in_range, lows, np.inf), starts)[day_of]
+        buy = (~in_range) & (closes > top)
+        sell = (~in_range) & (closes < bottom)
+        last = np.maximum.accumulate(np.where(buy | sell, np.arange(closes.size), -1))
+        held[:, column] = (last >= starts[day_of]) & buy[last] & not_last
     return held

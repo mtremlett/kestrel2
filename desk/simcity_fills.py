@@ -193,7 +193,14 @@ class _Counts:
         left = self._shares[owner, f.symbol] = (was := self._shares[owner, f.symbol]) + f.quantity
         told = f"{f.quantity}, {owner.value} left {left}"
         buyback = orders.strategy_of(f.order_id) == orders.BUYBACK
-        if buyback and left > 0 or f.quantity > 0 >= was:
+        if (
+            buyback
+            and left > 0
+            or f.quantity > 0 >= was
+            or f.quantity > 0
+            and owner is _Owner.DESK
+            and self._unnamed(owner, f.symbol)
+        ):
             self._opened[owner, f.symbol] = f
         if buyback:
             self.short.pop(f.symbol, None)
@@ -203,6 +210,13 @@ class _Counts:
                 self.short.setdefault(f.symbol, []).extend(_differs(f, "shares", told, -was))
             return []
         return [] if owner is _Owner.DESK else self._over(f, owner, left, told)
+
+    def _unnamed(self, owner: _Owner, symbol: str) -> bool:
+        """The line's opening fill was a stranger's or a buy-back's: no rule's."""
+        return orders.strategy_of(self._opened[owner, symbol].order_id) in (
+            "stranger",
+            orders.BUYBACK,
+        )
 
     def _over(self, f: Fill, owner: _Owner, left: int, told: str) -> list[Mismatch]:
         """A buy past the limit of an owner that is not the desk."""
@@ -353,8 +367,7 @@ def _zoo_daily(
         return differs("refusal", "bought", refused)
     if f.quantity != 1:
         return differs("size", f.quantity, 1)
-    first, due = _first(f, stops), _zoo_due(f, line, level, rules)
-    return differs("stop", first, due) if first is not None and first != due else []
+    return _zoo_stop(f, line, level, stops, rules)
 
 
 def _kept(f: Fill, read: Mapping[str, Decimal] | None, unjudged: list[str] | None) -> bool:
@@ -398,14 +411,17 @@ def _intraday(
         return differs("signal", Action.BUY.name, decision.action.name)
     if f.quantity != 1:  #: the zoo buys one share (bar_rounds._rule_round)
         return differs("size", f.quantity, 1)
-    wide = orders.zoo_level(line, seen[-1].close, seen)
-    level, due = _first(f, stops), _zoo_due(f, line, wide, rules)
-    return differs("stop", level, due) if level is not None and level != due else []
+    return _zoo_stop(f, line, orders.zoo_level(line, seen[-1].close, seen), stops, rules)
 
 
-def _zoo_due(f: Fill, line: Line, wide: Decimal, rules: Rules) -> Decimal:
-    """The stop a zoo buy of its day rests at: `wide` (2 ATR), the floor under its fill before."""
-    return wide if f.day >= rules.zoo_atr else orders.stop_under(line, f.price)
+def _zoo_stop(
+    f: Fill, line: Line, wide: Decimal, stops: Mapping[str, Decimal], rules: Rules
+) -> list[Mismatch]:
+    """A zoo buy's stop: as sent (`wide`, 2 ATR; before its day the floor under its fill), or
+    where the stop pass then moves it under the fill (restop._level)."""
+    sent = wide if f.day >= rules.zoo_atr else orders.stop_under(line, f.price)
+    level, due = _first(f, stops), (sent, restop._level(f.order_id, line, f.price, sent))
+    return [] if level is None or level in due else _differs(f, "stop", level, sent)
 
 
 def _moved(
@@ -479,9 +495,9 @@ def main(env: Mapping[str, str] = os.environ) -> int:
         fees=SCHEDULES,
         rules=STOP_RULES,
     )
-    lines = [m.words() for m in found] + [
-        f"fill {i}: not judged, no decision bar or live price kept" for i in unjudged
-    ]
+    #: a differing fill last: the job's record keeps the last line as the fault
+    lines = [f"fill {i}: not judged, no decision bar or live price kept" for i in unjudged]
+    lines += [m.words() for m in found]
     print(*lines or ("every fill replays the same",), sep="\n")  # noqa: T201 - the answer
     return int(bool(found))
 

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import datetime
-import math
 
 import numpy as np
 import pytest
@@ -106,12 +105,6 @@ def _pulled(c: js.Grid, t: int, held: bool) -> bool:
     return bool(not up5 if held else up200 and 19 * g < lo)
 
 
-def _spread(c: js.Grid, t: int, a: int) -> float:
-    """The standard deviation of line `a`'s last 252 daily changes."""
-    r = [int(c[k][a]) / int(c[k - 1][a]) - 1 for k in range(t - 251, t + 1)]
-    return math.sqrt(sum((x - sum(r) / 252) ** 2 for x in r) / 252)
-
-
 def _other_by_hand(name: str, c: js.Grid, dates: js.Dates, t: int, state: list[bool]) -> list[int]:
     """What `name` decides at close `t`, in plain lists; `state` is the pullback's holding flag."""
     row, day = [0] * js.KINDS, [d.astype(datetime.date) for d in dates]
@@ -124,9 +117,6 @@ def _other_by_hand(name: str, c: js.Grid, dates: js.Dates, t: int, state: list[b
             gain = [c[t][a] / c[before[-1]][a] for a in (0, 5)]
             if gain[0] != gain[1]:
                 row[5 if gain[0] > gain[1] else 0] = FULL
-    elif name == "risk-balanced holding" and t >= 252:
-        inv = [1 / _spread(c, t, a) for a in range(js.RISKY)]
-        row[: js.RISKY] = [math.floor(FULL * x / sum(inv)) for x in inv]
     elif name == "turn of the month":
         row[0] = FULL if _owns_next(day[t]) else 0
     return row
@@ -175,7 +165,7 @@ def test_each_of_the_other_four_holds_what_its_published_rule_says_and_never_rea
         assert (got >= 0).all() and (got.sum(axis=1) <= FULL).all() and not got[0].any()
         assert (js.held(name, c[:300], dates[:300]) == got[:300]).all()
         assert not _leak(name, c, dates)
-    assert got.any()
+    assert got.any() or name == "risk-balanced holding"  #: 36 month ends need over 3 years
     judge_book.run(c, got, 1_000_000, judge_book.Costs())
     monkeypatch.setitem(js.OTHER_FOUR, name, _peeking)
     assert _leak(name, c, dates)
@@ -344,15 +334,78 @@ def test_each_strategy_not_its_authors_is_named_with_why() -> None:
 def test_a_kind_whose_price_stood_still_most_of_the_year_is_refused_by_name_never_given_the_account(  # noqa: E501 - the check is named by the card
 ) -> None:
     """Root-blocker row 730: one over a near-zero spread gave a kind whose close moved one penny
-    in a year almost the whole account; a close unchanged on over half the year's sessions is a
-    stale price, refused naming its kind, while kinds that move every day are still balanced."""
+    in three years almost the whole account; a close unchanged on over half the 36 month ends is
+    a stale price, refused naming its kind, while kinds that move every month are still balanced."""
     rng = np.random.default_rng(7)
-    moves = rng.integers(-30, 31, (js.VOL_DAYS + 1, js.KINDS)).cumsum(axis=0) + 10_000
+    moves = rng.integers(-30, 31, (js.RISK_MONTHS + 1, js.KINDS)).cumsum(axis=0) + 10_000
     moves = np.where(np.diff(moves, axis=0, prepend=0) == 0, moves + 1, moves)
     held = js.risk_balanced(moves.astype(np.int64))
     assert held[-1, : js.RISKY].min() > 0 and held[-1, : js.RISKY].sum() <= judge_book.FULL
     stale = moves.copy()
     stale[:, 2] = 10_000
-    stale[100:, 2] = 10_001
+    stale[10:, 2] = 10_001
     with pytest.raises(ValueError, match=r"risk balanced: kind 2 .*unchanged"):
         js.risk_balanced(stale.astype(np.int64))
+
+
+def test_risk_balanced_reads_its_authors_36_month_end_changes_and_no_day_between() -> None:
+    """RB-741: Asness, Frazzini and Pedersen size by 36 monthly changes, read at month ends."""
+    months = 51
+    rng = np.random.default_rng(29)
+    sigma = 0.01 * (1 + np.arange(js.KINDS))
+    steps = rng.normal(0.0, 1.0, (months, js.KINDS)) * sigma
+    ends = np.round(10_000 * np.exp(np.cumsum(steps, axis=0))).astype(np.int64)
+    firsts = np.round(ends * rng.uniform(0.5, 2.0, ends.shape)).astype(np.int64)
+    days = np.arange("2019-01", "2023-04", dtype="datetime64[M]")[:months]
+    dates = np.asarray(
+        [np.busday_offset(f"{m}-01", k, "forward") for m in days for k in (0, 9)],
+        dtype="datetime64[D]",
+    )
+    closes = np.empty((2 * months, js.KINDS), dtype=np.int64)
+    closes[0::2], closes[1::2] = firsts, ends
+    got = js.held("risk-balanced holding", closes, dates)
+    assert not got[: 2 * 37].any()
+    for k in range(36, months - 1):
+        window = ends[k - 36 : k + 1, : js.RISKY].astype(np.float64)
+        inv = 1 / np.std(window[1:] / window[:-1] - 1, axis=0)
+        want = judge_book.FULL * inv / inv.sum()
+        for row in (2 * (k + 1), 2 * (k + 1) + 1):
+            assert np.abs(got[row, : js.RISKY] - want).max() <= 1, (k, row)
+            assert got[row, js.RISKY] == 0
+    other = closes.copy()
+    other[0::2] = np.round(ends * rng.uniform(0.3, 3.0, ends.shape)).astype(np.int64)
+    assert np.array_equal(js.held("risk-balanced holding", other, dates), got)
+    said = judge_sources.DIFFERENT["risk-balanced holding"]
+    assert "36" not in said and ("borrow" in said or "lever" in said)
+
+
+def test_the_authors_trend_blend_sizes_each_kind_by_its_own_risk_beside_todays() -> None:
+    """RB-741: of two kinds up on every look the one swinging half as far holds twice the share;
+    falling ones none; a part of the looks, a part; no later day is read; a stale price refused."""
+    flip = np.where(np.arange(DAYS) % 2 == 0, 1.0, -1.0)
+    moves = np.zeros((DAYS, js.KINDS))
+    moves[:, 0] = 0.005 + 0.01 * flip
+    moves[:, 1] = 0.005 + 0.02 * flip
+    moves[:, 2 : js.RISKY] = -0.005 + 0.01 * flip[:, None]
+    closes = np.asarray(np.round(1_000_000 * np.cumprod(1 + moves, axis=0)), dtype=np.int64)
+    held = js.trend_blend_by_risk(closes)
+    assert 1.8 <= held[-1, 0] / held[-1, 1] <= 2.2 and not held[-1, 2:].any()
+    assert (held.sum(axis=1) <= FULL).all() and not held[: js.OWN_SWING_SESSIONS].any()
+    assert np.array_equal(js.held("trend blend by risk", closes), js.as_held(held))
+    with pytest.raises(ValueError, match="never registered"):
+        js.register("trend blend by risk", closes, held)
+    today = js.trend_blend(closes)[-1]
+    assert today[0] == today[1] == FULL // 9
+    c = _closes()
+    got = js.trend_blend_by_risk(c)
+    assert np.array_equal(js.trend_blend_by_risk(c[:300]), got[:300])
+    over = [
+        1 / np.std([c[t, a] / c[t - 1, a] - 1 for t in range(DAYS - js.OWN_SWING_SESSIONS, DAYS)])
+        for a in range(js.RISKY)
+    ]
+    looks = [sum(c[-1, a] > c[-1 - lag, a] for lag in js.BLEND) for a in range(js.RISKY)]
+    want = [FULL * n / 3 * v / sum(over) for n, v in zip(looks, over, strict=True)]
+    assert {1, 2} & set(looks) and np.abs(got[-1, : js.RISKY] - want).max() <= 1
+    c[100:, 2] = 10_000
+    with pytest.raises(ValueError, match=r"by risk: kind 2 .*unchanged"):
+        js.trend_blend_by_risk(c)

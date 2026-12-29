@@ -75,6 +75,8 @@ def test_each_duty_of_a_step_failed_in_turn_leaves_the_halt_called_and_the_rest_
     monkeypatch.setattr(day, "publish", Mock(side_effect=lambda *_: done.append("record")))
     cancel, sale = Mock(return_value=()), Mock()
     monkeypatch.setattr(placing.Paper, "cancel", cancel)
+    for read in ("holdings", "stops"):  # the book empty, go flat asks what the broker holds
+        monkeypatch.setattr(placing.Paper, read, Mock(return_value=()))
     monkeypatch.setattr(book, "send", sale)
     (tmp_path / goflat.FLAG).touch()
 

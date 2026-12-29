@@ -36,3 +36,14 @@ def test_a_find_is_a_plateau_centre_that_earns_on_later_years_and_a_short_span_i
         assert refused.kind is Kind.REFUSED and refused.reason, refused
     with pytest.raises(ValueError, match="3m"):
         grid_finds.judge(grid, broad, later, "3m")
+
+
+def test_a_plateau_on_each_longer_time_frame_the_search_walks_is_a_find() -> None:
+    """RB-829: his two-hour, four-hour and weekly bars are longer than the hour, so a plateau that
+    earns on later years is a find on each; a frame shorter than the hour stays a lead."""
+    grid = (SEVEN, SEVEN)
+    broad, later = _surface(_square, *grid), _surface(PASS, *grid)
+    for longer in ("2h", "4h", "1wk"):
+        found = grid_finds.judge(grid, broad, later, longer)
+        assert (found.kind, found.setting) == (Kind.FIND, (30, 30)), longer
+    assert grid_finds.judge(grid, broad, later, "10m").kind is Kind.LEAD

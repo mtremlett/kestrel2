@@ -1,0 +1,49 @@
+card = "calendar/g3043-january-up-hold-shares-else-bills-fund-form.md"
+card_sha256 = "79609a903c46840efeb3d25df5e740f1f66216105e44347759fbfb2b5729d9c0"
+variant = "our SPY and BIL form of the January barometer; with no December close before the first January it holds nothing, where the page would hold SPY"
+lines = ["SPY", "BIL"]
+when = "month_end"
+fill = "next_open"
+prices = "with_dividends"
+score = { months = 1 }
+pick = { top = 1, of = ["SPY"] }
+else = { best = ["BIL"] }
+# Each month end asks one thing alone: SPY's gain over a month, as many month ends back as
+# months passed since January's end (none at January's, ten at November's). December asks nothing.
+gate = { all = [
+  { gain = "SPY", months = 1, ago = 0, over = 0, in = [1] },
+  { gain = "SPY", months = 1, ago = 1, over = 0, in = [2] },
+  { gain = "SPY", months = 1, ago = 2, over = 0, in = [3] },
+  { gain = "SPY", months = 1, ago = 3, over = 0, in = [4] },
+  { gain = "SPY", months = 1, ago = 4, over = 0, in = [5] },
+  { gain = "SPY", months = 1, ago = 5, over = 0, in = [6] },
+  { gain = "SPY", months = 1, ago = 6, over = 0, in = [7] },
+  { gain = "SPY", months = 1, ago = 7, over = 0, in = [8] },
+  { gain = "SPY", months = 1, ago = 8, over = 0, in = [9] },
+  { gain = "SPY", months = 1, ago = 9, over = 0, in = [10] },
+  { gain = "SPY", months = 1, ago = 10, over = 0, in = [11] },
+] }
+
+[[cases]] # the page: a January up, so shares from its end to the next year; December's end asks nothing
+first = "2019-12"
+closes.SPY = [100, 104, 98, 90, 85, 80, 75, 70, 65, 60, 55, 50, 50, 49, 60]
+closes.BIL = [50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50]
+wants = ["SPY", "SPY", "SPY", "SPY", "SPY", "SPY", "SPY", "SPY", "SPY", "SPY", "SPY", "SPY", "BIL", "BIL"]
+
+[[cases]] # the page: a January down, so bills for eleven months, then shares from December's end
+first = "2019-12"
+closes.SPY = [100, 97, 120, 130, 140, 150, 160, 170, 180, 190, 200, 210, 220, 230, 240]
+closes.BIL = [50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50]
+wants = ["BIL", "BIL", "BIL", "BIL", "BIL", "BIL", "BIL", "BIL", "BIL", "BIL", "BIL", "SPY", "SPY", "SPY"]
+
+[[cases]] # the page: a January saved by its dividend, prices with dividends in
+first = "2019-12"
+closes.SPY = [99.5, 99.8, 90]
+closes.BIL = [50, 50, 50]
+wants = ["SPY", "SPY"]
+
+[[cases]] # ours: a January of exactly nothing is not over 0
+first = "2019-12"
+closes.SPY = [100, 100, 120]
+closes.BIL = [50, 50, 50]
+wants = ["BIL", "BIL"]

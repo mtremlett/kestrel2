@@ -9,9 +9,9 @@ It is A DESK OF ITS OWN, with a record and a client id of its own (CLIENT): whos
 or a fill is, is told by the client that placed it, so neither desk takes the other's fills
 into its ledger or cancels its orders.
 
-THE STEPS (`_steps`), on the venue's plain line that traded the most money in its last
-session: a refusal (one share of a line the instrument master says no retail customer may
-buy, which the desk's gate, day._buy, refuses before it leaves: R-PAPER-14; Monday's tape, 16
+THE STEPS (`_steps`), on the venue's line whose turn it is (conformance_parts._turn): a
+refusal (one share of a line the instrument master says no retail customer may buy, which the
+desk's gate, day._buy, refuses before it leaves: R-PAPER-14; Monday's tape, 16
 November, is the record of the real broker's rejection, "Rejected: no retail trading", and no
 order is sent to observe it again); a market buy of one share, its stop resting; its sale, the
 stop cancelled first (R-MONEY-17: no sale goes while a stop rests); a second buy of one share
@@ -29,7 +29,7 @@ and its client's orders are not seen by this run's door (its Door's apart), so i
 quiet read the account as this desk's own; it ends flat in its own lines, and a desk holding
 found changed at its end is named a FIRST-LIGHT FAULT. It never begins within ten minutes of
 a desk round, or in one (ROUNDS): the desk's round has the account. THE ROLL CALL (his 22 Dec):
-one clean run a market a day, next after the desk's first round there (tape.ROLL_CALL), a second
+one clean run a market a day, from its turn of the rota (tape.turn: open, middle, close), a second
 try when it was not clean, one more after the order code changed (tape.made).
 
 NOTHING IS DONE, code 0: the market is not in continuous trading, a desk round is near, or no run
@@ -219,8 +219,8 @@ def _barred(
         return True, NOTHING.format(market, f"{VENUES[venue]} closes at {hours.close:%H:%M} UTC")
     if tape.round_at(now, tape.LEAD):
         return True, NOTHING.format(market, "a desk round runs 08:00-08:30 and 14:30-15:00")
-    if venues.uk_time(now).time() < tape.ROLL_CALL[market]:
-        return True, NOTHING.format(market, "the desk's first round goes before the day's run")
+    if now < (at := tape.turn(market, hours)):
+        return True, NOTHING.format(market, f"the day's run waits for its turn, {at:%H:%M} UK")
     owed_none, clean = tape.made(root, market, now)
     if owed_none:  #: after a clean run no share is left to book: the broker is not asked
         return True, NOTHING.format(market, owed_none) + _said(() if clean else book_died())
@@ -347,20 +347,22 @@ def _moved(door: paper.Door, held: Mapping[str, Decimal]) -> str:
 
 def _plain(
     listed: Mapping[Line, Listing],
-    fits: tuple[str, int, bool],
+    fits: tuple[str, bool],
     busy: set[str],
     held: Mapping[str, Decimal],
     aside: Sequence[str] = (),
 ) -> list[Line]:
-    """The venue's plain lines open to retail that the desk neither holds nor has an order on, and
-    none sat out: no order of the run names a line whose leftover's sale went unfilled."""
-    return [
+    """The venue's lines open to retail that the desk neither holds nor has an order on, and none
+    sat out: no order of the run names a line whose leftover's sale went unfilled. The geared ones
+    are offered beside the plain ones, never in their place: no plain line free, none at all."""
+    free = [
         line
         for line in listed
-        if (line.venue, line.leverage, line.retail) == fits
+        if (line.venue, line.retail) == fits
         if listed[line].contract not in busy and paper.own(line) not in held
         if line.symbol not in _sat(aside)
     ]
+    return free if any(line.leverage == 1 for line in free) else []
 
 
 def _sat(aside: Sequence[str]) -> frozenset[str]:
@@ -531,7 +533,7 @@ def trade(
 
     if barred := _barred(root, market, now, door, partial(_book_died, root, clock, door)):
         return barred
-    today, fits = now.date(), (MARKETS[market], 1, True)  #: the venue's own, plain, open to retail
+    today, fits = now.date(), (MARKETS[market], True)  #: the venue's own, open to retail
     kill.drill(root, now)  #: no order on a day the switch was not seen to work: raised if broken
     listings = listing.read(known(), door)
     account, slow = _whole(root, market, clock, door)

@@ -19,11 +19,11 @@ from pathlib import Path
 
 from desk import bars as store
 from desk import intraday, keeper, strategy, venues
-from desk.lines import LINES, Line
+from desk.lines import LINES, YARDSTICK, Line
 from desk.orders import Leg, charges
 from desk.store import Bar
 from desk.strategy import ARITHMETIC, Action, Rule
-from lab import rulebook
+from lab import rulebook, weather
 
 ACCOUNT = Decimal(5000)  #: each strategy's account, in pounds
 SAYS = "not judged, a record from its first day only, never evidence for the ladder or for size"
@@ -87,6 +87,8 @@ class Row:
     worst_fall: Decimal  #: pounds, the deepest fall from a high of the account
     first_day: date
     equity: tuple[tuple[date, Decimal], ...]
+    rising: Decimal | None = None  #: pounds made on days after the fund closed over its average
+    falling: Decimal | None = None  #: pounds made on days after it closed at or under it
 
 
 def _rate(line: Line, fx: Mapping[str, Mapping[date, Decimal]]) -> Callable[[date], Decimal]:
@@ -165,6 +167,21 @@ def _fall(equity: Sequence[tuple[date, Decimal]]) -> Decimal:
     return fall
 
 
+def _weather(
+    equity: Sequence[tuple[date, Decimal]], labels: Mapping[date, str]
+) -> tuple[Decimal, Decimal] | None:
+    """The account's change split by the fund's label at the close before each day, the first
+    day's from the account's start; None where any day has no `up` or `down` label before it."""
+    made, before = {weather.UP: Decimal(0), weather.DOWN: Decimal(0)}, ACCOUNT
+    for day, value in equity:
+        label = weather.decided(labels, day)
+        if label not in made:
+            return None
+        made[label] += value - before
+        before = value
+    return made[weather.UP], made[weather.DOWN]
+
+
 def board(
     bars: Mapping[Line, Sequence[Bar]],
     since: date,
@@ -176,22 +193,31 @@ def board(
     if not bars or not any(b.day >= since for series in bars.values() for b in series):
         raise ValueError(f"no line has a bar on or after {since}")
     slot, rows = ACCOUNT / len(bars), []
+    fund = bars.get(YARDSTICK)
+    labels = weather.trend(fund) if fund else {}
     with localcontext(ARITHMETIC):
         for name, make in sorted((rules or twenty()).items()):
             parts = [_line(make, ln, bs, since, slot, _rate(ln, fx)) for ln, bs in bars.items()]
             equity = _combined([m for m, _ in parts], slot)
+            split = _weather(equity, labels) or (None, None)
             rows.append(
                 Row(name, equity[-1][1] - ACCOUNT, sum(b for _, b in parts), _fall(equity),
-                    equity[0][0], equity)
+                    equity[0][0], equity, *split)
             )  # fmt: skip
     return tuple(rows)
+
+
+def _told(row: Row) -> str:
+    if row.rising is None or row.falling is None:
+        return ""
+    return f", rising market £{row.rising:.2f}, falling market £{row.falling:.2f}"
 
 
 def render(rows: Sequence[Row]) -> str:
     """The board in words, the best gain first; every row says it is not judged."""
     return "\n".join(
         f"{r.name}: gain £{r.gain:.2f} after costs, {r.trades} trades, worst fall "
-        f"£{r.worst_fall:.2f}, first day {r.first_day} - {SAYS}"
+        f"£{r.worst_fall:.2f}, first day {r.first_day}{_told(r)} - {SAYS}"
         for r in sorted(rows, key=lambda r: (-r.gain, r.name))
     )
 

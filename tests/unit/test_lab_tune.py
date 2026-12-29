@@ -5,10 +5,8 @@ from __future__ import annotations
 
 import json
 import multiprocessing
-import os
 import re
 import sys
-import time
 from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -17,6 +15,7 @@ from multiprocessing.process import BaseProcess
 from pathlib import Path
 
 import pytest
+from tune_marks import mark
 
 from desk import strategy
 from desk.lines import LINES, Line
@@ -73,15 +72,6 @@ def _ticking(start: datetime, by: timedelta) -> Callable[[], datetime]:
     return lambda: next(times)
 
 
-def _mark(folder: Path, cells: Sequence[str]) -> None:
-    """A worker's work: each cell marked done; the cell called fatal ends its worker dead."""
-    for name in cells:
-        if name == "fatal":
-            os._exit(3)
-        time.sleep(600 if name == "stuck" else 0)
-        (folder / name).write_text("done", encoding="utf-8")
-
-
 def _study(folder: Path, cells: Sequence[Cell]) -> None:
     """A worker's real work: a batch of cells, where reading NVDA's bars wants a gigabyte."""
 
@@ -106,7 +96,7 @@ def _study(folder: Path, cells: Sequence[Cell]) -> None:
         (datetime(2026, 4, 3, 12, tzinfo=UTC), 1),  # Good Friday: both shut
     ],
 )
-def test_two_threads_are_left_free_in_market_hours_and_one_otherwise(
+def test_two_threads_are_left_free_inmarket_hours_and_one_otherwise(
     now: datetime, left: int
 ) -> None:
     assert tune.spare(now) == left
@@ -147,7 +137,7 @@ def test_a_batch_is_sized_from_the_memory_measured_per_cell() -> None:
 def test_a_pass_runs_every_cell_and_a_dead_worker_costs_only_its_own_cell(tmp_path: Path) -> None:
     cells = [f"cell{n}" for n in range(11)] + ["fatal"] + [f"cell{n}" for n in range(11, 20)]
     pc, clock = Pc(tmp_path), _ticking(SATURDAY, timedelta(hours=1))
-    report = tune.run(cells, partial(_mark, tmp_path), pc, tmp_path, 8, clock)
+    report = tune.run(cells, partial(mark, tmp_path), pc, tmp_path, 8, clock)
     assert report.died == ("fatal",)
     assert all((tmp_path / name).exists() for name in cells if name != "fatal")
     assert pc.limits == (int(64 * GB * 0.95), int(64 * GB * 0.95) // 7)
@@ -165,7 +155,7 @@ def test_a_pass_runs_every_cell_and_a_dead_worker_costs_only_its_own_cell(tmp_pa
 
 def test_a_pass_log_names_each_item_whose_worker_died(tmp_path: Path) -> None:
     cells = ["cell0", "fatal", "cell1"]
-    tune.run(cells, partial(_mark, tmp_path), Pc(tmp_path), tmp_path, 2, lambda: SATURDAY)
+    tune.run(cells, partial(mark, tmp_path), Pc(tmp_path), tmp_path, 2, lambda: SATURDAY)
     logged = json.loads((tmp_path / tune.LOG).read_text(encoding="utf-8"))
     assert (logged["died"], logged["died_items"]) == (1, ["fatal"])
 
@@ -173,7 +163,7 @@ def test_a_pass_log_names_each_item_whose_worker_died(tmp_path: Path) -> None:
 def test_the_ceiling_is_95_percent_and_load_never_stops_the_pass(tmp_path: Path) -> None:
     cells = [f"cell{n}" for n in range(4)]  # a PC with no memory free and every core busy
     pc, clock = Pc(tmp_path, free=0.0, busy=1.0), _ticking(SATURDAY, timedelta(seconds=1))
-    report = tune.run(cells, partial(_mark, tmp_path), pc, tmp_path, 8, clock)
+    report = tune.run(cells, partial(mark, tmp_path), pc, tmp_path, 8, clock)
     assert tune.CEILING == 0.95 and report.ceiling == int(64 * GB * 0.95)
     assert report.most_workers == 1 and report.batches > 1 and not report.died
     assert all((tmp_path / name).exists() for name in cells)
@@ -181,14 +171,14 @@ def test_the_ceiling_is_95_percent_and_load_never_stops_the_pass(tmp_path: Path)
 
 def test_batches_grow_to_what_the_memory_measured_allows(tmp_path: Path) -> None:
     cells = [f"cell{n}" for n in range(40)]  # two threads: one worker, its part all that is left
-    report = tune.run(cells, partial(_mark, tmp_path), Pc(tmp_path), tmp_path, 2, lambda: SATURDAY)
+    report = tune.run(cells, partial(mark, tmp_path), Pc(tmp_path), tmp_path, 2, lambda: SATURDAY)
     assert report.batches == 3  # eight cells unmeasured, then sixteen at a time
     assert all((tmp_path / name).exists() for name in cells)
 
 
 def test_a_dead_batch_is_halved_until_its_one_cell_stands_alone(tmp_path: Path) -> None:
     cells = [f"cell{n}" for n in range(7)] + ["fatal"]
-    report = tune.run(cells, partial(_mark, tmp_path), Pc(tmp_path), tmp_path, 2, lambda: SATURDAY)
+    report = tune.run(cells, partial(mark, tmp_path), Pc(tmp_path), tmp_path, 2, lambda: SATURDAY)
     assert report.died == ("fatal",) and report.batches == 7  # 8 cells; 4 and 4; 2 and 2; 1 and 1
     assert all((tmp_path / name).exists() for name in cells[:7])
 
@@ -201,7 +191,7 @@ def test_a_pass_that_is_stopped_leaves_no_worker_and_no_busy_flag(tmp_path: Path
 
     pc = Pc(tmp_path)
     with pytest.raises(KeyboardInterrupt):
-        tune.run(["stuck"], partial(_mark, tmp_path), pc, tmp_path, 8, stopped)
+        tune.run(["stuck"], partial(mark, tmp_path), pc, tmp_path, 8, stopped)
     assert pc.closed and multiprocessing.active_children() == []
     assert json.loads((tmp_path / tune.FLAG).read_text(encoding="utf-8")) == {"busy": False}
 
@@ -215,7 +205,7 @@ def test_a_pass_that_raises_still_logs_its_line_and_its_error(tmp_path: Path) ->
         return times()
 
     with pytest.raises(RuntimeError, match="clock gone"):
-        tune.run(["stuck"], partial(_mark, tmp_path), Pc(tmp_path), tmp_path, 8, failing)
+        tune.run(["stuck"], partial(mark, tmp_path), Pc(tmp_path), tmp_path, 8, failing)
     logged = json.loads((tmp_path / tune.LOG).read_text(encoding="utf-8"))
     assert (logged["error"], logged["cells"], logged["peak_memory"]) == (
         "RuntimeError: clock gone",
@@ -232,7 +222,7 @@ def _busy_since(data: Path, age: timedelta) -> str:
 
 def test_a_pass_killed_outright_is_named_by_the_next_pass(tmp_path: Path) -> None:
     renewed = _busy_since(tmp_path, timedelta(minutes=25))
-    tune.run([], partial(_mark, tmp_path), Pc(tmp_path), tmp_path, 8, lambda: SATURDAY)
+    tune.run([], partial(mark, tmp_path), Pc(tmp_path), tmp_path, 8, lambda: SATURDAY)
     lines = (tmp_path / tune.LOG).read_text(encoding="utf-8").splitlines()
     assert len(lines) == 2
     assert json.loads(lines[0])["last_renewed"] == renewed
@@ -242,14 +232,14 @@ def test_a_pass_killed_outright_is_named_by_the_next_pass(tmp_path: Path) -> Non
 def test_a_pass_started_beside_a_live_one_is_refused_by_name(tmp_path: Path) -> None:
     renewed = _busy_since(tmp_path, timedelta(minutes=5))
     with pytest.raises(RuntimeError, match=re.escape(renewed)):
-        tune.run(["cell"], partial(_mark, tmp_path), Pc(tmp_path), tmp_path, 8, lambda: SATURDAY)
+        tune.run(["cell"], partial(mark, tmp_path), Pc(tmp_path), tmp_path, 8, lambda: SATURDAY)
     assert json.loads((tmp_path / tune.FLAG).read_text(encoding="utf-8"))["at"] == renewed
 
 
 def test_a_pass_refused_beside_a_live_one_is_written_in_the_pass_log(tmp_path: Path) -> None:
     renewed = _busy_since(tmp_path, timedelta(minutes=5))
     with pytest.raises(RuntimeError):
-        tune.run(["cell"], partial(_mark, tmp_path), Pc(tmp_path), tmp_path, 8, lambda: SATURDAY)
+        tune.run(["cell"], partial(mark, tmp_path), Pc(tmp_path), tmp_path, 8, lambda: SATURDAY)
     lines = (tmp_path / tune.LOG).read_text(encoding="utf-8").splitlines()
     assert len(lines) == 1
     line = json.loads(lines[0])

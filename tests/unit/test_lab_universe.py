@@ -46,6 +46,15 @@ def _ask(line: Line, day: date) -> tuple[Bar, ...]:
     )
 
 
+@pytest.fixture
+def five_shares(monkeypatch: pytest.MonkeyPatch) -> tuple[Line, ...]:
+    """A night that keeps five shares with their dividends, not the 500: that every one of them is
+    asked for is `test_every_s_and_p_500_share_is_asked_with_its_dividends_added_back`'s."""
+    five = universe.SHARES_ADJUSTED[:5]
+    monkeypatch.setattr(universe, "SHARES_ADJUSTED", five)
+    return five
+
+
 def test_the_research_list_is_the_six_lists_each_on_its_own_venue() -> None:
     mid, small = universe.MIDCAP400, universe.SMALLCAP600
     parts = (universe.SP500, universe.NASDAQ100, universe.FTSE350, universe.ETFS, mid, small)
@@ -64,7 +73,7 @@ def test_the_research_list_is_the_six_lists_each_on_its_own_venue() -> None:
         len(named)
         == len(set(named))
         == len(set(american + universe.FTSE350)) + 1 + len(universe.BROADS)
-        == 3597
+        == 3603
     )
     #: ISF, London's yardstick, is studied so that the store holds LSE/ISF.csv for the ladder
     assert [x.symbol for x in universe.YARDSTICKS] == ["ISF"]
@@ -256,6 +265,7 @@ def test_the_nasdaq_dow_and_russell_index_closes_are_kept_each_night_and_never_s
         assert database.daily(tmp_path / database.LIVE, index) == _ask(index, DAY), symbol
 
 
+@pytest.mark.usefixtures("five_shares")
 def test_the_continuous_futures_the_researched_pages_name_are_kept_each_night_and_never_studied(  # noqa: E501
     tmp_path: Path,
 ) -> None:
@@ -501,6 +511,7 @@ def test_a_month_whose_last_day_has_no_rate_is_left_out_and_an_empty_rate_table_
 
 def test_the_ten_scored_funds_are_kept_with_dividends_beside_their_prices_as_traded(
     tmp_path: Path,
+    five_shares: tuple[Line, ...],
 ) -> None:
     path = tmp_path / database.LIVE
     traded = {line: _ask(line, DAY) for line in universe.FUNDS_SCORED}
@@ -533,6 +544,7 @@ def test_the_ten_scored_funds_are_kept_with_dividends_beside_their_prices_as_tra
         "0.9"
     )
     assert sum(len(h) > 0 for h in twins.values()) == len(universe.FUNDS_ADJUSTED)
+    assert all(database.daily(path, share) for share in five_shares)
     assert said.count("ADJUSTED") == 1
     night = universe.nightly(tmp_path, DAY, (MMM,), _ask, whole=adjusted(Decimal("0.7"), "TLT"))
     assert "refused: TLT-ADJUSTED" in night and "VTI" not in night
@@ -670,6 +682,13 @@ EWQ EWS EWW EZA EPI EIS ECH TUR THD BWX RPV""".split()
     assert len(twins) == len(set(twins))
 
 
+def test_the_plain_inverse_funds_are_each_asked_with_dividends_and_no_geared_one_is() -> None:
+    """RB-1040: a row's gains hold dividends, so SH, PSQ and TBF are judged only once kept so."""
+    twins = {ln.symbol for ln in universe.FUNDS_ADJUSTED}
+    assert {s + TAG for s in ("SH", "PSQ", "TBF")} <= twins
+    assert not {s + TAG for s in ("SPXU", "SQQQ")} & twins
+
+
 def test_every_held_plain_us_fund_is_asked_with_dividends_added_back() -> None:
     """RB-857 part 1: every held unleveraged US fund is on the dividend list, once."""
     twinned = {ln.symbol for ln in DESK_REFERENCE}
@@ -687,6 +706,7 @@ def test_every_held_plain_us_fund_is_asked_with_dividends_added_back() -> None:
     assert len(twins) == len(set(twins))
 
 
+@pytest.mark.usefixtures("five_shares")
 def test_the_vix_index_and_eight_currencies_against_the_dollar_are_kept_whole_each_night_and_never_studied(  # noqa: E501
     tmp_path: Path,
 ) -> None:
@@ -709,6 +729,7 @@ def test_the_vix_index_and_eight_currencies_against_the_dollar_are_kept_whole_ea
     assert not set(kept.values()) & set(universe.UNIVERSE)
 
 
+@pytest.mark.usefixtures("five_shares")
 def test_the_us_yield_curve_from_three_months_to_thirty_years_is_kept_each_night_and_never_studied(  # noqa: E501
     tmp_path: Path,
 ) -> None:
@@ -727,3 +748,38 @@ def test_the_us_yield_curve_from_three_months_to_thirty_years_is_kept_each_night
     }
     assert all(database.daily(tmp_path / database.LIVE, ln) for ln in kept.values() if ln)
     assert not set(kept.values()) & set(universe.UNIVERSE)
+
+
+@pytest.mark.usefixtures("five_shares")
+def test_brent_the_dollar_index_bond_volatility_and_the_nine_day_vix_are_kept_each_night_and_never_studied(  # noqa: E501
+    tmp_path: Path,
+) -> None:
+    """Twelve researched strategies wait on daily reference series the archive gives free."""
+    asked: list[str] = []
+
+    def ask(line: Line, day: date) -> tuple[Bar, ...]:
+        asked.append(line.symbol)
+        return _ask(line, day)
+
+    universe.nightly(tmp_path, DAY, (universe.SP500[0],), ask)
+    wanted = ["BZ=F", "DX-Y.NYB", "^MOVE", "^VIX9D"]
+    assert [s for s in wanted if s not in asked] == [], "a reference series not asked"
+    assert not set(wanted) & {ln.symbol for ln in universe.UNIVERSE}  # never a line to study
+
+
+def test_every_held_nasdaq_100_and_midcap_400_share_is_fetched_with_dividends_added_back() -> None:
+    """RB-857 part 1, then every held share: the next two lists after the S&P 500."""
+    shares = {
+        ln.symbol: ln for ln in (*universe.NASDAQ100, *universe.MIDCAP400) if ln.venue == "US"
+    }
+    twins = {ln.symbol: ln for ln in universe.SHARES_ADJUSTED}
+    absent = sorted(s for s in shares if s + TAG not in twins)
+    assert not absent, f"held shares not fetched with dividends: {len(absent)}, {absent[:10]}"
+    facts = {s: (ln.venue, ln.currency, ln.leverage) for s, ln in shares.items()}
+    kept = {
+        s: (twins[s + TAG].venue, twins[s + TAG].currency, twins[s + TAG].leverage) for s in shares
+    }
+    assert {s: f for s, f in kept.items() if f != facts[s]} == {}
+    assert all(twins[s + TAG].adjusted for s in shares)
+    names = [ln.symbol for ln in (*universe.FUNDS_ADJUSTED, *universe.SHARES_ADJUSTED)]
+    assert len(names) == len(set(names))

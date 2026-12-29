@@ -247,6 +247,14 @@ def test_a_five_times_buy_is_refused_when_its_market_swings_fifteen_per_cent_a_y
         risk.five_times_refusal(Decimal(5), wild[:5])
 
 
+def test_a_five_times_buy_whose_moves_hold_a_not_a_number_is_refused_by_name() -> None:
+    calm = tuple(0.001 if i % 2 else -0.001 for i in range(20))
+    assert risk.five_times_refusal(Decimal(5), calm) is None
+    broken = calm[:10] + (float("nan"),) + calm[11:]
+    refused = risk.five_times_refusal(Decimal(5), broken)
+    assert refused is not None and "not a number" in refused
+
+
 def test_a_restart_after_the_whole_book_sale_waits_for_twenty_days_the_index_over_its_average_and_a_written_cause() -> (  # noqa: E501 - the check is named by the card
     None
 ):
@@ -274,3 +282,37 @@ def test_a_book_back_inside_the_fall_limit_is_refused_a_buy_until_the_restart_ru
     ready = replace(waiting, restart=risk.Restart(20, above, average, cause_written=True))
     orders.gate(_buy("A"), TEN_K, {}, ready)
     orders.gate(_buy("A"), TEN_K, {}, _standing(fall=100))
+
+
+def test_buying_after_a_big_fall_is_at_half_size_until_sixty_days_have_passed_and_the_pot_is_up() -> (  # noqa: E501 - the check is named by the card
+    None
+):
+    """His 22 Dec rule: half size from the restart; full after 60 trading days with the pot up."""
+    began, half, whole = Decimal(180_000), Decimal("0.5"), Decimal(1)
+    cases = ((0, 1, half), (59, 1, half), (60, 1, whole), (60, 0, half), (200, 0, half),
+             (60, -1, half))  # fmt: skip
+    for days, up, share in cases:
+        got = risk.restart_size(days_since_restart=days, worth=began + up, restarted_at=began)
+        assert got == share, (days, up)
+    with pytest.raises(ValueError, match="days since"):
+        risk.restart_size(days_since_restart=-1, worth=began, restarted_at=began)
+
+
+def test_the_gate_refuses_a_buy_over_half_its_room_while_buying_is_new_after_a_big_fall() -> None:
+    """A line's room is 2,000 pounds of the 10,000, so half is 1,000: twenty shares at 50."""
+    line = _buy("A").line
+
+    def ask(shares: int, held: int, days: int, up: int) -> None:
+        back = risk.Resumed(days, TEN_K.capital + up, TEN_K.capital)
+        buy = replace(_buy("A"), quantity=shares)
+        orders.gate(buy, TEN_K, {"A": held} if held else {}, replace(_standing(), resumed=back))
+
+    ask(20, 0, 59, 1)
+    ask(10, 10, 59, 1)
+    for shares, held, days, up in ((21, 0, 59, 1), (11, 10, 59, 1), (21, 0, 60, 0)):
+        with pytest.raises(Refused, match="1000.0 pounds allowed .* after buying began again"):
+            ask(shares, held, days, up)
+    ask(21, 0, 60, 1)
+    orders.gate(replace(_buy("A"), quantity=21), TEN_K, {}, _standing())
+    behind = replace(_standing(), resumed=risk.Resumed(0, Decimal(1), TEN_K.capital))
+    orders.gate(Sale("s-A", line, 30), TEN_K, {"A": 30}, behind)

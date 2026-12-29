@@ -20,6 +20,7 @@ def test_a_preflight_that_lifts_its_own_halt_says_lifted_and_one_of_his_still_st
     record, then a morning all green: READY, the halt told as lifted, no word of one in force or
     of buying nothing. With his own halt called, both are said again, and his is not lifted."""
     tc._world(monkeypatch)
+    tc._elsewhere(monkeypatch)
     desk = tmp_path / "desk"
     desk.mkdir()
     record = tmp_path / "quality.record"

@@ -21,7 +21,7 @@ from desk.orders import Charges, Settings, is_zoo, moves, order_id_of, pennies
 from desk.risk import Standing, Unrated
 from desk.store import Bar
 from desk.store_parts import upto
-from desk.strategy import Action, Decision
+from desk.strategy import STRATEGIES, Action, Decision
 
 RECORDS = "records.csv"
 FALL_RELEASE = "fall_release.txt"  #: his word, one ISO date: the fall counts from that day on
@@ -218,6 +218,11 @@ def _barred(d: Decision) -> book.Sent:
     return book.Sent(name, 0, why, Blocker.GATE)
 
 
+def _had_stop(stop: str, kept: Mapping[str, Decimal]) -> bool:
+    """Whether the stop was ever kept: one of the five bought with no level never had one."""
+    return stop in kept or stop.split("-")[1] not in STRATEGIES
+
+
 def _bare(
     root: Path,
     day: date,
@@ -241,7 +246,7 @@ def _bare(
             f" the broker; put back {due[s]}, selling {n} at {level[s]}",
         )
         for s, n in held.items()
-        if s in resting and s not in unsure and resting[s] < n
+        if s in resting and s not in unsure and resting[s] < n and _had_stop(due[s], kept)
     ]
     halt.note(root, day, bare)
 

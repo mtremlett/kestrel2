@@ -19,10 +19,13 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
+from desk.messenger import MESSAGES
+
 BACKUP, KEEP = "backup", 2  #: the folder inside the data folder; how many snapshots stay
 DATABASES = ("market_history.db", "market_live.db", "market.db", "bars.db")  #: those present
 DAILY = "daily"  #: the daily store's folder, copied whole when present
 RECORDS = "desk"  #: the desk's folder, whose top-level csv records are copied
+CONFORMANCE = "conformance"  #: the order tests' folder: its csv files are copied
 TALLY = "tally.json"  #: what each database held when copied, beside its copy
 STAMP = "%Y%m%dT%H%M%SZ"
 
@@ -64,7 +67,13 @@ def snapshot(data: Path, now: datetime, keep: int = KEEP) -> Path:
     building = folder / f"{final.name}.partial"
     shutil.rmtree(building, ignore_errors=True)  # the leftover of a run that was stopped
     building.mkdir()
+    held += [p for p in [data / RECORDS / MESSAGES] if p.is_file()]
     counted = {path.name: _copy_database(path, building / path.name) for path in held}
+    book = data / CONFORMANCE
+    if book.is_dir():
+        (building / CONFORMANCE).mkdir()
+        for sheet in sorted(book.glob("*.csv")):
+            shutil.copy2(sheet, building / CONFORMANCE / sheet.name)
     (building / TALLY).write_text(json.dumps(counted), encoding="utf-8")
     for record in sorted((data / RECORDS).glob("*.csv")):
         shutil.copy2(record, building / record.name)
