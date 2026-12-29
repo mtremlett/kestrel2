@@ -52,7 +52,7 @@ def test_a_dear_paper_account_is_stopped_for_good(
     _answer(home, Verdict.REFUSED, ("luck",), 2.0, name=DUAL)
     answered(home, BLEND)
     monkeypatch.setattr(judge_top, "on_trial", lambda *_: (BLEND, DUAL))
-    order = f"{DAY:%Y%m%d}-{BLEND.replace(' ', '-')}-VUSA"
+    order = f"{DAY:%Y%m%d}-{tickets.said(BLEND)}-VUSA"
     book._record(root, [Fill("VUSA1.01", order, "VUSA", 1, Decimal(100), DAY)])
     assert death_watch.filled(root, BLEND), "the planted buy is not read as the strategy's own"
     _lines(root, WIDE)
