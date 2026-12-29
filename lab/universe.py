@@ -29,7 +29,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from desk import archive, bars, store
+from desk import archive, bars, fallbacks, history, store
 from desk.bars import Source
 from desk.bars_read import BROKERS_ONLY
 from desk.lines import (
@@ -492,29 +492,75 @@ def _older(path: Path, line: Line) -> tuple[Bar, ...]:
         return ()
 
 
+Broker = Callable[[Sequence[Line], date], dict[Line, store.Answer]]  #: history.daily's shape
+Top = dict[Line, store.Answer]  #: the broker's answer for each line it was asked
+
+
+def _asked(day: date, lines: Iterable[Line], broker: Broker) -> Top:
+    """The broker's daily bars before day of each share and fund, history.MOST a conversation
+    and one venue at a time (RB-1181). The copies with dividends in, the indexes and the
+    currencies are the archive's."""
+    want = sorted(
+        (
+            x
+            for x in lines
+            if not x.adjusted and not x.symbol.startswith("^") and "=" not in x.symbol
+        ),
+        key=lambda x: x.venue,
+    )
+    got: Top = {}
+    for _, venue in itertools.groupby(want, key=lambda x: x.venue):
+        lot = list(venue)
+        for at in range(0, len(lot), history.MOST):
+            got |= broker(lot[at : at + history.MOST], day)
+    return got
+
+
+def _away(top: Top) -> list[Line]:
+    """The lines whose ask never reached the broker: the gateway down or restarting."""
+    return [
+        line
+        for line, a in top.items()
+        if isinstance(a, store.Refused) and a.reason.startswith(history.NOT_ASKED)
+    ]
+
+
 def keep(
     path: Path,
     day: date,
     lines: Iterable[Line] = UNIVERSE,
     ask: Callable[[Line, date], tuple[Bar, ...]] = archive.fetch,
     second: Callable[[Line, date], tuple[Bar, ...]] | None = None,
+    top: Top | None = None,
 ) -> dict[Line, Parked]:
     """Fetch each ticker's bars before day, judge them by the one store's checks and let the
     sound ones into the history database at path through its one writer, one ticker at a time,
     so the whole list is never held at once. A day only the second source gives enters under
     its own source. A ticker whose bars hold a fault the store parks for is parked with its
     reason, its sound bars kept; one the archive refuses today adds nothing, so none from an
-    earlier day is read as today's. The rest carry on."""
+    earlier day is read as today's. The rest carry on. The broker's bars (top) stand first,
+    kept as the broker's over a free one already held; a newest day the archive gives without
+    them keeps the broker's words (desk/fallbacks.py)."""
     parked: dict[Line, Parked] = {}
     for line in lines:
         answer = archive.gather([line], day, ask)[line]
         given = set() if isinstance(answer, store.Refused) else {bar.day for bar in answer}
         shelf = _older(path, line) if second is None else second(line, day)
         under = [bar for bar in shelf if bar.day not in given]
-        kept, _, park = store.judge(line, answer, day, shelf=under)
-        lower = [bar for bar in kept if bar.day not in given]
+        broker = (top or {}).get(line)
+        kept, _, park = store.judge(line, answer, day, shelf=under, broker=broker)
+        heard = set() if broker is None or isinstance(broker, store.Refused) else broker
+        theirs = {bar.day for bar in heard}
+        if first := [bar for bar in kept if bar.day in theirs]:
+            with bars.writing(path, Source.IBKR) as opened:
+                opened.daily(line, first)
+        lower = [bar for bar in kept if bar.day not in given | theirs]
         universe_history.fill(path, line, Source.MATRIX_DAILY, lower)
-        universe_history.fill(path, line, Source.ARCHIVE, (b for b in kept if b.day in given))
+        free = [bar for bar in kept if bar.day in given - theirs]
+        universe_history.fill(path, line, Source.ARCHIVE, free)
+        if broker is not None and free and free[-1].day == kept[-1].day:
+            said = broker.reason if isinstance(broker, store.Refused) else "it gave no bar"
+            fallbacks.keep(path, line, free[-1].day, Source.ARCHIVE, [f"ibkr: {said}"])
         if park:
             parked[line] = park
     return parked
@@ -531,14 +577,15 @@ def _mended(
     line: Line,
     ask: Callable[[Line, date], tuple[Bar, ...]],
     second: Callable[[Line, date], tuple[Bar, ...]] | None,
+    top: Top | None = None,
 ) -> tuple[int, str]:
     """Keep a line; if it is a yardstick missing sessions, name them, and with a second source
     fill them (they enter the database, so every later refresh finds them held) and keep
     again. Returns the lines parked, and the days that stayed missing, named."""
-    parked = len(keep(path, day, [line], ask))
+    parked = len(keep(path, day, [line], ask, top=top))
     lost = universe_history.missing(path, line, day) if line in YARDSTICKS else ()
     if lost and second is not None:
-        parked = len(keep(path, day, [line], ask, second))
+        parked = len(keep(path, day, [line], ask, second, top))
         lost = universe_history.missing(path, line, day)
     return (
         parked,
@@ -552,6 +599,7 @@ def refresh(
     lines: Iterable[Line] = UNIVERSE,
     ask: Callable[[Line, date], tuple[Bar, ...]] = archive.fetch,
     second: Callable[[Line, date], tuple[Bar, ...]] | None = None,
+    top: Top | None = None,
 ) -> str:
     """Keep each line into the history database at path through the one writer, one at a time
     (a stopped run resumes by running again), and say what it did: lines refreshed, bars added
@@ -562,7 +610,7 @@ def refresh(
     faults = ""
     for line in lines:
         before = _held(path, line)
-        more, note = _mended(path, day, line, ask, second)
+        more, note = _mended(path, day, line, ask, second, top)
         parked += more
         faults += note
         added += max(0, _held(path, line) - before)
@@ -636,6 +684,27 @@ def _leavers_told(home: Path, day: date, names: list[str]) -> str:
     return f"; {kept}" + "".join(f", none held of {name}" for name in bare)
 
 
+def _unanswered(
+    path: Path,
+    day: date,
+    top: Top,
+    broker: Broker,
+    ask: Callable[[Line, date], tuple[Bar, ...]],
+    second: Callable[[Line, date], tuple[Bar, ...]] | None,
+) -> str:
+    """The lines the gateway was away for, asked once more now the archive's long pass is done
+    (its 03:00 restart falls inside the night), their broker's days kept; then how many the
+    broker did not answer, said."""
+    again = _asked(day, _away(top), broker)
+    for line, answer in again.items():
+        if not isinstance(answer, store.Refused):
+            keep(path, day, [line], ask, second, {line: answer})
+    top = top | again
+    lost = sum(isinstance(a, store.Refused) for a in top.values())
+    away = f", the gateway away for {len(_away(top))}" if _away(top) else ""
+    return f"; {lost} lines the broker did not answer{away}"
+
+
 def nightly(
     data: Path,
     day: date,
@@ -645,8 +714,10 @@ def nightly(
     noon: Callable[[Path], str] | None = None,
     listed: Callable[[date], str] | None = None,
     whole: Callable[..., tuple[Bar, ...]] | None = None,
+    broker: Broker | None = None,
 ) -> str:
-    """The night's work: refresh every line's daily bars into the history database
+    """The night's work, the broker asked first when given (history.daily): refresh every
+    line's daily bars into the history database
     (market_history.db: `bars.files` puts dailies beside the live path, the door), and write
     REFLECTS.txt in data/grid/store: the day, each list's size and a fingerprint of the
     tickers, so a reader knows which day and which list the database reflects. Given `noon`, the
@@ -654,7 +725,9 @@ def nightly(
     line of the members by date, read last; given `whole`, the scored funds are kept with their
     dividends in from it, and a fund it refuses is named."""
     home = data / "grid" / "store"
-    said = refresh(data / bars.LIVE, day, lines, ask, second)
+    top = _asked(day, lines, broker) if broker else {}
+    said = refresh(data / bars.LIVE, day, lines, ask, second, top)
+    said += _unanswered(data / bars.LIVE, day, top, broker, ask, second) if broker else ""
     said += keep_scored_adjusted(data, day, whole) if whole else ""
     said += keep_london_adjusted(data, day, whole) if whole else ""
     said += keep_series(
@@ -744,6 +817,7 @@ if __name__ == "__main__":
             noon=universe_history.noon,
             listed=members_feed.drift,
             whole=archive.fetch,
+            broker=history.daily(datetime.now(UTC), home=DATA),
         )
         sys.stdout.write(said + chr(10))
     elif sys.argv[1:] == ["broad"]:
