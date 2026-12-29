@@ -47,7 +47,7 @@ from desk.lines import (
 )
 from desk.lines import REFERENCE as _KEPT_ELSEWHERE
 from desk.store import Bar, Parked
-from lab import universe_broker, universe_history
+from lab import source_audit, universe_broker, universe_history
 from lab.universe_parts import BROAD as BROAD
 from lab.universe_parts import HEAVY as HEAVY
 from lab.universe_parts import USUAL as USUAL
@@ -685,6 +685,7 @@ def nightly(
     if broker:
         late = functools.partial(_late, data / bars.LIVE, day)
         said += universe_broker.retried(day, top, broker, late, left)
+        said += f"; {source_audit.audit(data / bars.LIVE, day, lines)[1]}"
     names = sorted(f"{line.venue}:{line.symbol}" for line in lines)
     finger = hashlib.sha256(" ".join(names).encode()).hexdigest()[:12]
     sizes = " ".join(f"{name}={len(found)}" for name, found in LISTS.items())
