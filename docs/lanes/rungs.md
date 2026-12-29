@@ -786,3 +786,8 @@ Options: (a) sum each rule's percent of its own capital, (b) sum pounds a day ov
   frozen. Options: (a) that (taken, recommended); (b) a data home typed as a second word, which any
   judging could leave off and so keep nothing. His 13 Nov ruling: "please always go with
   recommended". Check: `test_a_pot_is_judged_once_and_only_on_the_list_frozen_before_it`.
+
+### 2026-12-29 — an author's signal line (rungs-authors-figure-signals-read-from-another-line)
+- A figure naming a signal line and a warm line: (a) refuse it; (b) ignore the warm bars. Took (a):
+  his 13 Nov "please always go with recommended". Check:
+  `test_signals_read_on_one_line_are_filled_on_the_market_the_author_held`.
