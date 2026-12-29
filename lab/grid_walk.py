@@ -11,9 +11,36 @@ from pathlib import Path
 from lab import grid_combo_search, grid_mtf_search, grind, universe
 
 
+def told(folder: Path) -> str:
+    """Every line's kept combinations: a head of totals, then each set of families kept, the one
+    on the most lines first. It reads the kept files alone."""
+    held: dict[str, list[str]] = {}
+    searched = keeping = tried = 0
+    for file in sorted(folder.glob("combinations-*.json")):
+        found = json.loads(file.read_text("utf-8"))  # bounded: one line's kept sets
+        searched += 1
+        keeping += bool(found["kept"])
+        tried += found["tried"]
+        for families in found["kept"]:
+            name = " + ".join(sorted(families))
+            held.setdefault(name, []).append(file.stem.removeprefix("combinations-"))
+    said = [
+        f"{searched} lines searched, {keeping} kept a combination, {tried} combinations tried;"
+        " gains are before costs, nothing judged"
+    ]
+    for name, lines in sorted(held.items(), key=lambda each: (-len(each[1]), each[0])):
+        many = "line" if len(lines) == 1 else "lines"
+        said.append(f"{name}: {len(lines)} {many}: {', '.join(lines)}")
+    return "".join(f"{each}\n" for each in said)
+
+
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
-    """`python -m lab.grid_walk 5`: the next 5 lines undone, each through both searches once."""
+    """`python -m lab.grid_walk 5`: the next 5 lines undone, each through both searches once.
+    `python -m lab.grid_walk told`: what the combinations searched so far kept."""
     (given,) = argv
+    if given == "told":
+        sys.stdout.write(told(Path(env["KESTREL2_DATA"]) / "grid_search"))
+        return 0
     count = int(given)
     if count < 1:
         raise ValueError(f"{count} lines: a walk takes at least 1")

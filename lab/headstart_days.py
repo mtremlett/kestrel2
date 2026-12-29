@@ -20,6 +20,7 @@ import sqlite3
 import sys
 import zipfile
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from functools import partial
@@ -31,9 +32,10 @@ import pyarrow.parquet as pq  # type: ignore[import-untyped]  # ships no stubs
 from desk import archive, backfill, bars, daily_local, keeper, quality, store
 from desk.bars import Source
 from desk.daily_local import NoFile, NoUnit
-from desk.lines import LINES, Line
+from desk.lines import LINES, TAG, Line
 from desk.store import STRETCH, Answer, Bar
 from lab import headstart, universe
+from lab.card_board import OPENS_AGREE
 
 ROWS = "SELECT ts, open, high, low, close, volume FROM ohlcv WHERE ticker = ? AND timeframe = '1d'"
 YARDSTICKS = ("SPY", "QQQ", "ISF", "VUAG")
@@ -271,6 +273,21 @@ def _pending(path: Path, lines: list[Line]) -> list[Line]:
     ]
 
 
+def _false_open(path: Path, line: Line) -> bool:
+    """An old day of the line opens, against its close, further from its dividend-adjusted twin's
+    open than the board allows; a line with no twin held cannot be told and keeps its turn."""
+    try:
+        twin = {b.day: b for b in bars.daily(path, replace(line, symbol=line.symbol + TAG))}
+    except LookupError:
+        return False
+    old = backfill.old_days(path, line)
+    return any(
+        abs(t.open * b.close - t.close * b.open) > OPENS_AGREE * t.close * b.open
+        for b in bars.daily(path, line)
+        if b.day in old and (t := twin.get(b.day))
+    )
+
+
 def _half_replaced(path: Path, line: Line) -> bool:
     """An old row and an archive row within BESIDE days, next held days, over a quarter apart."""
     kinds = bars.by_day(path, line)
@@ -308,10 +325,11 @@ def research(
     path: Path, lines: list[Line], whole: Callable[[Line], Answer], limit: int
 ) -> tuple[list[str], list[str]]:
     """The next `limit` lines of the research list still holding old-desk days, none the desk
-    trades, replaced by the archive's as-traded days (`backfill.adopt`). Each line taken is
+    trades, those with a false old open first (`_false_open`), replaced by the archive's as-traded
+    days (`backfill.adopt`). Each line taken is
     written to ROWS_TAKEN beside the store, a refused one too: a run goes on where one ended."""
     note = path.parent / ROWS_TAKEN
-    todo = _pending(path, lines)[:limit]
+    todo = sorted(_pending(path, lines), key=lambda x: not _false_open(path, x))[:limit]
     answered = backfill.adopt(path, todo, whole, limit)
     with note.open("a") as kept:
         kept.writelines(f"{line.venue} {line.symbol}\n" for line in todo)
