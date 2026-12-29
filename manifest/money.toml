@@ -2,6 +2,7 @@
 # branches edit this file, and only its module lines (tests/guards/test_lanes.py).
 [modules]
 "lab/cost_drift.py" = "the monthly drift of the paper fills' cost from the cost table, read from the kept pot record: over a fifth reads over (RB-1013)"
+"lab/stop_cost.py" = "each recorded paper stop sale set against its kept level, or a lower open of a later day, the dear ones named, the machinery test's apart: it only tells (RB-794)"
 "lab/fill_range.py" = "each recorded paper fill set against its line's lowest and highest saved five-minute price of its day, one outside named: it only tells (RB-1140)"
 "lab/slippage.py" = "trading costs measured from the paper broker's real fills: each line's slip against the session's close beside the cost model's spread and slippage, and the gap (Q2)"
 "desk/strategy.py" = "the five frozen daily strategies: a decision for every line and day"

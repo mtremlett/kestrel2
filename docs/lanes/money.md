@@ -29,17 +29,8 @@ Invariants are seeded with the standard library's random numbers, not a new depe
 - Decided: (1) Close-based reading of the stop-buy: the template decides after the close, so a break that closes inside the box is no buy. (2) A box is complete when the lowest low from the top's session on has stood 3 sessions. The blind review's stale-top buy was fixed with a test.
 - Remains: The ladder wiring for RULES is another box.
 
-### 2026-11-15 — Connors' three-day high/low (#261, R-RUNNER-62)
-- `desk/eponymous_connors_three_day_high_low.py`.
-- Decided: Buy at the close or the next open; took the close, as the sibling Connors rule does. His standing ruling: go with recommended.
-
-### 2026-11-15 — Kell's base-and-break (#269, R-RUNNER-70)
-- `desk/eponymous_kell_breakout.py` (deleted 3 Dec, served by its catalogue row).
-- Decided: Base 20 sessions and 10-day trail from the range 10-30 / 10 or 20; 20/10 matches the family's other breakouts.
-
-### 2026-11-15 — Mansfield RS momentum (#271, R-RUNNER-75)
-- `desk/eponymous_mansfield_rs_momentum.py` (deleted 3 Dec, served by its catalogue row).
-- Decided: The template sees one line but RS needs the market. Options: (a) take SPY from the bars given (chosen; loud error without SPY); (b) edit the template (forbidden before Monday 21:30); (c) price-only proxy (not Mansfield). The zero-line cross only.
+### 2026-11-15 — summary: Connors' three-day high/low, Kell, Mansfield (folded 29 December; git keeps every word)
+- Connors buys at the close, as the sibling rule (#261). Kell's base 20 and trail 10 (#269). Mansfield takes SPY from the bars given, the zero-line cross only (#271). The last two deleted 3 Dec, served by their catalogue rows.
 
 ### 2026-11-15 — Faber's 10-month rule (#264, R-RUNNER-73)
 - `desk/eponymous_faber_tactical.py`.
@@ -795,3 +786,10 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 - A trade belongs to the strategy of its buy order; every side of the book is counted (desk, zoo,
   incubation). Options: the desk's own side only (leaves most closed trades unsaid). A fill owed its
   day's rate is named as left out. Check: tests/unit/test_lab_slippage_earned.py.
+
+### 2026-12-29 - the night's measure says what each stop sale cost (RB-794)
+- A stop should get its kept level, or the day's first saved price if lower and bought earlier.
+  One stop's parts in a day are one sale, at their mean price by shares. The incubation's sales are
+  counted with the machinery test's, as unjudged rules (options: a third count; with the desk's
+  own). A sale with no recorded buy waits, its night held unknown. Told only. Check:
+  tests/unit/test_lab_stop_cost.py::test_the_nightly_command_measures_each_stop_sale_against_its_level_or_a_lower_open.
