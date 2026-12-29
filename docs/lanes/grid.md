@@ -790,3 +790,9 @@ main and listed 33 files for its 3, so a new pull request took its place, not a 
 skipped. "Tried", for the half rule and the middle, is a worked-out result. grid-week's held restart,
 his words "always go with recommended": runner ops and docs/PLAN.md, neither a lane's; left to the
 runner (job on current main, wait set to the restart date plus 7 days).
+
+### 2026-12-29 — his combinations on a time frame (RB-830)
+
+`... VUSA 4h` writes `combinations-LSE-VUSA-4h.json`; the walk's read-back counts day files only.
+grid-week, "always go with recommended": left to runner ops (restart on current main, re-date the
+wait to then plus 7 days); a lane touches no runner job.
