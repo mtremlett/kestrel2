@@ -1,13 +1,13 @@
-"""judge_top - THE BEST FIVE OF EACH MARKET WEATHER, `python -m lab.judge_top` (RB-384, his 21 Dec
+"""judge_top - THE BEST FIVE OF EACH KIND OF WEATHER, `python -m lab.judge_top` (RB-384, his 21 Dec
 words in docs/DECISIONS.md): who is in, who entered or left since the last run, each one's rungs and
 figures, and its paper result so far.
 
-The weather is the desk's own first layer (`lab.weather.trend`: US shares over their
-200-day mean, or not, a day under the label known at the close before it). The weather now, which
-says whose turn it is, is read at the last finished session (`judge_fresh`); every figure stays on
-the board's own frozen prices. A strategy is ranked in a
-weather by its own luck figure there: its own daily book over that weather's days alone. Luck under
-its mark keeps nobody out, a figure at or under nothing does. `NEVER_WAIVED`: survival,
+The weather is one of the four kinds of `lab.weather.four_kinds` (US shares: high swing, else
+choppy, else up or down; a day under the label known at the close before it). The weather now,
+which says whose turn, is read at the last finished session (`judge_fresh`), and while it is
+warming it is nobody's; every figure stays on the board's own frozen prices. A strategy is ranked
+in a weather by its own luck figure there: its own daily book over that weather's days alone. Luck
+under its mark keeps nobody out, a figure at or under nothing does. `NEVER_WAIVED`: survival,
 crash and costs, and the market rung, for a strategy that only rides the market clears the other
 three (measured, DECISIONS); nor an UNPROVEN answer, one of another ladder, or one with a rung
 unanswered. Fewer than five eligible are fewer than five. Each run adds one row to `TOP_KEPT` with
@@ -52,7 +52,7 @@ from lab.judge_holdings import AT_MONTH_ENDS_TAIL, Holdings
 
 TOP_KEPT = Path("judge", "top_five.jsonl")  #: a row a run, under KESTREL2_DATA
 PLACES, NEAREST = 5, 10  #: the places a weather has; the strategies told as nearest to one
-WEATHERS = (weather.UP, weather.DOWN)
+WEATHERS = (weather.UP, weather.DOWN, weather.CHOPPY, weather.HIGH_SWING)
 NEVER_WAIVED = (
     "survival",
     "crash",
@@ -137,10 +137,10 @@ def rank(data: Path, door: Door, at: datetime, fresh: Door | None = None) -> dic
     out |= {name: form for name in out if name.endswith(AT_MONTH_ENDS_TAIL)}
     own = "a card's row trades its own funds and is not ranked among the ten kinds yet"
     out |= {name: own for name in card_board.names() & set(out)}
-    day, now, figures = ranked([n for n, why in out.items() if not why], door, weather.trend)
+    day, now, figures = ranked([n for n, why in out.items() if not why], door, weather.four_kinds)
     if fresh:
         shares = judge_board.funds()[0]
-        said = weather.trend(fresh(replace(shares, symbol=shares.symbol + TAG)))
+        said = weather.four_kinds(fresh(replace(shares, symbol=shares.symbol + TAG)))
         day = max(said)
         now = said[day]
     row = {

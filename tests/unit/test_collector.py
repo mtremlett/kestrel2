@@ -51,8 +51,18 @@ ANSWERS = {
 }
 
 
+LISTED = "symbol,name,exchange,assetType,ipoDate,delistingDate,status"
+ROWS = {
+    "delisted": "OLDCO,Old Co,NYSE,Stock,1999-01-04,2026-11-10,Delisted",
+    "active": "AAPL,Apple Inc,NASDAQ,Stock,1980-12-12,null,Active",
+}
+
+
 def _ask(address: str) -> bytes:
     assert HIDDEN in address
+    if "LISTING_STATUS" in address:
+        state = "delisted" if "state=delisted" in address else "active"
+        return f"{LISTED}\n{ROWS[state]}\n".encode()
     if "EARNINGS_CALENDAR" in address:
         rows = (
             "symbol,name,reportDate",
@@ -566,3 +576,70 @@ def test_a_vendor_close_a_hundredfold_off_the_stores_close_of_its_day_is_not_ent
         tail = f"massive's {figure} refused: a hundredfold off the store's 600.0000"
         assert named and named[0].endswith(tail), said
     assert not [x for x in said.splitlines() if x.startswith("SPY")], said
+
+
+def test_the_listing_status_of_every_us_symbol_is_kept_each_evening_and_a_leavers_last_day_read_as_known(  # noqa: E501 - the check is named by the card
+    tmp_path: Path,
+) -> None:
+    env = {"ALPHAVANTAGE_API_KEY": HIDDEN}
+    collector.run(tmp_path, env, NOW, _ask)
+    with closing(sqlite3.connect(tmp_path / bars.HISTORY)) as store:
+        rows = store.execute("SELECT source, subject FROM raw WHERE source LIKE '%-listing'")
+        kept = sorted(rows.fetchall())
+    assert kept == [("alphavantage-listing", "active"), ("alphavantage-listing", "delisted")]
+    assert collector.listed(tmp_path, NOW) == {"AAPL": None, "OLDCO": date(2026, 11, 10)}
+    assert collector.listed(tmp_path, NOW - timedelta(seconds=1)) == {}
+
+
+def test_a_symbol_listed_again_reads_as_listed_and_half_a_listing_or_an_empty_one_is_not_taken(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    env = {"ALPHAVANTAGE_API_KEY": HIDDEN}
+
+    def half(address: str) -> bytes:  # the left list is refused for the day's limit
+        return b'{"Information": "limit"}' if "state=delisted" in address else _ask(address)
+
+    collector.run(tmp_path, env, NOW, half)
+    assert collector.listed(tmp_path, NOW) == {}  # who has left is not known yet
+
+    def reused(address: str) -> bytes:
+        if "state=delisted" not in address:
+            return _ask(address)
+        old = [
+            f"{n},n,NYSE,Stock,1999-01-04,{d},Delisted"
+            for n, d in (
+                ("AAPL", "2001-02-02"),
+                ("TWICE", "2020-03-03"),
+                ("TWICE", "2010-03-03"),
+                ("UNDATED", "null"),
+            )
+        ]
+        return "\n".join([LISTED, *old, "CUT,Cut Short,NYSE"]).encode()
+
+    day = timedelta(days=1)
+    collector.run(tmp_path, env, NOW + day, reused)
+    assert collector.listed(tmp_path, NOW + day) == {"AAPL": None, "TWICE": date(2020, 3, 3)}
+    capsys.readouterr()
+    collector.run(tmp_path, env, NOW + 2 * day, lambda _: b"{}")
+    assert "alphavantage-listing: ValueError" in capsys.readouterr().err
+    assert collector.listed(tmp_path, NOW + 2 * day) == collector.listed(tmp_path, NOW + day)
+
+
+@pytest.mark.parametrize("refused", ["state=active", "state=delisted"])
+def test_a_later_run_given_only_one_list_leaves_the_last_complete_pair_standing(
+    tmp_path: Path, refused: str
+) -> None:
+    env, day = {"ALPHAVANTAGE_API_KEY": HIDDEN}, timedelta(days=1)
+    collector.run(tmp_path, env, NOW, _ask)
+
+    def moved(address: str) -> bytes:  # AAPL has left and NEWCO listed; one list is refused
+        if refused in address:
+            return b'{"Information": "limit"}'
+        if "state=delisted" in address:
+            return f"{LISTED}\nAAPL,A,NASDAQ,Stock,1980-12-12,2026-11-17,Delisted\n".encode()
+        if "LISTING_STATUS" in address:
+            return f"{LISTED}\nNEWCO,N,NYSE,Stock,2026-11-17,null,Active\n".encode()
+        return _ask(address)
+
+    collector.run(tmp_path, env, NOW + day, moved)
+    assert collector.listed(tmp_path, NOW + day) == {"AAPL": None, "OLDCO": date(2026, 11, 10)}

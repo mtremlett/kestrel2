@@ -781,3 +781,10 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 
 ### 2026-12-29 - buys too small for their costs (RB-1143): tests/unit/test_day_told_small_buys.py
 - Part fill: shares filled (not ordered). Line gone from the archive: counted, said not judged.
+
+### 2026-12-29 - the night's measure says what each stop sale cost (RB-794)
+- A stop should get its kept level, or the day's first saved price if lower and bought earlier.
+  One stop's parts in a day are one sale, at their mean price by shares. The incubation's sales are
+  counted with the machinery test's, as unjudged rules (options: a third count; with the desk's
+  own). A sale with no recorded buy waits, its night held unknown. Told only. Check:
+  tests/unit/test_lab_stop_cost.py::test_the_nightly_command_measures_each_stop_sale_against_its_level_or_a_lower_open.
