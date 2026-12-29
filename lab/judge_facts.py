@@ -2,11 +2,12 @@
 
 The board's ten funds are one mix, bonds and gold among them; a published rule was written for a
 market of its own. So before the board asks and keeps an answer for a catalogue rule, its market,
-its fill time and its author's printed figures ("none printed" is an answer) are read from `RULE_FACTS`.
-A rule lacking one, or whose market is not the mix, is NOT JUDGED: no price is read and nothing is
-kept, so it is never a refusal. A question that keeps no answer is asked as before.
+its fill time and its author's printed figures ("none printed" is an answer) are read from
+`RULE_FACTS`. A rule lacking one, or whose market is not the mix, is NOT JUDGED: no price is
+read and nothing is kept, so it is never a refusal. A question that keeps no answer is asked as
+before.
 
-A rule already on paper without them goes on as a SOAK_SAID TEST of the desk (O891): it is asked again
+A rule already on paper without them goes on as a SOAK TEST of the desk (O891): it is asked again
 and its tickets go, but each answer and ticket says UNPROVEN and none of its answers is a pass."""
 
 from __future__ import annotations
