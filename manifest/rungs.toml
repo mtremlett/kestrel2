@@ -126,6 +126,7 @@
 "lab/block_own_quiet_third_fall.py" = "a third down day running on the least volume in n days (g2239's page), in a file of its own: a buy on that close, nothing before n days or with a day of no volume among them"
 "lab/block_own_z_dip.py" = "the old house code's 60-day z-score dip (g616), in a file of its own: a buy on the bar the close first falls under its average by z deviations, none where either day has no score"
 "lab/block_own_vwma.py" = "the 50-day volume-weighted average crossing the 70-day plain one (g1373), in a file of its own: a buy on the cross up and a sell on the cross down, a day with no volume giving no reading"
+"lab/block_own_video_kernel.py" = "two of his ten video rules, in a file of their own: the Ultimate RSI crossing its signal and the Nadaraya-Watson kernel's mean turning, each a buy on the turn up and a sell on the turn down"
 "lab/block_own_macd_signal.py" = "the MACD line against its signal line (g289), in a file of its own: a buy the day the line goes over its signal and a sale on any day it is under it, nothing before both are known"
 "lab/block_own_week_vwap.py" = "the old house code's week dip buy, in a file of its own: a buy on the first close pct per cent under the week's average paid price, the day before not being one"
 "lab/block_own_bull_bear.py" = "the 20 and 15 per cent bull and bear filter of g205, in a file of its own: bull after three lifts or a rise of up per cent over the trough, bear after three lowerings or a fall of down per cent under the peak"

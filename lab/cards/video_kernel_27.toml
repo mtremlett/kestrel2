@@ -1,0 +1,63 @@
+card = "trend/video_oscillator_kernel.md"
+card_sha256 = "c8702d83599de2c58929ad114b2652e865dfef24d4224151b6c6c0e126483d44"
+variant = "our form of the Nadaraya-Watson kernel rising, SPY long or cash, next open; the source's code was not read"
+tried = []
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "kernel_turns_up"
+exit = "kernel_turns_down"
+stop = "atr_ratchet"
+filter = "close_over_ema"
+
+[params]
+entry = { n = 27 }
+exit = { n = 27 }
+filter = { n = 200 }
+stop = { n = 14, k = "1.5", step = 0 }
+
+[[cases]] # ours: the 200th bar is the first the average is known, and the turn buys
+before = { bars = 199, close = 100, beyond = 3 }
+closes = [101]
+wants = [1]
+
+[[cases]] # ours: 200 bars are not yet seen, so the turn up buys nothing
+before = { bars = 198, close = 100, beyond = 1 }
+closes = [101]
+wants = [0]
+
+[[cases]] # ours: a stop that never moves holds through a small fall
+before = { bars = 200, close = 100, beyond = 1 }
+closes = [101, 104, 104, 105, 107, 102]
+wants = [1, 1, 1, 1, 1, 1]
+
+[[cases]] # ours: one sale and the turn back up
+before = { bars = 230, close = 100, beyond = 2 }
+closes = [101, 104, 106, 106, 103, 104, 104, 107, 108, 109, 108, 108, 108, 108, 105, 104, 106, 107, 107, 109, 107, 106, 105, 109, 112, 110, 109, 107]
+wants = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1]
+
+[[cases]] # ours: a long rise, a roll over and the turn
+before = { bars = 230, close = 100, beyond = 1 }
+closes = [100, 103, 108, 111, 116, 118, 123, 125, 129, 133, 133, 134, 133, 133, 135, 135, 135, 133, 135, 135, 134, 134, 135, 136, 134, 133, 131, 129, 129, 131, 133]
+wants = [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1]
+
+[[cases]] # ours: a rise, then a hard fall sells
+before = { bars = 200, close = 100, beyond = 3 }
+closes = [102, 108, 111, 111, 113, 115, 116, 119, 118, 118, 116, 118, 119, 118, 121, 124, 126, 127, 123, 119, 113, 110, 108, 102, 97, 101, 105, 108, 110, 114]
+wants = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # ours: the stop sells under its level
+before = { bars = 199, close = 100, beyond = 1 }
+bars = [[111, 100, 105], [105, 101, 103], [110, 102, 104], [108, 97, 103], [102, 96, 101]]
+wants = [1, 1, 1, 1, 0]
+
+[[cases]] # ours: wide ranges, a sale and a second buy
+before = { bars = 199, close = 100, beyond = 1 }
+bars = [[105, 96, 101], [109, 102, 105], [115, 108, 109], [121, 109, 111], [120, 115, 115], [124, 119, 119], [113, 104, 110], [112, 101, 110], [114, 109, 110], [115, 111, 112], [115, 109, 110], [110, 107, 108], [111, 100, 106], [107, 102, 104], [107, 102, 106], [110, 106, 108], [108, 106, 106], [109, 108, 108], [112, 109, 109], [111, 109, 111], [113, 113, 113], [116, 115, 116], [113, 108, 111], [112, 110, 112], [118, 114, 116], [118, 118, 118], [121, 119, 121], [111, 110, 110]]
+wants = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]
+
+[[cases]] # ours: a jump widens the 14-day range; a close just over the stop it set is held
+before = { bars = 199, close = 100, beyond = 1 }
+bars = [[200, 99, 200], [186.7, 186.7, 186.7]]
+wants = [1, 1]
