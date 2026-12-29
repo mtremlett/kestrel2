@@ -419,6 +419,19 @@ def test_a_stop_told_on_a_late_price_says_late_first(tmp_path: Path) -> None:
     assert told.split("\n")[1] == "LATE: price 14 min old."
 
 
+def test_a_stale_price_tells_no_order_and_the_fresh_one_after_tells_it(tmp_path: Path) -> None:
+    phone = Phone(tmp_path)
+    phone.look(_client(10, 100, 97, 10), time(9))
+    old = [b for b in _minutes(AT) if b.start.date() < TODAY - timedelta(days=4)]
+
+    def stale(line: Line, span: str) -> Sequence[Priced]:
+        return old if span == "1m" else _calm(line, span)
+
+    assert phone.look(_client(10, 90, None), time(10), stale) == []
+    (told,) = phone.look(_client(10, 90, None), time(10, 5))
+    assert told.startswith("T212 TST £90.00: SELL ALL")
+
+
 def test_a_held_line_is_priced_from_the_paper_quote_and_says_when_it_falls_back() -> None:
     line = next(iter(POLLED_LINES))
     at = datetime(2026, 12, 24, 15, 0, tzinfo=UTC)

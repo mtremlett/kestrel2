@@ -381,3 +381,10 @@ Decided on his standing ruling ("always go with recommended"). A notice is Alpha
 "Information" or "Note" alone, or status 429 from any free service. Options: also read other
 services' "error" words as a notice (rejected: a bad question would be owed for ever). Owed
 questions are asked at the next run, oldest day first, and are not asked twice in that run.
+
+## 29 Dec: the scan names one-day jumps (data-repair-scan-names-a-jump-that-comes-straight-back)
+"More than a quarter" is strict, above the higher or below the lower of the two days either side;
+those two count as within a quarter measured from the earlier. `SCAN` is told as the one word it
+was, so the spike days print after the dollar days. A first or last held day is not judged.
+His ruling on data-quality-broker-silence ("always go with recommended"): already met on main,
+nothing changed.
