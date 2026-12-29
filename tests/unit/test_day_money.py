@@ -49,12 +49,13 @@ def test_the_days_money_prices_at_the_rate_it_is_handed_never_the_rates_file(
         Decimal(-4),
         Decimal(12),
     )
-    assert day_money.idle_interest(tmp_path, archive, DAYS[3], _handed, POUND, YEARLY) == (
+    kept = [(DAYS[0], YEARLY)]
+    assert day_money.kept_interest(tmp_path, archive, DAYS[3], _handed, POUND, kept) == (
         book.interest(tmp_path, archive, POUND, YEARLY, DAYS[0], DAYS[3])
     )
     del handed[DAYS[1]]  #: the handed rate has none for the sale's day, though the file has
     assert day_money.fx_split(tmp_path, archive, DAYS[3], _handed) is None
-    assert day_money.idle_interest(tmp_path, archive, DAYS[3], _handed, POUND, YEARLY) is None
+    assert day_money.kept_interest(tmp_path, archive, DAYS[3], _handed, POUND, kept) is None
     del handed[DAYS[3]]
     assert day_money.worth(tmp_path, archive, DAYS[3], _handed) == (
         Decimal(0),

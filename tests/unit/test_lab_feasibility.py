@@ -2,17 +2,20 @@
 
 import json
 from dataclasses import replace
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 
+import numpy as np
 import pytest
 from last_year import answered
+from test_lab_judge_pot import DAYS, EARLY, EDGE, _books
 
 from desk import day, drills
 from desk.command import CAPITAL
 from desk.streak import Streak
-from lab import feasibility, judge_final, ladder, ladder_sets
+from lab import feasibility, judge_final, judge_pot, ladder, ladder_sets
 from lab.feasibility import Earned
 
 
@@ -248,3 +251,74 @@ def test_the_gate_reads_the_days_from_the_desks_own_folder(
     monkeypatch.setattr(day, "records", none_kept)
     feasibility.gate_now(tmp_path, TODAY)
     assert asked == [tmp_path / "desk"]
+
+
+def test_criterion_three_reads_the_frozen_lists_kept_verdict(tmp_path: Path) -> None:
+    """RB-1175: the list frozen from the command line, judged once, and its verdict read."""
+    home, env = tmp_path / "data", {"KESTREL2_DATA": str(tmp_path / "data")}
+    names = [f"book-{n}" for n in range(6)]
+    market = np.random.default_rng(3).normal(0.0002, 0.01, DAYS).tolist()
+    books = {n: b.returns.tolist() for n, b in zip(names, _books(EDGE, 1.0, 9), strict=True)}
+    said = {"insample": EARLY, "market": market, "books": books, "times_true_costs": 2}
+    file = tmp_path / "handed.json"
+    file.write_text(json.dumps(said), encoding="utf-8")
+    assert judge_pot.command(["freeze", *names], {}) == 2, "no data home to keep the list in"
+    assert judge_pot.command(["freeze", *names], env) == 0
+    assert judge_pot.command(["freeze", *names, "late"], env) == 2
+    today = datetime.now(UTC).date()
+    assert "no verdict" in feasibility.gate_now(home, today).criteria[2].why
+    assert judge_pot.command([str(file)], env) == 0
+    assert feasibility.gate_now(home, today).criteria[2].met
+
+
+def test_criterion_four_refuses_a_range_written_after_the_sessions_began(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Met on sixty sessions inside a range written before them, their fills' cost within."""
+    first, today = date(2027, 1, 4), date(2027, 6, 1)
+    each = CAPITAL * Decimal("0.0001")  #: sixty of them make 0.6 per cent of the capital
+
+    def kept(count: int, profit: Decimal = each) -> None:
+        rows = [
+            SimpleNamespace(day=first + timedelta(n), counts=True, profit=profit, mismatches=())
+            for n in range(count)
+        ]
+        monkeypatch.setattr(day, "records", lambda _root: rows)
+
+    def cost(data: Path, verdict: str) -> None:
+        path = data / feasibility.POT_COST
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"verdict": verdict}), encoding="utf-8")
+
+    def short(data: Path, why: str) -> bool:
+        told = feasibility.gate_now(data, today).criteria[3]
+        return not told.met and why in told.why.partition("; wanting ")[2]
+
+    low, high, begun = Decimal(0), Decimal("0.6"), first + timedelta(10)
+    kept(11)
+    with pytest.raises(ValueError, match="session"):
+        feasibility.write_range(tmp_path, low, high, begun)
+    kept(10)
+    assert short(tmp_path, "a written range")
+    with pytest.raises(ValueError, match="low"):
+        feasibility.write_range(tmp_path, high, low, first)
+    feasibility.write_range(tmp_path, low, high, begun - timedelta(1))
+    with pytest.raises(ValueError, match="already"):
+        feasibility.write_range(tmp_path, low, Decimal(9), begun - timedelta(1))
+    kept(70)
+    assert short(tmp_path, "a measured cost"), "no cost verdict is kept"
+    cost(tmp_path, "over")
+    assert short(tmp_path, "a measured cost")
+    cost(tmp_path, "within")
+    assert feasibility.gate_now(tmp_path, today).criteria[3].met, "0.6 is the range's own end"
+    kept(69)
+    assert short(tmp_path, "the sixty sessions")
+    for wrong in (each * 2, -each):
+        kept(70, wrong)
+        assert short(tmp_path, "a gain inside the range")
+    late = tmp_path / "late"
+    cost(late, "within")
+    kept(10)
+    feasibility.write_range(late, low, high, begun)
+    kept(70)
+    assert short(late, "a range written before"), "written on the first session's own day"
