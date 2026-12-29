@@ -1030,6 +1030,11 @@ built from what it reads towards what it sends. The account and each of the twen
 the broker lists it are read (`desk/listing.py`). Next, first a short step: the account
 check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1, done in
 
+- [ ] **URGENT The soak test never trades the four lines of the plain holding** root-blocker row 1041 (RB-1041). His words of 29 Dec, asking whether the holding's paper buys and the soak trades will confuse the desk.
+  Must be true: no conformance run draws VUAG, SGLN, CMOD or IDTL, held by the desk or not; every other line is drawn as before.
+  Seen failing: 29 Dec 2026, on main a run may draw any London line the desk does not hold, the four among them, and a share it holds as the holding buys gets that buy refused as the book not being the broker's.
+  Done when: the test offers the run the four beside another London line, none held, and sees only the other drawn.
+  {id: paper-soak-never-draws-the-holdings-four-lines; outcome: fl; goal: FL; files: desk/conformance.py, tests/unit/test_conformance.py; evidence: his-2026-12-29; check: tests/unit/test_conformance.py::test_no_run_draws_a_line_of_the_plain_holding}
 - [ ] **URGENT The desk's capital and the names of its records stand in a file of their own, so what only reads them no longer loads the whole desk command** Part of RB-1102, first of its first cure; the broker door's part is a card of its own. Called by: desk.command, which gives the same three names on.
   Must be true: the paper desk's capital, its records folder and the pre-flight's record are set once, in a file that loads nothing of the desk or the lab, and the desk command gives the very same objects under the names used today. No figure moves. The files that read them are turned to the new home by later cards, each in its own lane.
   Seen failing: 28 Dec 2026, on main the three are set in the desk command itself, so a search or a table that wants the capital alone loads the command and half the desk.
