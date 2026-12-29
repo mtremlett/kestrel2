@@ -237,20 +237,15 @@ def send(
 ) -> Sent:
     """Ask the broker what it did with the order's id, so a desk that restarts never sends it
     twice; if it never received it, gate it and send it. Fills are recorded, a buy's stop rests
-    at the broker. A line the book is not the broker's on is not bought, and sells only if
-    its shares agree, as a line the ledger holds short is bought back (to flat: the gate); every
-    other line trades. Kill switch on: nothing is sent; a halt: no buy.
-    Every refusal names its blocker (Stopped), as does a short answer. A place that fails
-    unknown pulls the kill switch (Alarm); one that disagrees halts buying and is told (tell).
-    Given the book's standing the gate also refuses a buy past a loss limit or the day's new
-    lines, and, given the pounds controlled per underlying (exposure), one past its market's cap,
-    and given the daily returns of the line and the lines held (moves), one correlated with a
-    held line past the cap (orders.gate). A desk buy taking the open risk of the desk's own
-    lines (book_parts2.at_risk) past its share of the capital is refused (O236 (d)). Given the
-    pounds the line traded (orders.traded_value; 0 when none is known), a buy over LIQUIDITY of
-    them is refused, never a sale; None, a drill's or an order test's, checks nothing.
-    Given the moments sent and now, ten in the last minute hold an order the broker never had."""
-    held = _held(order, sent, now)
+    at the broker. A line the book is not the broker's on is not bought, and sells only if its
+    shares agree; every other line trades. Kill switch on: nothing is sent; a halt: no buy.
+    Every refusal names its blocker (Stopped). A place that fails unknown pulls the kill switch;
+    one that disagrees halts buying and is told (tell). Given the book's standing, exposure,
+    moves and the pounds traded, the gate also refuses a buy past a limit (orders.gate; None
+    checks nothing); a desk buy past its share of the capital is refused (O236 (d)).
+    Ten orders in the last minute, the moments given or those the send kept, hold the next."""
+    path = root / "sent_moments.csv"
+    held = _held(order, _moments(path) if sent is None and now else sent, now)
     judged = partial(collect, lines=(*TRADED, order.line), settings=settings, tell=tell)
     try:  #: every broker read before the place: nothing placed by this send, it ends alone
         limits = standing, exposure, moves, traded
@@ -264,6 +259,8 @@ def send(
             report = _place(root, broker, order, tell, judged)
         except Disconnected as lost:  #: never received: stated, and sent again next time
             return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
+        if now:  #: a drill's or an order test's send gives no moment, and is never counted
+            _note_moment(path, now)
     filled, short = sum(abs(f.quantity) for f in report.fills), report.reason is not None
     try:
         judged(root, broker)  #: a stop sold on its buy's day
@@ -276,6 +273,20 @@ def send(
 
 class _Held(Stopped):
     """An order held for the minute's order rate: the send answers it, it is no refusal raised."""
+
+
+def _moments(path: Path) -> tuple[datetime, ...]:
+    """The moments the one send kept for its orders; none when it has sent none yet."""
+    if not path.exists():
+        return ()
+    words = path.read_text(encoding="utf-8").split()  # bounded: one line per order sent
+    return tuple(datetime.fromisoformat(t) for t in words)
+
+
+def _note_moment(path: Path, now: datetime) -> None:
+    """Keep the moment an order went to the broker, beside the book."""
+    with path.open("a", encoding="utf-8") as kept_file:
+        kept_file.write(f"{now.isoformat()}\n")
 
 
 def _held(
@@ -308,9 +319,9 @@ def _cleared(
     _settle(root, broker)
     order, report = _asked(root, broker, order)
     if report is None:
+        _unless_stopped(root, order)  #: the kill switch speaks first: the rate never holds it
         if hold is not None:  #: only an order the broker never received waits its turn
             raise _Held(Blocker.GATE, hold.reason or "")
-        _unless_stopped(root, order)
         below = {s: n for s, n in summed(root).items() if n < 0 and s == order.line.symbol}
         held, differ, unsure, _ = _compare(root, broker, below, judged)  #: positions hold no short
         sale = isinstance(order, Sale) or bool(below)  #: a buy-back: the account short as well
