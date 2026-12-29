@@ -780,3 +780,14 @@ Options: (a) sum each rule's percent of its own capital, (b) sum pounds a day ov
 - 29 Dec, g622 in two files (rungs-first-close-under-the-60-day-average-rows): its card's test name is the lane's only beside `lab/under_average.py`, and the one list takes parts only from a `block_own_` file. Options: (a) rule in the one, parts' table in the other; (b) widen the lane in `manifest.toml` (his alone). Took (a). Check: `test_a_lane_changes_only_its_own_files`.
 ### 2026-12-29 — the day a Turtle paper trade ends (rungs-turtles-first-system-rows, RB-1119)
 - Turtles' first system, 29 Dec (#8659): the box said the day a paper trade ends opens none and counts from the day after; the blind review blocked it. Options: (a) keep that and disclose it; (b) on that day open the other side's breakout and judge an upward buy by a downward trade's result. Took (b): the order the prices must have traded in; the same side again stays unopened.
+
+### 2026-12-29 — the pot's list, frozen and judged once (rungs-pot-list-frozen-before-it-is-judged-once)
+- The command takes the data home from `KESTREL2_DATA`, so on the desk's PC it refuses until a list is
+  frozen. Options: (a) that (taken, recommended); (b) a data home typed as a second word, which any
+  judging could leave off and so keep nothing. His 13 Nov ruling: "please always go with
+  recommended". Check: `test_a_pot_is_judged_once_and_only_on_the_list_frozen_before_it`.
+
+### 2026-12-29 — an author's signal line (rungs-authors-figure-signals-read-from-another-line)
+- A figure naming a signal line and a warm line: (a) refuse it; (b) ignore the warm bars. Took (a):
+  his 13 Nov "please always go with recommended". Check:
+  `test_signals_read_on_one_line_are_filled_on_the_market_the_author_held`.
