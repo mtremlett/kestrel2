@@ -797,3 +797,4 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
   has sold already (options: ask again; forget the sale).
 - RB-1148 `t212_watch COMPARE`: take-profits at their level; each mean beside the middle holding.
   Options: the mean alone (a few holdings of a tiny R move it). Neither way is shown better yet.
+- RB-1145: an old price holds back RSI/CCI only; 'not read' is still told (option: hold both).
