@@ -259,11 +259,16 @@ def _agreed(one: One, life: Life, plan: Plan) -> None:
     low = tick(life.swing(), s.held.unit) or D(0)  #: without the lift of the take-profits
     if not (now.out or now.ended):
         room = raw * (1 + STEP) <= s.price
-        assert now.stop in (level, was and was.stop) or not room and now.stop in (None, low)
         assert not room or (now.stop or 0) * (1 + STEP) >= level
+    lift = tick((D(0), life.cost, *plan.tps)[hits], s.held.unit) if hits else None
+    if not (now.out or now.ended):
+        assert now.stop in (level, was and was.stop) or not room and now.stop in (None, low, lift)
+    if lift and was and was.stop and now.stop and not (now.out or now.ended or one.anew):
+        assert now.stop >= lift or lift * (1 + STEP) > s.price  #: however little it lifts
         assert now.stop or low * (1 + STEP) > s.price  #: a stop that can be watched is
     if was and was.stop and now.stop and now.stop > was.stop and not one.anew:
-        assert was.stop * (1 + STEP) <= now.stop <= s.price / (1 + STEP)
+        assert was.stop * (1 + STEP) <= now.stop or was.stop < (lift or 0) <= now.stop
+        assert now.stop <= s.price / (1 + STEP)
 
 
 def _follows(one: One, phone: One | None) -> None:
