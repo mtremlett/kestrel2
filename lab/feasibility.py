@@ -12,12 +12,14 @@ import os
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
 
-from desk import day, streak
+from desk import day, rehearse, streak
 from desk.command import CAPITAL
+from desk.drills import DRILLS, DRILLS_KEPT
 from lab import judge_catalogue, judge_trial
 from lab.judge_final import VERDICTS, passed_strategies
 from lab.ladder_table import NL
@@ -25,6 +27,9 @@ from lab.ladder_table import NL
 NEEDED = 3  #: ladder-passed rules asked before A-GATE paper
 POUNDS_A_DAY = Decimal(100)  #: the A-GATE's average net pounds a day (AG-01)
 TARGET = POUNDS_A_DAY / CAPITAL * 100  #: the same as a percent a day of the desk's capital
+GATE_DRILL_DAYS = 30  #: a drill counts for this long (G2 (5))
+#: the drills the A-GATE asks: those the full night rehearses, and the backup's restore
+GATE_DRILLS = (*(name for name, _ in DRILLS), "restore a backup")
 
 
 @dataclass(frozen=True)
@@ -118,13 +123,60 @@ class Gate:
         return f"A-GATE: {self.met} of {len(self.criteria)}: {told}"
 
 
-def gate(first_light: streak.Streak) -> Gate:
-    """The six criteria (NORTH_STAR G2). Only FIRST-LIGHT is measured; his signature never is."""
-    rest = "sixty more paper sessions;whole-pot judgement;paper as predicted;drills in thirty days"
-    one = Criterion("FIRST-LIGHT", first_light.reached, first_light.says())
-    open_ = [Criterion(n, False, "not yet measured") for n in rest.split(";")]
+def gate(first_light: streak.Streak, kept: Mapping[str, date], lived: int, today: date) -> Gate:
+    """The six criteria (NORTH_STAR G2), each from its own record: the run of counted days, the
+    day each drill was last kept and December's faults the rehearsals live. One with no record to
+    read is never met, and his signature never is."""
+    once = first_light.reached or first_light.after > 0  #: ten in a row, now or before
+    one = Criterion("FIRST-LIGHT", once, first_light.says())
+    sixty = Criterion(
+        "sixty more paper sessions",
+        first_light.sixty_met,
+        f"{first_light.after_counted} counted of {first_light.after} after FIRST-LIGHT, "
+        f"{streak.SIXTY_COUNTED} of {streak.SIXTY} asked, the last {streak.SIXTY_LAST} all",
+    )
+    pot = Criterion("whole-pot judgement", False, "no verdict on a frozen list is on record")
+    predicted = Criterion("paper as predicted", False, "no written range or cost verdict on record")
     sign = Criterion("his signature", False, "his alone, no input meets it")
-    return Gate((one, *open_, sign), int(one.met))
+    criteria = (one, sixty, pot, predicted, _drills(kept, lived, today), sign)
+    return Gate(criteria, sum(c.met for c in criteria))
+
+
+def _drills(kept: Mapping[str, date], lived: int, today: date) -> Criterion:
+    """Criterion five: every drill asked, kept within the last thirty days, and GROUNDHOG."""
+    since = today - timedelta(days=GATE_DRILL_DAYS)
+    owed = [name for name in GATE_DRILLS if name not in kept or kept[name] < since]
+    caught = f"GROUNDHOG {lived} of {len(rehearse.DECEMBER)}, {rehearse.GATE_FAULTS} asked"
+    told = (
+        f"not passed in {GATE_DRILL_DAYS} days: {', '.join(owed)}" if owed else "all drills fresh"
+    )
+    met = not owed and lived >= rehearse.GATE_FAULTS
+    return Criterion("drills in thirty days", met, f"{told}; {caught}")
+
+
+def drills_kept(data: Path) -> dict[str, date]:
+    """The latest day each drill was kept, from the desk's record, which only grows."""
+    path = data / "desk" / DRILLS_KEPT
+    latest: dict[str, date] = {}
+    if not path.exists():
+        return latest
+    with path.open(encoding="utf-8") as record:  #: it only grows: a line at a time
+        for number, line in enumerate(record, 1):
+            day_told, comma, name = line.rstrip("\n").partition(",")
+            if not comma or not name:
+                raise ValueError(f"{DRILLS_KEPT}:{number}: not a day and a drill: {line!r}")
+            try:
+                on = date.fromisoformat(day_told)
+            except ValueError as bad:
+                raise ValueError(f"{DRILLS_KEPT}:{number}: not a day: {day_told!r}") from bad
+            latest[name] = max(on, latest.get(name, on))
+    return latest
+
+
+def gate_now(data: Path, today: date) -> Gate:
+    """The A-GATE as the records under `data` stand on `today`."""
+    lived = sum(bool(fault.scene) for fault in rehearse.DECEMBER)
+    return gate(streak.count(day.records(data / "desk")), drills_kept(data), lived, today)
 
 
 def _say(head: str, passed: Sequence[str], cleared: frozenset[str], named: Sequence[str]) -> str:
@@ -147,7 +199,7 @@ def main(env: Mapping[str, str], argv: Sequence[str]) -> int:
     passed = tuple(n for n in whole if not judge_catalogue.machinery_test(n))
     cleared = reviewed(path.with_suffix(".reviewed"))
     sys.stdout.write(_say("new ladder", passed, cleared, passed))
-    sys.stdout.write(gate(streak.count(day.records(data))).says() + NL)
+    sys.stdout.write(gate_now(data, datetime.now(UTC).date()).says() + NL)
     return 0
 
 
