@@ -44,7 +44,7 @@ SKIPPED = "SKIPPED, the link dropped: "  #: a step cut short by link news
 NO_FILL, NO_FILL_UNTRIED = "no fill", "not tried: no fill"  #: a buy left unfilled, its sale
 FIRST, SALE = "a market buy at the open, its stop resting", "a sale, the stop cancelled first"
 ZOO, MOVED = "a zoo buy under its stop", "its stop moved, then the share sold"
-UNFILLED_LIMIT = "a limit that cannot fill, cancelled and seen gone"  #: a seed's own step
+UNFILLED_LIMIT = "a limit that cannot fill, cancelled and seen gone"  #: slot 4
 RESTORED = "a stop gone missing, put back by the desk's own recovery"
 NEEDS = {
     RESTORED: FIRST,
@@ -60,8 +60,8 @@ SILENCE_AT = " (the broker did not answer in time; the question was '{}', on {})
 BARE = "STAND UNDER NO STOP"
 PUT_BACK = "nothing to put back"  #: what the last step answers when it found the account as it was
 
-#: the refusal, then each buy and the step that needs its fill
-DEFAULT_DRAW: tuple[int, ...] = (0, 1, 1, 1, 2, 2, 3, 3)
+DEFAULT_DRAW: tuple[int, ...] = (0, 1, 1, 1, 2, 2, 3, 3)  #: the refusal, each buy and its step
+CANCEL_DRAW = (*DEFAULT_DRAW[:-2], 4, 3, 3)  #: from ROTA_FROM the limit is cancelled too (RB-1115)
 
 
 @dataclass(frozen=True)
@@ -477,7 +477,9 @@ def plan(
     rng = random.Random(seed)  # noqa: S311 - a drawn line and order, no secret
     if seed is not None:  #: a soak's round, drawn so the rounds reach every line
         line = rng.choice(sorted(bars, key=lambda line: line.symbol))
-    draw, moves = _draw(rng) if seed is not None else (DEFAULT_DRAW, 1)
+    draw, moves = (
+        _draw(rng) if seed is not None else (DEFAULT_DRAW if today < ROTA_FROM else CANCEL_DRAW, 1)
+    )
     its = line.venue.lower() + stamp  #: each run names its orders its own: the refusal's too
 
     def sized(name: str) -> Order:

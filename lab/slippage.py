@@ -16,6 +16,8 @@ yet is counted as waiting, never dropped silently. Prints one line per line and 
 and what the closed trades have earned after every cost by strategy and by line (RB-1141): told
 only, from the one reckoning (`book.round_trips`), no limit or mark moved. The zoo is a machinery
 test (his 22 Nov): the pot's kept cost and those earnings leave it out, its trades told apart.
+A stop sells by itself, so the pot's kept cost counts the desk's own stop sales against their level
+(`stop_targets`, RB-1204), with or without a kept fill moment.
     python -m lab.slippage            reads KESTREL2_DATA's ledger, fill times and five-minute bars
 """
 
@@ -26,12 +28,13 @@ import os
 import sys
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from dataclasses import dataclass, replace
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 from desk import bars, book, keeper, order_times, orders
+from desk.bars_read import NeverHeld
 from desk.broker import Fill
 from desk.lines import TRADED, Line
 from desk.strategy import STRATEGIES
@@ -188,6 +191,18 @@ class Verdict:
     through: date | None = None  #: the last trading day its fills reach; None with no fills
 
 
+def _weighed(rows: Sequence[Slip], least: int, through: date) -> Verdict:
+    """The verdict on these rows' fills, each weighed alike; unjudged under least of them."""
+    total = sum(r.fills for r in rows)
+    if total < least:
+        return Verdict(total, "unjudged", None, None, through)
+    cent = Decimal(100)
+    measured = sum(r.fills * r.measured for r in rows) * cent / total
+    model = sum(r.fills * r.model for r in rows) * cent / total
+    verdict = "within" if measured <= G2_COST_LIMIT * model else "over"
+    return Verdict(total, verdict, measured, model, through)
+
+
 def judge(
     fills: Sequence[Fill],
     moments: Mapping[str, datetime],
@@ -206,15 +221,7 @@ def judge(
     judged: dict[str, Verdict] = {}
     for name, own in sorted(groups.items()):
         rows, through = measure(own, moments, prices)[0], max(f.day for f in own)
-        total = sum(r.fills for r in rows)
-        if total < least:
-            judged[name] = Verdict(total, "unjudged", None, None, through)
-            continue
-        cent = Decimal(100)
-        measured = sum(r.fills * r.measured for r in rows) * cent / total
-        model = sum(r.fills * r.model for r in rows) * cent / total
-        verdict = "within" if measured <= G2_COST_LIMIT * model else "over"
-        judged[name] = Verdict(total, verdict, measured, model, through)
+        judged[name] = _weighed(rows, least, through)
     return judged
 
 
@@ -266,6 +273,61 @@ def stored(home: Path) -> Prices:
     return price
 
 
+def _opened(path: Path, line: Line, day: date) -> Decimal | None:
+    """The first saved price of the line's day in UTC; None while none is saved."""
+    midnight = datetime.combine(day, time(), UTC)
+    try:
+        held = bars.five(path, line, midnight, midnight + timedelta(days=1))
+    except (NeverHeld, FileNotFoundError):  # nothing saved: the caller counts the sale as waiting
+        return None
+    return held[0].open if held else None
+
+
+def stop_targets(home: Path) -> list[tuple[Fill, Decimal | None]]:
+    """Each stop's sale of a day as one fill, its parts at their mean price by shares, and the
+    price it should have got: its kept level, or the day's first saved price where that is lower
+    and the shares were bought on an earlier day. None with no level, recorded buy or price."""
+    fills, levels = book.fills(home / "desk"), book.levels(home / "desk")
+    by_symbol = {line.symbol: line for line in TRADED}
+    bought: dict[str, date] = {}
+    parts: dict[tuple[str, date], list[Fill]] = defaultdict(list)
+    for fill in fills:
+        if fill.quantity > 0:
+            bought[fill.order_id] = min(fill.day, bought.get(fill.order_id, fill.day))
+        if orders.leg_of(fill.order_id, fill.quantity) is orders.Leg.STOP:
+            parts[fill.order_id, fill.day].append(fill)
+    found: list[tuple[Fill, Decimal | None]] = []
+    for own in parts.values():
+        shares = sum(f.quantity for f in own)
+        price = sum((f.price * f.quantity for f in own), Decimal(0)) / shares
+        sale = replace(own[0], quantity=shares, price=price)
+        level = levels.get(sale.order_id)
+        buy_day = bought.get(sale.order_id.removesuffix("-stop"))
+        opened = _opened(home / keeper.HOT, by_symbol[sale.symbol], sale.day)
+        target = None
+        if level is not None and buy_day is not None and opened is not None:
+            target = min(level, opened) if buy_day < sale.day else level
+        found.append((sale, target))
+    return found
+
+
+def _pot(home: Path, fills: Sequence[Fill], moments: Mapping[str, datetime]) -> Verdict:
+    """The one verdict over every fill but the zoo's: a stop's sale against its target and only
+    the desk's own, once, every other fill against the market at its moment."""
+    own = [f for f in fills if not orders.is_zoo(f.order_id)]
+    if not own:
+        return Verdict(0, "unjudged", None, None)
+    others = [f for f in own if orders.leg_of(f.order_id, f.quantity) is not orders.Leg.STOP]
+    rows = list(measure(others, moments, stored(home))[0])
+    by_symbol = {line.symbol: line for line in TRADED}
+    for sale, target in stop_targets(home):
+        if target is not None and book.side_of(sale.order_id) is book.Side.DESK:
+            line = by_symbol[sale.symbol]
+            cost, table = slip(sale, target), charge(line, sale)
+            rows.append(Slip(line, 1, cost, table, (cost - table,)))
+    return _weighed(rows, LEAST_FILLS, max(f.day for f in own))
+
+
 def main(env: Mapping[str, str]) -> int:
     """Measure the ledger under KESTREL2_DATA and print the report."""
     if not env.get("KESTREL2_DATA"):
@@ -280,14 +342,8 @@ def main(env: Mapping[str, str]) -> int:
     judged = judge(fills, moments, prices, sent_by, LEAST_FILLS)
     for name, got in judged.items():
         sys.stdout.write(say(name, got, LEAST_FILLS) + "\n")
-    own = [f for f in fills if not orders.is_zoo(f.order_id)]
-    whole = judge(own, moments, prices, dict.fromkeys(sent_by, "pot"), LEAST_FILLS)
     unfilled = {name: Verdict(0, "not known", None, None) for name in STRATEGIES}
-    keep(
-        root / "fill_costs.jsonl",
-        unfilled | judged,
-        whole.get("pot", Verdict(0, "unjudged", None, None)),
-    )
+    keep(root / "fill_costs.jsonl", unfilled | judged, _pot(home, fills, moments))
     return 0
 
 
