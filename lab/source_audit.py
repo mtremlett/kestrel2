@@ -1,5 +1,5 @@
 """source_audit - WHERE THE NIGHT'S DAILY BARS CAME FROM (RB-1181, O901): of each venue's shares
-and funds, how many of the last ended session's bars are the broker's. Green is BROKER_SHARE in 100 or
+and funds, how many of the last ended session's bars are the broker's. Green is 98 in 100 or
 more with every other bar explained by the broker's own refusal (desk/fallbacks.py). The copies
 with dividends in, the indexes and the currencies are the archive's by rule and are not counted.
 `python -m lab.source_audit` counts the research list and exits 1 when red."""
