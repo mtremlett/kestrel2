@@ -763,3 +763,10 @@ One message a day once every market trading has shut, silent with no order test 
 hourly line's own list stays (option: drop it; not asked, and it is a second behaviour change).
 `conformance_tape.unproven` is the one rule for both; editing that file owes one extra paper order
 test (option: copy the rule, two homes). Check: `tests/unit/test_order_test_week.py`.
+
+## The order test's rota of kinds of line (29 Dec 2026, RB-1115)
+Each market's session takes its turn, counted from 29 December: the busiest, the dearest share in
+pounds, the cheapest, a dollar-priced line. All runs of one day buy the same line; before the 29th
+and on a turn with no such line, the busiest. Option: turn by run of the roll call (more kinds a
+day, but a second try would change the line under test). Check:
+`tests/unit/test_conformance_kinds.py`.

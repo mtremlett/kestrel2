@@ -9,9 +9,9 @@ It is A DESK OF ITS OWN, with a record and a client id of its own (CLIENT): whos
 or a fill is, is told by the client that placed it, so neither desk takes the other's fills
 into its ledger or cancels its orders.
 
-THE STEPS (`_steps`), on the venue's plain line that traded the most money in its last
-session: a refusal (one share of a line the instrument master says no retail customer may
-buy, which the desk's gate, day._buy, refuses before it leaves: R-PAPER-14; Monday's tape, 16
+THE STEPS (`_steps`), on the venue's plain line whose turn it is (conformance_parts._turn): a
+refusal (one share of a line the instrument master says no retail customer may buy, which the
+desk's gate, day._buy, refuses before it leaves: R-PAPER-14; Monday's tape, 16
 November, is the record of the real broker's rejection, "Rejected: no retail trading", and no
 order is sent to observe it again); a market buy of one share, its stop resting; its sale, the
 stop cancelled first (R-MONEY-17: no sale goes while a stop rests); a second buy of one share
