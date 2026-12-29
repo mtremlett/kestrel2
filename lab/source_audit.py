@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from desk import bars, fallbacks, venues
+from desk import bars, fallbacks, history, venues
 from desk.lines import Line
 
 BROKER_SHARE = (
@@ -26,6 +26,11 @@ def _source(path: Path, line: Line, day: date) -> bars.Source | None:
         return bars.by_day(path, line).get(day)
     except (LookupError, FileNotFoundError):  # a line never written holds nothing
         return None
+
+
+def _unheard(why: str) -> bool:
+    """Whether the words kept say the broker was not asked or not heard: that is no refusal."""
+    return history.GATEWAY_AWAY in why or history.HISTORY_SILENCE in why
 
 
 def _some(names: Sequence[str]) -> str:
@@ -44,6 +49,10 @@ def _venue(
     keys = {s: (s, lines[0].venue, str(session)) for s in free}
     explained = [f"{s}: {refused[keys[s]]}" for s in free if keys[s] in refused]
     silent = [s for s in free if keys[s] not in refused]
+    for symbol in none:  # no bar from any source: explained only by the broker's own refusal
+        key = (symbol, lines[0].venue, str(session))
+        explained += [f"{symbol}: no bar, {refused[key]}"] if key in refused else []
+        silent += [] if key in refused else [symbol]
     share = 100 * brokers / len(lines)
     said = f"{session} {lines[0].venue}: {brokers} of {len(lines)} daily bars from IBKR, "
     said += f"{share:.1f} in 100, {len(none)} with no bar"
@@ -59,6 +68,7 @@ def audit(path: Path, day: date, lines: Sequence[Line]) -> tuple[bool, str]:
     refused = {
         (row["symbol"], row["venue"], row["day"]): "; ".join(row["why"])
         for row in fallbacks.read(path)
+        if not _unheard(" ".join(row["why"]))
     }
     results = []
     for venue in sorted({x.venue for x in counted}):

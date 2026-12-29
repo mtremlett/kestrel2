@@ -7,7 +7,7 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from desk import bars, fallbacks
+from desk import bars, fallbacks, history
 from desk.lines import Line
 from desk.store import Bar
 from lab import source_audit
@@ -53,3 +53,17 @@ def test_under_98_in_100_is_red_and_a_line_with_no_bar_is_not_counted_as_the_bro
     green, said = source_audit.audit(path, DAY, LINES)
     assert not green
     assert "40 of 50 daily bars from IBKR, 80.0 in 100" in said and "10 with no bar" in said
+
+
+def test_a_missing_bar_is_red_unless_the_broker_itself_refused_it(tmp_path: Path) -> None:
+    path = tmp_path / bars.LIVE
+    for line in LINES[:-1]:
+        _keep(path, line, bars.Source.IBKR)
+    green, said = source_audit.audit(path, DAY, LINES)
+    assert not green and "no refusal on record: AA49" in said
+    silence = [f"ibkr: {history.HISTORY_SILENCE} 45 s of asking"]
+    fallbacks.keep(path, LINES[-1], SESSION, bars.Source.ARCHIVE, silence)
+    assert not source_audit.audit(path, DAY, LINES)[0], "a silence is no refusal"
+    fallbacks.keep(path, LINES[-1], SESSION, bars.Source.ARCHIVE, ["ibkr: no such line"])
+    green, said = source_audit.audit(path, DAY, LINES)
+    assert green and "AA49: no bar, ibkr: no such line" in said

@@ -30,7 +30,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from desk import archive, bars, fallbacks, history, store
+from desk import archive, bars, history, store
 from desk.bars import Source
 from desk.bars_read import BROKERS_ONLY
 from desk.lines import (
@@ -522,9 +522,7 @@ def keep(
         universe_history.fill(path, line, Source.MATRIX_DAILY, lower)
         free = [bar for bar in kept if bar.day in given - theirs]
         universe_history.fill(path, line, Source.ARCHIVE, free)
-        if broker is not None and free and free[-1].day == kept[-1].day:
-            said = broker.reason if isinstance(broker, store.Refused) else "no bar of its stood"
-            fallbacks.keep(path, line, free[-1].day, Source.ARCHIVE, [f"ibkr: {said}"])
+        universe_broker.unfilled(path, line, day, theirs, broker)
         if park:
             parked[line] = park
     return parked
