@@ -795,6 +795,8 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 - A trade belongs to the strategy of its buy order; every side of the book is counted (desk, zoo,
   incubation). Options: the desk's own side only (leaves most closed trades unsaid). A fill owed its
   day's rate is named as left out. Check: tests/unit/test_lab_slippage_earned.py.
+- 29 Dec, RB-903: 3, 8, 14, 16, 18 counted as lived. Options: also a part mocked, half a fault or a
+  look-alike; taken: none. Check: tests/unit/test_rehearse_december.py.
 
 ### 2026-12-29 - buys too small for their costs (RB-1143): tests/unit/test_day_told_small_buys.py
 - Part fill: shares filled (not ordered). Line gone from the archive: counted, said not judged.

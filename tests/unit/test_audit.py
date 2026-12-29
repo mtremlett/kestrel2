@@ -568,6 +568,32 @@ def test_the_audit_names_dollar_days_by_the_stores_one_rule_and_its_number_moves
     assert audit._rules() != before
 
 
+def test_the_audit_names_a_free_sources_untraded_day_between_two_traded_days(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-1108: a day nobody traded, between two traded days, is a doubtful price and named."""
+    days = [date(2026, 11, n) for n in (9, 10, 11, 12, 13)]
+    close, tick = Decimal("1.500"), Decimal("0.001")
+    held = [
+        store_module.Bar(d, close, close + tick, close - tick, close, v)
+        for d, v in zip(days, (1000, 0, 1000, 1000, 0), strict=True)
+    ]
+    plain = Line("ZZNT", "LSE", "GBP", 1)
+    monkeypatch.setattr(audit, "line_of", lambda *_: plain)
+    named = {}
+    for source in (bars.Source.ARCHIVE, bars.Source.IBKR):
+        store = tmp_path / f"{source.name}.db"
+        with bars.writing(store, source) as round_:
+            round_.days(plain, held)
+        _, found, _ = audit._audited(store, "LSE", "ZZNT", bars.DAILY)
+        named[source] = [w for w in found if "no trade" in w]
+
+    assert len(named[bars.Source.ARCHIVE]) == 1, named
+    assert days[1].isoformat() in named[bars.Source.ARCHIVE][0], named
+    assert "1.5" in named[bars.Source.ARCHIVE][0], named
+    assert named[bars.Source.IBKR] == [], named
+
+
 def test_days_older_than_the_calendar_are_counted_apart_and_never_told_as_faults(
     tmp_path: Path,
 ) -> None:
