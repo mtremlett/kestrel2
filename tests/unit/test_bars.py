@@ -863,3 +863,12 @@ def test_a_free_sources_five_minute_price_far_off_the_held_ones_is_refused_and_n
     assert bars.keep(store, {spy: [five(5, 3000)]}, Source.IBKR)[spy] == ()  # as before
     split = replace(spy, splits=frozenset({(first.date(), Decimal(5))}))
     assert bars.keep(store, {split: [five(6, 120)]})[split] == ()  # on record: not judged
+    fresh = tmp_path / "fresh" / bars.LIVE  # an empty day: the bad bar comes first
+    with bars.writing(fresh, Source.IBKR) as round_:
+        round_.days(spy, [Bar(first.date() - timedelta(3), *(Decimal(600),) * 4, 1000)])
+    assert "not kept" in bars.keep(fresh, {spy: [five(0, 3000)]})[spy][0]
+    assert bars.keep(fresh, {spy: [five(1, 600)]})[spy] == ()
+    bare = tmp_path / "bare" / bars.LIVE  # no close to judge by: nothing locks the day
+    bars.keep(bare, {spy: [five(0, 3000)]})
+    bars.keep(bare, {spy: [five(1, 600)]})
+    assert len(bars.five(bare, spy, first, first + timedelta(hours=1))) == 2

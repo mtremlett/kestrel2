@@ -370,7 +370,7 @@ def keep(
             given = list(bars)
             since = min((bar.start for bar in given), default=EPOCH)
             kept, found = checked(line, given, round_.closes(line, since))
-            kept, off = far_off(round_._db(FIVE), source, line, kept)
+            kept, off = far_off(round_._db(FIVE), round_._held[DAILY], source, line, kept)
             round_.astray += off  # told as the round ends
             differ = round_.apart(line, kept)[1]
             round_.five(line, kept)

@@ -133,9 +133,12 @@ NEWEST = (
     " ORDER BY at DESC LIMIT 1"
 )
 CLOSES = "SELECT close FROM bar WHERE venue = ? AND symbol = ? AND span = ? AND at >= ?"
-ON_DAY = CLOSES + " AND at < ?"
+ON_DAY = (
+    "SELECT close, source FROM bar WHERE venue = ? AND symbol = ? AND span = ?"
+    " AND at >= ? AND at < ?"
+)
 #: The sources whose five-minute bars are the broker's own, or folded from them (keeper_live).
-BROKERS = frozenset({Source.IBKR, Source.IBKR_STORE, Source.ROLLUP_1M})
+BROKER_FIVES = frozenset({Source.IBKR, Source.IBKR_STORE, Source.ROLLUP_1M})
 READ = (
     "SELECT at, open, high, low, close, volume FROM bar"
     " WHERE venue = ? AND symbol = ? AND span = ? AND at >= ? AND at < ?"
@@ -145,20 +148,31 @@ READ = (
 
 
 def far_off(
-    held: sqlite3.Connection, source: Source, line: Line, bars: list[B]
+    held: sqlite3.Connection,
+    days: sqlite3.Connection,
+    source: Source,
+    line: Line,
+    bars: list[B],
 ) -> tuple[list[B], list[str]]:
-    """The bars within three times of the middle close held for their own day, and the others
-    named: not to be kept. The broker's bars, a day with a split or real move on record and a
-    day with no close held are not judged (RB-703)."""
+    """The bars within three times of their day's reference, and the others named: not to be
+    kept. The reference is the middle of the broker's closes held for the day, or with none the
+    newest daily close held before it: a free bar never sets it (RB-703). The broker's bars, a
+    day with a split or real move on record and a day with no reference are not judged."""
     excused = {d for d, _ in line.splits} | {d for d, _ in line.real_moves}
     kept: list[B] = []
     told: list[str] = []
     length = SPANS[DAILY].seconds
+    key = (line.venue, line.symbol)
     for bar in bars:
+        day = bar.start.date()
         start = int(bar.start.timestamp()) // length * length
-        rows = held.execute(ON_DAY, (line.venue, line.symbol, FIVE, start, start + length))
-        judged = source not in BROKERS and bar.start.date() not in excused
-        closes = [Decimal(close) for (close,) in rows] if judged else []
+        closes: list[Decimal] = []
+        if source not in BROKER_FIVES and day not in excused:
+            rows = held.execute(ON_DAY, (*key, FIVE, start, start + length))
+            closes = [Decimal(close) for close, by in rows if Source(by) in BROKER_FIVES]
+            if not closes:
+                last = (*key, DAILY, day.toordinal(), *key, DAILY)
+                closes = [Decimal(c) for (c,) in days.execute(NEXT.format("<", "DESC"), last)]
         middle = median_low(closes) if closes else None
         if middle and not middle / LEAP <= bar.low <= bar.high <= middle * LEAP:
             at = f"{bar.start:%Y-%m-%d %H:%M}"
