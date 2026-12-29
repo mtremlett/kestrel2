@@ -423,9 +423,8 @@ def _draw(rng: random.Random) -> tuple[tuple[int, ...], int]:
 def _turn(bars: Mapping[Line, Bar], fx: Mapping[str, Decimal], today: date) -> Line:
     """The session's line, by a written rota of the market's sessions, never by chance: of the
     plain lines the one that traded the most money, the dearest share in pounds, the cheapest,
-    a dollar-priced one where pound-priced ones are listed too, then, where one is offered, the
-    geared line that traded the most (RB-1115). No plain line of a turn's kind, or before the
-    rota: the busiest."""
+    a dollar-priced one where pound-priced ones are listed too, and the geared line that traded
+    the most (RB-1115). No line of a turn's kind, or before the rota: the busiest."""
 
     def money(x: Line) -> Decimal:
         return bars[x].close * bars[x].volume * fx[x.currency]
@@ -439,7 +438,7 @@ def _turn(bars: Mapping[Line, Bar], fx: Mapping[str, Decimal], today: date) -> L
     dollar = [x for x in plain if x.currency == "USD"]
     other = max(dollar, key=money) if dollar else busiest  #: all dollar: that is the busiest
     turns = [busiest, max(plain, key=price), min(plain, key=price), other]
-    turns += [max(geared, key=money)] if geared else []
+    turns.append(max(geared, key=money) if geared else busiest)
     held = venues.sessions(busiest.venue, ROTA_FROM, today)
     return turns[max(len(held) - 1, 0) % len(turns)]
 
