@@ -40,7 +40,8 @@ class Figures(NamedTuple):
     closed: int
 
 
-Got = dict[tuple[tuple[int, ...], str], Figures]  #: a setting and stop to its figures
+Key = tuple[tuple[int, ...], str]
+Got = dict[Key, Figures]  #: a setting and stop to its figures
 
 
 def _kept(file: Path) -> tuple[Got, int]:
@@ -59,10 +60,28 @@ def _kept(file: Path) -> tuple[Got, int]:
     return got, tries
 
 
-def _told(found: Mapping[str, Got], declared: set[tuple[int, ...]]) -> list[str]:
+def _steadiest(family: str, yearly: Mapping[Key, float]) -> Key:
+    """The setting whose worst, of itself and those a step off under its stop, is highest."""
+
+    def worth(key: Key) -> tuple[bool, float, float]:
+        setting, stop = key
+        near = [
+            yearly[other, stop]
+            for at, (axis, here) in enumerate(zip(GRIDS[family], setting, strict=True))
+            for step in (axis.index(here) - 1, axis.index(here) + 1)
+            if 0 <= step < len(axis)
+            and (other := (*setting[:at], axis[step], *setting[at + 1 :]), stop) in yearly
+        ]
+        return bool(near), min([yearly[key], *near]), yearly[key]
+
+    return max(yearly, key=worth)
+
+
+def _told(family: str, found: Mapping[str, Got]) -> list[str]:
     """One time frame's words: the steadiest setting across the tickers, then three tickers' own."""
+    declared = set(settings(family))
     near = {name: {k: v for k, v in got.items() if k[0] in declared} for name, got in found.items()}
-    pooled: dict[tuple[tuple[int, ...], str], list[Figures]] = {}
+    pooled: dict[Key, list[Figures]] = {}
     for got in near.values():
         for key, figures in got.items():
             pooled.setdefault(key, []).append(figures)
@@ -72,7 +91,7 @@ def _told(found: Mapping[str, Got], declared: set[tuple[int, ...]]) -> list[str]
         if len(v) * 2 > len(found)
     }
     if middle:
-        key = max(middle, key=middle.__getitem__)
+        key = _steadiest(family, middle)
         earned = sum(f.yearly > 0 for f in pooled[key])
         fall = statistics.median(f.fall for f in pooled[key])
         closed = statistics.median(f.closed for f in pooled[key])
@@ -83,7 +102,11 @@ def _told(found: Mapping[str, Got], declared: set[tuple[int, ...]]) -> list[str]
         ]
     else:
         said = ["  all tickers: none ranked, no setting was worked out on more than half of them"]
-    own = {name: max(got.items(), key=lambda p: p[1].yearly) for name, got in near.items() if got}
+    own = {}
+    for name, got in near.items():
+        if got:
+            key = _steadiest(family, {k: f.yearly for k, f in got.items()})
+            own[name] = key, got[key]
     for name, ((setting, stop), best) in sorted(own.items(), key=lambda p: -p[1][1].yearly)[:3]:
         said.append(
             f"  {name} on its own: {setting} stop {stop}: {best.yearly:.1%} a year; "
@@ -114,7 +137,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     for span in sorted(frames, key=(bars.DAILY, *history_bars.READS).index):
         label = "daily" if span == bars.DAILY else span
         said.append(f"{label}: {len(frames[span])} tickers tried, {tries[span]} tries")
-        said += _told(frames[span], set(settings(family)))
+        said += _told(family, frames[span])
     sys.stdout.write("\n".join(said) + "\n")
     return 0
 
