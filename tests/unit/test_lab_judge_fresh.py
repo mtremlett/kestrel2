@@ -39,13 +39,13 @@ MONDAY = datetime(2026, 12, 21, 20, tzinfo=UTC)  #: Monday's session still tradi
 FUNDS = judge_board.funds()
 
 
-def _bars(line: Line, days: Sequence[date] = DAYS) -> list[Bar]:
+def _bars(line: Line, days: Sequence[date] = DAYS, dip: int = 250) -> list[Bar]:
     """US and developed shares rise, developed dipping for thirty days, so a rule has trades of its
     own; the last, cash, stands still, and so do the others."""
     rising = line.symbol.removesuffix(TAG) in [f.symbol for f in FUNDS[:2]]
     at = [Decimal(100) + (Decimal(k) / 10 if rising else 0) for k in range(len(days))]
     if line.symbol.removesuffix(TAG) == FUNDS[1].symbol:
-        at[250:280] = [close - 10 for close in at[250:280]]
+        at[dip : dip + 30] = [close - 10 for close in at[dip : dip + 30]]
     return [Bar(d, c, c, c, c, 0) for d, c in zip(days, at, strict=True)]
 
 
@@ -171,6 +171,12 @@ def test_the_top_five_read_the_weather_now_and_judge_no_figure_on_it(home: Path)
     strategy's figure moves by a price after the frozen end."""
     rungs: dict[str, list[object]] = {n: [True, 1.0, 1.0] for n in judge_counted.landed()}
     judge_results.keep(home, BLEND, "passed", rungs, MONDAY.date(), judge_counted.mark())
+    (home / bars.LIVE).unlink()  #: a year more: the four kinds warm for 272 sessions
+    longer = venues.sessions("US", date(2024, 9, 1), DAYS[-1])
+    with bars.writing(home / bars.LIVE) as opened:
+        for fund in FUNDS:
+            for line in (fund, replace(fund, symbol=fund.symbol + TAG)):
+                opened.days(line, _bars(line, longer, dip=400))
     board, fresh = history_bars.reader(home), judge_fresh.reader(home, MONDAY)
     alone, both = judge_top.rank(home, board, MONDAY), judge_top.rank(home, board, MONDAY, fresh)
     assert (alone["day"], both["day"]) == ("2026-11-13", "2026-12-18")
