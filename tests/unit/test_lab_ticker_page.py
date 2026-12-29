@@ -252,6 +252,34 @@ def test_the_every_family_page_opens_with_the_tickers_top_three_across_all_famil
         assert f"best of {total} tries" in line, line
 
 
+def test_the_best_three_across_families_stand_beside_holding_the_line_and_their_fall(
+    tmp_path: Path,
+) -> None:
+    """A return alone says nothing: the opening three show what he needs to judge it."""
+    families = {"ema_cross": ((5, 21), (9, 21), (12, 50)), "roc": ((10, 0), (20, 5), (50, 10))}
+    bars = _walk(3, 1000)
+    early = bars[:800]
+    beside = {}
+    for family, settings in families.items():
+        found = grid_search.search(family, early, settings, tmp_path / f"{family}.jsonl")
+        for b in ticker_page.best(found, early, len(found.rows)):
+            beside[f"{family} {b.setting} stop {b.stop}:"] = (
+                f"worst fall {b.fall:.1%}",
+                f"{b.trades} trades",
+                f"in the market {b.held:.0%} of days",
+                f"holding the line {b.holding:.1%} a year",
+            )
+    written = ticker_page.write_every("XYZ", bars, families, tmp_path / "pages", bars[800].day)
+    opening = written.read_text(encoding="utf-8").split("\n\n")[0]
+    assert "none was tested on unseen years" in opening, opening
+    tops = [ln for ln in opening.splitlines() if ln[:3] in ("1. ", "2. ", "3. ")]
+    assert len(tops) == 3, opening
+    for line in tops:
+        (words,) = [v for k, v in beside.items() if f" {k}" in line]
+        for each in words:
+            assert each in line, line
+
+
 def test_each_settings_later_years_stand_beside_holding_the_line_over_those_same_years(
     tmp_path: Path,
 ) -> None:
