@@ -405,7 +405,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 - [x] **URGENT Every stretch of a pound fund kept in dollars is asked of the broker again and made pounds, by one command**
       {id: data-dollar-stretches-asked-again-and-made-pounds; outcome: ag; goal: AG; files: desk/store_dollars.py, manifest/data.toml, tests/unit/test_store_dollars.py; evidence: his-2026-12-23; check: tests/unit/test_store_dollars.py::test_every_stretch_kept_in_dollars_is_made_pounds_and_a_line_the_broker_lacks_is_named}
-- [ ] **A split the desk has on record but the stored prices never took is named every hour, in each price database** Part of RB-1120.
+- [x] **A split the desk has on record but the stored prices never took is named every hour, in each price database** Part of RB-1120.
   Must be true: the hourly price table counts, for each of the two databases, the recorded splits and consolidations whose stored price still jumps by the split's own size on that day, and names the first; goal none.
   Seen failing: on 29 Dec a database holding a recorded 2 for 1 split, with its older prices never put on the new basis, drew no line in the hourly table, which looks only for price steps that have no record.
   Done when: the new test shows an untaken split and an untaken consolidation each counted and named, and prices already on one basis counted as none.
