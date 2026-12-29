@@ -832,3 +832,27 @@ def test_an_order_the_broker_already_filled_is_recorded_though_ten_went_in_the_m
     ten = tuple(now - timedelta(seconds=s) for s in range(1, 11))
     again = book.send(tmp_path, broker, order, room, sent=ten, now=now)
     assert again.blocker is not Blocker.GATE and again.filled == 10, again
+
+
+def test_the_one_send_keeps_its_own_moments_and_holds_the_eleventh_order_inside_a_minute(
+    tmp_path: Path,
+) -> None:
+    mon = date(2025, 11, 10)
+    bar = Bar(mon, Decimal(50), Decimal(51), Decimal(49), Decimal(51), 1)
+    lines = [Line(f"L{n}", "LSE", "GBP", 1) for n in range(5)]
+    broker = Pretend({line: (bar,) for line in lines}, {})
+    broker.open(mon)
+    room, start = Settings(Decimal(100_000)), datetime(2025, 11, 10, 8, 5, tzinfo=UTC)
+    orders: list[Order | Sale] = [
+        Order(f"b-{n}", lines[n], 3, *map(Decimal, (50, 1, 45))) for n in range(5)
+    ]
+    orders += [Sale(f"s-{n}", lines[n], 1) for n in range(5)]
+    for n, order in enumerate(orders):
+        went = book.send(tmp_path, broker, order, room, now=start + timedelta(seconds=n))
+        assert went.filled > 0, went
+    at = start + timedelta(seconds=20)
+    eleventh = book.send(tmp_path, broker, Sale("s-5", lines[0], 1), room, now=at)
+    assert eleventh.filled == 0 and eleventh.blocker is Blocker.GATE, eleventh
+    assert "10 orders in a minute" in (eleventh.reason or ""), eleventh.reason
+    later = start + timedelta(seconds=75)
+    assert book.send(tmp_path, broker, Sale("s-6", lines[1], 1), room, now=later).filled == 1

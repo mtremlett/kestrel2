@@ -5,7 +5,8 @@ rule book's family runner, so a batch floating point cannot call and retried one
 stays filtered); its sales and his three stops are unchanged. Trades and gains after costs are the
 grid search's own (`grid_search.row`), no second engine. Each family setting by filter setting by
 stop is one try, and the count is told; a setting floating point cannot call is counted and named,
-never scored. A bar of the sealed last year is refused by its day. A time frame may be named; one
+never scored. Holding the line over the same days is said, with how many rows made more a year.
+A bar of the sealed last year is refused by its day. A time frame may be named; one
 the desk does not read, or with no bar to search, is refused by name."""
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from typing import NamedTuple
 from desk import bars as store
 from desk.lines import Line
 from desk.spans import EPOCH, SPANS
-from lab import cell, grid_search, history_bars, universe
+from lab import cell, grid_search, history_bars, ticker_page, universe
 from lab.grid_combo import PHASE_CAP
 from lab.grid_search import WHOLE_RANGES, Priced, Trade
 from lab.presets import STOP_BLOCKS
@@ -107,10 +108,13 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
         encoding="utf-8",
     )
     whole = len(WHOLE_RANGES[family])
+    held = ticker_page.holding(bars)
+    beat = sum(r.yearly is not None and r.yearly > held for r in found.rows)
     sys.stdout.write(
         f"{found.tried} tries: {len(settings)} of {whole} settings, spaced evenly, by "
         f"{len(FILTERS)} filter settings by {len(STOP_BLOCKS)} stops; {found.refused} "
         f"refused by floating point, named in {file}\n"
+        f"holding the line {held:.1%} a year; {beat} of {len(found.rows)} rows beat it\n"
     )
     return 0
 
