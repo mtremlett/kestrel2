@@ -435,3 +435,15 @@ coordinator writes the pattern-15 twin line naming `desk/backfill.py` on main, t
 files become desk/backfill.py, tests/unit/test_backfill.py and the fix is reopened from 1b68873b".
 Options: a lane edits the patterns file (it may not); the coordinator writes the line (taken).
 No code is written for it here: the twin line comes first, and it is the coordinator's.
+
+## 29 Dec: a free five-minute price far off the held ones (data-free-five-minute-price-far-off-held-refused)
+Decided on his standing ruling ("always go with recommended"). "Far off" is a high or low over
+three times above, or under a third of, the middle of the broker's closes held for that UTC day, or with
+none the newest daily close held before the day: a free bar never sets what free bars are
+judged by, so a bad first one cannot refuse the true ones after it. The broker's own bars and
+the two-minute and ten-minute fold of them are not judged; with neither close held the day
+cannot be judged and is kept. It is judged where answers enter (`bars.keep`). Options: judge every
+five-minute write (rejected: the old desk import and the broker's writers go round `keep`, and
+the store's own contract writes such values); judge against the day's held free bars (rejected by the
+blind review: one bad bar arriving first would lock the true ones out); judge against any one
+held bar (rejected: one bad bar held would let the next in).

@@ -11,7 +11,7 @@ import pytest
 
 from desk import bars as desk_bars
 from desk.spans import Timed
-from lab import grid_adx_search, grid_search, history_bars, ticker_page
+from lab import grid_adx_search, grid_search, history_bars, search_waves
 from lab.worlds import YEAR
 
 
@@ -48,7 +48,7 @@ def test_the_filter_is_searched_over_a_lines_four_hour_bars_none_of_the_sealed_y
     env = {"KESTREL2_DATA": str(tmp_path)}
     assert grid_adx_search.main(["ema_cross", "VUSA", "4h"], env) == 0
     assert asked == [("4h", sealed)]
-    held = ticker_page.holding(timed(0, 0, "4h", 0, 0))  # a year of days, not of bars
+    held = search_waves.holding(timed(0, 0, "4h", 0, 0))  # a year of days, not of bars
     seen = [b for b in every if b.start < sealed]
     grown = float(seen[-1].close / seen[0].open) * (1 - grid_search.LEG) ** 2
     assert held == pytest.approx(grown ** (YEAR / len({b.start.date() for b in seen})) - 1)

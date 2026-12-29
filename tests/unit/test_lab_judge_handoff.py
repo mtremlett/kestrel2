@@ -35,6 +35,7 @@ from lab import (
     judge_book,
     judge_catalogue,
     judge_counted,
+    judge_facts,
     judge_fresh,
     judge_handoff,
     judge_results,
@@ -106,6 +107,7 @@ def test_only_a_pass_or_a_paper_trial_is_handed_over_with_its_london_twins(
     want = [(BLEND, tier, ("VUSA", "XMWX"))] if tier else []
     assert [(t.strategy, t.tier, t.symbols) for t in given.tickets] == want
     label = "" if tier == "passed" else "; last year not seen"
+    label += judge_facts.SOAK_SAID  #: it has no facts of its own written down (O891)
     assert all(t.judged == "judged in dollars only" + label for t in given.tickets)
     assert all(given.newest[t.strategy] == t.answer for t in given.tickets)
 

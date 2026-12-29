@@ -128,7 +128,8 @@ def test_a_strategy_every_rung_passes_reads_unproven_until_the_ladder_as_it_is_n
 
     def row() -> str:
         read = history_bars.reader(tmp_path, sealed=True)
-        got = jb.command(read, judge_path.JUDGED, only=judge_path.STRATEGY, keep=tmp_path)[0]
+        with judge_path.facts_planted():  #: its own facts whole, as the path check plants them
+            got = jb.command(read, judge_path.JUDGED, only=judge_path.STRATEGY, keep=tmp_path)[0]
         assert f"; ladder {ladder[:12]} " in got
         return got.removesuffix(f"; judged {judge_path.JUDGED}")
 

@@ -22,7 +22,7 @@ from typing import NamedTuple
 from desk import bars as store
 from desk.lines import Line
 from desk.spans import EPOCH, SPANS
-from lab import cell, grid_search, history_bars, ticker_page, universe
+from lab import cell, grid_search, history_bars, search_waves, universe
 from lab.grid_combo import PHASE_CAP
 from lab.grid_search import WHOLE_RANGES, Priced, Trade
 from lab.presets import STOP_BLOCKS
@@ -108,7 +108,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
         encoding="utf-8",
     )
     whole = len(WHOLE_RANGES[family])
-    held = ticker_page.holding(bars)
+    held = search_waves.holding(bars)
     beat = sum(r.yearly is not None and r.yearly > held for r in found.rows)
     sys.stdout.write(
         f"{found.tried} tries: {len(settings)} of {whole} settings, spaced evenly, by "
