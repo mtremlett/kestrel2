@@ -128,7 +128,7 @@ def _going(beside: Path, now: datetime) -> bool:
         now - datetime.strptime("".join(t.stem.split("-")[2:]), "%Y%m%d%H%M").replace(tzinfo=UTC)
         <= tape.RUN_LONGEST
         and not tape.tape_end(t).exists()
-        for t in beside.glob("trades-*-*-*.csv")
+        for t in tape.tapes(beside)
     )
 
 

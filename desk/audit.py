@@ -22,7 +22,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from desk import bars, bars_parts, lines, store, store_parts, store_scope, venues
+from desk import bars, bars_parts, fallbacks, lines, store, store_parts, store_scope, venues
 from desk.bars import DAILY, EPOCH, FIVE, LIVE, WAIT, checked, daily, files, five
 from desk.bars_parts import named as store_wait
 from desk.collector import prices
@@ -121,7 +121,8 @@ def _unasked(
 ) -> list[str]:
     """Each day from `BROKER_FIRST` on that a share or fund of either market holds from a free
     source with no refusal of the broker kept for it. Nothing is changed."""
-    if line.symbol.endswith(lines.TAG) or line in (lines.POUND, *lines.REFERENCE):
+    exempt = (lines.POUND, *lines.REFERENCE, *lines.ADJUSTED)
+    if (line.venue, line.symbol) in {(x.venue, x.symbol) for x in exempt}:
         return []
     source = bars.by_day(path, line)
     return [
@@ -136,14 +137,10 @@ def _unasked(
 def _refusals(path: Path) -> dict[tuple[str, str], set[str]]:
     """Each line's days the broker was asked for and did not give, in its own words, as kept
     beside the database; no file is no refusal."""
-    kept = path.with_suffix(".fallbacks.jsonl")
     found: dict[tuple[str, str], set[str]] = {}
-    if not kept.exists():
-        return found
-    with kept.open(encoding="utf-8") as rows:
-        for row in map(json.loads, rows):
-            if any(why.lower().startswith("ibkr") for why in row["why"]):
-                found.setdefault((row["venue"], row["symbol"]), set()).add(row["day"])
+    for row in fallbacks.read(path):
+        if any(why.lower().startswith("ibkr") for why in row["why"]):
+            found.setdefault((row["venue"], row["symbol"]), set()).add(row["day"])
     return found
 
 
