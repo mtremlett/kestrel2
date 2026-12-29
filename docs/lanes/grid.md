@@ -786,3 +786,11 @@ function (`search_waves.holding`) the page and the filtered search share. A line
 store never held is said as not known.
 grid-week's held restart, his words "always go with recommended": restart from current main, wait =
 restart + 7 days; runner ops and docs/PLAN.md, neither this lane's; left to the runner.
+
+### 2026-12-29 — which kept files are judged has its home beside the waves (RB-1114)
+
+`search_waves.kept_files`, order unchanged (by name). The waves' order is still to be built there:
+a fix touching `lab/grid_queue.py` is a third in ten changes, which only a pattern line in
+docs/FAILURE_PATTERNS.md (no lane's) lifts. So the order goes in `kept_files` alone.
+grid-week's held restart, his words "always go with recommended": restart from current main, wait =
+restart + 7 days; runner ops and docs/PLAN.md, neither this lane's; left to the runner.
