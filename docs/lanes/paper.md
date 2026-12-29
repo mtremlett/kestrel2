@@ -782,3 +782,7 @@ whole bar at a step; a bar that arrives after that step still counts as late. To
 market open that day has shut; silent otherwise. A step that never reaches the soak's record (the
 gateway down) is not named here. Option: name each line (too long for a phone). Check:
 `tests/unit/test_soak_record_late.py`.
+- 29 Dec, paper-order-test-comes-round-to-a-geared-line: the order test's rota gains a fifth turn,
+  the busiest geared line offered; the other four stay on plain lines. Options: that, or let a geared
+  line take the four kinds too (a 5x line could then take most sessions). Chosen: the fifth turn.
+  Geared lines are offered only beside a free plain one, so "no plain line" stays the fault it was.
