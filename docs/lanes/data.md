@@ -407,3 +407,9 @@ His ruling, "always go with recommended", on data-quality-broker-silence, handed
 `desk/backfill.py` is on main, the box is ticked and its check is on main: nothing to reopen.
 
 **29 Dec, data-audit-names-untraded-days-between-traded-days:** Decided on his standing ruling ("always go with recommended"). "The broker's" means IBKR paper and the old desk's two ibkr_store sources; every other source is free. "Day before and after" are the held days either side. A run of two or more untraded days is not named (the box asks both sides traded). Also the ruling handed over for data-quality-broker-silence: nothing to build, the pattern-15 twin line naming `desk/backfill.py` and `test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it` are on main. Check: `test_the_audit_names_a_free_sources_untraded_day_between_two_traded_days`.
+
+## 29 Dec: a quiet line the broker has no data for (data-broker-no-data-for-a-quiet-line-is-no-trade)
+Only the one-minute price job names it as no trade and drops it from the owed list. The intraday and
+polled rounds still say it was not given: they need its bars to decide. "Other lines gave bars"
+means at least one line of the same round answered with a bar. His ruling on
+data-quality-broker-silence ("always go with recommended"): already met on main, nothing changed.
