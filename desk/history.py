@@ -58,7 +58,7 @@ PAGES = {
 
 #: Days back one deep page goes: IBKR answered a month of five-minute and a week of one-minute bars
 #: in seconds, from 2006 and 2016 (12 Dec, paper gateway).
-DEEP_REACH = {"5m": 30, "1m": 7}
+DEEP_REACH = {"5m": 30, "1m": 7, "1d": 7}  # a day's: a recent price (the paper lines)
 
 #: What an ask gives: a day's bars for the daily and weekly, candles (with their time) for the rest.
 Got = Answer | tuple[Candle, ...]
