@@ -770,3 +770,10 @@ pounds, the cheapest, a dollar-priced line. All runs of one day buy the same lin
 and on a turn with no such line, the busiest. Option: turn by run of the roll call (more kinds a
 day, but a second try would change the line under test). Check:
 `tests/unit/test_conformance_kinds.py`.
+
+## The evening's late or missing bar spans (29 Dec 2026, RB-1125)
+A span is named for a market when its first bar is due and no line of the span holds its latest
+whole bar at a step; a bar that arrives after that step still counts as late. Told once after every
+market open that day has shut; silent otherwise. A step that never reaches the soak's record (the
+gateway down) is not named here. Option: name each line (too long for a phone). Check:
+`tests/unit/test_soak_record_late.py`.
