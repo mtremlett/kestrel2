@@ -5,14 +5,26 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from desk.lines import Line
 from desk.store import Bar
 from lab import judge_board as jb
-from lab import judge_facts, search_door
+from lab import (
+    judge_counted,
+    judge_facts,
+    judge_final,
+    judge_handoff,
+    judge_results,
+    judge_strategies,
+    judge_told,
+    search_door,
+)
 
 RULE, ON = "donchian_channel_breakout", date(2026, 12, 14)
+WHOLE = {"market": "mix", "fill": "next open", "figures": "none printed"}
+Verdict = judge_final.Verdict
 
 
 class Priced(Exception):
@@ -32,22 +44,23 @@ def _asks(name: str, keep: Path | None) -> str:
     return line
 
 
+def _kept(data: Path, name: str, verdict: Verdict) -> None:
+    """The board's answer of the name, kept as the board keeps it."""
+    judge_results.keep(data, name, verdict.value, {}, ON, "a" * 64)
+
+
 def test_a_rule_is_judged_on_the_mix_only_when_its_facts_are_whole_and_name_the_mix(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    facts = tmp_path / "facts.toml"
-    monkeypatch.setattr(judge_facts, "RULE_FACTS", facts)
-    whole = {"market": "mix", "fill": "next open", "figures": "none printed"}
-
     def written(**changed: str) -> None:
-        rows = "".join(f'{k} = "{v}"\n' for k, v in (whole | changed).items() if v)
-        facts.write_text(f"[{RULE}]\n{rows}", encoding="utf-8")
+        monkeypatch.setattr(judge_facts, "RULE_FACTS", {RULE: WHOLE | changed})
 
-    facts.write_text("", encoding="utf-8")
     assert "lacks market, fill, figures" in _asks(RULE, tmp_path)
     for fact in judge_facts.FACT_KEYS:
         written(**{fact: ""})
-        assert _asks(RULE, tmp_path) == f"{RULE}: not judged, lacks {fact} in facts.toml"
+        assert (
+            _asks(RULE, tmp_path) == f"{RULE}: not judged, lacks {fact} in judge_facts.RULE_FACTS"
+        )
     written(market="SPY")
     assert _asks(RULE, tmp_path).endswith("its market is SPY")
     assert _asks(RULE, None) == "prices"  #: a question that keeps nothing
@@ -55,15 +68,59 @@ def test_a_rule_is_judged_on_the_mix_only_when_its_facts_are_whole_and_name_the_
     assert _asks(RULE, tmp_path) == "prices"
 
 
-def test_double_7_is_turned_away_and_what_trades_or_is_not_a_catalogue_rule_is_asked_as_before(
+def test_no_house_rule_is_exempt_and_a_frozen_search_rule_is_asked_as_before(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     assert _asks("connors_double_7", tmp_path).endswith("its market is SPY")
-    for house in ("index pullback", "turn of the month"):
-        assert _asks(house, tmp_path) == "prices"
+    for house in judge_strategies.OTHER_FOUR:
+        assert "not judged, lacks market" in _asks(house, tmp_path)
     monkeypatch.setattr(search_door, "names", lambda: (RULE,))
     assert judge_facts.held(RULE, tmp_path) is None
+
+
+def test_a_rule_on_paper_without_its_facts_is_a_soak_test_asked_again_until_refused(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """O891: asked on after an answer of an unproven ladder too, never after a refusal."""
+    for said in (Verdict.PAPER_TRIAL, Verdict.PASSED, Verdict.UNPROVEN):
+        _kept(tmp_path, RULE, said)
+        assert judge_facts.soak(RULE, tmp_path) and _asks(RULE, tmp_path) == "prices"
+    with pytest.raises(ValueError, match="UNPROVEN"):
+        judge_facts.no_look(RULE, tmp_path)
+    monkeypatch.setattr(judge_facts, "RULE_FACTS", {RULE: WHOLE})
+    assert not judge_facts.soak(RULE, tmp_path)
     monkeypatch.undo()
-    trading = {"connors_double_7": {"verdict": judge_facts.TRADING[0]}}
-    monkeypatch.setattr(judge_facts.judge_results, "newest", lambda _data: trading)
-    assert _asks("connors_double_7", tmp_path) == "prices"
+    _kept(tmp_path, RULE, Verdict.REFUSED)
+    assert not judge_facts.soak(RULE, tmp_path) and "not judged" in _asks(RULE, tmp_path)
+
+
+def test_a_soak_tests_answer_is_never_a_pass_and_its_answer_and_ticket_say_unproven(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The board's own words and kept rows, every rung having passed: its size is not moved, and a
+    rule beside it that is no soak test passes as before."""
+    other = "ema_cross"
+    monkeypatch.setattr(judge_facts, "RULE_FACTS", {other: WHOLE})
+    for name in (RULE, other):
+        _kept(tmp_path, name, Verdict.PAPER_TRIAL)
+    whole = jb.Answered(judge_final.Final(Verdict.PASSED, (), 0.5), {}, ())
+    monkeypatch.setattr(jb, "answered", lambda *_: whole)
+    monkeypatch.setattr(jb, "Holdings", lambda *_: None)
+    monkeypatch.setattr(judge_told, "told", lambda *_: judge_told.Told(None, None, ()))
+    monkeypatch.setattr(judge_results, "figures", lambda *_: {})
+    monkeypatch.setattr(judge_results, "told", lambda *_: {"gain": 0.1})
+    ladder = judge_counted.Standing("b" * 64)
+    monkeypatch.setattr(judge_counted, "standing", lambda _: ladder)
+    said = jb._told((), {RULE: {}, other: {}}, np.zeros((1, 1), np.int64), (ON,), tmp_path, ON)
+    assert judge_facts.SOAK_SAID in said[RULE] and "UNPROVEN" not in said[other]
+    assert said[RULE].endswith("final: paper trial (short of the mark: its own facts)")
+    assert said[other].endswith("final: passed")
+    newest = judge_results.newest(tmp_path)
+    assert (newest[RULE]["verdict"], newest[RULE]["told"]["evidence"]) == (
+        "paper trial",
+        "UNPROVEN",
+    )
+    assert newest[other]["verdict"] == "passed" and "evidence" not in newest[other]["told"]
+    assert judge_final.judged_size(tmp_path / judge_final.VERDICTS, RULE) == 0.5
+    assert judge_handoff._judged(tmp_path, RULE, ()).endswith(judge_facts.SOAK_SAID)
+    assert "UNPROVEN" not in judge_handoff._judged(tmp_path, other, ())

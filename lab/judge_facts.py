@@ -2,41 +2,95 @@
 
 The board's ten funds are one mix, bonds and gold among them; a published rule was written for a
 market of its own. So before the board asks and keeps an answer for a catalogue rule, its market,
-its fill time and its author's printed figures ("none printed" is an answer) are read from
-`rule_facts.toml`. A rule lacking one, or whose market is not the mix, is NOT JUDGED: no price is
-read and nothing is kept, so it is never a refusal. A rule already trading on paper is asked again
-(its trial goes on as a soak test), and so is a question that keeps no answer."""
+its fill time and its author's printed figures ("none printed" is an answer) are read from `RULE_FACTS`.
+A rule lacking one, or whose market is not the mix, is NOT JUDGED: no price is read and nothing is
+kept, so it is never a refusal. A question that keeps no answer is asked as before.
+
+A rule already on paper without them goes on as a SOAK_SAID TEST of the desk (O891): it is asked again
+and its tickets go, but each answer and ticket says UNPROVEN and none of its answers is a pass."""
 
 from __future__ import annotations
 
-import tomllib
+from collections.abc import Mapping
 from pathlib import Path
 
-from lab import judge_catalogue, judge_final, judge_results, judge_strategies, search_door
+from lab import card_board, judge_catalogue, judge_final, judge_results, search_door
+from lab.judge_final import Verdict
 from lab.judge_holdings import AT_MONTH_ENDS_TAIL
 
-RULE_FACTS = Path(__file__).with_name("rule_facts.toml")
 FACT_KEYS = ("market", "fill", "figures")
 MIX = "mix"  #: the market of a rule written for the ten-fund mix itself
-TRADING = (judge_final.Verdict.PAPER_TRIAL.value, judge_final.Verdict.PASSED.value)
+#: a rule -> its own market ("mix" when its source names the mix), when it fills, and what its
+#: author printed, or "none printed"
+RULE_FACTS: Mapping[str, Mapping[str, str]] = {
+    "connors_double_7": {
+        "market": "SPY",
+        "fill": "at the close",
+        "figures": "153 trades, 80.4 in 100 winners, 0.85% a trade, 122.36 points, 1993-2007"
+        " (Connors and Alvarez 2008, page 70)",
+    },
+}
+SOAK_SAID = "; UNPROVEN: a soak test of the desk and no evidence"  #: said on each answer and ticket
+OWN_FACTS = "its own facts"  #: what a rule every rung passed is still short of
+
+
+def _base(name: str) -> str:
+    """The rule a name is a setting or a month-end form of."""
+    return name.removesuffix(AT_MONTH_ENDS_TAIL).split("[")[0]
+
+
+def _lacks(name: str) -> str | None:
+    """Why a rule's own facts do not let its answer stand as evidence, or None. A card is judged on
+    its own funds, never on the mix, so its market need only be named."""
+    facts = RULE_FACTS.get(_base(name), {})
+    if lacking := [fact for fact in FACT_KEYS if not facts.get(fact, "").strip()]:
+        return f"not judged, lacks {', '.join(lacking)} in judge_facts.RULE_FACTS"
+    if facts["market"] != MIX and name not in card_board.names():
+        return f"not judged on the ten-fund mix, its market is {facts['market']}"
+    return None
+
+
+def soak(name: str, data: Path | None) -> bool:
+    """Whether the name trades on paper as a soak test alone: its newest answer kept by a proven
+    ladder lets it trade, and its own facts are not whole. A card passed on its own funds is
+    no soak test; one on paper trial is."""
+    if data is None or _lacks(name) is None:
+        return False
+    rows = (r for f in (judge_final.VERDICTS, judge_results.RESULTS) for r in _rows(data / f))
+    said = [v for who, v in rows if who == name and v != Verdict.UNPROVEN.value]
+    if not said or said[-1] == Verdict.REFUSED.value:
+        return False
+    return said[-1] == Verdict.PAPER_TRIAL.value or name not in card_board.names()
+
+
+def _rows(path: Path) -> list[tuple[str, str]]:
+    """Each kept answer's strategy and verdict, oldest first."""
+    return [(str(row["strategy"]), str(row["verdict"])) for row in judge_final._rows(path)]
+
+
+def capped(got: judge_final.Final | None) -> judge_final.Final | None:
+    """A soak test's answer: a pass is a paper trial, any other as it was; no size is moved."""
+    if got is None or got.verdict is not Verdict.PASSED:
+        return got
+    return got._replace(verdict=Verdict.PAPER_TRIAL)
+
+
+def mark(soaked: bool) -> dict[str, object]:
+    """What a soak test's kept answer and kept order say beside their figures; nothing of others."""
+    return {"evidence": Verdict.UNPROVEN.name} if soaked else {}
+
+
+def no_look(name: str, data: Path) -> None:
+    """Refuse a soak test its one look at the last year (ValueError), before the look is spent."""
+    if soak(name, data):
+        raise ValueError(name + SOAK_SAID)
 
 
 def held(name: str | None, data: Path | None) -> str | None:
     """The one line said in place of an answer the board may not give on the mix, or None."""
     if name is None or data is None:  #: the four together, or nothing kept
         return None
-    plain = name.removesuffix(AT_MONTH_ENDS_TAIL)
-    base = plain.split("[")[0]
-    if base not in judge_catalogue.fed() or base in judge_strategies.OTHER_FOUR:
+    if _base(name) not in judge_catalogue.fed() or name in search_door.names():
         return None
-    if name in search_door.names():
-        return None
-    if judge_results.newest(data).get(name, {}).get("verdict") in TRADING:
-        return None
-    text = RULE_FACTS.read_text(encoding="utf-8")  # bounded: small file
-    facts = tomllib.loads(text).get(base, {})
-    if lacking := [fact for fact in FACT_KEYS if not str(facts.get(fact, "")).strip()]:
-        return f"{name}: not judged, lacks {', '.join(lacking)} in {RULE_FACTS.name}"
-    if facts["market"] != MIX:
-        return f"{name}: not judged on the ten-fund mix, its market is {facts['market']}"
-    return None
+    why = _lacks(name)
+    return None if why is None or soak(name, data) else f"{name}: {why}"
