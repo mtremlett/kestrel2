@@ -614,7 +614,7 @@ def test_a_symbol_listed_again_reads_as_listed_and_half_a_listing_or_an_empty_on
                 ("UNDATED", "null"),
             )
         ]
-        return "\n".join([LISTED, *old]).encode()
+        return "\n".join([LISTED, *old, "CUT,Cut Short,NYSE"]).encode()
 
     day = timedelta(days=1)
     collector.run(tmp_path, env, NOW + day, reused)

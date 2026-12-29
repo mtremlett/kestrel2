@@ -259,7 +259,7 @@ def _listing_read(state: str, answer: Any, _: date) -> Iterator[Fact]:
         raise ValueError("a listing answer with no symbol")
     for row in answer:
         left = "" if state == "active" else row["delistingDate"]
-        if state == "active" or left not in ("", "null"):
+        if state == "active" or left not in (None, "", "null"):
             yield Fact(LISTING, row["symbol"], left, state)
 
 
