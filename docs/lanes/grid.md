@@ -775,3 +775,10 @@ A wave the lab's book of strategies does not name is judged under its own name, 
 grid-week's held restart, his words "always go with recommended": restart the grid week job from
 current main and re-date its wait to restart + 7 days. Runner ops and docs/PLAN.md, neither a
 lane's; not done here, left to the runner.
+
+### 2026-12-29 — the filtered search says how many settings beat holding (RB-1114)
+
+Holding is `ticker_page.holding`, one home for both commands; a row with no yearly figure never
+counts as beating it. grid-week's held restart, his words "always go with recommended": restart the
+grid week job from current main and re-date its wait to restart + 7 days. Runner ops and
+docs/PLAN.md, neither this session's; not done here, left to the runner.
