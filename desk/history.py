@@ -357,16 +357,24 @@ def in_currency(answer: Answer, magnifier: int) -> Answer:
 
 def _listed(
     home: Path, now: datetime, lines: tuple[Line, ...], door: paper.Door
-) -> dict[str, listing.Listing | listing.Unlisted]:
-    """The lines as the broker lists them. A listing the desk cannot read is that line's own
-    fault, named: the others are asked again one at a time (pattern 20: one line stops no other)."""
-    try:
-        return listing.kept(home, now, lines, door)
-    except ValueError as fault:
-        if len(lines) > 1:
-            return {k: v for x in lines for k, v in _listed(home, now, (x,), door).items()}
-        why = f"{lines[0].symbol}: the broker's listing cannot be read: {fault}"
-        return {lines[0].symbol: listing.Unlisted(lines[0], why)}
+) -> dict[Line, listing.Listing | listing.Unlisted]:
+    """The lines as the broker lists them, asked a venue at a time (the two share symbols). A
+    listing the desk cannot read is that line's own fault, named: its venue's others are asked
+    again one at a time (pattern 20: one line stops no other)."""
+    out: dict[Line, listing.Listing | listing.Unlisted] = {}
+    for venue in sorted({x.venue for x in lines}):
+        ours = tuple(x for x in lines if x.venue == venue)
+        try:
+            got = listing.kept(home, now, ours, door)
+        except ValueError as fault:
+            if len(ours) > 1:
+                for one in ours:
+                    out |= _listed(home, now, (one,), door)
+                continue
+            why = f"{ours[0].symbol}: the broker's listing cannot be read: {fault}"
+            got = {ours[0].symbol: listing.Unlisted(ours[0], why)}
+        out |= {x: got[x.symbol] for x in ours if x.symbol in got}
+    return out
 
 
 def priced(
@@ -382,7 +390,7 @@ def priced(
         if isinstance(answer, Refused):
             out[line] = answer
             continue
-        one = listed.get(line.symbol)
+        one = listed.get(line)
         if one is None:
             out[line] = Refused(f"{line.symbol}: its unit is unknown")
             continue
@@ -536,7 +544,7 @@ def recent(
             if not quiet(now + timedelta(seconds=clock() - began)):
                 raise Busy(_busy())
             got = paper.dial(paper.Slow(talk, ANSWER_SECONDS))
-            one = _listed(home, now, (line,), door).get(line.symbol)
+            one = listing.kept(home, now, (line,), door).get(line.symbol)
         except (Busy, OSError) as err:
             return Refused(f"the broker was not asked: {err}")
         if isinstance(got, Refused):

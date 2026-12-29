@@ -19,6 +19,8 @@ from desk.lines import POLLED_LINES, Line
 from desk.store import Answer, Bar, Refused
 
 SHARE = Line("KO", "US", "USD", 1)  #: a research share: not one of the lines the desk polls
+LONDON = Line("ZZTOP", "LSE", "GBP", 1)  #: another, that the broker prices in pence
+GARBLED = "QQZZ"  #: a symbol whose listing the gateway sends in a shape the desk cannot read
 DAY = date(2026, 11, 16)
 NOW = datetime(2026, 11, 17, 12, 0, tzinfo=UTC)
 NONE = "No security definition has been found for the request"
@@ -26,10 +28,16 @@ OPENED = ("4|2|-1|2104|Market data farm connection is OK:eufarm", "9|1|7", "15|1
 
 
 def _listed(number: str, symbol: str) -> str:
-    """The gateway's listing of a US share priced in dollars (the shape AAPL's answer has)."""
+    """The gateway's listing of a share: a US one priced in dollars (the shape AAPL's answer
+    has), the London one in pence."""
+    currency, unit, exchange = (
+        ("GBP", 100, "LSE") if symbol == LONDON.symbol else ("USD", 1, "NYSE")
+    )
+    if symbol == GARBLED:
+        return f"10|{number}|{symbol}|STK"
     return (
-        f"10|{number}|{symbol}|STK||0||SMART|USD|{symbol}|NMS|NMS|265598|0.01||MKT,STP|"
-        "NYSE,SMART,NASDAQ|1|0|COCA COLA|NYSE||Consumer|Food|Drinks|US/Eastern|"
+        f"10|{number}|{symbol}|STK||0||SMART|{currency}|{symbol}|NMS|NMS|265598|0.01||MKT,STP|"
+        f"NYSE,SMART,NASDAQ|{unit}|0|COCA COLA|{exchange}||Consumer|Food|Drinks|US/Eastern|"
         "20261112:0400-20261112:2000|20261112:0930-20261112:1600|||1|ISIN|US1912161007|1|||"
         "26,4563,26||COMMON|0.0001|0.0001|40"
     )
@@ -109,6 +117,18 @@ def test_an_unpolled_us_share_is_priced_by_the_broker_and_stored_as_the_brokers(
     assert not fallbacks.read(path)
 
 
+def test_a_london_share_comes_in_pounds_and_one_unreadable_listing_stops_no_other(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _play(monkeypatch)
+    bad = Line(GARBLED, "US", "USD", 1)
+    got = history.daily(NOW, tmp_path)([SHARE, bad, LONDON], DAY + timedelta(1))
+    closes = {line: a[-1].close for line, a in got.items() if not isinstance(a, Refused)}
+    assert closes == {SHARE: Decimal("70.5"), LONDON: Decimal("0.705")}
+    refused = got[bad]
+    assert isinstance(refused, Refused) and "cannot be read" in refused.reason
+
+
 def test_a_day_the_archive_fills_keeps_the_brokers_own_words(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -127,22 +147,23 @@ def test_the_keepers_fallback_keeps_the_brokers_words_too(tmp_path: Path) -> Non
     def refusing(lines: Sequence[Line], _day: date) -> dict[Line, Answer]:
         return {line: Refused(NONE) for line in lines}
 
-    def archive_bars(line: Line, day: date) -> tuple[Bar, ...]:
-        return tuple(
-            bar
-            for n in range(1, 40)
-            if (when := day - timedelta(n)).weekday() < 5
-            for bar in _archived(line, when)
-        )[::-1]
+    def archive_bars(_line: Line, day: date) -> tuple[Bar, ...]:
+        days = [day - timedelta(n) for n in range(39, 0, -1)]
+        priced = [(d, Decimal(70 + d.day % 3)) for d in days if d.weekday() < 5]
+        return tuple(Bar(d, p, p, p, p, 900) for d, p in priced)
 
-    keeper.keep(
-        tmp_path,
-        NOW,
-        (SHARE,),
-        archive_bars,
-        lambda *_: (),
-        lambda: 0.0,
-        series=(),
-        broker=refusing,
-    )
-    assert NONE in json.dumps(fallbacks.read(tmp_path / keeper.HOT))
+    for _ in range(2):  # asked again, the same fallback is kept once
+        keeper.keep(
+            tmp_path,
+            NOW,
+            (SHARE,),
+            archive_bars,
+            lambda *_: (),
+            lambda: 0.0,
+            series=(),
+            broker=refusing,
+        )
+    path = tmp_path / keeper.HOT
+    kept = fallbacks.read(path)
+    assert [row["day"] for row in kept] == [str(max(bars.by_day(path, SHARE)))]
+    assert NONE in json.dumps(kept)
