@@ -409,7 +409,12 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 - [x] **URGENT Every stretch of a pound fund kept in dollars is asked of the broker again and made pounds, by one command**
       {id: data-dollar-stretches-asked-again-and-made-pounds; outcome: ag; goal: AG; files: desk/store_dollars.py, manifest/data.toml, tests/unit/test_store_dollars.py; evidence: his-2026-12-23; check: tests/unit/test_store_dollars.py::test_every_stretch_kept_in_dollars_is_made_pounds_and_a_line_the_broker_lacks_is_named}
-
+- [ ] **A split the desk has on record but the stored prices never took is named every hour, in each price database** Part of RB-1120.
+  Must be true: the hourly price table counts, for each of the two databases, the recorded splits and consolidations whose stored price still jumps by the split's own size on that day, and names the first; goal none.
+  Seen failing: on 29 Dec a database holding a recorded 2 for 1 split, with its older prices never put on the new basis, drew no line in the hourly table, which looks only for price steps that have no record.
+  Done when: the new test shows an untaken split and an untaken consolidation each counted and named, and prices already on one basis counted as none.
+  Note: goal: AG. A recorded factor close to one (between three quarters and four thirds) is not judged, since a day's own move can look the same. The jump counts when the day's close over the close before is within a fifth of the factor. Keep the addition small: the monitor is close to its file ceiling.
+  {id: data-recorded-split-the-prices-never-took-named; outcome: ag; goal: AG; files: desk/quality.py, tests/unit/test_quality_splits.py; evidence: his-2026-12-28; check: tests/unit/test_quality_splits.py::test_the_hourly_table_names_a_recorded_split_the_prices_never_took}
 - [ ] **URGENT The keeper's word for a store that is not fresh stands in a file of its own, so what only catches that word no longer loads the whole price keeper** Part of RB-1102, second of its first cure. Called by: desk.keeper, which gives the same two names on.
   Must be true: the word and the one-day step stand in a file that loads nothing of the desk or the lab, and the keeper gives the very same objects under the names used today, so everything that catches or uses them works unchanged. Nothing else moves; the files that use them are turned to the new home by later cards, each in its own lane.
   Seen failing: 28 Dec 2026, on main the word stands in the keeper itself, so each of the files that only catches it loads the keeper and all the keeper loads.
