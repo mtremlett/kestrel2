@@ -475,6 +475,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Done when: the test asks the new part and the command for the same stretch and both tell the same days, and writing takes them out of what is read.
   Called by: desk.store_repair. This is a move only, titled as a restructuring; no rule or threshold changes.
   {id: data-withdrawal-moved-to-its-own-part; outcome: ag; goal: enabler; files: desk/store_withdraw.py, desk/store_repair.py, manifest/data.toml, tests/unit/test_store_withdraw.py; evidence: records-2026-12-29; check: tests/unit/test_store_withdraw.py::test_the_withdrawal_has_its_own_part_that_the_repair_command_uses}
+- [ ] **A quiet share asked in a minute of its own is told as no trade while its market is still sending prices, so the one-minute price job is not marked failed by it** Its row RB-1200: a quiet line asked in a minute where no other line traded is still counted as a missed price.
+  Must be true: when the broker says it has no data for a line, and a line of the same market gave a minute price in the last two minutes, the line is told as no trade and is not asked again as owed. When no line of that market has given a price that recently, it is still counted as missed.
+  Seen failing: on 29 Dec 2026 the one-minute price job had failed 31 times in 24 hours, the last on a quiet share the broker had no data for. The earlier repair only covers a call where another line of the same call traded.
+  Done when: the test keeps one line's minute, asks a quiet line by itself a minute later and sees no miss, then asks it an hour later with nothing fresh and sees the miss.
+  {id: data-quiet-line-alone-in-its-minute-is-no-trade-while-the-market-answers; outcome: fl; goal: FL; files: desk/keeper_live.py, tests/unit/test_live_quiet_alone.py; evidence: job-keeper-live; check: tests/unit/test_live_quiet_alone.py::test_a_quiet_line_asked_alone_is_no_trade_while_its_market_still_sends_prices}
 
 ## Phase 2 — the money path, in simulation
 
