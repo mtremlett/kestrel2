@@ -8,11 +8,11 @@ from __future__ import annotations
 from decimal import Decimal
 
 from desk.store import Bar
+from lab import block_oscillators
 from lab.block_base import Kind, Spot
-from lab.block_oscillators import OSCILLATOR_BLOCKS, ZScore
 
 
-class ZScoreFalls(ZScore):
+class ZScoreFalls(block_oscillators.ZScore):
     """Fires on the bar the `n`-bar z-score falls under minus `z`."""
 
     def __init__(self, n: int, z: Decimal) -> None:
@@ -27,6 +27,6 @@ class ZScoreFalls(ZScore):
         return was is False and under
 
 
-Z_DIP_BLOCKS = {
-    "zscore_falls_under": Spot(Kind.ENTRY, ZScoreFalls, OSCILLATOR_BLOCKS["zscore_under"].params)
-}
+#: the module is imported, never its table: a table named here would be read as this file's own
+_PARAMS = block_oscillators.OSCILLATOR_BLOCKS["zscore_under"].params
+Z_DIP_BLOCKS = {"zscore_falls_under": Spot(Kind.ENTRY, ZScoreFalls, _PARAMS)}
