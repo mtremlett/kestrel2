@@ -780,6 +780,5 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
   look-alike; taken: none. Check: tests/unit/test_rehearse_december.py.
 - 29 Dec, RB-666 desk mark: all of desk/, not only world files. tests/unit/test_simcity_night_beside_which.py
 
-
 ### 2026-12-29 - buys too small for their costs (RB-1143): tests/unit/test_day_told_small_buys.py
 - Part fill: shares filled (not ordered). Line gone from the archive: counted, said not judged.
