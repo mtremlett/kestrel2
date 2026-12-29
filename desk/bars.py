@@ -270,7 +270,9 @@ class Round:
         self._write(PUT, line, DAILY, given)
         self._write(PUT_OVER, line, DAILY, [(at, b) for at, b in every if at in over])
         refused = set(refused) | {at for turned, at in self._turned if turned == key} | again
-        marked(held, key, {at for at, _ in every}, refused, restored, withdrawn)
+        given = {at for at, _ in every}
+        back = given - refused | {day.toordinal() for day in restored}
+        marked(held, key, back, {day.toordinal() for day in withdrawn} - given)
 
     def held(self, line: Line, first: date, last: date) -> dict[date, tuple[Any, ...]]:
         """A line's daily rows held from first to last day, withdrawn or not, under this round's
