@@ -13,12 +13,16 @@ and each line passed over for no prices before the sealed year (RB-946) or no da
 RB-994: a line that has tried all it was asked keeps a small note beside its file, one entry an
 asking (a digest of the family, settings, close look and bars): what it held, full or sampled,
 its tries, its find and the file's size. The same asking at the same size takes the note and
-opens no kept rows; anything else goes as before, so other bars are still refused."""
+opens no kept rows; anything else goes as before, so other bars are still refused.
+
+The command's call is a short stretch (`GRIND_STRETCH`): that long in, and something new tried, it
+starts no further line, says it stopped, and the next call carries on."""
 
 from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import sys
 import time
@@ -35,6 +39,9 @@ from lab.grid_search import Priced
 from lab.presets import STOP_BLOCKS
 
 FRAMES = tuple(n for n in history_bars.READS if n != bars.FIVE)  #: his frames beside the day
+
+
+GRIND_STRETCH = 300.0  #: seconds after which the command starts no further line
 
 
 class Note(NamedTuple):
@@ -73,39 +80,69 @@ def walk(
     most: int,
     wide: int = 0,
     frames_of: Mapping[str, Callable[[Line], Sequence[Priced]]] | None = None,
+    seconds: float = math.inf,
 ) -> str:
     """Walk each family in the order given over every line, sharing `most`; one day line each.
 
     RB-962 (1): with `wide` above 0, every line first gets `wide` settings spread from the first
     to the last of each family's range, and only then the rest, line after line. Given `frames_of`
     (a frame's name to its bars), each line's bars of every frame are walked too, in files named
-    with the frame (`-1h`), the wide look of every time frame before any close look."""
+    with the frame (`-1h`), the wide look of every time frame before any close look. After
+    `seconds`, once the call has tried something new, no further line is started."""
+    asked, until = most, time.monotonic() + seconds
+
+    def late(now: int) -> bool:
+        return asked - most + now > 0 and time.monotonic() >= until
+
     said: list[str] = []
     frames: dict[str, Callable[[Line], Sequence[Priced]]] = {"": bars_of}
     frames.update({f"-{name}": frame for name, frame in (frames_of or {}).items()})
     if wide > 0:
-        reached = 0
-        for line in lines:
-            every = 1
-            for family, settings in ranges.items():
-                for suffix, frame in frames.items():
-                    spread = _spread(settings, wide)
-                    one = (line,)
-                    spent, done, _ = _day(family, spread, one, frame, folder, most, suffix=suffix)
-                    every = min(every, done)
-                    most -= spent
-            reached += every
-        frames_said = f", {len(frames)} time frames" if frames_of else ""
-        said.append(
-            f"wide pass: {len(ranges)} families, {reached} of {len(lines)} lines{frames_said}"
-        )
+        spent, text = _wide(ranges, lines, frames, folder, most, wide, late)
+        said.append(text)
+        most -= spent
     for family, settings in ranges.items():
         for suffix, frame in frames.items():
-            spent, _, text = _day(family, settings, lines, frame, folder, most, wide, suffix)
+            if late(0):
+                said.append("stopped after 5 minutes: the later searches were not opened")
+                break
+            spent, _, text = _day(family, settings, lines, frame, folder, most, wide, suffix, late)
             said.append(text)
             most -= spent
     said.append(f"tries counted: {tries(folder)}, every setting under each of his stops")
     return "\n".join(said)
+
+
+def _wide(
+    ranges: Mapping[str, Sequence[tuple[int, ...]]],
+    lines: Sequence[Line],
+    frames: Mapping[str, Callable[[Line], Sequence[Priced]]],
+    folder: Path,
+    most: int,
+    wide: int,
+    late: Callable[[int], bool],
+) -> tuple[int, str]:
+    """(settings tried, the day line) of the wide pass: `wide` spread settings on every line."""
+    reached, left = 0, most
+
+    def over(now: int) -> bool:
+        return late(most - left + now)
+
+    for line in lines:
+        every = 1
+        for family, settings in ranges.items():
+            for suffix, frame in frames.items():
+                spread, one = _spread(settings, wide), (line,)
+                spent, done, _ = _day(
+                    family, spread, one, frame, folder, left, suffix=suffix, late=over
+                )
+                every = min(every, done)
+                left -= spent
+        reached += every
+    said = f", {len(frames)} time frames" if len(frames) > 1 else ""
+    return most - left, (
+        f"wide pass: {len(ranges)} families, {reached} of {len(lines)} lines{said}"
+    )
 
 
 def tries(folder: Path) -> int:
@@ -166,12 +203,19 @@ def _day(
     most: int,
     close_of: int = 0,
     suffix: str = "",
+    late: Callable[[int], bool] = lambda _: False,
 ) -> tuple[int, int, str]:
     """(settings tried now, lines done, the day line) of one family."""
     tried_now, tried, done, total, sampled, finds = 0, 0, 0, 0, 0, 0
     passed: list[str] = []
     started = time.monotonic()
-    for line in lines:
+    stopped = ""
+    for opened, line in enumerate(lines):
+        if late(tried_now):
+            unopened = len(lines) - opened
+            total += unopened * len(settings)
+            stopped = f"; stopped after 5 minutes, {unopened} lines not opened"
+            break
         file = folder / f"{family}-{line.venue}-{line.symbol}{suffix}.jsonl"
         if most - tried_now <= 0 and not file.is_file():
             total += len(settings)
@@ -180,17 +224,9 @@ def _day(
         if not bars:
             passed.append(f"; passed over {line.symbol}: {why}")
             continue
-        asked = hashlib.sha256(repr((family, settings, close_of, tuple(bars))).encode()).hexdigest()
-        if (note := _notes(file).get(asked)) is None:
-            todo = _todo(settings, close_of, file, family, bars)
-            now, held, rows, found = _kept(file, tried_now, most, family, line, todo, bars)
-            tried_now += now
-            full = held == len(settings)
-            note = Note(
-                held, full, held == len(todo) and not full, rows, file.stat().st_size, found
-            )
-            if held == len(todo):
-                _write_note(file, asked, note)
+        look = (family, settings, close_of, tuple(bars))
+        now, note = _line(file, look, line, tried_now, most)
+        tried_now += now
         tried += note.held
         finds += note.found
         total += len(settings)
@@ -204,9 +240,30 @@ def _day(
         (
             f"{family}: {done} of {len(lines)} lines done, {tried} settings tried, "
             f"{total - tried} left, {finds} finds earning above nothing after costs, "
-            f"{hours} hours left at this speed{kept}{''.join(passed)}"
+            f"{hours} hours left at this speed{kept}{''.join(passed)}{stopped}"
         ),
     )
+
+
+def _line(
+    file: Path,
+    look: tuple[str, Sequence[tuple[int, ...]], int, tuple[Priced, ...]],
+    line: Line,
+    spent: int,
+    most: int,
+) -> tuple[int, Note]:
+    """(settings tried now, the line's note) of one asking: the kept note, or the line searched."""
+    family, settings, close_of, bars = look
+    asked = hashlib.sha256(repr(look).encode()).hexdigest()
+    if (note := _notes(file).get(asked)) is not None:
+        return 0, note
+    todo = _todo(settings, close_of, file, family, bars)
+    now, held, rows, found = _kept(file, spent, most, family, line, todo, bars)
+    full = held == len(settings)
+    note = Note(held, full, held == len(todo) and not full, rows, file.stat().st_size, found)
+    if held == len(todo):
+        _write_note(file, asked, note)
+    return now, note
 
 
 def _hours(left: int, tried_now: int, started: float) -> str:
@@ -306,7 +363,16 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     ranges = {f: search_waves.settings(f) for f in named or search_waves.GRIDS}
     frames = {n: _sealed(history_bars.reader(home, n)) for n in FRAMES}
     sys.stdout.write(
-        walk(ranges, order(universe.UNIVERSE), daily, folder, most, frames_of=frames) + "\n"
+        walk(
+            ranges,
+            order(universe.UNIVERSE),
+            daily,
+            folder,
+            most,
+            frames_of=frames,
+            seconds=GRIND_STRETCH,
+        )
+        + "\n"
     )
     return 0
 
