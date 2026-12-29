@@ -18,7 +18,7 @@ import sys
 import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import Enum
@@ -209,6 +209,8 @@ class Apart:
     its own client's and the zoo's)."""
 
     holdings: frozenset[str]
+    #: fills (book_parts2._revision) set apart too: what a rehearsal found already made
+    fills: frozenset[str] = field(default=frozenset(), kw_only=True)
 
     def without(self, account: Account) -> Account:
         """The account less the desk's share: what is left is the process's own to judge."""

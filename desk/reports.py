@@ -126,8 +126,11 @@ def converse(wire: BinaryIO, send: paper.Send, door: paper.Door) -> tuple[Execut
 
 
 def read(door: paper.Door, seconds: float | None = None) -> tuple[Execution, ...]:
-    """Every fill the paper broker made on the account today, as the gateway gives them now."""
-    return paper.dial(lambda wire, send: converse(wire, send, door), **paper.waiting(seconds))
+    """Every fill the paper broker made on the account today, as the gateway gives them now, less
+    those the door sets apart."""
+    made = paper.dial(lambda wire, send: converse(wire, send, door), **paper.waiting(seconds))
+    gone = door.apart.fills if door.apart else frozenset()
+    return tuple(e for e in made if _revision(e.execution_id)[0] not in gone)
 
 
 @dataclass(frozen=True)

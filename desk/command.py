@@ -61,6 +61,7 @@ from desk import (
     paper,
     placing,
     pnl,
+    reports,
     rounds,
     running,
     running_notes,
@@ -72,6 +73,7 @@ from desk import (
 from desk import conformance_tape as tape
 from desk import day as days
 from desk.bars_read import one_pass
+from desk.book_parts2 import _revision
 from desk.command_parts import POUND as POUND
 from desk.command_parts import POUND_LOG as POUND_LOG
 from desk.command_parts import Found as Found
@@ -663,6 +665,7 @@ def rehearse(
     today = now.date()
     try:
         before = paper.whole(paper.Door(paper.DESK))
+        made = reports.read(paper.Door(paper.DESK))
     except NAMED as why:
         return False, f"REHEARSAL NO-GO: the account read before the run stalled: {why}."
     open_now = trading(now)
@@ -684,6 +687,7 @@ def rehearse(
     found = Found(
         frozenset(h.name for h in before.holdings if h.shares),
         frozenset(o.broker_id for o in before.orders),
+        fills=frozenset(_revision(e.execution_id)[0] for e in made),
     )
     door = placing.Shut(paper.DESK, found)  #: the account found is not the rehearsal's to see
     desk = _desk(root / REHEARSALS / f"{now:%Y%m%dT%H%M%S}", post, root.parent)
