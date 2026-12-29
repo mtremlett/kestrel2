@@ -96,3 +96,10 @@ def test_a_lone_first_day_of_history_in_another_unit_is_withdrawn(tmp_path: Path
     later = _store(tmp_path / "later", "1 100 101 99 100 102 101 100")
     assert store_repair.main(later, [told[0], str(DAYS[1]), *told[2:]], _unasked) == 1
     assert _read(later) == DAYS  #: the opening day lies outside the stretch named
+
+
+def test_a_day_once_withdrawn_is_not_read_again_by_the_repair(tmp_path: Path) -> None:
+    path = _store(tmp_path / "gone", "1 100 101 99 100 102 101 100")
+    told = [LINE.symbol, str(DAYS[0]), str(DAYS[7]), "WITHDRAW", "WRITE"]
+    assert store_repair.main(path, told, _unasked) == 0
+    assert list(store_repair._closes(path, LINE)) == DAYS[1:]

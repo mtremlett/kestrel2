@@ -29,6 +29,9 @@ class Repaired:
 
 
 MOST_SILENT = 5
+TAKEN_OUT = (
+    "SELECT at FROM withdrawn WHERE venue = ? AND symbol = ? AND span = ? AND at >= ? AND at <= ?"
+)
 SPLICE_GAP = Decimal("0.25")  #: a join whose price moves more than this fraction is a splice
 FEW_SESSIONS = 5  #: a stretch in dollars closes, or opens, within this many sessions
 OLD_DESK = "old desk"  #: every source the old desk's stores gave starts so
@@ -65,11 +68,12 @@ def spliced(store: Path, line: Line) -> tuple[tuple[date, date], ...]:
 
 
 def _closes(store: Path, line: Line) -> dict[date, Decimal]:
-    """Every held daily close of a line, by day."""
+    """Every daily close of a line that is read, by day: a withdrawn row is not."""
     key = (line.venue, line.symbol, bars.DAILY, 0, date.max.toordinal())
     with closing(bars.opened(bars.files(store)[bars.DAILY], reader=True)) as one:
         held = sorted(one.execute(HOLDING, key))
-    return {date.fromordinal(row[0]): Decimal(row[4]) for row in held}
+        gone = {row[0] for row in one.execute(TAKEN_OUT, key)}
+    return {date.fromordinal(row[0]): Decimal(row[4]) for row in held if row[0] not in gone}
 
 
 def dollar_days(store: Path, line: Line) -> tuple[date, ...]:
