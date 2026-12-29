@@ -385,7 +385,8 @@ questions are asked at the next run, oldest day first, and are not asked twice i
 ## 29 Dec: US listing status kept each evening (data-us-listing-status-kept-each-evening-...)
 Decided on his standing ruling ("always go with recommended"). Options: (a) judge each state's answer
 alone; (b) know no symbol until both the listed and the left list have been had. Took (b): half a list
-would read a leaver as never there. A ticker both left and listed again reads as listed; one left twice
+would read a leaver as never there. Both come from one run: a later run
+with only one list leaves the last complete pair standing (blind review of #8754). A ticker both left and listed again reads as listed; one left twice
 takes the later day; a left one told with no day stays in the raw answer only.
 The ruling on data-quality-broker-silence was looked at again: already recorded under 12 Dec; the
 pattern-15 line naming desk/backfill.py is the coordinator's and is not on main, so nothing built.

@@ -623,3 +623,23 @@ def test_a_symbol_listed_again_reads_as_listed_and_half_a_listing_or_an_empty_on
     collector.run(tmp_path, env, NOW + 2 * day, lambda _: b"{}")
     assert "alphavantage-listing: ValueError" in capsys.readouterr().err
     assert collector.listed(tmp_path, NOW + 2 * day) == collector.listed(tmp_path, NOW + day)
+
+
+@pytest.mark.parametrize("refused", ["state=active", "state=delisted"])
+def test_a_later_run_given_only_one_list_leaves_the_last_complete_pair_standing(
+    tmp_path: Path, refused: str
+) -> None:
+    env, day = {"ALPHAVANTAGE_API_KEY": HIDDEN}, timedelta(days=1)
+    collector.run(tmp_path, env, NOW, _ask)
+
+    def moved(address: str) -> bytes:  # AAPL has left and NEWCO listed; one list is refused
+        if refused in address:
+            return b'{"Information": "limit"}'
+        if "state=delisted" in address:
+            return f"{LISTED}\nAAPL,A,NASDAQ,Stock,1980-12-12,2026-11-17,Delisted\n".encode()
+        if "LISTING_STATUS" in address:
+            return f"{LISTED}\nNEWCO,N,NYSE,Stock,2026-11-17,null,Active\n".encode()
+        return _ask(address)
+
+    collector.run(tmp_path, env, NOW + day, moved)
+    assert collector.listed(tmp_path, NOW + day) == {"AAPL": None, "OLDCO": date(2026, 11, 10)}

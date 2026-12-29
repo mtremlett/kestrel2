@@ -607,20 +607,22 @@ def macro(root: Path, series: str, moment: datetime) -> tuple[tuple[date, Decima
 
 def listed(root: Path, moment: datetime) -> dict[str, date | None]:
     """Every American symbol as the collector knew it at a moment: a listed one with no last
-    day, a left one with the day it left. From each list's newest answer fetched by then;
-    until both lists have been had, none is known."""
+    day, a left one with the day it left. From the newest run by then that had both lists, never
+    one list of one run beside the other of another; before such a run, none is known."""
     if moment.tzinfo is None:
         raise ValueError(f"a moment in no time zone: {moment}")
     source = next(source for source in SOURCES if source.name == LISTING_SOURCE)
     address = (root / bars.HISTORY).as_uri() + "?mode=ro"
     with closing(sqlite3.connect(address, uri=True, timeout=bars.WAIT)) as store:
-        newest = store.execute(  # SQLite gives the body of the row that holds the max
-            "SELECT subject, body, max(fetched) FROM raw WHERE source = ? AND fetched <= ?"
-            " GROUP BY subject ORDER BY subject DESC",  # left first: listed again is listed
+        newest = store.execute(  # one run's answers share their fetch time
+            "SELECT subject, body FROM raw WHERE source = ?1 AND fetched = (SELECT fetched"
+            " FROM raw WHERE source = ?1 AND fetched <= ?2 GROUP BY fetched"
+            " HAVING count(DISTINCT subject) = 2 ORDER BY fetched DESC LIMIT 1)"
+            " ORDER BY subject DESC",  # left first: listed again is listed
             (source.name, moment.astimezone(UTC).isoformat()),
         ).fetchall()
     symbols: dict[str, date | None] = {}
-    for state, body, _ in newest if len(newest) == 2 else ():
+    for state, body in newest:
         for fact in source.read(state, source.parse(body), moment.date()):
             last = date.fromisoformat(fact.at) if fact.at else None
             held = symbols.get(fact.subject)
