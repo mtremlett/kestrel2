@@ -67,7 +67,12 @@ DECEMBER = (
     Fault(9, "16 to 18 Dec: unbooked order-test shares left three mornings not clean"),
     Fault(10, "18 to 21 Dec: the loss limit could not be judged after a withheld day", _LEDGER),
     Fault(11, "21 Dec: a price check went falsely red, pence set against pounds"),
-    Fault(12, "21 Dec: a sale was accepted and never filled, and London's order tests stopped"),
+    Fault(
+        12,
+        "21 Dec: a sale was accepted and never filled, and London's order tests stopped",
+        "tests/unit/test_rehearse_december_unfilled_sale.py::test_a_sale_accepted_and_never_"
+        "filled_twice_never_stops_londons_order_tests",
+    ),
     Fault(13, "21 Dec: the zoo rules judged nothing, with no fresh bar"),
     Fault(
         14,

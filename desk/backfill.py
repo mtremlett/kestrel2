@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 from urllib.request import urlopen
 
-from desk import archive, backfill_dollars, bars, history, keeper, paper, store, venues
+from desk import archive, backfill_dollars, bars, fallbacks, history, keeper, paper, store, venues
 from desk.bars import Source
 from desk.lines import POLLED_LINES, POUND, Line
 from desk.store import ASTRAY, Bar, Refused
@@ -86,13 +86,15 @@ def fill(
             bar.day == day for bar in _held(path, line)
         ):  # a day the one calendar names shut is never asked for
             continue
-        why, empty = [], bool(asks)
+        why, empty = list[str](), bool(asks)
         for source, ask in asks:
             answer = ask(line, day)
             got = _accepted(path, line, day, answer, today)
             if isinstance(got, Bar):
                 if _land(path, line, source, got):
                     wrote.append(f"{line.symbol} {day}: {source.value}")
+                    if why:  # a lower source filled it: the higher ones' own words are kept
+                        fallbacks.keep(path, line, day, source, why)
                     break
                 got = "the store would not take it over the broker's bar"
             why.append(f"{source.value}: {got}")
