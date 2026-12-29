@@ -610,7 +610,8 @@ def test_a_step_that_fails_tells_him_once_and_is_an_error_and_a_silent_gateway_i
             _step(monkeypatch, broken, now, [MADE, END])
     assert book.fills(broken.root) == (FILL,) and len(book.switch(broken.root)) == 2
     assert not (clearance.checks(broken.root) or day.records(broken.root))
-    _, fill, failed, _ = _told(bell)  # the morning, its fill, one line in his words, the evening's
+    _, fill, failed, _, why = _told(bell)  # morning, fill, his line, evening, why no record
+    assert why.endswith("a step of the desk failed")
     assert fill.startswith(
         "09:05 UK · IITU · bollinger_pullback · BUY · 26 shares · 37.55 · Bollinger"
     )
