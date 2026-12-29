@@ -359,3 +359,10 @@ gap data-quality-broker-silence lists docs/FAILURE_PATTERNS.md, which no lane ma
 coordinator writes the pattern-15 twin line naming `desk/backfill.py` on main, then the box's
 files become desk/backfill.py, tests/unit/test_backfill.py and the fix is reopened from
 1b68873b". Main already holds that line (the entry above): nothing left to build here.
+
+## 29 Dec: past dividends asked by the evening collection
+Options: every company each evening (refused: the free tier's calls are few), or the one company
+whose turn it is for its past earnings (taken). An empty list is kept as "has paid none"; a
+rate-limit note is loud. A declaration after the ex-dividend day, or an amount that is no payment,
+refuses that company's whole answer by name. His ruling on data-quality-broker-silence ("always
+go with recommended"): already met on main, nothing changed.
