@@ -38,10 +38,10 @@ def _fixed(found: Searched) -> list[Row]:
 
 def _turns(buy: grid_mtf.Bools, sell: grid_mtf.Bools, lag: int) -> object:
     """The deciding hours over a rising price, where no stop is ever hit."""
-    from lab import grid, grid_mtf_search
+    from lab import grid_mtf_search
 
     rising = [bar for n in (100, 101) for bar in _session(date(2024, 1, n - 99), float(n))]
-    return grid_mtf_search._decided(buy, sell, lag, grid.prices(rising[: len(buy)]), Overlay.FIXED)
+    return grid_mtf_search._decided([(buy, sell, lag)], rising[: len(buy)])[0][Overlay.FIXED]
 
 
 def test_the_forty_two_hourly_pairs_are_searched_on_a_line_after_costs_with_every_try_told() -> (

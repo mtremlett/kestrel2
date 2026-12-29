@@ -515,7 +515,7 @@ Decided = (
 )  #: the bars each buy and sale was decided on, or why not
 
 
-def stopped(rule: tuple[grid.Bools, grid.Bools], p: grid.Prices, stop: Overlay) -> Decided:
+def _stopped(rule: tuple[grid.Bools, grid.Bools], p: grid.Prices, stop: Overlay) -> Decided:
     """One setting's trades under one of his stops, or why floating point could not call them."""
     try:
         return grid.trades(grid.overlaid(rule, p, stop))
@@ -553,8 +553,19 @@ def family(
     if strong is not None:
         enter = enter & strong
     return [
-        {s: stopped((enter[n], stay[n]), p, s) for s in STOP_BLOCKS} for n in range(len(settings))
+        {s: _stopped((enter[n], stay[n]), p, s) for s in STOP_BLOCKS} for n in range(len(settings))
     ]
+
+
+def under_stops(
+    bars: Sequence[Bar | Timed], rules: Sequence[tuple[grid.Bools, grid.Bools]]
+) -> list[dict[Overlay, Decided]]:
+    """Each already worked rule's trades under each of his stops, from the fast engine."""
+    try:
+        p = grid.prices(bars)
+    except grid.TooClose as fault:
+        return [dict.fromkeys(STOP_BLOCKS, str(fault)) for _ in rules]
+    return [{s: _stopped(rule, p, s) for s in STOP_BLOCKS} for rule in rules]
 
 
 def _nights(cell: Cell, bars: Sequence[Bar]) -> tuple[Trade, ...]:

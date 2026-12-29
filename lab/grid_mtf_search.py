@@ -14,7 +14,7 @@ import numpy as np
 
 from desk import bars as store
 from desk.spans import EPOCH, Timed
-from lab import cell, grid, grid_mtf, history_bars, universe
+from lab import cell, grid_mtf, history_bars, universe
 from lab.grid_search import LEG, Trade, day_of, trades_of
 from lab.presets import STOP_BLOCKS, Overlay
 
@@ -43,19 +43,25 @@ class Searched(NamedTuple):
 
 
 def _decided(
-    buy: grid_mtf.Bools, sell: grid_mtf.Bools, lag: int, prices: grid.Prices, stop: Overlay
-) -> cell.Decided:
-    """The deciding hours of each buy and sale under the stop, or why it could not be called. A
-    buy is a turn to true with no sell that hour; the stop or the sell takes it out. A daily rule
-    is known the hour before `at`; an hourly one, read from the hour's own close, decides at `at`,
-    so its fill is the next open. A stop is set and walked from the close of the hour `at`."""
-    entry = buy & ~np.r_[False, buy[:-1]] & ~sell
-    held = cell.stopped((entry, ~sell), prices, stop)
-    return held if isinstance(held, str) else [(bought - lag, sold) for bought, sold in held]
+    made: Sequence[tuple[grid_mtf.Bools, grid_mtf.Bools, int]], hours: Sequence[Timed]
+) -> list[dict[Overlay, cell.Decided]]:
+    """The deciding hours of each (buy, sell, lag) under each stop, or why they could not be
+    called. A buy is a turn to true with no sell that hour; the stop or the sell takes it out. A
+    daily rule is known `lag` hours before the hour its stop is set and walked from, that hour's
+    close; an hourly one, read from the hour's own close, lags none, so its fill is the next
+    open."""
+    rules = [(buy & ~np.r_[False, buy[:-1]] & ~sell, ~sell) for buy, sell, _ in made]
+    return [
+        {
+            stop: held if isinstance(held, str) else [(b - lag, s) for b, s in held]
+            for stop, held in by_stop.items()
+        }
+        for (_, _, lag), by_stop in zip(made, cell.under_stops(hours, rules), strict=True)
+    ]
 
 
 def _row(
-    pair: grid_mtf.Pair, stop: Overlay, trades: tuple[Trade, ...], hours: Sequence[Timed], cut: date
+    pair: grid_mtf.Pair, stop: str, trades: tuple[Trade, ...], hours: Sequence[Timed], cut: date
 ) -> Row:
     """The pair's trades under the stop with what a pound became, each side of the `cut` day."""
     earlier = later = 1.0
@@ -66,7 +72,7 @@ def _row(
             earlier *= made_of
         else:
             later *= made_of
-    return Row(pair, stop.value, trades, earlier * later - 1, earlier - 1, later - 1)
+    return Row(pair, stop, trades, earlier * later - 1, earlier - 1, later - 1)
 
 
 def search(hours: Sequence[Timed], days: Sequence[date], daily_close: Sequence[float]) -> Searched:
@@ -80,21 +86,15 @@ def search(hours: Sequence[Timed], days: Sequence[date], daily_close: Sequence[f
     made = grid_mtf.signals(hours, days, daily_close)
     traded = sorted({day_of(bar) for bar in hours})
     cut = traded[len(traded) // 2]
-    try:
-        prices: grid.Prices | str = grid.prices(hours)
-    except grid.TooClose as fault:
-        prices = str(fault)
+    lags = [0 if pair[0].startswith("strength") else 1 for pair in grid_mtf.PAIRS]
+    asked = [(*made[pair], lag) for pair, lag in zip(grid_mtf.PAIRS, lags, strict=True)]
     rows = []
-    for pair in grid_mtf.PAIRS:
-        lag = 0 if pair[0].startswith("strength") else 1
-        for stop in STOP_BLOCKS:
-            decided = (
-                prices if isinstance(prices, str) else _decided(*made[pair], lag, prices, stop)
-            )
+    for pair, by_stop in zip(grid_mtf.PAIRS, _decided(asked, hours), strict=True):
+        for stop, decided in by_stop.items():
             if isinstance(decided, str):
                 rows.append(Row(pair, stop.value, (), None, None, None, decided))
                 continue
-            rows.append(_row(pair, stop, trades_of(decided, opens), hours, cut))
+            rows.append(_row(pair, stop.value, trades_of(decided, opens), hours, cut))
     return Searched(tuple(rows), len(rows), cut)
 
 
