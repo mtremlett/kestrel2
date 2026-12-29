@@ -1035,13 +1035,15 @@ def ship(
     do: Callable[[list[str]], object],
     branch: str,
     proof: Callable[[str, list[str]], list[str]] = lambda *_: [],
+    freshen: Callable[[], None] = lambda: None,
 ) -> int:
     """ONE COMMAND TO SHIP: refused, with nothing done, when a changed path is outside the Claim,
     the session's text has no `Ticks:` line (a landing could tick nothing), or the check of
     ship_steps is red; else the changed paths alone are committed, pushed with their errors shown,
     and the pull request opened with its Claim line first, then the session's own text (Ticks,
     Status, Scoreboard, Decisions). `proof` runs last before the commit: a fix or feature
-    whose new tests all pass on main's code is refused there (seen_failing). No label: the
+    whose new tests all pass on main's code is refused there (seen_failing). `freshen` runs
+    between the commit and the push: main merged in (with_main). No label: the
     runner arms a lane's pull request."""
     if stray := outside(paths, claim):
         print(f"\nSHIP REFUSED: outside the Claim: {', '.join(stray)}")
@@ -1056,6 +1058,7 @@ def ship(
     body = "\n".join([f"Claim: {', '.join(claim)}", "", *lines, *proof(title, paths)]) + "\n"
     do(["git", "add", "--", *paths])
     do(["git", "commit", "-m", title, "--", *paths])
+    freshen()
     do(["git", "push", "origin", f"HEAD:{branch}"])  # never -u: it rewrites the shared .git/config
     do(["gh", "pr", "create", "--base", "main", "--head", branch, "--title", title, "--body", body])
     return 0
@@ -1151,6 +1154,19 @@ def said_for(title: str, body: str | None, ticks: str, env_ticks: str) -> str:
 def _do(command: list[str]) -> None:
     """One step of shipping, its output and errors shown; a failure stops the ship loudly."""
     subprocess.run(command, cwd=ROOT, check=True)  # noqa: S603
+
+
+def with_main() -> None:
+    """Today's main merged into the branch, so GitHub's first check is of code the train can land.
+    On 28 and 29 Dec 26 of 28 lane changes were pushed behind main: the train merged it in minutes
+    later, and the check already running was thrown away. A conflict, or GitHub not answering,
+    leaves the branch as it was; the train merges main in then, as before."""
+    try:
+        _git("fetch", "-q", "origin", "main")
+        _git("merge", "-q", "--no-edit", "origin/main")
+    except subprocess.CalledProcessError:
+        subprocess.run(["git", "merge", "--abort"], cwd=ROOT, check=False, capture_output=True)  # noqa: S603, S607
+        print("\nmain was not merged in (a conflict, or no answer): pushed as it stands")
 
 
 def tidy(paths: list[str]) -> None:
@@ -1532,7 +1548,7 @@ def _ship_asked(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
     #: the guards judge the title and the box it ticks before its commit and pull request exist
     os.environ.update(KESTREL2_TITLE=args.ship, KESTREL2_BODY=said)
     fetch_seconds()
-    return ship(args.ship, args.claim, paths, said, _in_turn, _do, branch, _proof)
+    return ship(args.ship, args.claim, paths, said, _in_turn, _do, branch, _proof, with_main)
 
 
 def main(argv: list[str] | None = None) -> int:
