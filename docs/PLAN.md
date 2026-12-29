@@ -1002,6 +1002,11 @@ check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1,
   {id: paper-days-code-told-once-in-whole-words; outcome: fl; goal: enabler; files: desk/running_say.py, tests/unit/test_running_say_code_words.py; evidence: his-2026-12-23; check: tests/unit/test_running_say_code_words.py::test_the_days_code_is_told_once_in_words_that_stand_without_the_code}
 - [x] **A restore of the desk's records is owed every 28 days, so the A-GATE's backup drill is never over 30 days old**
       {id: paper-restore-drill-owed-each-month; outcome: ag; goal: AG; files: desk/records_kept.py, tests/unit/test_records_kept_monthly.py, tests/unit/test_records_kept.py; evidence: his-2026-12-22; check: tests/unit/test_records_kept_monthly.py::test_a_restore_is_owed_again_before_the_last_one_is_thirty_days_old}
+- [ ] **The day's order test comes round to a dear share, a cheap share and London's dollar-priced line, not only the line that trades the most money** Part of RB-1115, its part on every kind of line the desk trades
+      Must be true: on each market the line the day's order test buys is chosen by a written rota counted in that market's sessions from 29 December: the line that trades the most money, then the dearest share in pounds, then the cheapest, then a dollar-priced line where the market also has pound-priced ones. Never by chance. A turn with no line of its kind takes the busiest. Lines the desk holds are still left alone, sizes stay one share, and a soak's drawn line is as now.
+      Seen failing: on 28 Dec the operator asked for order tests more varied than they are; on 29 Dec the day's test still takes the busiest plain line every time, so a fault in a dollar-priced or very dear line is first met by a real paper order.
+      Done when: the test plans the order test over four London sessions in a row and sees the busiest, the dearest, the cheapest and the dollar-priced line each bought once.
+      {id: paper-order-test-comes-round-to-each-kind-of-line; outcome: fl; goal: FL; files: desk/conformance_parts.py, tests/unit/test_conformance_kinds.py; evidence: his-2026-12-28; check: tests/unit/test_conformance_kinds.py::test_four_sessions_buy_the_busiest_the_dearest_the_cheapest_and_the_dollar_line}
 
 ## Phase 4 — the ladder
 
