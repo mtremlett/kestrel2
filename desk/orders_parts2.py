@@ -1,4 +1,5 @@
-"""orders_parts2 - the pre-trade gate's helper checks (loss limits, underlying cap, correlation),
+"""orders_parts2 - the pre-trade gate's helper checks (loss limits, half size after a
+big fall, underlying cap, correlation),
 the daily returns the correlation gate reads, and the refusal they raise; desk.orders gives
 them to its callers."""
 
@@ -8,7 +9,15 @@ from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING
 
 from desk.lines import Line
-from desk.risk import Exposure, Standing, correlated_with, loss_limit, underlying_limit
+from desk.orders_size import room
+from desk.risk import (
+    Exposure,
+    Standing,
+    correlated_with,
+    loss_limit,
+    restart_size,
+    underlying_limit,
+)
 from desk.store import Bar
 
 if TYPE_CHECKING:
@@ -23,7 +32,8 @@ class Refused(Exception):
 def _within_limits(
     order: Order, settings: Settings, held: Mapping[str, int], standing: Standing
 ) -> None:
-    """Refuses a buy past a loss limit, or a new line past the day's count, naming the limit."""
+    """Refuses a buy past a loss limit, a new line past the day's count, or a buy over half
+    size while buying is new after a big fall, naming the limit."""
     reached = loss_limit(standing, settings.capital, settings.day_loss, settings.week_loss)
     if reached is not None:
         raise Refused(f"{order.order_id}: no buy past {reached}")
@@ -31,6 +41,28 @@ def _within_limits(
         raise Refused(
             f"{order.order_id}: {standing.new_lines} new lines entered today, the limit is "
             f"{settings.new_lines} a day"
+        )
+    _within_restart_size(order, settings, held, standing)
+
+
+def _within_restart_size(
+    order: Order, settings: Settings, held: Mapping[str, int], standing: Standing
+) -> None:
+    """Refuses a buy that takes its line, the shares held counted, past the part of its room
+    (orders_size.room) that risk.restart_size allows after a big fall: the value of the shares,
+    charges apart, as the underlying cap counts them. A book that never restarted is not asked."""
+    if (back := standing.resumed) is None:
+        return
+    share = restart_size(
+        days_since_restart=back.days_since_restart,
+        worth=back.worth,
+        restarted_at=back.restarted_at,
+    )
+    value = (order.quantity + held.get(order.line.symbol, 0)) * order.price * order.fx
+    if value > (allowed := room(order.line, settings) * share):
+        raise Refused(
+            f"{order.order_id}: {value} pounds of {order.line.symbol}, over the {allowed} pounds "
+            f"allowed {back.days_since_restart} trading days after buying began again"
         )
 
 
