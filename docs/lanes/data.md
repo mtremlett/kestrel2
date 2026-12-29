@@ -395,4 +395,15 @@ was, so the spike days print after the dollar days. A first or last held day is 
 His ruling on data-quality-broker-silence ("always go with recommended"): already met on main,
 nothing changed.
 
+## 29 Dec: US listing status kept each evening (data-us-listing-status-kept-each-evening-...)
+Decided on his standing ruling ("always go with recommended"). Options: (a) judge each state's answer
+alone; (b) know no symbol until both the listed and the left list have been had. Took (b): half a list
+would read a leaver as never there. Both come from one run: a later run with only one list leaves
+the last complete pair standing (blind review of #8754). A ticker both left and listed again reads
+as listed; one left twice takes the later day; a left one told with no day, or in a row cut short
+before it, stays in the raw answer only.
+His ruling, "always go with recommended", on data-quality-broker-silence, handed again as
+"runner ops: claim gap ... the fix is reopened from 1b68873b": the pattern-15 line naming
+`desk/backfill.py` is on main, the box is ticked and its check is on main: nothing to reopen.
+
 **29 Dec, data-audit-names-untraded-days-between-traded-days:** Decided on his standing ruling ("always go with recommended"). "The broker's" means IBKR paper and the old desk's two ibkr_store sources; every other source is free. "Day before and after" are the held days either side. A run of two or more untraded days is not named (the box asks both sides traded). Also the ruling handed over for data-quality-broker-silence: nothing to build, the pattern-15 twin line naming `desk/backfill.py` and `test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it` are on main. Check: `test_the_audit_names_a_free_sources_untraded_day_between_two_traded_days`.
