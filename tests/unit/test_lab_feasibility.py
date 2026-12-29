@@ -198,6 +198,8 @@ def test_the_a_gate_is_told_as_criteria_met_of_six_and_first_light_meets_only_it
     assert "signature" in none.criteria[-1].name
     assert none.says().startswith("A-GATE: 0 of 6")
     assert sixty.says().startswith("A-GATE: 2 of 6")
+    missed = feasibility.gate(Streak(0, TODAY, 3, 2), {}, 15, TODAY).criteria[0]
+    assert missed.met, "ten in a row once reached stays reached: the sessions after it are the next"
 
 
 @pytest.mark.parametrize("name", sorted(DRILLED))

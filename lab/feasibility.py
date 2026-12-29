@@ -127,7 +127,8 @@ def gate(first_light: streak.Streak, kept: Mapping[str, date], lived: int, today
     """The six criteria (NORTH_STAR G2), each from its own record: the run of counted days, the
     day each drill was last kept and December's faults the rehearsals live. One with no record to
     read is never met, and his signature never is."""
-    one = Criterion("FIRST-LIGHT", first_light.reached, first_light.says())
+    once = first_light.reached or first_light.after > 0  #: ten in a row, now or before
+    one = Criterion("FIRST-LIGHT", once, first_light.says())
     sixty = Criterion(
         "sixty more paper sessions",
         first_light.sixty_met,
