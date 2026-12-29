@@ -1,7 +1,18 @@
 import numpy as np
+import pytest
 
 from desk.grimes import GRIMES
-from lab import card_rows, judge_book, judge_luck, judge_tries, rulebook, search_door, variants
+from lab import (
+    card_rows,
+    judge_board,
+    judge_book,
+    judge_luck,
+    judge_rung_market,
+    judge_tries,
+    rulebook,
+    search_door,
+    variants,
+)
 from lab.judge_strategies import EIGHT
 
 
@@ -32,3 +43,20 @@ def test_a_catalogue_rules_luck_mark_counts_every_rule_and_setting_and_193_rules
         planted = judge_book.Book((), days, ())
         got = judge_luck.read(planted, 0.0, 100, mark)
         assert isinstance(got, judge_luck.Read) and got.figure < mark
+
+
+def test_real_money_asks_one_fixed_bar_and_just_under_it_fails_whatever_was_tried(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """His 28 Dec (O860): 3.0 errors beyond what it holds passes and a hair less fails, and the
+    board asks that same figure of every strategy however high luck's told mark has risen. A gain
+    under 1% a year fails still, however sure it is."""
+    for errors, a_year, stands in ((2.999, 0.02, False), (3.0, 0.02, True), (9.0, 0.009, False)):
+        monkeypatch.setattr(judge_rung_market, "left", lambda _, got=(errors, a_year): got)
+        for told in (3.16, judge_tries.mark(1_400), judge_tries.mark(100_000)):
+            rungs = judge_board._marked(judge_board.BOARD_RUNGS, told, judge_rung_market.REAL_MONEY)
+            up = {r.name: dict(r.marks) for r in rungs}
+            assert up["market"] == {"left": 3.0} and up["luck"] == {"mark": told}
+            assert up["years"] == {"floor": 0.0, "worst": -2.0}
+            got = judge_rung_market.holdings(None, up["market"])  # type: ignore[arg-type]
+            assert got is stands, (errors, a_year, told)

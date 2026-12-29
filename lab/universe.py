@@ -319,6 +319,9 @@ YARDSTICKS = _lines("LSE", "ISF")
 BROADS = _lines("US", "EWU DBC DBA DBB DBE DBP FXF FXY FXE UUP FEZ PALL ICF RWX IEV GSG")
 BROADS += _lines("LSE", "VUSA SGLN IWDP ERNS XMWX")
 BROADS += _lines("LSE", "IDTL EIMI CBU7 CMOD", currency="USD")
+#: The plan's core, studied and never traded (RB-517): bonds hedged to the pound, gilt funds of
+#: short, ordinary and index-linked kinds, and a sterling cash fund.
+BROADS += _lines("LSE", "AGBP VAGP IGLS IGLT INXG CSH2")
 #: The American funds waiting strategy cards read (root-blocker rows 515, 659, 660): country funds,
 #: the petrol fund, two times funds and, signed as ProShares' fund pages state them, inverse ones.
 BROADS += _lines("US", "UGA EWA EWD EWH EWK EWL EWM EWN EWO EWP EWQ EWS EWW EZA EPI EIS ECH TUR")
@@ -464,6 +467,8 @@ REFERENCE_SERIES += _lines("US", "^VIX ^VIX3M ^VVIX ^GSPC ^IXIC ^NDX ^DJI ^RUT")
 REFERENCE_SERIES += _lines("US", "ES=F ZN=F GC=F ZS=F 6A=F 6B=F 6C=F 6E=F 6S=F")
 #: The US Treasury yield curve: three months, five, ten and thirty years, in percent.
 REFERENCE_SERIES += _lines("US", "^IRX ^FVX ^TNX ^TYX")
+#: Brent's front future, the dollar index, bond volatility and the nine-day VIX.
+REFERENCE_SERIES += _lines("US", "BZ=F DX-Y.NYB ^MOVE ^VIX9D")
 
 
 def keep_series(root: Path, day: date, ask: Callable[[Line, date], tuple[Bar, ...]]) -> str:

@@ -559,3 +559,32 @@ def test_a_stop_rises_only_to_a_level_one_per_cent_under_the_price() -> None:
     assert t.look("107", gap=GAP, dip=D("0.1")).mind.stop == D(99)
     near = t.look("112", gap=replace(GAP, high=D(112)), dip=D("0.005"))  #: would be 111.44
     assert near.mind.stop == D(99)
+
+
+def test_the_first_take_profit_lifts_the_stop_to_what_he_paid_even_by_less_than_one_per_cent() -> (
+    None
+):
+    """29 Dec: a fund past its first take-profit kept a stop a hair under what he paid."""
+    t = Told((("99.5", 9),))
+    t.seen = replace(t.seen, held=replace(HELD, shares=D(9)), plan=_plan("99.5"))
+    t.look("102")
+    assert t.mind is not None and t.mind.stop == D("99.5")
+    t.look("102", plan=_plan("99.9"))
+    assert t.mind.stop == D("99.5"), "a small rise from the daily bars alone was told"
+    one = t.look("104", plan=_plan("103.5"))  #: the daily stop is too near the price to be used
+    assert t.mind.stop == D(100), "past its first take-profit its stop is still under his cost"
+    assert (one.order.kind, one.order.shares, one.order.level) == (Kind.THIRD, D(3), D(100))
+    t.held(6)
+    t.stops((("99.5", 6),))
+    left = t.look("104").order
+    assert (left.kind, left.shares, left.level) == (Kind.SET, D(6), D(100))
+    assert left.cancel == (D("99.5"),), "two stops would stand on the same shares"
+    t.stops((("100", 6),))
+    assert t.look("104").order.kind is Kind.NOTHING
+    locked = t.look("104", plan="its store is locked", stops=((D("99.5"), D(6)),)).order
+    assert (locked.kind, locked.level) == (Kind.SET, D(100)), "no plan read, and 99.5 counted"
+    t = Told((("99.5", 6),))  #: his own stop leaves the third free, and is still under his cost
+    t.seen = replace(t.seen, held=replace(HELD, shares=D(9)), plan=_plan("99.5"))
+    t.look("102")
+    words = utter(t.look("104"))
+    assert "cancel your stop order at £99.50; 3) set a new stop at £100.00 for the 6" in words

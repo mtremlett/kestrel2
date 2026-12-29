@@ -22,6 +22,7 @@ from desk.book_parts2 import swap
 from desk.broker import Broker, Crash, Disconnected, Fill, Pretend, Restopping
 from desk.command import CAPITAL
 from desk.command import ROOT as DESK
+from desk.conformance_tape import ROTA_FROM
 from desk.halt import Blocker, Stopped
 from desk.lines import LINES, REFERENCE, Line
 from desk.orders import Order, Refused, Sale, Settings, order_id_of, size
@@ -419,6 +420,29 @@ def _draw(rng: random.Random) -> tuple[tuple[int, ...], int]:
     return (*slots, 3, 3), moves
 
 
+def _turn(bars: Mapping[Line, Bar], fx: Mapping[str, Decimal], today: date) -> Line:
+    """The session's line, by a written rota of the market's sessions, never by chance: of the
+    plain lines the one that traded the most money, the dearest share in pounds, the cheapest,
+    a dollar-priced one where pound-priced ones are listed too, and the geared line that traded
+    the most (RB-1115). No line of a turn's kind, or before the rota: the busiest."""
+
+    def money(x: Line) -> Decimal:
+        return bars[x].close * bars[x].volume * fx[x.currency]
+
+    def price(x: Line) -> Decimal:
+        return bars[x].close * fx[x.currency]
+
+    plain = [x for x in bars if x.leverage == 1] or list(bars)
+    geared = [x for x in bars if x.leverage > 1]
+    busiest = max(plain, key=money)
+    dollar = [x for x in plain if x.currency == "USD"]
+    other = max(dollar, key=money) if dollar else busiest  #: all dollar: that is the busiest
+    turns = [busiest, max(plain, key=price), min(plain, key=price), other]
+    turns.append(max(geared, key=money) if geared else busiest)
+    held = venues.sessions(busiest.venue, ROTA_FROM, today)
+    return turns[max(len(held) - 1, 0) % len(turns)]
+
+
 def plan(
     lines: Sequence[Line],
     refused: Line,
@@ -428,8 +452,8 @@ def plan(
     home: Path,
     seed: int | None = None,
 ) -> Plan:
-    """The run's orders: on the line given that traded the most money in its last session (or,
-    given a seed, the line that seed draws of them, the same line for the same seed and lines),
+    """The run's orders: on the line given whose turn the session is (_turn) (or, given a seed,
+    the line that seed draws of them, the same line for the same seed and lines),
     sized at its close by the desk's own sizer (a line with no bar of the session before, or one
     with no price of today or one the sizer refuses (trading under its stop) is left out; none left,
     the first refusal that is no outage is raised, or every line's when none has a price of today);
@@ -440,9 +464,9 @@ def plan(
         raise ValueError("the broker lists no plain line of the market for the run to trade")
     found = _found(lines, today, fx, home)
     bars = {line: bar for line, (bar, _) in found.items()}
-    line = max(bars, key=lambda line: bars[line].close * bars[line].volume * fx[line.currency])
+    line = _turn(bars, fx, today)
     rng = random.Random(seed)  # noqa: S311 - a drawn line and order, no secret
-    if seed is not None:  #: a soak's round, drawn so the rounds reach every plain line
+    if seed is not None:  #: a soak's round, drawn so the rounds reach every line
         line = rng.choice(sorted(bars, key=lambda line: line.symbol))
     draw, moves = _draw(rng) if seed is not None else (DEFAULT_DRAW, 1)
     its = line.venue.lower() + stamp  #: each run names its orders its own: the refusal's too

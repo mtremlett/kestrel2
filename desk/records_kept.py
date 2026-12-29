@@ -1,4 +1,4 @@
-"""backup - the fill ledger and the day records copied twice, and a restore drilled each quarter
+"""backup - the fill ledger and the day records copied twice, and a restore drilled every 28 days
 (DQ-05, DQ-09). Every csv the desk keeps (ledger, records, stops...) and his fall release are
 copied whole into a stamped folder in two places, each with the hash of every file; his own
 backup of PYTHON carries both off the PC (the first beside the data folder's `backup`, the
@@ -6,7 +6,7 @@ second a sibling of the data folder). A
 copy is built under a name of its own and named only when complete. The drill restores the newest
 copy into a scratch folder, checks every hash, opens the book from it (`answer`: holdings, cash,
 stops, halts; a record the book needs and the copy lacks is named), and is logged; it falls due
-after 92 days. The desk never writes to E:."""
+after 28 days. The desk never writes to E:."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from desk.book_parts2 import LEDGER, STOPS, fills, levels
 from desk.day_parts import FALL_RELEASE
 from desk.halt import BLOCKED
 
-SUMS, DRILLS, KEEP, QUARTER = "SHA256SUMS", "drills.log", 30, timedelta(days=92)
+SUMS, DRILLS, KEEP, DRILL_EVERY = "SHA256SUMS", "drills.log", 30, timedelta(days=28)
 STAMP = "%Y%m%dT%H%M%SZ"
 FIRST, SECOND = "backup_records", "kestrel2_backup"  #: folder names: in the data folder, beside it
 
@@ -86,7 +86,7 @@ def back_up(root: Path, now: datetime, data: Path) -> tuple[Path, Path]:
 
 
 def drill_due(data: Path, now: datetime) -> bool:
-    """True when no restore drill is logged, or the last was 92 or more days ago."""
+    """True when no restore drill is logged, or the last was 28 or more days ago."""
     log = data / FIRST / DRILLS
     if not log.is_file():
         return True
@@ -95,7 +95,7 @@ def drill_due(data: Path, now: datetime) -> bool:
         last = datetime.strptime(words[-1], STAMP).replace(tzinfo=UTC)
     except (IndexError, ValueError) as error:
         raise ValueError(f"{log} ends with no drill moment in the form {STAMP}") from error
-    return now - last >= QUARTER
+    return now - last >= DRILL_EVERY
 
 
 def drill(data: Path, now: datetime, scratch: Path) -> int:

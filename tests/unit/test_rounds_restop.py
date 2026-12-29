@@ -15,7 +15,7 @@ import pytest
 import test_placing as tp
 from test_paper import AAPL_STOP
 from test_reports import AAPL, CENT, IITU
-from test_running import DAY, DIP, FLAT_, ID, MON, RATES, VOLUME, WEEK, _desk
+from test_running import DAY, DIP, FLAT_, MON, RATES, VOLUME, WEEK, _desk
 
 from desk import (
     bar_rounds,
@@ -46,7 +46,10 @@ from desk.paper import Account, Holding, Resting
 from desk.placing import NotCancelled, Stop, Unprotected
 from desk.rollup import Candle
 from desk.store import Bar
-from desk.strategy import Action
+from desk.strategy import STRATEGIES, Action
+
+#: a desk buy under a rule outside the five: it keeps its trail and its thirds
+OUTSIDE = "20261113-ema_9_21-IITU"
 
 
 def test_a_round_moves_each_held_lines_stop_under_its_fill_once(
@@ -149,7 +152,7 @@ def test_a_round_sells_a_third_of_a_desk_holding_at_1r_and_tells_a_refused_one(
     for on in (bought, MON.date()):
         book.record_rates(tmp_path, on, {"GBP": Decimal(1)})
     broker.open(bought)
-    buy = Order(ID, IITU, 9, Decimal(40), Decimal(1), Decimal(36), session=bought)
+    buy = Order(OUTSIDE, IITU, 9, Decimal(40), Decimal(1), Decimal(36), session=bought)
     book.send(tmp_path, broker, buy, Settings(Decimal(4750)))
     broker.open(MON.date())
     sales: list[Sale] = []
@@ -164,7 +167,7 @@ def test_a_round_sells_a_third_of_a_desk_holding_at_1r_and_tells_a_refused_one(
     rounds._round(_desk(tmp_path, IITU=bars)[0], broker, "LSE", MON, step=step)  # type: ignore[arg-type]
     assert book.positions(tmp_path)["IITU"] == held
     words = running_notes.notes(tmp_path)[-1].words
-    assert f"{ID}-tp1-d{bars[-1].day:%Y%m%d}, {told}" in words
+    assert f"{OUTSIDE}-tp1-d{bars[-1].day:%Y%m%d}, {told}" in words
     assert [s.order_id for s in step] == [s.order_id for s in sales]  #: counted in the cap
     with pytest.raises(Refused, match="was not drilled"):  #: dated as Paper's rule wants
         tp._paper(tmp_path, MON).place(sales[0])
@@ -181,11 +184,11 @@ def test_a_pass_after_the_close_moves_the_stop_and_sends_no_part_filled_third_ag
     bought, today = FLAT_[-3].day, FLAT_[-1].day
     up = (*FLAT_[:-1], Bar(today, *(Decimal(45),) * 4, VOLUME))
     fills = [
-        Fill("1", ID, "IITU", 9, Decimal(40), bought),
-        Fill("2", f"{ID}-tp1-d{today:%Y%m%d}", "IITU", -2, Decimal(45), today),
+        Fill("1", OUTSIDE, "IITU", 9, Decimal(40), bought),
+        Fill("2", f"{OUTSIDE}-tp1-d{today:%Y%m%d}", "IITU", -2, Decimal(45), today),
     ]
     keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, fills)])
-    keep(tmp_path / book.STOPS, [book.LEVELS, (f"{ID}-stop", Decimal(36))])
+    keep(tmp_path / book.STOPS, [book.LEVELS, (f"{OUTSIDE}-stop", Decimal(36))])
     sold, moved = list[str](), list[str]()
 
     def sent(_r: Path, _b: object, sale: Sale, *_: object, **__: object) -> book.Sent:
@@ -594,7 +597,7 @@ def test_a_broker_fault_on_one_lines_profit_names_it_and_every_other_line_goes_o
     named and owed, and nothing is raised."""
     bought, today, names = LEVEL[0].day, LEVEL[-1].day, "ABC"
     lines = [Line(n, "LSE", "GBP", 1) for n in names]
-    ids = {n: f"{bought:%Y%m%d}-rsi2_pullback-{n}" for n in names}
+    ids = {n: f"{bought:%Y%m%d}-ema_9_21-{n}" for n in names}
     rows = [Fill(f"x-{n}", ids[n], n, 9, Decimal(44 if n == "C" else 40), bought) for n in names]
     keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, rows)])
     keep(tmp_path / book.STOPS, [book.LEVELS, *((f"{i}-stop", Decimal(36)) for i in ids.values())])
@@ -639,7 +642,7 @@ def test_a_broker_that_refuses_its_list_of_stops_is_named_and_no_level_is_lost(
     words once a stop, the levels kept as they were, both stops owed, nothing moved, no fault."""
     day_, names = LEVEL[0].day, "AB"
     lines = [Line(n, "LSE", "GBP", 1) for n in names]
-    ids = {n: f"{day_:%Y%m%d}-rsi2_pullback-{n}" for n in names}
+    ids = {n: f"{day_:%Y%m%d}-ema_9_21-{n}" for n in names}
     rows = [Fill(f"x-{n}", ids[n], n, 9, Decimal(40), day_) for n in names]
     keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, rows)])
     raised = place == "raise to the buy price"
@@ -688,7 +691,7 @@ def test_every_broker_call_the_stop_pass_makes_failing_on_one_line_names_it_and_
     other two go on."""
     bought, today, names = LEVEL[0].day, LEVEL[-1].day, "ABC"
     lines = [Line(n, "LSE", "GBP", 1) for n in names]
-    ids = {n: f"{bought:%Y%m%d}-rsi2_pullback-{n}" for n in names}
+    ids = {n: f"{bought:%Y%m%d}-ema_9_21-{n}" for n in names}
     rows = [Fill(f"x-{n}", ids[n], n, 9, Decimal(40), bought) for n in names]
     keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, rows)])
     level, held = Decimal({"report": 44}.get(call, 36)), call != "restop"  #: none else due
@@ -737,3 +740,32 @@ def test_every_broker_call_the_stop_pass_makes_failing_on_one_line_names_it_and_
     got = {"restop": (["B", "C"], []), "sides": (["B", "C"], [])}
     got["report"] = ([], [f"{ids['B']}-tp1", f"{ids['C']}-tp1"])
     assert (moved[call == "sides" :], sold) == got[call], (moved, sold)
+
+
+def test_a_desk_buy_outside_the_five_sells_its_thirds_and_names_a_broker_fault(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """RB-1100: with no profit taken on a buy of the five, every test of the thirds still holds."""
+    whole = restop._profits
+
+    def others(root: Path, broker: Any, held: Any, *rest: Any) -> None:
+        kept = {o: buy for o, buy in held.items() if o.split("-")[1] not in STRATEGIES}
+        whole(root, broker, kept, *rest)
+
+    monkeypatch.setattr(restop, "_profits", others)
+    thirds = test_a_round_sells_a_third_of_a_desk_holding_at_1r_and_tells_a_refused_one
+    late = test_a_pass_after_the_close_moves_the_stop_and_sends_no_part_filled_third_again
+    fault = test_a_broker_fault_on_one_lines_profit_names_it_and_every_other_line_goes_on
+    lists = test_a_broker_that_refuses_its_list_of_stops_is_named_and_no_level_is_lost
+    calls = test_every_broker_call_the_stop_pass_makes_failing_on_one_line_names_it_and_every_other_line_goes_on  # noqa: E501 - the test's own name
+    cases: list[tuple[Any, tuple[Any, ...]]] = [
+        *((thirds, x) for x in ((True, 6, "3 shares done"), (False, 9, "0 shares"))),
+        *((late, (x,)) for x in (True, False)),
+        *((fault, (x("the gateway says 2110"),)) for x in (Disconnected, TimeoutError)),
+        *((lists, (x,)) for x in ("due stops", "raise to the buy price")),
+        *((calls, (x,)) for x in ("restop", "report", "sides")),
+    ]
+    for n, (case, given) in enumerate(cases):
+        (root := tmp_path / str(n)).mkdir()
+        with monkeypatch.context() as patch:
+            case(patch, root, *given)

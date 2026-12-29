@@ -51,6 +51,7 @@ from desk import (
     doubt,
     gateway,
     halt,
+    intraday,
     keeper,
     keeper_live,
     kill,
@@ -79,7 +80,7 @@ from desk.lines import TRADED, Line
 from desk.messenger_parts import SMTP, Mail
 from desk.orders import Settings
 from desk.running import ZOO_ON
-from desk.running_notes import DAY, TROUBLE, VENUES, Desk, Saved, _note
+from desk.running_notes import DAY, TROUBLE, VENUES, Desk, Saved, _note, soaking
 from desk.running_parts import order_test_leftovers
 from desk.store import Bar
 from desk.trading_hours import HOUR, trading
@@ -172,6 +173,7 @@ def _desk(root: Path, post: messenger.Post, home: Path) -> Desk:
             clock=(clock := lambda: datetime.now(UTC)),
         ),
         clock=clock,
+        rules=soaking(root, intraday.RULES),
         zoo=(root / ZOO_ON).exists(),  #: the zoo's paper switch, OFF unless its file is there
     )
 
@@ -220,7 +222,11 @@ def _account(root: Path, now: datetime, door: paper.Door) -> str:
 def _prices(desk: Desk, today: date) -> str:
     """The lines with a bar of the session before today, on each venue that trades today."""
     saved = desk.held(today)
-    fits = [rounds._fit(saved, v, today) for v in VENUES if venues.sessions(v, today, today)]
+    opens = [v for v in VENUES if venues.sessions(v, today, today)]
+    fits = [rounds._fit(saved, v, today) for v in opens]
+    bare = [VENUES[v] for v, (lines, _, _) in zip(opens, fits, strict=True) if not lines]
+    if bare and len(bare) < len(opens):
+        raise Stale(f"no line has a bar of the session before in {' or '.join(bare)}")
     fit, out = sum(len(lines) for lines, _, _ in fits), [s for _, left, _ in fits for s in left]
     if not fits:
         return "no market trades today"
@@ -467,6 +473,13 @@ def on_paper(desk: Desk, wrong: Sequence[str]) -> bool:
     return type(desk.door) is paper.Door and not live
 
 
+def _short(red: str) -> str:
+    """A red for his phone: its name, its first finding and, past one, how many there are."""
+    first, *more = red.split("; ")
+    first = first if len(first) <= 150 else f"{first[:147]}..."
+    return f"{first} ({len(more) + 1} in all)" if more else first
+
+
 def _tell(root: Path, now: datetime, reds: Sequence[str], green: bool) -> list[str]:
     """On paper, what the reds leave: a red price check's findings kept for the day's buys
     (doubt.ask) until a green one, and a note of each cause for his phone, once a day. What cannot
@@ -477,7 +490,7 @@ def _tell(root: Path, now: datetime, reds: Sequence[str], green: bool) -> list[s
         what = (
             f"{TROUBLE} pre-flight {red.partition(':')[0]} {crc32(AGE.sub('', red).encode()):08x}"
         )
-        keeps.append(partial(_note, root, now, what, RED_TOLD.format(red)))
+        keeps.append(partial(_note, root, now, what, RED_TOLD.format(_short(red))))
     failed = list[str]()
     for keep in keeps:
         try:
@@ -676,6 +689,7 @@ def rehearse(
     desk = _desk(root / REHEARSALS / f"{now:%Y%m%dT%H%M%S}", post, root.parent)
     #: the desk's switch, rehearsed; its pretend moments ask the broker for no bar
     desk = replace(desk, door=door, fresh=None, clock=None, zoo=(root / ZOO_ON).exists())
+    desk = replace(desk, rules=soaking(root, desk.rules))
     failed, stopped, unrun = _live(desk, moments, clock)
     wrong = _ending(desk, on, now, found, before, door)
     if wrong:
@@ -697,6 +711,7 @@ def hourly(desk: Desk, now: datetime) -> None:
             return pnl.down(now, since) + bar_rounds.zoo_hour(desk.root, now, down=True)
         daily = desk.held(today)[0]
         told = pnl.told(desk.root, desk.hot, daily, desk.rates(today), desk.room.capital, now)
+        told += pnl.spans_told(desk.hot, list(daily), now)
         told += tape.told(
             desk.root.parent / tape.RUNS_HOME, now
         )  #: conformance's streak (his 3 Dec)

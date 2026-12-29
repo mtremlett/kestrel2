@@ -13,22 +13,27 @@ from typing import NamedTuple
 from desk import bars as store
 from desk.spans import EPOCH, Timed
 from lab import grid_mtf, history_bars, universe
-from lab.grid_search import LEG, Trade, trades_of
+from lab.grid_search import LEG, Trade, day_of, trades_of
 
 
 class Row(NamedTuple):
-    """One pair: its trades (open one marked at last close), what a pound became less one."""
+    """One pair: its trades (open one marked at last close), what a pound became less one,
+    and the same from the trades bought before the `cut` day and from it on."""
 
     pair: grid_mtf.Pair
     trades: tuple[Trade, ...]
     gain: float
+    earlier: float
+    later: float
 
 
 class Searched(NamedTuple):
-    """A row for each pair in their written order, and how many pairs were tried."""
+    """A row for each pair in their written order, how many pairs were tried, and the middle
+    day of the hours, where their later half begins."""
 
     rows: tuple[Row, ...]
     tried: int
+    cut: date
 
 
 def _decided(buy: grid_mtf.Bools, sell: grid_mtf.Bools, lag: int) -> list[tuple[int, int | None]]:
@@ -55,14 +60,35 @@ def search(hours: Sequence[Timed], days: Sequence[date], daily_close: Sequence[f
         raise ValueError(f"{sealed[0]}: sealed last year, after {history_bars.SEALED_TO}")
     opens, last = [bar.open for bar in hours], hours[-1].close
     made = grid_mtf.signals(hours, days, daily_close)
+    traded = sorted({day_of(bar) for bar in hours})
+    cut = traded[len(traded) // 2]
     rows = []
     for pair in grid_mtf.PAIRS:
         trades = trades_of(_decided(*made[pair], 0 if pair[0].startswith("strength") else 1), opens)
-        grown = 1.0
-        for _, sold, paid, got in trades:
-            grown *= (1 - LEG) ** 2 * float((last if sold is None or got is None else got) / paid)
-        rows.append(Row(pair, trades, grown - 1))
-    return Searched(tuple(rows), len(rows))
+        earlier = later = 1.0
+        for bought, sold, paid, got in trades:
+            made_of = (1 - LEG) ** 2 * float((last if sold is None or got is None else got) / paid)
+            if day_of(hours[bought]) < cut:
+                earlier *= made_of
+            else:
+                later *= made_of
+        rows.append(Row(pair, trades, earlier * later - 1, earlier - 1, later - 1))
+    return Searched(tuple(rows), len(rows), cut)
+
+
+def _best_said(found: Searched, hours: Sequence[Timed]) -> str:
+    """The pair best on the earlier half, its later half, and holding the line over that half."""
+    bought = [row for row in found.rows if any(day_of(hours[t[0]]) < found.cut for t in row.trades)]
+    if not bought:
+        return f"No pair bought before {found.cut}, so none can be called best."
+    best = max(bought, key=lambda row: row.earlier)
+    later = [bar for bar in hours if day_of(bar) >= found.cut]
+    held = (1 - LEG) ** 2 * float(later[-1].close / later[0].open) - 1
+    return (
+        f"Best pair, chosen on the earlier half (before {found.cut}): {' with '.join(best.pair)}. "
+        f"On the later half it made {best.later:.1%}; holding the line made {held:.1%}, "
+        "after the same costs."
+    )
 
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
@@ -82,14 +108,12 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     found = search(hours, [b.day for b in daily], [float(b.close) for b in daily])
     file = home / "grid_search" / f"hourly-pairs-{line.venue}-{symbol}.jsonl"
     file.parent.mkdir(exist_ok=True)
-    file.write_text(
-        "".join(
-            json.dumps({"pair": row.pair, "trades": len(row.trades), "gain": row.gain}) + "\n"
-            for row in found.rows
-        ),
-        encoding="utf-8",
+    kept = (
+        row._asdict() | {"trades": len(row.trades), "cut": str(found.cut)} for row in found.rows
     )
+    file.write_text("".join(json.dumps(row) + "\n" for row in kept), encoding="utf-8")
     sys.stdout.write(f"{found.tried} pairs tried to {daily[-1].day}, kept in {file}\n")
+    sys.stdout.write(_best_said(found, hours) + "\n")
     return 0
 
 

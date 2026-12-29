@@ -113,6 +113,20 @@ def _refused(home: Home, on: date, why: str, blocker: Blocker = Blocker.GATE) ->
     ]
 
 
+def test_a_close_buyers_ticket_is_not_bought_at_the_next_open_and_says_why_by_name(
+    home: Home,
+) -> None:
+    """Part of RB-1034: a strategy that buys at the close it decided on is never bought at the
+    next open as if it were another strategy; the round names it, its moment and the reason, and
+    sends nothing."""
+    row = {"strategy": "dual-momentum", "tier": "passed", "symbols": ["SGLN"], "answer": ANSWER}
+    row |= {"judged": tickets.DOLLARS, "fills_at": "close"}
+    words = json.dumps({"day": DAYS[0].isoformat(), "tickets": [row]})
+    (home.root / tickets.TICKETS_ON).write_text(words, encoding="utf-8")
+    _refused(home, DAYS[1], "buys at the close")
+    assert dict(home.broker.holdings()) == {}
+
+
 def test_a_ticket_is_one_share_under_its_stop_on_its_own_strategys_line_and_sent_once(
     home: Home,
 ) -> None:

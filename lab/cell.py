@@ -48,6 +48,7 @@ from desk.strategy import ARITHMETIC, STRATEGIES, Action, Rule, _run
 from lab import (
     grid,
     grid_bands_revert,
+    grid_connors,
     grid_ema_reclaim,
     grid_ichimoku,
     grid_money_flow,
@@ -390,8 +391,7 @@ def _roc(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bool
 
 def _ichimoku(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bools, grid.Bools]:
     """Ichimoku: (short, middle, long)."""
-    spans = [(a, b, c) for a, b, c in settings]
-    return _turned(grid_ichimoku.held(p.high, p.low, p.close, spans))
+    return _turned(grid_ichimoku.held(p.high, p.low, p.close, [(a, b, c) for a, b, c in settings]))
 
 
 def _sar(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bools, grid.Bools]:
@@ -449,6 +449,20 @@ def _heavy_volume(
     return fires, np.ones_like(fires)
 
 
+def _double_seven(
+    p: grid.Prices, settings: Sequence[tuple[int, ...]]
+) -> tuple[grid.Bools, grid.Bools]:
+    """Double seven: (entry days, exit days)."""
+    return _called(grid_connors.double_seven(p.close, settings, p.whole))
+
+
+def _three_day(
+    p: grid.Prices, settings: Sequence[tuple[int, ...]]
+) -> tuple[grid.Bools, grid.Bools]:
+    """Three lower highs and lows: (run days, exit days)."""
+    return _called(grid_connors.three_day_high_low(p.high, p.low, p.close, settings, p.whole))
+
+
 def _tenths(rule: Family, at: int) -> Family:
     """A family whose setting number `at` is a decimal: the search lists it in tenths."""
 
@@ -458,7 +472,16 @@ def _tenths(rule: Family, at: int) -> Family:
     return run
 
 
+def _stacked(
+    p: grid.Prices, settings: Sequence[tuple[int, Decimal]]
+) -> tuple[grid.Bools, grid.Bools]:
+    """SuperTrend: (length, multiple), each setting its own rule of the desk's."""
+    enter, stay = zip(*(grid.supertrend(p, n, m) for n, m in settings), strict=True)
+    return np.array(enter), np.array(stay)
+
+
 FAMILIES: dict[str, Family] = {
+    "super_trend": _tenths(_stacked, 1),
     "obv": _obv,
     "rel_volume_breakout": _heavy_volume,
     "ema_cross": grid.ema_cross,
@@ -473,6 +496,8 @@ FAMILIES: dict[str, Family] = {
     "rsi_trend_50": grid.rsi_trend_50,
     "ema_distance_revert": _tenths(grid.ema_distance_revert, 1),
     "williams_r": grid.williams_r,
+    "connors_double_7": _double_seven,
+    "connors_three_day_high_low": _three_day,
     "roc": _roc,
     "ichimoku": _ichimoku,
     "parabolic_sar": _sar,

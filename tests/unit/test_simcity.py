@@ -12,7 +12,7 @@ import random
 import sys
 import threading
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import suppress
 from dataclasses import replace
 from datetime import UTC, date, datetime
@@ -34,6 +34,7 @@ from desk import (
     orders,
     paper,
     pnl,
+    restop,
     simcity,
     simcity_incidents,
     simcity_night,
@@ -64,6 +65,16 @@ NOW = datetime(2025, 11, 17, 22, 0, tzinfo=UTC)
 #: Ten weeks of it: too few for every rule to buy and to sell.
 SHORT = {line: [bar for bar in bars if bar.day <= SESSIONS[50]] for line, bars in MARKET.items()}
 BRIEF = {x: [b for b in bars if b.day <= SESSIONS[30]] for x, bars in MARKET.items()}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def twinned() -> Iterator[None]:
+    """The worlds here trade the five's rules under names outside the five (twin_<rule>), so the
+    trail and the thirds stay lived once the five keep their own exits."""
+    five = strategy.STRATEGIES
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(strategy, "STRATEGIES", {f"twin_{n}": rule for n, rule in five.items()})
+        yield
 
 
 def begun(session: int) -> dict[Line, list[Bar]]:
@@ -316,7 +327,7 @@ def test_a_worlds_market_is_the_saved_lines_on_their_own_days_dealt_again_by_its
 def test_a_night_is_its_worlds_added_up_and_a_world_lived_alone_is_the_same_world_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    seeds, live, run, shown = (3, 6, 8), simcity._live, day.run, list[object]()
+    seeds, live, run, shown = (3, 6, 9), simcity._live, day.run, list[object]()
 
     def watched(desk: Path, saved: simcity.Archive, *rest: Any) -> day.Record:
         shown.append(saved)
@@ -345,6 +356,26 @@ def test_a_night_is_its_worlds_added_up_and_a_world_lived_alone_is_the_same_worl
     assert named in whole.broken and named in whole.words(), whole.broken
     with (tmp_path / simcity.NIGHTS).open(newline="", encoding="utf-8") as kept:
         assert [row[1:3] for row in csv.reader(kept)][1:] == [["RED", "3"], *[["RED", "1"]] * 3]
+
+
+def test_a_night_is_still_its_worlds_added_up_when_the_five_keep_every_share(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """RB-1100: three worlds differ with the five kept whole: no third sold, no stop trailed."""
+    profits, due = restop._profits, restop._due
+
+    def split(held: Any, five: bool) -> dict[str, Any]:
+        return {o: b for o, b in held.items() if (o.split("-")[1] in strategy.STRATEGIES) is five}
+
+    def moved(kept: Any, named: Any, bars: Any, held: Any) -> dict[str, Any]:
+        others = due(kept, named, bars, split(held, False))
+        return {**due(kept, named, {}, split(held, True)), **others}
+
+    monkeypatch.setattr(restop, "_profits", lambda r, b, h, *x: profits(r, b, split(h, False), *x))
+    monkeypatch.setattr(restop, "_due", moved)
+    test_a_night_is_its_worlds_added_up_and_a_world_lived_alone_is_the_same_world_again(
+        tmp_path, monkeypatch
+    )
 
 
 def test_each_thing_done_to_the_desk_has_its_turn_and_one_never_done_leaves_its_parts_bare(

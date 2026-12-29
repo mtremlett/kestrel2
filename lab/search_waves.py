@@ -1,0 +1,146 @@
+"""search_waves - THE SEARCH IN WAVES, AN INDICATOR AT A TIME, PRICE AGAINST THE EMA FIRST (RB-1114)
+A wave is one family of `search_waves.toml`: every line gets its whole neighbourhood of settings.
+The two Connors dip families' waves follow them, declared beside their rules in `grid_connors`.
+Here, the waves in their order and each one's settings, and what a wave found:
+`python -m lab.search_waves <family>` reads the rows the walk (`lab.grind`) kept, running none."""
+
+from __future__ import annotations
+
+import itertools
+import json
+import os
+import statistics
+import sys
+import tomllib
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import NamedTuple
+
+from desk import bars
+from lab import grid_connors, history_bars
+
+_TABLE = Path(__file__).with_suffix(".toml")
+WAVES = tomllib.loads(_TABLE.read_text("utf-8")) | grid_connors.CONNORS_WAVES  # bounded: one table
+GRIDS = {f: tuple(map(tuple, wave["values"])) for f, wave in WAVES.items()}
+
+
+def settings(family: str) -> list[tuple[int, ...]]:
+    """Every setting of a family's neighbourhood that is a rule at all, in its grid's order."""
+    keep, whole = WAVES[family].get("keep"), itertools.product(*GRIDS[family])
+    if keep == "rising":
+        return [s for s in whole if list(s) == sorted(set(s))]
+    return [s for s in whole if not keep or (s[0] > s[1]) == (keep == "falling")]
+
+
+class Figures(NamedTuple):
+    """What one setting under one stop did; a trade still open is not counted."""
+
+    yearly: float
+    fall: float
+    closed: int
+
+
+Key = tuple[tuple[int, ...], str]
+Got = dict[Key, Figures]  #: a setting and stop to its figures
+
+
+def _kept(file: Path) -> tuple[Got, int]:
+    """A line's figured rows and every try its file holds; a line still being written is not one."""
+    got, tries = {}, 0
+    with file.open(encoding="utf-8") as lines:
+        next(lines, None)  # the key of the bars searched
+        for line in lines:
+            if not line.endswith("\n"):
+                continue
+            for setting, stop, trades, _, yearly, fall, *_ in json.loads(line):
+                tries += 1
+                if yearly is not None:
+                    closed = sum(sold is not None for _, sold, *_ in trades)
+                    got[tuple(setting), stop] = Figures(yearly, fall, closed)
+    return got, tries
+
+
+def _steadiest(family: str, yearly: Mapping[Key, float]) -> Key:
+    """The setting whose worst, of itself and those a step off under its stop, is highest."""
+
+    def worth(key: Key) -> tuple[bool, float, float]:
+        setting, stop = key
+        near = [
+            yearly[other, stop]
+            for at, (axis, here) in enumerate(zip(GRIDS[family], setting, strict=True))
+            for step in (axis.index(here) - 1, axis.index(here) + 1)
+            if 0 <= step < len(axis)
+            and (other := (*setting[:at], axis[step], *setting[at + 1 :]), stop) in yearly
+        ]
+        return bool(near), min([yearly[key], *near]), yearly[key]
+
+    return max(yearly, key=worth)
+
+
+def _told(family: str, found: Mapping[str, Got]) -> list[str]:
+    """One time frame's words: the steadiest setting across the tickers, then three tickers' own."""
+    declared = set(settings(family))
+    near = {name: {k: v for k, v in got.items() if k[0] in declared} for name, got in found.items()}
+    pooled: dict[Key, list[Figures]] = {}
+    for got in near.values():
+        for key, figures in got.items():
+            pooled.setdefault(key, []).append(figures)
+    middle = {
+        k: statistics.median(f.yearly for f in v)
+        for k, v in pooled.items()
+        if len(v) * 2 > len(found)
+    }
+    if middle:
+        key = _steadiest(family, middle)
+        earned = sum(f.yearly > 0 for f in pooled[key])
+        fall = statistics.median(f.fall for f in pooled[key])
+        closed = statistics.median(f.closed for f in pooled[key])
+        said = [
+            f"  all tickers: {key[0]} stop {key[1]}: {middle[key]:.1%} a year in the middle, "
+            f"earned on {earned} of {len(pooled[key])} that tried it; "
+            f"worst fall {fall:.1%} and {closed:g} closed trades in the middle"
+        ]
+    else:
+        said = ["  all tickers: none ranked, no setting was worked out on more than half of them"]
+    own = {}
+    for name, got in near.items():
+        if got:
+            key = _steadiest(family, {k: f.yearly for k, f in got.items()})
+            own[name] = key, got[key]
+    for name, ((setting, stop), best) in sorted(own.items(), key=lambda p: -p[1][1].yearly)[:3]:
+        said.append(
+            f"  {name} on its own: {setting} stop {stop}: {best.yearly:.1%} a year; "
+            f"worst fall {best.fall:.1%}, {best.closed} closed trades"
+        )
+    return said
+
+
+def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
+    """`python -m lab.search_waves price_vs_ema_vs_time`: what the wave has found so far."""
+    (family,) = argv
+    if family not in WAVES:
+        raise ValueError(f"{family}: is no wave of the search: one of {', '.join(WAVES)}")
+    frames: dict[str, dict[str, Got]] = {}
+    tries: dict[str, int] = {}
+    for file in sorted((Path(env["KESTREL2_DATA"]) / "grind").glob(f"{family}-*.jsonl")):
+        name = file.stem.removeprefix(f"{family}-")
+        ticker, _, span = name.rpartition("-")
+        if span not in history_bars.READS:
+            ticker, span = name, bars.DAILY
+        got, tried = _kept(file)
+        if tried:
+            frames.setdefault(span, {})[ticker] = got
+            tries[span] = tries.get(span, 0) + tried
+    if not frames:
+        raise ValueError(f"{family}: the search has kept no result of this wave")
+    said = [f"{family}: yearly returns after costs; each figure was chosen on its own days"]
+    for span in sorted(frames, key=(bars.DAILY, *history_bars.READS).index):
+        label = "daily" if span == bars.DAILY else span
+        said.append(f"{label}: {len(frames[span])} tickers tried, {tries[span]} tries")
+        said += _told(family, frames[span])
+    sys.stdout.write("\n".join(said) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:], os.environ))

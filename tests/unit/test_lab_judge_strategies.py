@@ -377,3 +377,35 @@ def test_risk_balanced_reads_its_authors_36_month_end_changes_and_no_day_between
     assert np.array_equal(js.held("risk-balanced holding", other, dates), got)
     said = judge_sources.DIFFERENT["risk-balanced holding"]
     assert "36" not in said and ("borrow" in said or "lever" in said)
+
+
+def test_the_authors_trend_blend_sizes_each_kind_by_its_own_risk_beside_todays() -> None:
+    """RB-741: of two kinds up on every look the one swinging half as far holds twice the share;
+    falling ones none; a part of the looks, a part; no later day is read; a stale price refused."""
+    flip = np.where(np.arange(DAYS) % 2 == 0, 1.0, -1.0)
+    moves = np.zeros((DAYS, js.KINDS))
+    moves[:, 0] = 0.005 + 0.01 * flip
+    moves[:, 1] = 0.005 + 0.02 * flip
+    moves[:, 2 : js.RISKY] = -0.005 + 0.01 * flip[:, None]
+    closes = np.asarray(np.round(1_000_000 * np.cumprod(1 + moves, axis=0)), dtype=np.int64)
+    held = js.trend_blend_by_risk(closes)
+    assert 1.8 <= held[-1, 0] / held[-1, 1] <= 2.2 and not held[-1, 2:].any()
+    assert (held.sum(axis=1) <= FULL).all() and not held[: js.OWN_SWING_SESSIONS].any()
+    assert np.array_equal(js.held("trend blend by risk", closes), js.as_held(held))
+    with pytest.raises(ValueError, match="never registered"):
+        js.register("trend blend by risk", closes, held)
+    today = js.trend_blend(closes)[-1]
+    assert today[0] == today[1] == FULL // 9
+    c = _closes()
+    got = js.trend_blend_by_risk(c)
+    assert np.array_equal(js.trend_blend_by_risk(c[:300]), got[:300])
+    over = [
+        1 / np.std([c[t, a] / c[t - 1, a] - 1 for t in range(DAYS - js.OWN_SWING_SESSIONS, DAYS)])
+        for a in range(js.RISKY)
+    ]
+    looks = [sum(c[-1, a] > c[-1 - lag, a] for lag in js.BLEND) for a in range(js.RISKY)]
+    want = [FULL * n / 3 * v / sum(over) for n, v in zip(looks, over, strict=True)]
+    assert {1, 2} & set(looks) and np.abs(got[-1, : js.RISKY] - want).max() <= 1
+    c[100:, 2] = 10_000
+    with pytest.raises(ValueError, match=r"by risk: kind 2 .*unchanged"):
+        js.trend_blend_by_risk(c)

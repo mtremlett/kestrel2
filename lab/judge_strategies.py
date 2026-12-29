@@ -11,8 +11,8 @@ each rule's author trades month-ends and we decide at every close. No real price
 from __future__ import annotations
 
 from bisect import bisect_right
-from collections.abc import Callable
-from dataclasses import astuple, replace
+from collections.abc import Callable, Mapping
+from dataclasses import astuple, dataclass, field, replace
 from datetime import date, timedelta
 from typing import Any, NamedTuple
 
@@ -34,6 +34,7 @@ BONDS = 5  #: medium US Treasuries
 AVERAGE_LONG, AVERAGE_SHORT = 200, 5  #: sessions
 RISK_MONTHS = 36  #: monthly changes the risk-balanced holding's spread reads
 MONTH_END_FROM = 25  #: day of the month
+OWN_SWING_SESSIONS = 63  #: daily changes the by-risk blend's swing reads, 3 months (ours)
 BLEND, DUAL, RANK, AVERAGE = (
     (21, 63, 252),
     252,
@@ -51,12 +52,31 @@ def _past(closes: Grid, lag: int) -> Grid:
     return out
 
 
+def _looks_up(closes: Grid) -> Grid:
+    """How many of the 1-, 3- and 12-month looks show each risky kind up, a day by line."""
+    looks = [_past(closes, lag)[:, :RISKY] for lag in BLEND]
+    up = [(closes[:, :RISKY] > past) & (past > 0) for past in looks]
+    return np.asarray(np.sum(up, axis=0), dtype=np.int64)
+
+
 def trend_blend(closes: Grid) -> Grid:
     """Hurst, Ooi and Pedersen, 'A Century of Evidence on Trend-Following' (2017): a risky kind gets
     a ninth of the account, by the share of the 1-, 3- and 12-month looks that show it up."""
-    looks = [_past(closes, lag)[:, :RISKY] for lag in BLEND]
-    up = np.sum([(closes[:, :RISKY] > past) & (past > 0) for past in looks], axis=0, dtype=np.int64)
-    return _padded(up * FULL // (len(BLEND) * RISKY))
+    return _padded(_looks_up(closes) * FULL // (len(BLEND) * RISKY))
+
+
+def trend_blend_by_risk(closes: Grid) -> Grid:
+    """The same authors' sizing: that share of looks times one over the kind's own swing (the spread
+    of its last `OWN_SWING_SESSIONS` daily changes, today's included), out of the nine's summed
+    one-overs, so all nine up is the whole account. Nothing before a whole swing; a stale price
+    is refused."""
+    held = np.zeros((len(closes), RISKY), dtype=np.int64)
+    up = _looks_up(closes)
+    for day in range(OWN_SWING_SESSIONS, len(closes)):
+        window = closes[day - OWN_SWING_SESSIONS : day + 1, :RISKY].astype(np.float64)
+        over = _one_over_swing(window, "trend blend by risk", "days", f"day {day}")
+        held[day] = np.floor(FULL * up[day] * over / (len(BLEND) * over.sum()))
+    return _padded(held)
 
 
 def dual_momentum(closes: Grid, lag: int = DUAL) -> Grid:
@@ -139,6 +159,18 @@ def month_end_flow(closes: Grid, dates: Dates) -> Grid:
     return held
 
 
+def _one_over_swing(
+    window: NDArray[np.float64], rule: str, rows: str, at: str
+) -> NDArray[np.float64]:
+    """One over each kind's spread of changes down the `window`; a price that stood still on over
+    half of them is stale and refused, naming the `rule`, the kind and where."""
+    changes = window[1:] / window[:-1] - 1
+    still = np.flatnonzero((changes == 0).mean(axis=0) > 0.5)
+    if still.size:
+        raise ValueError(f"{rule}: kind {still[0]} close unchanged on over half the {rows}, {at}")
+    return np.asarray(1 / np.std(changes, axis=0), dtype=np.float64)
+
+
 def risk_balanced(closes: Grid) -> Grid:
     """Asness, Frazzini and Pedersen, 'Leverage Aversion and Risk Parity' (2012), US and world
     shares, bonds and commodities, no borrowing: on month-end `closes`, each risky kind held in
@@ -146,15 +178,8 @@ def risk_balanced(closes: Grid) -> Grid:
     held = np.zeros(closes.shape, dtype=np.int64)
     for month in range(RISK_MONTHS, len(closes)):
         window = closes[month - RISK_MONTHS : month + 1, :RISKY].astype(np.float64)
-        changes = window[1:] / window[:-1] - 1
-        spread = np.std(changes, axis=0)
-        still = np.flatnonzero((changes == 0).mean(axis=0) > 0.5)
-        if still.size:
-            raise ValueError(
-                f"risk balanced: kind {still[0]} close unchanged on over half the months, "
-                f"month end {month}"
-            )
-        held[month, :RISKY] = np.floor(FULL * (1 / spread) / (1 / spread).sum()).astype(np.int64)
+        over = _one_over_swing(window, "risk balanced", "months", f"month end {month}")
+        held[month, :RISKY] = np.floor(FULL * over / over.sum()).astype(np.int64)
     return held
 
 
@@ -185,6 +210,9 @@ THE_FOUR: dict[str, Callable[[Grid], Grid]] = {
     "asset-class ranking": asset_ranking,
     "ten-month average": ten_month_average,
 }
+
+#: rules asked by name beside the eight, on the board by no card yet, and no trial of its count
+RISK_SIZED: dict[str, Callable[[Grid], Grid]] = {"trend blend by risk": trend_blend_by_risk}
 
 OTHER_FOUR: dict[str, Callable[[Grid, Dates], Grid]] = {
     "index pullback": lambda closes, _dates: index_pullback(closes),
@@ -219,6 +247,18 @@ def _at_month_ends(given: Grid, dates: Dates, rule: Callable[[Grid], Grid] = lam
     return np.asarray(kept[taken + 1], dtype=np.int64)
 
 
+@dataclass(frozen=True, eq=False)
+class Again:
+    """How a rule is decided again (`judge_again`): on its first `cut` sessions alone; `searched`,
+    every setting it was picked from with those beside it; and `at` one of them. What was read of
+    it is kept in `said`, so a walk asked twice is walked once."""
+
+    cut: Callable[[int], Grid]
+    searched: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    at: Callable[[str], Grid] | None = None
+    said: dict[str, Any] = field(default_factory=dict)
+
+
 class Decided(NamedTuple):
     """One rule's decisions, a day by line, on the closes they were made on, and how it trades: at
     the decision's own close or a session later, at what price, and after how many sessions."""
@@ -230,6 +270,10 @@ class Decided(NamedTuple):
     warm: int = WARM_UP
     days: tuple[date, ...] = ()  #: told where they are not the days the board judges
     whole: Decided | None = None  #: the same rule over all its history, where it is judged on less
+    again: Again | None = None  #: how it is decided again; none told: it cannot be
+    read: Mapping[
+        str, tuple[tuple[date, ...], list[float]]
+    ] = {}  #: prices it is decided on, by name, in pence
 
 
 REGISTERED: dict[str, Decided] = {}  #: the one rule being judged (`register`), by its name
@@ -293,7 +337,7 @@ def register(name: str, closes: Grid, decided: Grid, **trades: Any) -> None:
     (`Decided`'s own names); the rule asked before it is forgotten, so no answer outlives its own
     judging. The grid's last line is the cash fund, as the ten kinds' is: `Holdings.own_book` pays
     idle money its gain."""
-    if name in THE_FOUR:
+    if name in THE_FOUR or name in RISK_SIZED:
         raise ValueError(f"{name}: one of the four decides for itself and is never registered")
     told = Decided(closes, decided, **trades)
     rule = _sound(name, told, dated=told.whole is not None)
@@ -305,6 +349,22 @@ def register(name: str, closes: Grid, decided: Grid, **trades: Any) -> None:
     REGISTERED[name] = rule
     if rule.whole is not None:
         REGISTERED[name + ALL_HISTORY] = rule.whole
+
+
+def told_again(
+    name: str, again: Again, read: Mapping[str, tuple[tuple[date, ...], list[float]]] | None = None
+) -> None:
+    """Say how the rule registered under this name is decided again, where its own file cannot, and
+    the prices it `read` to decide, held or not."""
+    REGISTERED[name] = REGISTERED[name]._replace(again=again, read=read or {})
+
+
+def as_held(decided: Grid, same_close: bool = False) -> Grid:
+    """What a book holds each day of these decisions: the day before's, the first day nothing, or
+    that day's own where they trade at the `same_close`."""
+    if same_close:
+        return decided
+    return np.vstack([np.zeros((1, decided.shape[1]), dtype=np.int64), decided[:-1]])
 
 
 def on_its_days(name: str, days: tuple[date, ...]) -> None:
@@ -345,6 +405,8 @@ def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
         decided = _at_month_ends(closes, dates, MONTHLY[name])
     elif name in THE_FOUR:
         decided = THE_FOUR[name](closes)
+    elif name in RISK_SIZED:
+        decided = RISK_SIZED[name](closes)
     elif own is not None:  #: a rule's own decisions, put here by the board (RB-351)
         decided = _registered(name, closes)
     elif (
@@ -358,9 +420,7 @@ def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
         decided = OTHER_FOUR[name](closes, dates)
     if dates is not None and name in SOURCES and SOURCES[name].our_timing == MONTH_TURN:
         decided = _at_month_ends(decided, dates)
-    if own is not None and own.same_close:
-        return decided
-    return np.vstack([np.zeros((1, closes.shape[1]), dtype=np.int64), decided[:-1]])
+    return as_held(decided, own is not None and own.same_close)
 
 
 ONE_BET_OVER = 0.6  #: days moving together by more than this are one bet

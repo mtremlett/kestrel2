@@ -37,22 +37,22 @@ def line_of(venue: str, symbol: str) -> Line:
     return lines.held(venue, symbol)
 
 
-def _audited(path: Path, venue: str, symbol: str, span: str) -> tuple[int, list[str]]:
-    """One held line and span through the checks that let its bars in: how many bars, and
-    every fault, a polled line on its own facts, any other ticker as a plain one."""
+def _audited(path: Path, venue: str, symbol: str, span: str) -> tuple[int, list[str], int]:
+    """One held line and span through the checks that let its bars in: bars, faults, and daily
+    bars older than the calendar (no rule judges them); a polled line on its own facts."""
     if venue not in venues.RULES:
-        return 0, [f"no calendar for venue {venue}"]
+        return 0, [f"no calendar for venue {venue}"], 0
     line = line_of(venue, symbol)
     if span == FIVE:
         every = five(path, line, EPOCH, datetime(9999, 12, 31, tzinfo=UTC))
-        return len(every), checked(line, every)[1]
-    if span != DAILY:  # an hourly, weekly or minute span: named in the report, never counted
-        return 0, []
-    every_day = daily(path, line)
+        return len(every), checked(line, every)[1], 0
+    all_days = daily(path, line)
+    every_day = [b for b in all_days if b.day.year >= venues.SESSION_YEARS.start]
     end = max((b.day for b in every_day), default=date.today()) + timedelta(1)
     kept, faults = cleaned(line, every_day, end, end)
     told = [f.what for f in faults] + _spliced(path, line, kept) + _dollar_days(path, line, kept)
-    return len(every_day), told
+    told += _untraded(path, line, kept)
+    return len(all_days), told, len(all_days) - len(every_day)
 
 
 def _dollar_days(path: Path, line: Line, kept: list[store.Bar]) -> list[str]:
@@ -93,6 +93,22 @@ def _spliced(path: Path, line: Line, kept: list[store.Bar]) -> list[str]:
     return told
 
 
+#: the sources whose daily bars are the broker's own, as `bars.Source` names them
+BROKERS = (bars.Source.IBKR, bars.Source.IBKR_STORE, bars.Source.IBKR_DAILY)
+
+
+def _untraded(path: Path, line: Line, kept: list[store.Bar]) -> list[str]:
+    """Each day not from the broker that shows no trade while the held days either side of it
+    both traded: a price nobody traded, named with its date and close. Nothing is changed."""
+    source = bars.by_day(path, line)
+    return [
+        f"{day.day}: close {day.close} with no trade between two traded days,"
+        f" from {source[day.day].value}"
+        for before, day, after in zip(kept, kept[1:], kept[2:], strict=False)
+        if not day.volume and before.volume and after.volume and source[day.day] not in BROKERS
+    ]
+
+
 #: what a line's held rows come to, in one SQL pass that builds no bar: a changed, added or
 #: restated row moves one of these sums
 _PRINT = (
@@ -106,14 +122,7 @@ _SAVE_EVERY = 250  #: lines re-judged between saves, so a run cut short keeps it
 _BUDGET_SECONDS = 9000  #: the command stops judging at 2.5 hours, before its 3-hour kill
 
 
-_JUDGED = (
-    store,
-    store_parts,
-    store_scope,
-    venues,
-    bars,
-    bars_parts,
-)  #: the modules judging reaches
+_JUDGED = (store, store_parts, store_scope, venues, bars, bars_parts)  #: what judging reaches
 
 
 def _names(code: types.CodeType) -> set[str]:
@@ -200,13 +209,14 @@ def _rules() -> str:
         _audited,
         _spliced,
         _dollar_days,
+        _untraded,
         store_parts.pound_days,
         cleaned,
         checked,
         bars.by_day,
     )
     digest = hashlib.sha256(_judging_code(_JUDGED, judging).encode())
-    digest.update(f"{AGREE}{SPLICE}{store_parts.POUND_DAY}".encode())
+    digest.update(f"{AGREE}{SPLICE}{BROKERS}{store_parts.POUND_DAY}".encode())
     return digest.hexdigest()
 
 
@@ -228,8 +238,7 @@ def audit(path: Path, stop: Callable[[], bool] = lambda: False) -> str:
     """Every line and ticker the store (its short database at path) holds, re-judged: one line of
     counts and faults by kind, the worst three named. Once `stop()` is true no further line is
     judged: the answers kept stay kept, and the line says how many are not yet answered. A line
-    whose rows, facts and rules' code
-    stand as the last audit left them is not read again:
+    whose rows, facts and rules' code stand as the last audit left them is not read again:
     its counts and faults are kept beside the store, in `audit_lines.json`."""
     keys: list[tuple[str, str, str]] = []
     for file in files(path).values():
@@ -241,8 +250,11 @@ def audit(path: Path, stop: Callable[[], bool] = lambda: False) -> str:
     memory, rules = path.with_name("audit_lines.json"), _rules()
     kept = _recalled(memory, rules)
     total, kinds, worst, judged = 0, Counter[str](), Counter[str](), 0
-    skipped = unanswered = 0
+    skipped = unanswered = older = 0
     for venue, symbol, span in keys:
+        skipped += (unjudged := span not in (DAILY, FIVE))
+        if unjudged and venue in venues.RULES:  # told, never judged: nothing of it is read
+            continue
         name, now = f"{venue}|{symbol}|{span}", _fingerprint(path, venue, symbol, span)
         if name not in kept or kept[name][0] != now:
             if stop():  # out of time: this line waits for the next run
@@ -252,18 +264,18 @@ def audit(path: Path, stop: Callable[[], bool] = lambda: False) -> str:
             judged += 1
             if judged % _SAVE_EVERY == 0:
                 _keep(memory, rules, kept)
-        _, count, found = kept[name]
-        total += count
+        _, count, found, before = kept[name]
+        total, older = total + count, older + before
         kinds.update(re.sub(r"\s+", " ", re.sub(r"[\d.:-]+", "", what)).strip() for what in found)
         worst[f"{symbol} on {venue} ({span})"] = len(found)
-        skipped += span not in (DAILY, FIVE)
     _keep(memory, rules, kept)
     named = ", ".join(f"{k} {n}" for k, n in worst.most_common(3) if n) or "none"
     by_kind = "; ".join(f"{n} {k}" for k, n in kinds.most_common()) or "none"
     left = f"; {unanswered} lines not yet answered: NOT A WHOLE AUDIT" if unanswered else ""
     return (
         f"bars audit: {len(keys)} lines, {total} bars, {sum(kinds.values())} faults"
-        f" ({by_kind}); worst: {named}; {skipped} lines not audited{left}"
+        f" ({by_kind}); worst: {named}; {older} bars older than the calendar;"
+        f" {skipped} lines not audited{left}"
     )
 
 
@@ -279,7 +291,7 @@ def _recalled(memory: Path, rules: str) -> dict[str, Any]:
         with memory.open(encoding="utf-8") as opened:
             old = json.load(opened)
         lines_kept = old["lines"] if old["rules"] == rules else {}
-        ok = all(isinstance(v, list) and len(v) == 3 for v in lines_kept.values())
+        ok = all(isinstance(v, list) and len(v) == 4 for v in lines_kept.values())
         return dict(lines_kept) if ok else {}
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return {}

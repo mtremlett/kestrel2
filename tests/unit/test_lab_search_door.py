@@ -134,12 +134,14 @@ def test_a_planted_rule_gives_the_same_row_as_the_same_grid_made_by_hand(
     half[:, 0] = 5_000
     plant("half", HALF)
     plant("month turns", TURNS)
-    by_hand = "donchian_channel_breakout"  #: a catalogue rule's name, its grid handed over
+    by_hand = "index pullback"  #: a rule of no other setting on file, its grid handed over
     #: and its fill: a list's rule trades at the close, not at a row's next open (RB-480)
     monkeypatch.setattr(judge_catalogue, "trades", lambda *_: (None, ""))
     for name, grid in (("half", half), ("month turns", _by_hand())):
         row = jb.command(door, RAN, only=name)
-        monkeypatch.setattr(judge_catalogue, "decided", lambda *_, grid=grid: grid)
+        monkeypatch.setattr(  #: decided again on its first days, it gives the grid's
+            judge_catalogue, "decided", lambda _, funds, grid=grid: grid[: len(funds[0])]
+        )
         assert row == tuple(r.replace(by_hand, name) for r in jb.command(door, RAN, only=by_hand))
         assert row[0].startswith(name) and "; luck" in row[0] and len(row) == 2
 

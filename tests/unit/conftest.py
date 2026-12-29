@@ -10,15 +10,22 @@ A unit test whose call runs longer than BUDGET.json's max_seconds_per_unit_test 
 naming its seconds, so a lane's inner loop cannot grow slow unseen. On the operator's PC, whose
 load can slow any test, it is told and not failed (his 22 Dec, O655). The ceiling is only lowered
 (tests/guards/test_workflow.py); its figure lives in BUDGET.json alone.
+
+A CARD'S ROW IS PARSED ONCE A PROCESS, not at each question of the board (RB-931): two thirds of
+some board tests' time was the same card files, proved again by their cases for the count of tries.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import socket
+import sys
 from collections.abc import Callable, Generator
 from pathlib import Path
+from types import MappingProxyType, ModuleType
+from typing import Any
 
 import pytest
 from _pytest.terminal import TerminalReporter
@@ -62,6 +69,42 @@ def _no_test_dials_out() -> Generator[None]:
         for name in ("connect", "connect_ex"):
             patch.setattr(socket.socket, name, guarded(getattr(socket.socket, name)))
         yield
+
+
+class RowsOnce:
+    """`lab.card_rows` as the count of tries reads it: each row made by the real `one`, then given
+    back while its file holds the same bytes. What a row says is frozen, so no reader changes it
+    for the next; a file changed is parsed again and one that is wrong is refused every time."""
+
+    def __init__(self, real: ModuleType) -> None:
+        self._real = real
+        self._kept: dict[Path, tuple[bytes, Any]] = {}
+
+    def __getattr__(self, name: str) -> object:
+        """Anything else is the module's own, as it stands now."""
+        return getattr(self._real, name)
+
+    def rows(self, folder: Path) -> dict[str, Any]:
+        """Every row of the folder by its card's id, as `card_rows.rows` gives them."""
+        return {path.stem: self._row(path) for path in sorted(folder.glob("*.toml"))}
+
+    def _row(self, path: Path) -> object:
+        text = path.read_bytes()  # bounded: one row
+        held = self._kept.get(path)
+        if held is None or held[0] != text:
+            row = self._real.one(path.stem, path.parent)
+            says = {k: tuple(v) if isinstance(v, list) else v for k, v in row.says.items()}
+            held = (text, dataclasses.replace(row, says=MappingProxyType(says)))
+            self._kept[path] = held
+        return held[1]
+
+
+def pytest_collection_finish() -> None:
+    """The count of tries reads its cards once, where a collected test loaded it: never loaded
+    from here, so a test of the desk alone still loads no lab."""
+    tries = sys.modules.get("lab.judge_catalogue_tries")
+    if tries is not None and not isinstance(tries.card_rows, RowsOnce):
+        tries.card_rows = RowsOnce(tries.card_rows)  # type: ignore[attr-defined]
 
 
 def over(report: pytest.TestReport, ceiling: float = CEILING) -> str:

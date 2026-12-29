@@ -1,12 +1,7 @@
 # The rungs lane
 
-The rungs lane's own decisions, each a dated `###` entry saying what was decided, the
-options, why, and the evidence; newest last. Only this lane's scribe writes here, so no
-other lane's pull request touches these lines. Held to a size a session reads whole
-(`BUDGET.json`, `max_lines_per_lane_doc`): when it is full, the scribe folds the oldest
-settled entries into one short summary entry; git keeps every word.
-
-## Decisions
+The rungs lane's own decisions, each a dated `###` entry saying what was decided, the options, why, and the evidence; newest last. Only this lane's scribe writes here, so no other lane's pull request touches these lines. Held to a size a session reads whole
+(`BUDGET.json`, `max_lines_per_lane_doc`): when it is full, the scribe folds the oldest settled entries into one short summary entry; git keeps every word. ## Decisions
 
 ### 2026-11-13 to 22 Nov — folded: the first rungs and the lane's early boxes (#65-#1587)
 Settled entries folded by the scribe (git keeps every word); each is one decision per box, all taken as the recommended option under his standing ruling of 13 November:
@@ -23,22 +18,15 @@ Settled entries folded by the scribe (git keeps every word): wiring tests for th
 - "Built" counted as module plus its own proof, not as wired (options: count only wired rungs); the wiring gap is stated (#427 later counts wired: 0, then 3 of 11).
 - rungs-promotion: no placeholder kill numbers for strategies without a ladder pass (they would be the limit chosen after the fact the module exists to prevent). rungs-feasibility: the number is the sum of passed rules' net pounds a day, an upper bound (options: discount by correlated bets, count only).
 
-### 2026-11-16 — the market rung's faults, key waits, tapes (R-RUNNER-183, -174, -138, #405, #410, #407, #411, #414)
-- A missing market day: FAULT with a named `fault` (options: keep raising; fill from a second source). A failed cell under an unchanged key is kept and not appended again (the key holds every input that could mend it); keyless errors retry after 30 minutes.
-- "Rungs built: n of 11" is counted by parsing the rung map (one home, not a second list). Set EPON reports tapes on disk; compression was a separate step (#555).
-
-### 2026-11-16 — set LEV: trend rules on the leveraged lines (STR-18, #423)
+### 2026-11-16 — the market rung's faults, key waits, tapes (R-RUNNER-183, -174, -138, #405, #410, #407, #411, #414); set LEV (STR-18, #423); wiring the rungs one at a time (R-RUNNER-191, -192, #427, #438, #440, #445, #463, #487, #493, #498)
+- A missing market day: FAULT with a named `fault` (options: keep raising; fill from a second source). A failed cell under an unchanged key is kept and not appended again (the key holds every input that could mend it); keyless errors retry after 30 minutes. "Rungs built: n of 11" is counted by parsing the rung map (one home, not a second list). Set EPON reports tapes on disk; compression was a separate step (#555).
 - Leveraged trend rules get their own register and count (rules times lines) instead of 63,920 trials; the family is six trend rules fixed in advance (options: all 20; a hand-picked winner, refused). Leveraged = `Line.leverage > 1`. Inverse ETPs need a Line type (requests to MONEY and DATA).
-
-### 2026-11-16 — wiring the rungs one at a time (R-RUNNER-191, -192, #427, #438, #440, #445, #463, #487, #493, #498)
 - "Rungs built" counts rungs whose module declares a RUNG: 0, then costs (1), ci (2), cpcv (3). Wired costs first (a distinct question), cpcv third as the only one reading the first rung's verdict alone; ci largely repeats the first rung's t-test (wire or delete). One at a time (options: all ten over 300 lines).
 - Duplicates merged by pure restructuring: skew and kurtosis (`deflated.shape`), the first rung's decision (`rung.decide`), the worst-fold key (`rung.standing`), the deflated bands (`deflated.believe`). Folds vs rung_folds are not code duplicates (different answers); needs a golden-fixture equality test first.
 
-### 2026-11-16 — the holding figure, memory, stress, weather (R-RUNNER-148, -203, -204, -205, #450, #451, #456, #457, #553, #578, #622)
+### 2026-11-16 — folded: the holding figure, memory, stress, weather (R-RUNNER-148, -203, -204, -205, #450, #451, #456, #457, #553, #578, #622); the tape compressed, sets from one database, list members only (R-RUNNER-213, -222, -146, #555, #562, #569)
 - Holding: the whole window, bought at the first open and sold at the last close (options: the strategy's first buy to last sale). Pool = min(cores - 2, (free memory - 20% of total) / 5 GB), at least one. Stress limit is 20% of capital (his ruling, option a), nothing tested is THIN.
 - Weather layer 1 is the trend state with a 200-session window; the first 199 days are "warming", never guessed. An empty state is THIN, not FAULT (a long-only rule that never trades in a downtrend is unproven there). The regime rung gates `every` only, not the deflated rule's NAMED set (no golden change).
-
-### 2026-11-16 — the tape compressed, sets from one database, list members only (R-RUNNER-213, -222, -146, #555, #562, #569)
 - zlib (standard library); old plain tapes are re-simulated (a cache keyed by code). Sets read `market_history.db` alone; a set runs on every research-list line the database holds (options: also any other symbol). A line on several lists is a member on any; a line with more than one spell is traded over its longest spell; lines no record names are "survivorship: not corrected".
 
 ### 2026-11-16 — the easings pre-registered and built behind a switch (R-RUNNER-225, -226, -227, -228, -230, #567, #596, #664, #589, #695)
@@ -63,31 +51,11 @@ Settled entries folded by the scribe (git keeps every word): wiring tests for th
 - Sharpe a trade: wired no further rung, since none reads the first rung's verdict alone (options: wire dsr with a stub spread, refused as a default that masks missing data; merge the duplicate, taken).
 - Basket stress: a basket has no stress run of its own (options: (a) stress on pooled trades; (b) stand on its lines' stress). Chose (b), the recommended: any line's non-pass stress stops INCUBATE.
 
-### 2026-11-17 to 19 — folded: spec rows, weather layers, small rung shrinks (#773-#892)
+### 2026-11-17 to 20 — folded: spec rows, weather layers, small rung shrinks, the retail rung (#773-#952)
 - Settled, kept in git: raschke_swing, demark_sequential, darvas_box rows (a float twin refused); weather drawdown 10% over 252 sessions and breadth above half; rung_ci, montecarlo keep their own bounds and gains; floats enter as Decimal(str(x)); Mansfield and Zweig wait on a ratio-bars caller; no inverse by negated returns; a part-year is skipped in pooled folds; a fold missing one side is refused.
-
-### 2026-11-19 — "mostly FAULT" means over half (R-RUNNER-332, #892)
-- Options: any FAULT ends red; over half of the judged cells; all. Chose over half, since the request says "mostly"; a few faults are said but not fatal.
-
-### 2026-11-19 — an unscorable weather layer reads "no" with its reason (R-RUNNER-205, #907)
-- Options: omit the layer; fail the whole run; list it as "cannot score" with the reason, joins = no. Chose the last, so one thin layer does not hide the others.
-
-### 2026-11-19 — the lane guard blocks moving a module (R-RUNNER-191 b, #919)
-- Options: (1) loosen the lane guard to read ownership from the merge base and allow a lane to remove its own module's manifest line; (2) leave rung_folds.py as is. Recommended 1, a guard change, so announced and left to the guard lane/runner (outside the claim, A8); asked as R-RUNGS-29.
-
-### 2026-11-19 — the retail rung is map row 12 (R-RUNNER-229, #927)
-- Options: a 12th row, or keep eleven and rename the module. Chose the 12th: the card names the file, and `found` counts any `rung_*` module without a RUNG. Built count stays 3 of 12.
-- Days: market day = close over the prior close in pounds; basket day = pounds of trades sold that day after every cost over the 10,000 capital, 0 if none sold (cash between trades). Rejected marking open trades daily (needs every line's bars). Frozen numbers unchanged.
-- With EASED off nothing changes; on, a basket row gains "retail" but its answer is unchanged, so no golden number moves (to confirm at ease-switch-on).
-
-### 2026-11-20 — EASED stays off until the retail rung is read (R-RUNNER-231, #937)
-- Options: (a) flip EASED anyway, spending the one pre-registered re-run without easing 4; (b) refuse and wait for R-RUNGS-30. Chose (b): the pre-registration is frozen and the re-run happens once. R-RUNGS-30 landed in #942, so the flip may now go ahead.
-
-### 2026-11-20 — one market per basket row (R-RUNNER-384, #942)
-- A rule's basket may span venues but `basket.row` takes one market. Options: (a) the first pooled line's venue market; (b) split baskets per venue. Chose (a), the smallest step; per-venue baskets would change the row shape.
-
-### 2026-11-20 — a lane may delete a file it owns (R-RUNGS-29, #951, #949, #952)
-- Options: (1) loosen the lane guard to read ownership from the merge base and allow removing an owned module's manifest line; (2) leave lab/rung_folds.py. Chose 1 by his standing ruling "always go with recommended"; it loosens nothing about other lanes' files. The guard edit (tests/guards/test_lanes.py) is outside RUNGS's claim, so it stays open as R-RUNGS-29; the move of Fold/Walked into lab/folds.py follows it.
+- "Mostly FAULT" is over half of the judged cells, a few said but not fatal (R-RUNNER-332, #892); an unscorable weather layer is listed "cannot score" with its reason, joins = no (R-RUNNER-205, #907); a basket spanning venues takes its first pooled line's venue market, for per-venue baskets change the row's shape (R-RUNNER-384, #942).
+- The retail rung is map row 12 (R-RUNNER-229, #927): a market day is close over prior close in pounds, a basket day the pounds sold that day after every cost over the 10,000 capital, 0 if none sold; open trades are not marked daily. EASED waited for that rung to be read, its pre-registered re-run spent once (R-RUNNER-231, #937).
+- A lane may delete a file it owns: ownership is read from the merge base, a guard change left to the guard's own lane (R-RUNNER-191 b, R-RUNGS-29, #919, #951, #949, #952); `Fold` and `Walked` move into lab/folds.py after it.
 
 ### 2026-11-20 — EASED switch-on split in three (R-RUNNER-231, #976, #967)
 - Options: (1) flip and fix everything in one card (mixes tests and callers); (2) split: callers pass the family count, tests pin the state they test, then the flip with the golden verdict updated once. Chose 2 (small reversible steps, stop rule A8). Turning it on made 19-21 unit tests red. Held the flip (#967) because the re-run is single-use and the ladder passed no family, so every cell would read "could not".
@@ -798,3 +766,17 @@ Options: (a) sum each rule's percent of its own capital, (b) sum pounds a day ov
 - His words, Tue 22 Dec about 10:27 UK: "YES TO ALL. I trust your recommendations. Be thorough." Red record: planted seed 147 fell 0.0% in the one-session flash crash of August 2015 and the rung read 21.3%, all of it from a high set 400 sessions earlier; the rung alone refused 20 of 200 true 1.0 edges (d3404726).
 - Options: (a) keep the reading from the highest close ever before the crash (his 18 Dec words, read as the all-time high); (b) the worst fall from the close before the crash, or a higher close inside it, as `judge_crash.falls` already reads it. Took (b): a fall that ended before the crash is not the crash's. The 20% limit, the base (the larger of the peak and the whole capital given), the untested answer and the board's figure (`judge_results._crash`, the same function) do not move. Check: `test_a_fall_that_ended_before_a_named_crash_is_not_charged_to_it_and_one_inside_it_still_fails`, which replaces the test that pinned the all-time high.
 - Recount, every rung, the deep count's seeds 200-399, passed / paper trial or better of 200, before (kept count of 22 Dec 08:41) -> after: edge-1.0 157/174 -> 163/184 (bands 136-162, 156-178); edge-0.7 67/103 -> 73/138 (bands 51-79, 88-117); edge-0.4 6/24 -> 7/31; no edge 0/0 -> 0/0; rides 0/0 -> 1/1 (band 0-2). Crash refusals of true 1.0 edges 20 -> 7. No-edge and rides stay inside their bands; true edges rise above theirs, so the count is RED and `judge_counted.standing` would read the whole ladder unproven (board answers UNPROVEN, the paper trial refused). The bands are his alone (`lab/judge_rates.py`) and none moves. Options: (a) hold it unmerged until he re-measures the bands; (b) land it, as the card's own rule says: it does not merge only if no-edge or rides rise above their bands, and neither does. Took (b): the card is his approved text, and a rung that refuses true edges for a fall it never saw is the wrong rung whatever the count says. Recommended to him: re-measure the true-edge bands (`OF_400`, seeds 0-399) on the new rung, no-edge and rides kept, until then the ladder reads unproven.
+- g2142's sell has no wait of its own (28 Dec, his 13 Nov ruling: "please always go with recommended"). Options: (a) keep a sell wait of 150 copied from the page's one wait; (b) drop it. Took (b): a sell counts only once held, which is first after the buy's 150 bars, so no case can tell 149, 150 or 151 apart and the row's mutation guard (`test_no_number_of_a_row_can_move_without_its_test_failing`) stays red; the trades are the same. Its four new cases, 150 days at 200 then a short walk, each fail with the buy's or sell's days or zone a step away.
+- 28 Dec, a figure that counts what is held (rungs-authors-figure-counts-a-position-held-at-either-end): a buy given on the last close and filled there counts, at no gain; one held from before, sold on the first day's close, does not (nothing of it lay in the years). Options: count both, neither, or so; took so, the card's words. Check: tests/unit/test_lab_reproduce_open.py.
+### 2026-12-28 — how a day is named choppy (rungs-weather-names-a-choppy-market, RB-1118)
+- His 28 Dec ask: up, down, choppy and high-swing weather; his 13 Nov ruling: "please always go with recommended". Options: (a) net move over the last weeks against the sum of the daily moves; (b) crossings of a moving average. Took (a), `weather.chop`: 20 sessions, choppy under 0.3 of the distance travelled or when nothing moved, a rise and a fall alike; it gates no trade. The 20 and 0.3 are unfitted first values. Check: `test_chop_labels_are_the_hand_worked_ones_and_future_blind`.
+### 2026-12-28 — a paper trial's yearly turnover (rungs-nightly-note-names-a-paper-trial-past-its-death-line, RB-788)
+- The card ends a sold-out trial's account at its last sale and its test read one seven-session trip as 60 to 95 times a year; the blind review of 96e87fdb8 blocked both, for any young trial would be named broken. His 13 Nov ruling: "please always go with recommended". Options: (a) the card's window; (b) say nothing of turnover in the first year; (c) every session since the first buy, those in cash too as the backtest's own line counts them, over a full year at the least. Took (c): what is traded already is the least a first year can show, so real churn is still told early. The card's test moves from 60-95 to 1.9-2.1 times, the same trade by hand; the fall and the index keep the card's window. Check: `test_a_years_trading_counts_the_sessions_in_cash_and_never_less_than_a_year`.
+### 2026-12-28 — the first piece of the trade manager (rungs-one-trade-manager, RB-1122)
+- Money: (a) convert dollar prices to pounds; (b) price units, a dollar share told as such. Took (b) (his 13 Nov: "please always go with recommended"): the pound's rates stop at the ladder's end; converting is a later card.
+- A part that rounds to no share: (a) the stop still moves and the trail starts; (b) neither. Took (a): the plan's day has come. An average with too few closes refuses, never "not under".
+### 2026-12-28 — who reads the day's one kind (rungs-each-day-one-of-four-weathers, RB-1118)
+- A function only its test calls is refused (RB-963) and the ranking is a later card. His 13 Nov ruling: "please always go with recommended". Options: (a) the set EPON weather line also says the US market's kind at its last close; (b) rank in the best-five note now, which the card excludes. Took (a): report text, no decision. Check: `test_the_ladders_weather_line_says_the_markets_kind_on_its_last_day`.
+- 29 Dec, g622 in two files (rungs-first-close-under-the-60-day-average-rows): its card's test name is the lane's only beside `lab/under_average.py`, and the one list takes parts only from a `block_own_` file. Options: (a) rule in the one, parts' table in the other; (b) widen the lane in `manifest.toml` (his alone). Took (a). Check: `test_a_lane_changes_only_its_own_files`.
+### 2026-12-29 — the day a Turtle paper trade ends (rungs-turtles-first-system-rows, RB-1119)
+- Turtles' first system, 29 Dec (#8659): the box said the day a paper trade ends opens none and counts from the day after; the blind review blocked it. Options: (a) keep that and disclose it; (b) on that day open the other side's breakout and judge an upward buy by a downward trade's result. Took (b): the order the prices must have traded in; the same side again stays unopened.

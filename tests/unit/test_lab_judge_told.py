@@ -7,7 +7,6 @@ from numpy.typing import NDArray
 from lab import judge_rung_market, judge_strategies, judge_told
 from lab.judge_book import Book
 from lab.judge_holdings import Holdings
-from lab.judge_rung_market import BATCH_MARK, MARKET_MARKS
 from lab.worlds import YEAR
 
 DAYS = 40
@@ -73,7 +72,7 @@ def test_the_market_rungs_left_over_figure_is_told_beside_its_mark() -> None:
     mix[:, 0], mix[:, 1] = 3000, 6000
     timer = np.zeros(closes.shape, dtype=np.int64)
     timer[up, 0] = 9000
-    mark = max(dict(MARKET_MARKS)["left"], BATCH_MARK)
+    mark = judge_rung_market.REAL_MONEY
     read, said = {}, {}
     try:
         for name, weights in (("a mix", mix), ("a timer", timer)):

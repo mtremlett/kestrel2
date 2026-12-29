@@ -41,9 +41,9 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
     assert bands["none"] == ((0, 0), (11, 28)) and bands["ride"] == ((0, 0), (0, 0))
     edges = [measured[f"edge-{e}"] for e in (1.0, 0.7, 0.4)]
     assert all(a[i] > b[i] for a, b in zip(edges, edges[1:], strict=False) for i in (0, 1))
-    assert bands["edge-1.0"] == ((175, 192), (200, 200))
-    assert bands["edge-0.7"] == ((81, 111), (194, 200))
-    assert bands["edge-0.4"] == ((6, 22), (130, 157))
+    assert bands["edge-1.0"] == ((172, 190), (200, 200))
+    assert bands["edge-0.7"] == ((78, 107), (194, 200))
+    assert bands["edge-0.4"] == ((4, 18), (130, 157))
     #: the deep count asks every fresh seed, none measured, and counts as measured are inside
     seen: list[tuple[str, int]] = []
 
@@ -55,7 +55,7 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
     assert {s for _, s in seen} == set(range(200, 400)) and judge_rates.missed(finals) == []
     told = list(judge_rates.tell(finals))
     assert told[0] == (
-        "edge-1.0: passed 183, paper trial 17, refused 0 of 200; " "refusals by rung: market 17"
+        "edge-1.0: passed 180, paper trial 20, refused 0 of 200; " "refusals by rung: market 20"
     )
     #: the market rung loosened, the real ladder lets a ride of the market through: red
     ride = judge_rates.one(("ride", 204))
@@ -77,7 +77,7 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
         "none",
         "ride",
     ]
-    assert "passed 0 (frozen 6-22)" in judge_rates.missed(finals)[0]
+    assert "passed 0 (frozen 4-18)" in judge_rates.missed(finals)[0]
     assert judge_rates.missed(finals)[0].endswith("refused most by market")
 
 

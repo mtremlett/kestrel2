@@ -26,6 +26,7 @@ from lab import (
     judge_final,
     judge_fresh,
     judge_results,
+    judge_rung_command,
     judge_ticket,
     judge_top,
     ladder,
@@ -38,13 +39,13 @@ MONDAY = datetime(2026, 12, 21, 20, tzinfo=UTC)  #: Monday's session still tradi
 FUNDS = judge_board.funds()
 
 
-def _bars(line: Line, days: Sequence[date] = DAYS) -> list[Bar]:
+def _bars(line: Line, days: Sequence[date] = DAYS, dip: int = 250) -> list[Bar]:
     """US and developed shares rise, developed dipping for thirty days, so a rule has trades of its
     own; the last, cash, stands still, and so do the others."""
     rising = line.symbol.removesuffix(TAG) in [f.symbol for f in FUNDS[:2]]
     at = [Decimal(100) + (Decimal(k) / 10 if rising else 0) for k in range(len(days))]
     if line.symbol.removesuffix(TAG) == FUNDS[1].symbol:
-        at[250:280] = [close - 10 for close in at[250:280]]
+        at[dip : dip + 30] = [close - 10 for close in at[dip : dip + 30]]
     return [Bar(d, c, c, c, c, 0) for d, c in zip(days, at, strict=True)]
 
 
@@ -121,8 +122,8 @@ def _changed(tagged: bool, at: date, times: str) -> judge_fresh.Door:
 @pytest.mark.parametrize(
     ("times", "why"),
     [
-        ("100", "a unit or a split"),
-        ("0.01", "a unit or a split"),
+        ("100", "two units"),
+        ("0.01", "two units"),
         ("0.5", "a unit or a split"),
         ("1.2", "dividends do not join"),
         ("0.85", "dividends do not join"),
@@ -131,10 +132,33 @@ def _changed(tagged: bool, at: date, times: str) -> judge_fresh.Door:
 def test_a_join_that_jumps_is_refused_by_name(tagged: bool, times: str, why: str) -> None:
     """Pence joined to pounds, a split, or a dividend in one series alone, at the frozen end."""
     joined = DAYS[DAYS.index(ladder.END) + 1]
-    (said,) = judge_fresh.faults(_changed(tagged, joined, times), MONDAY)
+    door = _changed(tagged, joined, times)
+    (said,) = judge_fresh.faults(door, MONDAY, FUNDS)
+    #: a jump the size of a market's stops only the strategies on that fund (`judge_ticket.doubt`)
+    assert judge_fresh.faults(door, MONDAY) == (() if times == "0.5" else (said,))
     assert why in said
     assert "VTI" in said
     assert str(joined) in said
+
+
+def test_a_true_fall_since_the_frozen_end_waits_until_it_is_on_record(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """RB-1118: a fund and its twin fall by 45% in a night: no fault of the other funds' prices, and
+    freed by the close as traded that is on record alone."""
+    at = DAYS[-3]
+
+    def door(line: Line) -> Sequence[Bar]:
+        own, by = line.symbol.removesuffix(TAG) == FUNDS[0].symbol, Decimal("0.55")
+        return [replace(b, close=b.close * by) if own and b.day >= at else b for b in _bars(line)]
+
+    assert judge_fresh.faults(door, MONDAY) == ()
+    fell = next(b.close for b in door(FUNDS[0]) if b.day == at)
+    for by, waits in (("1", False), ("1.8", True), ("0.5", True)):
+        told = {at: fell * Decimal(by)}
+        monkeypatch.setattr(judge_rung_command, "confirmed", lambda _, t=told: t)
+        assert (str(at) in judge_fresh.jump(door, FUNDS[0])) is waits, by
+    assert judge_fresh.jump(door, FUNDS[1]) == ""
 
 
 def test_a_dividend_paid_is_no_fault() -> None:
@@ -147,6 +171,12 @@ def test_the_top_five_read_the_weather_now_and_judge_no_figure_on_it(home: Path)
     strategy's figure moves by a price after the frozen end."""
     rungs: dict[str, list[object]] = {n: [True, 1.0, 1.0] for n in judge_counted.landed()}
     judge_results.keep(home, BLEND, "passed", rungs, MONDAY.date(), judge_counted.mark())
+    (home / bars.LIVE).unlink()  #: a year more: the four kinds warm for 272 sessions
+    longer = venues.sessions("US", date(2024, 9, 1), DAYS[-1])
+    with bars.writing(home / bars.LIVE) as opened:
+        for fund in FUNDS:
+            for line in (fund, replace(fund, symbol=fund.symbol + TAG)):
+                opened.days(line, _bars(line, longer, dip=400))
     board, fresh = history_bars.reader(home), judge_fresh.reader(home, MONDAY)
     alone, both = judge_top.rank(home, board, MONDAY), judge_top.rank(home, board, MONDAY, fresh)
     assert (alone["day"], both["day"]) == ("2026-11-13", "2026-12-18")
@@ -210,7 +240,7 @@ def test_pence_in_a_fund_and_its_twin_alike_are_refused() -> None:
     def door(line: Line) -> Sequence[Bar]:
         return [replace(b, close=b.close * (100 if b.day >= at else 1)) for b in _bars(line)]
 
-    assert "a unit or a split" in judge_fresh.faults(door, MONDAY)[0]
+    assert "two units" in judge_fresh.faults(door, MONDAY)[0]
 
 
 def test_a_price_store_that_is_locked_gives_no_ticket_and_says_who_waited(

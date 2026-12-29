@@ -18,12 +18,12 @@ import sqlite3
 import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from desk import bars, messenger, t212
+from desk import bars, messenger, t212, venues
 from desk.book_parts import keep
 from desk.lines import POLLED_LINES, Line
 from desk.paper import Live
@@ -34,7 +34,7 @@ from desk.t212_kept import packed, unpacked
 from desk.t212_one import Kind, Mind, One, decide
 from desk.t212_seen import Pending, seen
 from desk.t212_track import PER_UNIT, Holding, Plan, live, plans, shown
-from desk.t212_words import aged, gone, message, tables
+from desk.t212_words import OLD_PRICE, aged, gone, message, tables
 
 #: The spans he named, shortest first, each with the stored span it is read from.
 TIMEFRAMES = (("5m", FIVE), ("15m", "15m"), ("1h", "1h"), ("4h", "4h"), ("1d", "daily"))
@@ -111,6 +111,19 @@ def store_bars(home: Path, line: Line, stored: str, now: datetime) -> Sequence[P
 Reader = Callable[[Line, str], Sequence[Priced]]
 
 
+def _old(line: Line, newest: date, at: datetime) -> bool:
+    """Whether bars of `newest` are over SPAN_STALE old and two sessions of the line's market
+    have ended since: one session missed over a holiday is no fault; no calendar is old."""
+    if at.date() - newest <= SPAN_STALE:
+        return False
+    try:
+        since = venues.sessions(line.venue, newest + timedelta(1), at.date())
+        ended = [d for d in since if venues.hours(line.venue, d).auction <= at]
+    except ValueError:  # reason: no calendar for the venue or year: told as before
+        return True
+    return len(ended) >= 2
+
+
 def crossings(h: Holding, price: Decimal, line: Line, read: Reader, at: datetime) -> dict[str, str]:
     """A holding's RSI and CCI past their lines on each span he named; a span unread, short of
     bars or SPAN_STALE days old is a state of its own, told like any other, never read as calm."""
@@ -124,7 +137,7 @@ def crossings(h: Holding, price: Decimal, line: Line, read: Reader, at: datetime
         when = last.day if isinstance(last, Bar) else last.start.date() if last else None
         if not why and len(seen) < max(RSI_PERIOD + 1, CCI_PERIOD):
             why = f"{len(seen)} bars, {max(RSI_PERIOD + 1, CCI_PERIOD)} needed"
-        elif not why and when is not None and at.date() - when > SPAN_STALE:
+        elif not why and when is not None and _old(line, when, at):
             why = f"the newest bar is of {when}"
         if why:
             out[f"{h.isin} {name} unread"] = f"T212 DATA: {h.ticker} {name} RSI/CCI not read: {why}"
@@ -342,7 +355,9 @@ def _messages(look: Looked, told: Mapping[str, str], at: datetime) -> list[tuple
     """What he is to be told now, the most urgent first: each holding once, those that left, his
     stops unread, and the RSI and CCI last. Each is its key, its message's name and its words."""
     kinds, out = list(Kind), []
-    news = [(isin, *pair) for isin, pair in look.ones.items() if pair[0].news]
+    news = [
+        (i, one, age) for i, (one, age) in look.ones.items() if one.news and age[0] != OLD_PRICE
+    ]
     for isin, one, age in sorted(news, key=lambda n: kinds.index(n[1].order.kind)):
         out.append((isin, message(one, age)))
     out += [(isin, gone(ticker, mind.owed, at)) for isin, (ticker, mind) in look.left.items()]
@@ -379,10 +394,14 @@ def watch(
     sent, refused = tell(folder, _messages(look, told, at), post, at)
     due = tables([*look.ones.values()], at)
     owed = len(refused) + len(tell(folder, [(n, n, w) for n, w in due.items()], post, at)[1])
+    #: Of an old price he was told nothing to do, so what he holds as told stays as it was.
+    stale = {isin for isin, (_, age) in look.ones.items() if age[0] == OLD_PRICE}
     after = {
         isin: (one.seen.held.ticker, one.after(isin not in refused))
         for isin, (one, _) in look.ones.items()
+        if isin not in stale
     }
+    after |= {isin: was[isin] for isin in stale if isin in was}
     after |= {isin: pair for isin, pair in look.left.items() if isin in refused}
     _keep(record, {isin: [ticker, packed(mind)] for isin, (ticker, mind) in after.items()})
     states = {k: w for k, w in look.states.items() if k not in refused}
