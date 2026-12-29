@@ -382,12 +382,65 @@ def deep_main(home: Path, now: datetime, wanted: Sequence[str]) -> int:
     return 0
 
 
+PAPER_FIFTY = 50  #: the paper tickers wanted of each venue (RB-1128)
+
+
+def _priced(
+    page: Page, line: Line, one: listing.Listing | listing.Unlisted, day: date
+) -> history.Got | str:
+    """The line's recent daily bars as the broker gives them, or why it proves no price."""
+    if isinstance(one, listing.Unlisted):
+        return one.reason
+    try:
+        got = page(line, "1d", day)
+    except TimeoutError as silent:
+        return f"unheard, {silent}"
+    if isinstance(got, Refused):
+        return got.reason
+    return got or "the broker gave no daily price"
+
+
+def proven_main(home: Path, now: datetime) -> int:
+    """`paper`: a daily price asked of the broker for each polled line, what it answers kept; each
+    line not proven is named with why, then each venue's proven lines (PAPER_FIFTY at most) and how
+    far short it is. In a desk round, or with the gateway down, exit 1: nothing is counted."""
+    proven: dict[str, list[str]] = {"LSE": [], "US": []}
+    try:
+        if not history.quiet(now):
+            raise history.Busy("a desk round runs: history is not asked now")
+        listed = listing.kept(home / "desk", now, POLLED_LINES, paper.Door(history.CLIENT))
+        units = {s: one.magnifier for s, one in listed.items() if isinstance(one, listing.Listing)}
+        page = history_pace.asker(now, clocks.sleep, clocks.monotonic)
+        keep = keeper(home / bars.LIVE, units)
+        for line in POLLED_LINES:
+            one, side = listed[line.symbol], proven[line.venue]
+            if len(side) == PAPER_FIFTY:
+                continue
+            got = _priced(page, line, one, now.date())
+            if isinstance(got, str):
+                sys.stdout.write(f"{line.symbol}: {got}\n")
+                continue
+            keep(line, "1d", got)
+            side.append(line.symbol)
+    except (history.Busy, ConnectionRefusedError) as stopped:
+        sys.stderr.write(f"FAULT the paper lines are not proven: {stopped}\n")
+        return 1
+    for venue, side in proven.items():
+        sys.stdout.write(
+            f"{venue}: {len(side)} of {PAPER_FIFTY} proven, {PAPER_FIFTY - len(side)} short: "
+            f"{', '.join(side) or 'none'}\n"
+        )
+    return 0
+
+
 def main(home: Path, now: datetime, wanted: Sequence[str]) -> int:
     """THE COMMAND: `[ASKS]` (LIMIT unless said) of the asks not yet held are made of the broker
     and written; says how many were made, and names each line listed with no unit as a FAULT.
     Not in a desk round (exit 1, nothing sent)."""
     if wanted[:1] == ["deep"]:
         return deep_main(home, now, wanted[1:])
+    if wanted[:1] == ["paper"]:
+        return proven_main(home, now)
     path, limit = home / bars.LIVE, int(wanted[0]) if wanted else LIMIT
     ends = clocks.monotonic() + PASS_SECONDS  # the job's one deadline, read as it starts
     try:
