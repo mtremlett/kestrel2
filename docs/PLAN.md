@@ -1098,6 +1098,11 @@ check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1,
   Done when: the named test takes the desk's folder as it stands while an order test is running, as a killed run leaves it, and the morning check says no run is on record; once the same run has ended, its record counts. Past faults: the replaced box counted every record with no end mark as not done, which turned the replay of past mornings red in files this lane may not change; it ended blocked on 29 December 2026.
   goal: FL
   {id: paper-order-test-killed-part-way-still-owed; outcome: fl; goal: FL; files: desk/command.py, desk/conformance.py, desk/conformance_tape.py, tests/unit/test_command_order_test_died.py; evidence: his-2026-12-19; check: tests/unit/test_command_order_test_died.py::test_an_order_test_killed_part_way_is_not_counted_as_done}
+- [ ] **A buy that filled in several parts is reviewed at its whole size, not told as the wrong size** Part of RB-795.
+  Must be true: when the shares of one buy arrive in more than one fill, the closed trade's review adds them up before judging the size. A buy that got all its shares is told as rules kept. One that got fewer or more than its rule said is still told as broken, wrong size. No order changes.
+  Seen failing: on 29 Dec 2026, read on main, the review counts only the first fill of a buy, so a buy of ten filled as six and four is told as broken, wrong size, though it got all ten.
+  Done when: the named test shows Friday's count taking a two-part buy of the whole size as kept, and a two-part buy that fell short as broken for its size.
+  {id: paper-review-adds-up-a-buys-part-fills; outcome: fl; goal: FL; files: desk/trade_review.py, tests/unit/test_trade_review_parts.py; evidence: his-2026-12-25; check: tests/unit/test_trade_review_parts.py::test_a_buy_filled_in_two_parts_is_judged_at_its_whole_size}
 
 ## Phase 4 — the ladder
 
@@ -1407,16 +1412,10 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
       {id: grid-combinations-searched-on-every-time-frame; outcome: ag; goal: AG; evidence: his-2026-12-22; files: lab/grid_combo_search.py, tests/unit/test_lab_grid_combo_search_frames.py; check: tests/unit/test_lab_grid_combo_search_frames.py::test_the_combinations_are_searched_over_a_lines_four_hour_bars_in_a_file_named_for_them}
 - [x] **URGENT The pooled search can be asked on hourly, two-hour, four-hour and weekly bars, not days alone**
       {id: grid-pooled-search-asked-on-longer-time-frames; outcome: ag; goal: AG; files: lab/pooled_run.py, tests/unit/test_lab_pooled_run.py; evidence: his-2026-12-22; check: tests/unit/test_lab_pooled_run.py::test_the_pooled_command_searches_a_longer_time_frame_and_names_its_finds_for_it}
-- [x] **The best three at the top of a ticker's page stand beside holding the line, their worst fall, trades and time held** Part of RB-912. His question of 26 December: how can i see the results?
-  Must be true: each of the three settings that open the every-family page shows its worst fall, its closed trades, its share of days in the market and what holding the line made a year over the same days, and the opening says the figures were chosen on their own days and not tested on unseen years. The choice of the three, the count of tries and each family's own page do not change.
-  Seen failing: 29 Dec 2026, on main the three opening rows give a yearly return and a count of tries alone, so a setting that only rode the market, or fell hard on the way, reads as a good one.
-  Done when: the test finds, in each of the three opening rows, the fall, trades, time held and holding figure of that same setting, and the warning above them.
-  {id: grid-ticker-page-best-three-beside-holding-the-line; outcome: ag; goal: AG; evidence: his-2026-12-26; files: lab/ticker_page.py, tests/unit/test_lab_ticker_page.py; check: tests/unit/test_lab_ticker_page.py::test_the_best_three_across_families_stand_beside_holding_the_line_and_their_fall}
-- [x] **URGENT A wave's report tells the worst fall and the number of trades beside every yearly return it names** Part of RB-1114. URGENT: these reports are what he reads of the waves now running, and a yearly return alone reads as a good one.
-  Must be true: the all-tickers line gives the middle worst fall and the middle count of closed trades of the setting it names, and each ticker's own line gives that setting's worst fall and closed trades. A trade still open is not counted. Which setting is named, and the count of tries, do not change.
-  Seen failing: 29 Dec 2026, on main the report gives a setting's yearly return and nothing of how far it fell or how often it traded.
-  Done when: the test keeps two tickers' results with known falls and trades and finds both figures on the all-tickers line and on each ticker's line.
-  {id: grid-wave-report-tells-the-fall-and-trades; outcome: ag; goal: AG; files: lab/search_waves.py, tests/unit/test_lab_search_waves_fall.py; evidence: his-2026-12-26; check: tests/unit/test_lab_search_waves_fall.py::test_a_waves_report_tells_the_worst_fall_and_trades_beside_each_return}
+- [x] **The best three at the top of a ticker's page stand beside holding the line, their worst fall, trades and time held**
+      {id: grid-ticker-page-best-three-beside-holding-the-line; outcome: ag; goal: AG; evidence: his-2026-12-26; files: lab/ticker_page.py, tests/unit/test_lab_ticker_page.py; check: tests/unit/test_lab_ticker_page.py::test_the_best_three_across_families_stand_beside_holding_the_line_and_their_fall}
+- [x] **URGENT A wave's report tells the worst fall and the number of trades beside every yearly return it names**
+      {id: grid-wave-report-tells-the-fall-and-trades; outcome: ag; goal: AG; files: lab/search_waves.py, tests/unit/test_lab_search_waves_fall.py; evidence: his-2026-12-26; check: tests/unit/test_lab_search_waves_fall.py::test_a_waves_report_tells_the_worst_fall_and_trades_beside_each_return}
 - [x] **The hourly pairs command says which pair did best and how it then fared beside holding the line** Part of RB-611. His question of 26 December: how can i see the results?
   Must be true: after its run the command names the pair that did best on the earlier half of the days, what that pair made on the later half, and what holding the line made over the same later half after the same costs. It says the pair was chosen on the earlier half. Every pair is still kept and counted as now.
   Seen failing: 29 Dec 2026, on main the command says only how many pairs it tried and where they are kept.
