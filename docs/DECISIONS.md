@@ -3294,10 +3294,6 @@ Check: tests/guards/test_workflow.py::test_a_changed_doc_runs_every_unit_test_th
 His words, Fri 11 Dec, to seat #859: "Drop the daily cap", then "why keep the once-an-hour spacing? i told you to chain work to avoid any unecessary pauses." Why: in the build-out each runner fix waited for midnight once four restarts were spent (11 Dec, the hourly rebuild 4ce603c). Kept, none of them a time: a restart only onto new code whose full sweep is green, never twice onto one commit, never with a step half done. Built in the runner by #858, rounds.refuse_restart.
 Check: drive: drive_restart
 
-## 2026-12-12 — Seven carding notes of 11 and 12 Dec, in one
-His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified"; 16:5x, to "I'd do 1-3 first" (the ladder's speed cards): "yes"; 17:4x: "elite desk recommendations to fix in code, in gates, in goals, in loops". Each raised max_open_plan_boxes for a red record (eight on 11 Dec; the ceiling is 20 since 17 Dec); and, 12 Dec, 19 -> 23: two ladder cards read as "plainly over one session" cut in three each.
-Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
-
 ## 2026-12-12 — the lab's room rises, and the Monte Carlo rung stays
 His words, Sat 12 Dec 2026 08:4x, of lab/ standing 10 lines under its 20,500: "increase the limit." lab_lines 20,500 -> 22,500 in
 3-money-paper: room for the Monte Carlo rung, EPON's speed cards and his ladder review's outcome. Of the card that would have
@@ -3594,3 +3590,8 @@ Room: the 13 Nov entry on Fable's figure and its 97% switch, the runner's own ma
 Check: tests/guards/test_guards.py::test_a_free_source_is_listed_only_beside_its_whole_record
 
 His words, Mon 28 Dec 2026: "increase to 50,000 in this time of development.", on the lab ceiling (`phases:3-money-paper:lab_lines`, 41,000 to 50,000), answering the chat seat: "Your strategy code is full again at 41,000 lines".
+
+## The open-card cap is 90 (Tue 29 Dec 2026)
+
+His words, 29 Dec 2026: "Raise cap of open cards as necessary", on `max_open_plan_boxes`: 50 to 90, AHEAD 10 to 18 a running lane, so the uncarded urgent rows and a stack of cards for every lane fit. The 25 unmerged limit is unchanged.
+Check: tests/guards/test_ratchets.py::test_the_open_box_ceiling_never_falls_below_his_cap
