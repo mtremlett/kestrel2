@@ -108,6 +108,34 @@ def test_a_rule_on_paper_without_its_facts_is_a_soak_test_asked_again_until_refu
     assert not judge_facts.soak(RULE, tmp_path) and "not judged" in _asks(RULE, tmp_path)
 
 
+def _all_pass(monkeypatch: pytest.MonkeyPatch, data: Path, *names: str) -> dict[str, str]:
+    """The board's words for each name, every rung having passed it, its answers kept in `data`."""
+    whole = jb.Answered(judge_final.Final(Verdict.PASSED, (), 0.5), {}, ())
+    monkeypatch.setattr(jb, "answered", lambda *_: whole)
+    monkeypatch.setattr(jb, "Holdings", lambda *_: None)
+    monkeypatch.setattr(judge_told, "told", lambda *_: judge_told.Told(None, None, ()))
+    monkeypatch.setattr(judge_results, "figures", lambda *_: {})
+    monkeypatch.setattr(judge_results, "told", lambda *_: {"gain": 0.1})
+    ladder = judge_counted.Standing("b" * 64)
+    monkeypatch.setattr(judge_counted, "standing", lambda _: ladder)
+    closes = np.zeros((1, 1), np.int64)
+    return jb._told((), {name: {} for name in names}, closes, (ON,), data, ON)
+
+
+@pytest.mark.parametrize("name", judge_strategies.THE_FOUR)
+def test_the_boards_first_four_are_capped_from_the_first_ask_so_the_second_says_the_same(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, name: str
+) -> None:
+    first = _all_pass(monkeypatch, tmp_path, name)
+    kept = judge_results.newest(tmp_path)[name]
+    assert kept["verdict"] == "paper trial" and kept["told"]["evidence"] == "UNPROVEN"
+    assert judge_facts.SOAK_SAID in first[name]
+    assert _all_pass(monkeypatch, tmp_path, name) == first
+    assert judge_results.newest(tmp_path)[name] == kept
+    monkeypatch.setattr(judge_facts, "RULE_FACTS", {name: WHOLE})
+    assert _all_pass(monkeypatch, tmp_path, name)[name].endswith("final: passed")
+
+
 def test_a_soak_tests_answer_is_never_a_pass_and_its_answer_and_ticket_say_unproven(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -117,15 +145,7 @@ def test_a_soak_tests_answer_is_never_a_pass_and_its_answer_and_ticket_say_unpro
     monkeypatch.setattr(judge_facts, "RULE_FACTS", {other: WHOLE})
     for name in (RULE, other):
         _kept(tmp_path, name, Verdict.PAPER_TRIAL)
-    whole = jb.Answered(judge_final.Final(Verdict.PASSED, (), 0.5), {}, ())
-    monkeypatch.setattr(jb, "answered", lambda *_: whole)
-    monkeypatch.setattr(jb, "Holdings", lambda *_: None)
-    monkeypatch.setattr(judge_told, "told", lambda *_: judge_told.Told(None, None, ()))
-    monkeypatch.setattr(judge_results, "figures", lambda *_: {})
-    monkeypatch.setattr(judge_results, "told", lambda *_: {"gain": 0.1})
-    ladder = judge_counted.Standing("b" * 64)
-    monkeypatch.setattr(judge_counted, "standing", lambda _: ladder)
-    said = jb._told((), {RULE: {}, other: {}}, np.zeros((1, 1), np.int64), (ON,), tmp_path, ON)
+    said = _all_pass(monkeypatch, tmp_path, RULE, other)
     assert judge_facts.SOAK_SAID in said[RULE] and "UNPROVEN" not in said[other]
     assert said[RULE].endswith("final: paper trial (short of the mark: its own facts)")
     assert said[other].endswith("final: passed")
