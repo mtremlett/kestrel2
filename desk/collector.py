@@ -49,7 +49,10 @@ from desk.lines import LINES
 Ask = Callable[[str], bytes]
 PRICE, MACRO, EARNINGS, NEWS = "price", "macro", "earnings", "news"
 FIRST_PRINT = "first"  #: a macro figure as first published, kept with its release day
-FIRST_SERIES = "CPIAUCSL"  #: the all-items consumer price index
+FIRST_SERIES = (  #: the figures waiting strategies read as first published
+    "RSAFS INDPRO HOUST PERMIT UNRATE CCSA NFCI HTRUCKSSAAR USCONS TEMPHELPS"
+    " CPIAUCSL CPILFESL PPIACO"  # the last three: consumer prices, core, producer prices
+).split()
 SCHEMA = (
     "CREATE TABLE IF NOT EXISTS raw (source TEXT NOT NULL, subject TEXT NOT NULL,"
     " fetched TEXT NOT NULL, body BLOB NOT NULL)",
@@ -68,6 +71,9 @@ SERIES = (
     " DGS3 DGS5 DGS7 T5YIE DEXUSEU DEXJPUS DEXUSUK DEXCAUS DEXSZUS DEXUSAL DEXUSNZ"
     " IR3TIB01USM156N IR3TIB01EZM156N IR3TIB01JPM156N IR3TIB01CAM156N IR3TIB01CHM156N"
     " IR3TIB01AUM156N IR3TIB01NZM156N"  # US yields, inflation, dollar rates, interbank rates
+    " INTDSRUSM193N VXOCLS UMCSENT DGS1MO IRSTCI01USM156N"  # discount, old VIX, sentiment
+    " THREEFF1 THREEFF2 THREEFF3 THREEFF4 THREEFF5"  # the fitted forward rates
+    " THREEFF6 THREEFF7 THREEFF8 THREEFF9 THREEFF10"
 ).split()
 FROM_ITS_FIRST_YEARS = timedelta(
     days=365
@@ -176,12 +182,12 @@ def _fred_read(series: str, answer: Any, _: date) -> Iterator[Fact]:
 
 
 def _fred_first(key: str, _: date) -> Iterator[tuple[str, str]]:
-    """The all-items price index as first released (FRED's output type 4), from January 1994."""
+    """Each figure as first released (FRED's output type 4), from January 1994: asked over every
+    real-time day, since FRED's own window is today alone."""
     address = "https://api.stlouisfed.org/fred/series/observations?file_type=json&output_type=4"
-    yield (
-        FIRST_SERIES,
-        f"{address}&observation_start=1994-01-01&series_id={FIRST_SERIES}&api_key={key}",
-    )
+    address += "&realtime_start=1776-07-04&realtime_end=9999-12-31&observation_start=1994-01-01"
+    for series in FIRST_SERIES:
+        yield series, f"{address}&series_id={series}&api_key={key}"
 
 
 def _first_read(series: str, answer: Any, _: date) -> Iterator[Fact]:

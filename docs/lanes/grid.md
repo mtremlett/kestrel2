@@ -688,13 +688,10 @@ His "always go with recommended": the grid-week restart and its re-dating in doc
 runner ops and PLAN is never a lane's; left to the runner (restart date plus seven days). The page
 command now takes any frame in `history_bars.READS` but the daily after the ticker.
 
-- 28 Dec 2026: grid-week restart and its re-dating in PLAN are runner ops outside a lane PR (runner
-  folder and PLAN are not ours); taken as "always go with recommended": left to the runner.
-
-- 28 Dec: grid-week's wait (2026-12-06) is runner ops and PLAN.md, neither this lane's; taken by his
-  "always go with recommended": restart the job from current main, re-date to restart + 7 days. Left
-  to the runner. A note of five figures answers the count of tries only (`lab.grind.tries`), never a day.
-- 28 Dec 2026: lab.grid_walk walks lines through both searches; a refused line counts as done (his "always go with recommended": never asked twice). grid-week restart again left to the runner.
+- 28 Dec 2026: grid-week's wait (2026-12-06) is runner ops and PLAN.md, neither this lane's; by his
+  "always go with recommended" left to the runner: job on current main, re-date to restart + 7 days.
+  A note of five figures answers the count of tries only (`lab.grind.tries`), never a day.
+  lab.grid_walk walks lines through both searches; a refused line counts as done (never asked twice).
 
 ### 2026-12-28 — the grind command walks the waves, each whole neighbourhood (RB-1114)
 
@@ -756,3 +753,9 @@ wait to then plus 7 days); a lane touches no runner job.
 a file it cannot judge named and the command red. grid-week's held restart (his "always go with
 recommended": restart the grid week job from current main, re-date its wait to restart + 7 days):
 runner ops and docs/PLAN.md, neither a lane's; not done here, left to the runner.
+
+### 2026-12-29 — a wave's report tells the worst fall and the closed trades (RB-1114)
+
+The all-tickers line gives the middle fall and middle closed count of the setting it names, over the
+tickers that tried it; a ticker's line gives its own. An open trade is not counted. grid-week's held
+restart: as the 29 Dec entry above, left to the runner.
