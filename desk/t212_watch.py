@@ -34,7 +34,7 @@ from desk.t212_kept import packed, unpacked
 from desk.t212_one import Kind, Mind, One, decide
 from desk.t212_seen import Pending, seen
 from desk.t212_track import PER_UNIT, Holding, Plan, live, plans, shown
-from desk.t212_words import STALE, aged, gone, message, tables
+from desk.t212_words import OLD_PRICE, aged, gone, message, tables
 
 #: The spans he named, shortest first, each with the stored span it is read from.
 TIMEFRAMES = (("5m", FIVE), ("15m", "15m"), ("1h", "1h"), ("4h", "4h"), ("1d", "daily"))
@@ -355,7 +355,9 @@ def _messages(look: Looked, told: Mapping[str, str], at: datetime) -> list[tuple
     """What he is to be told now, the most urgent first: each holding once, those that left, his
     stops unread, and the RSI and CCI last. Each is its key, its message's name and its words."""
     kinds, out = list(Kind), []
-    news = [(i, one, age) for i, (one, age) in look.ones.items() if one.news and age[0] != STALE]
+    news = [
+        (i, one, age) for i, (one, age) in look.ones.items() if one.news and age[0] != OLD_PRICE
+    ]
     for isin, one, age in sorted(news, key=lambda n: kinds.index(n[1].order.kind)):
         out.append((isin, message(one, age)))
     out += [(isin, gone(ticker, mind.owed, at)) for isin, (ticker, mind) in look.left.items()]
@@ -393,7 +395,7 @@ def watch(
     due = tables([*look.ones.values()], at)
     owed = len(refused) + len(tell(folder, [(n, n, w) for n, w in due.items()], post, at)[1])
     #: Of an old price he was told nothing to do, so what he holds as told stays as it was.
-    stale = {isin for isin, (_, age) in look.ones.items() if age[0] == STALE}
+    stale = {isin for isin, (_, age) in look.ones.items() if age[0] == OLD_PRICE}
     after = {
         isin: (one.seen.held.ticker, one.after(isin not in refused))
         for isin, (one, _) in look.ones.items()
