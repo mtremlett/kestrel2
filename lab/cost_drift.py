@@ -1,9 +1,10 @@
 """cost_drift - HOW FAR THE PAPER FILLS' COST HAS DRIFTED FROM THE COST TABLE, MONTH BY MONTH
 (NORTH_STAR M4, RB-1013).
 
-Reads the pot's fill-cost record the nightly measure keeps (`slippage.keep`) and says the month
-its fills reach, how many fills it holds and the drift: what the fills cost over what the table
-said, less one. A drift over a fifth reads over, over a fifth cheaper under, else within; too
+Takes the newest month holding a measured fill and judges that month's measured fills alone, as
+the nightly measure judges the pot (`slippage.judge`): the month, how many fills it holds and the
+drift, what they cost over what the table said, less one.
+A drift over a fifth reads over, over a fifth cheaper under, else within; too
 few fills read too few, never within. It changes no rate and writes nothing.
     python -m lab.cost_drift          measures the night's fills, then says the month's drift
 """
@@ -17,7 +18,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
+from desk import book, order_times
 from lab import slippage
 
 DRIFT_LIMIT = Decimal("0.2")  #: the most the fills' cost may differ from the table, as a part
@@ -25,17 +28,34 @@ DRIFT_LIMIT = Decimal("0.2")  #: the most the fills' cost may differ from the ta
 
 @dataclass(frozen=True)
 class Drift:
-    """The pot's fills of one month beside the cost table."""
+    """One month's fills beside the cost table."""
 
-    month: str | None  #: YYYY-MM of the last day its fills reach; None with no fills
+    month: str | None  #: YYYY-MM its fills are of; None with no fills
     fills: int
     verdict: str  #: over, under, within or too few
     drift: Decimal | None  #: measured over model, less one; None when too few
 
 
 def drift(pot: Path) -> Drift:
-    """The drift of the kept pot record at `pot`; a missing record is an error, never within."""
-    kept = json.loads(pot.read_text(encoding="utf-8"))  # bounded: one record line
+    """The drift of the kept record at `pot`; a missing record is an error, never within."""
+    return of(json.loads(pot.read_text(encoding="utf-8")))  # bounded: one record line
+
+
+def month_record(home: Path) -> Mapping[str, Any]:
+    """The record of the fills measured in the newest month that holds a measured fill."""
+    fills, moments = book.fills(home / "desk"), order_times.first_fills(home / "desk")
+    prices = slippage.stored(home)
+    measured = [f for f in fills if slippage.measure([f], moments, prices)[0]]
+    newest = max((f.day.replace(day=1) for f in measured), default=None)
+    own = [f for f in measured if f.day.replace(day=1) == newest]
+    sent_by = {f.order_id: "month" for f in own}
+    judged = slippage.judge(own, moments, prices, sent_by, slippage.LEAST_FILLS)
+    none = slippage.Verdict(0, "unjudged", None, None)
+    return slippage.record("month", judged.get("month", none))
+
+
+def of(kept: Mapping[str, Any]) -> Drift:
+    """The drift of one record, as `slippage.record` makes it."""
     month = None if kept["through"] is None else kept["through"][:7]
     fills = int(kept["fills"])
     if fills < slippage.LEAST_FILLS or kept["measured_pct"] is None or not kept["model_pct"]:
@@ -61,8 +81,7 @@ def say(got: Drift) -> str:
 def main(env: Mapping[str, str]) -> int:
     """Run the fill-cost measure, which keeps the night's records, then say the drift."""
     code = slippage.main(env)
-    pot = Path(env["KESTREL2_DATA"]) / "desk" / "fill_costs_pot.json"
-    sys.stdout.write(say(drift(pot)) + "\n")
+    sys.stdout.write(say(of(month_record(Path(env["KESTREL2_DATA"])))) + "\n")
     return code
 
 

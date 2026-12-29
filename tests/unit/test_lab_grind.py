@@ -399,7 +399,51 @@ def test_the_grind_walks_each_waves_whole_neighbourhood_in_the_waves_order(
     ((args, named),) = asked
     waves = [(f, search_waves.settings(f)) for f in search_waves.GRIDS]
     assert isinstance(args[0], dict) and list(args[0].items()) == waves
-    assert (len(args), named) == (5, {"frames_of"}), "lines, bars, folder, most; no spread"
+    assert (len(args), named) == (
+        5,
+        {"frames_of", "seconds"},
+    ), "lines, bars, folder, most; no spread"
+
+
+def test_the_grind_command_ends_its_stretch_in_five_minutes_and_the_next_carries_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """RB-829: no further line is opened after five minutes; the next call carries on."""
+    import time
+
+    from lab import grid_search, grind, history_bars, known_answers
+
+    lines, walk = grind.order(universe.UNIVERSE[:4])[:4], _walk(3, 400)
+    clock, searched = [0.0], []
+    real = grid_search.search
+
+    def slow(family, bars, settings, file, room=None):  # type: ignore[no-untyped-def]
+        if settings and room:
+            clock[0] += 200.0
+            searched.append(file.name)
+        return real(family, bars, settings, file, room)
+
+    monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(grid_search, "search", slow)
+    monkeypatch.setattr(known_answers, "quiet", lambda: None)
+    monkeypatch.setattr(grind, "order", lambda _: lines)
+    monkeypatch.setattr(history_bars, "database", lambda home: home)
+    monkeypatch.setattr(history_bars, "Daily", lambda *_, **__: lambda _: walk)
+    monkeypatch.setattr(history_bars, "reader", lambda *_, **__: lambda _: ())
+    argv, env = ["1000", "price_vs_ema_vs_time"], {"KESTREL2_DATA": str(tmp_path)}
+    assert grind.main(argv, env) == 0
+    first = capsys.readouterr().out
+    assert len(searched) == 2, searched
+    assert "price_vs_ema_vs_time: 2 of 4 lines done" in first, first
+    assert "stopped after 5 minutes" in first, first
+    assert grind.main(argv, env) == 0
+    second = capsys.readouterr().out
+    assert len(searched) == len(set(searched)) == 4, searched
+    assert "price_vs_ema_vs_time: 4 of 4 lines done" in second, second
+    ranges, fresh = {"ema_cross": SETTINGS}, tmp_path / "late"
+    fresh.mkdir()  # a call already out of time still tries one new line, never none
+    said = grind.walk(ranges, lines, lambda _: walk, fresh, 100, seconds=0)
+    assert said.startswith("ema_cross: 1 of 4 lines done"), said
 
 
 def test_a_file_of_changed_prices_is_set_aside_and_searched_again(
