@@ -38,6 +38,7 @@ from collections.abc import Iterable
 from fnmatch import fnmatch
 from pathlib import Path
 
+import pytest
 from test_guards import _budget, manifest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -47,6 +48,8 @@ MODULE = re.compile(r'"([^"]+)" = ".*"')
 LEDGERS = ("docs/PLAN.md", "docs/STATUS.md", "docs/SCOREBOARD.md")
 #: Whose a ledger is, is not the lane wall's question; every lane writes its decisions here.
 SHARED = (*LEDGERS, "docs/DECISIONS.md")
+#: the recorded halting days pass beside any lane's claim (RB-842, his yes 29 Dec, O904)
+HALTING_RECORD = "lab/halting_replays.json"
 MAX_NET_PRODUCT_LINES = 300
 NOTE = re.compile(r"\{((?:id|outcome|files|after|waits|check|evidence|goal):[^{}]*)\}")
 KEYS = ("id", "outcome", "files", "after", "waits", "check", "evidence", "goal")
@@ -156,7 +159,7 @@ def test_a_lane_changes_only_its_own_files() -> None:
         path
         for path in _changes()
         if path not in SHARED
-        and path != fragment
+        and path not in (fragment, HALTING_RECORD)
         and not any(fnmatch(path, p) for p in (*owned, *was))
     )
     assert not foreign, (
@@ -166,6 +169,30 @@ def test_a_lane_changes_only_its_own_files() -> None:
     if fragment in _changes():
         wrong = _module_lines_only(fragment, base)
         assert not wrong, f"the {lane[1]} lane may only register or fold away modules: {wrong}"
+
+
+@pytest.mark.parametrize("lane", sorted(manifest()["lanes"]))
+def test_the_halting_record_passes_beside_any_lanes_claim(
+    lane: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(globals(), "_branch", lambda: f"lane/{lane}-x")
+    monkeypatch.setitem(globals(), "_changes", lambda: {"lab/halting_replays.json": (1, 1)})
+    test_a_lane_changes_only_its_own_files()
+
+
+@pytest.mark.parametrize("other", ["lab/halting_replay.py", "lab/halting_replays.json.bak"])
+def test_the_halting_record_lets_no_other_file_through(
+    other: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lanes = [n for n in manifest()["lanes"] if not any(fnmatch(other, p) for p in _owned(n))]
+    assert lanes
+    changed = {"lab/halting_replays.json": (1, 1), other: (1, 1)}
+    monkeypatch.setitem(globals(), "_changes", lambda: changed)
+    for lane in lanes:
+        monkeypatch.setitem(globals(), "_branch", lambda lane=lane: f"lane/{lane}-x")
+        with pytest.raises(AssertionError) as refused:
+            test_a_lane_changes_only_its_own_files()
+        assert f"may not change ['{other}']" in str(refused.value)
 
 
 def _settled(changed: Iterable[str], kept: dict[str, dict[str, str]]) -> list[str]:
