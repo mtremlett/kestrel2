@@ -1430,7 +1430,7 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   Seen failing: 29 Dec 2026, on main the command given a time frame after the ticker stops at once, as it takes only a family and a ticker.
   Done when: the test's four-hour bars, some in the sealed year, give a file of that frame whose rows are the search's own on the earlier bars, and a one-minute frame is refused.
   {id: grid-adx-filter-searched-on-every-time-frame; outcome: ag; goal: AG; evidence: his-2026-12-22; files: lab/grid_adx_search.py, tests/unit/test_lab_grid_adx_search_frames.py; check: tests/unit/test_lab_grid_adx_search_frames.py::test_the_filter_is_searched_over_a_lines_four_hour_bars_none_of_the_sealed_year}
-- [ ] **His combinations can be searched on each of his time frames, not on days alone** Part of RB-830. His list of 22 December asks combinations of three to five indicators across every time frame.
+- [x] **His combinations can be searched on each of his time frames, not on days alone** Part of RB-830. His list of 22 December asks combinations of three to five indicators across every time frame.
   Must be true: a time frame named after the ticker, before any family, is read from the store up to the sealed year's end and no later; the settings are picked on the first half and the sets judged on the second, counted as now; the file is named with the frame and the day's file is left alone. Without a frame the days are searched as now.
   Seen failing: 29 Dec 2026, on main the command given four hours reads the line's days all the same and takes the frame for a family.
   Done when: the test's four-hour bars, some in the sealed year, give a file of that frame with four families picked, five sets tried of five, and no day in the sealed year.
