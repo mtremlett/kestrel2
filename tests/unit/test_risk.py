@@ -282,3 +282,17 @@ def test_a_book_back_inside_the_fall_limit_is_refused_a_buy_until_the_restart_ru
     ready = replace(waiting, restart=risk.Restart(20, above, average, cause_written=True))
     orders.gate(_buy("A"), TEN_K, {}, ready)
     orders.gate(_buy("A"), TEN_K, {}, _standing(fall=100))
+
+
+def test_buying_after_a_big_fall_is_at_half_size_until_sixty_days_have_passed_and_the_pot_is_up() -> (  # noqa: E501 - the check is named by the card
+    None
+):
+    """His 22 Dec rule: half size from the restart; full after 60 trading days with the pot up."""
+    began, half, whole = Decimal(180_000), Decimal("0.5"), Decimal(1)
+    cases = ((0, 1, half), (59, 1, half), (60, 1, whole), (60, 0, half), (200, 0, half),
+             (60, -1, half))  # fmt: skip
+    for days, up, share in cases:
+        got = risk.restart_size(days_since_restart=days, worth=began + up, restarted_at=began)
+        assert got == share, (days, up)
+    with pytest.raises(ValueError, match="days since"):
+        risk.restart_size(days_since_restart=-1, worth=began, restarted_at=began)

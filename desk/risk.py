@@ -120,6 +120,22 @@ def restart_refused(restart: Restart) -> str | None:
     return "restart refused: " + "; ".join(unmet) if unmet else None
 
 
+#: trading days buying stays at half size after it restarts (his 22 Dec ruling)
+FULL_SIZE_WAIT_DAYS = 60
+
+
+def restart_size(*, days_since_restart: int, worth: Decimal, restarted_at: Decimal) -> Decimal:
+    """The share of its usual size a buy takes once buying restarted after a big fall: half,
+    and the whole only when sixty trading days have passed and the pot is worth more than
+    when buying began again."""
+    if days_since_restart < 0:
+        raise ValueError(
+            f"the days since buying began again are never below 0: {days_since_restart}"
+        )
+    full = days_since_restart >= FULL_SIZE_WAIT_DAYS and worth > restarted_at
+    return Decimal(1) if full else Decimal("0.5")
+
+
 ORDERS_PER_MINUTE = 10
 
 
