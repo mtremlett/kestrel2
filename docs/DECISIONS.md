@@ -3328,10 +3328,6 @@ His words, 12 Dec: "put three tests on all of the full grid backtests, not just 
 The three are his own of 29 Nov, already built as blocks (`lab/block_stops.py`): fixed, support trail, ATR ratchet; a setting's own exit stays beside them as the fourth. A setting is judged on all its tickers pooled, never on its best one: among millions of tries the best single ticker is luck.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 
-## 2026-12-12 — His ten video strategies, for L5 after EPON
-His words, 12 Dec: "add all 10 cards and run them through L5 when you are happy to do this. probably after epon.": max_open_plan_boxes 22 -> 28, five cards (`rungs-ten-*`) for the ten rules, the video's own settings, long only, one set of their own.
-Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
-
 ## 2026-12-12 — The stalls of 11 and 12 December, cut into ten-minute cards
 His words, 12 Dec: "I need all previous blockers and issues to be mitigated. we need to build and land all remaining cards and we need to have card duration times below 10 minutes.": max_open_plan_boxes 27 -> 31, each stall and each card set aside as too big cut to one concern. The shuffled search is information, never a gate.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
@@ -3594,3 +3590,8 @@ Room: the 13 Nov entry on Fable's figure and its 97% switch, the runner's own ma
 Check: tests/guards/test_guards.py::test_a_free_source_is_listed_only_beside_its_whole_record
 
 His words, Mon 28 Dec 2026: "increase to 50,000 in this time of development.", on the lab ceiling (`phases:3-money-paper:lab_lines`, 41,000 to 50,000), answering the chat seat: "Your strategy code is full again at 41,000 lines".
+
+## The open-card cap is 90 (Tue 29 Dec 2026)
+
+His words, 29 Dec 2026: "Raise cap of open cards as necessary", on `max_open_plan_boxes`: 50 to 90, AHEAD 10 to 18 a running lane, so the uncarded urgent rows and a stack of cards for every lane fit. The 25 unmerged limit is unchanged.
+Check: tests/guards/test_ratchets.py::test_the_open_box_ceiling_never_falls_below_his_cap
