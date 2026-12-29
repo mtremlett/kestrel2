@@ -394,3 +394,5 @@ those two count as within a quarter measured from the earlier. `SCAN` is told as
 was, so the spike days print after the dollar days. A first or last held day is not judged.
 His ruling on data-quality-broker-silence ("always go with recommended"): already met on main,
 nothing changed.
+
+**29 Dec, data-audit-names-untraded-days-between-traded-days:** Decided on his standing ruling ("always go with recommended"). "The broker's" means IBKR paper and the old desk's two ibkr_store sources; every other source is free. "Day before and after" are the held days either side. A run of two or more untraded days is not named (the box asks both sides traded). Also the ruling handed over for data-quality-broker-silence: nothing to build, the pattern-15 twin line naming `desk/backfill.py` and `test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it` are on main. Check: `test_the_audit_names_a_free_sources_untraded_day_between_two_traded_days`.
