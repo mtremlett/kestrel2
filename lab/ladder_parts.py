@@ -201,7 +201,7 @@ def _made(
 ) -> tuple[Reproduction, ...]:
     """The rule's reproductions of its authors' figures, made once for all its cells, each
     warmed, where its figure names a warm line, and its cash paid, where it names the bills
-    line, by that line's bars from the same door."""
+    line, by that line's bars from the same door; a signal line's likewise."""
     if rule not in behind:
         owed = [figure for figure in reproduce.FIGURES if figure.strategy == rule]
         behind[rule] = tuple(
@@ -210,6 +210,7 @@ def _made(
                 (_traded(f, bars) if f.traded else bars)(f.line),
                 bars(f.warm) if f.warm else (),
                 bars(f.cash) if f.cash else (),
+                bars(f.signal) if f.signal else (),
             )
             for f in owed
         )
