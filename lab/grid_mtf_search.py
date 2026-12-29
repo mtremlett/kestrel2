@@ -21,7 +21,8 @@ from lab.presets import STOP_BLOCKS, Overlay
 
 class Row(NamedTuple):
     """One pair under one stop: its trades (open one marked at last close), what a pound became
-    less one, and the same from the trades bought before the `cut` day and from it on. Where it
+    less one, and the same before the `cut` day and from it on, a trade held across it parted at
+    the last close before. Where it
     could not be worked out, `refused` says why and the gains are None."""
 
     pair: grid_mtf.Pair
@@ -67,11 +68,14 @@ def _row(
     earlier = later = 1.0
     for bought, sold, paid, got in trades:
         out = hours[-1].close if sold is None or got is None else got
-        made_of = (1 - LEG) ** 2 * float(out / paid)
-        if day_of(hours[bought]) < cut:
-            earlier *= made_of
-        else:
-            later *= made_of
+        if day_of(hours[bought]) >= cut:
+            later *= (1 - LEG) ** 2 * float(out / paid)
+        elif sold is not None and day_of(hours[sold]) < cut:
+            earlier *= (1 - LEG) ** 2 * float(out / paid)
+        else:  # held across the cut: the earlier half sees no price from the later one
+            mark = next(bar.close for bar in reversed(hours) if day_of(bar) < cut)
+            earlier *= (1 - LEG) * float(mark / paid)
+            later *= (1 - LEG) * float(out / mark)
     return Row(pair, stop, trades, earlier * later - 1, earlier - 1, later - 1)
 
 
