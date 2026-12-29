@@ -60,7 +60,7 @@ ROUNDS = ((hour(8, 0), hour(8, 30)), (hour(14, 30), hour(15, 0)))
 STARTS = {"LSE": hour(9, 0), "US": hour(14, 30)}
 
 
-SET_ASIDE = "failed-"  #: the tape name of a run not finished clean
+SET_ASIDE = "failed-"  #: a run's tape name until it ends clean
 RUN_LONGEST = timedelta(minutes=30)  #: a tape with no end mark, older than this, is no run going
 
 
@@ -72,23 +72,30 @@ def tape_end(record: Path) -> Path:
     )
 
 
-def keep(record: Path, clean: bool = False) -> None:
-    """A run that did not finish clean keeps its tape under a name the pre-flight never reads
-    (`failed-`): it still counts among the day's tries (made), never as the order test done."""
-    if not clean and record.exists():
-        record.with_name(record.name.replace("trades-", SET_ASIDE, 1)).write_bytes(
-            record.read_bytes()  # bounded: one run's dozen rows
-        )
-        record.unlink()
+def keep(record: Path, clean: bool) -> Path:
+    """A run's tape earns the name the pre-flight reads (`trades-`) only when the run ended clean.
+    Until then, and so after a run killed part-way, it is set aside (`failed-`): it still counts
+    among the day's tries (made), never as the order test done. Its name after."""
+    if not (clean and record.exists()):
+        return record
+    named = record.with_name(record.name.replace(SET_ASIDE, "trades-", 1))
+    named.write_bytes(record.read_bytes())  # bounded: one run's dozen rows
+    record.unlink()
+    return named
+
+
+def tapes(root: Path) -> list[Path]:
+    """Every run's tape, the set aside with the clean, so a run going or died is seen."""
+    return [t for kind in ("trades-", SET_ASIDE) for t in root.glob(f"{kind}*-*-*.csv")]
 
 
 def running(root: Path, now: datetime) -> str | None:
-    """The market of the conformance run going now: its newest tape (trades-<market>-<day>-<hhmm>
+    """The market of the conformance run going now: its newest tape (<name>-<market>-<day>-<hhmm>
     .csv, stamped in UTC) was begun within RUN_LONGEST and has no end mark; else None."""
-    tapes = sorted(root.glob("trades-*-*-*.csv"), key=lambda p: p.stem.split("-", 2)[2])
-    if not tapes or tape_end(tapes[-1]).exists():
+    newest = sorted(tapes(root), key=lambda p: p.stem.split("-", 2)[2])
+    if not newest or tape_end(newest[-1]).exists():
         return None
-    _, market, day, at = tapes[-1].stem.split("-")
+    _, market, day, at = newest[-1].stem.split("-")
     began = datetime.strptime(day + at, "%Y%m%d%H%M").replace(tzinfo=UTC)
     return market if timedelta(0) <= now - began <= RUN_LONGEST else None
 
