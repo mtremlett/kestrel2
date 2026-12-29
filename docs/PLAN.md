@@ -17,7 +17,7 @@ phase.
 
 Six lanes of sessions run side by side on the operator's PC, day and night, up to twelve
 sessions at once: MONEY and DATA three each, PAPER, GRID and RUNGS two each (his rulings,
-13 November 2026, `docs/DECISIONS.md`), and LIBRARY, stood down until it is given a place
+13 November 2026, `docs/DECISIONS.md`), and LIBRARY one
 (O898, `docs/lanes/library.md`). A lane's session edits only the files its lane
 owns, and of those only its claim. Each lane's parts of the shared documents are its
 section of `docs/STATUS.md`, its book here, its table in `docs/SCOREBOARD.md` and its own

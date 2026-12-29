@@ -16,6 +16,6 @@ known-answer case.
 
 **The choices, and why.** The lane owns only the rows named for those libraries
 (`lab/cards/kaufman_*`, `QS-*`, `PWB*`, `luk_*`), their tests and the modules it adds. Rows of
-the 2,007 (`g*`) stay with RUNGS while its open cards name them. The lane is stood down at 0
-in `BUDGET.json`: a sixth running lane asks `max_open_plan_boxes` for 108 (18 a lane) where it
-stands at 90, and that number rises only on the operator's own words.
+the 2,007 (`g*`) stay with RUNGS while its open cards name them. The lane runs
+one session (`BUDGET.json`). A sixth running lane asks `max_open_plan_boxes` for 108 (18 a lane)
+where it stood at 90; it is raised on his words, "Raise cap of open cards as necessary" (O880).
