@@ -23,6 +23,7 @@ import importlib
 import itertools
 import os
 import sys
+import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime
@@ -647,15 +648,9 @@ def _leavers_told(home: Path, day: date, names: list[str]) -> str:
     return f"; {kept}" + "".join(f", none held of {name}" for name in bare)
 
 
-def _late(
-    path: Path,
-    day: date,
-    ask: Callable[[Line, date], tuple[Bar, ...]],
-    second: Callable[[Line, date], tuple[Bar, ...]] | None,
-    line: Line,
-    answer: store.Answer,
-) -> None:
-    keep(path, day, [line], ask, second, {line: answer})
+def _late(path: Path, day: date, line: Line, answer: store.Answer) -> None:
+    """A line's late broker bars judged beside those held: the archive is not asked again."""
+    keep(path, day, [line], lambda x, _: _older(path, x), top={line: answer})
 
 
 def nightly(
@@ -678,16 +673,18 @@ def nightly(
     line of the members by date, read last; given `whole`, the scored funds are kept with their
     dividends in from it, and a fund it refuses is named."""
     home = data / "grid" / "store"
+    began = time.monotonic()
     top = universe_broker.asked(day, lines, broker) if broker else {}
+    left = universe_broker.ASK_SECONDS - (time.monotonic() - began)
     said = refresh(data / bars.LIVE, day, lines, ask, second, top)
-    if broker:
-        late = functools.partial(_late, data / bars.LIVE, day, ask, second)
-        said += universe_broker.retried(day, top, broker, late)
     said += keep_scored_adjusted(data, day, whole) if whole else ""
     said += keep_london_adjusted(data, day, whole) if whole else ""
     said += keep_series(
         data, day, functools.partial(whole, since=archive.REFERENCE_SINCE) if whole else ask
     )
+    if broker:
+        late = functools.partial(_late, data / bars.LIVE, day)
+        said += universe_broker.retried(day, top, broker, late, left)
     names = sorted(f"{line.venue}:{line.symbol}" for line in lines)
     finger = hashlib.sha256(" ".join(names).encode()).hexdigest()[:12]
     sizes = " ".join(f"{name}={len(found)}" for name, found in LISTS.items())

@@ -19,7 +19,9 @@ from desk.store import Bar, Parked, Refused
 Broker = Callable[[Sequence[Line], date], dict[Line, store.Answer]]  #: history.daily's shape
 Top = dict[Line, store.Answer]  #: the broker's answer for each line it was asked
 SILENT_RUN = 3  #: conversations running that reach nothing, after which the pass stops asking
-ASK_SECONDS = 3600  #: the longest one pass asks: the job has six hours and the archive needs five
+ASK_SECONDS = (
+    3600  #: the longest a night asks, both passes: of its six hours the archive needs five
+)
 
 
 def asked(
@@ -27,6 +29,7 @@ def asked(
     lines: Iterable[Line],
     broker: Broker,
     clock: Callable[[], float] = time.monotonic,
+    seconds: float = ASK_SECONDS,
 ) -> Top:
     """The broker's daily bars before day of each line of the night, one venue at a time. The copies
     with dividends in are the archive's (the indexes and currencies are kept apart). A line given up
@@ -45,7 +48,7 @@ def asked(
     silent, began = 0, clock()
     for batch in batches:
         why = "it fell silent" if silent >= SILENT_RUN else ""
-        why = why or ("the pass's time was spent" if clock() - began > ASK_SECONDS else "")
+        why = why or ("the night's asking time was spent" if clock() - began >= seconds else "")
         if why:
             got |= {x: Refused(f"{history.GATEWAY_AWAY}: {why}") for x in batch}
             continue
@@ -65,21 +68,23 @@ def _why(answer: store.Answer) -> str:
 
 
 def away(top: Top) -> list[Line]:
-    """The lines whose ask never reached the broker: the gateway down, silent or restarting."""
-    return [
-        line
-        for line, a in top.items()
-        if isinstance(a, Refused) and a.reason.startswith(history.GATEWAY_AWAY)
-    ]
+    """The lines whose ask never reached the broker or was never heard: the gateway down, silent
+    or restarting."""
+    return [line for line, answer in top.items() if history.unreached(answer)]
 
 
 def retried(
-    day: date, top: Top, broker: Broker, keep: Callable[[Line, store.Answer], object]
+    day: date,
+    top: Top,
+    broker: Broker,
+    keep: Callable[[Line, store.Answer], object],
+    left: float,
+    clock: Callable[[], float] = time.monotonic,
 ) -> str:
-    """The lines the pass did not reach, asked once more now the archive's long pass is done (the
-    gateway's 03:00 restart falls inside the night), those answered given to keep; then how many
-    lines the broker did not answer, said."""
-    again = asked(day, away(top), broker)
+    """The lines the pass did not reach, asked once more at the end of the night's work (the
+    gateway's 03:00 restart falls inside it) in the seconds of asking the first pass left, those
+    answered given to keep; then how many lines the broker did not answer, said."""
+    again = asked(day, away(top), broker, clock, left)
     for line, answer in again.items():
         if not isinstance(answer, Refused):
             keep(line, answer)

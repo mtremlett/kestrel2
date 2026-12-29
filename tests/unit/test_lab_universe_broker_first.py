@@ -61,8 +61,15 @@ def test_a_gateway_back_after_the_archive_pass_is_asked_again_and_the_share_said
             return {ln: Refused(f"{history.GATEWAY_AWAY}: restarting") for ln in lines}
         return {ln: _bars(ln, day, 100) if ln == HELD else Refused("no") for ln in lines}
 
+    fetched: list[str] = []
+
+    def free(line: Line, day: date) -> tuple[Bar, ...]:
+        fetched.append(line.symbol)
+        return _bars(line, day, 101)
+
     lines = (HELD, UNHEARD)
-    said = universe.nightly(tmp_path, DAY, lines, lambda ln, d: _bars(ln, d, 101), broker=broker)
+    said = universe.nightly(tmp_path, DAY, lines, free, broker=broker)
+    assert fetched.count(HELD.symbol) == 1, "a late broker answer fetches nothing from the archive"
     assert set(_sources(tmp_path, HELD).values()) == {bars.Source.IBKR}
     assert "1 lines the broker did not answer" in said
     kept = fallbacks.read(tmp_path / bars.LIVE)
@@ -111,3 +118,18 @@ def test_a_broker_bar_the_checks_throw_out_or_a_frozen_run_is_never_stored_as_it
     flat = _sources(tmp_path, UNHEARD)
     theirs = [day for day, source in flat.items() if source == bars.Source.IBKR]
     assert theirs == [min(flat)], "only the run's first bar stands as the broker's"
+
+
+def test_the_retry_asks_only_in_what_the_first_pass_left_and_reaches_the_unheard() -> None:
+    top: universe_broker.Top = {HELD: Refused(f"{history.HISTORY_SILENCE} 45 s of asking")}
+    asked: list[int] = []
+
+    def broker(lines: Sequence[Line], day: date) -> dict[Line, Answer]:
+        asked.append(len(lines))
+        return {ln: _bars(ln, day, 100) for ln in lines}
+
+    kept: list[Line] = []
+    universe_broker.retried(DAY, top, broker, lambda ln, _: kept.append(ln), 0.0)
+    assert not asked and not kept, "no asking time left: nothing is asked"
+    universe_broker.retried(DAY, top, broker, lambda ln, _: kept.append(ln), 60.0)
+    assert kept == [HELD], "a line never heard is asked again"
