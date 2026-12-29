@@ -790,3 +790,10 @@ main and listed 33 files for its 3, so a new pull request took its place, not a 
 skipped. "Tried", for the half rule and the middle, is a worked-out result. grid-week's held restart,
 his words "always go with recommended": runner ops and docs/PLAN.md, neither a lane's; left to the
 runner (job on current main, wait set to the restart date plus 7 days).
+
+### 2026-12-29 — the opening three show what each family's page shows (RB-912)
+
+Fall, trades, time held and holding the line, with the chosen-on-its-own-days warning; the same
+words as a family's line, from one function. The pick and the count of tries are unchanged.
+grid-week's held restart, his words "always go with recommended": not done here (runner ops and
+docs/PLAN.md, neither this session's); still the runner's, as on 28 December.
