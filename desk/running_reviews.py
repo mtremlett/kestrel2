@@ -152,7 +152,7 @@ def closed_review(desk: Desk, now: datetime, post: messenger.Post) -> None:
         line_ = trade_review.judged(desk.root, fill, buy)
         rule = "its rule's days and size are not known"
         if line_:
-            rule = trade_review.told(line_).split(": ", 1)[1]
+            rule = trade_review.told(line_).split(": ", 1)[1] + "; cost and limits not checked"
         words += f"; {rule}"
         text = f"🔎 {fill.symbol} closed, bought {start:%d %b}, sold {today:%d %b}: {words}"
         name = f"review {fill.symbol} {book._revision(fill.execution_id)[0]}"

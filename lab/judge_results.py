@@ -173,7 +173,7 @@ def keep(
     rungs: dict[str, list[object]],
     judged: date,
     code: str,
-    gain: Mapping[str, float] | None = None,
+    gain: Mapping[str, object] | None = None,
 ) -> bool:
     """THE ONE WRITER of `RESULTS`: one line a strategy's answer under the ladder's `code` mark,
     written only when it says something new; True when written. A faithful card's row is kept with
@@ -223,7 +223,7 @@ def _gain(row: Mapping[str, Any]) -> str:
         return "gain not kept"
     return (
         f"gain a year {one['gain']:.1%}, half {one['half']:.1%}, "
-        f"holding its funds {one['holding']:.1%}"
+        f"holding its funds {one['holding']:.1%}" + f"; {one.get('evidence', '')}".rstrip("; ")
     )
 
 

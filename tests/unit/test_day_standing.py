@@ -708,7 +708,9 @@ def test_a_line_the_master_trades_beyond_the_desks_gets_bars_a_listing_and_a_day
     monkeypatch.setattr(watch, "look", _watch_stub)
     monkeypatch.setattr(running, "_say", lambda *_: None)
     running.step(desk, sunday)  # the crash watch's broker
-    history.priced(tmp_path / "history", sunday, {}, paper.Door(history.CLIENT))  # the bar pulls
+    history.priced(
+        tmp_path / "history", sunday, {zoox: []}, paper.Door(history.CLIENT)
+    )  # bar pulls
     with pytest.raises(ValueError, match="ZOOX is not a line"):  # listed nowhere, yet asked
         live._door(tmp_path / "live", Mock(), listing.kept, paper.Door(live.CLIENT))(zoox, sunday)
     against = Mock(return_value=())

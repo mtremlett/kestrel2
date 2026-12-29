@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, BinaryIO, TypeVar, cast
 
 from desk import conformance_tape, listing, paper
-from desk.lines import POLLED_LINES, POUND, Line
+from desk.lines import POUND, Line
 from desk.rollup import Candle
 from desk.spans import FIVE, SPANS, Five, Timed
 from desk.store import Answer, Bar, Refused
@@ -355,17 +355,44 @@ def in_currency(answer: Answer, magnifier: int) -> Answer:
     return [scaled(b, magnifier) for b in answer]
 
 
+def _listed(
+    home: Path, now: datetime, lines: tuple[Line, ...], door: paper.Door
+) -> dict[Line, listing.Listing | listing.Unlisted]:
+    """The lines as the broker lists them, asked a venue at a time (the two share symbols). A
+    listing the desk cannot read is that line's own fault, named: its venue's others are asked
+    again one at a time (pattern 20: one line stops no other)."""
+    out: dict[Line, listing.Listing | listing.Unlisted] = {}
+    for venue in sorted({x.venue for x in lines}):
+        ours = tuple(x for x in lines if x.venue == venue)
+        try:
+            got = listing.kept(home, now, ours, door)
+        except ValueError as fault:
+            if len(ours) > 1:
+                for one in ours:
+                    out |= _listed(home, now, (one,), door)
+                continue
+            why = f"{ours[0].symbol}: the broker's listing cannot be read: {fault}"
+            got = {ours[0].symbol: listing.Unlisted(ours[0], why)}
+        out |= {x: got[x.symbol] for x in ours if x.symbol in got}
+    return out
+
+
 def priced(
     home: Path, now: datetime, answers: Mapping[Line, Answer], door: paper.Door
 ) -> dict[Line, Answer]:
-    """Each line's answer in the line's currency, by the unit the broker lists the line in today;
-    a line the broker does not list is Refused, in its words."""
-    listed = listing.kept(home, now, POLLED_LINES, door)
+    """Each line's answer in the line's currency, by the unit the broker lists the line in today,
+    every line asked looked up, polled or not (RB-1181). A refusal stays in the broker's words; a
+    line the broker does not list is Refused, in its words."""
+    heard = tuple(line for line, answer in answers.items() if not isinstance(answer, Refused))
+    listed = _listed(home, now, heard, door)
     out: dict[Line, Answer] = {}
     for line, answer in answers.items():
-        one = listed.get(line.symbol)
+        if isinstance(answer, Refused):
+            out[line] = answer
+            continue
+        one = listed.get(line)
         if one is None:
-            out[line] = Refused(f"{line.symbol}: not a line of the desk, its unit is unknown")
+            out[line] = Refused(f"{line.symbol}: its unit is unknown")
             continue
         out[line] = (
             Refused(one.reason)
@@ -517,7 +544,7 @@ def recent(
             if not quiet(now + timedelta(seconds=clock() - began)):
                 raise Busy(_busy())
             got = paper.dial(paper.Slow(talk, ANSWER_SECONDS))
-            one = listing.kept(home, now, POLLED_LINES, door).get(line.symbol)
+            one = listing.kept(home, now, (line,), door).get(line.symbol)
         except (Busy, OSError) as err:
             return Refused(f"the broker was not asked: {err}")
         if isinstance(got, Refused):

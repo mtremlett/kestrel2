@@ -43,6 +43,7 @@ from lab import (
     judge_book,
     judge_catalogue,
     judge_counted,
+    judge_facts,
     judge_fresh,
     judge_job,
     judge_results,
@@ -61,11 +62,13 @@ from lab.worlds import YEAR
 Door = Callable[[Line], Sequence[Bar]]
 
 
-def _judged(name: str, whole: Collection[str]) -> str:
+def _judged(data: Path, name: str, whole: Collection[str]) -> str:
     """What the strategy was judged in, said on its ticket. THE ONE PLACE a strategy's London pound
     figure is to be asked before its ticket goes (`judge_traded.bought`, #6508): not yet in force,
-    so every ticket says the board judged it in dollars only, and whether its last year is seen."""
-    return tickets.DOLLARS + ("" if name in whole else "; last year not seen")
+    so every ticket says the board judged it in dollars only, and whether its last year is seen; a
+    soak test's says UNPROVEN."""
+    seen = "" if name in whole else "; last year not seen"
+    return tickets.DOLLARS + seen + judge_facts.SOAK_SAID * judge_facts.soak(name, data)
 
 
 def _unkept(root: Path, name: str, day: date) -> str:
@@ -176,7 +179,7 @@ def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], dict
                 continue
             lines, late = list(held[1]), {"late": held[0].isoformat()}
         row = {"strategy": name, "tier": tier, "symbols": lines, "answer": sound[name]}
-        rows.append(row | {"judged": _judged(name, whole)} | late)
+        rows.append(row | {"judged": _judged(data, name, whole)} | late)
     return {"day": day.isoformat(), "no_buys": no_buys, "tickets": rows}, out
 
 
@@ -190,6 +193,11 @@ def _carried(root: Path, day: date, ladder: judge_counted.Standing) -> dict[str,
         file = root / tickets.TICKETS_ON
         kept = json.loads(file.read_text(encoding="utf-8"))  # bounded: a row a strategy
         rows = [row for row in kept["tickets"] if not judge_ticket.barred(row["strategy"])]
+        for row in rows:  #: one handed over before the mark was said says it now
+            if judge_facts.SOAK_SAID not in row["judged"]:
+                row["judged"] += judge_facts.SOAK_SAID * judge_facts.soak(
+                    row["strategy"], root.parent
+                )
     why = f"no strategy was judged: the ladder {ladder.ladder[:MARK_SHOWN]} is {ladder.why}"
     return {"day": day.isoformat(), "no_buys": why, "tickets": rows}
 
