@@ -98,15 +98,21 @@ def _interest(
         )
 
 
+WEEK_TOLD = "blocked-week-told-"  #: then that week's Monday: its list has been told
+
+
 def _blocked_week(
     root: Path, archive: Mapping[Line, Sequence[Bar]], day: date, tell: book.Tell | None
 ) -> None:
     """ROW 252: on a week's first trading day, last week's signals each blocker stopped whole, a
     missing price (UNREAD) apart from a risk limit (GATE), the gate's limit by limit; then the
     missed winners by name; with them the buys too small for their costs. Told only: nothing is
-    loosened, no buy refused."""
+    loosened, no buy refused. RB-1146: by the week's first round with a list, never again
+    that week, a desk started again included."""
     monday = day - timedelta(days=day.weekday())
-    before = monday, day - timedelta(days=1)
+    before, mark = (monday, day - timedelta(days=1)), root / f"{WEEK_TOLD}{monday}"
+    if mark.exists():
+        return
     if tell is None or any(venues.sessions(v, *before) for v in {x.venue for x in archive}):
         return
     days = [monday - timedelta(days=n) for n in range(1, 8)]
@@ -126,6 +132,7 @@ def _blocked_week(
             f"blocked {monday}",
             f"BLOCKED last week, signals by rule: {words or 'none'}{fault}.{won}{small}",
         )
+        mark.touch()  #: after the telling: one that raised is told by the next round
 
 
 def _too_small(root: Path, archive: Mapping[Line, Sequence[Bar]], days: Sequence[date]) -> str:
