@@ -78,12 +78,15 @@ def test_a_geared_funds_dollar_day_is_refused_and_a_true_move_of_its_index_is_ke
 def test_a_step_nothing_tells_apart_is_not_kept_and_the_brokers_own_unit_stands(
     tmp_path: Path,
 ) -> None:
-    """No index held; an American share whose day was wide enough for either; one whose day was
-    not; a first load half in each unit: none is guessed at. The broker's own bar, its unit read
-    from its listing, is kept."""
+    """No index held and nobody traded (a traded one is kept); an American share whose day was
+    wide enough for either; one whose day was not; a first load half in each unit: none is
+    guessed at. The broker's own bar, its unit read from its listing, is kept."""
     step = ("10", "10", "12.8", "12.8", "12.8")
     bare = _store(tmp_path / "bare", None)
-    kept, told = _entered(bare, CHIP2, _days("10", "10", "12.8", "10", "10"))
+    week = _days("10", "10", "12.8", "10", "10")
+    assert _entered(_store(tmp_path / "traded", None), CHIP2, week)[0] == [*range(5)]
+    week[2] = Bar(DAYS[2], *(Decimal("12.8"),) * 4, 0)
+    kept, told = _entered(bare, CHIP2, week)
     assert kept == [0, 1, 3, 4] and "no index held" in told[0] and "told apart" in told[0]
     assert _entered(_store(tmp_path / "ours", None), CHIP2, _days(*step), bars.Source.IBKR)[0] == [
         *range(5)

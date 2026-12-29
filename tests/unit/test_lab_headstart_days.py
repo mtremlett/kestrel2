@@ -8,6 +8,7 @@ import shutil
 import sqlite3
 import zipfile
 from contextlib import closing
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from functools import partial
@@ -19,9 +20,9 @@ import pyarrow as pa  # type: ignore[import-untyped]  # ships no stubs
 import pyarrow.parquet as pq  # type: ignore[import-untyped]  # ships no stubs
 import pytest
 
-from desk import archive, backfill, bars, history, venues
+from desk import archive, backfill, bars, history, quality, venues
 from desk.bars import Five, Source
-from desk.lines import LINES, Line
+from desk.lines import LINES, TAG, Line
 from desk.store import Bar, Refused
 from lab import headstart_days, headstart_hours
 
@@ -212,6 +213,8 @@ def test_the_nightly_gaps_entry_fills_a_broker_missing_london_day_from_local_sto
 ) -> None:
     _no_network(monkeypatch)
     iitu, vhyg = (next(x for x in LINES if x.symbol == s) for s in ("IITU", "VHYG"))
+    for polled in ("POLLED_LINES", "LINES"):  # the job itself, over the two lines asked about
+        monkeypatch.setattr(quality, polled, (iitu, vhyg))
     days, hole = venues.sessions("LSE", date(2026, 11, 2), date(2026, 11, 16)), date(2026, 11, 12)
     with bars.writing(tmp_path / bars.LIVE, Source.IBKR) as held:
         for line in (iitu, vhyg):  # VHYG has no Stooq file: named, and IITU still filled
@@ -338,3 +341,20 @@ def test_an_old_row_far_in_time_from_an_archive_row_is_not_half_replaced(tmp_pat
     said, code = headstart_days.old_run(path, [line], lambda _: [_flat(late, "30.1")], 1)
     assert bars.by_day(path, line)[late] is Source.ARCHIVE, said
     assert code == 0 and "FAULT" not in said, said  # doubled in two years: no fault
+
+
+def test_old_rows_whose_opens_its_adjusted_twin_disagrees_with_are_replaced_first(
+    tmp_path: Path,
+) -> None:
+    path, day = tmp_path / bars.LIVE, date(2011, 2, 1)
+    plain, opened = Line("AAA", "US", "USD", 1), Line("BBB", "US", "USD", 1)
+    ten, nine, eleven = Decimal(10), Decimal(9), Decimal(11)
+    with bars.writing(path, Source.DATABASE) as old:
+        old.days(plain, [_flat(day, "10")])
+        old.days(opened, [Bar(day, nine, eleven, nine, ten, 5)])  # opens a tenth under its close
+    with bars.writing(path, Source.ARCHIVE) as archive:  # both twins open at their close
+        for line in (plain, opened):
+            archive.days(replace(line, symbol=line.symbol + TAG), [_flat(day, "10")])
+    whole = lambda _: [_flat(day, "10")]  # noqa: E731 - the archive's answer for either
+    assert headstart_days.research(path, [plain, opened], whole, 1) == (["BBB: 1 days"], [])
+    assert bars.by_day(path, plain)[day] is Source.DATABASE, "the plain line waits its turn"

@@ -10,7 +10,7 @@ from numpy.typing import NDArray
 
 from lab import judge_book, judge_rung_market, judge_strategies
 from lab.judge_holdings import Holdings
-from lab.judge_rung_market import BATCH_MARK, MARKET_MARKS, holdings, left
+from lab.judge_rung_market import MARKET_MARKS, REAL_MONEY, holdings, left
 from lab.judge_rung_survival import MIN_GAIN
 from lab.worlds import YEAR
 
@@ -173,7 +173,7 @@ def test_a_ride_sure_but_tiny_is_refused_on_its_computed_gain_and_a_real_gain_st
     for a_year, stands in ((0.0016, False), (0.02, True)):
         book = _Book(closes, 0.5 * over + quiet + a_year / YEAR)
         got = left(book)  # type: ignore[arg-type]
-        assert got is not None and got[0] > BATCH_MARK, got
+        assert got is not None and got[0] > REAL_MONEY, got
         assert got[1] == pytest.approx(a_year, abs=0.0005)
         assert holdings(book, dict(MARKET_MARKS)) is stands, a_year  # type: ignore[arg-type]
 
@@ -214,7 +214,7 @@ def test_every_shape_of_account_is_asked_the_market_rung_from_one_table() -> Non
             said, kept = holdings(h, dict(MARKET_MARKS)), left(h)
             judge_strategies.REGISTERED.clear()
             let[name] += said
-            over = kept is not None and kept[0] >= BATCH_MARK and kept[1] >= MIN_GAIN
+            over = kept is not None and kept[0] >= REAL_MONEY and kept[1] >= MIN_GAIN
             if over is not said:
                 wrong.append(f"{name} seed {seed}: said {said}, kept {kept}")
     assert let == {**dict.fromkeys(shapes, 0), "knows": 20} and not wrong, (let, wrong)

@@ -1,0 +1,60 @@
+card = "trend/g1353-fractal-adaptive-bands.md"
+card_sha256 = "ae6d48a6435af6a78d7bbbc50206ace3bd280e8a77fd863447f1fccf79e3f560"
+variant = "our form of the page's fractal adaptive bands on DBC, a broad commodity fund; long only"
+# the page rates it C, no better than other averages; chosen 28 Dec 2026, before any test of
+# returns: 80 and 3, the page's base case; the exit at half the entry's width, the author's; DBC,
+# for the page's 42 markets are futures and no trend row stands on such a fund alone
+tried = []
+lines = ["DBC"]
+when = "every_close"
+fill = "next_open" # ours: finished closes, bought at the next open
+prices = "with_dividends"
+entry = "close_over_fractal_band"
+exit = "close_under_fractal_band"
+stop = "stop_from_paid" # the author's six mean ranges
+filter = "no_filter"
+params.entry = { n = 80, tenths = 30 }
+params.exit = { n = 80, tenths = 15 }
+params.stop = { n = 20, k = 6 }
+
+[[cases]] # ours: 80 bars 101 to 99, then 110 to 99; 109 is over the line of 107.82, so it buys
+before = { bars = 80, close = 100, beyond = 1 }
+bars = [[110, 99, 109], [109.5, 108, 109]]
+wants = [1, 1]
+
+[[cases]] # ours: held, 108 to 96, a close of 99.7 under the line of 99.74 sells
+before = { bars = 80, close = 100, beyond = 1 }
+bars = [[110, 99, 109], [109.5, 108, 109], [108, 96, 99.7], [109.5, 108, 109]]
+wants = [1, 1, 0, 0]
+
+[[cases]] # ours: 99.77 is over the line of 99.74, so it holds; at 79 days, 99.80, it would sell
+before = { bars = 80, close = 100, beyond = 1 }
+bars = [[110, 99, 109], [109.5, 108, 109], [108, 96, 99.77]]
+wants = [1, 1, 1]
+
+[[cases]] # ours: 107.9 is over the line of 107.82, so it buys; at 31 tenths, 108.03, it would not
+before = { bars = 80, close = 100, beyond = 1 }
+bars = [[110, 99, 107.9]]
+wants = [1]
+
+[[cases]] # ours: 107.7 is under the line of 107.82, so it buys not
+before = { bars = 80, close = 100, beyond = 1 }
+bars = [[110, 99, 107.7]]
+wants = [0]
+
+[[cases]] # ours: with 79 bars before the jump, nothing yet: no trade
+before = { bars = 79, close = 100, beyond = 1 }
+bars = [[110, 99, 109], [109.5, 108, 109]]
+wants = [0, 0]
+
+[[cases]] # ours: 80 bars 3 wide, 20 of 1; 119 buys, paid 119 less 6 x 1.95 is 107.3: 107.2 sells
+before = { bars = 80, close = 100, beyond = 3 }
+bars = [
+    [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100],
+    [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100],
+    [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100],
+    [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100],
+    [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100], [100.5, 99.5, 100],
+    [120, 100, 119], [119, 119, 107.4, 107.4, 1000], [108, 108, 107.2, 107.2, 1000],
+]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0]

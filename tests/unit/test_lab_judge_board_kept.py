@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -218,11 +219,32 @@ def test_each_rung_proof_is_said_as_it_lands_made_then_kept(
         said = capsys.readouterr()
         lines = [ln for ln in (said.out + said.err).splitlines() if ln.strip()]
         assert len(lines) == 2, lines
-        for line, rung, stands in zip(lines, two, (True, False), strict=True):
-            assert re.search(rf"\b{re.escape(rung.name)}\b", line), line
+        for rung, stands in zip(two, (True, False), strict=True):  #: they land in any order
+            (line,) = (ln for ln in lines if re.search(rf"\b{re.escape(rung.name)}\b", ln))
             if stands:
                 assert re.search(r"\bstands\b", line) and "not" not in line, line
             else:
                 assert re.search(r"\bdoes not stand\b", line), line
             assert re.search(rf"\b{came}\b", line), line
             assert re.search(r"\d+(\.\d+)? s\b", line), line
+
+
+def test_the_rungs_proofs_not_yet_kept_are_made_side_by_side(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every rung's planted proof not yet kept is made at once: a proof stands here only when all
+    three are in hand together, so a board that makes them one by one keeps the last alone."""
+    three = judge.WRITTEN[:3]
+    monkeypatch.setattr(judge_board, "BOARD_RUNGS", three)
+    in_hand: list[str] = []
+    lock, all_in = threading.Lock(), threading.Event()
+
+    def stands(rung: judge.Rung) -> bool:
+        with lock:
+            in_hand.append(rung.name)
+            if len(in_hand) == len(three):
+                all_in.set()
+        return all_in.wait(timeout=2)
+
+    monkeypatch.setattr(judge_board, "_stands", stands)
+    assert judge_board._proved(Store(tmp_path)) == three

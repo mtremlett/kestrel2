@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import socket
 import sqlite3
+import time as clocks
 from collections.abc import Iterable, Iterator
 from contextlib import closing, contextmanager
 from datetime import UTC, date, datetime, time, timedelta
@@ -777,3 +778,78 @@ def test_the_greenkeepers_deep_pages_ask_nothing_past_the_jobs_one_deadline_and_
     )  # fmt: skip
     assert asked == [x.symbol for x in lines[:3]]
     assert told[3:] == [f"not reached: {x.symbol} 5m" for x in lines[3:]]
+
+
+def test_deep_pages_ask_at_most_thirty_in_ten_minutes_while_a_market_is_open(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-700: by day the crash watch keeps half of the broker's sixty questions in ten minutes."""
+    lines, gone, asked = list(POLLED_LINES[:50]), [0.0], list[float]()
+
+    def page(*_: Any) -> Any:
+        asked.append(gone[0])
+        gone[0] += 1.0  # a page a second, were nothing to hold it
+        return ()
+
+    def wait(seconds: float) -> None:
+        gone[0] += seconds
+
+    monkeypatch.setattr(history, "page", page)
+    units = {x.symbol: 1 for x in lines}
+
+    def run(name: str, day: int, ends: float | None = None) -> list[str]:
+        asked.clear()
+        gone[0], at = 0.0, datetime(2026, 11, day, 10, tzinfo=UTC)
+        return deep_pass(
+            tmp_path / name, lines, units, ("5m",), at, wait, clock=lambda: gone[0], ends=ends
+        )
+
+    run("day.db", 16)  # a Monday morning, London open
+    assert len(asked) == len(lines)
+    assert max(sum(0 <= b - a < 600 for b in asked) for a in asked) <= 30
+    run("shut.db", 14)  # a Saturday, every market shut: no pause
+    assert len(asked) == len(lines) and gone[0] == len(lines)
+    told = run("late.db", 16, 100.0)  # a wait past the deadline is not sat out: the rest named
+    assert len(asked) == 30 and gone[0] == 30
+    assert told[30:] == [f"not reached: {x.symbol} 5m" for x in lines[30:]]
+
+
+def test_the_greenkeepers_first_asks_stop_at_the_jobs_one_deadline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Past the deadline no ask is made; with time left all are; the job hands run its deadline."""
+    asks, gone, made = [(x, "1d") for x in POLLED_LINES[:4]], [0.0], list[str]()
+
+    def fetch(line: Any, _frame: str) -> Any:
+        gone[0] += 100.0
+        made.append(line.symbol)
+        return ()
+
+    n = history.pull(
+        asks, fetch, lambda *_: None, None, lambda: True, ends=150.0, clock=lambda: gone[0]
+    )
+    assert n == 2 and made == [x.symbol for x, _ in asks[:2]]
+    gone[0], made[:] = 0.0, []
+    assert (
+        history.pull(
+            asks, fetch, lambda *_: None, None, lambda: True, ends=1e9, clock=lambda: gone[0]
+        )
+        == 4
+    )
+
+    both = {x.symbol: listing.Listing(x, "1", "SMART", 1, STEP) for x in POLLED_LINES}
+    monkeypatch.setattr(listing, "kept", lambda *_: both)
+    day = Bar(date(2026, 11, 12), PRICE, PRICE, PRICE, PRICE, 7)
+    for x in POLLED_LINES:
+        keeper(tmp_path / bars.LIVE, {x.symbol: 1})(x, "1d", (day,))
+    seen: dict[str, Any] = {}
+
+    def run(*_: Any, **kw: Any) -> int:
+        seen.update(kw)
+        return 0
+
+    monkeypatch.setattr(history, "run", run)
+    monkeypatch.setattr(history_write, "green", lambda *_: (0, []))
+    monkeypatch.setattr(history_write, "deep_pass", lambda *_, **__: [])
+    assert main(tmp_path, datetime(2026, 11, 14, 12, tzinfo=UTC), []) == 0
+    assert seen["clock"] is clocks.monotonic and seen["ends"] > 0

@@ -5,7 +5,8 @@ rule book's family runner, so a batch floating point cannot call and retried one
 stays filtered); its sales and his three stops are unchanged. Trades and gains after costs are the
 grid search's own (`grid_search.row`), no second engine. Each family setting by filter setting by
 stop is one try, and the count is told; a setting floating point cannot call is counted and named,
-never scored. A bar of the sealed last year is refused by its day."""
+never scored. A bar of the sealed last year is refused by its day. A time frame may be named; one
+the desk does not read, or with no bar to search, is refused by name."""
 
 from __future__ import annotations
 
@@ -13,13 +14,16 @@ import json
 import os
 import sys
 from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 from typing import NamedTuple
 
-from desk.store import Bar
+from desk import bars as store
+from desk.lines import Line
+from desk.spans import EPOCH, SPANS
 from lab import cell, grid_search, history_bars, universe
 from lab.grid_combo import PHASE_CAP
-from lab.grid_search import WHOLE_RANGES, Trade
+from lab.grid_search import WHOLE_RANGES, Priced, Trade
 from lab.presets import STOP_BLOCKS
 
 #: His filter settings: ADX lengths 7, 14 and 28 by levels 10, 15, 20 and 25 per cent.
@@ -50,7 +54,7 @@ class Searched(NamedTuple):
 
 def search(
     family: str,
-    bars: Sequence[Bar],
+    bars: Sequence[Priced],
     settings: Sequence[tuple[int, ...]],
     filters: Sequence[tuple[int, int]],
 ) -> Searched:
@@ -71,18 +75,32 @@ def spaced(whole: Sequence[tuple[int, ...]], filters: int) -> tuple[tuple[int, .
     return tuple(whole[:: -(-len(whole) // room)])
 
 
+def frame_bars(home: Path, line: Line, frame: str) -> Sequence[Priced]:
+    """The line's bars of the frame, none unfinished when the sealed year opens."""
+    if frame not in history_bars.READS:
+        raise ValueError(f"{frame!r} is no frame the desk reads: {', '.join(history_bars.READS)}")
+    path = history_bars.database(home)
+    if frame == store.DAILY:
+        return history_bars.Daily(path, sealed=True)(line)
+    sealed = datetime.combine(history_bars.SEALED_TO + timedelta(1), time(), UTC)
+    last = sealed - timedelta(seconds=SPANS[frame].seconds)
+    read = store.timed(path, line, frame, EPOCH, sealed)
+    if not (bars := tuple(b for b in read if b.start <= last)):
+        raise ValueError(f"{line.symbol}: the store holds no {frame} bar before the sealed year")
+    return bars
+
+
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     """`python -m lab.grid_adx_search ema_cross VUSA`: the family's range spaced to budget,
-    under each of his filter settings over the line's sealed daily bars; a row a line of a file."""
-    family, symbol = argv
+    under each of his filter settings over the line's sealed daily bars; a row a line of a file.
+    `... VUSA 4h` searches that frame's bars, its file named with the frame."""
+    family, symbol, *frame = argv
     home = Path(env["KESTREL2_DATA"])
     line = {each.symbol: each for each in universe.UNIVERSE}[symbol]
-    bars = history_bars.Daily(history_bars.database(home), sealed=True)(line)
-    if sealed := [b for b in bars if b.day > history_bars.SEALED_TO]:
-        raise ValueError(f"{sealed[0].day}: the store gave a bar of the sealed year")
+    bars = frame_bars(home, line, *(frame or [store.DAILY]))
     settings = spaced(WHOLE_RANGES[family], len(FILTERS))
     found = search(family, bars, settings, FILTERS)
-    file = home / "grid_adx_search" / f"{family}-{line.venue}-{symbol}.jsonl"
+    file = home / "grid_adx_search" / ("-".join((family, line.venue, symbol, *frame)) + ".jsonl")
     file.parent.mkdir(exist_ok=True)
     file.write_text(
         "".join(json.dumps([*r[:3], len(r.trades), *r[4:]]) + "\n" for r in found.rows),

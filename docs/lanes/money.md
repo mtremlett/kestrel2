@@ -23,27 +23,8 @@ Invariants are seeded with the standard library's random numbers, not a new depe
 ### 2026-11-15 — summary: Donchian's breakout, Connors' RSI-2, the pound's shared gap, the weekly reversal, Connors %b and the fade, Zanger, Clenow (folded 9 and 28 December; git keeps every word)
 - Donchian's four-week breakout (#246) exits at his own 20-day low, unlike breakout_20_10; Connors' RSI-2 (#247) enters under 10, the book's main, since 5 is the frozen rsi2_pullback. Neither published figure was found; none claimed. One missing shared session is fresh, two stale (`carry.SHARED_MISSING`, #257). The weekly reversal (#248) took Lehmann's five sessions, long only. A flat 20-day window has no %b (#256): it resets the run of low days and forces no exit.
 - Donchian fade in chop (#258): buy at the 20-session low of a channel under 10% wide, sell at its midpoint, source not found. Zanger (#265, deleted 3 Dec): the 50-day base and 1.5x volume are the port's own numbers. Clenow (#267): one line cannot be ranked, so the top fifth becomes a positive score.
-
-### 2026-11-15 — Darvas's box (#251, R-RUNNER-68)
-- `desk/eponymous_breakouts.py`, `darvas_box` in RULES (it keeps RULES, which its decide() uses).
-- Decided: (1) Close-based reading of the stop-buy: the template decides after the close, so a break that closes inside the box is no buy. (2) A box is complete when the lowest low from the top's session on has stood 3 sessions. The blind review's stale-top buy was fixed with a test.
-- Remains: The ladder wiring for RULES is another box.
-
-### 2026-11-15 — Connors' three-day high/low (#261, R-RUNNER-62)
-- `desk/eponymous_connors_three_day_high_low.py`.
-- Decided: Buy at the close or the next open; took the close, as the sibling Connors rule does. His standing ruling: go with recommended.
-
-### 2026-11-15 — Kell's base-and-break (#269, R-RUNNER-70)
-- `desk/eponymous_kell_breakout.py` (deleted 3 Dec, served by its catalogue row).
-- Decided: Base 20 sessions and 10-day trail from the range 10-30 / 10 or 20; 20/10 matches the family's other breakouts.
-
-### 2026-11-15 — Mansfield RS momentum (#271, R-RUNNER-75)
-- `desk/eponymous_mansfield_rs_momentum.py` (deleted 3 Dec, served by its catalogue row).
-- Decided: The template sees one line but RS needs the market. Options: (a) take SPY from the bars given (chosen; loud error without SPY); (b) edit the template (forbidden before Monday 21:30); (c) price-only proxy (not Mansfield). The zero-line cross only.
-
-### 2026-11-15 — Faber's 10-month rule (#264, R-RUNNER-73)
-- `desk/eponymous_faber_tactical.py`.
-- Decided: Month-end detection. (a) judge on the first bar of the next month (exact, one-session lag; chosen); (b) last weekday (breaks on holidays).
+- Folded 29 December. Darvas (#251, `desk/eponymous_breakouts.py`): read on closes, so a break that closes inside the box is no buy; a box is complete when its lowest low since the top has stood 3 sessions; its ladder wiring is another box. Connors' three-day high/low (#261): buys at the close, not the next open, as its sibling does.
+- Kell (#269, deleted 3 Dec): base 20 sessions, 10-day trail, from 10-30 and 10 or 20. Mansfield (#271, deleted 3 Dec): SPY is taken from the bars given, a loud error without it, not a price-only proxy; the zero-line cross only. Faber (#264): judged on the first bar of the next month, one session late, since the last weekday breaks on holidays.
 
 ### 2026-11-15 — Williams' %R (#273, R-RUNNER-67)
 - `desk/eponymous_williams_r.py`.
@@ -136,17 +117,9 @@ Invariants are seeded with the standard library's random numbers, not a new depe
 - Settings hold day_loss 2%, week_loss 5%, new_lines 4; `desk/risk.py` holds `Standing` and `loss_limit`; `halt.drawdown` records "would have halted" without halting.
 - Decided: New lines 4 (middle of the colleague's 3-5); the would-have-halted record is its own file, since a row in halts.csv would read as a halt in force. Remains: `book.send` builds the Standing and the messenger sends the alert (R-MONEY-42).
 
-### 2026-11-16 — heat is per-share fall times shares (#472, R-RUNNER-159)
-- Each record's `heat` column: pounds lost if every held stop were hit, a line at its stop or, if worse, at its worst overnight gap since its newest buy; blank if a stop level is unknown.
-- Decided: Max(buy minus stop, worst gap down) (chosen, his words "at its stop or, if worse, at its gap") versus stop fall plus the gap beyond it. Old records files stay readable with heat blank, not refused.
-
-### 2026-11-16 — slippage is measured per fill against the day's close (#466, R-RUNNER-145)
-- `python -m lab.slippage` sets paper fills beside `orders.charges`.
-- Decided: Unweighted per fill (chosen; the model's charge is a flat fraction per leg) versus weighted by shares. No blind review.
-
-### 2026-11-16 — stress is one true-order replay (#474, R-RUNNER-153)
-- The deep run ends in Stress and Lifecycle lines; Calibration prints "NOT RUN" because desk/ may not import lab/.
-- Decided: One replay of real history through the money path, telling its five worst days (chosen), versus reshuffled windows with events, which could never see every event and would always be red. A made-up rate was refused (R-MONEY-43).
+### 2026-11-16 — summary: heat, slippage per fill, one stress replay (folded 29 December; git keeps every word)
+- Heat (#472) is each line's loss at its stop or, if worse, its worst overnight gap since its newest buy, blank when a stop is unknown; old records stay readable.
+- `python -m lab.slippage` (#466) weighs each fill alike. Stress (#474) is one replay of real history telling its five worst days, no reshuffled windows, no made-up rate (R-MONEY-43).
 
 ### 2026-11-14 — nothing is bought on a line recorded no-ISA (#278, R-DATA-12 part)
 - `day._buy` refuses a line whose `isa` is recorded no, on the morning's list.
@@ -793,3 +766,26 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
   re-pinning); new rules written for the test (more code than the change). Scene 7 and the nightly
   worlds still trade the five: they run in child processes or share the golden run, a step of their
   own. Check: tests/unit/test_simcity_fills.py::test_a_trailed_world_trails_a_rule_outside_the_five.
+
+### 2026-12-28 - the weekly line tells the gate's stopped signals limit by limit (money-weekly-line-says-what-each-limit-saved-or-cost)
+- A limit is the refusal's words without the order's name, its line's symbol and its numbers (a number naming a thing, as 200-day, stays). A mean of exactly nothing gets neither word. The gate's one mean over all limits is gone, its count stays. Options: keep the line's symbol (one limit then splits by line). Told only, no limit moves. Check: tests/unit/test_day_told_each_limit.py::test_each_limits_stopped_signals_are_told_apart_with_what_they_saved_or_cost.
+- 29 Dec, RB-943: world files. Options: all of `desk/`, or SimCity's own that deal, live, plant.
+  Taken: the second, and all of `desk/incidents/`; the census only measures, so is left out.
+
+### 2026-12-29 - the night's measure says what each strategy and line earned (RB-1141)
+- A trade belongs to the strategy of its buy order; every side of the book is counted (desk, zoo,
+  incubation). Options: the desk's own side only (leaves most closed trades unsaid). A fill owed its
+  day's rate is named as left out. Check: tests/unit/test_lab_slippage_earned.py.
+- 29 Dec, RB-903: 3, 8, 14, 16, 18 counted as lived. Options: also a part mocked, half a fault or a
+  look-alike; taken: none. Check: tests/unit/test_rehearse_december.py.
+- 29 Dec, RB-666 desk mark: all of desk/, not only world files. tests/unit/test_simcity_night_beside_which.py
+
+### 2026-12-29 - buys too small for their costs (RB-1143): tests/unit/test_day_told_small_buys.py
+- Part fill: shares filled (not ordered). Line gone from the archive: counted, said not judged.
+
+### 2026-12-29 - the night's measure says what each stop sale cost (RB-794)
+- A stop should get its kept level, or the day's first saved price if lower and bought earlier.
+  One stop's parts in a day are one sale, at their mean price by shares. The incubation's sales are
+  counted with the machinery test's, as unjudged rules (options: a third count; with the desk's
+  own). A sale with no recorded buy waits, its night held unknown. Told only. Check:
+  tests/unit/test_lab_stop_cost.py::test_the_nightly_command_measures_each_stop_sale_against_its_level_or_a_lower_open.

@@ -1,6 +1,7 @@
-"""The one judge of a dollar day on entry (RB-919): a plain pound fund's day that stands from the
-days held either side by that day's pound rate is refused, whatever source those days came from.
-A geared fund's day is judged beside its index's own move times its gearing (RB-1108)."""
+"""The one judge of a dollar day on entry (RB-919): a pound fund's day that stands from the days
+held either side by that day's pound rate is refused, whatever source those days came from. A
+geared fund can truly move that far, so its traded day is judged beside its index's own move
+times its gearing, and kept where no index is held (RB-1108)."""
 
 from __future__ import annotations
 
@@ -23,10 +24,11 @@ DAY_CLOSE = "SELECT close FROM bar WHERE venue = ? AND symbol = ? AND span = ? A
 def by_the_pound(
     held: sqlite3.Connection, line: Line, at: int, bar: Bar, near: list[Decimal]
 ) -> str:
-    """Why a plain pound line's day is a dollar day, or "": it stands from every close held
-    beside it (`near`) by the pound's stored rate that day, up or down. A geared fund, another
-    currency, a day with no neighbour or no stored rate is not judged."""
-    if not near or line.currency != "GBP" or line.leverage != 1:
+    """Why a pound line's day is a dollar day, or "": it stands from every close held
+    beside it (`near`) by the pound's stored rate that day, up or down. A geared fund's traded day
+    (see `geared_days`), another currency, a day with no neighbour or no stored rate is not
+    judged."""
+    if not near or line.currency != "GBP" or (line.leverage != 1 and bar.volume):
         return ""
     got = held.execute(DAY_CLOSE, (POUND.venue, POUND.symbol, DAILY, at)).fetchone()
     if got and all(same_as_pound(bar.close / close, Decimal(got[0]), FX_STEP) for close in near):
@@ -91,11 +93,13 @@ def _expected(
     return sorted(max(Decimal("0.01"), 1 + factor * (move - 1)) for move in ends)
 
 
-def _why(step: Decimal, rate: Decimal, expected: Sequence[Decimal], alike: bool) -> str:
-    """Why a geared line's step is no true move, or ""."""
+def _why(
+    step: Decimal, rate: Decimal, expected: Sequence[Decimal], alike: bool, traded: bool
+) -> str:
+    """Why a geared line's step is no true move, or "". With no index a trade is the evidence."""
     if not expected:
         no_index = UNSURE.format("no index held says how far it moved")
-        return no_index if same_as_pound(step, rate, FX_FAR) else ""
+        return no_index if not traded and same_as_pound(step, rate, FX_FAR) else ""
     low, high = expected
     dollars = f"in dollars: its index times its gearing moved otherwise, by the pound's {rate}"
     if alike:
@@ -117,15 +121,16 @@ class _Week:
     index: Held
     alike: bool
     rates: Rates
+    traded: frozenset[int]
 
-    def step(self, prior: tuple[int, Decimal], at: int) -> str:
+    def strayed(self, prior: tuple[int, Decimal], at: int) -> str:
         """Why the day does not follow from the last one kept, before it or after, or ""."""
         (a, was), (z, now) = sorted((prior, (at, self.new[at])))
         first, rate = (pound_on(self.rates, date.fromordinal(d)) for d in (a, z))
         if first is None or rate is None or z - a >= BLIP:
             return ""
         moved = _expected(self.index, self.alike, self.factor, a, z, rate / first)
-        return _why(now / was, rate, moved, self.alike)
+        return _why(now / was, rate, moved, self.alike, at in self.traded)
 
     def walk(self, days: Iterable[int]) -> dict[int, str]:
         """The days refused, each judged beside the last one kept in the order given."""
@@ -134,7 +139,7 @@ class _Week:
         for at in days:
             close = self.new.get(at, self.old.get(at))
             known = self.old.get(at) == close
-            why = "" if known or prior is None else self.step(prior, at)
+            why = "" if known or prior is None else self.strayed(prior, at)
             if why:
                 out[at] = why
             elif close is not None:
@@ -143,7 +148,7 @@ class _Week:
 
 
 def geared_days(
-    held: sqlite3.Connection, line: Line, given: Iterable[tuple[int, Bar]]
+    held: sqlite3.Connection, line: Line, given: Sequence[tuple[int, Bar]]
 ) -> dict[int, str]:
     """Each day given of a geared pound line that is not kept, and why: walked in day order, each
     beside the last day held or kept, so a run in dollars is refused whole and a first load is
@@ -156,7 +161,8 @@ def geared_days(
     old = {at: row[2] for at, row in _rows(held, line.venue, line.symbol, first, last).items()}
     pounds = _rows(held, POUND.venue, POUND.symbol, first, last)
     rates = {date.fromordinal(at): row[2] for at, row in pounds.items()}
-    week = _Week(line.factor, new, old, *_index(held, line, first, last), rates)
+    traded = frozenset(at for at, bar in given if bar.volume)
+    week = _Week(line.factor, new, old, *_index(held, line, first, last), rates, traded)
     days = sorted({*new, *old})
     if old:
         turn = days.index(min(old))
@@ -191,4 +197,4 @@ def in_dollars(
     read from its listing, never guessed."""
     if source is Source.IBKR:
         return {}
-    return geared_days(held, line, given) | first_load(held, line, given)
+    return first_load(held, line, given) | geared_days(held, line, given)

@@ -123,7 +123,9 @@ def _written(root: Path, name: str, door: Door, judged: date, day: date) -> str:
             return ""
         file = kill_board.death_file(name, _record(name, door, judged), day)
         lines = kill_board.Board(file.fall, file.cost, file.turnover, file.index)
-        kill_board.keep(root, name, lines)
+        replaced = kill_board.keep(root, name, lines)
+        if replaced:
+            return replaced
         return f"its death lines were written tonight, dated {day}: a ticket from the next session"
 
     said = batch.attempt(write)
@@ -152,7 +154,10 @@ def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], dict
         real = (n for n in names if not judge_catalogue.machinery_test(n))
         tier_of |= {name: tier for name in real if name not in tier_of}
     no_buys = next((why for name in tier_of if (why := judge_ticket._stopped(root, name))), "")
+    #: first: a line kept with no size is worked out again, and keeps its day if the same
+    sized = {n: _written(root, n, door, now.date(), day) for n in kill_board.unsized(root)}
     out = {n: why for n in tier_of if (why := judge_ticket.barred(n) or _unkept(root, n, day))}
+    out |= {n: sized[n] for n in out if n in sized and not judge_ticket.barred(n)}
     tier_of = {n: t for n, t in tier_of.items() if n not in out}
     fx = rate(root, "USD", day) if tier_of and not no_buys else None
     rows, whole = [], judge_trial.seen_whole(data, judge_trial.last_years(data))

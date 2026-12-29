@@ -1,8 +1,9 @@
-"""accounts - A COMPANY'S OWN FIGURES FROM THE REGULATOR'S FREE FILE (RB-1087), read by the day
-each was filed. A figure is known only from the day after it was filed (the hour is not told),
-and a later restatement is never seen before its own filing day. Bytes in, figures out: no network.
-A figure with no filing day, filed before its period ended, or with a value that is no number is
-refused by its name."""
+"""accounts - A COMPANY'S OWN FIGURES AS FILED WITH THE REGULATOR (RB-1087), read by the day
+each was filed, from the listed free service's as-reported answer. A
+figure is known only from the day after it was filed (the hour is not told), and a later
+restatement is never seen before its own filing day. Bytes in, figures out: no network. A figure
+with no filing day, filed before its period ended, or with a value that is no number is refused by
+its name."""
 
 from __future__ import annotations
 
@@ -42,17 +43,24 @@ def _figure(company: int, entity: str, name: str, unit: str, row: dict[str, obje
     return Figure(company, entity, name, unit, start, end, filed, value)
 
 
-def read(page: bytes) -> list[Figure]:
-    """Every figure of one company's file, each with the day it was filed."""
+def read_reported(page: bytes) -> list[Figure]:
+    """Every figure of one company's filings as reported, as the listed free service gives them.
+    A balance figure stands on its last day alone; the regulator's own names lose their prefix."""
     body = json.loads(page)
-    company, entity = int(body["cik"]), str(body.get("entityName", ""))
-    return [
-        _figure(company, entity, name, unit, row)
-        for facts in body["facts"].values()
-        for name, fact in facts.items()
-        for unit, rows in fact["units"].items()
-        for row in rows
-    ]
+    company, symbol = int(body["cik"]), str(body.get("symbol", ""))
+    figures = []
+    for filing in body["data"]:
+        start, end, filed = (
+            str(filing.get(key))[:10] for key in ("startDate", "endDate", "filedDate")
+        )
+        for section, rows in filing["report"].items():
+            for row in rows:
+                name = str(row["concept"]).removeprefix("us-gaap_").removeprefix("us-gaap:")
+                dated = {"end": end, "filed": filed, "val": row.get("value")}
+                if section != "bs":
+                    dated["start"] = start
+                figures.append(_figure(company, symbol, name, str(row["unit"]), dated))
+    return figures
 
 
 def known(figures: list[Figure], name: str, day: date) -> list[Figure]:

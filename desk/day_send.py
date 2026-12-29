@@ -8,9 +8,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from itertools import pairwise
 from pathlib import Path
 
-from desk import book, halt, handpark, paper, placing, trend
+from desk import book, halt, handpark, paper, placing, risk, trend
 from desk.book_parts import retry_id
 from desk.broker import Broker, Report
 from desk.halt import Blocker, Stopped
@@ -19,7 +20,6 @@ from desk.orders import Order, Refused, Sale, Settings, strategy_of
 from desk.risk import Exposure, Standing
 from desk.store import Bar
 
-MAX_BUYS = 3  #: filled buys of one line in a day, past which the desk parks it
 PARKER = "desk"  #: the parker's name on the desk's own parking
 WRONG_UNIT_TIMES = 50  #: a newest close this many times from the one before: a wrong unit
 RESTS = timedelta(days=14)  #: how far back an unfilled buy is asked after
@@ -128,10 +128,23 @@ def rule_refusal(
     if last and max(last) >= WRONG_UNIT_TIMES * min(last):
         why = f"its newest price is {last[-1]} after {last[0]}: its unit looks wrong"
         return f"{name}: not sent, {line.symbol} {why}", Blocker.GATE
-    if line.leverage == 5 and (murk := _unclear_trend(bars)):
-        said = f"{name}: not sent, {line.symbol} five times needs a clear trend: {murk}"
-        return said, Blocker.GATE
+    if line.leverage == 5:
+        if wild := _wild_market(line, bars):
+            return f"{name}: not sent, {line.symbol}: {wild}", Blocker.GATE
+        if murk := _unclear_trend(bars):
+            said = f"{name}: not sent, {line.symbol} five times needs a clear trend: {murk}"
+            return said, Blocker.GATE
     return None
+
+
+def _wild_market(line: Line, bars: Sequence[Bar]) -> str | None:
+    """Why a five-times line's market (its latest moves over its leverage) swings too much for a
+    buy, by the one swing rule (risk.five_times_refusal), or cannot be judged; None: calm."""
+    closes = [float(bar.close) for bar in bars[-risk.SWING_DAYS - 1 :]]
+    moves = tuple((b / a - 1) / line.leverage for a, b in pairwise(closes))
+    if len(moves) < risk.SWING_DAYS:
+        return f"{len(moves)} daily moves, under {risk.SWING_DAYS}: its swing cannot be judged"
+    return risk.five_times_refusal(Decimal(line.leverage), moves)
 
 
 def _unclear_trend(bars: Sequence[Bar]) -> str | None:
@@ -186,15 +199,17 @@ def _send(
 
 
 def _park_if_bought_again(root: Path, symbol: str) -> None:
-    """THE PARKER'S OWN PARKING: when a line's filled buys of the day pass MAX_BUYS, park it under
-    the desk's name (handpark), so the next buy is refused by name; its sales and stops go on."""
+    """THE PARKER'S OWN PARKING: when a line's filled buys of the day pass the one limit
+    (risk.lines_bought_too_often), park it under the desk's name (handpark), so the next buy is
+    refused by name; its sales and stops go on."""
     buys = [f for f in book.fills(root) if f.symbol == symbol and f.quantity > 0]
     if not buys:
         return
     today = max(f.day for f in buys)
-    bought = {f.order_id for f in buys if f.day == today}
-    if len(bought) > MAX_BUYS:
-        why = f"{len(bought)} buys filled on {today}, more than {MAX_BUYS}"
+    bought = tuple(f for f in buys if f.day == today)
+    if risk.lines_bought_too_often(bought):
+        said = len({f.order_id for f in bought})  # for the words only; risk decides
+        why = f"{said} buys filled on {today}, more than {risk.BUYS_PER_LINE_PER_DAY}"
         handpark.park(root, symbol, PARKER, why)
 
 

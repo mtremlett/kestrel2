@@ -24,12 +24,11 @@ from statistics import median_low
 from typing import TypeVar
 
 from desk import venues
-from desk.bars_pound import in_dollars
-from desk.bars_schema import SCHEMA, Source
-from desk.bars_units import LEAP, refusal
+from desk.bars_schema import SCHEMA
+from desk.bars_units import LEAP
 from desk.lines import Line
 from desk.spans import Five, Timed
-from desk.store import FAR, JUMP, STRETCH, Bar
+from desk.store import FAR, JUMP, STRETCH
 
 B = TypeVar("B", bound=Five | Timed)  #: a bar of the five-minute kind or of any other span
 with closing(sqlite3.connect(":memory:")) as _made:
@@ -210,28 +209,3 @@ def over_given(order: Sequence[tuple[int, Decimal, bool]], at: int, close: Decim
     after = i + 1 if i < len(order) and order[i][0] == at else i
     beside = [order[j][1] for j in (i - 1, after) if 0 <= j < len(order) and not order[j][2]]
     return close > 0 and bool(beside) and all(not c / LEAP <= close <= c * LEAP for c in beside)
-
-
-def unfit_days(
-    held: sqlite3.Connection,
-    line: Line,
-    key: tuple[str, ...],
-    given: Sequence[tuple[int, Bar]],
-    source: Source,
-) -> dict[int, str]:
-    """Why each daily bar given is in another unit than the days beside it, held or given: by its
-    size, or by the pound's rate (a dollar day). A recorded split, move or change of quote is not
-    judged."""
-    known = {d for d, _ in line.splits} | {d for d, _ in line.real_moves} | line.requoted
-    order = sorted((at, bar.close, bar.day in known) for at, bar in given)
-    ats = frozenset(at for at, _ in given)
-    judged = [(at, bar) for at, bar in given if bar.day not in known]
-    dollars = in_dollars(held, line, judged, source)
-    unfit: dict[int, str] = {}
-    for at, bar in judged:
-        why = refusal(held, line, key, at, bar, source, ats)
-        if not why and over_given(order, at, bar.close):
-            why = "in another unit from the days given beside it"
-        if why := why or dollars.get(at, ""):
-            unfit[at] = why
-    return unfit

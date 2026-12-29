@@ -16,6 +16,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from functools import cache, partial
@@ -31,7 +32,6 @@ from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import (
     card_board,
-    card_rows,
     cell,
     history_bars,
     judge,
@@ -254,19 +254,18 @@ def _rows(
     keep: Path | None = None,
     said: str = "",
     volumes: NDArray[np.int64] | None = None,
-    searched: int = 1,
 ) -> tuple[str, ...]:
     """The named strategies' rows on closes and days already whole, then the holding row; `said`
-    is a card's or a rule's own words, put before its final answer, joined under the `searched`
-    settings it was picked from; `volumes`, the shares each line traded each day, only told of."""
+    is a card's or a rule's own words, put before its final answer; `volumes`, the shares each
+    line traded each day, only told of. The `tries` raise luck's told mark and no answer (O860)."""
     mark = judge_tries.mark(max(1, judge_tries.count(tries)))  #: never under the rung's 3.16
     proved = _up() if store is None else _proved(store)
-    up = _marked(proved, mark, judge_catalogue_tries.real_money(tries))
+    up = _marked(proved, mark, RUNG_FILES["market"].REAL_MONEY)
     ask = partial(_asked, closes=closes, days=days)
     kept = extend(
         {}, up, ask if store is None else remembered(store, closes, days, ask), judged, limit, names
     )
-    told = _told(up, kept, closes, days, keep, judged, volumes, searched)
+    told = _told(up, kept, closes, days, keep, judged, volumes)
     return (
         *(
             f"{name}: hung, stopped after {limit:g}s and given no answer"
@@ -325,17 +324,20 @@ def _stands(rung: judge.Rung) -> bool:
 def _proved(store: Store) -> tuple[judge.Rung, ...]:
     """`_up`, each proof kept under every file its making can read, and under no other (RB-1044):
     one process makes it and is refused any file not in its name. The crash rung's takes no time and
-    is made in this process, so it is kept under the files it is made by, followed by import."""
+    is made in this process, so it is kept under the files it is made by, followed by import. Each
+    is named first, then all are asked side by side (RB-1117), a fault raised once all land."""
 
-    def stands(rung: judge.Rung) -> bool:
-        parts = {
+    def parts(rung: judge.Rung) -> dict[str, str]:
+        return {
             "proof": rung.name,
             "code": _code_digest("crash") if rung.name == "crash" else proof_alone.name(),
             "question": proof_alone.question(judge, rung),
             "numpy": np.__version__,
         }
+
+    def stands(rung: judge.Rung, named: dict[str, str]) -> bool:
         began = time.monotonic()
-        piece = store.keep(parts, lambda: b"1" if _stands(rung) else b"0")
+        piece = store.keep(named, lambda: b"1" if _stands(rung) else b"0")
         held = piece.data == b"1"
         came = "kept" if piece.came is Came.GIVEN else "made"
         says = "stands" if held else "does not stand"
@@ -343,7 +345,9 @@ def _proved(store: Store) -> tuple[judge.Rung, ...]:
         sys.stderr.flush()  # a run cut short still says how far it got
         return held
 
-    return tuple(r for r in BOARD_RUNGS if stands(r))
+    with ThreadPoolExecutor(len(BOARD_RUNGS)) as pool:
+        held = tuple(pool.map(stands, BOARD_RUNGS, [parts(r) for r in BOARD_RUNGS]))
+    return tuple(r for r, stood in zip(BOARD_RUNGS, held, strict=True) if stood)
 
 
 def unasked(landed: Iterable[str], asked: Iterable[str]) -> tuple[str, ...]:
@@ -479,7 +483,6 @@ def _card(
     any other; one not confirmed, not frozen or not held for its years is one line saying so."""
     if why := card_board.gate(name):
         return (f"{name}: {why}",)
-    searched = 1 + len(card_rows.one(name, card_rows.CARDS).says["tried"])  #: RB-923: and its tried
     try:
         fed = card_board.read(name, door)
     except card_board.Waits as lacks:
@@ -497,7 +500,6 @@ def _card(
             keep=keep,
             said=fed.said,
             volumes=judge_told.card_volumes(name, door, fed.days),
-            searched=searched,
         )
     except ValueError as why:  #: too short a history for a rung
         raise Refused(str(why)) from why
@@ -616,7 +618,6 @@ def answered(
     cells: dict[str, Cell],
     closes: NDArray[np.int64],
     days: tuple[date, ...],
-    searched: int = 1,
 ) -> Answered:
     """The final judge asked of one strategy's row: each rung's kept answer, with luck's and
     survival's figure and mark (and survival's size) read beside as the final judge reads them.
@@ -625,7 +626,7 @@ def answered(
     ask); else no answer yet."""
     said = {r.name: _said(name, r, cells[r.name].answer, closes, days) for r in up}
     owed = (set(judge.OWNER.values()) | {r.name for r in judge.WRITTEN}) - set(said)
-    got = judge_final.final(said, said, searched)  #: under the count its row was picked from
+    got = judge_final.final(said, said)
     if owed and got.verdict is not judge_final.Verdict.REFUSED:
         return Answered(None, said, tuple(sorted(owed)))
     return Answered(got, said, tuple(sorted(owed)))
@@ -666,7 +667,7 @@ def asked_whole(name: str, closes: NDArray[np.int64], days: tuple[date, ...]) ->
     by the same hands as a row of the board (`extend`, `_asked`, `answered`): what the count of the
     ladder's pass rates asks (`judge_rates`), so a rung added to the board is counted at once."""
     _ladder_whole()
-    up = _marked(BOARD_RUNGS, judge_tries.mark(1), judge_catalogue_tries.real_money())
+    up = _marked(BOARD_RUNGS, judge_tries.mark(1), RUNG_FILES["market"].REAL_MONEY)
     kept = extend({}, up, partial(_asked, closes=closes, days=days), FILED, names=(name,))
     if name not in kept:
         raise Hung(f"{name}: not answered in {HUNG_AFTER:g}s")
@@ -681,7 +682,6 @@ def _told(
     keep: Path | None,
     judged: date,
     volumes: NDArray[np.int64] | None = None,
-    searched: int = 1,
 ) -> dict[str, str]:
     """Each answered strategy's closing words: its ladder's code mark, then its final answer, one
     given by a ladder not proven (`judge_counted.standing`, read under `keep`) reading UNPROVEN.
@@ -689,7 +689,7 @@ def _told(
     mark by `judge_results`' own, a strategy with none yet keeping nothing. The worst fold and the
     capacity (`judge_told`) are said and kept beside the answer, never read by it."""
     ladder = judge_counted.standing(keep)
-    told = {name: answered(name, up, cells, closes, days, searched) for name, cells in kept.items()}
+    told = {name: answered(name, up, cells, closes, days) for name, cells in kept.items()}
     if not ladder.proven:
         told = {name: one.unproven() for name, one in told.items()}
     beside = {name: judge_told.told(Holdings(name, closes, days), volumes) for name in told}

@@ -13,6 +13,7 @@ import os
 import shutil
 import sys
 import time as clocks
+from bisect import bisect_left
 from collections.abc import Callable, Container, Iterable, Iterator, Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
@@ -38,6 +39,7 @@ from desk.bars import Source
 from desk.bars_read import one_pass
 from desk.gateway import Known
 from desk.lines import LINES, POLLED_LINES, TRADED, Line
+from desk.quality_due import due, last_session
 from desk.quality_kinds import GOLDEN, TREAT, Emptied, Finding, Kind, silent_lines, silent_words
 from desk.quality_kinds import emptied as emptied
 from desk.quality_kinds import kind as kind
@@ -421,15 +423,7 @@ BROKER_DOWN_HEAD = "data quality "  #: a broker finding opens so; hover and alar
 OFFERED = {"VUAG": ("1m", "15m", "30m", "4h")}  #: spans a line's venue never supplies: not a gap
 HOVER_SPANS = ("5m", "15m", "30m", "1h", "4h", "daily", "1wk", "1m")  #: every span, as stored
 REMIND = timedelta(minutes=30)  #: while red, one reminder this often
-
-
-def _last_session(line: Line, now: datetime) -> date:
-    """The last session of the line's venue that had ended by now."""
-    for back in range(10):
-        day = now.date() - timedelta(back)
-        if venues.sessions(line.venue, day, day) and venues.hours(line.venue, day).auction <= now:
-            return day
-    raise LookupError(f"{line.venue}: no session ended in the ten days to {now}")
+_last_session, _due = last_session, due  #: desk.quality_due's, by the names used here
 
 
 def _held_on(path: Path, line: Line, span: str, day: date) -> set[datetime]:
@@ -462,13 +456,6 @@ def _outage(path: Path, line: Line, span: str, day: date) -> list[datetime]:
     return sorted(gone) if seen else []
 
 
-def _due(line: Line, name: str, now: datetime) -> date:
-    """The session a span's newest bar is due to be of: the venue's last ended one (a week's: of
-    that week or the one before)."""
-    due = _last_session(line, now)
-    return due - timedelta(due.weekday() + 7) if name == "1wk" else due
-
-
 def behind(path: Path, line: Line, span: str, now: datetime) -> Finding | None:
     """None when the line's newest bar of one span is of the span's due session; else why: the span
     holds no bar (a gap), or how far behind (stale). It reads and asks nothing more."""
@@ -480,13 +467,8 @@ def behind(path: Path, line: Line, span: str, now: datetime) -> Finding | None:
     if got is None:
         return Finding("holds no bar", Kind.GAP)
     due = _due(line, name, now)
-    if name in ("1h", "4h"):  # owed only a session its held half hours can make
-        try:
-            half = bars.newest(path, line, "30m")
-        except LookupError:  # no half-hour bars held: judged as now
-            half = None
-        if half is not None:
-            due = min(due, (EPOCH + timedelta(seconds=half[0])).date())
+    whole = quality_listed.whole_hours(path, line, due) if name in ("1h", "4h") else None
+    due = due if whole is None else min(due, whole)  # owed only a session whole hours can make
     at = date.fromordinal(got[0]) if name == "daily" else (EPOCH + timedelta(seconds=got[0])).date()
     if at < due:
         return Finding(f"newest {at}, last session {due}", Kind.STALE, at)
@@ -498,9 +480,13 @@ def _no_trade(path: Path, line: Line, span: str, now: datetime) -> Finding | Non
     source answered the span empty today and another line of its venue holds the due session's
     bar: the line did not trade, the feed did not stop. Else None, and the cell stays stale."""
     name = FIVE if span == "5m" else span
-    if name not in SHORT or line in TRADED:
-        return None
     due = _due(line, name, now)
+    if name not in SHORT:
+        return None
+    if idle := quality_listed.untraded(path, line, due):
+        return idle
+    if line in TRADED:
+        return None
     if not backfill.cell_quiet(path, line.symbol, name, due, now.date()):
         return None
     if not any(
@@ -595,6 +581,43 @@ def _leaps(db: str, path: Path, lines: list[Line]) -> str:
     return f"{db} moves over three times: {len(odd)}{first}"
 
 
+def _steps(db: str, path: Path, lines: list[Line]) -> str:
+    """One table row: held days whose close is over three times or under a third of the day
+    before and stays there (two days together each side), with no split, real move or change of
+    quote recorded for the day; goal none."""
+    odd = []
+    for line in lines:
+        held = sorted(backfill._held(path, line), key=lambda b: b.day)
+        known = {day for day, _ in [*line.splits, *line.real_moves]} | line.requoted
+        for first, was, bar, then in zip(held, held[1:], held[2:], held[3:], strict=False):
+            stands = not _apart(first, was) and not _apart(bar, then)
+            if stands and _apart(was, bar) and bar.day not in known:
+                odd.append((line.symbol, bar.day))
+    named = f", the first {odd[0][0]} {odd[0][1]}" if odd else ""
+    return f"{db} steps that stay: {len(odd)}{named}"
+
+
+def _untaken(db: str, path: Path, lines: list[Line]) -> str:
+    """One table row: recorded splits whose held close still jumps by the split's own factor,
+    within a fifth; a factor near one is not judged, a day's own move looks alike; goal none."""
+    odd = []
+    for line in lines:
+        held = sorted(backfill._held(path, line), key=lambda b: b.day)
+        for day, factor in sorted(line.splits):
+            at = bisect_left(held, day, key=lambda b: b.day)
+            if factor * 4 >= 3 and factor * 3 <= 4 or not 0 < at < len(held):
+                continue
+            if abs(held[at].close / held[at - 1].close / factor - 1) <= Decimal("0.2"):
+                odd.append((line.symbol, day))
+    first = f", the first {odd[0][0]} {odd[0][1]}" if odd else ""
+    return f"{db} recorded splits not taken: {len(odd)}{first}"
+
+
+def _apart(was: Bar, now: Bar) -> bool:
+    """Whether one close is over three times or under a third of the other."""
+    return not Decimal(1) / 3 <= now.close / was.close <= 3
+
+
 def _red(why: Finding | None) -> bool:
     """Whether a cell counts against fresh: judged, and of a kind the desk does not call green (a
     hour no line of its market traded is green: RB-987)."""
@@ -631,6 +654,8 @@ def table(paths: dict[str, Path], lines: Iterable[Line], now: datetime) -> str:
         rows.append(f"{db} golden: {', '.join(red) or 'green'}")
         rows.append(_units(db, path, held, now))
         rows.append(_leaps(db, path, held))
+        rows.append(_steps(db, path, held))
+        rows.append(_untaken(db, path, held))
         counts, replaced = register(path, held)
         rows.append(f"{db} sources: {counts}; replaced: {', '.join(replaced) or 'none'}")
     if paths:

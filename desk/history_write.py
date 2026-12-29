@@ -14,7 +14,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
 
-from desk import backfill, bars, history, listing, paper, rollup, venues
+from desk import backfill, bars, history, history_pace, listing, paper, rollup, venues
 from desk.bars_units import LEAP
 from desk.history import Ask, Got
 from desk.lines import DEEP_LINES, POLLED_LINES, Line
@@ -317,12 +317,6 @@ def _walk(
     return f"{name}: stopped at its page limit", asked
 
 
-def _asker(now: datetime, wait: history.Wait, clock: history.Clock) -> Page:
-    """Each deep page asked at its true moment, now plus the time gone since: a round refuses it."""
-    began = clock()
-    return lambda x, f, e: history.page(x, f, e, now + timedelta(seconds=clock() - began), wait)
-
-
 def deep(
     path: Path, lines: Sequence[Line], units: Mapping[str, int], frame: str, year: int,
     now: datetime, wait: history.Wait, pages: int | None = None,
@@ -331,7 +325,8 @@ def deep(
     """THE DEEP PULL: each line's frame of bars walked back to the first of year, a page at a time
     as the pages go on from the store's oldest broker bar; says how each line ended, in words.
     Not in a desk round: the run ends there, no page asked."""
-    ways, left, told = (_asker(now, wait, clock), keeper(path, units)), pages, list[str]()
+    ways = (history_pace.asker(now, wait, clock), keeper(path, units))
+    left, told = pages, list[str]()
     for line in lines:
         try:
             ended, used = _walk(path, line, frame, date(year, 1, 1), now, ways, left)
@@ -349,7 +344,7 @@ def deep_pass(
 ) -> list[str]:  # fmt: skip
     """THE GREENKEEPER'S DEEP PAGES: one a line a frame, from the line's oldest broker bar, asked
     until a round, the broker's pacing (Busy), `pages` or the job's deadline `ends` (rest named)."""
-    told, ways = list[str](), (_asker(now, wait, clock), keeper(path, units))
+    told, ways = list[str](), (history_pace.asker(now, wait, clock, ends), keeper(path, units))
     for frame in frames:
         for line in lines:
             if pages is not None and pages <= 0:
@@ -361,6 +356,9 @@ def deep_pass(
                 ended, used = _walk(path, line, frame, EPOCH.date(), now, ways, 1)
             except history.Busy as busy:
                 return [*told, str(busy)]
+            except history_pace.Late:
+                told.append(f"not reached: {line.symbol} {frame}")
+                continue
             told.append(ended)
             pages = None if pages is None else pages - used
     return told
@@ -401,14 +399,13 @@ def main(home: Path, now: datetime, wanted: Sequence[str]) -> int:
         unlisted = [f"{u.line.symbol}: {u.reason}" for u in listed.values()
                     if isinstance(u, listing.Unlisted)]  # fmt: skip
         rests = backfill.cells_empty(path, backfill.PULL_SOURCES, now.date())
-        asks = [
-            a for a in history.plan(lines, held(path, lines)) if (a[0].symbol, a[1]) not in rests
-        ]
-        made = history.run(asks, keeper(path, units), now.date(), now, limit=limit) if asks else 0
+        asks = [a for a in history.plan(lines, held(path, lines))
+                if (a[0].symbol, a[1]) not in rests]  # fmt: skip
+        made = history.run(asks, keeper(path, units), now.date(), now, limit=limit,
+                           clock=clocks.monotonic, ends=ends) if asks else 0  # fmt: skip
         rolled, faults = green(path, lines, now, max(ends - clocks.monotonic(), 0.0))
-        deeper = deep_pass(
-            path, lines, units, ("1m", "5m"), now, clocks.sleep, clock=clocks.monotonic, ends=ends
-        )
+        deeper = deep_pass(path, lines, units, ("1m", "5m"), now, clocks.sleep,
+                           clock=clocks.monotonic, ends=ends)  # fmt: skip
     except history.Busy as busy:
         sys.stderr.write(f"{busy}\n")
         return 1

@@ -1,10 +1,11 @@
 """judge_rung_walk - the walk-forward rung of the new ladder: each year after the fifth of a market
-of settings taken on the years before it alone, the years joined passed only at the luck mark raised
-by every setting tried. Placed after the alive rung, its column frozen in `placed()`, asked on its
-own markets of settings. A row with a range of settings has each such year judged at the setting its
-own days before it would have chosen; a rule filed at one setting is judged at that one, is told so,
-and nothing was chosen. Either is decided again on its first days alone (`cut_days`), and one that
-answers otherwise had read a later day and is refused by name (RB-1059)."""
+of settings taken on the years before it alone, the years joined passed only at the one mark
+`WALK_MARKS`, however many settings were tried (O860). Placed after the alive rung, its column
+frozen in `placed()`, asked on its own markets of settings. A row with a range of settings has
+each such year judged at the setting its own days before it would have chosen; a rule filed at one
+setting is judged at that one, is told so, and nothing was chosen. Either is decided again on its
+first days alone (`cut_days`), and one that answers otherwise had read a later day and is refused by
+name (RB-1059)."""
 
 from __future__ import annotations
 
@@ -22,7 +23,6 @@ from lab import (
     judge_luck,
     judge_rung_luck,
     judge_strategies,
-    judge_tries,
     judge_walk,
     rulebook,
     worlds,
@@ -69,14 +69,13 @@ def walked(market: SettingsMarket, settings: tuple[int, ...] = SET) -> judge_wal
 def fitted(
     market: SettingsMarket, marks: dict[str, float], settings: tuple[int, ...] = SET
 ) -> bool:
-    """The walk-forward rung: the years not chosen on, joined, stand above nothing at the mark
-    (raised by every setting tried, one try each, never under the rung's own); a yearly Sharpe over
-    `TOO_GOOD` is stopped; nothing chosen (one setting) is no proof, never a second one."""
+    """The walk-forward rung: the years not chosen on, joined, stand above nothing at the
+    rung's mark; a yearly Sharpe over `TOO_GOOD` is stopped; nothing chosen (one
+    setting) is no proof, never a second one."""
     got = walked(market, settings)
     if not got.steps[0].picked:
         return False
-    tries = [judge_tries.Try("setting", (("n", s),)) for s in settings]
-    mark = max(marks["mark"], judge_tries.mark(judge_tries.count(tries)))
+    mark = marks["mark"]
     read = judge_luck.read(got.joined, 0.0, len(got.steps), mark)
     r = got.joined.returns
     wild = float(r.std()) > 0 and float(r.mean() / r.std()) * MONTHS**0.5 > TOO_GOOD
@@ -95,7 +94,7 @@ def planted_passes(store: Store, edge: float) -> int:
     """How many of the planted markets of one `edge` pass the rung, lived once for the code that
     made the count (this rung's and what it walks with) and the markets, and read back after."""
     reached = [sys.modules[__name__], judge_walk, judge_luck, judge_rung_luck, judge_book]
-    reached += [judge_tries, worlds]
+    reached += [worlds]
     code = np.__version__ + "".join(inspect.getsource(m) for m in reached)
     parts = {
         "kind": "walk-planted",
@@ -196,14 +195,13 @@ def chosen(h: Holdings, again: judge_strategies.Again) -> judge_book.Book:
 def read(h: Holdings, marks: dict[str, float]) -> tuple[float | None, float]:
     """The years after the fifth of a strategy's own book, idle money paid cash and cash taken off
     as the luck rung reads it, joined and read at the rung's mark; the figure (none if unread, or
-    too few years) and the mark, raised by every setting tried. A row of settings is read at those
+    too few years) and the mark, one for any number of settings. A row of settings is read at those
     each year's past would have `chosen`; a rule that is one of them, at its own, never another's.
     Refused by name when it decides otherwise on its first days alone: it `peeks`."""
     again, years = _again(h), len(h.closes) // YEAR
     if again is None:
         return _read(h, marks["mark"], years, None)
-    near = again.searched or (h.name,)
-    mark = max(marks["mark"], judge_tries.mark(len(near)))
+    near, mark = again.searched or (h.name,), marks["mark"]
     if (key := f"walk at {mark!r}") not in again.said:
         again.said[key] = _read(h, mark, years, None if h.name in near else again)
     return cast("tuple[float | None, float]", again.said[key])

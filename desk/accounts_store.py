@@ -99,7 +99,7 @@ def main(home: Path, companies: Sequence[int], now: datetime, ask: Ask) -> int:
         try:
             if company not in pages:
                 raise ValueError("no file came back")
-            figures = accounts.read(pages[company])
+            figures = accounts.read_reported(pages[company])
             if any(f.company != company for f in figures):
                 raise ValueError("the file is another company's")
             _keep(home, company, figures, day)

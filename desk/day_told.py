@@ -5,16 +5,17 @@ day did not count, with the count by cause (RB-572)."""
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import book, day_money, goflat, halt, venues
+from desk import book, book_parts2, day_money, goflat, halt, missed, venues
 from desk.day_parts import Clause, Record, records, standing
 from desk.lines import Line
-from desk.orders import Settings
+from desk.orders import Leg, Settings, charges, pennies
 from desk.risk import fall_limit, sale_due
 from desk.store import Bar
 
@@ -101,7 +102,9 @@ def _blocked_week(
     root: Path, archive: Mapping[Line, Sequence[Bar]], day: date, tell: book.Tell | None
 ) -> None:
     """ROW 252: on a week's first trading day, last week's signals each blocker stopped whole, a
-    missing price (UNREAD) apart from a risk limit (GATE). Told only: nothing is loosened."""
+    missing price (UNREAD) apart from a risk limit (GATE), the gate's limit by limit; then the
+    missed winners by name; with them the buys too small for their costs. Told only: nothing is
+    loosened, no buy refused."""
     monday = day - timedelta(days=day.weekday())
     before = monday, day - timedelta(days=1)
     if tell is None or any(venues.sessions(v, *before) for v in {x.venue for x in archive}):
@@ -110,26 +113,103 @@ def _blocked_week(
     lists = [(on, halt.morning(root, on)) for on in days if halt.stopped(root, on) is not None]
     whole = {b: [(on, x) for on, f in lists for x in f[b] if x.filled == 0] for b in halt.Blocker}
     words = ", ".join(
-        f"{b.name} {len(got)} ({b.value}{_how_they_did(archive, got, day, b)})"
+        f"{b.name} {len(got)} ({b.value}{_since(archive, got, day, b)})"
         for b, got in whole.items()
         if got
     )
-    if words:
+    won = _winners(root, archive, days, day - timedelta(days=1))
+    small = _too_small(root, archive, days)
+    if words or won or small:
         faults = [x.order_id for _, x in whole[halt.Blocker.UNREAD]]
         fault = f"; data fault: {', '.join(faults)}" if faults else ""
-        tell(f"blocked {monday}", f"BLOCKED last week, signals by rule: {words}{fault}.")
+        tell(
+            f"blocked {monday}",
+            f"BLOCKED last week, signals by rule: {words or 'none'}{fault}.{won}{small}",
+        )
+
+
+def _too_small(root: Path, archive: Mapping[Line, Sequence[Bar]], days: Sequence[date]) -> str:
+    """Those days' filled buys whose costs in and out, at the price and rate kept with the size,
+    pass the pounds risked to the first stop: the five costliest for their risk named, the rest
+    counted; "" where none. A buy with no size kept is in neither count; one whose line the
+    archive no longer holds cannot be priced, and is said."""
+    lines, kept = {x.symbol: x for x in archive}, book_parts2._sizes(root)
+    bought = Counter[tuple[str, str]]()
+    for f in book.fills(root):
+        if f.quantity > 0 and f.day in days and f.order_id in kept:
+            bought[f.order_id, f.symbol] += f.quantity
+    small, unpriced = list[tuple[Decimal, str, Decimal, Decimal]](), list[str]()
+    for (order_id, symbol), shares in bought.items():
+        if symbol not in lines:
+            unpriced.append(symbol)
+            continue
+        price, fx, stop = map(Decimal, kept[order_id][2:5])
+        trip = (charges(lines[symbol], leg, shares, price, fx) for leg in (Leg.BUY, Leg.SALE))
+        cost, risk = sum((c.total for c in trip), Decimal(0)), shares * (price - stop) * fx
+        if cost > risk:
+            small.append((cost / risk, symbol, cost, risk))
+    named = [
+        f"{symbol} cost £{pennies(cost)} to risk £{pennies(risk)}"
+        for _, symbol, cost, risk in sorted(small, reverse=True)[:5]
+    ]
+    more = f", and {len(small) - 5} more" if len(small) > 5 else ""
+    said = f" {len(small)} of {len(bought)} buys too small for their costs in and out: "
+    said = said + f"{', '.join(named)}{more}." if small else ""
+    lost = f" Not judged for size, no line: {', '.join(unpriced)}." if unpriced else ""
+    return said + lost
+
+
+def _winners(
+    root: Path, archive: Mapping[Line, Sequence[Bar]], days: Sequence[date], upto: date
+) -> str:
+    """MSG-13: the signals of those days that filled nothing and whose line has since risen, the
+    five largest rises by name, the rest counted; "" where none rose."""
+    got = (m for on in days for m in missed.missed(root, on, archive, upto) if m.move > 0)
+    won = sorted(got, key=lambda m: -m.move)
+    named = [f"{m.symbol} {m.strategy} +{m.move:.1f}% ({m.blocker.name})" for m in won[:5]]
+    more = f", and {len(won) - 5} more" if len(won) > 5 else ""
+    return f" Missed winners: {', '.join(named)}{more}." if won else ""
+
+
+def _limit(stopped: halt.Blocked) -> str:
+    """The limit a gate refusal met, in its own words: its order's name and line left out, and
+    its numbers (not one that names a thing, as 200-day does)."""
+    symbol = re.escape(stopped.order_id.split("-", 2)[-1])
+    words = re.sub(rf"^\S*-\S*: |\b{symbol}\b", "", stopped.reason)
+    words = re.sub(r"\d+(?:[.,:]\d+)*(?![.,:]?\d|-[a-z])%?", "", words)
+    return " ".join(words.split()) or "no words kept"
+
+
+def _since(
+    archive: Mapping[Line, Sequence[Bar]],
+    got: Sequence[tuple[date, halt.Blocked]],
+    told: date,
+    blocker: halt.Blocker,
+) -> str:
+    """What a blocker's stopped signals did since: the gate's told limit by limit, each saying
+    whether stopping them saved or cost money."""
+    if blocker is halt.Blocker.UNREAD:
+        return ""  #: a line stopped unread has no figure
+    if blocker is not halt.Blocker.GATE:
+        return f"; {_how_they_did(archive, got, told)[0]}"
+    limits = dict[str, list[tuple[date, halt.Blocked]]]()
+    for on, x in got:
+        limits.setdefault(_limit(x), []).append((on, x))
+    said = ""
+    for words, its in sorted(limits.items()):
+        since, mean = _how_they_did(archive, its, told)
+        worth = ", cost" if mean and mean > 0 else ", saved" if mean and mean < 0 else ""
+        said += f"; {words}: {len(its)}, {since}{worth}"
+    return said
 
 
 def _how_they_did(
     archive: Mapping[Line, Sequence[Bar]],
     got: Sequence[tuple[date, halt.Blocked]],
     told: date,
-    blocker: halt.Blocker,
-) -> str:
-    """The mean change in per cent of the lines a rule stopped, from the last close before the
-    morning to the last close before the day told; one with no such two closes is not priced."""
-    if blocker is halt.Blocker.UNREAD:
-        return ""  #: a line stopped unread has no figure
+) -> tuple[str, Decimal | None]:
+    """The mean change in per cent of the lines stopped, from the last close before the morning
+    to the last close before the day told; one with no such two closes is not priced."""
     by_symbol = {line.symbol: bars for line, bars in archive.items()}
     moves = list[Decimal]()
     for on, x in got:
@@ -139,8 +219,9 @@ def _how_they_did(
         if then and now and then[-1]:
             moves.append((now[-1] / then[-1] - 1) * 100)
     unpriced = len(got) - len(moves)
-    mean = f"{sum(moves) / len(moves):+.1f}%" if moves else "none priced"
-    return f"; since: {mean}" + (f", {unpriced} not priced" if unpriced else "")
+    mean = sum(moves, Decimal()) / len(moves) if moves else None
+    said = "none priced" if mean is None else f"{mean:+.1f}%"
+    return f"since: {said}" + (f", {unpriced} not priced" if unpriced else ""), mean
 
 
 BOOK, PRICE = "the book was not the broker's", "its profit could not be worked out"

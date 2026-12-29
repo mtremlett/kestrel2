@@ -188,3 +188,9 @@ def test_a_failed_step_whose_last_step_had_nothing_to_put_back_says_the_account_
     said = capsys.readouterr().out
     assert "FAILED: the stop triggered. A later day tries again; the account left as found." in said
     assert "NOT AS FOUND" not in said
+
+
+def test_a_fault_of_an_earlier_day_is_told_with_its_day(tmp_path: Path) -> None:
+    """21 Dec's 17:14 fault read as today's on 28 Dec."""
+    _plant(tmp_path, [(US, "us", FAULT)])
+    assert "; last fault Mon 16 Nov 15:25 UK, " in tape.told(tmp_path, US + timedelta(days=7))

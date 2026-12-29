@@ -26,6 +26,7 @@ from desk.store_parts import ASTRAY
 
 SPY = next(line for line in LINES if line.symbol == "SPY")
 TODAY = date(2026, 11, 17)
+P = Decimal(600)
 NOW = datetime.combine(TODAY, time(), UTC)
 STAMP = "2026-11-17T00:00Z"
 DAYS = [date(2026, 11, d) for d in (9, 10, 11, 12, 13, 16)]
@@ -52,19 +53,23 @@ def seeded(path: Path, planted: set[date]) -> Path:
     return path / bars.LIVE
 
 
+def planted(path: Path, days: list[date], times: str) -> Path:
+    """A live database with these days priced at the 10th's prices times a factor."""
+    path = seeded(path, set(days))
+    with closing(sqlite3.connect(path.with_name(bars.HISTORY))) as held, held:
+        row = held.execute("SELECT * FROM bar WHERE at = ?", (DAYS[1].toordinal(),)).fetchone()
+        under = [str(Decimal(p) * Decimal(times)) for p in row[4:8]]
+        rows = [(*row[:3], day.toordinal(), *under, *row[8:]) for day in days]
+        held.executemany("INSERT INTO bar VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+    return path
+
+
 def test_the_hourly_table_counts_each_databases_wrong_unit_days_and_names_the_first(
     tmp_path: Path,
 ) -> None:
     """His 23 Dec: every price in either database checked, goal 0 unit faults, count told."""
     clean = seeded(tmp_path / "clean", set())
-    pence = seeded(tmp_path / "pence", {DAYS[2]})
-    with closing(sqlite3.connect(pence.with_name(bars.HISTORY))) as held, held:
-        row = held.execute("SELECT * FROM bar WHERE at = ?", (DAYS[1].toordinal(),)).fetchone()
-        under = [str(Decimal(p) / 100) for p in row[4:8]]
-        held.execute(
-            "INSERT INTO bar VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (*row[:3], DAYS[2].toordinal(), *under, *row[8:]),
-        )
+    pence = planted(tmp_path / "pence", [DAYS[2]], "0.01")
     assert any(ASTRAY in said for said in quality.audit(pence, SPY, NOW))  # the store's own check
     shown = quality.table({"live": pence}, [SPY], NOW)
     assert "live wrong units: 1, the first SPY 2026-11-11" in shown
@@ -76,17 +81,26 @@ def test_the_hourly_table_counts_each_databases_unexplained_three_times_days_and
 ) -> None:
     """RB-854: NVDA 4.8 times and MSTR 9 times in a day, no split, unseen by the table."""
     clean = seeded(tmp_path / "clean", set())
-    jumped = seeded(tmp_path / "jumped", {DAYS[2]})
-    with closing(sqlite3.connect(jumped.with_name(bars.HISTORY))) as held, held:
-        row = held.execute("SELECT * FROM bar WHERE at = ?", (DAYS[1].toordinal(),)).fetchone()
-        over = [str(Decimal(p) * Decimal("4.8")) for p in row[4:8]]
-        held.execute(
-            "INSERT INTO bar VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (*row[:3], DAYS[2].toordinal(), *over, *row[8:]),
-        )
+    jumped = planted(tmp_path / "jumped", [DAYS[2]], "4.8")
     shown = quality.table({"live": jumped}, [SPY], NOW)
     assert "live moves over three times: 1, the first SPY 2026-11-11" in shown, shown
     assert "live moves over three times: 0" in quality.table({"live": clean}, [SPY], NOW)
+
+
+def test_the_hourly_table_names_a_price_step_that_stays_with_no_recorded_split_or_move(
+    tmp_path: Path,
+) -> None:
+    """RB-1120: a split in the prices and not in the records is a step that stays."""
+    fell, rose = (planted(tmp_path / x, DAYS[3:], x) for x in ("0.25", "4"))
+    for path in (fell, rose):
+        shown = quality.table({"live": path}, [SPY], NOW)
+        assert "live steps that stay: 1, the first SPY 2026-11-12" in shown, shown
+    moved, on = frozenset({(DAYS[3], Decimal(4))}), frozenset({DAYS[3]})
+    splits, real = replace(SPY, splits=moved), replace(SPY, real_moves=moved)
+    for line in (splits, real, replace(SPY, requoted=on)):
+        assert "live steps that stay: 0" in quality.table({"live": fell}, [line], NOW)
+    spike = planted(tmp_path / "spike", [DAYS[3]], "0.25")
+    assert "live steps that stay: 0" in quality.table({"live": spike}, [SPY], NOW)
 
 
 def test_planted_gaps_are_backfilled_and_the_line_is_green(tmp_path: Path) -> None:
@@ -111,9 +125,8 @@ def test_every_line_the_quality_monitor_prints_ends_with_the_runs_own_time_green
 def test_a_gap_with_five_minute_bars_is_rolled_up_from_them(tmp_path: Path) -> None:
     path = seeded(tmp_path, {DAYS[2]})
     start = datetime.combine(DAYS[2], time(14), UTC)
-    price = Decimal(600)
     with bars.writing(path, bars.Source.IBKR) as held:
-        held.five(SPY, [Five(start, price, price + 1, price - 1, price, 10)])
+        held.five(SPY, [Five(start, P, P + 1, P - 1, P, 10)])
     said = quality.monitor(path, [SPY], refuse, refuse, NOW)
     assert "1 bars backfilled" in said
     assert bars.sources(path, SPY, "daily")[bars.Source.ROLLUP_5M] == 1
@@ -200,8 +213,7 @@ def test_a_hole_is_one_rule_a_session_with_no_bar_and_no_suspension(tmp_path: Pa
 def test_rolled_bars_are_built_and_a_pulled_bar_that_differs_is_red(tmp_path: Path) -> None:
     path = seeded(tmp_path, set())
     start = datetime(2026, 11, 16, 15, 0, tzinfo=UTC)
-    price = Decimal(600)
-    half = [Timed("30m", start + timedelta(minutes=30 * n), price, price + 1, price - 1, price, 5)
+    half = [Timed("30m", start + timedelta(minutes=30 * n), P, P + 1, P - 1, P, 5)
             for n in range(2)]  # fmt: skip
     with bars.writing(path, bars.Source.IBKR) as held:
         held.timed(SPY, "30m", half)
@@ -210,7 +222,7 @@ def test_rolled_bars_are_built_and_a_pulled_bar_that_differs_is_red(tmp_path: Pa
         first
         == "quality: green, 1 lines, 0 bars backfilled, 2 rolled up, coverage 0.00 at " + STAMP
     )
-    odd = Timed("1h", start, price, price + 3, price - 1, price + 2, 10)
+    odd = Timed("1h", start, P, P + 3, P - 1, P + 2, 10)
     with bars.writing(path, bars.Source.IBKR) as held:
         held.timed(SPY, "1h", [odd])
     assert "rolled and held differ" in quality.monitor(path, [SPY], refuse, refuse, NOW)
@@ -218,10 +230,9 @@ def test_rolled_bars_are_built_and_a_pulled_bar_that_differs_is_red(tmp_path: Pa
 
 def test_a_session_with_no_30m_bar_between_held_ones_is_named_red(tmp_path: Path) -> None:
     path = seeded(tmp_path, set())
-    price = Decimal(600)
     ends = [datetime(2026, 11, d, 15, 0, tzinfo=UTC) for d in (10, 13)]
     with bars.writing(path, bars.Source.IBKR) as held:
-        held.timed(SPY, "30m", [Timed("30m", t, price, price, price, price, 5) for t in ends])
+        held.timed(SPY, "30m", [Timed("30m", t, P, P, P, P, 5) for t in ends])
     assert quality.thin(path, SPY, TODAY) == [
         "SPY: 2 sessions with no 30m bar, the first 2026-11-11, no source holds them yet"
     ]
@@ -229,11 +240,10 @@ def test_a_session_with_no_30m_bar_between_held_ones_is_named_red(tmp_path: Path
 
 def test_every_short_timeframe_is_audited_for_thin_sessions(tmp_path: Path) -> None:
     path = seeded(tmp_path, set())
-    price = Decimal(600)
     ends = [datetime(2026, 11, d, 15, 0, tzinfo=UTC) for d in (10, 13)]
     with bars.writing(path, bars.Source.IBKR) as held:
-        held.timed(SPY, "1m", [Timed("1m", t, price, price, price, price, 5) for t in ends])
-        held.five(SPY, [Five(t, price, price, price, price, 5) for t in ends])
+        held.timed(SPY, "1m", [Timed("1m", t, P, P, P, P, 5) for t in ends])
+        held.five(SPY, [Five(t, P, P, P, P, 5) for t in ends])
     assert quality.thin(path, SPY, TODAY) == [
         "SPY: 2 sessions with no 1m bar, the first 2026-11-11, no source holds them yet",
         "SPY: 2 sessions with no five-minute bar, the first 2026-11-11, no source holds them yet",
@@ -242,15 +252,11 @@ def test_every_short_timeframe_is_audited_for_thin_sessions(tmp_path: Path) -> N
 
 def test_five_minute_volume_over_the_daily_is_named_red(tmp_path: Path) -> None:
     path = seeded(tmp_path, set())
-    price = Decimal(600)
     marks = [datetime(2026, 11, d, 15, 0, tzinfo=UTC) for d in (10, 11)]
     with bars.writing(path, bars.Source.IBKR) as held:
         held.five(
             SPY,
-            [
-                Five(t, price, price, price, price, v)
-                for t, v in zip(marks, (900, 2000), strict=True)
-            ],
+            [Five(t, P, P, P, P, v) for t, v in zip(marks, (900, 2000), strict=True)],
         )
     assert quality.volumes(path, SPY, TODAY) == [
         "SPY: 1 days with five-minute volume over the daily, first 2026-11-11"
@@ -259,11 +265,10 @@ def test_five_minute_volume_over_the_daily_is_named_red(tmp_path: Path) -> None:
 
 def test_a_thin_session_says_which_finer_span_could_rebuild_it(tmp_path: Path) -> None:
     path = seeded(tmp_path, set())
-    price = Decimal(600)
     ends = [datetime(2026, 11, d, 15, 0, tzinfo=UTC) for d in (10, 11, 12, 13)]
     with bars.writing(path, bars.Source.IBKR) as held:
-        held.timed(SPY, "1m", [Timed("1m", t, price, price, price, price, 5) for t in ends])
-        held.five(SPY, [Five(t, price, price, price, price, 5) for t in ends[::3]])
+        held.timed(SPY, "1m", [Timed("1m", t, P, P, P, P, 5) for t in ends])
+        held.five(SPY, [Five(t, P, P, P, P, 5) for t in ends[::3]])
     assert quality.thin(path, SPY, TODAY) == [
         "SPY: 2 sessions with no five-minute bar, the first 2026-11-11, rollable from 1m"
     ]
@@ -617,7 +622,6 @@ def test_the_daily_check_asks_the_broker_for_each_line(tmp_path: Path) -> None:
     assert "gave no bar" in quality.check_records(path, [SPY], lambda _l, _d: [], NOW)[0]
 
 
-P = Decimal(600)
 BEHIND = [Timed("15m", datetime(2026, 11, 13, 15, tzinfo=UTC), P, P, P, P, 5)]
 
 
@@ -627,7 +631,6 @@ def test_a_failing_feed_is_replaced_from_the_ranked_second_source(
 ) -> None:
     path, asked = seeded(tmp_path, set()), []
     start = datetime(2026, 11, 16, 15, 0, tzinfo=UTC)
-    one = Decimal(600)
 
     def pull(name: str, answer: object):  # type: ignore[no-untyped-def]
         def ask(_line: object, span: str) -> object:
@@ -636,7 +639,7 @@ def test_a_failing_feed_is_replaced_from_the_ranked_second_source(
 
         return ask
 
-    here = [Timed("15m", start, one, one, one, one, 5)]
+    here = [Timed("15m", start, P, P, P, P, 5)]
     pulls = (
         (bars.Source.IBKR, pull("broker", broker)),
         (bars.Source.BACKFILL, pull("archive", here)),
@@ -817,33 +820,24 @@ def test_a_week_missing_mid_history_in_the_long_databases_one_minute_bars_reads_
     """The nightly check reads both databases: sessions missing between a line's first and newest
     one-minute bar in the long database are red, named by line, span and first session; once
     they are held, green."""
-    spy = next(line for line in LINES if line.symbol == "SPY")
-    now = datetime.combine(date(2026, 11, 17), time(), UTC)
-    price = Decimal(600)
-
-    def none(_line: object, _day: date) -> Refused:
-        return Refused("none")
 
     def minutes(*days: int) -> list[Timed]:
         ends = [datetime(2026, 11, d, 15, 0, tzinfo=UTC) for d in days]
-        return [Timed("1m", t, price, price, price, price, 5) for t in ends]
+        return [Timed("1m", t, P, P, P, P, 5) for t in ends]
 
     with bars.writing(tmp_path / bars.LIVE, bars.Source.IBKR) as held:
         held.days(
-            spy,
-            [
-                Bar(date(2026, 11, d), price, price, price, price, 1000)
-                for d in (10, 11, 12, 13, 16)
-            ],
+            SPY,
+            [Bar(date(2026, 11, d), P, P, P, P, 1000) for d in (10, 11, 12, 13, 16)],
         )
     with bars.writing(tmp_path / bars.HISTORY, bars.Source.IBKR) as held:
-        held.timed(spy, "1m", minutes(10, 13))
-    said = quality.monitor(tmp_path / bars.LIVE, [spy], none, none, now)
+        held.timed(SPY, "1m", minutes(10, 13))
+    said = quality.monitor(tmp_path / bars.LIVE, [SPY], refuse, refuse, NOW)
     assert said.startswith("quality: RED, ")
     assert "SPY: 2 sessions with no 1m bar, the first 2026-11-11" in said
     with bars.writing(tmp_path / bars.HISTORY, bars.Source.IBKR) as held:
-        held.timed(spy, "1m", minutes(11, 12))
-    assert quality.monitor(tmp_path / bars.LIVE, [spy], none, none, now).startswith(
+        held.timed(SPY, "1m", minutes(11, 12))
+    assert quality.monitor(tmp_path / bars.LIVE, [SPY], refuse, refuse, NOW).startswith(
         "quality: green, "
     )
 

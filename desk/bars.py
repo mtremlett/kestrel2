@@ -14,7 +14,6 @@ five-minute bars for one moment differ, that is counted (`apart`)."""
 from __future__ import annotations
 
 import sqlite3
-import sys
 from collections.abc import Collection, Iterable, Iterator, Mapping
 from contextlib import ExitStack, closing, contextmanager
 from datetime import date, datetime
@@ -24,17 +23,19 @@ from typing import Any
 
 from desk import bars_read
 from desk.bars_form import HOLDING, barred, entered, restated
-from desk.bars_parts import CLOSES, OTHERS, RESTORE, WITHDRAW, drifted, named, unfit_days
+from desk.bars_parts import CLOSES, OTHERS, RESTORE, WITHDRAW, drifted, named
 from desk.bars_parts import READ as READ
 from desk.bars_parts import StoreWait as StoreWait
 from desk.bars_parts import checked as checked
 from desk.bars_parts import holder as holder
 from desk.bars_parts import holding as holding
+from desk.bars_pound import in_dollars
 from desk.bars_read import HISTORY as HISTORY
 from desk.bars_read import LIVE as LIVE
 from desk.bars_read import OFF_IBKR as OFF_IBKR
 from desk.bars_read import UNDER as UNDER
 from desk.bars_read import files as files
+from desk.bars_refused import judged, tell
 from desk.bars_schema import ADD as ADD
 from desk.bars_schema import FILL, MARK, MARK_ALL, MARKED, PUT_OVER, SOURCED
 from desk.bars_schema import HOLD as HOLD
@@ -132,6 +133,7 @@ class Round:
         self._held, self._source, self._path, self._tags = held, source, path, tags
         self._begun: set[str] = set()
         self.astray: list[str] = []  #: the days this round refused as in another unit, named
+        self.doubted: list[str] = []  #: held days re-answered so: noted, no fault
         self._turned: set[tuple[tuple[str, ...], int]] = set()  #: (line key, day) refused so
 
     def _db(self, home: str) -> sqlite3.Connection:
@@ -207,18 +209,20 @@ class Round:
         """The daily bars whose close is not over three times, nor under a third, of every day
         held either side of them; the others are named in `astray`, never kept. A recorded split,
         move or change of quote, and a day with no neighbour held, are not judged."""
-        unfit = unfit_days(held, line, key, given, self._source)
-        kept = []
+        kept: list[Any] = []
+        known = {d for d, _ in line.splits} | {d for d, _ in line.real_moves} | line.requoted
+        order = sorted((at, b.close, b.day in known) for at, b in given)
+        ats = frozenset(at for at, _ in given)
+        plain = [(at, b) for at, b in given if b.day not in known]
+        dollars = in_dollars(held, line, plain, self._source)
         for at, bar in given:
-            why = unfit.get(at)
+            row = held.execute(HOLDING, (*key, at, at)).fetchone()
+            why, again = judged(held, line, key, at, bar, self._source, ats, order, row, dollars)
             if not why:
                 kept.append((at, bar))
                 continue
             self._turned.add((tuple(key), at))
-            self.astray.append(
-                f"{line.symbol} on {line.venue}: {bar.day} from {self._source.value} is {why}: "
-                f"not kept"
-            )
+            (self.doubted if again else self.astray).append(why)
         return kept
 
     @staticmethod
@@ -347,8 +351,7 @@ def writing(path: Path, source: Source = Source.ARCHIVE) -> Iterator[Round]:
                     for home in round_._begun:  # SQLite dropped one database's round: none lands
                         held[home].rollback()
             finally:
-                for told in round_.astray:
-                    sys.stderr.write(f"FAULT {told}\n")
+                tell(round_.astray, round_.doubted)
 
 
 def keep(

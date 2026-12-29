@@ -46,13 +46,12 @@ def _audited(path: Path, venue: str, symbol: str, span: str) -> tuple[int, list[
     if span == FIVE:
         every = five(path, line, EPOCH, datetime(9999, 12, 31, tzinfo=UTC))
         return len(every), checked(line, every)[1], 0
-    if span != DAILY:  # an hourly, weekly or minute span: named in the report, never counted
-        return 0, [], 0
     all_days = daily(path, line)
     every_day = [b for b in all_days if b.day.year >= venues.SESSION_YEARS.start]
     end = max((b.day for b in every_day), default=date.today()) + timedelta(1)
     kept, faults = cleaned(line, every_day, end, end)
     told = [f.what for f in faults] + _spliced(path, line, kept) + _dollar_days(path, line, kept)
+    told += _untraded(path, line, kept)
     return len(all_days), told, len(all_days) - len(every_day)
 
 
@@ -92,6 +91,22 @@ def _spliced(path: Path, line: Line, kept: list[store.Bar]) -> list[str]:
                 f"changes from {was.value} to {now.value}: a splice, not a market move"
             )
     return told
+
+
+#: the sources whose daily bars are the broker's own, as `bars.Source` names them
+BROKERS = (bars.Source.IBKR, bars.Source.IBKR_STORE, bars.Source.IBKR_DAILY)
+
+
+def _untraded(path: Path, line: Line, kept: list[store.Bar]) -> list[str]:
+    """Each day not from the broker that shows no trade while the held days either side of it
+    both traded: a price nobody traded, named with its date and close. Nothing is changed."""
+    source = bars.by_day(path, line)
+    return [
+        f"{day.day}: close {day.close} with no trade between two traded days,"
+        f" from {source[day.day].value}"
+        for before, day, after in zip(kept, kept[1:], kept[2:], strict=False)
+        if not day.volume and before.volume and after.volume and source[day.day] not in BROKERS
+    ]
 
 
 #: what a line's held rows come to, in one SQL pass that builds no bar: a changed, added or
@@ -194,13 +209,14 @@ def _rules() -> str:
         _audited,
         _spliced,
         _dollar_days,
+        _untraded,
         store_parts.pound_days,
         cleaned,
         checked,
         bars.by_day,
     )
     digest = hashlib.sha256(_judging_code(_JUDGED, judging).encode())
-    digest.update(f"{AGREE}{SPLICE}{store_parts.POUND_DAY}".encode())
+    digest.update(f"{AGREE}{SPLICE}{BROKERS}{store_parts.POUND_DAY}".encode())
     return digest.hexdigest()
 
 
@@ -236,6 +252,9 @@ def audit(path: Path, stop: Callable[[], bool] = lambda: False) -> str:
     total, kinds, worst, judged = 0, Counter[str](), Counter[str](), 0
     skipped = unanswered = older = 0
     for venue, symbol, span in keys:
+        skipped += (unjudged := span not in (DAILY, FIVE))
+        if unjudged and venue in venues.RULES:  # told, never judged: nothing of it is read
+            continue
         name, now = f"{venue}|{symbol}|{span}", _fingerprint(path, venue, symbol, span)
         if name not in kept or kept[name][0] != now:
             if stop():  # out of time: this line waits for the next run
@@ -249,7 +268,6 @@ def audit(path: Path, stop: Callable[[], bool] = lambda: False) -> str:
         total, older = total + count, older + before
         kinds.update(re.sub(r"\s+", " ", re.sub(r"[\d.:-]+", "", what)).strip() for what in found)
         worst[f"{symbol} on {venue} ({span})"] = len(found)
-        skipped += span not in (DAILY, FIVE)
     _keep(memory, rules, kept)
     named = ", ".join(f"{k} {n}" for k, n in worst.most_common(3) if n) or "none"
     by_kind = "; ".join(f"{n} {k}" for k, n in kinds.most_common()) or "none"

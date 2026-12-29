@@ -129,26 +129,11 @@ quietly taking the trading line of the same symbol. Blind review, nothing blocki
 
 **Evidence.** 36 deliberate breaks over two rounds: 30 caught at first, 4 after strengthening, 1 changes nothing, 1 left uncaught (named). Two blind reviews; two blocking defects fixed. Real run: 5,325 cells in 3 min 58 s; a short week of four passes read 17 min 50 s.
 
-### 2026-11-14 — what "seven days" is measured to (grid-week, #118)
+### 2026-11-14 — seven days, and a limit on a pass (folded; grid-week, #118, #125)
 
-**Decided.** By the GRID lane as the desk's mentor, no one watching.
-- *The measure.* (a) loosen it, counting to the last pass's start plus an hour; (b) have someone start one more pass by hand on 20 November; (c) the week runs until a pass has ended its whole length after the first began. Chosen (c): the measure is honest; a proof needing a person at the right hour is no proof for a desk no one watches.
-- *Restart the running week now.* Chosen now, between two passes: the gap was ten minutes, inside the hour allowed, so the count carried on. His ruling: always go with recommended.
-- *The earlier short passes count*, from 22:45 UTC on 13 November, as the rule reads; either reading passes seven days, the run going to 21 November 00:44 UTC.
-- *Ticks: none*, as in #111.
-
-**Evidence.** A clean week read 6 days 23 hours before the fix (seen failing first), exactly seven after. 10 deliberate breaks: 9 caught, the tenth after one line strengthened. One blocking review finding fixed.
-
-### 2026-11-14 — a limit on a pass of the week (grid-week, #125)
-
-**Decided.** By the GRID lane as the desk's mentor, no one watching.
-- *A limit, and its length.* #111 chose none. Options: (a) none; (b) a few hours; (c) 48 hours. Chosen (c): the desk already requires a full sweep to fit a weekend (LAD-10), so a longer pass has failed that whatever the week does; a hung pass was the one failure the week could not survive alone. A short limit refused for #111's reason. Cost: a hang costs up to two days.
-- *The running week stays on its pinned code.* Options: (a) restart it between passes as #118 did; (b) leave it. Chosen (b): a hang breaks the count either way, so the change cannot save this run; a restart risks a clean count.
-- *The busy flag stays the pass's own.* Options: (a) the week writes "not busy" after ending a pass; (b) the next pass writes its own. Chosen (b): a second writer could end the week on a refused write and could say "not busy" over another pass.
-- *A hung pass is a failed pass in the log*, so it breaks the unbroken time (#111's rule).
-- *Ticks: none*, as #111 and #118.
-
-**Evidence.** A real pass ended at a 20 s limit (error at 20.0 s, no worker left, lock free); the next pass ran whole (5,325 cells, 115 kept). 11 deliberate breaks, 9 caught; uncaught: the limit multiplied, and the count read from a successful pass's file (the real pass is the evidence). Blind review: nothing blocking; pipes replaced by files so a leftover worker cannot hold the week.
+The week runs until a pass has ended seven whole days after the first began. A pass ends at 48
+hours (a full sweep must fit a weekend, LAD-10) and a hung one is a failed pass in the log. The busy
+flag stays the pass's own. His ruling: always go with recommended. Git has the full entries.
 
 ### 2026-11-14 — the week waits; the blocking request first (#171)
 
@@ -195,59 +180,12 @@ rule book; a variant named like an existing rule is refused). Question: should `
 Options: (a) include them; (b) keep transfer on the published five. **Decided (b)**: the request says the fast grid stays on
 the published five and transfer is on STRATEGIES; variants go through the desk engine unchanged (no edit to `lab/cell.py`).
 
-### 2026-11-22 — the grid-week wait stays 2026-11-28; no stale-clone guard in lab/
+### 2026-11-22 and 23 — the week's failing cells and its wait (folded; #1555 to #2021)
 
-#1555 traced the 2,810 failing cells (`ValueError: Invalid isoformat string: ''`) to the week's own clone, frozen at 6793651f
-(14 Nov, before #1210); main's code reads the new store's blank-day fault rows and the same cells do not fail there. Options:
-(a) change `lab/` to guard against a stale clone (growing process code, refused by A1.7); (b) leave it to the runner's clone
-update (R-GRID-8). **Decided (b)**, on his words "always go with recommended". The 15 Nov 11:22 to 21 Nov 00:21 stop left no
-record (week-out/err empty); consistent with the week job being down until restarted.
-
-### 2026-11-22 — a raising pass is logged; failures name their causes (grid-week; #1562, #1563)
-
-2,810 cells failed each pass with `Invalid isoformat string: ''`, no location: pre-#1370 code in the week's stale clone.
-Options: (a) restart the seven days now; (b) wait for the clone to reach current main; (c) make cell code tolerate the old
-format (rejected: a second path). **Decided (b)**, wait stays 2026-11-28, on his "always go with recommended". Also: `week` logs
-a pass that raises as an error row and carries on (an unlogged exception was one route to the 15 Nov stop); each pass line
-carries `why`, its three commonest errors with counts. The stop's exact trigger is unproven.
-
-
-### 2026-11-22 — old .faults notes skipped in held() (grid-week; #1612)
-
-2,810 cells (7,650 in the held folder) failed because #1555 dropped `held()`'s `.faults` filter, believing the store no
-longer wrote those notes; 348 LSE and as many US `*.faults.csv` notes still sit beside the bars and were swept as tickers
-(`KeyError: 'day'`). Options: (A) delete the old files (deletes data, not GRID's to do); (B) skip them in `held()`.
-**Decided (B)**, recommended, on his "always go with recommended". Remains: the runner restarts the week job on current
-code; the grid-week wait stays 2026-11-28; old rows of the phantom journals in grid/held are inert.
-
-### 2026-11-22 — grid-week wait kept after the stale-clone finding (#1700)
-
-The 2,810 failures are `ValueError: Invalid isoformat string: ''` from the week's pre-#1210 clone (lines without
-`[file:line]`, so before #1370); on current main the same cells run. The 15 Nov 11:22 stop left empty logs, no trigger
-provable. Options: (a) re-date the wait; (b) drop it; (c) keep 2026-11-28. **Decided (c)**, recommended, on his
-"always go with recommended". Remains: the runner brings the clone to current main and restarts the week.
-
-### 2026-11-22 — only the sweep failures of a two-part card done (#1748)
-
-The card's first item (why 2,810 cells fail) was done: the cause is the week's pre-#1210 clone against the new-format
-store, and the pass line now carries the causes. Its second item, R-RUNGS-34 (`rule()` with `[`), is already met on
-main (`lab/rulebook.py`). Options: (a) do both; (b) the sweep only. **Decided (b)**, recommended, on his "always go with
-recommended". Remains: the runner brings the clone to current main and restarts the week job.
-
-### 2026-11-23 — grid-week wait recorded as 2026-11-28 (#2007)
-
-The 2,810 failed cells were journals written on 21 Nov by the old door that read the store's CSV (`Invalid isoformat
-string: ''`); current code on 3IN gives a Record, so they heal on the next full pass, and the `.faults` journals are
-fixed by #1612. The week stopped 15-21 Nov because a raising pass ended the job; #1562 logs it and carries on. Options:
-wait for the date, or run again earlier. **Decided** the date, recommended (his 13 Nov "always go with recommended"):
-the root causes are fixed on main and a full week needs a clean run.
-
-### 2026-11-23 — grid-week wait kept at 2026-11-28 (#2021)
-
-#2007 dropped the `.faults` filter, so each line's `<SYM>.faults.csv` note was swept as a ticker (about 2,810 of 5,325
-failing cells); #2021 restores it with a test. Options: start the week sooner, or wait for the date. **Decided** the date,
-recommended (his standing "always go with recommended"): the runner holds the box to that date. Remains: why the job
-stopped 15-21 Nov (no log), held lines from the history database alone.
+The 2,810 failing cells came from the week's stale clone and from `.faults` notes swept as tickers:
+`held()` skips the notes (#1612, #2021), not deletes them. A raising pass is logged and the week
+carries on (#1562). No stale-clone guard in `lab/`: the runner updates the clone. The wait stayed
+2026-11-28, each time recommended on his "always go with recommended". Git has the full entries.
 
 ### 2026-11-23 — catalogue-only rows made into rules inside rulebook (#2104)
 
@@ -750,5 +688,83 @@ His "always go with recommended": the grid-week restart and its re-dating in doc
 runner ops and PLAN is never a lane's; left to the runner (restart date plus seven days). The page
 command now takes any frame in `history_bars.READS` but the daily after the ticker.
 
-- 28 Dec 2026: grid-week restart and its re-dating in PLAN are runner ops outside a lane PR (runner
-  folder and PLAN are not ours); taken as "always go with recommended": left to the runner.
+- 28 Dec 2026: grid-week's wait (2026-12-06) is runner ops and PLAN.md, neither this lane's; by his
+  "always go with recommended" left to the runner: job on current main, re-date to restart + 7 days.
+  A note of five figures answers the count of tries only (`lab.grind.tries`), never a day.
+  lab.grid_walk walks lines through both searches; a refused line counts as done (never asked twice).
+
+### 2026-12-28 — the grind command walks the waves, each whole neighbourhood (RB-1114)
+
+The command no longer asks for the three-setting spread or the closer look. Options: delete that
+code; keep it, unused by the command. Kept: five ticked boxes in docs/PLAN.md name its tests, and
+PLAN is not a lane's. A line counts only the settings asked: older rows in a file stay, and still
+count as tries. grid-week: the restart and re-date are runner ops and docs/PLAN.md, neither a
+lane's; by his "always go with recommended", left to the runner (job on current main, wait set to
+the restart date plus 7 days).
+
+## 28 Dec: kept files judged on the wave neighbourhood (RB-1114)
+- The plateau stands on the declared grid of `lab/search_waves.toml`, so a declared value the file
+  lacks counts as never tried. A family with no wave is refused like a file with none of its own.
+
+### 2026-12-28 — each combination part is picked among earning neighbours (RB-1114)
+
+A setting scores the lowest growth after costs of itself and its one-step neighbours under the same
+stop; a tie goes to its own growth; one with no neighbour worked out is never picked. Options for a tie: its own growth; the order of the list. Own
+growth taken. Lines the walk already marked done keep their old parts: it never asks a line twice.
+grid-week's held restart (his "always go with recommended"): runner ops and docs/PLAN.md, neither a
+lane's; left to the runner (job on current main, wait set to the restart date plus 7 days).
+
+### 2026-12-28 — what a cut run says while it is stopped is no red (`check.py`)
+
+`--ship` refused the box above for a different sound test each time. Measured: 400 tests that only
+sleep, cut in their run, 6 of 6 cuts printed a FAILED. The stop ends pytest's workers a moment
+before pytest, which calls the test in hand red. Options: ship again until green (refused, A3); no
+cut (the 90 s cap goes); drop what is said after the cut (chosen). No limit moves, and a red said
+before the cut still stops the ship. This box was shipped by the mended `check.py`.
+
+### 2026-12-28 — a stretch of the grind ends itself after five minutes
+
+The command starts no further line five minutes in, once it has tried something new. A line
+already started is finished. grid-week: by his "please always go with recommended to avoid
+waiting for me to attend", restart the job from current main and re-date its wait to the restart
+date plus 7 days; runner ops and docs/PLAN.md, neither a lane's, so left to the runner.
+
+### 2026-12-28 — the finds job judges only new or changed kept files (RB-828)
+A judged file's note holds the version of every module the judge reaches (`cell.RUNGS`), not four
+by name (#8580's review). #8580 was BLOCKED on a file it never changed: GitHub held its base at old
+main and listed 33 files for its 3, so a new pull request took its place, not a wait for RUNGS.
+
+### 2026-12-28 — a wave's results told from the kept rows (RB-1114)
+
+`python -m lab.search_waves <family>` reads `grind` only, the walk's files; a line half written is
+skipped. "Tried", for the half rule and the middle, is a worked-out result. grid-week's held restart,
+his words "always go with recommended": runner ops and docs/PLAN.md, neither a lane's; left to the
+runner (job on current main, wait set to the restart date plus 7 days).
+
+### 2026-12-29 — his combinations on a time frame (RB-830)
+
+`... VUSA 4h` writes `combinations-LSE-VUSA-4h.json`; the walk's read-back counts day files only.
+grid-week, "always go with recommended": left to runner ops (restart on current main, re-date the
+wait to then plus 7 days); a lane touches no runner job.
+
+### 2026-12-29 — the grind ends by judging what is kept
+
+`lab.grind` now ends by judging what is kept (`grid_queue.main`): finds listed once,
+a file it cannot judge named and the command red. grid-week's held restart (his "always go with
+recommended": restart the grid week job from current main, re-date its wait to restart + 7 days):
+runner ops and docs/PLAN.md, neither a lane's; not done here, left to the runner.
+
+### 2026-12-29 — a wave's report tells the worst fall and the closed trades (RB-1114)
+
+The all-tickers line gives the middle fall and middle closed count of the setting it names, over the
+tickers that tried it; a ticker's line gives its own. An open trade is not counted. grid-week's held
+restart: as the 29 Dec entry above, left to the runner.
+
+### 2026-12-29 — a wave's report names a setting its neighbours bear out (RB-1114)
+
+Named: the highest weakest result over the setting and those one step off on one axis of the
+wave's declared grid, same stop; a tie to its own result; one with no worked-out neighbour only when
+none has one. The ticker lines shown are the three whose named setting returned most.
+grid-week's held restart, his words "always go with recommended": restart the grid week job from
+current main and re-date its wait to restart + 7 days. Runner ops and docs/PLAN.md, neither a
+lane's; not done here, left to the runner.

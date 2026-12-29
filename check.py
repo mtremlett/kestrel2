@@ -8,10 +8,14 @@
                               unit tests of the modules changed against origin/main, ended at
                               the first red: a lane's inner loop, in seconds
     python check.py --ship "<title>" --claim <path or glob> ...
-                              the changed files put in format, the fast check, the change's
-                              own test files, then commit the changed paths, push and open
+                              the changed files put in format, their types, the fast check,
+                              the change's own test files, the tests that past reds link to the
+                              files changed, then commit the changed paths, push and open
                               the pull request, Claim, title, Ticks (--ticks <id>, or
                               KESTREL2_TICKS; --body <file> for a fuller text): one command
+    python check.py --learn-reds
+                              the table of past reds (tests/past_reds.json) written anew from
+                              GitHub's own failed runs: once a day, never by hand
     python check.py --only unit --shard 2/3
                               one step of the full check (GitHub runs the steps side by
                               side, and the unit tests in parts; its job named "check"
@@ -38,9 +42,11 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Collection, Iterator
+from collections import Counter
+from collections.abc import Callable, Collection, Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import NamedTuple
+from typing import IO, NamedTuple
 from xml.etree import ElementTree
 
 from lab.plan_cards import CARDS, rendered
@@ -431,8 +437,7 @@ def fetch_seconds() -> None:
             subprocess.run(get, cwd=ROOT, capture_output=True, timeout=60, check=True)  # noqa: S603
             for path in Path(made).rglob("*.json"):
                 for name, took in json.loads(path.read_text(encoding="utf-8")).items():
-                    if "::" not in name:
-                        seen[name] = seen.get(name, 0.0) + float(took)
+                    seen[name] = seen.get(name, 0.0) + float(took)
         SECONDS.write_text(json.dumps(seen), encoding="utf-8")
 
 
@@ -841,13 +846,179 @@ def changed_steps(paths: list[str], kept: dict[str, str] | None = None) -> list[
 
 
 def ship_steps(paths: list[str], kept: dict[str, str] | None = None) -> list[Step]:
-    """--ship: the fast check, then the change's own new or changed unit test files (RB-926).
-    The types, the scenes and the unit tests of every module reached are GitHub's, whose job
-    "check" must be green on the pull request before it merges. Types and scenes joined --ship on
-    22 Dec, when two approved heads were red there on one of them (#6667, #6698). The trade is
-    now the other way: a red on GitHub costs one card one short round, and the wait cost every
-    session: --ship took 45 of 121 builder hours in the day to 26 Dec, up to 18 in one line."""
-    return changed_steps([p for p in paths if p.startswith(f"{UNIT_DIR}/test_")], kept)
+    """--ship: the types of the changed files, the fast check, the change's own new or changed unit
+    test files (RB-926), then the tests past reds link to its files (learnt_steps).
+    The scenes and the unit tests of every module reached are GitHub's, whose job "check" must be
+    green on the pull request before it merges: --ship took 45 of 121 builder hours in the day to
+    26 Dec. With types and past reds out of it too, 71 of 170 changes came back red or blocked in
+    the day to 28 Dec, 85 rounds: 18 were a type fault in the change's own files, and 24 of 38 unit
+    rounds failed a test file an earlier red had named. So both are here, inside ADDED_SECONDS."""
+    steps = changed_steps([p for p in paths if p.startswith(f"{UNIT_DIR}/test_")], kept)
+    typed = [p for p in paths if re.fullmatch(TYPED, p) and (ROOT / p).is_file()]
+    types = [(f"{ADDED}types", ["mypy", *typed])] if typed else []
+    owned = {a for name, command in steps if name == "unit" for a in command}
+    return [*types, *steps, *learnt_steps(paths, main_seconds(), owned)]
+
+
+TYPED = r"(desk|lab|tests)/.+\.py|check\.py"  #: what mypy reads, as pyproject.toml says
+ADDED = "added "  #: how the steps under ADDED_SECONDS are named
+ADDED_SECONDS = 90.0  #: this PC's seconds for them all; what they cut is named and left to GitHub
+CUT = ", cut"  #: ends the name of one that ran out of them
+#: family of changed file -> unit test -> how many of GitHub's past reds it was in (--learn-reds)
+REDS = "tests/past_reds.json"
+RED_SECONDS = 30.0  #: main's own measured seconds of past reds' tests one ship runs
+ROW = "[row]"  #: ends a test that failed in the case named for a changed file, a strategy's row
+
+
+def kinds(paths: list[str]) -> set[str]:
+    """The families the past reds are kept by: a module's package and the first word of its name
+    (desk/messenger), or the folder of a file deeper down (lab/cards)."""
+    code = [Path(p) for p in paths if p.split("/")[0] in PACKAGES]
+    return {
+        f"{folder}/{p.stem.split('_')[0]}" if folder in PACKAGES else folder
+        for p in code
+        for folder in [p.parent.as_posix()]
+    }
+
+
+def _past_reds() -> dict[str, dict[str, int]]:
+    """The table; with none, or a torn one, {} and a line that says so: --ship as it was."""
+    try:
+        table = json.loads((ROOT / REDS).read_text(encoding="utf-8"))
+        found = {str(k): {str(t): int(n) for t, n in v.items()} for k, v in table.items()}
+    except (OSError, ValueError, TypeError, AttributeError) as fault:
+        found, why = {}, type(fault).__name__
+    else:
+        why = "it is empty"
+    if not found:
+        print(f"NO PAST REDS READ from {REDS} ({why}): their tests are left to GitHub")
+    return found
+
+
+def _rows(paths: list[str]) -> list[str]:
+    """The names of the changed files a test may have a case for: a strategy's row, not a module."""
+    return sorted(Path(p).stem for p in paths if kinds([p]) and not p.endswith(".py"))
+
+
+def _linked(paths: list[str], owned: Collection[str]) -> dict[str, Counter[str]]:
+    """Each test file past reds link to these paths, with its red tests and how often each was."""
+    table, reds = _past_reds(), dict[str, Counter[str]]()
+    for kind in kinds(paths):
+        for test, n in table.get(kind, {}).items():
+            file, _, name = test.partition("::")
+            #: the table is data: it may name a unit test file, and no other
+            known = re.fullmatch(rf"{UNIT_DIR}/test_\w+\.py", file)
+            if known and file not in owned and (ROOT / file).is_file():
+                reds.setdefault(file, Counter())[name] += n
+    return reds
+
+
+def learnt_steps(paths: list[str], seconds: dict[str, float], owned: Collection[str]) -> list[Step]:
+    """The tests that went red on GitHub after a change of the same families: the files most often
+    red first, whole where they fit in what is left of RED_SECONDS, else those of their red tests
+    that do; and of a file too long, the changed rows' own cases. `owned` runs already."""
+    reds, rows = _linked(paths, owned), _rows([p for p in paths if (ROOT / p).is_file()])
+    run, left, of_rows, room = list[str](), list[str](), list[str](), RED_SECONDS
+
+    def cost(file: str) -> float:
+        return seconds.get(Path(file).name, (ROOT / file).stat().st_size / 20_000)
+
+    for file in sorted(reds, key=lambda f: (-max(reds[f].values()), cost(f), f)):
+        costs, asked = {file: cost(file)}, [file]
+        if START_SECONDS + cost(file) > room:
+            costs = _split(file, cost(file), seconds)
+            by_row = [t for t in reds[file] if rows and t.endswith(ROW)]
+            of_rows += [file] if by_row else []
+            named = [t for t, _ in reds[file].most_common() if t not in by_row]
+            asked = [t for n in named if (t := f"{file}::{n.removesuffix(ROW)}") in costs]
+        for test in asked:
+            fits = START_SECONDS + costs[test] <= room
+            (run if fits else left).append(test)
+            room -= START_SECONDS + costs[test] if fits else 0.0
+    if left:
+        print(f"past reds left to GitHub, no room in {RED_SECONDS:.0f} s: {', '.join(left)}")
+    steps = [("rows", [*of_rows, "-k", " or ".join(rows)])] if of_rows else []
+    steps += [("past reds", run)] if run else []
+    return [(f"{ADDED}{name}", [*ADDED_UNIT, *tests]) for name, tests in steps]
+
+
+#: every test's end is a line of its own (pyproject.toml's -q takes one v), so that a run cut
+#: short still shows its reds
+ADDED_UNIT = ["pytest", "-vv", "--tb=short", "-n", "auto"]
+LINE = 300  #: letters of a failing line shown: a row's own figures ran to thousands
+NO_TEST_RAN = 5  #: pytest's own code: no case is named for the row
+
+
+def added(name: str, command: list[str], room: float) -> tuple[str, int, float]:
+    """One added step, ended at `room` seconds. A red is a red, seen before the cut too, and its
+    failing lines alone are printed; a cut with none seen is said, with what it did not finish."""
+    started = time.monotonic()
+    with tempfile.TemporaryDirectory(prefix="added-", ignore_cleanup_errors=True) as made:
+        said = Path(made) / "said.txt"
+        with said.open("wb") as out:
+            code = _ended([sys.executable, "-m", *command], ROOT, max(room, 0.0), out)
+        #: in the PC's own letters, as the step wrote it, and none that this output cannot show
+        shown = said.read_text(errors="replace").encode(sys.stdout.encoding or "ascii", "replace")
+    lines = [x[:LINE] for x in shown.decode(sys.stdout.encoding or "ascii").splitlines()]
+    red = [x for x in lines if re.search(r"(^|\s)(FAILED|ERROR)(\s|$)|: error: ", x)]
+    if code is None and not red:
+        print(f"CUT at {room:.0f} s, left to GitHub: {' '.join(command)}")
+        return name + CUT, 0, time.monotonic() - started
+    if code == 0 or (code == NO_TEST_RAN and command[0] == "pytest"):
+        print(lines[-1] if lines else "")
+        return name, 0, time.monotonic() - started
+    at = next((i for i, x in enumerate(lines) if re.match(r"=+ (FAILURES|ERRORS) =", x)), None)
+    print("\n".join(lines[at:] if at is not None else red or lines))
+    return name, code or 1, time.monotonic() - started
+
+
+def learnt(reds: Iterable[tuple[list[str], str]]) -> dict[str, dict[str, int]]:
+    """The table: of each red run, its changed files and its failed log. A test is counted once a
+    run for each family that run changed; one failed in a changed file's own case is marked ROW."""
+    table: dict[str, Counter[str]] = {}
+    for paths, log in reds:
+        rows = _rows(paths)
+        plain = re.sub(r"\x1b\[[0-9;]*m", "", log)
+        shape = rf"(?:FAILED|ERROR) ({UNIT_DIR}/\w+\.py)::(\w+)(?:\[([^\]\s]*)\])?"
+        found = {f"{f}::{t}{ROW if c in rows else ''}" for f, t, c in re.findall(shape, plain)}
+        for kind in kinds(paths) if found else ():
+            table.setdefault(kind, Counter()).update(found)
+    return {kind: dict(table[kind]) for kind in sorted(table)}
+
+
+def learn_reds() -> int:
+    """--learn-reds: the table written anew from the last 200 pull request runs GitHub ended red,
+    each with the files its head had changed. A run whose log or files GitHub no longer gives is
+    counted out loud; GitHub not answering, or half of them gone, leaves the table as it was."""
+
+    def gh(*asked: str) -> str:
+        command = ["gh", *asked]  # noqa: S607
+        done = subprocess.run(command, cwd=ROOT, capture_output=True, timeout=120, check=True)  # noqa: S603
+        return done.stdout.decode("utf-8", errors="replace")
+
+    def one(run: str) -> tuple[list[str], str] | None:
+        number, sha = run.split()
+        try:
+            files = gh("api", f"repos/{here}/compare/main...{sha}", "--jq", ".files[].filename")
+            return files.splitlines(), gh("run", "view", number, "--log-failed")
+        except subprocess.SubprocessError:
+            return None
+
+    here = "{owner}/{repo}"  # gh fills it from the checkout
+    ask = f"repos/{here}/actions/workflows/check.yml/runs?event=pull_request&status=failure"
+    each = ".workflow_runs[] | [.id, .head_sha] | @tsv"
+    pages = [gh("api", f"{ask}&per_page=100&page={n}", "--jq", each) for n in (1, 2)]
+    runs = "".join(pages).splitlines()
+    with ThreadPoolExecutor(4) as four:
+        reds = [red for red in four.map(one, runs) if red]
+    table = learnt(reds)
+    print(f"{len(reds)} of {len(runs)} red runs read, {len(table)} families of files")
+    if not table or len(reds) * 2 < len(runs):
+        print(f"RED: too little to learn from; {REDS} is as it was")
+        return 1
+    text = json.dumps(table, indent=1, sort_keys=True) + "\n"
+    (ROOT / REDS).write_text(text, encoding="utf-8", newline="\n")
+    return 0
 
 
 def outside(paths: list[str], claim: list[str]) -> list[str]:
@@ -913,7 +1084,7 @@ def never_red(paths: list[str], base: str) -> tuple[list[str], int]:
             (old / path).parent.mkdir(parents=True, exist_ok=True)
             (old / path).write_bytes((ROOT / path).read_bytes())
         command = [sys.executable, "-m", "pytest", "-q", "-p", "no:xdist", f"--junitxml={report}"]
-        if not _ended([*command, *named], old, OLD_CODE_SECONDS):
+        if _ended([*command, *named], old, OLD_CODE_SECONDS) is None:
             return [], len(named)
         for case in ElementTree.parse(report).getroot().iter("testcase"):  # noqa: S314
             file = str(case.get("classname", "")).replace(".", "/") + ".py"
@@ -921,19 +1092,26 @@ def never_red(paths: list[str], base: str) -> tuple[list[str], int]:
     return [n for n in named if n in passed - red], len(named)
 
 
-def _ended(command: list[str], cwd: Path, seconds: float) -> bool:
-    """Whether a command came to its own end in that time; past it, it and all under it stop."""
-    quiet = subprocess.DEVNULL
-    with subprocess.Popen(command, cwd=cwd, stdout=quiet, stderr=quiet) as child:  # noqa: S603
+def _ended(
+    command: list[str], cwd: Path, seconds: float, out: int | IO[bytes] = subprocess.DEVNULL
+) -> int | None:
+    """The code a command ended with in that time, None past it: it and all under it stop, and what
+    it says while stopped is dropped: pytest calls a test red when its worker is stopped first."""
+    env = {**os.environ, "PYTHONUNBUFFERED": "1"}  # what it said before a stop is there to read
+    with subprocess.Popen(command, cwd=cwd, env=env, stdout=out, stderr=out) as child:  # noqa: S603
         try:
             child.wait(seconds)
         except subprocess.TimeoutExpired:
+            said = 0 if isinstance(out, int) else os.fstat(out.fileno()).st_size
             if sys.platform == "win32":
                 tree = ["taskkill", "/F", "/T", "/PID", str(child.pid)]  # noqa: S607
                 subprocess.run(tree, check=False, capture_output=True)  # noqa: S603
             child.kill()
-            return False
-    return True
+            child.wait()
+            if not isinstance(out, int):
+                out.truncate(said)
+            return None
+    return child.returncode
 
 
 def seen_failing(title: str, paths: list[str], base: str) -> list[str]:
@@ -1246,11 +1424,14 @@ def turn() -> Iterator[None]:
                 if told:
                     print(f"  (waited {time.monotonic() - started:.0f}s for a turn)")
                 os.environ["KESTREL_CHECK_HOLDER"] = str(os.getpid())  # told to what it starts
+                #: mypy's own setting: one cache a turn, warm for whichever checkout holds it next
+                os.environ["MYPY_CACHE_DIR"] = str(Path(kept) / f"check-mypy-{n}")
                 try:
                     yield
                 finally:
                     path.unlink(missing_ok=True)
                     os.environ.pop("KESTREL_CHECK_HOLDER", None)
+                    os.environ.pop("MYPY_CACHE_DIR", None)
                 return
         if not told:
             print(f"  waiting for a turn: {turns} checks at once on this PC", flush=True)
@@ -1361,7 +1542,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--changed", action="store_true", help="fast check + the changed modules' unit tests"
     )
-    parser.add_argument("--ship", metavar="TITLE", help="fast check + own tests, then the PR")
+    parser.add_argument("--ship", metavar="TITLE", help="types, fast check, tests, then the PR")
+    parser.add_argument("--learn-reds", action="store_true", help=f"write {REDS} anew from GitHub")
     parser.add_argument("--claim", nargs="+", default=[], help="with --ship: the card's files")
     parser.add_argument("--ticks", default="", help="with --ship: the box id, else $KESTREL2_TICKS")
     parser.add_argument(
@@ -1379,8 +1561,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     _share_the_pc()
 
-    if args.plan:
-        return plan()
+    if args.plan or args.learn_reds:
+        return plan() if args.plan else learn_reds()
     if args.ship:
         return _ship_asked(args, parser)
     if args.scenes:
@@ -1443,13 +1625,18 @@ def _steps(steps: list[Step], results: list[tuple[str, int, float]]) -> None:
             print(f"  {name:8} ABSENT  ({target} does not exist yet)")
             continue
         print(f"\n=== {name}")
-        results.append(scenes(command) if name == "scenes" else run(name, command))
+        if name.startswith(ADDED):
+            spent = sum(took for done, _, took in results if done.startswith(ADDED))
+            results.append(added(name, command, ADDED_SECONDS - spent))
+        else:
+            results.append(scenes(command) if name == "scenes" else run(name, command))
 
 
 def _report(results: list[tuple[str, int, float]]) -> int:
     print("\n--- the check")
     for name, code, seconds in results:
-        print(f"  {name:8} {'PASS' if code == 0 else f'FAIL rc={code}'}  {seconds:5.1f}s")
+        ended = "not finished" if name.endswith(CUT) else "PASS" if code == 0 else f"FAIL rc={code}"
+        print(f"  {name:8} {ended}  {seconds:5.1f}s")
     failed = [name for name, code, _ in results if code != 0]
     print(f"\n{'RED: ' + ', '.join(failed) if failed else 'GREEN'}")
     return 1 if failed else 0

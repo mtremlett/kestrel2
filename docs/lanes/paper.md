@@ -723,3 +723,78 @@ After the blind review of #6506: an account not checked yet was left off the car
 Measured on the desk's records: 7 to 10 Dec (VHYG, MSTR, NVDA) were the zoo's share under two stops, sold twice, the cause mended by #4680; 15 to 18 Dec (NVDA 486, VUSA 1) were order tests that died, booked from their trail only since #5909. Still open until now: a leftover on a line the desk holds too, a test's stop selling after its run ended (IB1T, 9 Dec), a buy with no fill in the trail.
 Options: excuse the tests' lines from the check, or book them from the broker's fills of the tests' own client and order ids, only where they come to exactly the shares in no book (chosen: nothing is excused). A ledger line sold short, the zoo's too, still fails the day. One share a buy, never the desk's size: his "YES TO ALL. I trust your recommendations" of 22 Dec 11:50 (O661).
 A one-share buy made a clean run's trail look like any stray share, so an order already in the tests' own book now explains nothing more.
+
+- 28 Dec 2026, late bar spans (RB-1125): the hourly message reads the fast store only and takes each
+  span's newest bar across the lines whose market is open, so one line behind is not named (option:
+  line by line, too long for his phone). A bar's age runs from its start. A span is not asked about
+  until its market has been open two of its widths.
+
+## The soak's evening word (28 Dec 2026, box paper-soak-evening-costs-duty-and-flat-by-the-close)
+One message a day, under its own name, once every market of that day's intraday soak fills has
+had its closing auction. Held: a soak rule's own buys less its own sales and less what go flat sold
+of them. Go flat's sale names no rule: it sold the soak's shares as far as fewer are left on the line, or
+on the zoo's side of it, than the soak's rules held; that part's cost is in the day's cost, on a later day too.
+Options where many are held and 200 characters will not
+take every name: split in two messages, drop the rule names, or name what fits and count the rest.
+Taken: the last (one message, as the box asks). A day whose rate is owed says the cost is not
+known, never nil. Check: `tests/unit/test_running_say_soak.py`.
+- 28 Dec 2026, soak's closed trades: a trade closes when one rule's holding of a line reaches nil. A
+  day with nothing dealt names what is held and says "nothing dealt today", no cost. A held line
+  whose market is shut today is listed if another of the soak's markets trades (option: leave it
+  out, which could read as sold).
+- 28 Dec 2026, the order test's rota: open, middle, close in turn, each market counting its own
+  sessions from 29 December (option: one shared count of days, which skips turns at a holiday). A
+  turn that leaves no 15-minute round before the last start (30 minutes before the close) uses the
+  open's hour: half days, and New York's close turn in the weeks it shuts at 20:00 UK.
+  Check: `tests/unit/test_conformance_rota.py`.
+
+## The parts of the day no order test has proven (28 Dec 2026)
+A clean run proves the third of its market's session it was begun in (an early close cuts the
+thirds of the shorter day; the closing auction is the close's) for seven days. No ledger names all
+six: not proven is never silence. Check: `tests/unit/test_conformance_parts_of_day_told.py`.
+
+## The intraday soak's own switch (28 Dec 2026)
+The file `intraday-soak-on-paper` in the desk's folder trades the intraday machinery tests with the
+daily zoo off; the rehearsal rehearses it too (option: leave the rehearsal out, which would pass a
+day the desk then trades differently). Check: `tests/unit/test_running_notes_soak_switch.py`.
+
+## The evening's unproven parts of the day (28 Dec 2026)
+One message a day once every market trading has shut, silent with no order test on record. The
+hourly line's own list stays (option: drop it; not asked, and it is a second behaviour change).
+`conformance_tape.unproven` is the one rule for both; editing that file owes one extra paper order
+test (option: copy the rule, two homes). Check: `tests/unit/test_order_test_week.py`.
+
+## The order test's rota of kinds of line (29 Dec 2026, RB-1115)
+Each market's session takes its turn, counted from 29 December: the busiest, the dearest share in
+pounds, the cheapest, a dollar-priced line. All runs of one day buy the same line; before the 29th
+and on a turn with no such line, the busiest. Option: turn by run of the roll call (more kinds a
+day, but a second try would change the line under test). Check:
+`tests/unit/test_conformance_kinds.py`.
+
+## What the evening says was proven today (29 Dec 2026)
+Its own message, beside the week's, which stays as it is (option: one joined message; the week's
+words were to stay). "That day" is the UK day; "none" is said once any order test is on record.
+Check: `tests/unit/test_order_test_week_today.py`.
+
+## The evening's late or missing bar spans (29 Dec 2026, RB-1125)
+A span is named for a market when its first bar is due and no line of the span holds its latest
+whole bar at a step; a bar that arrives after that step still counts as late. Told once after every
+market open that day has shut; silent otherwise. A step that never reaches the soak's record (the
+gateway down) is not named here. Option: name each line (too long for a phone). Check:
+`tests/unit/test_soak_record_late.py`.
+- 29 Dec, paper-order-test-comes-round-to-a-geared-line: the order test's rota gains a fifth turn,
+  the busiest geared line offered; the other four stay on plain lines. Options: that, or let a geared
+  line take the four kinds too (a 5x line could then take most sessions). Chosen: the fifth turn.
+  Geared lines are offered only beside a free plain one, so "no plain line" stays the fault it was.
+
+## The week's kept and broken trades (29 Dec 2026, RB-795)
+Its own message after the evening's on the week's last trading day, so a holiday Friday still tells
+it (option: inside the evening's five phone lines, which would push causes out). A trade is a line
+from held to none, as the daily review counts it; one with no kept size or day is said as not
+judged, never as kept. Check: `tests/unit/test_trade_review_week.py`.
+
+## A part-filled buy whose cancel is refused (29 Dec 2026, RB-249)
+Its shares are put under the buy's stop before the refusal goes on; the larger stop waiting on the
+buy is then cancelled, as the card says (option: keep it for the rest, which could leave stops for
+more shares than are held). The rest is cancelled at the next step. None filled, or a line not long:
+no stop is sent. Check: `tests/unit/test_placing_part_fill.py`.
