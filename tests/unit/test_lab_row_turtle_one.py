@@ -64,8 +64,8 @@ def _the_rule(name: str) -> None:
     spike: Shape = ("100", "105", "99", "100")
     assert _held(name, [(1, "100"), (60, "103")], 60, {39: spike}) == "60-60", "more than 20"
     assert _held(name, [(1, "100"), (60, "103")], 60, {40: spike}) == "", "fewer than 20"
-    skipped_lost = [*WON, (100, "111"), (101, "105"), (124, "107")]
-    assert _held(name, skipped_lost, 124) == "60-74 124-124", "one passed over never counted"
+    skipped_lost = [*WON, (100, "111"), (112, "109"), (133, "110")]
+    assert _held(name, skipped_lost, 133) == "60-74 133-133", "one passed over never counted"
     assert _held(name, [*WON_BELOW, (100, "93")], 100) == "", "a winner downwards never counted"
 
 
