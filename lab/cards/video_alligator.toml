@@ -1,7 +1,6 @@
 card = "trend/video_averages.md"
 card_sha256 = "84863d9d42d363e1a26f1e6fd5dca928375e66cc9bd7c49532a0e52b6246f208"
-# His video's (TradeIQ, tSTd_kvNFGw), in the frame of all ten: a buy only over the 200-day
-# exponential average, their stop of 1.5 average true ranges (14), never moved; ours: next open.
+# His video's (TradeIQ, tSTd_kvNFGw), in the frame of all ten; ours: fills at the next open.
 variant = "his video's Alligator, lips 5 over jaw 13, SPY or cash; the source's code was not read"
 lines = ["SPY"]
 when = "every_close"

@@ -34,14 +34,10 @@ Settled entries folded by the scribe (git keeps every word): wiring tests for th
 - Scorecard: a hard fail needs FAIL and a negative t (not any negative mean); WEAK means THIN or DOUBT, FAULT stays FAULT. Basket: its answer is the first rung's on the pooled trades, its plateau unrun, so it never goes forward alone. INCUBATE is a string beside Answer, threshold exactly one standard error counts.
 - All behind `verdict.EASED` (False): every verdict and the golden run are unchanged until card ease-switch-on.
 
-### 2026-11-17 — the spec book, rows and the splits (R-RUNNER-219, R-MONEY-45, #597, #615, #639, #675, #676, #560, #603)
+### 2026-11-16 to 17 — folded: spec book and splits, churn mechanism, stamped verdicts
 - connors_rsi2 exits on `close_over_average` n=5; an RSI tie at exactly 10 is left as the desk rounds, the fast engine refuses ties with TooClose. connors_percent_b's thresholds are one range per side (under 1-49, over 51-99). faber uses two month-end blocks firing on a month's first bar (a DATED table beside FIRES). dan_zanger's volume multiple is a whole per cent (150) so the fast test is exact. dual_momentum: the five fixture series TOGETHER must buy and sell (a 12-month rule never sells on seed 0), parity still asserted on every day.
 - New blocks go in `block_*.py` modules or the `_parts` splits when a file has no room (blocks.py, ladder.py, fast.py, verdict.py). Fold's home is the lighter `lab/rung_folds.py` (folds.py already imports it, so no cycle).
-
-### 2026-11-16 — the churn mechanism, written then tested (R-RUNNER-193, #491, #593)
 - A lane cannot edit FAILURE_PATTERNS.md; the mechanism (a verdict's reason chosen by position) was written in this file's 16 Nov entry, then recorded as pattern 14, with a contract test that walks every path through the judge and needs each rung to answer in its own words (options: a title guard; restructuring `verdict.judge`). Driven red by restoring the market rung's borrowed reason.
-
-### 2026-11-17 — kept verdicts stamped by their rung, calibration (R-GRID-3, R-MONEY-43, #613, #667, #693)
 - Stamping inside `rung.judge`/`rung.verdict` (one place) rather than in each caller; `Corrected` carries a key stamped `.rung("lab.luck")`. Left for GRID: capital and rates in `Key`.
 - A noise world has gross mean equal to the cost taken, so the net mean is nil (gross-nil makes every rung fail on costs and measures nothing). 500 worlds of 120 trades: first 2.2%, ci 2.2%, costs 1.4%, cpcv 4.2%.
 
@@ -795,6 +791,9 @@ Options: (a) sum each rule's percent of its own capital, (b) sum pounds a day ov
   `test_signals_read_on_one_line_are_filled_on_the_market_the_author_held`.
 ### 2026-12-29 — old answers from the mix (rungs-old-answers-from-the-mix-told-as-unproven, RB-1159)
 - Which kept answers are a catalogue rule's from the mix? His 13 Nov ruling: "please always go with recommended". Options: (a) every name the mix can be asked (`judge_catalogue.lacks` says none) but the four house ones and Grimes's ten, machinery tests under their own label; (b) only rules whose facts name another market. Took (a): no facts file is on main, so no rule is yet known to have the mix for its market. Only the telling changes; the kept rows and the paper desk's reading do not. Check: `test_a_rules_answer_from_the_ten_fund_mix_is_told_and_counted_as_unproven`.
+### 2026-12-29 — `freeze NAME...` on the command line (RB-1175)
+- (a) add it, keep main's forms (`times_true_costs`); (b) rebuild as `keep`. Took (a): 13 Nov
+  "always go with recommended". `test_criterion_three_reads_the_frozen_lists_kept_verdict`.
 ### 2026-12-29 — video averages (rungs-video-zero-lag-hull-and-alligator-rows): exactly level?
 - (a) not over; (b) keep the last side, as g1355's Hull does. Took (a): his 13 Nov "please always
   go with recommended". Check: `test_zero_lag_hull_and_alligator_turn_on_the_days_their_page_works_out`.
