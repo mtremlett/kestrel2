@@ -760,3 +760,10 @@ a fix touching `lab/grid_queue.py` is a third in ten changes, which only a patte
 docs/FAILURE_PATTERNS.md (no lane's) lifts. So the order goes in `kept_files` alone.
 grid-week's held restart, his words "always go with recommended": restart from current main, wait =
 restart + 7 days; runner ops and docs/PLAN.md, neither this lane's; left to the runner.
+
+### 2026-12-29 — both dips already walk as waves; the named check now holds it
+
+`grid_connors.CONNORS_WAVES` (#8927) met this box on main, so only the check lands; seen red with
+a wave removed and with a range starting at the book's own number. grid-week's held restart, his
+words "always go with recommended": restart the grid week job from current main, re-date its wait
+to restart + 7 days. Runner ops and docs/PLAN.md, neither this lane's; not done, left to the runner.
