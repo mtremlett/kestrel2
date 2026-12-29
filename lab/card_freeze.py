@@ -49,6 +49,22 @@ def _with_sums(files: tuple[Path, ...]) -> tuple[Path, ...]:
     return tuple(found)
 
 
+def _with_parts(files: set[Path]) -> set[Path]:
+    """These files and the block files they take a part or a sum from, and theirs: a row naming a
+    part of `lab/block_trend.py` holds the files that one reads, whether or not it names them."""
+    found, todo = set(files), list(files)
+    while todo:
+        tree = ast.parse(todo.pop().read_text(encoding="utf-8"))  # bounded: one source file
+        for node in (n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)):
+            home, _, module = str(node.module).partition(".")
+            named = {module} if module else {alias.name for alias in node.names}
+            for name in named if home == "lab" else ():
+                if name.startswith("block_") and (path := LAB / f"{name}.py") not in found:
+                    found.add(path)
+                    todo.append(path)
+    return found
+
+
 #: what turns any row into holdings, the calendar and the ladder's own files aside: the spec book
 #: and the block files it reads itself, never the blocks a row may name (`held` adds those)
 ENGINE = _with_sums(
@@ -183,7 +199,7 @@ def held(name: str) -> tuple[Path, ...]:
     booked = BLOCK_LIST in homes
     read = homes - {BLOCK_LIST} | (_booked(name)[1] if booked else set())
     code = dict.fromkeys(
-        (*ENGINE, *_with_sums(tuple(sorted(read))), *([BLOCK_LIST] if booked else ()))
+        (*ENGINE, *_with_sums(tuple(sorted(_with_parts(read)))), *([BLOCK_LIST] if booked else ()))
     )
     return (CARDS / f"{name}.toml", *code, *sorted(DATE_LISTS.glob("*.toml")))
 
