@@ -60,6 +60,8 @@ ROUNDS = ((hour(8, 0), hour(8, 30)), (hour(14, 30), hour(15, 0)))
 STARTS = {"LSE": hour(9, 0), "US": hour(14, 30)}
 
 
+UNFILLED_LIMIT = "a limit that cannot fill, cancelled and seen gone"  #: a run's step, slot 4
+RESTORED = "a stop gone missing, put back by the desk's own recovery"  #: a run's step
 SET_ASIDE = "failed-"  #: a run's tape name until it ends clean
 RUN_LONGEST = timedelta(minutes=30)  #: a tape with no end mark, older than this, is no run going
 
