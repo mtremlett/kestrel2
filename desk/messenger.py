@@ -35,7 +35,19 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from desk import book, clearance, day, day_told, gateway, halt, kill, pnl, streak, venues
+from desk import (
+    book,
+    clearance,
+    day,
+    day_told,
+    gateway,
+    halt,
+    kill,
+    pnl,
+    streak,
+    trade_review,
+    venues,
+)
 from desk.broker import Fill
 from desk.gateway import Known
 from desk.halt import Blocker
@@ -501,7 +513,8 @@ def evening(root: Path, now: datetime, known: Known, post: Post, late: int = 0) 
     """THE EVENING MESSAGE, once on each day a venue trades, five minutes after every market
     shuts: the day's fills, what is held, the last day on record; and, if the gateway was not
     ready, that the ledger may be behind the broker; and how many of the day's messages waited
-    for his phone (late). None when none goes now."""
+    for his phone (late); on the week's last trading day, the week's closed trades counted in
+    a message of their own. None when none goes now."""
     name, opens = _goes(EVENING, now)
     if name is None:
         return None
@@ -517,7 +530,13 @@ def evening(root: Path, now: datetime, known: Known, post: Post, late: int = 0) 
     told = f"{opens}{stale}\n{fills}{_extras(root, today)}{waited}{_gate(root)}"
     told += f"\n{_state(root, today)}"
     brief = _brief(root, today, opens, known, _stopped(root, today), waited)
-    return send(root, now, name, told, post, phone=brief)
+    sent = send(root, now, name, told, post, phone=brief)
+    sunday = today + timedelta(days=6 - today.weekday())
+    venues_ = {line.venue for line in LINES}
+    if not any(venues.sessions(v, today + timedelta(days=1), sunday) for v in venues_):
+        words = trade_review.week_told(trade_review.week(root, today))
+        send(root, now, f"week {today}", f"📋 {words}", post)
+    return sent
 
 
 def lost(root: Path, now: datetime, post: Post) -> Delivery | None:
