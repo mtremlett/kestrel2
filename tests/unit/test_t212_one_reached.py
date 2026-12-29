@@ -36,6 +36,16 @@ def test_a_third_is_asked_only_on_a_named_price_that_reached_the_take_profit() -
     assert now.order.kind is not Kind.ALL and not old.mind.ended
     assert "no price" in " ".join(text for _, text in now.events), "withdrawn unsaid"
 
+    #: all was to go, and only the first is proved: its third is still due, unless sold
+    for base, due in ((D(10), Kind.THIRD), (D(15), Kind.SET)):
+        kept = packed(replace(old.mind, taken=3, ended=True, base=base, ask=None))
+        kept.pop("hit")
+        old.mind = unpacked(kept)
+        now = old.look("104.60")
+        words = " ".join(text for _, text in now.events)
+        assert now.order.kind is due, words
+        assert ("104.60" in words) == (due is Kind.THIRD), words
+
     told = Told()
     told.look("100")
     hit = told.look("104.60")

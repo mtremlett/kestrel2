@@ -312,7 +312,22 @@ class _Look:
                 least = ask.base * (3 - n) / 3
                 ask = replace(ask, leaves=max(ask.leaves, least)) if n else None
             now = replace(now, taken=n, ask=ask, ended=ended, base=now.base if n else ZERO)
+            if self.now.ended and n:
+                now = self._still_due(now, n)
         self.now = replace(now, hit=self._proof(n))
+
+    def _still_due(self, now: Mind, n: int) -> Mind:
+        """All was to go, and only `n` take-profits are proved: their thirds are still to be
+        sold, where he still holds them."""
+        s = self.s
+        base = now.base or s.held.shares
+        leaves = base * (3 - n) / 3
+        if s.held.shares <= leaves + PER_CENT * base:
+            return now
+        by = self._by(self._proof(n))
+        self.note(f"It did reach take-profit {n}{by}: that sale stands")
+        kind = Kind.TWO if n == 2 else Kind.THIRD
+        return replace(now, base=base, ask=Ask(kind, leaves, base, s.until or s.day))
 
     def _proof(self, n: int) -> Hit | None:
         """What reached the n-th take-profit: the price of this look, else a bar since the buy."""
