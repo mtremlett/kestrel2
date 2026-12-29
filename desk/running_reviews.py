@@ -1,6 +1,5 @@
 """running_reviews - WHAT HE IS TOLD OF TRADES ONCE THEIR MARKETS SHUT (desk/running_say.py
-sends it): one line for each trade closed today, the intraday soak's day, its costs and what
-is not sold, and how many intraday tests were given bars."""
+sends it): each trade closed today, the soak's day, costs and unsold, and tests given bars."""
 
 from __future__ import annotations
 
@@ -24,10 +23,9 @@ def _soaks(order_id: str) -> str:
 
 
 def soak_day(root: Path, now: datetime, post: messenger.Post) -> None:
-    """THE SOAK'S DAY, told once when every market of its trades of today, and of the lines it
-    still holds that trade today, has shut: how many trades closed, a machinery test's whole cost,
-    go flat's sale too, the stamp duty within it, and each line held. A day its markets are shut,
-    or with no soak fill and nothing held, says nothing."""
+    """THE SOAK'S DAY, told once when every market it dealt or holds in today has shut: trades
+    closed, the whole cost (go flat's sale and stamp duty too) and each line held. A day its
+    markets are shut, or with no soak fill and nothing held, says nothing."""
     today = venues.uk_time(now).date()
     parts, net, closed = _soak_book(book.fills(root))
     dealt = [part for part in parts if part[0].day == today]
@@ -58,10 +56,9 @@ def soak_day(root: Path, now: datetime, post: messenger.Post) -> None:
 
 
 def soak_ran(root: Path, now: datetime, post: messenger.Post) -> None:
-    """Told once when every market open today has shut: how many different intraday tests the
-    day's record (desk/soak_record.py) holds, of the five asked for, and each asked span none ran
-    on. Silent on a day no market opens, when all is met, and with the soak off before a record
-    was ever kept."""
+    """Told once all open markets have shut: the intraday tests in the day's record, of five,
+    and each asked span none ran on. Silent with no market, when all is met, and with the soak
+    off before a record was ever kept."""
     today = venues.uk_time(now).date()
     opened = [v for v in VENUES if venues.sessions(v, today, today)]
     if not opened or any(now < venues.hours(v, today).auction for v in opened):
@@ -86,10 +83,9 @@ def soak_ran(root: Path, now: datetime, post: messenger.Post) -> None:
 def _soak_book(
     ledger: Sequence[Fill],
 ) -> tuple[list[tuple[Fill, int, str]], dict[tuple[str, str], int], list[date]]:
-    """Each fill of the soak's shares, with how many were a rule's and the rule, what each rule
-    still holds of each line, and the day of each trade closed. A sale under no soak rule's name
-    (go flat's) sold the soak's shares as far as fewer are left, on the line or on the zoo's
-    side of it, than its rules held."""
+    """The soak's fills (shares, rule), what each rule still holds, and each closing day. A sale
+    under no soak rule's name (go flat's) sold the soak's shares as far as fewer are left, on the
+    line or on the zoo's side of it, than its rules held."""
     parts, net = list[tuple[Fill, int, str]](), dict[tuple[str, str], int]()
     shares, zoo, closed = dict[str, int](), dict[str, int](), list[date]()
     for f in ledger:
@@ -114,8 +110,7 @@ def _soak_book(
 
 
 def _unsold(net: Mapping[tuple[str, str], int], room: int) -> str:
-    """Each line a soak rule still holds, with the rule, as many as fit in room and the rest
-    counted; "all flat" for none."""
+    """Each held line and rule, as many as fit in room, the rest counted; or "all flat"."""
     held = [f"{line} ({name})" for (line, name), n in net.items() if n > 0]
     if not held:
         return "all flat"
@@ -128,11 +123,8 @@ def _unsold(net: Mapping[tuple[str, str], int], room: int) -> str:
 
 
 def closed_review(desk: Desk, now: datetime, post: messenger.Post) -> None:
-    """One message for each trade closed today: the lowest and highest price it stood at from the
-    day it was bought to the day it was sold, read from the daily bars once its venue has shut and
-    the bar of the day of the sale is in (held is every line's saved bars, held or not). Each goes
-    under its own name (the sale's id), so once; read as a tell, so a fault is the step's, not
-    the others' lost."""
+    """One message per trade closed today, its low and high while held, once its venue shut and
+    that day's bar is in. Under the sale's id, so once; a fault is the step's alone."""
     today = venues.uk_time(now).date()
     for fill, buy, start in trade_review.closed(book.fills(desk.root)):
         if fill.day != today:
@@ -153,7 +145,8 @@ def closed_review(desk: Desk, now: datetime, post: messenger.Post) -> None:
         rule = "its rule's days and size are not known"
         if line_:
             owed = "the sale's cost" if line_.buy_cost_checked else "cost"
-            rule = trade_review.told(line_).split(": ", 1)[1] + f"; {owed} and limits not checked"
+            said = trade_review.told(line_).split(": ", 1)[1]
+            rule = f"{said}; {owed} and other limits not checked"
         words += f"; {rule}"
         text = f"🔎 {fill.symbol} closed, bought {start:%d %b}, sold {today:%d %b}: {words}"
         name = f"review {fill.symbol} {book._revision(fill.execution_id)[0]}"

@@ -16,10 +16,8 @@ holdings and resting orders and names every difference from the desk's book. It 
 gateway four things and no others: a greeting, a start, and two questions.
 
 **The choices, and why.**
-- *How to speak to the gateway.* Not the broker's client or a wrapper (a new dependency, and
-  `desk/` may import the standard library alone): the gateway's own language, about 100 lines.
-- *Which version of it.* Only 176, which his gateway accepts and a widely used client reads;
-  any other answer stops the check with that reason (not a range, not the newest encoding).
+- *How to speak to it.* The gateway's own language: `desk/` imports the standard library alone.
+- *Which version.* Only 176, which his gateway accepts; any other answer stops the check.
 - *The desk's client id.* Options: 0 (the gateway's master id, which can take over orders
   placed by hand: never); a small number the old desk may still use; one fixed number of the
   desk's own. Chosen: 222. If anything else ever holds it, the gateway refuses the desk
@@ -38,9 +36,7 @@ gateway four things and no others: a greeting, a start, and two questions.
   book. Every order resting at the broker is a difference, whoever placed it, the desk's
   own client included: the desk rests none on paper yet. When the desk's own stops rest
   there (the next box), the check must be taught to know them, and only them.
-- *What the check gives back.* The differences, in words (`paper.differences`,
-  `paper.mismatches`); none means quiet. It was first called "quiet", which a caller could
-  read backwards and trade exactly when the account was not; the review caught the name.
+- *What it gives back.* The differences in words (`paper.differences`); none means quiet.
 - *The gateway's news.* It sends notices that its price feeds are up or down, which this
   door does not use: those nine codes are passed over. Any other notice or error (the
   client id taken, the link to the broker lost) stops the reading, as does a kind of message
@@ -798,3 +794,7 @@ no stop is sent. Check: `tests/unit/test_placing_part_fill.py`.
 Each fill keeps its rule and author credit (RB-489), not cut for length; New York stays one a
 fill. Named `fill <id> <id>`, so a line not taken goes again under its own name.
 ### 2026-12-29 — untried London kinds (RB-1115): a line is one: geared, dollars, else plain
+### 2026-12-29: a buy that was one line too many (RB-795)
+Desk lines held before the buy, each by its opening order. Test trades' lines and buys are not
+counted (option: hold a test buy to its own twenty; the card asks for the desk number). The note
+says "other limits". Check: `tests/unit/test_trade_review_lines.py`.

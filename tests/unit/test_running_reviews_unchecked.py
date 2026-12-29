@@ -8,7 +8,7 @@ from test_running_say_review import told
 
 
 def test_a_kept_trades_review_says_cost_and_limits_were_not_checked(tmp_path: Path) -> None:
-    friday, unchecked = MON.date() - timedelta(days=3), "cost and limits not checked"
+    friday, unchecked = MON.date() - timedelta(days=3), "cost and other limits not checked"
     kept = told(tmp_path / "kept", friday, 26)
     assert "rules kept" in kept and unchecked in kept, kept
     broken = told(tmp_path / "broken", friday, 30)

@@ -1,9 +1,11 @@
 """One line of review for a closed paper trade, judged by code against its own rule."""
 
+from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from itertools import takewhile
 from pathlib import Path
 
 from desk import book, book_parts2, intraday, lines, orders
@@ -60,9 +62,7 @@ def week_counts(lines: tuple[ReviewLine, ...]) -> WeekCounts:
 
 
 def _day_cause(verb: str, ruled: date, actual: date) -> tuple[str, ...]:
-    if actual > ruled:
-        return (f"{verb} late",)
-    return (f"{verb} early",) if actual < ruled else ()
+    return () if actual == ruled else (f"{verb} {'late' if actual > ruled else 'early'}",)
 
 
 def review(trade: ClosedTrade) -> ReviewLine:
@@ -80,14 +80,12 @@ def review(trade: ClosedTrade) -> ReviewLine:
 
 def told(line: ReviewLine) -> str:
     """The review as one plain line to send him: kept, or broken with each cause in order."""
-    if not line.broken:
-        return f"{line.symbol}: rules kept"
-    return f"{line.symbol}: broken - " + ", ".join(line.causes)
+    words = "broken - " + ", ".join(line.causes) if line.broken else "rules kept"
+    return f"{line.symbol}: {words}"
 
 
 def week_told(counts: WeekCounts) -> str:
-    """The week in plain words: kept, broken and the first cause, any it could not judge, or
-    that none closed."""
+    """The week in words: kept, broken, first cause, any not judged, or none closed."""
     owed = ""
     if counts.unjudged:
         trades = "trade" if counts.unjudged == 1 else "trades"
@@ -127,8 +125,7 @@ def of_trip(
 
 
 def closed(fills: Iterable[Fill]) -> Iterator[tuple[Fill, Fill, date]]:
-    """Each closed trade on the ledger, a line from held to none: its sale, its opening buy and
-    the day it was opened."""
+    """Each closed trade, a line from held to none: its sale, opening buy and opening day."""
     shares, opened = dict[str, int](), dict[str, Fill]()
     for fill in fills:
         before = shares.get(fill.symbol, 0)
@@ -148,9 +145,8 @@ def _ruled_day(order_id: str) -> date | None:
 
 
 def _over_sized(row: list[str], parts: list[Fill]) -> tuple[Decimal, Decimal] | None:
-    """What the buy filled at above the price its order was sized at, beside the spread and the
-    slippage the cost model assumes for its line, in the line's money; None when the row kept no
-    such price or the line is not known."""
+    """What the buy filled above its sized price, and the model's spread and slippage, in the
+    line's money; None when the row kept no such price or the line is not known."""
     known = {line.symbol: line for line in (*intraday.zoo_lines(), *lines.POLLED_LINES)}
     line = known.get(parts[0].symbol)
     if len(row) < len(book_parts2.SIZE_COLUMNS) or line is None:
@@ -162,26 +158,37 @@ def _over_sized(row: list[str], parts: list[Fill]) -> tuple[Decimal, Decimal] | 
     return over, model.spread + model.slippage
 
 
+def _past_lines(fills: Iterable[Fill], buy: Fill) -> tuple[str, ...]:
+    """A desk buy opening a line past the most it may hold; test trades are not counted."""
+    shares, opener = Counter[str](), dict[str, str]()
+    for fill in takewhile(lambda f: f != buy, fills):
+        if shares[fill.symbol] <= 0:
+            opener[fill.symbol] = fill.order_id
+        shares[fill.symbol] += fill.quantity
+    held = +shares  #: the lines with shares still to sell
+    full = sum(not orders.is_zoo(opener[s]) for s in held) >= orders.HOLDINGS
+    new = buy.symbol not in held and not orders.is_zoo(buy.order_id)
+    return ("lines held",) if full and new else ()
+
+
 def judged(root: Path, sale: Fill, buy: Fill) -> ReviewLine | None:
-    """The closed trade's days, size and buy price against what was left on the ledger; None when
-    a day or the size was not kept, never taken as kept. A stop's sale is named after the buy, so
-    its rule's day to leave is the day the stop sold."""
+    """The closed trade against the ledger; None when a day or the size was not kept, never
+    taken as kept. A stop's sale is named after the buy: its day to leave is the day it sold."""
     entry = _ruled_day(buy.order_id)
     exit_ = sale.day if sale.order_id.endswith("-stop") else _ruled_day(sale.order_id)
     row = book_parts2._sizes(root).get(buy.order_id)
     if entry is None or exit_ is None or row is None or not row[1].isdigit():
         return None
+    ledger = book.fills(root)
     parts = [
-        f
-        for f in book.fills(root)
-        if (f.order_id, f.symbol) == (buy.order_id, buy.symbol) and f.quantity > 0
+        f for f in ledger if (f.order_id, f.symbol) == (buy.order_id, buy.symbol) and f.quantity > 0
     ]
     shares = sum(f.quantity for f in parts)
     cost = _over_sized(row, parts)
     zero = Decimal(0)  #: the sale's cost and the risk are not kept by trade, so not judged here
     trade = ClosedTrade(
         buy.symbol, entry, buy.day, exit_, sale.day, int(row[1]), shares,
-        *(cost or (zero, zero)), zero, zero, zero,
+        *(cost or (zero, zero)), zero, zero, zero, _past_lines(ledger, buy),
     )  # fmt: skip
     return replace(review(trade), buy_cost_checked=cost is not None)
 
