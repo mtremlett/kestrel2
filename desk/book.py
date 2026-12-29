@@ -10,22 +10,20 @@ import csv
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import astuple, dataclass, replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from enum import Enum
 from functools import partial
 from pathlib import Path
 from types import MappingProxyType, ModuleType
 
-from desk import doubt, halt
+from desk import doubt, halt, venues
 from desk.book_fills import (
     _NONE,
     INC,
-    Lots,
     Rate,
     RoundTrip,
     Side,
-    Story,
     _rate_owed,
     _unrated,
     attributed,
@@ -78,7 +76,7 @@ from desk.book_parts2 import (
     levels,
     rest,
 )
-from desk.broker import Broker, Crash, Disconnected, Report
+from desk.broker import Broker, Crash, Disconnected, Fill, Report
 from desk.halt import Blocker, Stopped
 from desk.lines import TRADED, Line
 from desk.orders import Order, Refused, Sale, Settings, gapped, gate, stop_under
@@ -86,16 +84,13 @@ from desk.risk import ORDERS_PER_MINUTE, Exposure, Standing, next_send_moment
 from desk.rollup import Candle
 from desk.store import Bar
 
-#: what moved to desk.book_parts, desk.book_parts2 and desk.book_fills and is still given from
-#: here, for the callers
+#: given on from desk.book_parts, desk.book_parts2 and desk.book_fills, for the callers
 __all__ = (
     "_NONE",
     "INC",
-    "Lots",
     "Rate",
     "RoundTrip",
     "Side",
-    "Story",
     "_rate_owed",
     "_unrated",
     "attributed",
@@ -120,7 +115,6 @@ __all__ = (
     "RATES",
     "STOPS",
     "SWITCH",
-    "TURNS",
     "Switch",
     "CANCELS",
     "cancel_all",
@@ -137,6 +131,7 @@ __all__ = (
     "record_rates",
     "switch",
 )
+LAST_TWO_WITHIN = 10  #: calendar days: a venue's last two sessions are always in them
 GOING = "going.csv"  #: the order at the broker's door, until the desk has its answer
 
 
@@ -218,6 +213,10 @@ class Difference:
     book: int  #: the shares the desk's book holds of it; 0 when it holds none
 
 
+#: what the gate holds a buy to: the standing, the exposure, the moves, the pounds traded
+Limits = tuple[
+    Standing | None, Exposure | None, Mapping[str, tuple[float, ...]] | None, Decimal | None
+]
 Tell = Callable[[str, str], None]  #: the door to his phone: a message's name, then its words
 Reckoning = tuple[dict[str, int], tuple[str, ...], set[str], tuple[Difference, ...]]
 
@@ -242,14 +241,15 @@ def send(
     Every refusal names its blocker (Stopped). A place that fails unknown pulls the kill switch;
     one that disagrees halts buying and is told (tell). Given the book's standing, exposure,
     moves and the pounds traded, the gate also refuses a buy past a limit (orders.gate; None
-    checks nothing); a desk buy past its share of the capital is refused (O236 (d)).
+    checks nothing), and with the standing is given the fills of the day it trades (RB-1142); a
+    desk buy past its share of the capital is refused (O236 (d)).
     Ten orders in the last minute, the moments given or those the send kept, hold the next."""
     path = root / "sent_moments.csv"
     held = _held(order, _moments(path) if sent is None and now else sent, now)
     judged = partial(collect, lines=(*TRADED, order.line), settings=settings, tell=tell)
     try:  #: every broker read before the place: nothing placed by this send, it ends alone
         limits = standing, exposure, moves, traded
-        order, report = _cleared(root, broker, order, settings, *limits, judged, tell, held)
+        order, report = _cleared(root, broker, order, settings, limits, judged, tell, held)
     except _Held as waits:
         return Sent(order.order_id, 0, str(waits), Blocker.GATE)
     except Disconnected as lost:
@@ -264,11 +264,18 @@ def send(
     filled, short = sum(abs(f.quantity) for f in report.fills), report.reason is not None
     try:
         judged(root, broker)  #: a stop sold on its buy's day
-    except (
-        Disconnected
-    ) as lost:  #: placed and answered: the next send's collect judges its gap, whatever its line
+    except Disconnected as lost:  #: placed and answered: the next send's collect judges its gap
         return Sent(order.order_id, filled, str(lost), Blocker.BROKER)
     return Sent(order.order_id, filled, report.reason, Blocker.BROKER if short else None)
+
+
+def _days_fills(root: Path, order: Order | Sale) -> tuple[Fill, ...]:
+    """The fills of the day the order trades: today for one dated today or, as the daily round
+    dates it, the venue's session before; else the day it is dated (RB-1142)."""
+    today = datetime.now(UTC).date()
+    near = venues.sessions(order.line.venue, today - timedelta(LAST_TWO_WITHIN), today)
+    day = today if near[-2:] == (order.session, today) else order.session or today
+    return tuple(f for f in fills(root) if f.day == day)
 
 
 class _Held(Stopped):
@@ -291,14 +298,12 @@ def _note_moment(path: Path, now: datetime) -> None:
 
 def _held(
     order: Order | Sale, sent: tuple[datetime, ...] | None, now: datetime | None
-) -> Sent | None:
-    """The gate refusal of an order sent with ten already in the last minute, else None."""
+) -> str | None:
+    """The gate's words on an order sent with ten already in the last minute, else None."""
     if sent is None or now is None or (may := next_send_moment(sent, now)) <= now:
         return None
-    words = (
-        f"{order.order_id}: not sent, {ORDERS_PER_MINUTE} orders in a minute; may go {may:%H:%M:%S}"
-    )
-    return Sent(order.order_id, 0, words, Blocker.GATE)
+    full = f"{ORDERS_PER_MINUTE} orders in a minute"
+    return f"{order.order_id}: not sent, {full}; may go {may:%H:%M:%S}"
 
 
 def _cleared(
@@ -306,13 +311,10 @@ def _cleared(
     broker: Broker,
     order: Order | Sale,
     settings: Settings,
-    standing: Standing | None,
-    exposure: Exposure | None,
-    moves: Mapping[str, tuple[float, ...]] | None,
-    traded: Decimal | None,
+    limits: Limits,
     judged: Callable[[Path, Broker], None],
     tell: Tell | None,
-    hold: Sent | None = None,
+    hold: str | None,
 ) -> tuple[Order | Sale, Report | None]:
     """Every broker read before the place: the order's report, the account; the gate and the kill
     switch. A refusal raises Stopped; a report found means nothing is to be sent."""
@@ -321,7 +323,7 @@ def _cleared(
     if report is None:
         _unless_stopped(root, order)  #: the kill switch speaks first: the rate never holds it
         if hold is not None:  #: only an order the broker never received waits its turn
-            raise _Held(Blocker.GATE, hold.reason or "")
+            raise _Held(Blocker.GATE, hold)
         below = {s: n for s, n in summed(root).items() if n < 0 and s == order.line.symbol}
         held, differ, unsure, _ = _compare(root, broker, below, judged)  #: positions hold no short
         sale = isinstance(order, Sale) or bool(below)  #: a buy-back: the account short as well
@@ -333,7 +335,8 @@ def _cleared(
         try:
             mine = held if isinstance(order, Sale) else side(root, held, order.order_id)
             risk = at_risk(root, mine, order, kind)
-            gate(order, settings, {**mine, **below}, standing, exposure, moves, traded, risk)
+            bought = None if limits[0] is None else _days_fills(root, order)
+            gate(order, settings, {**mine, **below}, *limits, risk, bought)
         except Refused as refused:
             raise Stopped(Blocker.GATE, str(refused)) from refused
         _unless_stopped(root, order)  #: read again, at the last moment before it goes
