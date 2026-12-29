@@ -11,7 +11,7 @@ the part above its map. FIRST-LIGHT (the machine runs) → A-GATE (its line G2: 
 Urgency is spent on scope, never on how well the remaining thing is measured.
 **Progress is two numbers: FIRST-LIGHT, live paper days counted of 10 (`desk/streak.py`), and
 the A-GATE's criteria met, of 6** (`lab.feasibility`), the week's tokens against
-its line beneath. Boxes, cards, commits, sessions and PRs are activity, never progress (pattern 3).
+its line beneath. Boxes, cards, commits, sessions and PRs are activity, never progress (pattern 3). A goal or a session-starting loop is written to the runner's `GOALS_AND_LOOPS.md` (`drive_goalterms`, `drive_loopends`).
 
 ## Who works here
 
