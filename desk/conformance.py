@@ -9,7 +9,7 @@ It is A DESK OF ITS OWN, with a record and a client id of its own (CLIENT): whos
 or a fill is, is told by the client that placed it, so neither desk takes the other's fills
 into its ledger or cancels its orders.
 
-THE STEPS (`_steps`), on the venue's plain line whose turn it is (conformance_parts._turn): a
+THE STEPS (`_steps`), on the venue's line whose turn it is (conformance_parts._turn): a
 refusal (one share of a line the instrument master says no retail customer may buy, which the
 desk's gate, day._buy, refuses before it leaves: R-PAPER-14; Monday's tape, 16
 November, is the record of the real broker's rejection, "Rejected: no retail trading", and no
@@ -347,20 +347,22 @@ def _moved(door: paper.Door, held: Mapping[str, Decimal]) -> str:
 
 def _plain(
     listed: Mapping[Line, Listing],
-    fits: tuple[str, int, bool],
+    fits: tuple[str, bool],
     busy: set[str],
     held: Mapping[str, Decimal],
     aside: Sequence[str] = (),
 ) -> list[Line]:
-    """The venue's plain lines open to retail that the desk neither holds nor has an order on, and
-    none sat out: no order of the run names a line whose leftover's sale went unfilled."""
-    return [
+    """The venue's lines open to retail that the desk neither holds nor has an order on, and none
+    sat out: no order of the run names a line whose leftover's sale went unfilled. The geared ones
+    are offered beside the plain ones, never in their place: no plain line free, none at all."""
+    free = [
         line
         for line in listed
-        if (line.venue, line.leverage, line.retail) == fits
+        if (line.venue, line.retail) == fits
         if listed[line].contract not in busy and paper.own(line) not in held
         if line.symbol not in _sat(aside)
     ]
+    return free if any(line.leverage == 1 for line in free) else []
 
 
 def _sat(aside: Sequence[str]) -> frozenset[str]:
@@ -531,7 +533,7 @@ def trade(
 
     if barred := _barred(root, market, now, door, partial(_book_died, root, clock, door)):
         return barred
-    today, fits = now.date(), (MARKETS[market], 1, True)  #: the venue's own, plain, open to retail
+    today, fits = now.date(), (MARKETS[market], True)  #: the venue's own, open to retail
     kill.drill(root, now)  #: no order on a day the switch was not seen to work: raised if broken
     listings = listing.read(known(), door)
     account, slow = _whole(root, market, clock, door)

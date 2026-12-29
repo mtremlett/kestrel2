@@ -775,3 +775,7 @@ day, but a second try would change the line under test). Check:
 Its own message, beside the week's, which stays as it is (option: one joined message; the week's
 words were to stay). "That day" is the UK day; "none" is said once any order test is on record.
 Check: `tests/unit/test_order_test_week_today.py`.
+- 29 Dec, paper-order-test-comes-round-to-a-geared-line: the order test's rota gains a fifth turn,
+  the busiest geared line offered; the other four stay on plain lines. Options: that, or let a geared
+  line take the four kinds too (a 5x line could then take most sessions). Chosen: the fifth turn.
+  Geared lines are offered only beside a free plain one, so "no plain line" stays the fault it was.
