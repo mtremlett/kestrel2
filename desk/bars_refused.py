@@ -28,7 +28,8 @@ def judged(
     row: tuple[Any, ...] | None,
 ) -> tuple[str, bool]:
     """A daily bar's refusal named by line and day ("" when it is kept), and whether it is a
-    doubted re-answer. A recorded split, move or change of quote is not judged. `given` and
+    doubted re-answer: never one a day given beside it agrees with, for then a whole stretch
+    stands off the store and either may be wrong. A recorded split, move or change of quote is not judged. `given` and
     `order` are the write's own days; `row` is the day's held row, if any."""
     if bar.day in {d for d, _ in line.splits} | {d for d, _ in line.real_moves} | line.requoted:
         return "", False
@@ -38,7 +39,8 @@ def judged(
     if not why:
         return "", False
     told = f"{line.symbol} on {line.venue}: {bar.day} from {source.value} is {why}: not kept"
-    return told, source is Source.ARCHIVE and _reanswered(held, key, at, bar.close, row)
+    alone = len(order) == 1 or over_given(order, at, bar.close)
+    return told, source is Source.ARCHIVE and alone and _reanswered(held, key, at, bar.close, row)
 
 
 def _reanswered(
@@ -48,15 +50,16 @@ def _reanswered(
     close: Decimal,
     row: tuple[Any, ...] | None,
 ) -> bool:
-    """Is the close in another unit from the day's held one, and that one in the unit of a day
-    held beside it? With no day held, or none beside it, it cannot be told: False."""
+    """Is the close in another unit from the day's held one, and that one in the unit of every
+    day held beside it? With no day held, or none beside it, it cannot be told: False."""
     if row is None or _alike(close, Decimal(row[4])):
         return False
-    for side in (("<", "DESC"), (">", "ASC")):
-        near = held.execute(NEIGHBOUR.format(*side), (*key, at, *key)).fetchone()
-        if near and _alike(Decimal(row[4]), Decimal(near[0])):
-            return True
-    return False
+    rows = [
+        held.execute(NEIGHBOUR.format(*side), (*key, at, *key)).fetchone()
+        for side in (("<", "DESC"), (">", "ASC"))
+    ]
+    near = [Decimal(r[0]) for r in rows if r]
+    return bool(near) and all(_alike(Decimal(row[4]), close) for close in near)
 
 
 def _alike(close: Decimal, other: Decimal) -> bool:

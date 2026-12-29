@@ -332,7 +332,18 @@ no page still has no speed. Options: that, or no speed for it (hides a silent br
 his "always go with recommended". Broker-silence: already on main (entries above).
 
 ## 28 Dec: a held day re-answered off-unit (data-held-day-reanswered-off-unit-noted-not-fault)
-Only an archive answer off the held days either side, for a day whose held close agrees with
-them, is a doubted re-answer: noted on stderr, never FAULT. A held day itself off, or with no
-held day beside it to judge it by, stays a fault. Options: that, or doubt every held day (hides
-a bad store). Taken on his "always go with recommended". Broker-silence: already on main.
+A doubted re-answer, noted on stderr and never FAULT, is one archive answer off the held days
+either side, for a day whose held close agrees with every day held beside it, and with no day of
+the same answer beside it in its unit. Still a FAULT: a held day off either neighbour, none beside
+it to judge it by, or a whole stretch answered in another unit (the store may be the wrong one, or
+a split unrecorded). Options: that; either neighbour enough (refused by the blind review: two bad
+days vouch for each other); or doubt every held day (hides a bad store). Taken on his "always go
+with recommended". Broker-silence: already on main (entry below).
+
+## 28 Dec: old rows with false opens are replaced first (data-old-rows-with-false-opens-replaced-first)
+A false open is an old day whose open, against its close, is further from the adjusted twin's than
+the board's `OPENS_AGREE`; a line with no twin held cannot be told and keeps its place. Options:
+import the board's limit (taken: one home) or call the board's `_opens` (refused: it refuses for
+other causes too). Ruling under his "please always go with recommended to avoid waiting for me to
+attend" on data-quality-broker-silence: already met on main (the pattern-15 line names
+`desk/backfill.py`); nothing built for it here.

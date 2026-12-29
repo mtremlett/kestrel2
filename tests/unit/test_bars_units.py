@@ -48,21 +48,25 @@ def test_a_first_fill_is_judged_against_the_days_given_beside_it_not_only_those_
 
 def test_a_held_day_reanswered_in_another_unit_is_doubted_not_a_fault(tmp_path: Path) -> None:
     """RB-1129: 2MU's 19 Nov 2021, held soundly, re-answered by the archive a hundredfold off:
-    the held close stays, the answer is doubted, no fault. A held day itself off is a fault."""
+    the held close stays, the answer is doubted, no fault. A held day off either neighbour, or
+    a stretch the archive answers in one other unit, is a fault: the store may be the wrong one."""
     days = [d for d in (date(2021, 11, 15) + timedelta(n) for n in range(10)) if d.weekday() < 5]
-    line = Line("2MU", "LSE", "GBP", 2)
+    line, good, bad = Line("2MU", "LSE", "GBP", 2), "32.375", "3237.5"
 
-    def given(of: Line, fourth: str) -> tuple[list[str], list[str]]:
-        some = [_bar(d, fourth if n == 4 else "32.375") for n, d in enumerate(days)]
+    def given(of: Line, closes: dict[int, str]) -> tuple[list[str], list[str]]:
         with bars.writing(tmp_path / bars.LIVE, Source.ARCHIVE) as round_:
-            round_.daily(of, some)
+            round_.daily(of, [_bar(days[n], close) for n, close in closes.items()])
             return list(round_.astray), list(round_.doubted)
 
-    given(line, "32.375")
-    told, doubted = given(line, "3237.5")
-    assert bars.daily(tmp_path / bars.LIVE, line)[4].close == Decimal("32.375") and not told
-    assert any(str(days[4]) in why and "2MU" in why for why in doubted)
-    bad = replace(line, symbol="2MUX")
-    given(replace(bad, splits=frozenset({(days[4], Decimal(100))})), "3237.5")
-    told, doubted = given(bad, "5000")
-    assert any(str(days[4]) in why for why in told) and not doubted
+    sound = dict.fromkeys(range(len(days)), good)
+    given(line, sound)
+    for answer in (sound | {4: bad}, {4: bad}, {4: "0.32375"}):
+        told, doubted = given(line, answer)
+        assert not told and len(doubted) == 1 and f"2MU on LSE: {days[4]}" in doubted[0]
+    assert bars.daily(tmp_path / bars.LIVE, line)[4].close == Decimal(good)
+    held = replace(line, symbol="2MUX")
+    off = replace(held, splits=frozenset({(days[3], Decimal(100)), (days[6], Decimal(100))}))
+    given(off, sound | {3: bad, 4: bad, 5: bad})
+    for answer, day in (({3: "0.32375"}, 3), ({5: "0.32375"}, 5), (sound, 4)):
+        told, doubted = given(held, answer)
+        assert not doubted and len(told) == 1 and f"2MUX on LSE: {days[day]}" in told[0]
