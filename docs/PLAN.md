@@ -1043,7 +1043,7 @@ check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1,
       Seen failing: on 28 Dec 2026 he asked that order tests cover every kind of line the desk trades, geared among them; on 29 Dec the order test is offered only lines that are not geared, so a fault in a geared order would first be met by a strategy's own paper order.
       Done when: the test's London order test is offered a geared line, and five sessions in a row buy the busiest, the dearest, the cheapest, the dollar-priced and the geared line each once, though the geared one trades the most money throughout.
       {id: paper-order-test-buys-geared; outcome: fl; goal: FL; files: desk/conformance.py, desk/conformance_parts.py, tests/unit/test_conformance_kinds.py; evidence: his-2026-12-28; check: tests/unit/test_conformance_kinds.py::test_the_fifth_session_buys_a_geared_line_and_no_other_turn_does}
-- [ ] **Each Friday evening he is told how many of the week's closed paper trades kept their rules, how many broke them, and the first cause** Part of RB-795.
+- [x] **Each Friday evening he is told how many of the week's closed paper trades kept their rules, how many broke them, and the first cause** Part of RB-795.
   Must be true: on Friday evening one message counts the trades closed that week as rules kept and rules broken, and names the cause that most often came first.
   Seen failing: on 25 December 2026 he asked for these counts each week; on 29 December the count was built and nothing called it.
   Done when: the named test closes one trade that kept its rule and one entered late, runs Friday's evening message, and finds one kept, one broken and "entered late" in what reaches his phone.
