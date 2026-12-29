@@ -1,5 +1,6 @@
 """search_waves - THE SEARCH IN WAVES, AN INDICATOR AT A TIME, PRICE AGAINST THE EMA FIRST (RB-1114)
 A wave is one family of `search_waves.toml`: every line gets its whole neighbourhood of settings.
+The two Connors dip families' waves follow them, declared beside their rules in `grid_connors`.
 Here, the waves in their order and each one's settings, and what a wave found:
 `python -m lab.search_waves <family>` reads the rows the walk (`lab.grind`) kept, running none."""
 
@@ -15,9 +16,10 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from desk import bars
-from lab import history_bars
+from lab import grid_connors, history_bars
 
-WAVES = tomllib.loads(Path(__file__).with_suffix(".toml").read_text("utf-8"))  # bounded: one table
+_TABLE = Path(__file__).with_suffix(".toml")
+WAVES = tomllib.loads(_TABLE.read_text("utf-8")) | grid_connors.WAVES  # bounded: one table
 GRIDS = {f: tuple(map(tuple, wave["values"])) for f, wave in WAVES.items()}
 
 

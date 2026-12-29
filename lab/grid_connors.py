@@ -22,6 +22,13 @@ from lab.grid_zscore import _DOUBT, Mask
 Line = NDArray[np.float64]
 Answer = tuple[Mask, Mask, Mask]  #: per setting and bar: buys if out, stays if in; per bar: unsure
 
+_DAYS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 21, 24, 27, 30]
+#: these two families' waves (`search_waves`), neighbours a tenth or more apart
+WAVES = {
+    "connors_double_7": {"values": [_DAYS, _DAYS]},
+    "connors_three_day_high_low": {"values": [[1, 2, 3, 4, 5, 6, 7], _DAYS]},
+}
+
 
 def _full(values: Mask, total: int) -> Mask:
     """Values that start when the first window is full, false before it."""
