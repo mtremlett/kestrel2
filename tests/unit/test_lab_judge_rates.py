@@ -1,6 +1,10 @@
 """The whole ladder's frozen bands (rungs-judge-ladder-passes-true-edges-at-frozen-rates)."""
 
+import json
 import types
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -153,3 +157,69 @@ def test_the_board_is_handed_the_planted_strategy_as_it_was_planted() -> None:
     assert 0 < closes[-1, -1] / closes[0, -1] - 1 < 0.02
     ride, _ = judge_rates.on_board("ride", 200)
     assert (ride[:, 0] == judge_final.riding(200).closes[:, 0]).all()
+
+
+PLANTED_OF = {  # rung -> planted markets it must refuse, and must pass, by its frozen answers
+    "span": (20, 5),
+    "costs": (200, 200),
+    "luck": (200, 200),
+    "years": (70, 400),
+    "survival": (100, 100),
+    "stress": (5, 85),
+    "alive": (5, 85),
+    "walk": (200, 200),
+    "command": (20, 70),
+    "chance": (100, 10),
+    "market": (1600, 600),
+    "crash": (40, 20),
+}
+
+
+def test_each_rung_is_counted_alone_and_one_row_a_rung_is_kept(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Span and crash asked for real, the others made to refuse everything: twelve rows, each of
+    every planted market; a rung passing everything shows it; a deep count cut off keeps them."""
+    monkeypatch.setenv("KESTREL2_DATA", str(tmp_path))
+    path = tmp_path / "judge" / "rung_rates.jsonl"
+    whole, real = jb.BOARD_RUNGS, judge.lived
+    span = next(r for r in whole if r.name == "span")
+    markets = list((span.asked or judge.PLANTED).values())
+
+    def lived(plant: Any, seed: int) -> Any:
+        return real(plant, seed) if any(plant is p for p in markets) else None
+
+    def always(said: bool) -> Callable[[Any, dict[str, float]], bool]:
+        return lambda _world, _marks: said
+
+    def rows() -> dict[str, dict[str, Any]]:
+        kept = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        assert [row["rung"] for row in kept] == [r.name for r in whole], "one row a rung"
+        assert {row["ladder"] for row in kept} == {judge_counted.mark()}
+        return {row["rung"]: row for row in kept}
+
+    stubs = tuple(
+        r if r.name in ("span", "crash") else r._replace(judge=always(False)) for r in whole
+    )
+    monkeypatch.setattr(judge, "lived", lived)
+    monkeypatch.setattr(jb, "BOARD_RUNGS", stubs)
+    judge_rates.main(["rungs"])
+    got = rows()
+    assert set(got) == set(PLANTED_OF)
+    for rung, (no, yes) in PLANTED_OF.items():
+        passed = yes if rung in ("span", "crash") else 0
+        assert (got[rung]["refuse"], got[rung]["pass"]) == ([no, no], [passed, yes]), rung
+
+    loose = tuple(r._replace(judge=always(True)) if r.name == "span" else r for r in stubs)
+    monkeypatch.setattr(jb, "BOARD_RUNGS", loose)
+    judge_rates.main(["rungs"])
+    assert (rows()["span"]["refuse"], rows()["span"]["pass"]) == ([0, 20], [5, 5])
+
+    def cut_off(*_: object, **__: object) -> None:
+        raise SystemExit("cut off")
+
+    path.unlink()
+    monkeypatch.setattr(judge_rates, "counted", cut_off)
+    with pytest.raises(SystemExit, match="cut off"):
+        judge_rates.main([])
+    assert set(rows()) == set(PLANTED_OF)

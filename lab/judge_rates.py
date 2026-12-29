@@ -9,10 +9,15 @@ asked, one try made, by the board's own path. Span, alive, command and stress re
 here, so a right one refuses none. The deep count asks seeds 200-399 afresh, every one, never fewer,
 and a miss names the rung that refused most; `measured` counts seeds 0-199 again. The deep count is
 kept under KESTREL2_DATA beside the ladder's code mark (`judge_counted`), so the board knows which
-ladder it proves. Never cut to fit a fast check."""
+ladder it proves. Never cut to fit a fast check.
+
+`python -m lab.judge_rates rungs` asks each rung ALONE of its own planted markets, on the seeds its
+frozen answers name, and keeps one row a rung: how many it refused of those it must refuse, and
+passed of those it must pass. The deep count keeps the same rows first."""
 
 from __future__ import annotations
 
+import json
 import math
 import os
 import sys
@@ -27,11 +32,20 @@ import numpy as np
 from numpy.typing import NDArray
 
 from desk import venues
-from lab import judge, judge_board, judge_board_crash, judge_counted, judge_final, judge_strategies
+from lab import (
+    judge,
+    judge_board,
+    judge_board_crash,
+    judge_counted,
+    judge_final,
+    judge_rung_crash,
+    judge_strategies,
+)
 from lab.judge_final import Final, Verdict
 from lab.judge_planted import FIRST_CLOSE, PERIOD, PLANTED_YEARS, planted_market
 from lab.worlds import LAST_YEAR, SWING, YEAR
 
+KEPT_RUNGS = Path("judge", "rung_rates.jsonl")  #: one row a rung, under KESTREL2_DATA
 ON_BOARD = "planted strategy"  #: the name its holdings are asked under, no strategy's or rule's
 
 RATE_KINDS = {  #: a planted strategy's kind -> its yearly Sharpe after costs; a ride of the market
@@ -190,14 +204,50 @@ def kept(
     return f"kept for ladder {ladder[: judge_counted.MARK_SHOWN]}"
 
 
+def alone(rung: judge.Rung) -> dict[str, list[int]]:
+    """One rung asked of its own planted markets, the crash rung of its planted accounts: how many
+    it refused of those it must refuse, and passed of those it must pass, each [right, asked]."""
+    got = {"refuse": [0, 0], "pass": [0, 0]}
+    for world, frozen in judge.DOOR_COLUMNS[rung.name][1].items():
+        seeds = range(frozen.markets)
+        if rung.name == "crash":  #: the share of the fall taken is 1, as `proved` asks it
+            passed = judge_rung_crash.passes(world, seeds, 1.0)
+        else:
+            plant = (rung.asked or judge.PLANTED)[world]
+            passed = sum(rung.judge(judge.lived(plant, s), dict(rung.marks)) for s in seeds)
+        side = got["pass" if frozen.passes else "refuse"]
+        side[0] += passed if frozen.passes else frozen.markets - passed
+        side[1] += frozen.markets
+    return got
+
+
+def keep_rungs(data: Path, ladder: str) -> str:
+    """Every rung the board asks counted alone, in this process, and the rows put in place of the
+    old ones whole; nothing is kept when a ladder file was changed while they were counted."""
+    rows = [{"ladder": ladder, "rung": r.name, **alone(r)} for r in judge_board.BOARD_RUNGS]
+    if judge_counted.digest(judge_counted.files()) != ladder:
+        raise SystemExit("not kept: a file of the ladder changed while it was counted")
+    path = data / KEPT_RUNGS
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    return chr(10).join(json.dumps(row) for row in rows)
+
+
 def main(argv: list[str]) -> int:
-    """The deep count on every core (`measured`: on seeds paper's bands were measured on, never
-    kept): each kind's counts told, each miss named, the count kept; exits 1 on any miss."""
-    if argv not in ([], ["measured"]):
-        raise SystemExit(f"python -m lab.judge_rates [measured], not {' '.join(argv)}")
+    """`rungs`: each rung counted alone and kept (`keep_rungs`). Else the deep count on every
+    core (`measured`: on seeds paper's bands were measured on, never kept): each kind's counts
+    told, each miss named, the count kept; exits 1 on any miss."""
+    if argv not in ([], ["measured"], ["rungs"]):
+        raise SystemExit(f"python -m lab.judge_rates [measured | rungs], not {' '.join(argv)}")
+    if argv == ["rungs"]:
+        said = keep_rungs(Path(os.environ["KESTREL2_DATA"]), judge_counted.mark())
+        sys.stdout.write(said + chr(10))
+        return 0
     seeds = range(PER_KIND) if argv else FRESH_SEEDS
     data = None if argv else Path(os.environ["KESTREL2_DATA"])  #: a count with no home is refused
     ladder = judge_counted.mark()
+    if data is not None:  #: first, so a night cut off later still has them
+        sys.stdout.write(keep_rungs(data, ladder) + chr(10))
     with ProcessPoolExecutor(mp_context=get_context("spawn")) as pool:
         finals = counted(seeds, mapper=lambda ask, jobs: pool.map(ask, jobs, chunksize=4))
     asked = tuple(answered("none", seeds[0]).said)  #: read off a planted answer, never listed
