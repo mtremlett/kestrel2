@@ -795,3 +795,6 @@ Options: (a) sum each rule's percent of its own capital, (b) sum pounds a day ov
   `test_signals_read_on_one_line_are_filled_on_the_market_the_author_held`.
 ### 2026-12-29 — old answers from the mix (rungs-old-answers-from-the-mix-told-as-unproven, RB-1159)
 - Which kept answers are a catalogue rule's from the mix? His 13 Nov ruling: "please always go with recommended". Options: (a) every name the mix can be asked (`judge_catalogue.lacks` says none) but the four house ones and Grimes's ten, machinery tests under their own label; (b) only rules whose facts name another market. Took (a): no facts file is on main, so no rule is yet known to have the mix for its market. Only the telling changes; the kept rows and the paper desk's reading do not. Check: `test_a_rules_answer_from_the_ten_fund_mix_is_told_and_counted_as_unproven`.
+### 2026-12-29 — `freeze NAME...` on the command line (RB-1175)
+- (a) add it, keep main's forms (`times_true_costs`); (b) rebuild as `keep`. Took (a): 13 Nov
+  "always go with recommended". `test_criterion_three_reads_the_frozen_lists_kept_verdict`.
