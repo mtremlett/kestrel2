@@ -6,7 +6,8 @@ the nightly measure judges the pot (`slippage.judge`): the month, how many fills
 drift, what they cost over what the table said, less one.
 A drift over a fifth reads over, over a fifth cheaper under, else within; too
 few fills read too few, never within. It changes no rate and writes nothing.
-Before the measure it names each fill at a price its line never traded at (`fill_range`).
+Before the measure it names each fill at a price its line never traded at (`fill_range`);
+after it, what each stop sale cost, which needs no fill moment (`stop_cost`).
     python -m lab.cost_drift          checks the fills' prices, measures them, says the drift
 """
 
@@ -22,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from desk import book, order_times
-from lab import fill_range, slippage
+from lab import fill_range, slippage, stop_cost
 
 DRIFT_LIMIT = Decimal("0.2")  #: the most the fills' cost may differ from the table, as a part
 
@@ -85,6 +86,7 @@ def main(env: Mapping[str, str]) -> int:
     if home:  # none: the measure ends the run, naming it
         sys.stdout.write("".join(f"{line}\n" for line in fill_range.told(Path(home))))
     code = slippage.main(env)
+    sys.stdout.write("".join(f"{line}\n" for line in stop_cost.told(Path(env["KESTREL2_DATA"]))))
     sys.stdout.write(say(of(month_record(Path(env["KESTREL2_DATA"])))) + "\n")
     return code
 
