@@ -201,7 +201,7 @@ jobs:
           changed=$(git diff --name-only "origin/${{ github.base_ref }}"...HEAD)
           # The one list of guard paths, the base's copy and this change's, each matched alone: a
           # line taken off still counts, and a line grep cannot read (exit 2) fails the step.
-          list=tests/guards/guard_paths.txt
+          list=tests/guards/guard_paths.list
           named() {
             patterns=$(tr -d '\r' | grep . || [ $? -eq 1 ])
             if [ -n "$patterns" ]; then

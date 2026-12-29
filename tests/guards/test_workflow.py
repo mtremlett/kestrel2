@@ -472,7 +472,7 @@ def test_a_step_never_sees_the_setting_of_a_landing_on_main(
     assert seen[0]["KESTREL2_WEIGHTS"] == "handed-on"
 
 
-GUARD_LIST = "tests/guards/guard_paths.txt"
+GUARD_LIST = "tests/guards/guard_paths.list"
 
 
 def _git(at: Path, *args: str) -> None:
