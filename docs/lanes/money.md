@@ -136,17 +136,9 @@ Invariants are seeded with the standard library's random numbers, not a new depe
 - Settings hold day_loss 2%, week_loss 5%, new_lines 4; `desk/risk.py` holds `Standing` and `loss_limit`; `halt.drawdown` records "would have halted" without halting.
 - Decided: New lines 4 (middle of the colleague's 3-5); the would-have-halted record is its own file, since a row in halts.csv would read as a halt in force. Remains: `book.send` builds the Standing and the messenger sends the alert (R-MONEY-42).
 
-### 2026-11-16 — heat is per-share fall times shares (#472, R-RUNNER-159)
-- Each record's `heat` column: pounds lost if every held stop were hit, a line at its stop or, if worse, at its worst overnight gap since its newest buy; blank if a stop level is unknown.
-- Decided: Max(buy minus stop, worst gap down) (chosen, his words "at its stop or, if worse, at its gap") versus stop fall plus the gap beyond it. Old records files stay readable with heat blank, not refused.
-
-### 2026-11-16 — slippage is measured per fill against the day's close (#466, R-RUNNER-145)
-- `python -m lab.slippage` sets paper fills beside `orders.charges`.
-- Decided: Unweighted per fill (chosen; the model's charge is a flat fraction per leg) versus weighted by shares. No blind review.
-
-### 2026-11-16 — stress is one true-order replay (#474, R-RUNNER-153)
-- The deep run ends in Stress and Lifecycle lines; Calibration prints "NOT RUN" because desk/ may not import lab/.
-- Decided: One replay of real history through the money path, telling its five worst days (chosen), versus reshuffled windows with events, which could never see every event and would always be red. A made-up rate was refused (R-MONEY-43).
+### 2026-11-16 — summary: heat, slippage per fill, one stress replay (folded 29 December; git keeps every word)
+- Heat (#472) is each line's loss at its stop or, if worse, its worst overnight gap since its newest buy, blank when a stop is unknown; old records stay readable.
+- `python -m lab.slippage` (#466) weighs each fill alike. Stress (#474) is one replay of real history telling its five worst days, no reshuffled windows, no made-up rate (R-MONEY-43).
 
 ### 2026-11-14 — nothing is bought on a line recorded no-ISA (#278, R-DATA-12 part)
 - `day._buy` refuses a line whose `isa` is recorded no, on the morning's list.
@@ -798,3 +790,8 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 - A limit is the refusal's words without the order's name, its line's symbol and its numbers (a number naming a thing, as 200-day, stays). A mean of exactly nothing gets neither word. The gate's one mean over all limits is gone, its count stays. Options: keep the line's symbol (one limit then splits by line). Told only, no limit moves. Check: tests/unit/test_day_told_each_limit.py::test_each_limits_stopped_signals_are_told_apart_with_what_they_saved_or_cost.
 - 29 Dec, RB-943: world files. Options: all of `desk/`, or SimCity's own that deal, live, plant.
   Taken: the second, and all of `desk/incidents/`; the census only measures, so is left out.
+
+### 2026-12-29 - the night's measure says what each strategy and line earned (RB-1141)
+- A trade belongs to the strategy of its buy order; every side of the book is counted (desk, zoo,
+  incubation). Options: the desk's own side only (leaves most closed trades unsaid). A fill owed its
+  day's rate is named as left out. Check: tests/unit/test_lab_slippage_earned.py.
