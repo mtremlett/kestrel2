@@ -151,7 +151,7 @@ def _limit_price(order: Order | Sale, bar: Bar) -> Decimal | None:
     for a limit order; None when the day's range does not reach the limit."""
     limit, sale = order.limit, isinstance(order, Sale)
     if limit is None:
-        return bar.open
+        return bar.close if isinstance(order, Order) and order.at_close else bar.open
     if bar.high < limit if sale else bar.low > limit:
         return None
     return max(bar.open, limit) if sale else min(bar.open, limit)

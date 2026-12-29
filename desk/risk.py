@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
@@ -34,12 +34,15 @@ class Standing:
 @dataclass(frozen=True)
 class Restart:
     """What the restart rule reads once a fall stopped buying: the trading days since, the
-    S&P 500's last close and its 200-day average, and whether the cause is written down."""
+    S&P 500's last close and its 200-day average, whether the cause is written down, the days
+    of the big falls it is handed, and the day he signed, if he did."""
 
     days_since_sale: int
     index_close: Decimal
     index_average: Decimal
     cause_written: bool
+    falls: tuple[date, ...] = ()
+    signed: date | None = None
 
     def __post_init__(self) -> None:
         if self.days_since_sale < 0:
@@ -116,10 +119,31 @@ def sale_due(standing: Standing, capital: Decimal) -> str | None:
 RESTART_WAIT_DAYS = 20
 
 
+def _unsigned_second_fall(falls: tuple[date, ...], signed: date | None) -> str | None:
+    """The condition only his signature lifts: the last two falls are under twelve months
+    apart and he has not signed on or after the later one."""
+    last = sorted(falls)[-2:]
+    if len(last) < 2:
+        return None
+    earlier, later = last
+    a_year_apart = (later.year, later.month, later.day) >= (
+        earlier.year + 1,
+        earlier.month,
+        earlier.day,
+    )
+    if a_year_apart or (signed is not None and signed >= later):
+        return None
+    return (
+        f"the big falls of {earlier} and {later} are under twelve months apart and "
+        f"his signature on or after {later} is wanting"
+    )
+
+
 def restart_refused(restart: Restart) -> str | None:
     """Why buying may not restart after a whole-book sale, in words naming every condition
     not met, or None when twenty trading days passed, the S&P 500 closed above its 200-day
-    average and the cause of the fall is written down."""
+    average, the cause of the fall is written down and, after a second big fall inside twelve
+    months, he has signed."""
     unmet = []
     days = restart.days_since_sale
     if days < RESTART_WAIT_DAYS:
@@ -128,6 +152,8 @@ def restart_refused(restart: Restart) -> str | None:
         unmet.append(f"the S&P 500 close {close} is not above its 200-day average")
     if not restart.cause_written:
         unmet.append("the cause of the fall is not written down")
+    if unsigned := _unsigned_second_fall(restart.falls, restart.signed):
+        unmet.append(unsigned)
     return "restart refused: " + "; ".join(unmet) if unmet else None
 
 

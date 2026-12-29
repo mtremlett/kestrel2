@@ -36,7 +36,7 @@ class Best(NamedTuple):
 def best(found: Searched, bars: Sequence[Priced], n: int) -> tuple[Best, ...]:
     """The n highest yearly returns of the search's rows; unfigured rows left out."""
     last = len(bars) - 1
-    holding = search_waves.holding(bars)
+    held = search_waves.holding(bars)
     figured = [r for r in found.rows if r.yearly is not None and r.fall is not None]
     ranked = sorted(figured, key=lambda r: r.yearly or 0.0, reverse=True)[:n]
     return tuple(
@@ -48,7 +48,7 @@ def best(found: Searched, bars: Sequence[Priced], n: int) -> tuple[Best, ...]:
             sum(1 for t in r.trades if t[1] is not None),
             sum((last if sold is None else sold) - bought for bought, sold, *_ in r.trades)
             / len(bars),
-            holding,
+            held,
             found.tried,
         )
         for r in ranked

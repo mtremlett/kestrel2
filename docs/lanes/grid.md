@@ -772,9 +772,17 @@ parted at the last close before it, a cost leg each side, so the choice reads no
 grid-week's held restart, his words "always go with recommended": restart from current main, wait =
 restart + 7 days; left to the runner.
 
+### 2026-12-29 — the filtered search says how many settings beat holding (RB-1114)
+
+Holding is `search_waves.holding`, one home for every command; a row with no yearly figure never
+counts as beating it. grid-week's held restart, his words "always go with recommended": restart the
+grid week job from current main and re-date its wait to restart + 7 days. Runner ops and
+docs/PLAN.md, neither this session's; not done here, left to the runner.
+
 ### 2026-12-29 — a wave's report sets each named line beside holding it (RB-1114)
 
 Holding: first open to last close of the frame's sealed bars, both legs off, taken to a year, one
-function the ticker page now shares. A line the store never held is said as not known.
+function (`search_waves.holding`) the page and the filtered search share. A line the
+store never held is said as not known.
 grid-week's held restart, his words "always go with recommended": restart from current main, wait =
 restart + 7 days; runner ops and docs/PLAN.md, neither this lane's; left to the runner.
