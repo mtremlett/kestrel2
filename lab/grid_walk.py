@@ -8,15 +8,19 @@ import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from lab import grid_combo_search, grid_mtf_search, grind, universe
+from lab import grid_combo_search, grid_mtf_search, grind, history_bars, universe
 
 
 def told(folder: Path) -> str:
     """Every line's kept combinations: a head of totals, then each set of families kept, the one
-    on the most lines first. It reads the kept files alone."""
+    on the most lines first. It reads the kept files alone, a time frame's
+    counted apart: it is no further line."""
     held: dict[str, list[str]] = {}
-    searched = keeping = tried = 0
+    searched = keeping = tried = framed = 0
     for file in sorted(folder.glob("combinations-*.json")):
+        if file.stem.rsplit("-", 1)[-1] in history_bars.READS:
+            framed += 1
+            continue
         found = json.loads(file.read_text("utf-8"))  # bounded: one line's kept sets
         searched += 1
         keeping += bool(found["kept"])
@@ -28,6 +32,9 @@ def told(folder: Path) -> str:
         f"{searched} lines searched, {keeping} kept a combination, {tried} combinations tried;"
         " gains are before costs, nothing judged"
     ]
+    if framed:
+        many = "search" if framed == 1 else "searches"
+        said.append(f"{framed} time-frame {many} not counted here")
     for name, lines in sorted(held.items(), key=lambda each: (-len(each[1]), each[0])):
         many = "line" if len(lines) == 1 else "lines"
         said.append(f"{name}: {len(lines)} {many}: {', '.join(lines)}")

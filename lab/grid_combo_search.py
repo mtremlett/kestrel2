@@ -5,7 +5,8 @@ setting. The combinations are listed by `grid_combo.variants` under the phase bu
 judged by `grid_combo.earned` on the days from the cut on, and only those whose every part
 earns are kept, with how many were tried and how many there were in all.
 
-`python -m lab.grid_combo_search VUSA [family ...]` runs it over a line's sealed daily bars:
+`python -m lab.grid_combo_search VUSA [family ...]` runs it over a line's sealed daily bars
+(`... VUSA 4h [family ...]` over that frame's, its file named with the frame):
 each family's setting and stop, of its wave's settings, whose neighbourhood's lowest growth after
 costs is highest is picked on the first half alone, then the sets of those settings are judged on
 the second half, each day's gain from its open to the next, before costs (the ladder charges
@@ -23,10 +24,10 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
-from desk.store import Bar
-from lab import cell, grid_combo, history_bars, search_waves, universe
+from desk import bars as store
+from lab import cell, grid_adx_search, grid_combo, history_bars, search_waves, universe
 from lab.grid_combo import FEWEST_PARTS, PHASE_CAP, Part, Variant
-from lab.grid_search import WHOLE_RANGES, daily_gains, trades_of
+from lab.grid_search import WHOLE_RANGES, Priced, daily_gains, day_of, trades_of
 
 
 @dataclass(frozen=True)
@@ -76,7 +77,7 @@ def _near(family: str, setting: tuple[int, ...]) -> Iterator[tuple[int, ...]]:
             yield (*setting[:n], value, *setting[n + 1 :])
 
 
-def _pick(family: str, early: Sequence[Bar]) -> Pick:
+def _pick(family: str, early: Sequence[Priced]) -> Pick:
     """The setting and stop, of the family's wave, whose lowest growth after costs among itself
     and its neighbours under that stop is highest; a tie goes to its own growth. One with no
     neighbour that could be called is never picked: nobody can tell it from a lone peak."""
@@ -99,7 +100,7 @@ def _pick(family: str, early: Sequence[Bar]) -> Pick:
     return best, stopped, looked
 
 
-def _held(family: str, pick: Pick, bars: Sequence[Bar]) -> NDArray[np.bool_]:
+def _held(family: str, pick: Pick, bars: Sequence[Priced]) -> NDArray[np.bool_]:
     """Each day the picked setting holds from its open to the next open, over every bar."""
     (stops,) = cell.family(family, bars, [pick[0]])
     decided = next(d for s, d in stops.items() if s.value == pick[1])
@@ -111,26 +112,29 @@ def _held(family: str, pick: Pick, bars: Sequence[Bar]) -> NDArray[np.bool_]:
     return held
 
 
-def _day(bars: Sequence[Bar], at: int) -> str:
+def _day(bars: Sequence[Priced], at: int) -> str:
     """The day of bar `at`, as text."""
-    return bars[at].day.isoformat()
+    return day_of(bars[at]).isoformat()
 
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
-    """`python -m lab.grid_combo_search VUSA [family ...]`: every family when none is named."""
+    """`python -m lab.grid_combo_search VUSA [frame] [family ...]`: every family when none is named,
+    the days when no frame is."""
     symbol, *families = argv
+    frame = [families.pop(0)] if families and families[0] in history_bars.READS else []
     families = families or sorted(WHOLE_RANGES)
     if len(families) < FEWEST_PARTS:
         raise ValueError(f"{len(families)} families: a combination needs {FEWEST_PARTS}")
     home = Path(env["KESTREL2_DATA"])
     line = {each.symbol: each for each in universe.UNIVERSE}[symbol]
-    bars = history_bars.Daily(history_bars.database(home), sealed=True)(line)
+    bars = grid_adx_search.frame_bars(home, line, *(frame or [store.DAILY]))
     cut = len(bars) // 2
     picks = {f: _pick(f, bars[:cut]) for f in families}
     opens = np.array([float(bar.open) for bar in bars])
     blocks = {f: _held(f, p, bars)[None, :] for f, p in picks.items()}
     found = run(blocks, opens[1:] / opens[:-1] - 1, cut)
-    file = home / "grid_search" / f"combinations-{line.venue}-{symbol}.json"
+    name = "-".join(("combinations", line.venue, symbol, *frame))
+    file = home / "grid_search" / f"{name}.json"
     file.parent.mkdir(exist_ok=True)
     kept = [[f for f, _ in variant] for variant in found.kept]
     written = {
