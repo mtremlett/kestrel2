@@ -557,6 +557,17 @@ def family(
     ]
 
 
+def under_stops(
+    bars: Sequence[Bar | Timed], rules: Sequence[tuple[grid.Bools, grid.Bools]]
+) -> list[dict[Overlay, Decided]]:
+    """Each already worked rule's trades under each of his stops, from the fast engine."""
+    try:
+        p = grid.prices(bars)
+    except grid.TooClose as fault:
+        return [dict.fromkeys(STOP_BLOCKS, str(fault)) for _ in rules]
+    return [{s: _stopped(rule, p, s) for s in STOP_BLOCKS} for rule in rules]
+
+
 def _nights(cell: Cell, bars: Sequence[Bar]) -> tuple[Trade, ...]:
     """An overnight rule is flat at every close and sold at the next open, so each close it
     buys at is a trade of its own: bought that day, sold the day after (None on the last bar)."""

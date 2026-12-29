@@ -34,11 +34,16 @@ class Best(NamedTuple):
     tries: int  #: the rows it is the best of
 
 
+def holding(bars: Sequence[Priced]) -> float:
+    """Holding the line, first open to last close, less both legs, a year of the bars' days."""
+    grown = float(bars[-1].close) / float(bars[0].open) * (1 - LEG) ** 2
+    return float(grown ** (YEAR / len({day_of(b) for b in bars})) - 1)
+
+
 def best(found: Searched, bars: Sequence[Priced], n: int) -> tuple[Best, ...]:
     """The n highest yearly returns of the search's rows; unfigured rows left out."""
     last = len(bars) - 1
-    hold = float(bars[-1].close) / float(bars[0].open) * (1 - LEG) ** 2
-    holding = hold ** (YEAR / len({day_of(b) for b in bars})) - 1
+    held = holding(bars)
     figured = [r for r in found.rows if r.yearly is not None and r.fall is not None]
     ranked = sorted(figured, key=lambda r: r.yearly or 0.0, reverse=True)[:n]
     return tuple(
@@ -50,7 +55,7 @@ def best(found: Searched, bars: Sequence[Priced], n: int) -> tuple[Best, ...]:
             sum(1 for t in r.trades if t[1] is not None),
             sum((last if sold is None else sold) - bought for bought, sold, *_ in r.trades)
             / len(bars),
-            holding,
+            held,
             found.tried,
         )
         for r in ranked
@@ -128,8 +133,7 @@ def family_page(
     unseen: dict[tuple[tuple[int, ...], str], float | None] = {}
     later_hold: float | None = None
     if later and top:
-        hold = float(later[-1].close) / float(later[0].open) * (1 - LEG) ** 2
-        later_hold = hold ** (YEAR / len({day_of(b) for b in later})) - 1
+        later_hold = holding(later)
         file = folder / f"{stem}-later.jsonl"
         tried = grid_search.search(family, later, [b.setting for b in top], file)
         unseen = {(r.setting, r.stop): r.yearly for r in tried.rows}
