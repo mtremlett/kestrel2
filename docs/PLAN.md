@@ -1115,7 +1115,7 @@ check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1,
   Done when: the named test takes the desk's folder as it stands while an order test is running, as a killed run leaves it, and the morning check says no run is on record; once the same run has ended, its record counts. Past faults: the replaced box counted every record with no end mark as not done, which turned the replay of past mornings red in files this lane may not change; it ended blocked on 29 December 2026.
   goal: FL
   {id: paper-order-test-killed-part-way-still-owed; outcome: fl; goal: FL; files: desk/command.py, desk/conformance.py, desk/conformance_tape.py, tests/unit/test_command_order_test_died.py; evidence: his-2026-12-19; check: tests/unit/test_command_order_test_died.py::test_an_order_test_killed_part_way_is_not_counted_as_done}
-- [ ] **A buy that filled in several parts is reviewed at its whole size, not told as the wrong size** Part of RB-795.
+- [x] **A buy that filled in several parts is reviewed at its whole size, not told as the wrong size** Part of RB-795.
   Must be true: when the shares of one buy arrive in more than one fill, the closed trade's review adds them up before judging the size. A buy that got all its shares is told as rules kept. One that got fewer or more than its rule said is still told as broken, wrong size. No order changes.
   Seen failing: on 29 Dec 2026, read on main, the review counts only the first fill of a buy, so a buy of ten filled as six and four is told as broken, wrong size, though it got all ten.
   Done when: the named test shows Friday's count taking a two-part buy of the whole size as kept, and a two-part buy that fell short as broken for its size.
