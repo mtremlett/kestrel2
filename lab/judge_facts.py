@@ -42,7 +42,10 @@ def _base(name: str) -> str:
 
 def _lacks(name: str) -> str | None:
     """Why a rule's own facts do not let its answer stand as evidence, or None. A card is judged on
-    its own funds, never on the mix, so its market need only be named."""
+    its own funds, never on the mix, so its market need only be named. A frozen search rule, written
+    for the mix, needs none: THE ONE EXEMPTION, the gate's (`held`) and the soak test's alike."""
+    if name in search_door.names():
+        return None
     facts = RULE_FACTS.get(_base(name), {})
     if lacking := [fact for fact in FACT_KEYS if not facts.get(fact, "").strip()]:
         return f"not judged, lacks {', '.join(lacking)} in judge_facts.RULE_FACTS"
@@ -91,7 +94,7 @@ def held(name: str | None, data: Path | None) -> str | None:
     """The one line said in place of an answer the board may not give on the mix, or None."""
     if name is None or data is None:  #: the four together, or nothing kept
         return None
-    if _base(name) not in judge_catalogue.fed() or name in search_door.names():
+    if _base(name) not in judge_catalogue.fed():
         return None
     why = _lacks(name)
     return None if why is None or soak(name, data) else f"{name}: {why}"

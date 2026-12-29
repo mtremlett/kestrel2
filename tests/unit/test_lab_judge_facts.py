@@ -78,6 +78,20 @@ def test_no_house_rule_is_exempt_and_a_frozen_search_rule_is_asked_as_before(
     assert judge_facts.held(RULE, tmp_path) is None
 
 
+@pytest.mark.parametrize("before", [Verdict.PAPER_TRIAL, Verdict.PASSED])
+def test_a_frozen_search_rule_asked_a_second_time_is_no_soak_test(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, before: Verdict
+) -> None:
+    """Its first answer kept, it is asked on, given its last-year look, and its ticket is bare; the
+    same rows of a rule that is no search rule make a soak test."""
+    _kept(tmp_path, RULE, before)
+    assert judge_facts.soak(RULE, tmp_path)
+    monkeypatch.setattr(search_door, "names", lambda: (RULE,))
+    assert not judge_facts.soak(RULE, tmp_path) and _asks(RULE, tmp_path) == "prices"
+    judge_facts.no_look(RULE, tmp_path)
+    assert "UNPROVEN" not in judge_handoff._judged(tmp_path, RULE, ())
+
+
 def test_a_rule_on_paper_without_its_facts_is_a_soak_test_asked_again_until_refused(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
