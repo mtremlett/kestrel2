@@ -16,15 +16,10 @@ holdings and resting orders and names every difference from the desk's book. It 
 gateway four things and no others: a greeting, a start, and two questions.
 
 **The choices, and why.**
-- *How to speak to the gateway.* Options: the broker's own Python client or a popular
-  wrapper (each a new dependency, and `desk/` may import the standard library alone); or
-  the gateway's own language over a plain connection. Chosen: the plain connection. This
-  step needs two questions and four kinds of answer, about a hundred lines.
-- *Which version of that language.* The gateway changes the shape of its messages from
-  version to version. Options: accept a range and carry a reader for each; take the newest
-  (it has since moved to another encoding); offer one version and refuse any other answer.
-  Chosen: one, version 176, which the gateway on his PC accepts and a widely used published
-  client reads. A gateway that will not speak it stops the check with that reason.
+- *How to speak to the gateway.* Not the broker's client or a wrapper (a new dependency, and
+  `desk/` may import the standard library alone): the gateway's own language, about 100 lines.
+- *Which version of it.* Only 176, which his gateway accepts and a widely used client reads;
+  any other answer stops the check with that reason (not a range, not the newest encoding).
 - *The desk's client id.* Options: 0 (the gateway's master id, which can take over orders
   placed by hand: never); a small number the old desk may still use; one fixed number of the
   desk's own. Chosen: 222. If anything else ever holds it, the gateway refuses the desk
@@ -798,3 +793,7 @@ Its shares are put under the buy's stop before the refusal goes on; the larger s
 buy is then cancelled, as the card says (option: keep it for the rest, which could leave stops for
 more shares than are held). The rest is cancelled at the next step. None filled, or a line not long:
 no stop is sent. Check: `tests/unit/test_placing_part_fill.py`.
+
+### 2026-12-29 — London fills found at one look are one line (his "too many messages")
+Each fill keeps its rule and author credit (RB-489), not cut for length; New York stays one a
+fill. Named `fill <id> <id>`, so a line not taken goes again under its own name.
