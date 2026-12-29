@@ -141,10 +141,10 @@ SITES = dict(
             ("keeper_round._dropped", "keeper_round._kept_in"),
             ("keeper_round._dropped",),
             ("keeper_round._kept_in", "keeper_round._upheld"),
-            ("keeper_round._upheld", "bars.daily"),
+            ("keeper_round._upheld", "bars_form.marked"),
             ("keeper_round._upheld",),
             ("bars_form._barred", "bars_form.restated"),
-            ("bars_form.barred", "bars.daily"),
+            ("bars_form.barred", "bars_form.marked"),
         ),
         strict=True,
     )

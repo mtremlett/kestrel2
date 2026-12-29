@@ -6,12 +6,13 @@ when its prices or volume differ as numbers; the same answer given twice changes
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
+from datetime import date
 from decimal import ROUND_HALF_EVEN, Decimal
 from typing import Any
 
-from desk.bars_parts import NOTE
-from desk.bars_schema import RANKED
+from desk.bars_parts import BROKER_FIVES, NOTE, RESTORE, WITHDRAW
+from desk.bars_schema import RANKED, Source
 
 HOLDING = (
     "SELECT at, open, high, low, close, volume, source FROM bar"
@@ -60,6 +61,43 @@ def barred(
 ) -> set[int]:
     """Of the days given, those a daily write from `source` may not take (see `_barred`)."""
     return _barred(source, _holding(held, key, ats)) & set(ats)
+
+
+def repeated(
+    held: sqlite3.Connection,
+    source: Source,
+    key: tuple[str, str, str],
+    bars: Sequence[tuple[int, Any]],
+) -> set[int]:
+    """Of the days given, those a source other than the broker only says over again: the prices
+    and volume are the ones already held, whichever source gave them."""
+    if source in BROKER_FIVES:
+        return set()
+    now = _holding(held, key, [at for at, _ in bars])
+    return {at for at, b in bars if at in now and same(now[at][1:6], entered(b))}
+
+
+def marked(
+    held: sqlite3.Connection,
+    key: tuple[str, str, str],
+    given: set[int],
+    kept: set[int],
+    restored: Iterable[date],
+    withdrawn: Iterable[date],
+) -> None:
+    """The withdrawn marks after a daily write, all or none: lifted from the days given, save
+    those in `kept` (refused, or only said over again), and from the days restored; set on the
+    days withdrawn that were not given."""
+    back = (given - kept) | {day.toordinal() for day in restored}
+    gone = {day.toordinal() for day in withdrawn} - given
+    held.execute("SAVEPOINT marks")
+    try:
+        held.executemany(RESTORE, ((*key, at) for at in sorted(back)))
+        held.executemany(WITHDRAW, ((*key, at) for at in sorted(gone)))
+    except BaseException:
+        held.execute("ROLLBACK TO marks")
+        raise
+    held.execute("RELEASE marks")
 
 
 def restated(

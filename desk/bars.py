@@ -22,8 +22,8 @@ from pathlib import Path
 from typing import Any
 
 from desk import bars_read
-from desk.bars_form import HOLDING, barred, entered, restated
-from desk.bars_parts import CLOSES, OTHERS, RESTORE, WITHDRAW, drifted, far_off, named
+from desk.bars_form import HOLDING, barred, entered, marked, repeated, restated
+from desk.bars_parts import CLOSES, OTHERS, drifted, far_off, named
 from desk.bars_parts import READ as READ
 from desk.bars_parts import StoreWait as StoreWait
 from desk.bars_parts import checked as checked
@@ -252,8 +252,9 @@ class Round:
         """A line's daily bars from this source, joined by day into what the store holds, and
         none held is ever deleted (B3): a fresh source's bar takes the day of another's, the old
         value kept in `correction` if it differs. A day in `withdrawn` was judged untrue: its row
-        stays, marked, unread until a bar given for it lands or it is `restored`: its mark
-        lifted, its bar and source as held. A day given twice is refused.
+        stays, marked, unread until a bar of the broker's for it lands, or another source's with
+        other prices or volume than held (the same answer again leaves the mark), or it is
+        `restored`: its mark lifted, its bar and source as held. A day given twice is refused.
         The archive takes a day of the broker's only when named in `over_broker`."""
         if not self._source.fresh:
             raise ValueError(f"{self._source.value} is no fresh source: it restates nothing")
@@ -265,20 +266,11 @@ class Round:
             raise ValueError(what)
         key, held = (line.venue, line.symbol, DAILY), self._db(DAILY)
         refused = barred(held, self._source.value, key, [at for at, _ in given])
+        again = repeated(held, self._source, key, every)
         self._write(PUT, line, DAILY, given)
         self._write(PUT_OVER, line, DAILY, [(at, b) for at, b in every if at in over])
-        given = every
-        refused = set(refused) | {at for turned, at in self._turned if turned == key}
-        held.execute("SAVEPOINT marks")
-        try:  # a day the writer refused keeps its mark: only a bar that lands lifts it
-            back = {at for at, _ in given} - refused | {day.toordinal() for day in restored}
-            held.executemany(RESTORE, ((*key, at) for at in sorted(back)))
-            gone = {day.toordinal() for day in withdrawn} - {at for at, _ in given}
-            held.executemany(WITHDRAW, ((*key, at) for at in sorted(gone)))
-        except BaseException:
-            held.execute("ROLLBACK TO marks")
-            raise
-        held.execute("RELEASE marks")
+        refused = set(refused) | {at for turned, at in self._turned if turned == key} | again
+        marked(held, key, {at for at, _ in every}, refused, restored, withdrawn)
 
     def held(self, line: Line, first: date, last: date) -> dict[date, tuple[Any, ...]]:
         """A line's daily rows held from first to last day, withdrawn or not, under this round's
