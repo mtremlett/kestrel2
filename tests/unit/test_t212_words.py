@@ -64,6 +64,16 @@ def test_a_message_and_the_table_begin_with_the_same_instruction_and_hold_no_oth
     assert table[:2] == said[:2] and table[-1] == "Next take-profit: £104.00."
 
 
+def test_a_price_over_three_days_old_gives_no_action_in_the_message_or_the_table() -> None:
+    one = _told("96", ((D(97), D(10)),))  #: fresh, this would call him to sell
+    bar = _at(TODAY, time(8, 57), "100", "100", "100", "100")
+    age = aged(LINE, [bar], AT + timedelta(days=4))
+    assert age[0] == "STALE: " and aged(LINE, [bar], AT + timedelta(days=2))[0] == "LATE: "
+    want = f"STALE: T212 TST: the price is stale, no instruction\n{age[1]}"
+    assert message(one, age) == want
+    assert row(one, age) == want.replace("\n", "\n  ")
+
+
 def test_what_did_not_reach_him_comes_below_what_is_true_now_with_its_own_time() -> None:
     lost = _told("96", ((D(97), D(10)),)).after(delivered=False)
     one = _told("99", ((D(90), D(10)),), lost, at=AT + timedelta(minutes=3))
