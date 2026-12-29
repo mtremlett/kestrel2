@@ -272,7 +272,7 @@ def _stalled(market: str, begun: datetime | None, now: datetime) -> timedelta | 
     return now - since if now - since >= 2 * EVERY else None
 
 
-def _unproven(root: Path, now: datetime) -> list[str]:
+def unproven(root: Path, now: datetime) -> list[tuple[str, str]]:
     """Each market's thirds of its session no clean run was begun in within PROVEN_FOR."""
     proven = set[tuple[str, int]]()
     for at, market, said in _rows(root):
@@ -283,7 +283,7 @@ def _unproven(root: Path, now: datetime) -> list[str]:
             third = len(SESSION_THIRDS) * (when - hours.open) // (hours.close - hours.open)
             proven.add((market, min(third, len(SESSION_THIRDS) - 1)))  #: the auction is the close's
     return [
-        f"{MARKET_NAMES[market]} {part}"
+        (market, part)
         for market in MARKETS
         for third, part in enumerate(SESSION_THIRDS)
         if (market, third) not in proven
@@ -305,7 +305,7 @@ def told(root: Path, now: datetime) -> str:
         day = "" if when.date() == venues.uk_time(now).date() else f"{when:%a %d %b} "
         said += f"; last fault {day}{when:%H:%M} UK, {words}"
         said += f"; {alike} in a row for the same reason" * (alike > 1)
-    if parts := _unproven(root, now):
+    if parts := [f"{MARKET_NAMES[m]} {part}" for m, part in unproven(root, now)]:
         said += f"\nNot proven in 7 days: {', '.join(parts)}."
     for market, s in kept.items():
         if late := _stalled(market, s.begun, now):
