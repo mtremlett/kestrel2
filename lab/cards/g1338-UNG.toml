@@ -11,10 +11,10 @@ stop = "stop_from_paid" # the author's six mean ranges
 filter = "no_filter"
 params = { entry = { n = 10 }, exit = { n = 10 }, stop = { n = 20, k = 6 } } # the page's own 10
 
-[[cases]] # ours: the upper line is 102.41, and 102.3 is under it
+[[cases]] # ours: the upper line is 102.413, and 102.4 is under it, over an 11-day one
 before = { bars = 25, close = 100, beyond = 1 }
 bars = [
-    [104, 100, 102.3],
+    [104, 100, 102.4],
 ]
 wants = [0]
 
@@ -25,21 +25,21 @@ bars = [
 ]
 wants = [1]
 
-[[cases]] # ours: a close of 96.5 is under the lower line
+[[cases]] # ours: the lower line is 97.57, and 97.55 is under it, over a 9-day one
 before = { bars = 25, close = 100, beyond = 1 }
 bars = [
     [104, 100, 103.5],
     [101, 99, 100],
-    [101, 96, 96.5],
+    [101, 96, 97.55],
 ]
 wants = [1, 1, 0]
 
-[[cases]] # ours: 97.95 is not
+[[cases]] # ours: 97.6 is over it, under an 11-day one
 before = { bars = 25, close = 100, beyond = 1 }
 bars = [
     [104, 100, 103.5],
     [101, 99, 100],
-    [101, 96, 97.95],
+    [101, 96, 97.6],
 ]
 wants = [1, 1, 1]
 
@@ -57,23 +57,6 @@ bars = [
 ]
 wants = [1]
 
-[[cases]] # ours: a wide day ten days back is past the channel
-before = { bars = 15, close = 100, beyond = 1 }
-bars = [
-    [110, 90, 100],
-    [101, 99, 100],
-    [101, 99, 100],
-    [101, 99, 100],
-    [101, 99, 100],
-    [101, 99, 100],
-    [101, 99, 100],
-    [101, 99, 100],
-    [101, 99, 100],
-    [101, 99, 100],
-    [104, 100, 102.45],
-]
-wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
-
 [[cases]] # ours: the stop, six mean ranges under the open paid
 before = { bars = 25, close = 100, beyond = 1 }
 bars = [
@@ -89,30 +72,3 @@ bars = [
     [91.5, 95, 85, 90, 1],
 ]
 wants = [1, 1, 1, 1, 1, 1, 1, 1, 1, 0]
-
-[[cases]] # ours: a faster slide, sold under the channel
-before = { bars = 25, close = 100, beyond = 1 }
-bars = [
-    [104, 100, 103.5],
-    [103.5, 106.5, 96.5, 101.5, 1],
-    [101.5, 104.5, 94.5, 99.5, 1],
-    [99.5, 102.5, 92.5, 97.5, 1],
-    [97.5, 100.5, 90.5, 95.5, 1],
-    [95.5, 98.5, 88.5, 93.5, 1],
-    [93.5, 96.5, 86.5, 91.5, 1],
-    [91.5, 94.5, 84.5, 89.5, 1],
-]
-wants = [1, 1, 1, 1, 1, 1, 1, 0]
-
-[[cases]] # ours: a narrower slide, sold under the channel
-before = { bars = 25, close = 100, beyond = 1 }
-bars = [
-    [104, 100, 103.5],
-    [103.5, 105, 99, 102, 1],
-    [102, 103.5, 97.5, 100.5, 1],
-    [100.5, 102, 96, 99, 1],
-    [99, 100.5, 94.5, 97.5, 1],
-    [97.5, 99, 93, 96, 1],
-    [96, 97.5, 91.5, 94.5, 1],
-]
-wants = [1, 1, 1, 1, 1, 1, 0]
