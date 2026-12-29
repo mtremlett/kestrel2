@@ -15,7 +15,7 @@ import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 from pathlib import Path
 
@@ -31,6 +31,9 @@ NEEDED = 3  #: ladder-passed rules asked before A-GATE paper
 POUNDS_A_DAY = Decimal(100)  #: the A-GATE's average net pounds a day (AG-01)
 TARGET = POUNDS_A_DAY / CAPITAL * 100  #: the same as a percent a day of the desk's capital
 GATE_DRILL_DAYS = 30  #: a drill counts for this long (G2 (5))
+POT_RANGE = Path("judge", "pot_range.json")  #: the pounds a day expected, written once
+#: the cost of every paper fill but the zoo's beside the model's, as lab.slippage keeps it
+POT_COST = Path("desk", "fill_costs_pot.json")
 POT_COSTS = 2  #: the pot is judged paying at least this many times the true costs (G2 (3))
 #: the drills the A-GATE asks: those the full night rehearses, and the backup's restore
 GATE_DRILLS = (*(name for name, _ in DRILLS), "restore a backup")
@@ -154,6 +157,7 @@ def gate(
     lived: int,
     today: date,
     pot: Criterion,
+    predicted: Criterion | None = None,
 ) -> Gate:
     """The six criteria (NORTH_STAR G2), each from its own record: the run of counted days, the
     day each drill was last kept and December's faults the rehearsals live. One with no record to
@@ -166,7 +170,7 @@ def gate(
         f"{first_light.after_counted} counted of {first_light.after} after FIRST-LIGHT, "
         f"{streak.SIXTY_COUNTED} of {streak.SIXTY} asked, the last {streak.SIXTY_LAST} all",
     )
-    predicted = Criterion("paper as predicted", False, "no written range or cost verdict on record")
+    predicted = predicted or Criterion("paper as predicted", False, "its records were not read")
     sign = Criterion("his signature", False, "his alone, no input meets it")
     criteria = (one, sixty, pot, predicted, _drills(kept, lived, today), sign)
     return Gate(criteria, sum(c.met for c in criteria))
@@ -245,6 +249,70 @@ def pot_judged(data: Path) -> Criterion:
     return _pot(PotList(frozen, books), spoken)
 
 
+def _range(data: Path) -> tuple[Decimal, Decimal, date] | None:
+    """The written range and its day; None when none is written, and a bad file is a fault."""
+    path = data / POT_RANGE
+    if not path.exists():
+        return None
+    text = path.read_text(encoding="utf-8")  # bounded: one range, written once
+    try:
+        row = json.loads(text)
+        low, high = Decimal(row["low"]), Decimal(row["high"])
+        return low, high, date.fromisoformat(row["written"])
+    except (ValueError, KeyError, TypeError, InvalidOperation) as bad:
+        raise ValueError(f"{path.name}: not a range: {bad!r}") from bad
+
+
+def _predicted(data: Path, run: streak.Streak, records: Sequence[day.Record]) -> Criterion:
+    """Criterion four: the sixty met, their mean pounds a day inside the range written before
+    them, and the fills' cost within the model's limit; all that is wanting is named."""
+    wants: list[str] = []
+    told = _range(data)
+    if told is None:
+        said = "no range is written"
+        wants.append("a written range")
+    else:
+        low, high, written = told
+        said = f"range {low} to {high} pounds a day, written {written}"
+    if not run.sixty_met:
+        wants.append("the sixty sessions")
+    elif told is not None:
+        #: the sessions after FIRST-LIGHT end the records; met, each has its profit
+        gains = [r.profit for r in records[-run.after :] if r.profit is not None]
+        mean = sum(gains, Decimal(0)) / len(gains)
+        said += f", mean {mean:.2f}"
+        if not told[0] <= mean <= told[1]:
+            wants.append("a mean inside the range")
+    path = data / POT_COST
+    text = path.read_text(encoding="utf-8") if path.exists() else None  # bounded: one record
+    verdict = None if text is None else json.loads(text)["verdict"]
+    said += f", fill cost {verdict or 'has no verdict'}"
+    if verdict != "within":
+        wants.append("a measured cost within 1.25 times the model's")
+    why = said + (f"; wanting {', '.join(wants)}" if wants else "")
+    return Criterion("paper as predicted", not wants, why)
+
+
+def write_range(data: Path, low: str, high: str, today: date) -> None:
+    """Keep the pounds a day expected of the pot, once, before the sixty sessions begin."""
+    try:
+        ends = Decimal(low), Decimal(high)
+    except InvalidOperation as bad:
+        raise ValueError(f"not pounds: {low} {high}") from bad
+    if not all(end.is_finite() for end in ends) or ends[0] >= ends[1]:
+        raise ValueError(f"the low must be under the high, got {low} {high}")
+    if streak.count(day.records(data / "desk")).after:
+        raise ValueError("a session after FIRST-LIGHT is on record: too late to write a range")
+    path = data / POT_RANGE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    row = {"low": str(ends[0]), "high": str(ends[1]), "written": today.isoformat()}
+    try:
+        with path.open("x", encoding="utf-8") as record:
+            record.write(json.dumps(row) + NL)
+    except FileExistsError as bad:
+        raise ValueError(f"{path.name}: a range is already written, never written over") from bad
+
+
 def _drills(kept: Mapping[str, date], lived: int, today: date) -> Criterion:
     """Criterion five: every drill asked, kept within the last thirty days, and GROUNDHOG."""
     since = today - timedelta(days=GATE_DRILL_DAYS)
@@ -279,8 +347,10 @@ def drills_kept(data: Path) -> dict[str, date]:
 def gate_now(data: Path, today: date) -> Gate:
     """The A-GATE as the records under `data` stand on `today`."""
     lived = sum(bool(fault.scene) for fault in rehearse.DECEMBER)
-    run = streak.count(day.records(data / "desk"))
-    return gate(run, drills_kept(data), lived, today, pot_judged(data))
+    records = day.records(data / "desk")
+    run = streak.count(records)
+    fourth = _predicted(data, run, records)
+    return gate(run, drills_kept(data), lived, today, pot_judged(data), fourth)
 
 
 def _say(head: str, passed: Sequence[str], cleared: frozenset[str], named: Sequence[str]) -> str:
@@ -293,11 +363,19 @@ def _say(head: str, passed: Sequence[str], cleared: frozenset[str], named: Seque
 
 
 def main(env: Mapping[str, str], argv: Sequence[str]) -> int:
-    """The count line, then the A-GATE line; 2 when given an argument, as it takes none."""
-    if argv:
-        sys.stderr.write(f"takes no argument, got: {' '.join(argv)}" + NL)
+    """The count line, then the A-GATE line. `range LOW HIGH` writes the pounds a day expected
+    of the pot; 2 when that is refused, or given any other argument."""
+    if argv and (argv[0] != "range" or len(argv) != 3):
+        sys.stderr.write(f"takes nothing or range LOW HIGH, got: {' '.join(argv)}" + NL)
         return 2
     data = Path(env["KESTREL2_DATA"])
+    if argv:
+        try:
+            write_range(data, argv[1], argv[2], datetime.now(UTC).date())
+        except ValueError as refused:
+            sys.stderr.write(f"range refused: {refused}" + NL)
+            return 2
+        return 0
     path = data / VERDICTS
     whole = judge_trial.seen_whole(data, passed_strategies(path))  #: the last year passed too
     passed = tuple(n for n in whole if not judge_catalogue.machinery_test(n))
