@@ -763,3 +763,8 @@ One message a day once every market trading has shut, silent with no order test 
 hourly line's own list stays (option: drop it; not asked, and it is a second behaviour change).
 `conformance_tape.unproven` is the one rule for both; editing that file owes one extra paper order
 test (option: copy the rule, two homes). Check: `tests/unit/test_order_test_week.py`.
+
+## What the evening says was proven today (29 Dec 2026)
+Its own message, beside the week's, which stays as it is (option: one joined message; the week's
+words were to stay). "That day" is the UK day; "none" is said once any order test is on record.
+Check: `tests/unit/test_order_test_week_today.py`.
