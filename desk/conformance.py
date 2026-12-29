@@ -555,7 +555,7 @@ def trade(
     except Unpriced as unpriced:
         return False, NOTHING.format(market, unpriced) + NOT_MADE
     beside, fall = pretend(run), _raised(broker, root, listed[run.second.line], wait, door)
-    side = Side(root, broker, partial(_barring, market, root, clock, door), fall, _sat(aside))
+    side = Side(root, broker, partial(_barring, market, root, clock, door), fall, _sat(aside), door)
     record = root / f"{tape.SET_ASIDE}{market}-{now:%Y%m%d-%H%M}.csv"
     rows, differ, note = _noted(root, record, run, beside, clock, door, (*caught, *settled))
     failed = _lived(side, run, note, record)
