@@ -515,7 +515,7 @@ Decided = (
 )  #: the bars each buy and sale was decided on, or why not
 
 
-def _stopped(rule: tuple[grid.Bools, grid.Bools], p: grid.Prices, stop: Overlay) -> Decided:
+def stopped(rule: tuple[grid.Bools, grid.Bools], p: grid.Prices, stop: Overlay) -> Decided:
     """One setting's trades under one of his stops, or why floating point could not call them."""
     try:
         return grid.trades(grid.overlaid(rule, p, stop))
@@ -553,7 +553,7 @@ def family(
     if strong is not None:
         enter = enter & strong
     return [
-        {s: _stopped((enter[n], stay[n]), p, s) for s in STOP_BLOCKS} for n in range(len(settings))
+        {s: stopped((enter[n], stay[n]), p, s) for s in STOP_BLOCKS} for n in range(len(settings))
     ]
 
 

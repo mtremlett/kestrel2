@@ -1,4 +1,4 @@
-"""His forty-two hourly pairs searched over one line, after costs (RB-830)."""
+"""His forty-two hourly pairs searched on one line under his three stops, after costs (RB-830)."""
 
 from __future__ import annotations
 
@@ -10,90 +10,123 @@ from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import NamedTuple
 
+import numpy as np
+
 from desk import bars as store
 from desk.spans import EPOCH, Timed
-from lab import grid_mtf, history_bars, universe
+from lab import cell, grid, grid_mtf, history_bars, universe
 from lab.grid_search import LEG, Trade, day_of, trades_of
+from lab.presets import STOP_BLOCKS, Overlay
 
 
 class Row(NamedTuple):
-    """One pair: its trades (open one marked at last close), what a pound became less one,
-    and the same from the trades bought before the `cut` day and from it on."""
+    """One pair under one stop: its trades (open one marked at last close), what a pound became
+    less one, and the same from the trades bought before the `cut` day and from it on. Where it
+    could not be worked out, `refused` says why and the gains are None."""
 
     pair: grid_mtf.Pair
+    stop: str
     trades: tuple[Trade, ...]
-    gain: float
-    earlier: float
-    later: float
+    gain: float | None
+    earlier: float | None
+    later: float | None
+    refused: str = ""
 
 
 class Searched(NamedTuple):
-    """A row for each pair in their written order, how many pairs were tried, and the middle
-    day of the hours, where their later half begins."""
+    """A row for each pair and stop, pairs in their written order, how many were tried, and the
+    middle day of the hours, where their later half begins."""
 
     rows: tuple[Row, ...]
     tried: int
     cut: date
 
 
-def _decided(buy: grid_mtf.Bools, sell: grid_mtf.Bools, lag: int) -> list[tuple[int, int | None]]:
-    """(deciding hour of the buy, of the sell). A daily rule is known the hour before `at`; an
-    hourly one, read from the hour's own close, decides at `at`, so its fill is the next open."""
-    out: list[tuple[int, int | None]] = []
-    inside = False
-    for at in range(len(buy)):
-        if sell[at]:
-            if inside:
-                out[-1] = (out[-1][0], at)
-            inside = False
-        elif not inside and buy[at] and (at == 0 or not buy[at - 1]):
-            out.append((at - lag, None))
-            inside = True
-    return out
+def _decided(
+    buy: grid_mtf.Bools, sell: grid_mtf.Bools, lag: int, prices: grid.Prices, stop: Overlay
+) -> cell.Decided:
+    """The deciding hours of each buy and sale under the stop, or why it could not be called. A
+    buy is a turn to true with no sell that hour; the stop or the sell takes it out. A daily rule
+    is known the hour before `at`; an hourly one, read from the hour's own close, decides at `at`,
+    so its fill is the next open. A stop is set and walked from the close of the hour `at`."""
+    entry = buy & ~np.r_[False, buy[:-1]] & ~sell
+    held = cell.stopped((entry, ~sell), prices, stop)
+    return held if isinstance(held, str) else [(bought - lag, sold) for bought, sold in held]
+
+
+def _row(
+    pair: grid_mtf.Pair, stop: Overlay, trades: tuple[Trade, ...], hours: Sequence[Timed], cut: date
+) -> Row:
+    """The pair's trades under the stop with what a pound became, each side of the `cut` day."""
+    earlier = later = 1.0
+    for bought, sold, paid, got in trades:
+        out = hours[-1].close if sold is None or got is None else got
+        made_of = (1 - LEG) ** 2 * float(out / paid)
+        if day_of(hours[bought]) < cut:
+            earlier *= made_of
+        else:
+            later *= made_of
+    return Row(pair, stop.value, trades, earlier * later - 1, earlier - 1, later - 1)
 
 
 def search(hours: Sequence[Timed], days: Sequence[date], daily_close: Sequence[float]) -> Searched:
-    """Each pair's trades at the open of the hour after the deciding one, both legs paying `LEG`."""
+    """Each pair's trades under each of his stops, at the open of the hour after the deciding one,
+    both legs paying `LEG`."""
     if len(days) != len(daily_close):
         raise ValueError(f"{len(days)} days but {len(daily_close)} daily closes")
     if sealed := [bar.start.date() for bar in hours if bar.start.date() > history_bars.SEALED_TO]:
         raise ValueError(f"{sealed[0]}: sealed last year, after {history_bars.SEALED_TO}")
-    opens, last = [bar.open for bar in hours], hours[-1].close
+    opens = [bar.open for bar in hours]
     made = grid_mtf.signals(hours, days, daily_close)
     traded = sorted({day_of(bar) for bar in hours})
     cut = traded[len(traded) // 2]
+    try:
+        prices: grid.Prices | str = grid.prices(hours)
+    except grid.TooClose as fault:
+        prices = str(fault)
     rows = []
     for pair in grid_mtf.PAIRS:
-        trades = trades_of(_decided(*made[pair], 0 if pair[0].startswith("strength") else 1), opens)
-        earlier = later = 1.0
-        for bought, sold, paid, got in trades:
-            made_of = (1 - LEG) ** 2 * float((last if sold is None or got is None else got) / paid)
-            if day_of(hours[bought]) < cut:
-                earlier *= made_of
-            else:
-                later *= made_of
-        rows.append(Row(pair, trades, earlier * later - 1, earlier - 1, later - 1))
+        lag = 0 if pair[0].startswith("strength") else 1
+        for stop in STOP_BLOCKS:
+            decided = (
+                prices if isinstance(prices, str) else _decided(*made[pair], lag, prices, stop)
+            )
+            if isinstance(decided, str):
+                rows.append(Row(pair, stop.value, (), None, None, None, decided))
+                continue
+            rows.append(_row(pair, stop, trades_of(decided, opens), hours, cut))
     return Searched(tuple(rows), len(rows), cut)
 
 
 def _best_said(found: Searched, hours: Sequence[Timed]) -> str:
-    """The pair best on the earlier half, its later half, and holding the line over that half."""
-    bought = [row for row in found.rows if any(day_of(hours[t[0]]) < found.cut for t in row.trades)]
+    """The pair and stop best on the earlier half, its later half, and holding the line over that
+    half; tries that could not be called are counted, never taken as having bought nothing."""
+    refused = [row for row in found.rows if row.refused]
+    unread = (
+        f" {len(refused)} tries could not be called, the first: {refused[0].refused}."
+        if refused
+        else ""
+    )
+    bought = [
+        (row.earlier, row)
+        for row in found.rows
+        if row.earlier is not None and any(day_of(hours[t[0]]) < found.cut for t in row.trades)
+    ]
     if not bought:
-        return f"No pair bought before {found.cut}, so none can be called best."
-    best = max(bought, key=lambda row: row.earlier)
+        return f"No pair bought before {found.cut}, so none can be called best.{unread}"
+    best = max(bought, key=lambda each: each[0])[1]
     later = [bar for bar in hours if day_of(bar) >= found.cut]
     held = (1 - LEG) ** 2 * float(later[-1].close / later[0].open) - 1
     return (
-        f"Best pair, chosen on the earlier half (before {found.cut}): {' with '.join(best.pair)}. "
-        f"On the later half it made {best.later:.1%}; holding the line made {held:.1%}, "
-        "after the same costs."
+        f"Best pair, chosen on the earlier half (before {found.cut}): {' with '.join(best.pair)}, "
+        f"under the {best.stop} stop. On the later half it made {best.later:.1%}; holding the line "
+        f"made {held:.1%}, after the same costs.{unread}"
     )
 
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
-    """`python -m lab.grid_mtf_search VUSA`: the forty-two pairs over the line's hours and its daily
-    closes as traded, none after `SEALED_TO`, every pair's trades and gain in one file."""
+    """`python -m lab.grid_mtf_search VUSA`: the forty-two pairs under his three stops over the
+    line's hours and its daily closes as traded, none after `SEALED_TO`, every try in one file."""
     (symbol,) = argv
     named = [each for each in universe.UNIVERSE if each.symbol == symbol]
     if not named:
@@ -112,7 +145,10 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
         row._asdict() | {"trades": len(row.trades), "cut": str(found.cut)} for row in found.rows
     )
     file.write_text("".join(json.dumps(row) + "\n" for row in kept), encoding="utf-8")
-    sys.stdout.write(f"{found.tried} pairs tried to {daily[-1].day}, kept in {file}\n")
+    sys.stdout.write(
+        f"{found.tried} tries ({len(grid_mtf.PAIRS)} pairs under {len(STOP_BLOCKS)} stops) "
+        f"to {daily[-1].day}, kept in {file}\n"
+    )
     sys.stdout.write(_best_said(found, hours) + "\n")
     return 0
 
