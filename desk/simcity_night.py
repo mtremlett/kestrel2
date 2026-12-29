@@ -21,7 +21,7 @@ from desk.broker import Fault
 from desk.day_parts import Clause
 from desk.lines import Line
 from desk.orders import pennies
-from desk.simcity_baseline import WORLD_FILES, code, unfit
+from desk.simcity_baseline import WORLD_FILES, code, desk_mark, rose_beside, unfit
 from desk.simcity_mishaps import _behind, _gapped, _killed, _past_the_limit
 from desk.store import Bar
 
@@ -62,6 +62,7 @@ class Past:
     risen: Sequence[str] | None = None  #: its alarms, which stand till cleared; None: not kept
     dealt: str = ""  #: how its worlds' faults were dealt (RB-765): "" before it was kept
     bars: str = ""  #: the `fingerprint` of the bars its worlds were dealt from: "" not kept
+    desk: str = ""  #: the `desk_mark` of the code it lived: "" not kept
 
     def ran(self, world: int) -> bool:
         """Whether this night lived that world, by the range its seeds name."""
@@ -220,8 +221,7 @@ def standing(night: Night, last: Past, before: Sequence[Past]) -> Iterator[str]:
 
 
 def begun(root: Path, at: datetime, worlds: Sequence[int], lines: Iterable[str] = ()) -> list[Past]:
-    """The nights before, kept with this one begun and no verdict yet; a night that dies leaves
-    it so, and the next names it in its words."""
+    """The nights before, kept with this one begun, no verdict yet: one that dies stays so."""
     nights = past(root)
     keep(root, [*nights, Past(at.isoformat(), len(worlds), None, {}, mark(worlds, lines))])
     return nights
@@ -248,7 +248,9 @@ def ended(
     said = [a for n in reds for a in standing(night, n, nights[: nights.index(n)])]
     good = base if own or len(base) > len(nights) else [n for n in base if n.verdict == "GREEN"]
     for before in (base, good):
-        said += alarms(night.rows, night.worlds, before, seeds, dealt)
+        said += (found := alarms(night.rows, night.worlds, before, seeds, dealt))
+        then = beside(night.worlds, [n for n in before if n.dealt == dealt], seeds) if found else []
+        words += tuple(rose_beside(n.at, n.desk, n.bars, print_) for n in then[-1:])
     rose = tuple(dict.fromkeys(said))
     risen = [k for k in night.rows if any(f": {k} (" in said for said in rose)]
     left = last[-1].unexplained if last else ()
@@ -256,12 +258,12 @@ def ended(
         left = [k for k in last[-1].rows if last[-1].verdict == "RED" and "left out: " not in k]
     again = tuple(k for k in night.rows if k in left and k not in risen)
     died = tuple(f"night {n.at} ended with no verdict" for n in nights[-1:] if n.verdict is None)
-    died += words
+    died += tuple(dict.fromkeys(words))
     night = replace(night, alarms=rose, again=again, died=died)
     verdict, left = "GREEN" if night.green else "RED", [*again, *risen]
     by_world = {k: dict(f.by_world) for k, f in night.rows.items()}
     told = (night.worlds, verdict, night.counts(), seeds, left, by_world, rose, dealt, print_)
-    keep(root, [*nights, Past(at.isoformat(), *told)])
+    keep(root, [*nights, Past(at.isoformat(), *told, desk=desk_mark())])
     return night
 
 
@@ -341,8 +343,7 @@ class Night:
 
 
 def _market(archive: Archive, rng: random.Random) -> dict[Line, tuple[Bar, ...]]:
-    """A WORLD'S MARKET: every saved line on its own days from its own first bar, each bar's shape
-    kept against the close before it, to the penny; the days dealt again a MONTH at a time."""
+    """A WORLD'S MARKET: each saved line's bar shapes, to the penny, dealt again by the MONTH."""
     market = {}
     for line, saved in sorted(archive.items(), key=lambda item: item[0].symbol):
         bars = _dealt(saved)
@@ -361,8 +362,7 @@ def _market(archive: Archive, rng: random.Random) -> dict[Line, tuple[Bar, ...]]
 
 
 def _restored(line: Line, bars: Sequence[Bar]) -> tuple[Bar, ...]:
-    """The line with each session the store withdrew (#2088, VUAG 2019-05-23) lived as a still
-    day at the close before it: the world goes on; HOLE and PARKED prove the day's refusal."""
+    """The line, each session the store withdrew (#2088) lived as a still day at the last close."""
     have = {bar.day: bar for bar in bars}
     for d in venues.sessions(line.venue, bars[0].day, bars[-1].day) if bars else ():
         if d not in have and d not in line.suspended:
