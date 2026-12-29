@@ -10,7 +10,7 @@ import csv
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import astuple, dataclass, replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from enum import Enum
 from functools import partial
@@ -137,6 +137,7 @@ __all__ = (
     "record_rates",
     "switch",
 )
+LAST_TWO_WITHIN = 10  #: calendar days: a venue's last two sessions are always in them
 GOING = "going.csv"  #: the order at the broker's door, until the desk has its answer
 
 
@@ -274,10 +275,12 @@ def send(
 
 def _days_fills(root: Path, order: Order | Sale) -> tuple[Fill, ...]:
     """The fills of the day the order trades: today for one dated today or, as the daily round
-    dates it, the venue's session before; else the day it is dated (RB-1142)."""
+    dates it, the venue's session before; else the day it is dated (RB-1142). The calendar is asked
+    LAST_TWO_WITHIN days alone: an order dated years ago costs what today's does."""
     today = datetime.now(UTC).date()
     day = order.session or today
-    if venues.sessions(order.line.venue, day, today) == (day, today):
+    near = venues.sessions(order.line.venue, today - timedelta(LAST_TWO_WITHIN), today)
+    if near[-2:] == (day, today):
         day = today
     return tuple(f for f in fills(root) if f.day == day)
 
