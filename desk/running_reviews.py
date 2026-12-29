@@ -9,13 +9,12 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from desk import book, book_parts2, intraday, keeper, messenger, trade_review, venues
+from desk import book, intraday, keeper, messenger, trade_review, venues
 from desk.book_fills import _priced
 from desk.broker import Fill
 from desk.orders import pennies
 from desk.running_notes import DAY, SOAK_ON, VENUES, Desk
 from desk.soak_record import SOAK
-from desk.trade_review import ClosedTrade
 
 
 def _soaks(order_id: str) -> str:
@@ -128,30 +127,6 @@ def _unsold(net: Mapping[tuple[str, str], int], room: int) -> str:
     return words
 
 
-def _ruled_day(order_id: str) -> date | None:
-    """The day an order's own name carries (YYYYMMDD first), or None when it holds none."""
-    try:
-        return datetime.strptime(order_id[:8], "%Y%m%d").date()
-    except ValueError:
-        return None
-
-
-def _kept_rule(root: Path, sale: Fill, buy: Fill, start: date, today: date) -> str:
-    """The trade's days and size judged by trade_review: rules kept, or broken with each cause;
-    a day or size the rule did not leave is told as not known, never as kept. A stop's sale is
-    named after the buy, so its rule's day to leave is the day the stop sold."""
-    entry = _ruled_day(buy.order_id)
-    exit_ = sale.day if sale.order_id.endswith("-stop") else _ruled_day(sale.order_id)
-    row = book_parts2._sizes(root).get(buy.order_id)
-    if entry is None or exit_ is None or row is None or not row[1].isdigit():
-        return "its rule's days and size are not known"
-    trade = ClosedTrade(
-        buy.symbol, entry, start, exit_, today, int(row[1]), buy.quantity,
-        Decimal(0), Decimal(0), Decimal(0), Decimal(0), Decimal(0),
-    )  # fmt: skip
-    return trade_review.told(trade_review.review(trade)).split(": ", 1)[1]
-
-
 def closed_review(desk: Desk, now: datetime, post: messenger.Post) -> None:
     """One message for each trade closed today: the lowest and highest price it stood at from the
     day it was bought to the day it was sold, read from the daily bars once its venue has shut and
@@ -159,13 +134,8 @@ def closed_review(desk: Desk, now: datetime, post: messenger.Post) -> None:
     under its own name (the sale's id), so once; read as a tell, so a fault is the step's, not
     the others' lost."""
     today = venues.uk_time(now).date()
-    shares, opened, buys = dict[str, int](), dict[str, date](), dict[str, Fill]()
-    for fill in book.fills(desk.root):
-        before = shares.get(fill.symbol, 0)
-        if before <= 0:
-            opened[fill.symbol], buys[fill.symbol] = fill.day, fill
-        shares[fill.symbol] = before + fill.quantity
-        if not (before > 0 >= shares[fill.symbol] and fill.day == today):
+    for fill, buy, start in trade_review.closed(book.fills(desk.root)):
+        if fill.day != today:
             continue
         try:  #: asked as the day's record asks (desk/running.py): the door gives days before
             lines = {k.symbol: (k, v) for k, v in desk.held(today + DAY)[0].items()}
@@ -174,13 +144,16 @@ def closed_review(desk: Desk, now: datetime, post: messenger.Post) -> None:
         if fill.symbol not in lines:
             continue  #: no saved bars for it: nothing to review from, so nothing is told
         line, series = lines[fill.symbol]
-        start = opened[fill.symbol]
         seen = [b for b in series if start <= b.day <= today]
         held = now >= venues.hours(line.venue, today).auction + keeper.HELD
         if not held or not any(b.day == today for b in seen):
             continue  #: waits at a later step for today's whole bar: told once, never revised
         words = f"lowest {min(b.low for b in seen)}, highest {max(b.high for b in seen)}"
-        words += "; " + _kept_rule(desk.root, fill, buys[fill.symbol], start, today)
+        line_ = trade_review.judged(desk.root, fill, buy)
+        rule = "its rule's days and size are not known"
+        if line_:
+            rule = trade_review.told(line_).split(": ", 1)[1]
+        words += f"; {rule}"
         text = f"🔎 {fill.symbol} closed, bought {start:%d %b}, sold {today:%d %b}: {words}"
         name = f"review {fill.symbol} {book._revision(fill.execution_id)[0]}"
         messenger.send(desk.root, now, name, text, post)
