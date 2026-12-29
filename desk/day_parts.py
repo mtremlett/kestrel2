@@ -13,7 +13,7 @@ from enum import Enum
 from pathlib import Path
 
 from desk import book, day_money, halt, venues
-from desk.book_fills import carried_on
+from desk.book_fills import _summed
 from desk.book_parts import Rows, read_once
 from desk.halt import Blocker
 from desk.lines import TRADED, Line
@@ -123,15 +123,7 @@ def _row(r: Record) -> tuple[object, ...]:
         r.market,
         r.worth,
         r.counted,
-        r.heat,
-        r.currency,
-        r.interest,
-        r.own,
-        r.zoo,
-        r.inc,
-        r.own_worth,
-        r.zoo_worth,
-        r.inc_worth,
+        *(getattr(r, name) for name in HEADER[HEADER.index("heat") : HALTS_AT]),
     )
     return (*money, " ".join(h.isoformat() for h in r.halted), r.stopped, *r.mismatches)
 
@@ -347,9 +339,7 @@ def _fall(
         return more((Decimal(0), Decimal(0)), all_kept)
 
     #: carried on from yesterday's records; old ones are split by the trips, so summed afresh
-    total, peak = (
-        fresh(kept) if made else carried_on(("fall", root, since), tuple(kept), fresh, more)
-    )
+    total, peak = fresh(kept) if made else _summed(("fall", root, since), tuple(kept), fresh, more)
     return peak - total
 
 
@@ -364,9 +354,8 @@ def _part(r: Record, zoo: bool, made: Mapping[date, Decimal]) -> Decimal:
     if zoo or r.own is not None:
         part = r.zoo if zoo else r.own
         return Decimal(0) if part is None else part
-    return (
-        Decimal(0) if r.profit is None else r.profit - (r.zoo or Decimal(0))
-    )  #: its opening failed
+    #: with no profit its opening failed
+    return Decimal(0) if r.profit is None else r.profit - (r.zoo or Decimal(0))
 
 
 def rate_owed(
