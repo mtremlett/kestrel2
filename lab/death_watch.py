@@ -4,7 +4,10 @@ day from its first buy to its last sale, or to the last session while it holds. 
 over every session since the first buy, those in cash too, and over a full year at the least: a
 young trial is told only for what it has traded already. It sells nothing, sends nothing and
 moves no mark. All it writes is a stop: the hand-off (`judge_handoff`) asks `stopped`, and a
-strategy once past a line is kept with its day and why, and no program lifts it."""
+strategy once past a line is kept with its day and why, and no program lifts it.
+
+NOT YET READ: a ticket's own buys, under `tickets.FRONT`. No line judges or stops them; each
+strategy that has one is named (`unattributed`)."""
 
 from __future__ import annotations
 
@@ -19,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-from desk import book, venues
+from desk import book, tickets, venues
 from desk.book_fills import _priced
 from desk.broker import Fill
 from desk.lines import TAG, TRADED, Line
@@ -133,9 +136,22 @@ def _bought(
             yield name, batch.attempt(partial(_against, root, name, fills, door))
 
 
+def unattributed(root: Path, names: Iterable[str]) -> list[str]:
+    """Each named strategy that bought on its own ticket, said so: those buys are not yet set
+    beside its death lines, so they stop nothing."""
+    bought = {strategy_of(f.order_id) for f in book.fills(root) if f.quantity > 0}
+    return [
+        f"{name}: bought on its ticket, and those buys are not yet set beside its death lines: "
+        "they stop nothing"
+        for name in sorted(names)
+        if tickets.FRONT + tickets.said(name) in bought
+    ]
+
+
 def told(root: Path, names: Iterable[str], door: Door) -> list[str]:
     """What the nightly note says of each: a line broken, no lines kept, or why not judged."""
-    said: list[str] = []
+    names = tuple(names)
+    said = unattributed(root, names)
     for name, got in _bought(root, names, door):
         if isinstance(got, Exception):
             said.append(f"{name}: not set beside its death lines: {got}")

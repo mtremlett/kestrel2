@@ -15,7 +15,8 @@ A faithful card's row is handed over by its own funds and prices (`judge_ticket.
 refused is named and stops no other; one whose own prices are late keeps the lines it was last
 handed, dated as they were, so nothing is sold for want of a price and nothing bought. So does one
 whose paper account cannot be set beside its death lines; one past a line is stopped for good
-(`death_watch.stopped`, RB-788)."""
+(`death_watch.stopped`, RB-788);
+a ticket's own buys are not yet read so, and are only named (`death_watch.unattributed`)."""
 
 from __future__ import annotations
 
@@ -322,7 +323,8 @@ def main(data: Path, door: Door, now: datetime) -> int:
         for t in given.tickets
     ]
     head = f"TICKETS handed to the desk on the close of {given.day}: {len(told)} strategies"
-    told += failed + [f"no buy of these goes: {given.no_buys}"] * bool(given.no_buys)
+    told += failed + death_watch.unattributed(data / ROOT, judge_results.newest(data))
+    told += [f"no buy of these goes: {given.no_buys}"] * bool(given.no_buys)
     sys.stdout.write("\n".join((head, *told)) + "\n")
     return 0
 

@@ -96,3 +96,11 @@ def test_a_dear_paper_account_is_stopped_for_good(
     monkeypatch.setattr(judge_counted, "standing", lambda _: judge_counted.Standing("x", "not"))
     assert judge_handoff.main(home, _door, AFTER) == 0
     assert _handed(root) == []
+
+    #: a ticket's own buy is not read by the lines yet: said by name, never passed over
+    assert "on its ticket" not in capsys.readouterr().out
+    order = f"{DAY:%Y%m%d}-{tickets.FRONT}{DUAL}-VUSA"
+    book._record(root, [Fill("VUSA2.01", order, "VUSA", 1, Decimal(100), DAY)])
+    assert judge_handoff.main(home, _door, AFTER) == 0
+    assert f"{DUAL}: bought on its ticket" in capsys.readouterr().out
+    assert death_watch.told(root, [DUAL], _door)[0].startswith(f"{DUAL}: bought on its ticket")
