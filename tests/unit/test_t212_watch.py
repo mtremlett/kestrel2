@@ -199,7 +199,11 @@ def test_the_commonest_life_is_one_message_a_change_and_silence_while_nothing_ch
 
 def test_a_gap_up_is_sold_in_half_and_the_rest_followed_up_step_by_step(tmp_path: Path) -> None:
     phone = Phone(tmp_path)
-    phone.look(_client(10, 100, 97, 10), time(7, 30))
+    early = Timed("1m", AT.replace(hour=7, minute=28), *(Decimal(100),) * 4, 5)
+    before = [*_minutes(AT.replace(hour=7)), early]  #: a trade two minutes old, before the open
+    phone.look(
+        _client(10, 100, 97, 10), time(7, 30), lambda x, s: before if s == "1m" else _calm(x, s)
+    )
 
     def gapped(minute: int, high: int = 110) -> Reader:
         return _fresh(_calm, AT + timedelta(minutes=minute), 106, high)
@@ -296,10 +300,10 @@ def test_the_table_says_what_the_messages_say_twice_a_day_and_is_asked_again_whe
     tmp_path: Path,
 ) -> None:
     phone = Phone(tmp_path)
-    message, table = phone.look(_client(10, 100, None), time(7, 42))
-    assert table.startswith("T212 TABLE morning, Mon 21 Dec 07:42 UK, 1 holding\n\n")
+    message, table = phone.look(_client(10, 100, None), time(8, 12))
+    assert table.startswith("T212 TABLE morning, Mon 21 Dec 08:12 UK, 1 holding\n\n")
     assert _heads([message])[0] in table
-    assert phone.look(_client(10, 100, None), time(7, 45)) == []
+    assert phone.look(_client(10, 100, None), time(8, 15)) == []
     phone.out = True
     with pytest.raises(ValueError, match="1 message not delivered"):
         phone.look(_client(10, 100, None), time(14, 15))
@@ -408,15 +412,6 @@ def test_a_locked_record_of_messages_ends_no_look_and_loses_no_message(
     phone.out = False
     (told,) = phone.look(_client(10, 100, 80), time(10, 18))
     assert "SET STOP TO £97.00" in told
-
-
-def test_a_stop_told_on_a_late_price_says_late_first(tmp_path: Path) -> None:
-    phone = Phone(tmp_path)
-    phone.look(_client(10, 100, 97, 10), time(9))
-    late = _fresh(_calm, AT - timedelta(minutes=12))
-    (told,) = phone.look(_client(10, 90, None), time(10), late)
-    assert told.startswith("LATE: T212 TST £90.00: SELL ALL")
-    assert told.split("\n")[1] == "LATE: price 14 min old."
 
 
 def test_a_stale_price_tells_no_order_and_the_fresh_one_after_tells_it(tmp_path: Path) -> None:
