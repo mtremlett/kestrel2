@@ -66,7 +66,7 @@ def test_a_held_day_reanswered_in_another_unit_is_doubted_not_a_fault(tmp_path: 
     assert bars.daily(tmp_path / bars.LIVE, line)[4].close == Decimal(good)
     held = replace(line, symbol="2MUX")
     off = replace(held, splits=frozenset({(days[3], Decimal(100)), (days[6], Decimal(100))}))
-    given(off, sound | {3: bad, 4: bad, 5: bad})
-    for answer, day in (({3: "0.32375"}, 3), ({5: "0.32375"}, 5), (sound, 4)):
+    given(off, sound | {1: "60", 3: bad, 4: bad, 5: bad})
+    for answer, day in (({1: "100"}, 1), ({3: "0.32375"}, 3), ({5: "0.32375"}, 5), (sound, 4)):
         told, doubted = given(held, answer)
         assert not doubted and len(told) == 1 and f"2MUX on LSE: {days[day]}" in told[0]

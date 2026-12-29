@@ -29,8 +29,8 @@ def judged(
 ) -> tuple[str, bool]:
     """A daily bar's refusal named by line and day ("" when it is kept), and whether it is a
     doubted re-answer: never one a day given beside it agrees with, for then a whole stretch
-    stands off the store and either may be wrong. A recorded split, move or change of quote is not judged. `given` and
-    `order` are the write's own days; `row` is the day's held row, if any."""
+    stands off the store and either may be wrong. A recorded split, move or change of quote is
+    not judged. `given` and `order` are the write's own days; `row` the held day's, if any."""
     if bar.day in {d for d, _ in line.splits} | {d for d, _ in line.real_moves} | line.requoted:
         return "", False
     why = refusal(held, line, key, at, bar, source, given)
