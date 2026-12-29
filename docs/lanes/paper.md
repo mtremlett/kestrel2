@@ -757,3 +757,9 @@ six: not proven is never silence. Check: `tests/unit/test_conformance_parts_of_d
 The file `intraday-soak-on-paper` in the desk's folder trades the intraday machinery tests with the
 daily zoo off; the rehearsal rehearses it too (option: leave the rehearsal out, which would pass a
 day the desk then trades differently). Check: `tests/unit/test_running_notes_soak_switch.py`.
+
+## The evening's unproven parts of the day (28 Dec 2026)
+One message a day once every market trading has shut, silent with no order test on record. The
+hourly line's own list stays (option: drop it; not asked, and it is a second behaviour change).
+`conformance_tape.unproven` is the one rule for both; editing that file owes one extra paper order
+test (option: copy the rule, two homes). Check: `tests/unit/test_order_test_week.py`.
