@@ -2376,17 +2376,6 @@ on the 10 SimCity incident boxes planted in MONEY's book on desk/simcity.py,
 desk/simcity_incidents.py and tests/unit/test_simcity_incidents.py (15, 15 and 16 boxes against
 10 slots). A file named by a glob counts once per box for every tracked file it matches.
 
-## 28 Nov - rungs-rows-as-rules ticked; deleting the twins stays R-RUNNER-127 (coordinator 281)
-B4 asked for the rows proven identical, then the 19 `desk/eponymous_*.py` files deleted. Its check
-passes on main, but the files are still there: they are MONEY's, the zoo's daily rules import 11 of them,
-and the ladder's EPON set, promotion and the rulebook find their rules by them (1,623 lines, 925 of tests).
-Sessions handed the box ended empty (patterns 12, 22). Options: (a) widen the claim to the 19 files:
-refused by the 27 Nov ruling above (a lane box names only its lane's files) and still short of their
-readers; (b) carve one deletion box: the same refusal, plus a claim of hub files (G30); (c) tick B4
-for the half its lane can do, and leave the deletion to the builder's request R-RUNNER-127 that
-STATUS already names: chosen. Deleting code is not deleting data (git keeps it), so no hard line
-waits; it waits on the readers moving to the rows, after EPON's re-run.
-
 ## 28 Nov - desk/running.py split along its rounds (his 07:4x (g) and 15:1x "do it now", O79)
 MONEY ended money-small and money-time-gaps BLOCKED on PAPER's step file and its tests (15:10), and
 money-round-cap, R-MONEY-76 (zoo-own-side) and the resend all live in the step's rounds. Options: (a)
@@ -3595,3 +3584,11 @@ His words, Mon 28 Dec 2026: "increase to 50,000 in this time of development.", o
 
 His words, 29 Dec 2026: "Raise cap of open cards as necessary", on `max_open_plan_boxes`: 50 to 90, AHEAD 10 to 18 a running lane, so the uncarded urgent rows and a stack of cards for every lane fit. The 25 unmerged limit is unchanged.
 Check: tests/guards/test_ratchets.py::test_the_open_box_ceiling_never_falls_below_his_cap
+
+## 2026-12-29 - The four-line holding is invested in full, with no borrowing
+His words, 29 Dec 2026, typed in chat: "yes, invest the four-asset holding fully on paper, no borrowing", and to the recommendations beside it: "YES TO ALL. I trust your recommendations."
+On paper, this holding alone: its own buys leave the open-risk cap (3 in 100), which held it to about 30 in 100 of the pot, and the fifth a line, since equal risk puts some lines well over a fifth. Every other limit and every other buy is unchanged; its stops and the quarter-fall sale of the whole book stay. The 0.90 correlation limit stays, not covered by these words: VUAG is refused while IITU is held, and its money stays cash. The BALANCED switch is not placed until money-four-line-holding-is-bought-in-full is on main: a line bought small is not asked for again before the month end.
+Also: month-end changes within 2 in 100 of the pot are not traded; no fixed swing is forced on the whole book; pysystemtrade (GPL-3.0) is read for ideas, never copied into this public repository; broker and PC stay.
+Room: the 28 Nov tick note on rungs-rows-as-rules is removed; git keeps it.
+Check: gate: money-four-line-holding-is-bought-in-full
+
