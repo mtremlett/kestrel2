@@ -260,6 +260,7 @@ def _noted(
     the note that writes a step's row: the pretend side priced at the real stop's fill."""
     rows, differ, none = list[tuple[str, ...]]([HEAD]), list[str](), set[str]()
     rows += [(clock().isoformat(), LEFT_OVER, words, "", "") for words in settled]
+    tape.tape_begun(record).touch()  #: first: no record without it
     book._write(record, rows)  #: before the first order: the desk sees the run going
 
     def note(step: str, real: str) -> None:

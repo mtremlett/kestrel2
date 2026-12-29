@@ -72,6 +72,17 @@ def tape_end(record: Path) -> Path:
     )
 
 
+def tape_begun(record: Path) -> Path:
+    """The mark a run leaves beside its tape as it begins."""
+    return record.with_name(record.name.replace("trades-", "began-", 1))
+
+
+def killed(record: Path) -> bool:
+    """Whether the tape's run said it began and never that it ended: killed, or still going.
+    A tape that never said it began is not one."""
+    return tape_begun(record).exists() and not tape_end(record).exists()
+
+
 def keep(record: Path, clean: bool = False) -> None:
     """A run that did not finish clean keeps its tape under a name the pre-flight never reads
     (`failed-`): it still counts among the day's tries (made), never as the order test done."""

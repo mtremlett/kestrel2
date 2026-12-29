@@ -29,6 +29,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 from desk import audit, bars, collector, command, listing, venues
+from desk import conformance_tape as runs
 from desk.lines import TRADED
 from desk.running_notes import VENUES
 from desk.store import AGREE
@@ -82,7 +83,9 @@ def _order_test(data: Path, session: date) -> str:
         then.mkdir(parents=True)
         for tape in (data / home).glob("trades-*-*-*.csv"):
             if "".join(tape.stem.split("-")[-2:]) <= f"{morning:%Y%m%d%H%M}":
-                (then / tape.name).touch()
+                marks = (runs.tape_begun(tape), runs.tape_end(tape))
+                for kept in (tape, *(mark for mark in marks if mark.exists())):
+                    (then / kept.name).touch()
         return command._tested(Path(folder) / command.ROOT, morning.date())
 
 
