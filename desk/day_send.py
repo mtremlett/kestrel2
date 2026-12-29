@@ -8,6 +8,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from itertools import pairwise
 from pathlib import Path
 
 from desk import book, halt, handpark, paper, placing, risk, trend
@@ -127,10 +128,23 @@ def rule_refusal(
     if last and max(last) >= WRONG_UNIT_TIMES * min(last):
         why = f"its newest price is {last[-1]} after {last[0]}: its unit looks wrong"
         return f"{name}: not sent, {line.symbol} {why}", Blocker.GATE
-    if line.leverage == 5 and (murk := _unclear_trend(bars)):
-        said = f"{name}: not sent, {line.symbol} five times needs a clear trend: {murk}"
-        return said, Blocker.GATE
+    if line.leverage == 5:
+        if wild := _wild_market(line, bars):
+            return f"{name}: not sent, {line.symbol}: {wild}", Blocker.GATE
+        if murk := _unclear_trend(bars):
+            said = f"{name}: not sent, {line.symbol} five times needs a clear trend: {murk}"
+            return said, Blocker.GATE
     return None
+
+
+def _wild_market(line: Line, bars: Sequence[Bar]) -> str | None:
+    """Why a five-times line's market (its latest moves over its leverage) swings too much for a
+    buy, by the one swing rule (risk.five_times_refusal), or cannot be judged; None: calm."""
+    closes = [float(bar.close) for bar in bars[-risk.SWING_DAYS - 1 :]]
+    moves = tuple((b / a - 1) / line.leverage for a, b in pairwise(closes))
+    if len(moves) < risk.SWING_DAYS:
+        return f"{len(moves)} daily moves, under {risk.SWING_DAYS}: its swing cannot be judged"
+    return risk.five_times_refusal(Decimal(line.leverage), moves)
 
 
 def _unclear_trend(bars: Sequence[Bar]) -> str | None:
