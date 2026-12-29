@@ -1,7 +1,8 @@
 """kill - THE KILL SWITCH (EMG-02): one command, and the desk sends no new order, the broker
 cancels every order of the desk's still working, and the desk says so. The stops resting at
 the broker stay: nothing held is left unprotected. THE DRILL pulls the switch for real on a
-rehearsal desk at the pretend broker; only one that kept every promise goes on the record."""
+rehearsal desk at the pretend broker, and GOES FLAT on another, which must end with nothing
+held; only a drill that kept every promise goes on the record."""
 
 from __future__ import annotations
 
@@ -15,10 +16,10 @@ from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from desk import book
+from desk import book, goflat, venues
 from desk.book import Switch
 from desk.broker import Broker, Crash, Fault, Pretend
-from desk.lines import Line
+from desk.lines import TRADED, Line
 from desk.orders import Order, Refused, Sale, Settings
 from desk.store import Bar
 
@@ -82,11 +83,13 @@ def release(root: Path, at: datetime, why: str) -> None:
 
 
 def drill(root: Path, at: datetime) -> tuple[str, ...]:
-    """THE DRILL: every promise of the switch, tried on a rehearsal desk at the pretend
-    broker. If all were kept the drill goes on this desk's record, dated, and they are
-    named; one broken is an error naming it, and no drill is recorded."""
+    """THE DRILL: every promise of the switch and of go flat, each tried on its own rehearsal
+    desk at the pretend broker. If all were kept the drill goes on this desk's record, dated,
+    and they are named; one broken is an error naming it, and no drill is recorded."""
     with TemporaryDirectory() as scratch:
         promises = _rehearse(Path(scratch), at)
+    with TemporaryDirectory() as scratch:
+        promises |= _rehearse_flat(Path(scratch), at)
     broken = [promise for promise, kept in promises.items() if not kept]
     if broken:
         raise Failed(f"the kill switch's drill at {at:%Y-%m-%d %H:%M} UTC broke: {broken}")
@@ -163,6 +166,43 @@ def _rehearse(desk: Path, at: datetime) -> dict[str, bool]:
         "the desk said so": all(word in said.words() for word in ("ON", "drill-working")),
         "released, the desk sends again": _answer(desk, broker, orders[0], room) == "sent",
     }
+
+
+def _rehearse_flat(desk: Path, at: datetime) -> dict[str, bool]:
+    """A desk that holds one line under its stop sees the go-flat flag, and lives the desk's
+    own go-flat steps, one a minute for ten minutes of an open market. Each promise, kept?"""
+    held, new = [line for line in TRADED if (line.venue, line.currency) == ("LSE", "GBP")][:2]
+    before, opened = _open_market(held.venue, at)
+    bar = partial(Bar, open=Decimal(50), high=Decimal(51), low=Decimal(49), close=Decimal(51))
+    bars = tuple(bar(day=day, volume=1) for day in (before, opened.date()))
+    broker, room = Pretend({held: bars, new: bars}, {}), Settings(Decimal(10_000))
+
+    def buy(order_id: str, line: Line, session: date) -> Order:
+        return Order(order_id, line, 10, Decimal(50), Decimal(1), Decimal(45), session=session)
+
+    broker.open(before)
+    book.send(desk, broker, buy("drill-flat-held", held, before), room)
+    under_stop = broker.holdings() == broker.stops() == ((held.symbol, 10),)
+    broker.open(opened.date())
+    (desk / goflat.FLAG).touch()
+    for minute in range(10):
+        goflat.step(desk, broker, room, opened + timedelta(minutes=minute))
+    left = [n for _, n in (*broker.holdings(), *broker.stops()) if n]
+    answer = _answer(desk, broker, buy("drill-flat-buy", new, opened.date()), room)
+    return {
+        "go flat sold every share held": under_stop and not any(book.positions(desk).values()),
+        "go flat left no share and no stop at the practice broker": under_stop and not left,
+        "after go flat a new buy was refused": goflat.BY in answer,
+    }
+
+
+def _open_market(venue: str, at: datetime) -> tuple[date, datetime]:
+    """The moment the drill sells, at if the venue is open then, else its next open; and the
+    session before that moment's day, on which the rehearsal bought."""
+    days = venues.sessions(venue, at.date() - goflat.DAYS, at.date() + goflat.DAYS)
+    now = at if venues.open_at(venue, at) else None
+    now = now or next(o for d in days if d >= at.date() and (o := venues.hours(venue, d).open) > at)
+    return max(d for d in days if d < now.date()), now
 
 
 def _answer(desk: Path, broker: Broker, order: Order | Sale, room: Settings) -> str:

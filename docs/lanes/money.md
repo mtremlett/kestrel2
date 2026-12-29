@@ -796,3 +796,5 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 
 ### 2026-12-28 - the weekly line tells the gate's stopped signals limit by limit (money-weekly-line-says-what-each-limit-saved-or-cost)
 - A limit is the refusal's words without the order's name, its line's symbol and its numbers (a number naming a thing, as 200-day, stays). A mean of exactly nothing gets neither word. The gate's one mean over all limits is gone, its count stays. Options: keep the line's symbol (one limit then splits by line). Told only, no limit moves. Check: tests/unit/test_day_told_each_limit.py::test_each_limits_stopped_signals_are_told_apart_with_what_they_saved_or_cost.
+### 2026-12-29 - the monthly drill also goes flat (money-monthly-drill-also-sells-everything)
+- The one drill has a second rehearsal desk that raises the flag and lives goflat.step a minute apart for ten minutes of an open London market, `at` if open, else the next open. Options: a second drill with its own record (nobody would run it); this taken. Check: tests/unit/test_kill.py::test_the_drill_also_goes_flat_and_a_go_flat_that_sells_nothing_is_no_drill.
