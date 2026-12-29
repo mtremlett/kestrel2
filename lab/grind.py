@@ -16,7 +16,9 @@ its tries, its find and the file's size. The same asking at the same size takes 
 opens no kept rows; anything else goes as before, so other bars are still refused.
 
 The command's call is a short stretch (`GRIND_STRETCH`): that long in, and something new tried, it
-starts no further line, says it stopped, and the next call carries on."""
+starts no further line, says it stopped, and the next call carries on. Its walk ended, the command
+judges what is kept (`grid_queue.main`): each new find goes on the ladder's waiting list once, and
+a kept file that cannot be judged is named and ends the command red."""
 
 from __future__ import annotations
 
@@ -35,7 +37,15 @@ from desk import bars
 from desk.lines import Line
 from desk.spans import Timed
 from desk.store import Bar
-from lab import grid_search, history_bars, known_answers, search_waves, ticker_page, universe
+from lab import (
+    grid_queue,
+    grid_search,
+    history_bars,
+    known_answers,
+    search_waves,
+    ticker_page,
+    universe,
+)
 from lab.grid_search import Priced
 from lab.presets import STOP_BLOCKS
 
@@ -382,7 +392,8 @@ def _sealed(read: Callable[[Line], Sequence[object]]) -> Callable[[Line], Sequen
 
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
-    """`python -m lab.grind 500 [family ...]`: 500 settings this call in all, by wave."""
+    """`python -m lab.grind 500 [family ...]`: 500 settings this call in all, by wave; then what
+    is kept is judged for the ladder's waiting list."""
     known_answers.quiet()
     most, named = int(argv[0]), argv[1:]
     home = Path(env["KESTREL2_DATA"])
@@ -403,7 +414,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
         )
         + "\n"
     )
-    return 0
+    return grid_queue.main((), env)
 
 
 if __name__ == "__main__":

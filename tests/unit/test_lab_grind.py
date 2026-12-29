@@ -429,7 +429,7 @@ def test_the_grind_command_ends_its_stretch_in_five_minutes_and_the_next_carries
     monkeypatch.setattr(grind, "order", lambda _: lines)
     monkeypatch.setattr(history_bars, "database", lambda home: home)
     monkeypatch.setattr(history_bars, "Daily", lambda *_, **__: lambda _: walk)
-    monkeypatch.setattr(history_bars, "reader", lambda *_, **__: lambda _: ())
+    monkeypatch.setattr("lab.grid_queue.main", lambda *_: 0)  # these lines are not judged
     argv, env = ["1000", "price_vs_ema_vs_time"], {"KESTREL2_DATA": str(tmp_path)}
     assert grind.main(argv, env) == 0
     first = capsys.readouterr().out

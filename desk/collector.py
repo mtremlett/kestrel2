@@ -1,14 +1,15 @@
 """collector - THE FREE COLLECTOR: `python -m desk.collector`, run once a day (R-RUNNER-15). It
 asks the free tiers the desk already holds a key for, a few dozen calls a day, and keeps
 what they say before any use is made of it, because history a free tier does not keep cannot
-be bought back (BIC-06, DAT-01). Five kinds of fact land in the one store (the long database
+be bought back (BIC-06, DAT-01). Six kinds of fact land in the one store (the long database
 of desk.bars): a PRICE second opinion on each US line's last session (Massive, Tiingo; EODHD one
 London line a day), MACRO series (FRED, BLS, BEA, EIA), EARNINGS dates (Finnhub), a company's
-past QUARTERS of earnings (Alpha Vantage, desk.earnings_history) and NEWS with
-the moment each was published (Finnhub, Marketaux, GNews). Every answer is also kept raw and
-timestamped, under its source and subject. A PRICE is kept as the vendor told it and, beside
-that, turned once into its line's currency by the unit the broker lists the line in; one whose
-unit is not known is refused by name, and `prices` is the only reader of either (RB-362).
+past QUARTERS of earnings (Alpha Vantage, desk.earnings_history), its past DIVIDENDS (the same,
+desk.dividends) and NEWS with the moment each was published (Finnhub, Marketaux, GNews). Every
+answer is also kept raw and timestamped, under its source and subject. A PRICE is kept as the
+vendor told it and, beside that, turned once into its line's currency by the unit the broker
+lists the line in; one whose unit is not known is refused by name, and `prices` is the only
+reader of either (RB-362).
 
 A key is read from the environment as <NAME>_API_KEY and goes into an address and nowhere
 else: nothing prints or stores an address. A source with no key is skipped, saying which; one
@@ -40,7 +41,7 @@ from typing import Any, NamedTuple
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from desk import bars, earnings_history, listing, venues
+from desk import bars, dividends, earnings_history, listing, venues
 from desk.bars_parts import holding, named
 from desk.earnings_history import Fact as Fact  # its callers name it here
 from desk.lines import LINES
@@ -269,6 +270,14 @@ SOURCES = (
     Source("eodhd", "EODHD", PRICE, _eodhd, _tiingo_read, venue="LSE"),
     Source("alphavantage", "ALPHAVANTAGE", PRICE, _alpha, _alpha_read, venue="LSE"),
     Source("fred", "FRED", MACRO, _fred, _fred_read),
+    Source(  # here, well apart from its vendor's other calls
+        "alphavantage-dividends",
+        "ALPHAVANTAGE",
+        dividends.PAST_DIVIDEND,
+        dividends.asks,
+        dividends.facts,
+        bytes,
+    ),
     Source("fred-first", "FRED", FIRST_PRINT, _fred_first, _first_read),
     Source("bls", "BLS", MACRO, _bls, _bls_read),
     Source("eia", "EIA", MACRO, _eia, _eia_read),

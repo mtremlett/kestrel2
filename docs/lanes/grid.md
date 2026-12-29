@@ -796,3 +796,8 @@ runner (job on current main, wait set to the restart date plus 7 days).
 `... VUSA 4h` writes `combinations-LSE-VUSA-4h.json`; the walk's read-back counts day files only.
 grid-week, "always go with recommended": left to runner ops (restart on current main, re-date the
 wait to then plus 7 days); a lane touches no runner job.
+
+- 29 Dec 2026: lab.grind now ends by judging what is kept (`grid_queue.main`): finds listed once,
+  a file it cannot judge named and the command red. grid-week's held restart (his "always go with
+  recommended": restart the grid week job from current main, re-date its wait to restart + 7 days):
+  runner ops and docs/PLAN.md, neither a lane's; not done here, left to the runner.

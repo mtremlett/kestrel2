@@ -12,6 +12,8 @@ environment names (KESTREL2_DATA), with the desk's own capital and the pound's r
 adds the night's one record to the desk's folder, red or green. Its answer is the night in words,
 and the code is 0 for a green night, 1 for a red one. A deep run appends its words as one line to
 the deep record the pre-flight reads (`DEEP_RECORD`), `RED: ` first when it is red.
+A --full night first rehearses the restart and lost broker link drills (desk.drills): a broken
+one is named in its words and makes it red.
 
 THE DEEP RUN (--full, --soak) ends in named lines more, none left out (`DEEP`). STRESS: the saved
 history lived once in its true order through the money path, and the yardstick's worst days told,
@@ -40,7 +42,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TypeVar
 
-from desk import command, day, keeper, simcity, supervisor
+from desk import command, day, drills, keeper, simcity, supervisor
 from desk.broker import Pretend
 from desk.lines import TRADED, YARDSTICK, Line
 from desk.orders import Order, Sale, Settings
@@ -302,12 +304,15 @@ def main(
     if argv == ["--more"]:
         return _more(env, now)
     found = list[str]()  #: what the night finds broken, as it finds it: kept though it dies
+    broken = list[str]()  #: the drills' broken promises, apart from what the worlds find
     try:
+        broken += _drilled(argv, root, now)  #: before the worlds, so they cannot take them too
         red, said = _lived(argv, env, root, now, found)
     except Exception as died:
         late = isinstance(died, OutOfTime)
         if argv:
-            why = f"SIMCITY DIED{' RED' * bool(found)}, {now:%Y-%m-%d %H:%M} UTC: "
+            why = f"SIMCITY DIED{' RED' * bool(found or broken)}, {now:%Y-%m-%d %H:%M} UTC: "
+            why += "".join(f"{words} " for words in broken)
             why += f"BROKEN BEFORE IT DIED: {'; '.join(found)}. " * bool(found)
             why += f"{'TimeoutError' if late else type(died).__name__}: {died}"
             _keep(root, red=True, said=why)
@@ -316,8 +321,15 @@ def main(
             return 1
         raise
     if argv:
-        _keep(root, red=red, said=said)
-    return int(red)
+        _keep(root, red=red or bool(broken), said=" ".join((*broken, said)))
+    return int(red or bool(broken))
+
+
+def _drilled(argv: Sequence[str], root: Path, now: datetime) -> list[str]:
+    """A full night's two drills (desk.drills), each broken one printed as it is found."""
+    broken = drills.rehearse(root, now) if argv == ["--full"] else []
+    sys.stdout.write("".join(f"{words}\n" for words in broken))
+    return broken
 
 
 class OutOfTime(TimeoutError):
