@@ -780,6 +780,8 @@ Options: (a) sum each rule's percent of its own capital, (b) sum pounds a day ov
 - 29 Dec, g622 in two files (rungs-first-close-under-the-60-day-average-rows): its card's test name is the lane's only beside `lab/under_average.py`, and the one list takes parts only from a `block_own_` file. Options: (a) rule in the one, parts' table in the other; (b) widen the lane in `manifest.toml` (his alone). Took (a). Check: `test_a_lane_changes_only_its_own_files`.
 ### 2026-12-29 — the day a Turtle paper trade ends (rungs-turtles-first-system-rows, RB-1119)
 - Turtles' first system, 29 Dec (#8659): the box said the day a paper trade ends opens none and counts from the day after; the blind review blocked it. Options: (a) keep that and disclose it; (b) on that day open the other side's breakout and judge an upward buy by a downward trade's result. Took (b): the order the prices must have traded in; the same side again stays unopened.
+### 2026-12-29 — a gain before costs (rungs-every-answer-tells-its-gain-before-and-after-costs)
+- "The same holdings": (a) the same weights booked again at no cost, whole shares sized on the money then there; (b) the costed book's share counts repriced free, a second book. Took (a): one book code (canon B2); "costs took" holds a little sizing. Check: `test_every_answer_tells_its_gain_before_and_after_costs_and_that_they_are_assumed`.
 
 ### 2026-12-29 — the pot's list, frozen and judged once (rungs-pot-list-frozen-before-it-is-judged-once)
 - The command takes the data home from `KESTREL2_DATA`, so on the desk's PC it refuses until a list is
@@ -791,3 +793,5 @@ Options: (a) sum each rule's percent of its own capital, (b) sum pounds a day ov
 - A figure naming a signal line and a warm line: (a) refuse it; (b) ignore the warm bars. Took (a):
   his 13 Nov "please always go with recommended". Check:
   `test_signals_read_on_one_line_are_filled_on_the_market_the_author_held`.
+### 2026-12-29 — old answers from the mix (rungs-old-answers-from-the-mix-told-as-unproven, RB-1159)
+- Which kept answers are a catalogue rule's from the mix? His 13 Nov ruling: "please always go with recommended". Options: (a) every name the mix can be asked (`judge_catalogue.lacks` says none) but the four house ones and Grimes's ten, machinery tests under their own label; (b) only rules whose facts name another market. Took (a): no facts file is on main, so no rule is yet known to have the mix for its market. Only the telling changes; the kept rows and the paper desk's reading do not. Check: `test_a_rules_answer_from_the_ten_fund_mix_is_told_and_counted_as_unproven`.

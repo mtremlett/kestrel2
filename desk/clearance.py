@@ -32,6 +32,8 @@ BESIDE, CONFORMANCE = (
 )  #: its folder; its client ids, London's, the US's
 BEGUN, CLEAN, DIFFERS = "begun", "clean", "differs"  #: a check's result, as the record words it
 NOT_OURS = "not the desk's own"  #: how a finding words an order of anyone else's: the account's
+#: the other order test's stop: still not ours, but it parks its own line alone
+THEIR_TEST = f"the other order test's stop, {NOT_OURS}"
 #: how a finding words an own order on a held line the broker does not list for the desk
 ADRIFT = "the desk's own, on no line the broker lists for it: what it protects is not known"
 WORKING = frozenset({"MKT", "LMT"})  #: the kinds of own order that wait for a fill, not a stop
@@ -108,8 +110,19 @@ def differences(
         for o in settled
         if not (_working(o) and o.symbol in waiting)
     )
-    others = (*(_order(o, ADRIFT) for o in adrift), *(_order(o, NOT_OURS) for o in told.others))
+    others = _unowned(adrift, told.others, held, door)
     return (*holdings, *stops, *_off_level(ours, listings, levels), *idle, *others)
+
+
+def _unowned(
+    adrift: Iterable[Resting],
+    others: Iterable[Resting],
+    held: Mapping[str, int],
+    door: paper.Door,
+) -> tuple[str, ...]:
+    """Each order on no line the broker lists, then each of anyone else's, in words."""
+    theirs = (_order(o, THEIR_TEST if _other_test(o, held, door) else NOT_OURS) for o in others)
+    return (*(_order(o, ADRIFT) for o in adrift), *theirs)
 
 
 def _off_level(
@@ -204,8 +217,9 @@ def _waiting(
 
 def line_of(finding: str) -> str | None:
     """The line a finding names (its first word, the symbol); None for an order of anyone
-    else's, which is the account's, not any one line's."""
-    return None if finding.endswith(NOT_OURS) else finding.partition(":")[0].split()[0]
+    else's, which is the account's, not any one line's: save the other order test's stop."""
+    wide = finding.endswith(NOT_OURS) and not finding.endswith(THEIR_TEST)
+    return None if wide else finding.partition(":")[0].split()[0]
 
 
 def account_wide(found: Iterable[str]) -> tuple[str, ...]:
@@ -247,6 +261,12 @@ def _ours(
     stop = (o.action, o.kind) == ("SELL", "STP")
     selling = stop and o.client == str(door.client) and o.symbol in settling
     return not (_its_stop(o, beside) or o.client == mid_run or selling)
+
+
+def _other_test(o: Resting, held: Mapping[str, int], door: paper.Door) -> bool:
+    """At an order test's door, a stop of the other's, within the book the two share."""
+    mine = str(door.client)
+    return mine in CONFORMANCE and o.client != mine and _its_stop(o, held)
 
 
 def _its_stop(o: Resting, beside: Mapping[str, int]) -> bool:

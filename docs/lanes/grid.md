@@ -794,3 +794,11 @@ RSI length 2, band 20 and trend 200 stay the books'. Both get waves as well as w
 command that lists a ranged family lacks its wave. grid-week's held restart, his words "always go
 with recommended": restart the grid week job from current main, re-date its wait to restart + 7
 days. Runner ops and docs/PLAN.md, neither a lane's; not done here, left to the runner.
+
+### 2026-12-29 — which kept files are judged has its home beside the waves (RB-1114)
+
+`search_waves.kept_files`, order unchanged (by name). The waves' order is still to be built there:
+a fix touching `lab/grid_queue.py` is a third in ten changes, which only a pattern line in
+docs/FAILURE_PATTERNS.md (no lane's) lifts. So the order goes in `kept_files` alone.
+grid-week's held restart, his words "always go with recommended": restart from current main, wait =
+restart + 7 days; runner ops and docs/PLAN.md, neither this lane's; left to the runner.

@@ -64,6 +64,13 @@ def _kept(file: Path) -> tuple[Got, int]:
     return got, tries
 
 
+def kept_files(folder: Path) -> list[tuple[Path, list[str]]]:
+    """A folder's kept files by name, each with its venue, symbol and any frame as named; a
+    file named for no line is none."""
+    named = [(file, file.stem.split("-")[1:]) for file in sorted(folder.glob("*.jsonl"))]
+    return [(file, where) for file, where in named if len(where) in (2, 3)]
+
+
 def holding(held: Sequence[Priced]) -> float:
     """What holding made a year, first open to last close, less both legs."""
     grown = float(held[-1].close) / float(held[0].open) * (1 - LEG) ** 2
