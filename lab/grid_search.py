@@ -58,6 +58,8 @@ WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
     ),
     "parabolic_sar": tuple((s, c) for s in range(1, 21) for c in range(10, 51) if c >= s),
     "obv": tuple((n,) for n in range(2, 251)),
+    "connors_double_7": tuple((i, o) for i in range(2, 31) for o in range(2, 31)),
+    "connors_three_day_high_low": tuple((r, o) for r in range(1, 8) for o in range(2, 31)),
     "super_trend": tuple((n, m) for n in range(7, 22) for m in (20, 25, 30, 35)),
     "rel_volume_breakout": tuple(
         (n, tenths, h)
