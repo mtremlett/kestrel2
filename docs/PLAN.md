@@ -432,7 +432,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Seen failing: on 29 Dec the code kept a five-fold jump and a one-for-five split from the free archive beside the broker's prices, when planted.
   Done when: the test plants a sound bar, a five-fold jump and a one-for-five split from the free archive beside the broker's bars, and only the sound one is kept, the other two each named.
   {id: data-free-five-minute-price-far-off-held-refused; outcome: fl; goal: FL; files: desk/bars.py, desk/bars_parts.py, tests/unit/test_bars.py; evidence: his-2026-12-23; check: tests/unit/test_bars.py::test_a_free_sources_five_minute_price_far_off_the_held_ones_is_refused_and_named}
-- [ ] **The London pound-hedged bond funds, gilt funds and the cash fund the hundred pounds plan needs are on the research list, so their daily prices are fetched each night** Part of RB-517. The plan's core holds bonds hedged to the pound, and none of these lines is held.
+- [x] **The London pound-hedged bond funds, gilt funds and the cash fund the hundred pounds plan needs are on the research list, so their daily prices are fetched each night** Part of RB-517. The plan's core holds bonds hedged to the pound, and none of these lines is held.
   Must be true: the pound-hedged global bond funds, the short, ordinary and index-linked gilt funds and the sterling cash fund are each on the research list as a London line in pounds, none of them traded.
   Seen failing: on 29 Dec none of these lines was on the research list or the desk's list of lines.
   Done when: the test finds each of the six on the research list as a London line in pounds and none among the traded lines.
