@@ -41,6 +41,7 @@ from desk.day_parts import standing as standing
 from desk.day_send import _answer as _answer
 from desk.day_send import _holders as _holders
 from desk.day_send import _send as _send
+from desk.day_send import _working as _working
 from desk.day_send import refusal as refusal
 from desk.day_send import resting as resting
 from desk.day_send import resting_since as resting_since
@@ -505,16 +506,32 @@ def _orders(
     _blocked_week(root, archive, day, tell)
     watch = partial(_watch, root, archive, rates)  #: read again at each buy
     waiting = cache(partial(resting, root, broker, day))  #: read once, at the first buy
-    for d in (d for d in decided if d.action is Action.BUY):
-        line = due[d.symbol]
-        price = archive[line][-1].close, rates[line.currency]
-        args = (root, broker, d, line, price, settings, day, tell, watch, archive[line])
-        now = (live or {}).get(d.symbol)
-        made = book.intend(root, order_id_of(d), (d.strategy, d.symbol, d.day), archive[line][-1])
-        buy = _barred(d) if d.strategy in killed else _buy(*args, sent, now, waiting)
-        answer = _answer(root, day, buy)
-        book.chain(root, made, answer)
-        sent.append(answer)
+    thins = list[str]()  #: the buys flagged THIN, told together once the buys are done
+    try:  #: a round that dies part way still tells those already at the broker
+        for d in (d for d in decided if d.action is Action.BUY):
+            line = due[d.symbol]
+            price = archive[line][-1].close, rates[line.currency]
+            args = (root, broker, d, line, price, settings, day, tell, watch, archive[line])
+            now = (live or {}).get(d.symbol)
+            made = book.intend(
+                root, order_id_of(d), (d.strategy, d.symbol, d.day), archive[line][-1]
+            )
+            buy = _barred(d) if d.strategy in killed else _buy(*args, sent, now, waiting, thins)
+            answer = _answer(root, day, buy)
+            book.chain(root, made, answer)
+            sent.append(answer)
+    finally:
+        _thin_told(tell, thins, sent)
+
+
+def _thin_told(tell: book.Tell | None, thins: Sequence[str], sent: Sequence[book.Sent]) -> None:
+    """TRD-10: one message naming each flagged buy that filled or still works at the broker; a
+    refused one is not named."""
+    out = {a.order_id for a in sent if a.filled or _working(a.reason or "")}
+    if tell and (names := [name for name in thins if name in out]):
+        said = "expects under twice its" if len(names) == 1 else "each expect under twice their"
+        words = f"THIN: {', '.join(names)} {said} round-trip cost; sent anyway."
+        tell(f"thin {' '.join(names)}", words)
 
 
 def _strangers(
@@ -576,6 +593,7 @@ def _buy(
     round_: Sequence[book.Sent] = (),
     market: Decimal | None = None,
     waiting: Callable[[], Mapping[str, int]] | None = None,
+    thins: list[str] | None = None,
 ) -> book.Sent:
     """One rule's buy, sized on its own side's holdings (book.side, as the send gates it) at the
     line's last close and the day's rate, and its live price (market). Not bought, and said so: a
@@ -595,8 +613,8 @@ def _buy(
         return book.Sent(name, 0, str(refused), Blocker.GATE)
     except Disconnected as lost:  #: a resting buy not read: nothing is bought past it
         return book.Sent(name, 0, str(lost), Blocker.BROKER)
-    if tell and thin(order, expected_gain(bars, order)):  #: TRD-10: flagged, never skipped
-        tell(f"thin {name}", f"THIN: {name} expects under twice its round-trip cost; sent anyway.")
+    if thins is not None and thin(order, expected_gain(bars, order)):  #: TRD-10: never skipped
+        thins.append(name)
     looked = watch and watch(d.symbol)
     pounds, moves = looked or (None, None)
     stands = standing(root, day)
