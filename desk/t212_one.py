@@ -308,10 +308,12 @@ class _Look:
                 self.note(
                     "A sale was asked for with no price at its take-profit: that is put right"
                 )
+            else:
+                self.note(f"Take-profit {now.taken} was counted with no price at it: put right")
             if ask is not None and part:
                 least = ask.base * (3 - n) / 3
                 ask = replace(ask, leaves=max(ask.leaves, least)) if n else None
-            now = replace(now, taken=n, ask=ask, ended=ended, base=now.base if n else ZERO)
+            now = replace(now, taken=n, ask=ask, ended=ended)  #: the base stays: he may have sold
             if self.now.ended and n:
                 now = self._still_due(now, n)
         self.now = replace(now, hit=self._proof(n))
@@ -470,9 +472,15 @@ class _Look:
             elif not half:
                 base, held = now.base or s.held.shares, s.held.shares
                 left = min(now.ask.leaves, held) if now.ask else held
-                leaves = max(left - (hits - was) * base / 3, ZERO)
+                #: never more than a third a take-profit, what he sold on a count since
+                #: withdrawn counted in
+                leaves = max(left - (hits - was) * base / 3, base * (3 - hits) / 3)
                 kind = Kind.TWO if held - leaves > base / 2 else Kind.THIRD
-                now = replace(now, base=base, ask=Ask(kind, leaves, base, s.until or s.day))
+                due: Ask | None = Ask(kind, leaves, base, s.until or s.day)
+                if held <= leaves + PER_CENT * base:
+                    due = None
+                    self.note("That part is sold already: no more of it is asked")
+                now = replace(now, base=base, ask=due)
         self.now = now
 
     def asked(self) -> None:

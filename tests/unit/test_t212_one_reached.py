@@ -46,6 +46,21 @@ def test_a_third_is_asked_only_on_a_named_price_that_reached_the_take_profit() -
         assert now.order.kind is due, words
         assert ("104.60" in words) == (due is Kind.THIRD), words
 
+    #: he sold on the false count: that is said to be put right, and the third never asked again
+    for taken, left in ((1, D(20) / 3), (2, D(10) / 3)):
+        sold = Told()
+        sold.look("100")
+        sold.seen = replace(sold.seen, held=replace(HELD, shares=left))
+        sold.look("100")
+        assert sold.mind is not None
+        kept = packed(replace(sold.mind, taken=taken, base=D(10), ask=None))
+        kept.pop("hit", None)
+        sold.mind = unpacked(kept)
+        words = " ".join(text for _, text in sold.look("101").events)
+        assert "no price" in words, f"withdrawn unsaid: {words}"
+        now = sold.look("104.60")
+        assert now.order.kind not in (Kind.THIRD, Kind.TWO, Kind.ALL), "sold twice"
+
     told = Told()
     told.look("100")
     hit = told.look("104.60")

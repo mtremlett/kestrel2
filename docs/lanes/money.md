@@ -793,3 +793,5 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
   from the price now and the bars since the buy (after a later buy, the price now alone), and a
   sale it rested on is withdrawn in words (options: withdraw silently; keep it). With no plan read
   it cannot be told, so it waits for one. Check: tests/unit/test_t212_one_reached.py.
+  The shares it was reckoned on are kept, so a level proved again never asks for a third he
+  has sold already (options: ask again; forget the sale).
