@@ -38,21 +38,9 @@ ALARMS = (
     UNCLEAN,
     TROUBLE,
     RECOVERED,
-    "stop-refused",
-    "disagree",
-    "gap",
-    "stranger",
-    "halt",
+    *"stop-refused disagree gap stranger halt".split(),
 )
-#: A failed step's error names that say the broker link dropped or fell silent.
-DROPPED_LINK = (
-    "Disconnected",
-    "TimeoutError",
-    "ConnectionError",
-    "ConnectionRefusedError",
-    "ConnectionResetError",
-    "ConnectionAbortedError",
-)
+DROPPED_LINK = ("Disconnected", "Timeout", "Connection")  #: an error so named: the link dropped
 WHY = ((True, "the broker link dropped or fell silent"), (False, "a step of the desk failed"))
 OLDER = "older"  #: the name, before its day, of the one line for alarms of the days before it
 OLDER_SAID = "📭 {} older message{} never delivered, from {:%a %d %b}: see the record"
@@ -104,7 +92,7 @@ def _unrecorded(root: Path, now: datetime, post: messenger.Post) -> None:
     if any(r.day == today for r in day.records(root)[-1:]):
         return
     failed = [n.what.split() for n in notes(root) if n.at.date() == now.date()]
-    lost = {w[1] in DROPPED_LINK for w in failed if w[0] == TROUBLE and w[1][:1].isupper()}
+    lost = {w[1].startswith(DROPPED_LINK) for w in failed if w[0] == TROUBLE and w[1][:1].isupper()}
     if lost:
         why = " and ".join(said for link, said in WHY if link in lost)
         said = f"📅 Why today is not on record: {why}"
