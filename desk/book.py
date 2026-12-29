@@ -17,7 +17,7 @@ from functools import partial
 from pathlib import Path
 from types import MappingProxyType, ModuleType
 
-from desk import doubt, halt
+from desk import doubt, halt, venues
 from desk.book_fills import (
     _NONE,
     INC,
@@ -78,7 +78,7 @@ from desk.book_parts2 import (
     levels,
     rest,
 )
-from desk.broker import Broker, Crash, Disconnected, Report
+from desk.broker import Broker, Crash, Disconnected, Fill, Report
 from desk.halt import Blocker, Stopped
 from desk.lines import TRADED, Line
 from desk.orders import Order, Refused, Sale, Settings, gapped, gate, stop_under
@@ -242,7 +242,8 @@ def send(
     Every refusal names its blocker (Stopped). A place that fails unknown pulls the kill switch;
     one that disagrees halts buying and is told (tell). Given the book's standing, exposure,
     moves and the pounds traded, the gate also refuses a buy past a limit (orders.gate; None
-    checks nothing); a desk buy past its share of the capital is refused (O236 (d)).
+    checks nothing), and with the standing is given the fills of the day it trades (RB-1142); a
+    desk buy past its share of the capital is refused (O236 (d)).
     Ten orders in the last minute, the moments given or those the send kept, hold the next."""
     path = root / "sent_moments.csv"
     held = _held(order, _moments(path) if sent is None and now else sent, now)
@@ -269,6 +270,16 @@ def send(
     ) as lost:  #: placed and answered: the next send's collect judges its gap, whatever its line
         return Sent(order.order_id, filled, str(lost), Blocker.BROKER)
     return Sent(order.order_id, filled, report.reason, Blocker.BROKER if short else None)
+
+
+def _days_fills(root: Path, order: Order | Sale) -> tuple[Fill, ...]:
+    """The fills of the day the order trades: today for one dated today or, as the daily round
+    dates it, the venue's session before; else the day it is dated (RB-1142)."""
+    today = datetime.now(UTC).date()
+    day = order.session or today
+    if venues.sessions(order.line.venue, day, today) == (day, today):
+        day = today
+    return tuple(f for f in fills(root) if f.day == day)
 
 
 class _Held(Stopped):
@@ -333,7 +344,9 @@ def _cleared(
         try:
             mine = held if isinstance(order, Sale) else side(root, held, order.order_id)
             risk = at_risk(root, mine, order, kind)
-            gate(order, settings, {**mine, **below}, standing, exposure, moves, traded, risk)
+            bought = None if standing is None else _days_fills(root, order)
+            limits = standing, exposure, moves, traded, risk, bought
+            gate(order, settings, {**mine, **below}, *limits)
         except Refused as refused:
             raise Stopped(Blocker.GATE, str(refused)) from refused
         _unless_stopped(root, order)  #: read again, at the last moment before it goes
