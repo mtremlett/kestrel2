@@ -512,15 +512,10 @@ def _stale(order: Order | Sale, age: timedelta | None, bar: timedelta | None) ->
     )
 
 
-def _fresh(order: Order, age: timedelta | None, bar: timedelta | None) -> None:
-    """Refuses a buy whose price is stale (_stale), naming the line, the age and the bar."""
-    if stale := _stale(order, age, bar):
-        raise Refused(stale)
-
-
 def _priced(order: Order, age: timedelta | None, bar: timedelta | None) -> None:
     """Refuses a buy whose price is stale, at or under its stop, or far from the market."""
-    _fresh(order, age, bar)
+    if stale := _stale(order, age, bar):
+        raise Refused(stale)
     _above_stop(order)
     _near_market(order)
 
