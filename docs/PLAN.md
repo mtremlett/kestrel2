@@ -1064,7 +1064,7 @@ check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1,
   Done when: the named test leaves a run's file with no end mark and the morning check says no run is on record; with the end mark beside it, the same file counts. Existing tests that plant a finished run plant its end mark too.
   goal: FL
   {id: paper-order-test-that-died-is-not-done; outcome: fl; goal: FL; files: desk/command.py, tests/unit/test_command.py, tests/unit/test_command_preflight_warns.py, tests/unit/test_command_order_test_died.py; evidence: his-2026-12-19; check: tests/unit/test_command_order_test_died.py::test_an_order_test_with_no_end_mark_is_not_counted_as_done}
-- [ ] **A buy filled in part is stopped for the shares it got, even when the broker refuses to cancel the rest** Part of RB-249.
+- [x] **A buy filled in part is stopped for the shares it got, even when the broker refuses to cancel the rest** Part of RB-249.
   Must be true: when a buy is filled in part and the broker refuses the cancel of the rest, a stop for the shares actually filled rests at the broker before the desk goes on, and the refusal is still raised as before. A buy that filled nothing is given no stop.
   Seen failing: 29 Dec 2026, on main a buy of 26 with 10 filled whose cancel is refused ends at the refusal with no stop sent for the 10.
   Done when: the test plants that part fill and finds the stop for 10 shares sent and held by the broker, the larger stop then cancelled, and the refusal still raised.
