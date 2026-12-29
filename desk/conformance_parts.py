@@ -22,7 +22,7 @@ from desk.book_parts2 import swap
 from desk.broker import Broker, Crash, Disconnected, Fill, Pretend, Restopping
 from desk.command import CAPITAL
 from desk.command import ROOT as DESK
-from desk.conformance_tape import ROTA_FROM
+from desk.conformance_tape import ROTA_FROM, RUNS_HOME
 from desk.halt import Blocker, Stopped
 from desk.lines import LINES, REFERENCE, Line
 from desk.orders import Order, Refused, Sale, Settings, order_id_of, size
@@ -420,6 +420,14 @@ def _draw(rng: random.Random) -> tuple[tuple[int, ...], int]:
     return (*slots, 3, 3), moves
 
 
+def _unbought(lines: Sequence[Line], today: date, home: Path) -> Sequence[Line]:
+    """The lines the run's own book has not bought today: a run buys its line three times, all
+    the one send allows in a day (RB-1142). All bought: every line, and the send refuses."""
+    done = book.fills(home / RUNS_HOME)
+    bought = {f.symbol for f in done if f.day == today and f.quantity > 0}
+    return [x for x in lines if x.symbol not in bought] or lines
+
+
 def _turn(bars: Mapping[Line, Bar], fx: Mapping[str, Decimal], today: date) -> Line:
     """The session's line, by a written rota of the market's sessions, never by chance: of the
     plain lines the one that traded the most money, the dearest share in pounds, the cheapest,
@@ -462,7 +470,7 @@ def plan(
     first's ids would send nothing."""
     if not lines:
         raise ValueError("the broker lists no plain line of the market for the run to trade")
-    found = _found(lines, today, fx, home)
+    found = _found(_unbought(lines, today, home), today, fx, home)
     bars = {line: bar for line, (bar, _) in found.items()}
     line = _turn(bars, fx, today)
     rng = random.Random(seed)  # noqa: S311 - a drawn line and order, no secret

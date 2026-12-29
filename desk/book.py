@@ -248,7 +248,7 @@ def send(
     held = _held(order, _moments(path) if sent is None and now else sent, now)
     judged = partial(collect, lines=(*TRADED, order.line), settings=settings, tell=tell)
     try:  #: every broker read before the place: nothing placed by this send, it ends alone
-        limits = standing, exposure, moves, traded
+        limits = standing, exposure, moves, traded, (now or datetime.now(UTC)).date()
         order, report = _cleared(root, broker, order, settings, *limits, judged, tell, held)
     except _Held as waits:
         return Sent(order.order_id, 0, str(waits), Blocker.GATE)
@@ -310,6 +310,7 @@ def _cleared(
     exposure: Exposure | None,
     moves: Mapping[str, tuple[float, ...]] | None,
     traded: Decimal | None,
+    day: date,  #: the day the order is sent on
     judged: Callable[[Path, Broker], None],
     tell: Tell | None,
     hold: Sent | None = None,
@@ -333,7 +334,9 @@ def _cleared(
         try:
             mine = held if isinstance(order, Sale) else side(root, held, order.order_id)
             risk = at_risk(root, mine, order, kind)
-            gate(order, settings, {**mine, **below}, standing, exposure, moves, traded, risk)
+            today = tuple(f for f in fills(root) if f.day == day)  #: every side's (RB-1142)
+            owned = {**mine, **below}
+            gate(order, settings, owned, standing, exposure, moves, traded, risk, today)
         except Refused as refused:
             raise Stopped(Blocker.GATE, str(refused)) from refused
         _unless_stopped(root, order)  #: read again, at the last moment before it goes
