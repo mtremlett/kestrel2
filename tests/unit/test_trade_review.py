@@ -3,12 +3,12 @@
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
-from pathlib import Path
 
-from desk import book, book_parts2, trade_review
+from desk import trade_review
+from desk.book_fills import RoundTrip
 from desk.broker import Fill
 from desk.lines import LINES
-from desk.orders import Order
+from desk.orders import Charges, Order, Sale
 from desk.trade_review import (
     ClosedTrade,
     ReviewLine,
@@ -108,21 +108,25 @@ def test_a_weeks_counts_are_told_as_one_plain_sentence() -> None:
     assert "most often" not in week_told(WeekCounts(2, 0, None))
 
 
-def test_a_round_trip_is_reviewed_against_the_buy_and_sale_it_came_from(tmp_path: Path) -> None:
-    """RB-795: a closed trip on the ledger is judged by the names and size of its own orders."""
-    line = next(x for x in LINES if x.symbol == "IITU")
-    ref, price, sell_day = "20261201-rsi2-IITU", Decimal(37), date(2026, 12, 10)
+def test_a_round_trip_is_reviewed_against_the_buy_and_sale_it_came_from() -> None:
+    """RB-795: nothing calls the review; a closed trip from the book is judged by its orders."""
+    line = next(x for x in LINES if x.currency == "GBP")
+    buy_day, sell_day = date(2026, 12, 1), date(2026, 12, 10)
+    price, stop = Decimal(10), Decimal(9)
+    bought = Order("20261201-rsi2-X", line, 26, price, Decimal(1), stop, session=buy_day)
+    sold = Sale("20261210-rsi2-X", line, 26, session=sell_day)
+    costs = Charges(Decimal(2), Decimal(1), Decimal(0), Decimal(0), Decimal(0))
 
-    def judged(name: str, shares: int, on: date, paid: str) -> ReviewLine | None:
-        root = tmp_path / name
-        root.mkdir()
-        book_parts2.keep_size(root, Order(ref, line, 26, price, Decimal(1), Decimal(33)))
-        buy = Fill("b.01", ref, "IITU", shares, Decimal(paid), on)
-        sale = Fill("s.01", "20261210-rsi2-IITU-sale", "IITU", -shares, Decimal(40), sell_day)
-        book._record(root, [buy, sale])
-        return trade_review.judged(root, sale, buy)
+    def trip(shares: int, on: date) -> RoundTrip:
+        buy = Fill("e1", bought.order_id, line.symbol, shares, price, on)
+        sell = Fill("e2", sold.order_id, line.symbol, -shares, Decimal(11), sell_day)
+        return RoundTrip(buy, sell, Decimal(shares), costs, Decimal(shares) - costs.total)
 
-    kept = judged("kept", 26, date(2026, 12, 1), "37")
-    assert kept == ReviewLine("IITU", False, ())
-    late = judged("late", 10, date(2026, 12, 2), "37.90")
-    assert late == ReviewLine("IITU", True, ("entered late", "wrong size", "cost over model"))
+    kept = trade_review.of_trip(trip(26, buy_day), bought, sold, Decimal(3), Decimal(26))
+    assert (kept.entered, kept.exited) == (buy_day, sell_day)
+    assert (kept.shares, kept.cost, kept.risked) == (26, Decimal(3), Decimal(26))
+    assert trade_review.review(kept).broken is False
+    short = trip(10, date(2026, 12, 2))
+    late = trade_review.review(trade_review.of_trip(short, bought, sold, Decimal(2), Decimal(26)))
+    assert late.broken
+    assert late.causes == ("entered late", "wrong size", "cost over model")
