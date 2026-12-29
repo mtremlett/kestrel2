@@ -20,6 +20,7 @@ from lab import (
     judge,
     judge_catalogue,
     judge_counted,
+    judge_facts,
     judge_final,
     judge_results,
     judge_strategies,
@@ -57,6 +58,9 @@ def door() -> Door:
 @pytest.fixture(autouse=True)
 def _given(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """The board's rungs handed over proved and counted; no rule left registered."""
+    whole = {"market": "mix", "fill": "next open", "figures": "none printed"}
+    facts = {n.split("[")[0]: whole for n in judge_catalogue.fed()}
+    monkeypatch.setattr(judge_facts, "RULE_FACTS", facts)
     monkeypatch.setattr(jb, "_up", lambda: jb.BOARD_RUNGS)
     monkeypatch.setattr(judge_counted, "standing", lambda _: judge_counted.Standing("c" * 64))
     yield
