@@ -1141,7 +1141,7 @@ check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1,
   Seen failing: on 29 December 2026 the evening message named only the parts of each session not reached, so a week in which every order test traded one plain pound line read as fully proven.
   Done when: the test named in check: keeps a week of clean order tests on a plain line alone and the one message names geared and dollar lines, names only the dollar lines once a geared one is traded cleanly, and says nothing once all three kinds are.
   {id: paper-order-tests-name-kinds-of-line-untried; outcome: fl; goal: enabler; files: desk/order_test_week.py, tests/unit/test_order_test_week_kinds.py; evidence: his-2026-12-28; check: tests/unit/test_order_test_week_kinds.py::test_the_evening_names_the_kinds_of_london_line_no_clean_order_test_traded_this_week}
-- [ ] **A closed trade's review says that its cost and limits were not checked, so kept never means more than days and size** Part of RB-795.
+- [x] **A closed trade's review says that its cost and limits were not checked, so kept never means more than days and size** Part of RB-795.
   Must be true: each closed trade's message that judges its rule also says that cost and limits were not checked.
   Seen failing: on 29 December 2026 a closed trade was told as having kept its rules when only its days and its size had been looked at.
   Done when: the test named in check: closes a trade that followed its days and size, and the one message about it says the rules were kept and that cost and limits were not checked.
