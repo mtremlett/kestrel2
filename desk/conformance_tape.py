@@ -274,20 +274,33 @@ def _stalled(market: str, begun: datetime | None, now: datetime) -> timedelta | 
 
 def unproven(root: Path, now: datetime) -> list[tuple[str, str]]:
     """Each market's thirds of its session no clean run was begun in within PROVEN_FOR."""
-    proven = set[tuple[str, int]]()
+    done = _reached(root, lambda when: now - when < PROVEN_FOR)
+    return [part for part in _parts() if part not in done]
+
+
+def proven_today(root: Path, now: datetime) -> list[tuple[str, str]]:
+    """Each market's thirds of its session a clean run begun on now's UK day was begun in."""
+    today = venues.uk_time(now).date()
+    done = _reached(root, lambda when: venues.uk_time(when).date() == today)
+    return [part for part in _parts() if part in done]
+
+
+def _parts() -> list[tuple[str, str]]:
+    return [(market, part) for market in MARKETS for part in SESSION_THIRDS]
+
+
+def _reached(root: Path, counts: Callable[[datetime], bool]) -> set[tuple[str, str]]:
+    """The thirds a clean run was begun in, of the runs whose moment counts."""
+    reached = set[tuple[str, str]]()
     for at, market, said in _rows(root):
         when = datetime.fromisoformat(at)
-        if not (_clean(said) and now - when < PROVEN_FOR):
+        if not (_clean(said) and counts(when)):
             continue
         if hours := venues.open_at(MARKETS[market], when):
             third = len(SESSION_THIRDS) * (when - hours.open) // (hours.close - hours.open)
-            proven.add((market, min(third, len(SESSION_THIRDS) - 1)))  #: the auction is the close's
-    return [
-        (market, part)
-        for market in MARKETS
-        for third, part in enumerate(SESSION_THIRDS)
-        if (market, third) not in proven
-    ]
+            last = len(SESSION_THIRDS) - 1  #: the auction is the close's
+            reached.add((market, SESSION_THIRDS[min(third, last)]))
+    return reached
 
 
 def told(root: Path, now: datetime) -> str:
