@@ -1,6 +1,6 @@
 """judge_told - WHAT IS SAID BESIDE A STRATEGY'S FINAL ANSWER, information and never a gate: its
-gain before and after costs, its worst fold (canon B6), the largest account the volume of the lines it trades would carry, and how
-often random entries did as well (`random_entry`).
+gain before and after costs, its worst fold (canon B6), the largest account the
+volume of the lines it trades would carry, and how often random entries did as well (`random_entry`).
 
 All are read from the one daily book every rung is asked of, at that book's own costs; the gain
 before costs alone is from the same holdings booked at none."""
@@ -12,7 +12,7 @@ from datetime import date
 from decimal import Decimal
 from itertools import combinations
 from math import isfinite
-from typing import NamedTuple
+from typing import NamedTuple, override
 
 import numpy as np
 from numpy.typing import NDArray
@@ -45,6 +45,7 @@ class Printed(NamedTuple):
 class _Free(Holdings):
     """The same strategy with every trade free: its holdings, days and prices, no cost charged."""
 
+    @override
     def book(self, capital: int, costs: Costs, held: NDArray[np.int64] | None = None) -> Book:
         """Its one daily book at no cost, whatever costs are asked."""
         return super().book(capital, Costs(0, 0, 0), held)
@@ -89,7 +90,8 @@ class Told(NamedTuple):
                 f"costs took {free - net:.2%} a year"
             )
         return (
-            f"; told: {paid} (costs assumed from the desk's table, none measured), worst fold {fold}, capacity {pounds}, edge gone at {gone}, "
+            f"; told: {paid} (costs assumed from the desk's table, none measured), "
+            f"worst fold {fold}, capacity {pounds}, edge gone at {gone}, "
             f"left after the market {left}, since printed {since}"
             + f"; {self.walk}" * bool(self.walk)
             + f"; {self.random or 'random entries: unread'}"
