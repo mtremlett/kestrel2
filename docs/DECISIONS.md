@@ -3582,7 +3582,7 @@ His words, Mon 28 Dec 2026: "increase to 50,000 in this time of development.", o
 
 ## The open-card cap is 90 (Tue 29 Dec 2026)
 
-His words, 29 Dec 2026: "Raise cap of open cards as necessary", on `max_open_plan_boxes`: 50 to 90, AHEAD 10 to 18 a running lane, so the uncarded urgent rows and a stack of cards for every lane fit. The 25 unmerged limit is unchanged.
+His words, 29 Dec 2026: "Raise cap of open cards as necessary" (O880), on `max_open_plan_boxes`: 50 to 90, AHEAD 10 to 18 a running lane; then 108, 18 for a sixth, LIBRARY (O898). The 25 unmerged limit is unchanged.
 Check: tests/guards/test_ratchets.py::test_the_open_box_ceiling_never_falls_below_his_cap
 
 ## 2026-12-29 - The four-line holding is invested in full, with no borrowing

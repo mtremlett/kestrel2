@@ -13,17 +13,18 @@ phase.
 
 ---
 
-## The five lanes
+## The six lanes
 
-Five lanes of sessions run side by side on the operator's PC, day and night, up to twelve
+Six lanes of sessions run side by side on the operator's PC, day and night, up to twelve
 sessions at once: MONEY and DATA three each, PAPER, GRID and RUNGS two each (his rulings,
-13 November 2026, `docs/DECISIONS.md`). A lane's session edits only the files its lane
+13 November 2026, `docs/DECISIONS.md`), and LIBRARY one
+(O898, `docs/lanes/library.md`). A lane's session edits only the files its lane
 owns, and of those only its claim. Each lane's parts of the shared documents are its
 section of `docs/STATUS.md`, its book here, its table in `docs/SCOREBOARD.md` and its own
 decisions in `docs/lanes/<lane>.md`, which only it may change. Each lane's book sits inside
 the phase it belongs to: DATA in
 phase 1, MONEY in phase 2, PAPER in phase 3 (begun alongside phase 2, his ruling), GRID
-and RUNGS in phase 4. So two lanes' pull requests never touch the same lines, and GitHub
+and RUNGS in phase 4, LIBRARY after them. So two lanes' pull requests never touch the same lines, and GitHub
 merges neither until it holds the other.
 
 | lane | owns |
@@ -33,6 +34,7 @@ merges neither until it holds the other.
 | DATA | `desk/lines.py`, `venues.py`, `archive.py`, `store.py`, and the research list it registers; `tests/scenes/rehearsal.py`; their unit tests |
 | GRID | `lab/cell.py`, `lab/batch.py` and the grid engine it registers; their `tests/unit/test_lab_*.py` |
 | RUNGS | `lab/rung.py` and the rungs it registers; their `tests/unit/test_lab_*.py` |
+| LIBRARY | the strategy libraries' rows (`lab/cards/kaufman_*`, `QS-*`, `PWB*`, `luk_*`) and the modules it registers; their tests |
 
 The table is a summary; `manifest.toml` is the source the check enforces (its `[lanes]`
 table, and each lane's heading over its modules). A lane's branch that changes any other
@@ -2268,6 +2270,10 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   Measured on main: 0 of 147 card rows say their author's fill time and printed figures on a sheet at d9c28b5c2.
   Done when: the test named in check: runs the nightly note with a sheet lacking both points and reads 0 whole and both named; with both it reads 1 whole; with another fill time the row is loose on the fill alone; a page left out is refused by name.
   {id: rungs-rule-sheets-say-fill-time-and-printed-results; outcome: ag; goal: enabler; files: lab/rule_sheet.py, tests/unit/test_lab_rule_sheet.py, tests/unit/test_lab_rule_sheet_facts.py; evidence: his-2026-12-29; check: tests/unit/test_lab_rule_sheet_facts.py::test_the_nightly_note_counts_the_sheets_that_say_the_fill_time_and_the_printed_results}
+
+### The library lane's book
+
+- [x] **The library lane has its book, its files and its decisions (O898)**
 
 ## Phase 5 — the edge
 
