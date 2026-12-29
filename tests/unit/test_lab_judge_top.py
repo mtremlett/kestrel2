@@ -34,6 +34,7 @@ NOW, FX = datetime(2026, 12, 21, 23, tzinfo=UTC), Decimal("0.8")
 AFTER = datetime(2026, 6, 19, 2, tzinfo=UTC)  #: the night after the planted days' last session
 DAYS = [d for d in (date(2024, 1, 1) + timedelta(n) for n in range(900)) if d.weekday() < 5]
 BLEND, DUAL = "trend blend", "dual momentum"
+NONE: dict[str, list[str]] = {"choppy": [], "high swing": []}
 
 
 def _door(line: Line) -> Sequence[Bar]:
@@ -77,12 +78,14 @@ def _none(home: Path, name: str, why: str) -> None:
 
 
 def test_each_weather_takes_its_own_best_five_and_never_a_filler() -> None:
-    """Seven earn in up weather, two in down; one at nothing and one below it take no place."""
+    """Seven earn in up, two in down, none else; one at nothing and one below take no place."""
     got = {f"s{n}": {"up": n + 1.0} for n in range(7)}
     got["s0"]["down"], got["s6"]["down"] = 9.0, 0.5
     got |= {"flat": {"up": 0.0, "down": 0.0}, "loses": {"down": -1.0}}
-    assert judge_top.best(got) == {"up": ["s6", "s5", "s4", "s3", "s2"], "down": ["s0", "s6"]}
-    assert judge_top.best({}) == {"up": [], "down": []}
+    assert (
+        judge_top.best(got) == {"up": ["s6", "s5", "s4", "s3", "s2"], "down": ["s0", "s6"]} | NONE
+    )
+    assert judge_top.best({}) == {"up": [], "down": []} | NONE
 
 
 def test_only_the_hard_stops_and_an_unfinished_or_unproven_answer_keep_a_strategy_out() -> None:
@@ -117,7 +120,7 @@ def test_a_ranked_strategy_buys_one_share_a_line_though_luck_refused_it(home: Pa
     (desk / PREFLIGHTS).write_text("PREFLIGHT Mon 21 Dec: NO-GO. y.\n")
     _none(home, BLEND, "NO-GO")
     (desk / PREFLIGHTS).unlink()
-    other = {"weather": "down"}, {"day": "2026-06-17"}
+    other = {"weather": "down"}, {"weather": "warming"}, {"day": "2026-06-17"}
     for change in other:
         kept.write_text(json.dumps(row | change) + "\n", encoding="utf-8")
         _none(home, BLEND, "no pass and no trial")
@@ -222,8 +225,8 @@ def test_the_nightly_note_opens_with_the_kinds_short_of_five(
     _answer(home, BLEND, "luck")
     judge_top.main(home, _door, NOW)
     head = capsys.readouterr().out.splitlines()[0]
-    assert "2 of 2 kinds of weather short of five: up needs 4, down needs 5;" in head
-    full = {"up": [BLEND] * judge_top.PLACES, "down": []}
-    assert judge_top.short(full) == "1 of 2 kinds of weather short of five: down needs 5"
+    assert "4 of 4 kinds of weather short of five: up needs 4, down needs 5, choppy needs 5" in head
+    full = dict.fromkeys(judge_top.WEATHERS, [BLEND] * judge_top.PLACES) | {"down": []}
+    assert judge_top.short(full) == "1 of 4 kinds of weather short of five: down needs 5"
     full["down"] = full["up"]
-    assert judge_top.short(full) == "0 of 2 kinds of weather short of five"
+    assert judge_top.short(full) == "0 of 4 kinds of weather short of five"
