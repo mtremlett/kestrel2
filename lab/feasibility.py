@@ -23,14 +23,13 @@ from desk.command import CAPITAL
 from desk.drills import DRILLS, DRILLS_KEPT
 from lab import judge_catalogue, judge_trial
 from lab.judge_final import VERDICTS, passed_strategies
+from lab.judge_pot import FROZEN_LIST, POT_VERDICTS
 from lab.ladder_table import NL
 
 NEEDED = 3  #: ladder-passed rules asked before A-GATE paper
 POUNDS_A_DAY = Decimal(100)  #: the A-GATE's average net pounds a day (AG-01)
 TARGET = POUNDS_A_DAY / CAPITAL * 100  #: the same as a percent a day of the desk's capital
 GATE_DRILL_DAYS = 30  #: a drill counts for this long (G2 (5))
-POT_LIST = Path("judge", "pot_list.json")  #: the pot's frozen list, under KESTREL2_DATA
-POT_VERDICTS = Path("judge", "pot_verdicts.jsonl")  #: its kept verdicts, a row a line
 POT_COSTS = 2  #: the pot is judged paying at least this many times the true costs (G2 (3))
 #: the drills the A-GATE asks: those the full night rehearses, and the backup's restore
 GATE_DRILLS = (*(name for name, _ in DRILLS), "restore a backup")
@@ -173,7 +172,7 @@ def gate(
 
 
 def _pot(listed: PotList | None, newest: PotVerdict | None) -> Criterion:
-    """Criterion three: the newest kept verdict is of the frozen list, since, dear and passed."""
+    """Criterion three: the verdict that speaks is of the frozen list, since, dear and passed."""
     met = False
     if listed is None:
         why = "no list is frozen"
@@ -219,9 +218,14 @@ def _verdict(text: str, where: str) -> PotVerdict:
     return PotVerdict(on, books, costs, luck, over, inside, passed)
 
 
+def _weight(row: PotVerdict) -> tuple[bool, date]:
+    """Which verdict speaks: one at the costs asked before a cheaper one, then the newer."""
+    return row.times_true_costs >= POT_COSTS, row.day
+
+
 def pot_judged(data: Path) -> Criterion:
     """Criterion three from the kept records; a file that cannot be read is a fault, never met."""
-    path = data / POT_LIST
+    path = data / FROZEN_LIST
     if not path.exists():
         return _pot(None, None)
     text = path.read_text(encoding="utf-8")  # bounded: one list, frozen once
@@ -231,7 +235,8 @@ def pot_judged(data: Path) -> Criterion:
         with kept.open(encoding="utf-8") as record:  #: it only grows: a line at a time
             for number, line in enumerate(record, 1):
                 row = _verdict(line, f"{kept.name}:{number}")
-                if newest is None or row.day >= newest.day:
+                # a later, cheaper judging never hides the one at the costs asked
+                if newest is None or _weight(row) >= _weight(newest):
                     newest = row
     return _pot(PotList(frozen, books), newest)
 
