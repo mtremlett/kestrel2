@@ -13,60 +13,18 @@ settled entries into one short summary entry; git keeps every word.
 The fast engine (`lab/grid.py`) is a second implementation of the five rules: it stays only while a
 parity test shows it holds what the desk's engine holds, and raises `TooClose` where unsure. Git has the full entry.
 
-### 2026-11-13 — the unit of work on the grid: one record, whichever engine answered
+### 2026-11-13 — the unit of work on the grid: one record, whichever engine answered (folded)
 
-**Decided.** A cell's trades (`lab/cell.py`) now come from the grid engine's answer, and from
-the desk's own engine whenever the grid refuses (`TooClose`). The record is the same record
-either way, and the same as before the change.
+A cell's trades come from the grid engine, and from the desk's own engine only on a refusal
+(`TooClose`); any other error fails the cell loudly. The record does not say which engine
+answered. A change to the grid's file changes every key; numpy's version is pinned, not in the
+key. Git has the full entry.
 
-**The choices, and why.**
-- *Does the record say which engine answered?* Options: mark each record "grid" or "desk";
-  say nothing. Chosen: nothing. The grid is kept only while it holds what the desk holds, so
-  the answer does not depend on who gave it, and two records with one key must be one
-  result. A count of refusals belongs to a pass's log, when a pass exists.
-- *What goes to the desk's engine.* Only a refusal. Any other error from the grid is a
-  fault and fails the cell loudly (the batch records it and carries on); the desk's engine
-  never hides it. A test holds this.
-- *The code version.* The grid's file is reached through the cell's imports, so a change to
-  the grid changes every key and every result is run again. numpy's own version is not in
-  the key; it is pinned in `requirements.txt`.
-- *Trades from positions.* The grid answers "in or out after each bar", so a trade is now
-  the day the position turns in and the day it turns out, on both paths; the desk's
-  decisions are first read into the same in-or-out list.
+### 2026-11-13 — a cell names its line and venue (R-DATA-1, folded)
 
-**Evidence.** The test was seen failing first (the cell never asked the grid). It runs each
-of the five rules on three golden series: on the long walk the desk's engine is never
-asked; on each of the two jumpy series it is asked exactly once, for the Supertrend cell
-the grid refuses; every trade day is the golden one. A blind review rebuilt the old code
-from the diff and compared 88,815 cells (5,921 series, five rules, three windows each, each
-once as it runs and once with the grid made to refuse): no difference and no error;
-nothing blocking. Its test gap (any error, not only a refusal, could have been sent to the
-desk's engine unseen) is closed and was seen failing; the rest is in `docs/STATUS.md`.
-Twenty deliberate breaks of the new code: nineteen caught, the twentieth being that same
-gap, caught since. Measured from outside the repository on 4,000 days: a cell about 25 ms
-for any of the five rules, where the desk's engine alone took 90 to 100 ms; 17 ms of the
-25 is reading the line's prices in, paid again by each cell.
-
-### 2026-11-13 — a cell names its line and venue (R-DATA-1)
-
-**Decided.** A cell holds the whole `Line`, not symbol plus venue. Options: the Line; two
-strings. Chosen the Line: the data lane asked for it, the first rung needs the line's facts
-(currency, leverage, UK tax) to price a trade, and they then have one home.
-- A cell does not check its line against the research list. Options: check membership; trust
-  the typed Line. Chosen the latter: checking would put the list inside every result's code
-  version, so adding one ticker would re-run every kept cell; a line with no stored prices
-  already fails its own cell loudly and the rest carry on.
-- A symbol alone is still accepted, meaning one of the twenty. Options: break the rungs
-  lane's tests, which this lane may not edit; hold the change until they move, which they
-  cannot do first; accept both for now and ask them to move (R-GRID-2). Chosen the last; the
-  door is named as temporary in the code.
-- The journal names a cell by strategy, symbol, venue and window; a kept record is found by
-  those plus the code and data versions. The line's other facts are not written: the days a
-  rule bought and sold do not depend on them.
-
-**Evidence.** Four deliberate breaks, each caught and undone: every line read from the US
-folder; the journal leaving the venue out; a kept record never found; a cell given a line
-quietly taking the trading line of the same symbol. Blind review, nothing blocking.
+A cell holds the whole `Line` and does not check it against the research list, so adding a ticker
+re-runs no kept cell. A symbol alone still means one of the twenty, a temporary door (R-GRID-2).
+The journal names a cell by strategy, symbol, venue and window. Git has the full entry.
 
 ### 2026-11-13 — the grid lane's open boxes ordered for the runner (#71)
 
