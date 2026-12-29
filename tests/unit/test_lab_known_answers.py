@@ -4,6 +4,7 @@ and the watch that says when a rung answers every real strategy alike."""
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -347,6 +348,11 @@ def test_a_run_whose_ladder_changed_under_it_is_not_kept(
     assert not list(tmp_path.rglob("*"))
 
 
+def _unmeasured_cut(capsys: pytest.CaptureFixture[str]) -> str:
+    """What was said, less the count of rungs measured alone while none is."""
+    return re.sub("; 0 of 12 rungs measured alone.*", "", capsys.readouterr().out)
+
+
 def test_the_morning_line_is_green_only_on_last_nights_run_of_this_ladder(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -354,7 +360,7 @@ def test_the_morning_line_is_green_only_on_last_nights_run_of_this_ladder(
 
     def line(now: datetime = READ) -> tuple[int, str]:
         code = answers_watch.main(["morning"], tmp_path, now)
-        return code, capsys.readouterr().out
+        return code, _unmeasured_cut(capsys)
 
     assert line() == (2, "KNOWN ANSWERS NOT RUN, last run never\n")
     known_answers.keep(tmp_path, judge_counted.mark(), (), NIGHT)
@@ -374,7 +380,7 @@ def _morning(home: Path, capsys: pytest.CaptureFixture[str], day: int) -> tuple[
     """The 07:15 read `day` days after the first, its planted books answered that night."""
     known_answers.keep(home, judge_counted.mark(), (), NIGHT + timedelta(days=day))
     code = answers_watch.main(["morning"], home, READ + timedelta(days=day))
-    return code, capsys.readouterr().out
+    return code, _unmeasured_cut(capsys)
 
 
 def test_a_rung_that_refused_every_real_strategy_is_a_look_never_green_nor_red(
@@ -468,8 +474,29 @@ def test_the_watch_names_a_rung_that_answers_every_real_strategy_alike(
     ]
 
 
-def test_the_watch_says_so_when_no_strategy_has_been_judged(
+def test_the_watch_names_each_rung_whose_planted_rates_are_not_measured(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Nothing kept is none of twelve. Eleven rows, luck's from an older ladder and none for walk:
+    ten, both named, and a measured rung's two figures in the long form."""
     assert answers_watch.main([], tmp_path) == 2
-    assert capsys.readouterr().out.startswith("0 real strategies' newest answers read, 0 from")
+    said = capsys.readouterr().out
+    assert said.startswith("0 real strategies' newest answers read, 0 from")
+    assert "0 of 12 rungs measured alone" in said
+    path = tmp_path / answers_watch.KEPT_RUNG_RATES
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rates = {"refuse": [97, 101], "pass": [53, 103]}
+    rows = [
+        {"ladder": "older" if r.name == "luck" else judge_counted.mark(), "rung": r.name} | rates
+        for r in judge_board.BOARD_RUNGS
+        if r.name != "walk"
+    ]
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    assert answers_watch.main(["morning"], tmp_path) == 2
+    said = capsys.readouterr().out
+    assert "10 of 12 rungs measured alone, not measured: luck, walk" in said
+    answers_watch.main([], tmp_path)
+    lines = capsys.readouterr().out.splitlines()[:-1]
+    figures = "refused 97 of 101 planted to refuse, passed 53 of 103 planted to pass"
+    assert f"chance measured alone: {figures}" in lines
+    assert not any(x.startswith(("luck measured", "walk measured")) for x in lines)
