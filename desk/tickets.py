@@ -17,6 +17,7 @@ from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 from desk import book, day_parts, incubation, trend, venues
 from desk.book_parts import add
@@ -229,15 +230,21 @@ def trade(
             sent.append(_answer(root, told[0], answer))
 
 
+def _said(answer: Mapping[str, Any]) -> tuple[object, ...]:
+    """An answer's verdict, ladder and rungs passed or failed: not its day, not its figures."""
+    rungs = {name: kept[0] for name, kept in answer.get("rungs", {}).items()}
+    return answer.get("verdict"), answer.get("ladder"), rungs
+
+
 def _unlike(given: Handed, one: Ticket) -> tuple[str, Blocker] | None:
     """Why a strategy's ticket buys nothing: its own prices were late when it was made, or the board
-    has answered it again since."""
+    has since answered it otherwise, or keeps no answer."""
     if one.fills_at != FILL_MOMENTS[0]:
         words = f"it buys at the {one.fills_at}, and the desk cannot yet buy at the close"
         return words, Blocker.GATE
     if one.late is not None:
         return f"its own prices were late, its lines are those of {one.late}", Blocker.UNREAD
-    if given.newest.get(one.strategy) == one.answer:
+    if (new := given.newest.get(one.strategy)) and _said(new) == _said(one.answer):
         return None
     return "its newest answer is not the one its ticket was made on", Blocker.GATE
 

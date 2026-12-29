@@ -234,12 +234,11 @@ def test_a_line_falling_against_the_trend_filter_is_refused_as_every_buy_is(home
     _refused(home, DAYS[1], "SGLN closed under its 200-day average")
 
 
-@pytest.mark.parametrize("newer", [ANSWER | {"verdict": "refused"}, ANSWER | {"judged": "later"}])
-def test_nothing_is_bought_once_the_strategy_has_a_newer_answer(
-    home: Home, newer: Mapping[str, object]
-) -> None:
-    home.answer(newer, BLEND)
+def test_a_newer_refusal_buys_nothing_and_a_newer_day_alone_still_buys(home: Home) -> None:
+    home.answer(ANSWER | {"verdict": "refused"}, BLEND)
     _refused(home, DAYS[1], "its newest answer is not the one its ticket was made on")
+    home.answer(ANSWER | {"judged": "later"})
+    assert home.round(DAYS[1])[0].filled == 1
 
 
 def test_a_strategy_with_no_kept_answer_buys_nothing(home: Home) -> None:
