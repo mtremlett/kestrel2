@@ -23,6 +23,7 @@ from desk import (
     day_send,
     goflat,
     keeper_live,
+    kill,
     paper,
     placing,
     restop,
@@ -136,6 +137,7 @@ def test_every_stop_of_both_markets_is_moved_before_a_round_waits_its_twenty_sec
     monkeypatch.setattr(
         placing.Paper, "restop", lambda _, name, level, *__: moved.append((name, level, clock[0]))
     )
+    kill.drill(tmp_path, now)  # the day's own, which really goes flat: before the stand-in below
     monkeypatch.setattr(watch, "look", lambda *_, **__: watch.Look(now, (), {}))
     monkeypatch.setattr(running, "_collect", lambda *_: passes.append(("fills", clock[0])))
     monkeypatch.setattr(goflat, "step", lambda *_, **__: passes.append(("flat", clock[0])))
