@@ -795,3 +795,5 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
   it cannot be told, so it waits for one. Check: tests/unit/test_t212_one_reached.py.
   The shares it was reckoned on are kept, so a level proved again never asks for a third he
   has sold already (options: ask again; forget the sale).
+- RB-1148 `t212_watch COMPARE`: take-profits at their level; each mean beside the middle holding.
+  Options: the mean alone (a few holdings of a tiny R move it). Neither way is shown better yet.

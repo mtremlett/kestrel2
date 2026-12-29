@@ -36,19 +36,12 @@ def _lines(root: Path, blend: kill_board.Board) -> None:
     kill_board.keep(root, DUAL, WIDE)
 
 
-def _fill(root: Path, shares: int) -> None:
-    """One fill under the order id a ticket's own order carries."""
-    line = "VUSA" if shares > 0 else "VUSA-sale"
-    order = f"{DAY:%Y%m%d}-{tickets.FRONT}{tickets.said(BLEND)}-{line}"
-    book._record(root, [Fill(f"VUSA{shares}.01", order, "VUSA", shares, Decimal(100), DAY)])
-
-
 def _handed(root: Path) -> list[str]:
     """The strategies the file there now gives a ticket."""
     return [t.strategy for t in tickets.handed(root).tickets]
 
 
-def test_a_strategy_past_a_death_line_loses_its_ticket_and_stays_stopped(
+def test_a_dear_paper_account_is_stopped_for_good(
     home: Path,  # noqa: F811 - the fixture above
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -59,7 +52,8 @@ def test_a_strategy_past_a_death_line_loses_its_ticket_and_stays_stopped(
     _answer(home, Verdict.REFUSED, ("luck",), 2.0, name=DUAL)
     answered(home, BLEND)
     monkeypatch.setattr(judge_top, "on_trial", lambda *_: (BLEND, DUAL))
-    _fill(root, 1)
+    order = f"{DAY:%Y%m%d}-{BLEND.replace(' ', '-')}-VUSA"
+    book._record(root, [Fill("VUSA1.01", order, "VUSA", 1, Decimal(100), DAY)])
     assert death_watch.filled(root, BLEND), "the planted buy is not read as the strategy's own"
     _lines(root, WIDE)
     assert judge_handoff.main(home, _door, AFTER) == 0
@@ -102,6 +96,3 @@ def test_a_strategy_past_a_death_line_loses_its_ticket_and_stays_stopped(
     monkeypatch.setattr(judge_counted, "standing", lambda _: judge_counted.Standing("x", "not"))
     assert judge_handoff.main(home, _door, AFTER) == 0
     assert _handed(root) == []
-
-    _fill(root, -1)
-    assert "1 closed trades" in judge_top.paper(root, BLEND)  #: a ticket's own trade counts

@@ -19,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
-from desk import book, tickets, venues
+from desk import book, venues
 from desk.book_fills import _priced
 from desk.broker import Fill
 from desk.lines import TAG, TRADED, Line
@@ -34,15 +34,10 @@ Closes = Callable[[Line, date], Decimal]
 DEATH_STOPS = "death_stops.json"  #: in the desk's root: each stop, its day and why
 
 
-def whose(order_id: str) -> str:
-    """The strategy an order is of, as its id carries the name: a ticket's own order too."""
-    return strategy_of(order_id).removeprefix(tickets.FRONT)
-
-
 def filled(root: Path, name: str) -> list[Fill]:
     """The strategy's own fills; an order's id carries its name with spaces for dashes."""
     said = name.replace("-", " ")
-    return [f for f in book.fills(root) if whose(f.order_id) == said]
+    return [f for f in book.fills(root) if strategy_of(f.order_id) == said]
 
 
 def _closes(door: Door) -> Closes:

@@ -7,7 +7,8 @@ RED: the last run of `lab.known_answers` found a PLANTED answer wrong, or a pape
 stale. NOT RUN: no such run of the ladder as it is now in the last day. LOOK: a rung refused every
 real strategy, which is no proof of a fault (RB-383), so nothing halts on it; its words say TELL on
 the first day, when those rungs change and once a week, else when it was last told. Only `morning`
-tells, so it alone keeps that."""
+tells, so it alone keeps that. That line also counts the board's rungs whose planted rates are kept
+for this ladder and names the rest, which moves no colour."""
 
 from __future__ import annotations
 
@@ -19,7 +20,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from lab import judge_counted, judge_final, judge_results, known_answers
+from lab import judge_board, judge_counted, judge_final, judge_results, known_answers
 
 #: rungs that read the ten funds and never the strategy: passing every one is right
 READ_THE_FUNDS = frozenset({"span", "alive", "command"})
@@ -32,6 +33,7 @@ LOOK_EXITS = {
 }  #: `main`'s exits; a crash is 1 as well
 LOOKS_TOLD = Path("judge", "looks.jsonl")  #: the rungs to look at, each time they were told
 LOOK_AGAIN = timedelta(days=7)
+KEPT_RUNG_RATES = Path("judge", "rung_rates.jsonl")  #: each rung's planted rates, a row a count
 Rows = Mapping[str, Mapping[str, Any]]
 
 
@@ -58,6 +60,23 @@ def told(rows: Rows, ladder: str) -> Iterator[str]:
             yield f"{rung}: passed every one of {asked}, as it should: it reads the funds alone"
         else:
             yield f"{rung}: PASSED EVERY ONE of the {asked} it was asked"
+
+
+def _measured(rows: list[dict[str, Any]], ladder: str) -> tuple[str, list[str]]:
+    """The morning's words on the board's rungs with planted rates kept for this ladder, and a
+    line of both figures for each; a rung's newest row is the one read."""
+    kept = {row["rung"]: row for row in rows if row["ladder"] == ladder}
+    asked = [rung.name for rung in judge_board.BOARD_RUNGS]
+    lines = [
+        f"{name} measured alone: refused {kept[name]['refuse'][0]} of {kept[name]['refuse'][1]}"
+        f" planted to refuse, passed {kept[name]['pass'][0]} of {kept[name]['pass'][1]}"
+        " planted to pass"
+        for name in asked
+        if name in kept
+    ]
+    missing = ", ".join(name for name in asked if name not in kept)
+    words = f"{len(lines)} of {len(asked)} rungs measured alone"
+    return words + (f", not measured: {missing}" if missing else ""), lines
 
 
 def _looks(rows: Rows, before: list[dict[str, Any]], today: date) -> tuple[str, dict[str, Any]]:
@@ -114,8 +133,10 @@ def main(argv: list[str], data: Path, now: datetime | None = None) -> int:
     if look:
         state = "LOOK" if state == "GREEN" else state
         words.append(look)
+    measured, rates = _measured(_kept(data / KEPT_RUNG_RATES), ladder)
+    words.append(measured)
     line = f"KNOWN ANSWERS {state}, " + "; ".join(words)
-    sys.stdout.write("\n".join([*([] if argv else told(rows, ladder)), line]) + "\n")
+    sys.stdout.write("\n".join([*([] if argv else [*told(rows, ladder), *rates]), line]) + "\n")
     if argv and new:
         (data / LOOKS_TOLD).parent.mkdir(parents=True, exist_ok=True)
         with (data / LOOKS_TOLD).open("a", encoding="utf-8") as out:

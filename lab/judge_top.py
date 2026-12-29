@@ -31,6 +31,7 @@ import numpy as np
 from desk import book
 from desk.command import ROOT
 from desk.lines import TAG, TRADED, Line
+from desk.orders import strategy_of
 from desk.store import Bar
 from lab import (
     card_board,
@@ -175,7 +176,7 @@ def paper(root: Path, name: str) -> str:
     said = name.replace("-", " ")  #: as its order's id carries it
     if not death_watch.filled(root, name):
         return "paper result: no fill yet"
-    trips = [t for t in book.round_trips(root, TRADED) if death_watch.whose(t.buy.order_id) == said]
+    trips = [t for t in book.round_trips(root, TRADED) if strategy_of(t.buy.order_id) == said]
     made = sum((t.profit for t in trips), Decimal(0))
     return f"paper result: {made:+.2f} pounds after costs on {len(trips)} closed trades"
 

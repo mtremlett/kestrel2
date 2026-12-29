@@ -55,7 +55,7 @@ INDEX = [0.01, -0.02, 0.015, -0.005, 0.02, -0.01, 0.005, -0.015]
 OWN = [0.01, 0.01, -0.01, 0.02, -0.02, 0.0, 0.01, -0.01]
 RECORD = kill_board.Record(
     [10_000, 12_000, 9_000, 13_000],
-    [0.02, 0.06],  #: wide: no test's one share at a minimum commission passes its cost line
+    [0.001, 0.003],
     3.0,
     [i / 2 + o for i, o in zip(INDEX, OWN, strict=True)],
     INDEX,

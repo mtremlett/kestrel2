@@ -263,16 +263,6 @@ def _summed(
     return total
 
 
-def carried_on(
-    key: tuple[object, ...],
-    rows: tuple[Row, ...],
-    fresh: Callable[[tuple[Row, ...]], T],
-    more: Callable[[T, Sequence[Row]], T | None],
-) -> T:
-    """_summed, for another module's sum over a record that only grows."""
-    return _summed(key, rows, fresh, more)
-
-
 def conformance_cost(root: Path, lines: Iterable[Line]) -> Decimal:
     """THE CONFORMANCE COST, apart from the desk's profit: the ledger's money moved, less costs."""
     moved, costs = dealt(root, lines, date.max, date.min, 0)

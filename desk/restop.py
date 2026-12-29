@@ -84,13 +84,7 @@ def locked(at: Decimal, close: Decimal) -> Decimal | None:
     """STP-03 (money-stop-locks-the-gain): the level that holds half the open gain once the close
     stands 5% over the buy price, three quarters at 10%, floored onto the store's price grid; None
     below 5%. Always under the close, so a stop there never sells the holding at once."""
-    share = (
-        LOCKS[1][1]
-        if close >= at * LOCKS[1][0]
-        else LOCKS[0][1]
-        if close >= at * LOCKS[0][0]
-        else None
-    )
+    share = next((part for times, part in reversed(LOCKS) if close >= at * times), None)
     return None if share is None else (at + share * (close - at)).quantize(PLACES, ROUND_FLOOR)
 
 

@@ -138,9 +138,8 @@ def plan(line: Line, held: Holding, seen: Sequence[Bar], risk: Decimal = MANUAL_
     if r <= 0:
         raise ValueError(f"bought at {held.cost}, at or under its first stop {first:.4f}")
     tps = (held.cost + r, held.cost + 2 * r, held.cost + 3 * r)
-    high = max((b.high for b in seen if b.day > held.since), default=Decimal(0))
-    reached = sum(high >= tp for tp in tps)
     after = [b for b in seen if b.day > held.since]
+    reached = sum(any(b.high >= tp for b in after) for tp in tps)
     hits = tuple(next((b.high, b.day) for b in after if b.high >= tp) for tp in tps[:reached])
     floor = (first, held.cost, tps[0], tps[1])[reached]
     today, width = stop_for(line, seen)
