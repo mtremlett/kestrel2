@@ -40,10 +40,15 @@ def rehearse(root: Path, at: datetime) -> list[str]:
         if lost:
             broken.append(f"DRILL BROKEN, {name}: {'; '.join(lost)}.")
             continue
-        root.mkdir(parents=True, exist_ok=True)
-        with (root / DRILLS_KEPT).open("a", encoding="utf-8") as record:
-            record.write(f"{at.date().isoformat()},{name}\n")
+        keep(root, at, name)
     return broken
+
+
+def keep(root: Path, at: datetime, name: str) -> None:
+    """One drill that kept its promises, dated on the desk's record, which only grows."""
+    root.mkdir(parents=True, exist_ok=True)
+    with (root / DRILLS_KEPT).open("a", encoding="utf-8") as record:
+        record.write(f"{at.date().isoformat()},{name}\n")
 
 
 def _tried(fault: Fault, desk: Path, at: datetime) -> dict[str, bool]:
