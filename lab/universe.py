@@ -30,7 +30,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from desk import archive, bars, fallbacks, history, store
+from desk import archive, bars, history, store
 from desk.bars import Source
 from desk.bars_read import BROKERS_ONLY
 from desk.lines import (
@@ -47,7 +47,7 @@ from desk.lines import (
 )
 from desk.lines import REFERENCE as _KEPT_ELSEWHERE
 from desk.store import Bar, Parked
-from lab import universe_broker, universe_history
+from lab import source_audit, universe_broker, universe_history
 from lab.universe_parts import BROAD as BROAD
 from lab.universe_parts import HEAVY as HEAVY
 from lab.universe_parts import USUAL as USUAL
@@ -522,9 +522,7 @@ def keep(
         universe_history.fill(path, line, Source.MATRIX_DAILY, lower)
         free = [bar for bar in kept if bar.day in given - theirs]
         universe_history.fill(path, line, Source.ARCHIVE, free)
-        if broker is not None and free and free[-1].day == kept[-1].day:
-            said = broker.reason if isinstance(broker, store.Refused) else "no bar of its stood"
-            fallbacks.keep(path, line, free[-1].day, Source.ARCHIVE, [f"ibkr: {said}"])
+        universe_broker.unfilled(path, line, day, theirs, broker)
         if park:
             parked[line] = park
     return parked
@@ -685,6 +683,7 @@ def nightly(
     if broker:
         late = functools.partial(_late, data / bars.LIVE, day)
         said += universe_broker.retried(day, top, broker, late, left)
+        said += f"; {source_audit.audit(data / bars.LIVE, day, lines)[1]}"
     names = sorted(f"{line.venue}:{line.symbol}" for line in lines)
     finger = hashlib.sha256(" ".join(names).encode()).hexdigest()[:12]
     sizes = " ".join(f"{name}={len(found)}" for name, found in LISTS.items())
