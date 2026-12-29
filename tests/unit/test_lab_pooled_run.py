@@ -154,10 +154,10 @@ def test_one_call_pools_every_written_family_over_the_lines_and_names_each_the_e
     split = START + timedelta(SPLIT_AT)
     lines = universe.UNIVERSE[:4]
     walks = {line: _line(n, 0.001) for n, line in enumerate(lines)}
-    told = pooled_run.every(lines, walks.__getitem__, split, ("ema_cross", "connors_rsi2"))
+    told = pooled_run.every(lines, walks.__getitem__, split, ("ema_cross", "clenow_momentum"))
     rows = told.splitlines()
     assert rows[0] == pooled_run.over("ema_cross", lines, walks.__getitem__, split), told
-    assert rows[1].startswith("connors_rsi2: ") and "not answered" in rows[1], told
+    assert rows[1].startswith("clenow_momentum: ") and "not answered" in rows[1], told
     tries = pooled_run.tries("ema_cross")
     assert rows[-1] == f"pooled 1 of 2 written families over 4 lines, {tries} tries in all", told
     with pytest.raises(KeyError, match="no_such_family"):
