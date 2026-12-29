@@ -1,7 +1,7 @@
 # Scoreboard
 
 **Progress is two numbers** (his 10 Dec): FIRST-LIGHT, live paper days counted of 10 (`desk/streak.py`), and the
-A-GATE, strategies through the ladder of 3 (`lab.feasibility`); on Thu 10 Dec 0 of 10 and 0 of 3. The rows below
+A-GATE, its criteria met of 6 (`lab.feasibility`); on Tue 29 Dec 1 of 10 and 0 of 6. The rows below
 are activity (scenes, lines, fixes), never progress (failure pattern 3).
 
 | date | scenes | desk lines | lab lines | test lines | guards | check | what moved |
