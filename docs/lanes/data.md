@@ -331,6 +331,15 @@ unanswered now reads 0 pages a minute (asked, none answered: a measured nought);
 no page still has no speed. Options: that, or no speed for it (hides a silent broker). Taken on
 his "always go with recommended". Broker-silence: already on main (entries above).
 
+## 28 Dec: a held day re-answered off-unit (data-held-day-reanswered-off-unit-noted-not-fault)
+A doubted re-answer, noted on stderr and never FAULT, is one archive answer off the held days
+either side, for a day whose held close agrees with every day held beside it, and with no day of
+the same answer beside it in its unit. Still a FAULT: a held day off either neighbour, none beside
+it to judge it by, or a whole stretch answered in another unit (the store may be the wrong one, or
+a split unrecorded). Options: that; either neighbour enough (refused by the blind review: two bad
+days vouch for each other); or doubt every held day (hides a bad store). Taken on his "always go
+with recommended". Broker-silence: already on main (entry below).
+
 ## 28 Dec: old rows with false opens are replaced first (data-old-rows-with-false-opens-replaced-first)
 A false open is an old day whose open, against its close, is further from the adjusted twin's than
 the board's `OPENS_AGREE`; a line with no twin held cannot be told and keeps its place. Options:
@@ -338,3 +347,15 @@ import the board's limit (taken: one home) or call the board's `_opens` (refused
 other causes too). Ruling under his "please always go with recommended to avoid waiting for me to
 attend" on data-quality-broker-silence: already met on main (the pattern-15 line names
 `desk/backfill.py`); nothing built for it here.
+
+## 28 Dec: past company earnings (data-past-earnings-asked-by-the-evening-collection)
+Options: ask all seven companies each evening (rejected: nine calls in a few seconds of a free
+tier) or one a weekday in turn (taken: each company every seven weekdays). Companies are the US
+lines whose `underlying` is themselves. Its facts are kind `quarter`, never `earnings`.
+
+## 28 Dec: the broker-silence wait (data-quality-broker-silence)
+Taken for the operator by his standing ruling ("always go with recommended"): "runner ops: claim
+gap data-quality-broker-silence lists docs/FAILURE_PATTERNS.md, which no lane may change; the
+coordinator writes the pattern-15 twin line naming `desk/backfill.py` on main, then the box's
+files become desk/backfill.py, tests/unit/test_backfill.py and the fix is reopened from
+1b68873b". Main already holds that line (the entry above): nothing left to build here.

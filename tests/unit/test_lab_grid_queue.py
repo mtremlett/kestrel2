@@ -251,14 +251,16 @@ def test_the_grinds_hourly_kept_file_is_judged_on_the_lines_hours_and_joins_the_
     _plant(hourly, hours)
     (hourly / f"{FAMILY}-LSE-VUSA.jsonl").rename(folder / f"{FAMILY}-LSE-VUSA-1h.jsonl")
 
-    refused = grid_queue.judge_kept(folder, lambda _line: days, path, hours_of=lambda _l: hours)
+    refused = grid_queue.judge_kept(
+        folder, lambda _line: days, path, frames={"1h": lambda _l: hours}
+    )
     assert refused == {}
     assert set(grid_queue.waiting(path)) == {
         grid_queue.Entry(FAMILY, (21,), "LSE-VUSA", "daily", "fixed", 15),
         grid_queue.Entry(FAMILY, (21,), "LSE-VUSA", "1h", "fixed", 15),
     }
     kept = path.read_bytes()
-    grid_queue.judge_kept(folder, lambda _line: days, path, hours_of=lambda _l: hours)
+    grid_queue.judge_kept(folder, lambda _line: days, path, frames={"1h": lambda _l: hours})
     assert path.read_bytes() == kept
 
     none = tmp_path / "none.jsonl"

@@ -129,26 +129,11 @@ quietly taking the trading line of the same symbol. Blind review, nothing blocki
 
 **Evidence.** 36 deliberate breaks over two rounds: 30 caught at first, 4 after strengthening, 1 changes nothing, 1 left uncaught (named). Two blind reviews; two blocking defects fixed. Real run: 5,325 cells in 3 min 58 s; a short week of four passes read 17 min 50 s.
 
-### 2026-11-14 — what "seven days" is measured to (grid-week, #118)
+### 2026-11-14 — seven days, and a limit on a pass (folded; grid-week, #118, #125)
 
-**Decided.** By the GRID lane as the desk's mentor, no one watching.
-- *The measure.* (a) loosen it, counting to the last pass's start plus an hour; (b) have someone start one more pass by hand on 20 November; (c) the week runs until a pass has ended its whole length after the first began. Chosen (c): the measure is honest; a proof needing a person at the right hour is no proof for a desk no one watches.
-- *Restart the running week now.* Chosen now, between two passes: the gap was ten minutes, inside the hour allowed, so the count carried on. His ruling: always go with recommended.
-- *The earlier short passes count*, from 22:45 UTC on 13 November, as the rule reads; either reading passes seven days, the run going to 21 November 00:44 UTC.
-- *Ticks: none*, as in #111.
-
-**Evidence.** A clean week read 6 days 23 hours before the fix (seen failing first), exactly seven after. 10 deliberate breaks: 9 caught, the tenth after one line strengthened. One blocking review finding fixed.
-
-### 2026-11-14 — a limit on a pass of the week (grid-week, #125)
-
-**Decided.** By the GRID lane as the desk's mentor, no one watching.
-- *A limit, and its length.* #111 chose none. Options: (a) none; (b) a few hours; (c) 48 hours. Chosen (c): the desk already requires a full sweep to fit a weekend (LAD-10), so a longer pass has failed that whatever the week does; a hung pass was the one failure the week could not survive alone. A short limit refused for #111's reason. Cost: a hang costs up to two days.
-- *The running week stays on its pinned code.* Options: (a) restart it between passes as #118 did; (b) leave it. Chosen (b): a hang breaks the count either way, so the change cannot save this run; a restart risks a clean count.
-- *The busy flag stays the pass's own.* Options: (a) the week writes "not busy" after ending a pass; (b) the next pass writes its own. Chosen (b): a second writer could end the week on a refused write and could say "not busy" over another pass.
-- *A hung pass is a failed pass in the log*, so it breaks the unbroken time (#111's rule).
-- *Ticks: none*, as #111 and #118.
-
-**Evidence.** A real pass ended at a 20 s limit (error at 20.0 s, no worker left, lock free); the next pass ran whole (5,325 cells, 115 kept). 11 deliberate breaks, 9 caught; uncaught: the limit multiplied, and the count read from a successful pass's file (the real pass is the evidence). Blind review: nothing blocking; pipes replaced by files so a leftover worker cannot hold the week.
+The week runs until a pass has ended seven whole days after the first began. A pass ends at 48
+hours (a full sweep must fit a weekend, LAD-10) and a hung one is a failed pass in the log. The busy
+flag stays the pass's own. His ruling: always go with recommended. Git has the full entries.
 
 ### 2026-11-14 — the week waits; the blocking request first (#171)
 
@@ -786,6 +771,13 @@ sleep, cut in their run, 6 of 6 cuts printed a FAILED. The stop ends pytest's wo
 before pytest, which calls the test in hand red. Options: ship again until green (refused, A3); no
 cut (the 90 s cap goes); drop what is said after the cut (chosen). No limit moves, and a red said
 before the cut still stops the ship. This box was shipped by the mended `check.py`.
+
+### 2026-12-28 — a stretch of the grind ends itself after five minutes
+
+The command starts no further line five minutes in, once it has tried something new. A line
+already started is finished. grid-week: by his "please always go with recommended to avoid
+waiting for me to attend", restart the job from current main and re-date its wait to the restart
+date plus 7 days; runner ops and docs/PLAN.md, neither a lane's, so left to the runner.
 
 ### 2026-12-28 — the finds job judges only new or changed kept files (RB-828)
 A judged file's note holds the version of every module the judge reaches (`cell.RUNGS`), not four

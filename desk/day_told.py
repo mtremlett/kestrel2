@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import book, day_money, goflat, halt, venues
+from desk import book, day_money, goflat, halt, missed, venues
 from desk.day_parts import Clause, Record, records, standing
 from desk.lines import Line
 from desk.orders import Settings
@@ -102,8 +102,8 @@ def _blocked_week(
     root: Path, archive: Mapping[Line, Sequence[Bar]], day: date, tell: book.Tell | None
 ) -> None:
     """ROW 252: on a week's first trading day, last week's signals each blocker stopped whole, a
-    missing price (UNREAD) apart from a risk limit (GATE), the gate's limit by limit. Told only:
-    nothing is loosened."""
+    missing price (UNREAD) apart from a risk limit (GATE), the gate's limit by limit; then the
+    missed winners by name. Told only: nothing is loosened."""
     monday = day - timedelta(days=day.weekday())
     before = monday, day - timedelta(days=1)
     if tell is None or any(venues.sessions(v, *before) for v in {x.venue for x in archive}):
@@ -116,10 +116,26 @@ def _blocked_week(
         for b, got in whole.items()
         if got
     )
-    if words:
+    won = _winners(root, archive, days, day - timedelta(days=1))
+    if words or won:
         faults = [x.order_id for _, x in whole[halt.Blocker.UNREAD]]
         fault = f"; data fault: {', '.join(faults)}" if faults else ""
-        tell(f"blocked {monday}", f"BLOCKED last week, signals by rule: {words}{fault}.")
+        tell(
+            f"blocked {monday}",
+            f"BLOCKED last week, signals by rule: {words or 'none'}{fault}.{won}",
+        )
+
+
+def _winners(
+    root: Path, archive: Mapping[Line, Sequence[Bar]], days: Sequence[date], upto: date
+) -> str:
+    """MSG-13: the signals of those days that filled nothing and whose line has since risen, the
+    five largest rises by name, the rest counted; "" where none rose."""
+    got = (m for on in days for m in missed.missed(root, on, archive, upto) if m.move > 0)
+    won = sorted(got, key=lambda m: -m.move)
+    named = [f"{m.symbol} {m.strategy} +{m.move:.1f}% ({m.blocker.name})" for m in won[:5]]
+    more = f", and {len(won) - 5} more" if len(won) > 5 else ""
+    return f" Missed winners: {', '.join(named)}{more}." if won else ""
 
 
 def _limit(stopped: halt.Blocked) -> str:
