@@ -39,10 +39,6 @@ def test_the_third_demand_is_met_only_by_a_passed_verdict_on_the_frozen_list(
 ) -> None:
     good = _asked(tmp_path / "good", PASSED)
     assert good.met, f"a passed verdict on the frozen list is on record: {good.why}"
-    after = _asked(
-        tmp_path / "after", PASSED, PASSED | {"day": "2027-01-16", "times_true_costs": 1}
-    )
-    assert after.met, f"a later cheap judging does not undo the dear one: {after.why}"
     none = feasibility.gate_now(tmp_path / "none", TODAY).criteria[2]
     assert not none.met and "no list is frozen" in none.why
     unjudged = _asked(tmp_path / "unjudged")
@@ -57,3 +53,9 @@ def test_the_third_demand_is_met_only_by_a_passed_verdict_on_the_frozen_list(
     assert not early.met and "2027-01-13" in early.why
     with pytest.raises(ValueError, match=r"pot_verdicts\.jsonl"):
         _asked(tmp_path / "broken", PASSED | {"passed": "no"})
+    cheaper = PASSED | {"day": "2027-01-16", "times_true_costs": 1}
+    assert _asked(tmp_path / "after", PASSED, cheaper).met, "cheap judging undid the dear"
+    again = PASSED | {"day": "2027-01-16", "times_true_costs": 3}
+    assert not _asked(tmp_path / "retried", PASSED | {"passed": False}, again).met
+    with pytest.raises(ValueError, match="times_true_costs"):
+        _asked(tmp_path / "nan", PASSED | {"times_true_costs": float("nan")})

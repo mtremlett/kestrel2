@@ -9,6 +9,7 @@ met or not with its reason.
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 from collections.abc import Mapping, Sequence
@@ -171,23 +172,23 @@ def gate(
     return Gate(criteria, sum(c.met for c in criteria))
 
 
-def _pot(listed: PotList | None, newest: PotVerdict | None) -> Criterion:
+def _pot(listed: PotList | None, spoken: PotVerdict | None) -> Criterion:
     """Criterion three: the verdict that speaks is of the frozen list, since, dear and passed."""
     met = False
     if listed is None:
         why = "no list is frozen"
-    elif newest is None:
+    elif spoken is None:
         why = f"no verdict on the list frozen {listed.frozen} is on record"
-    elif sorted(newest.books) != sorted(listed.books):
-        why = f"the newest verdict ({newest.day}) is of another list than the one frozen"
-    elif newest.day < listed.frozen:
-        why = f"the newest verdict ({newest.day}) is from before the freeze of {listed.frozen}"
-    elif newest.times_true_costs < POT_COSTS:
-        why = f"judged at {newest.times_true_costs} times the true costs, {POT_COSTS} asked"
+    elif sorted(spoken.books) != sorted(listed.books):
+        why = f"the verdict ({spoken.day}) is of another list than the one frozen"
+    elif spoken.day < listed.frozen:
+        why = f"the verdict ({spoken.day}) is from before the freeze of {listed.frozen}"
+    elif spoken.times_true_costs < POT_COSTS:
+        why = f"judged at {spoken.times_true_costs} times the true costs, {POT_COSTS} asked"
     else:
-        met = newest.passed
-        figures = f"luck {newest.luck}, over market {newest.over_market}, inside {newest.inside}"
-        why = f"the pot {'passed' if met else 'failed'} on {newest.day}: {figures}"
+        met = spoken.passed
+        figures = f"luck {spoken.luck}, over market {spoken.over_market}, inside {spoken.inside}"
+        why = f"the pot {'passed' if met else 'failed'} on {spoken.day}: {figures}"
     return Criterion("whole-pot judgement", met, why)
 
 
@@ -209,8 +210,12 @@ def _verdict(text: str, where: str) -> PotVerdict:
     figures: list[float] = []
     for part in ("times_true_costs", "luck", "over_market", "inside"):
         value = row.get(part)
-        if not isinstance(value, int | float) or isinstance(value, bool):
-            raise ValueError(f"{where}: {part} is not a number: {value!r}")
+        if (
+            not isinstance(value, int | float)
+            or isinstance(value, bool)
+            or not math.isfinite(value)
+        ):
+            raise ValueError(f"{where}: {part} is not a finite number: {value!r}")
         figures.append(value)
     if not isinstance(passed := row.get("passed"), bool):
         raise ValueError(f"{where}: passed is not true or false: {passed!r}")
@@ -218,9 +223,9 @@ def _verdict(text: str, where: str) -> PotVerdict:
     return PotVerdict(on, books, costs, luck, over, inside, passed)
 
 
-def _weight(row: PotVerdict) -> tuple[bool, date]:
-    """Which verdict speaks: one at the costs asked before a cheaper one, then the newer."""
-    return row.times_true_costs >= POT_COSTS, row.day
+def _weight(row: PotVerdict) -> tuple[bool, bool]:
+    """Which verdict speaks: one at the costs asked before a cheaper, a failure before a pass."""
+    return row.times_true_costs >= POT_COSTS, not row.passed
 
 
 def pot_judged(data: Path) -> Criterion:
@@ -230,15 +235,14 @@ def pot_judged(data: Path) -> Criterion:
         return _pot(None, None)
     text = path.read_text(encoding="utf-8")  # bounded: one list, frozen once
     frozen, books, _ = _record(text, "frozen", path.name)
-    newest: PotVerdict | None = None
+    spoken: PotVerdict | None = None  #: judged once (G2 (3)): a dear failure stands
     if (kept := data / POT_VERDICTS).exists():
         with kept.open(encoding="utf-8") as record:  #: it only grows: a line at a time
             for number, line in enumerate(record, 1):
                 row = _verdict(line, f"{kept.name}:{number}")
-                # a later, cheaper judging never hides the one at the costs asked
-                if newest is None or _weight(row) >= _weight(newest):
-                    newest = row
-    return _pot(PotList(frozen, books), newest)
+                if spoken is None or _weight(row) > _weight(spoken):
+                    spoken = row
+    return _pot(PotList(frozen, books), spoken)
 
 
 def _drills(kept: Mapping[str, date], lived: int, today: date) -> Criterion:
