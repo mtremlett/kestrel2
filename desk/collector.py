@@ -1,9 +1,10 @@
 """collector - THE FREE COLLECTOR: `python -m desk.collector`, run once a day (R-RUNNER-15). It
 asks the free tiers the desk already holds a key for, a few dozen calls a day, and keeps
 what they say before any use is made of it, because history a free tier does not keep cannot
-be bought back (BIC-06, DAT-01). Four kinds of fact land in the one store (the long database
+be bought back (BIC-06, DAT-01). Five kinds of fact land in the one store (the long database
 of desk.bars): a PRICE second opinion on each US line's last session (Massive, Tiingo; EODHD one
-London line a day), MACRO series (FRED, BLS, BEA, EIA), EARNINGS dates (Finnhub) and NEWS with
+London line a day), MACRO series (FRED, BLS, BEA, EIA), EARNINGS dates (Finnhub), a company's
+past QUARTERS of earnings (Alpha Vantage, desk.earnings_history) and NEWS with
 the moment each was published (Finnhub, Marketaux, GNews). Every answer is also kept raw and
 timestamped, under its source and subject. A PRICE is kept as the vendor told it and, beside
 that, turned once into its line's currency by the unit the broker lists the line in; one whose
@@ -39,8 +40,9 @@ from typing import Any, NamedTuple
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from desk import bars, listing, venues
+from desk import bars, earnings_history, listing, venues
 from desk.bars_parts import holding, named
+from desk.earnings_history import Fact as Fact  # its callers name it here
 from desk.lines import LINES
 
 Ask = Callable[[str], bytes]
@@ -80,17 +82,6 @@ HUNDREDFOLD = (Decimal(50), Decimal(200))  #: "about a hundred times": a close i
 AHEAD = timedelta(days=14)  #: how far ahead earnings dates are asked for
 US = tuple(line.symbol for line in LINES if line.venue == "US")
 LONDON = tuple(line.symbol for line in LINES if line.venue == "LSE")
-
-
-@dataclass(frozen=True)
-class Fact:
-    """One thing a vendor said: its kind, what it is about, when (a day or a UTC moment) and
-    the value, the headline's words for news."""
-
-    kind: str
-    subject: str
-    at: str
-    value: str
 
 
 class Price(NamedTuple):
@@ -287,6 +278,14 @@ SOURCES = (
     Source("finnhub-news", "FINNHUB", NEWS, _finnhub, _news("finnhub", "datetime", "", "headline")),
     Source("marketaux", "MARKETAUX", NEWS, _market, _news("marketaux", "published_at", "data")),
     Source("gnews", "GNEWS", NEWS, _gnews, _news("gnews", "publishedAt", "articles")),
+    Source(  # last, well apart from its vendor's other calls
+        "alphavantage-quarters",
+        "ALPHAVANTAGE",
+        earnings_history.PAST_QUARTER,
+        earnings_history.asks,
+        earnings_history.facts,
+        bytes,
+    ),
 )
 NAMES = tuple(dict.fromkeys(source.key for source in SOURCES))
 
@@ -435,6 +434,8 @@ def _collect(
             said.append(f"{source.name}: {wait}")
         except HTTPError as refusal:  # its status only: the url holds the key
             said.append(f"{source.name}: HTTP {refusal.code}")
+        except earnings_history.Refused as refused:  # our own words: company and quarter
+            said.append(f"{source.name}: {refused}")
         except (OSError, HTTPException, ValueError, KeyError, TypeError, sqlite3.Error) as err:
             # the fault's words may hold the address, and so the key: only its kind is told
             said.append(f"{source.name}: {type(err).__name__}")
