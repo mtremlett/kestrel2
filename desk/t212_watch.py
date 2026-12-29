@@ -23,7 +23,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from desk import bars, messenger, t212, venues
+from desk import bars, messenger, t212, t212_ways, venues
 from desk.book_parts import keep
 from desk.lines import POLLED_LINES, Line
 from desk.paper import Live
@@ -455,8 +455,13 @@ def failed(folder: Path, why: str) -> None:
     _keep(folder / LOOKS_FAILED, {**_kept(folder / LOOKS_FAILED), "why": why})
 
 
-def main(home: Path, env: Mapping[str, str]) -> int:
-    """THE COMMAND, `python -m desk.t212_watch`, run every few minutes by his scheduled task."""
+def main(home: Path, env: Mapping[str, str], words: Sequence[str] = ()) -> int:
+    """THE COMMAND, `python -m desk.t212_watch`, run every few minutes by his scheduled task. With
+    the word COMPARE it only says how the two ways of moving a stop did (desk.t212_ways)."""
+    if list(words) == ["COMPARE"]:
+        held = [ln for ln in POLLED_LINES if ln.isin]
+        sys.stdout.write(t212_ways.compared(held, lambda ln: bars.daily(home / bars.LIVE, ln)))
+        return 0
     now, folder, post = datetime.now(UTC), home / WATCH_HOME, messenger.telegram(env)
     lines = {ln.isin: ln for ln in POLLED_LINES if ln.isin}
     try:
@@ -482,4 +487,4 @@ def main(home: Path, env: Mapping[str, str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(Path(os.environ["KESTREL2_DATA"]), os.environ))
+    sys.exit(main(Path(os.environ["KESTREL2_DATA"]), os.environ, sys.argv[1:]))
