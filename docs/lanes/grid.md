@@ -786,3 +786,11 @@ function (`search_waves.holding`) the page and the filtered search share. A line
 store never held is said as not known.
 grid-week's held restart, his words "always go with recommended": restart from current main, wait =
 restart + 7 days; runner ops and docs/PLAN.md, neither this lane's; left to the runner.
+
+### 2026-12-29 — the pooled search runs the two-day RSI and band dips
+
+Settings are the catalogue's order: (RSI to buy under, exit days) and (low point, run, high point);
+RSI length 2, band 20 and trend 200 stay the books'. Both get waves as well as whole ranges, so no
+command that lists a ranged family lacks its wave. grid-week's held restart, his words "always go
+with recommended": restart the grid week job from current main, re-date its wait to restart + 7
+days. Runner ops and docs/PLAN.md, neither a lane's; not done here, left to the runner.

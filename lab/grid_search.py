@@ -60,6 +60,10 @@ WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
     "obv": tuple((n,) for n in range(2, 251)),
     "connors_double_7": tuple((i, o) for i in range(2, 31) for o in range(2, 31)),
     "connors_three_day_high_low": tuple((r, o) for r in range(1, 8) for o in range(2, 31)),
+    "connors_rsi2": tuple((b, o) for b in range(2, 31) for o in range(2, 31)),
+    "connors_percent_b": tuple(
+        (low, run, high) for low in range(5, 31) for run in range(1, 6) for high in range(50, 91)
+    ),
     "super_trend": tuple((n, m) for n in range(7, 22) for m in (20, 25, 30, 35)),
     "rel_volume_breakout": tuple(
         (n, tenths, h)
