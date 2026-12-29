@@ -1054,6 +1054,11 @@ check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1,
   Done when: the named test leaves a run's file with no end mark and the morning check says no run is on record; with the end mark beside it, the same file counts. Existing tests that plant a finished run plant its end mark too.
   goal: FL
   {id: paper-order-test-that-died-is-not-done; outcome: fl; goal: FL; files: desk/command.py, tests/unit/test_command.py, tests/unit/test_command_preflight_warns.py, tests/unit/test_command_order_test_died.py; evidence: his-2026-12-19; check: tests/unit/test_command_order_test_died.py::test_an_order_test_with_no_end_mark_is_not_counted_as_done}
+- [ ] **A trade the stop sold is no longer told to him as having left on the wrong day** Part of RB-795.
+  Must be true: when a closed trade was sold by its own stop, the review takes the day the stop sold as the day its rule said to leave. A trade bought on its day at its size and sold by its stop is told as rules kept. One bought late or at the wrong size is still told as broken for that reason. No order changes.
+  Seen failing: on 29 Dec 2026, read on main, a stop's sale carries the day of the buy in its name, so the review takes the buy day as the ruled day to leave and tells every trade stopped out on a later day as broken, left late.
+  Done when: a trade bought on its ruled day and sold by its stop a later day is told as rules kept, and the same trade bought a day late is told as entered late and not as left late.
+      {id: paper-review-takes-a-stop-sale-as-leaving-by-rule; outcome: fl; goal: FL; files: desk/running_reviews.py, tests/unit/test_running_reviews_stop.py; evidence: his-2026-12-25; check: tests/unit/test_running_reviews_stop.py::test_a_trade_sold_by_its_stop_on_a_later_day_is_not_told_as_left_late}
 
 ## Phase 4 — the ladder
 
