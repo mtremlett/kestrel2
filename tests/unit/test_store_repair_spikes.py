@@ -48,7 +48,8 @@ def test_the_scan_names_a_plain_lines_day_that_jumps_and_comes_straight_back(
         assert store_repair.main(_store(tmp_path / name, closes), ["SCAN"], _unasked) == 0
         said = capsys.readouterr().out
         assert f"SPIKE DAYS {LINE.venue} {LINE.symbol}: {DAYS[2]}" in said, said
-    quiet = (("stays", "100 101 140 141 142", LINE), ("geared", "100 101 140 102 101", GEARED))
+    quiet = [("stays", "100 101 140 141 142", LINE), ("geared", "100 101 140 102 101", GEARED)]
+    quiet.append(("apart", "100 101 200 140 141", LINE))  # the two sides differ by over a quarter
     for name, closes, line in quiet:
         assert store_repair.main(_store(tmp_path / name, closes, line), ["SCAN"], _unasked) == 0
         assert "SPIKE DAYS" not in capsys.readouterr().out
