@@ -148,8 +148,10 @@ def _ruled_day(order_id: str) -> date | None:
 
 def judged(root: Path, sale: Fill, buy: Fill) -> ReviewLine | None:
     """The closed trade's days and size against what its rule left on the ledger; None when a
-    day or the size was not kept, never taken as kept."""
-    entry, exit_ = _ruled_day(buy.order_id), _ruled_day(sale.order_id)
+    day or the size was not kept, never taken as kept. A stop's sale is named after the buy, so
+    its rule's day to leave is the day the stop sold."""
+    entry = _ruled_day(buy.order_id)
+    exit_ = sale.day if sale.order_id.endswith("-stop") else _ruled_day(sale.order_id)
     row = book_parts2._sizes(root).get(buy.order_id)
     if entry is None or exit_ is None or row is None or not row[1].isdigit():
         return None
