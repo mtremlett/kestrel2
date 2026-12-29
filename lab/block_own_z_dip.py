@@ -28,5 +28,8 @@ class ZScoreFalls(block_oscillators.ZScore):
 
 
 #: the module is imported, never its table: a table named here would be read as this file's own
-_PARAMS = block_oscillators.OSCILLATOR_BLOCKS["zscore_under"].params
-Z_DIP_BLOCKS = {"zscore_falls_under": Spot(Kind.ENTRY, ZScoreFalls, _PARAMS)}
+Z_DIP_BLOCKS = {
+    "zscore_falls_under": Spot(
+        Kind.ENTRY, ZScoreFalls, block_oscillators.OSCILLATOR_BLOCKS["zscore_under"].params
+    )
+}
