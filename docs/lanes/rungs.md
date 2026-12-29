@@ -780,3 +780,7 @@ Options: (a) sum each rule's percent of its own capital, (b) sum pounds a day ov
 - 29 Dec, g622 in two files (rungs-first-close-under-the-60-day-average-rows): its card's test name is the lane's only beside `lab/under_average.py`, and the one list takes parts only from a `block_own_` file. Options: (a) rule in the one, parts' table in the other; (b) widen the lane in `manifest.toml` (his alone). Took (a). Check: `test_a_lane_changes_only_its_own_files`.
 ### 2026-12-29 — the day a Turtle paper trade ends (rungs-turtles-first-system-rows, RB-1119)
 - Turtles' first system, 29 Dec (#8659): the box said the day a paper trade ends opens none and counts from the day after; the blind review blocked it. Options: (a) keep that and disclose it; (b) on that day open the other side's breakout and judge an upward buy by a downward trade's result. Took (b): the order the prices must have traded in; the same side again stays unopened.
+
+- 29 Dec, RB-1159: a rule's own facts live in `lab/judge_facts.py` (`RULE_FACTS`), not in a
+  `lab/rule_facts.toml` as the card hinted: the lane's wall in `manifest.toml` takes no new data
+  file and widening it is not a lane's. "On paper" is its newest kept answer: passed or trial.

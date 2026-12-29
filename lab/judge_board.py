@@ -42,6 +42,7 @@ from lab import (
     judge_catalogue_tries,
     judge_costs,
     judge_counted,
+    judge_facts,
     judge_final,
     judge_luck,
     judge_results,
@@ -438,6 +439,8 @@ def command(
     not held, or a fund lacks a session another has. With `keep`, each final answer is kept
     there (`rows`). `take` is asked, on what the rungs would judge, in their place."""
     card = _known(only)
+    if why := judge_facts.held_back(only, card, keep):
+        return (f"{only}: not judged, {why}",)
     tries = _tried_with(only, tries)
     _ladder_whole()  #: `rows` asks only after the prices
     agree(filed(THE_FOUR), live(THE_FOUR))
@@ -457,10 +460,9 @@ def command(
     start = max(b[0].day for b in held_.values())
     whole = {s: [b for b in got if b.day >= start] for s, got in held_.items()}
     sessions = set().union(*({b.day for b in got} for got in whole.values()))
-    for symbol, got in whole.items():
-        lacks = sorted(sessions - {b.day for b in got})
-        if lacks:
-            raise Refused(f"{symbol}: lacks {len(lacks)} sessions, the first {lacks[0]}")
+    gaps = {s: sorted(sessions - {b.day for b in got}) for s, got in whole.items()}
+    for symbol, lacks in ((s, g) for s, g in gaps.items() if g):
+        raise Refused(f"{symbol}: lacks {len(lacks)} sessions, the first {lacks[0]}")
     month_end = only is not None and only.endswith(AT_MONTH_ENDS_TAIL)
     try:
         board = rows(

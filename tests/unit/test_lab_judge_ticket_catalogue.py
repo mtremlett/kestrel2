@@ -30,6 +30,7 @@ from lab import (
     history_bars,
     judge_catalogue,
     judge_counted,
+    judge_facts,
     judge_fresh,
     judge_handoff,
     judge_path,
@@ -134,6 +135,15 @@ def _given(monkeypatch: pytest.MonkeyPatch, planted: Path) -> None:
     for kept in (VERDICTS, RESULTS, judge_counted.KEPT_COUNTS, judge_ticket.TICKETS):
         (planted / kept).unlink(missing_ok=True)
     shutil.rmtree(planted / judge_trial.OPENED, ignore_errors=True)
+
+
+@pytest.fixture(autouse=True)
+def _facts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The rules' own facts, naming the mix, so the board may keep their answers."""
+    mix = tuple(fund.symbol for fund in jb.funds()[:-1])
+    whole = {"market": mix, "fill": "next_open", "figures": "none printed"}
+    for name in (EDGE, LOSER, TOO_GOOD):
+        monkeypatch.setitem(judge_facts.RULE_FACTS, name, whole)
 
 
 def _judge(home: Path, name: str, counted: bool = True) -> str:

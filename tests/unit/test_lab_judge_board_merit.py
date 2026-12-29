@@ -20,6 +20,7 @@ from lab import (
     judge,
     judge_catalogue,
     judge_counted,
+    judge_facts,
     judge_final,
     judge_results,
     judge_strategies,
@@ -158,6 +159,10 @@ def test_a_rules_row_is_the_same_whichever_rule_is_judged_before_it_and_however_
 ) -> None:
     """Asked alone, after another that scores high, after one that scores low, and before it, all
     answers kept in one folder: one row, and one kept line of figures and marks."""
+    mix = tuple(fund.symbol for fund in jb.funds()[:-1])
+    whole = {"market": mix, "fill": "next_open", "figures": "none printed"}
+    for name in (RULE, OTHER):
+        monkeypatch.setitem(judge_facts.RULE_FACTS, name, whole)
     _others(monkeypatch, {})
     monkeypatch.setattr(judge_results, "RUNG_FIGURES", {})
     said = set()
