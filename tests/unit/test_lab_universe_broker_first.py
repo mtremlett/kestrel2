@@ -6,10 +6,10 @@ from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import bars, history, venues
+from desk import bars, fallbacks, history, venues
 from desk.lines import Line
 from desk.store import Answer, Bar, Refused
-from lab import universe
+from lab import universe, universe_broker
 
 DAY = date(2026, 11, 13)
 HELD, UNHEARD = universe.SP500[:2]
@@ -44,3 +44,70 @@ def test_the_nightly_asks_the_broker_first_and_the_archive_fills_only_what_it_la
     assert dict(found.execute(query, (HELD.symbol,))) == {ibkr: count - 1, free: 1}
     assert dict(found.execute(query, (UNHEARD.symbol,))) == {free: count}
     found.close()
+
+
+def _sources(home: Path, line: Line) -> dict[date, bars.Source]:
+    return bars.by_day(home / bars.LIVE, line)
+
+
+def test_a_gateway_back_after_the_archive_pass_is_asked_again_and_the_share_said(
+    tmp_path: Path,
+) -> None:
+    calls: list[int] = []
+
+    def broker(lines: Sequence[Line], day: date) -> dict[Line, Answer]:
+        calls.append(len(lines))
+        if len(calls) == 1:
+            return {ln: Refused(f"{history.GATEWAY_AWAY}: restarting") for ln in lines}
+        return {ln: _bars(ln, day, 100) if ln == HELD else Refused("no") for ln in lines}
+
+    lines = (HELD, UNHEARD)
+    said = universe.nightly(tmp_path, DAY, lines, lambda ln, d: _bars(ln, d, 101), broker=broker)
+    assert set(_sources(tmp_path, HELD).values()) == {bars.Source.IBKR}
+    assert "1 lines the broker did not answer" in said and "FRESH-DATA RED" in said
+    kept = fallbacks.read(tmp_path / bars.LIVE)
+    assert UNHEARD.symbol in {row["symbol"] for row in kept}
+
+
+def test_a_silent_gateway_is_given_up_after_three_conversations_and_on_a_spent_pass() -> None:
+    asked: list[int] = []
+
+    def silent(lines: Sequence[Line], _day: date) -> dict[Line, Answer]:
+        asked.append(len(lines))
+        return {ln: Refused(f"{history.SILENCE} 45 s of asking") for ln in lines}
+
+    lines = universe.SP500[: history.MOST * 10]
+    top = universe_broker.asked(DAY, lines, silent)
+    assert len(asked) == universe_broker.SILENT_RUN
+    assert len(universe_broker.away(top)) == len(lines), "every line is asked again later"
+    ticks = iter((0.0, 0.0, universe_broker.ASK_SECONDS + 1.0, universe_broker.ASK_SECONDS + 2.0))
+    heard: list[int] = []
+
+    def slow(batch: Sequence[Line], _day: date) -> dict[Line, Answer]:
+        heard.append(len(batch))
+        return {ln: Refused("no") for ln in batch}
+
+    universe_broker.asked(DAY, lines[: history.MOST * 3], slow, lambda: next(ticks))
+    assert len(heard) == 1
+
+
+def test_a_broker_bar_the_checks_throw_out_or_a_frozen_run_is_never_stored_as_its_own(
+    tmp_path: Path,
+) -> None:
+    def broker(lines: Sequence[Line], day: date) -> dict[Line, Answer]:
+        out: dict[Line, Answer] = {}
+        for line in lines:
+            good = _bars(line, day, 100)
+            last = good[-1]
+            broken = Bar(last.day, last.high + 5, last.high, last.low, last.close, 1)
+            still = Decimal(100)
+            flat = tuple(Bar(b.day, still, still, still, still, 0) for b in good)
+            out[line] = (*good[:-1], broken) if line == HELD else flat
+        return out
+
+    universe.nightly(tmp_path, DAY, (HELD, UNHEARD), lambda ln, d: _bars(ln, d, 101), broker=broker)
+    newest = _bars(HELD, DAY, 1)[-1].day
+    assert _sources(tmp_path, HELD)[newest] == bars.Source.ARCHIVE, "the good day is not lost"
+    flat = _sources(tmp_path, UNHEARD)
+    theirs = [day for day, source in flat.items() if source == bars.Source.IBKR]
+    assert theirs == [min(flat)], "only the run's first bar stands as the broker's"

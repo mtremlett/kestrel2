@@ -34,17 +34,16 @@ def _some(names: Sequence[str]) -> str:
 
 
 def _venue(
-    path: Path, session: date, lines: Sequence[Line], refused: dict[tuple[str, str], str]
+    path: Path, session: date, lines: Sequence[Line], refused: dict[tuple[str, str, str], str]
 ) -> tuple[bool, str]:
     """One venue's count for the session, and whether it passes."""
     held = {line.symbol: _source(path, line, session) for line in lines}
     brokers = sum(source == bars.Source.IBKR for source in held.values())
     none = [symbol for symbol, source in held.items() if source is None]
     free = [s for s, source in held.items() if source not in (None, bars.Source.IBKR)]
-    explained = [
-        f"{s}: {refused[s, lines[0].venue]}" for s in free if (s, lines[0].venue) in refused
-    ]
-    silent = [s for s in free if (s, lines[0].venue) not in refused]
+    keys = {s: (s, lines[0].venue, str(session)) for s in free}
+    explained = [f"{s}: {refused[keys[s]]}" for s in free if keys[s] in refused]
+    silent = [s for s in free if keys[s] not in refused]
     share = 100 * brokers / len(lines)
     said = f"{session} {lines[0].venue}: {brokers} of {len(lines)} daily bars from IBKR, "
     said += f"{share:.1f} in 100, {len(none)} with no bar"
@@ -60,9 +59,8 @@ def audit(path: Path, day: date, lines: Sequence[Line]) -> tuple[bool, str]:
         x for x in lines if not x.adjusted and not x.symbol.startswith("^") and "=" not in x.symbol
     ]
     refused = {
-        (row["symbol"], row["venue"]): "; ".join(row["why"])
+        (row["symbol"], row["venue"], row["day"]): "; ".join(row["why"])
         for row in fallbacks.read(path)
-        if row["day"] >= str(day - timedelta(7))
     }
     results = []
     for venue in sorted({x.venue for x in counted}):
