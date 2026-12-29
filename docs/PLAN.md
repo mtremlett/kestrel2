@@ -1068,6 +1068,12 @@ check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1,
   Seen failing: on 29 Dec 2026, read on main, a stop's sale carries the day of the buy in its name, so the review takes the buy day as the ruled day to leave and tells every trade stopped out on a later day as broken, left late.
   Done when: a trade bought on its ruled day and sold by its stop a later day is told as rules kept, and the same trade bought a day late is told as entered late and not as left late.
       {id: paper-review-takes-a-stop-sale-as-leaving-by-rule; outcome: fl; goal: FL; files: desk/running_reviews.py, tests/unit/test_running_reviews_stop.py; evidence: his-2026-12-25; check: tests/unit/test_running_reviews_stop.py::test_a_trade_sold_by_its_stop_on_a_later_day_is_not_told_as_left_late}
+- [ ] **An order test that was killed part-way is never counted as that day's order test done, told from a mark the run makes as it begins** root-blocker row 811 (RB-811). Replaces paper-order-test-that-died-is-not-done.
+  Must be true: the morning check counts an order test only when the run ended; one that was killed after it began leaves the test still owed. A record that never said it had begun counts as it does today, so the replay of past mornings and the tests that plant records stay as they are.
+  Seen failing: on 29 December 2026 a run that finishes unclean was already set aside, but one killed part-way was not: the morning check read its record's name alone and took it as done.
+  Done when: the named test takes the desk's folder as it stands while an order test is running, as a killed run leaves it, and the morning check says no run is on record; once the same run has ended, its record counts. Past faults: the replaced box counted every record with no end mark as not done, which turned the replay of past mornings red in files this lane may not change; it ended blocked on 29 December 2026.
+  goal: FL
+  {id: paper-order-test-killed-part-way-still-owed; outcome: fl; goal: FL; files: desk/command.py, desk/conformance.py, desk/conformance_tape.py, tests/unit/test_command_order_test_died.py; evidence: his-2026-12-19; check: tests/unit/test_command_order_test_died.py::test_an_order_test_killed_part_way_is_not_counted_as_done}
 
 ## Phase 4 — the ladder
 
