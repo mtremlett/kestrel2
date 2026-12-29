@@ -440,6 +440,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-history-fill-keeps-the-brokers-true-speed; outcome: ag; goal: enabler; files: desk/store_fill.py, tests/unit/test_store_fill_speed.py; evidence: his-2026-12-23; check: tests/unit/test_store_fill_speed.py::test_a_batch_keeps_the_seconds_its_pages_took_and_the_pages_answered_a_minute}
 - [x] **URGENT A stretch of days held in another unit can be taken out of what is read, so the NVDA 1999 and MSTR 2000 to 2002 closes no longer mislead the backtest (re-cut of data-stray-unit-stretches-of-nvda-and-mstr-withdrawn)**
       {id: data-withdraw-a-stretch-held-in-another-unit; outcome: ag; goal: AG; files: desk/store_repair.py, tests/unit/test_store_repair_stray.py; evidence: his-2026-12-22; check: tests/unit/test_store_repair_stray.py::test_a_stretch_in_another_unit_is_withdrawn_and_noted}
+- [ ] **A price that steps to another level and stays there, with no recorded split or move, is counted and named in the hourly table** Part of RB-1120. A split held in the prices but not in the records shows as such a step, and strategies judged over it read a rise or fall no market made. It only counts and names: no price is changed.
+  Must be true: for each database the hourly table counts, and names the first of, the days where the two days before stand together, that day and the next stand together, and the close between them is over three times or under a third, with no split, real move or change of quote recorded for that day. A one-day spike stays with the count that already tells it.
+  Seen failing: 28 Dec 2026, on main the table counts a day only when it stands off both its neighbours, so a price that drops to a quarter and stays there is counted nowhere.
+  Done when: the test plants a fall to a quarter that stays and sees it counted once and named by line and day, sees none for the same prices with the split recorded, and none for a one-day spike.
+  {id: data-price-step-that-stays-named-in-the-hourly-table; outcome: ag; goal: AG; files: desk/quality.py, tests/unit/test_quality.py; evidence: his-2026-12-28; check: tests/unit/test_quality.py::test_the_hourly_table_names_a_price_step_that_stays_with_no_recorded_split_or_move}
 
 ## Phase 2 — the money path, in simulation
 
