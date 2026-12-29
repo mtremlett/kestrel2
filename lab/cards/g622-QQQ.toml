@@ -1,0 +1,57 @@
+card = "reversal/g622-our-60-day-1-5-percent-under-ema-buy.md"
+card_sha256 = "1ebbb7670146fa1f3b3283855abf2f3ae2191a424cea118a92293bbb78e7cabc"
+# Fixed 28 Dec 2026, before any test of returns. A house rule: its old numbers are not trusted,
+# so none is printed. Ours: 60 days and 1.5 per cent, chosen from the old code's 36 settings,
+# none of which it picks; the next open, where the old code filled at the signal's close; three
+# funds, each judged alone.
+variant = "our house rule on QQQ alone, the whole pot: 60 days, 1.5 per cent, next-open fills"
+tried = []
+lines = ["QQQ"]
+when = "every_close"
+fill = "next_open"
+prices = "with_dividends"
+entry = "first_close_under_house_ema"
+exit = "close_back_at_house_ema"
+stop = "no_stop"
+filter = "bar_or_later"
+params = { entry = { n = 60, pct = "1.5" }, exit = { n = 60 }, filter = { n = 121 } }
+
+[[cases]] # the page: after 125 closes of 100, one of 97 is held on 98 and sold on 99.9
+before = { bars = 125, close = 100 }
+closes = [97, 98, 99.9]
+wants = [1, 1, 0]
+
+[[cases]] # the page: 98.9 buys nothing
+before = { bars = 125, close = 100 }
+closes = [98.9]
+wants = [0]
+
+[[cases]] # the page: 98.4503 buys nothing, the average having the day's own close in
+before = { bars = 125, close = 100 }
+closes = [98.4503]
+wants = [0]
+
+[[cases]] # the page: 98.4495 buys
+before = { bars = 125, close = 100 }
+closes = [98.4495]
+wants = [1]
+
+[[cases]] # the page: a close on the average exactly sells
+before = { bars = 125, close = 100 }
+closes = [93.9, 99.8]
+wants = [1, 0]
+
+[[cases]] # the page: one a hair under does not
+before = { bars = 125, close = 100 }
+closes = [93.9, 99.798]
+wants = [1, 1]
+
+[[cases]] # the page: a run begun on day 120 buys nothing
+before = { bars = 119, close = 100 }
+closes = [97]
+wants = [0]
+
+[[cases]] # the page: one on day 121 does
+before = { bars = 120, close = 100 }
+closes = [97]
+wants = [1]
