@@ -452,7 +452,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Seen failing: on 29 Dec 2026 the long database gave QYLD on 7 Mar 2014 a close of 25.92 between days at 12.04 and 12.02, and nothing named it.
   Done when: the test keeps a made-up line with one day at a little over double its neighbours and the audit names it, names none for clean prices, and none where the move or a split is on record.
   {id: data-audit-names-a-day-double-both-its-neighbours; outcome: ag; goal: AG; files: desk/audit.py, tests/unit/test_audit_double_day.py; evidence: his-2026-12-23; check: tests/unit/test_audit_double_day.py::test_the_audit_names_a_day_about_double_both_its_neighbours}
-- [ ] **URGENT One command proves which London and US lines the broker gives a price for, toward the hundred paper tickers, and says how far short each side is**
+- [x] **URGENT One command proves which London and US lines the broker gives a price for, toward the hundred paper tickers, and says how far short each side is**
   Part of RB-1128. URGENT: he said go with 100 paper tickers, 50 London and 50 US, and the ten paper places can only choose from lines proven to have a price.
   Must be true: one command asks the broker, read only and never while a desk round runs, for a daily price of each line the desk already polls, keeps what it answers, names the proven lines of each side up to fifty, names each line refused or not listed with the reason, and says how many each side is short of fifty.
   Seen failing: 28 Dec 2026, about 24 lines were on the paper list against the 100 he asked for, and no command says which lines the broker would serve.
