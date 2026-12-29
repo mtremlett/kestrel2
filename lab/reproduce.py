@@ -32,6 +32,11 @@ on it, warm the rule; the calendar is held to the market's own bars, the warm li
 entry; a trade the warm bars open is the market's from its first day. Double 7's on SPY so
 make Connors' 153 trades; unwarmed, 140 (4 Dec).
 
+An author who read his signals on one line and held another (the golden cross on the S&P 500
+index, held in SPY) has a figure that names that SIGNAL line: the rule is shown its bars alone,
+each buy and sale is filled and marked on the market he held, on the same day, and every number
+comes from that market's own prices. Both lines hold the period's every session.
+
 AN EPONYMOUS RULE IS COUNTED AS ITS AUTHOR COUNTED TOO (`published_epon`). Its author prints
 what one pound put in did, not trade by trade: compounded a year, the deepest fall from a high
 and the time in the market, each on the counted trades' pound marked at every close of the
@@ -69,6 +74,7 @@ range they give is the figure (`Stated.between`), and the desk's must land insid
 from __future__ import annotations
 
 import enum
+import hashlib
 from calendar import monthrange
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -144,17 +150,24 @@ class Figure:
     traded: bool = False
     #: he counts a position held on his first day, from that close, or still on his last, to it
     held: bool = False
+    signal: Line | None = None  #: the line he read his signals on, where not the one he held
 
     def __post_init__(self) -> None:
         if self.strategy not in {*published.PUBLISHED, *published_epon.EPONYMOUS_PUBLISHED}:
             raise ValueError(f"{self.strategy}: no published rule on file for a figure to be of")
         if not self.source.strip():
             raise ValueError(f"{self.strategy}: a figure with no source is nobody's result")
+        if self.signal is not None and self.warm is not None:
+            raise ValueError(f"{self.source}: a signal line has its own history: it takes no warm")
         measures = [stated.measure for stated in self.stated]
         if not measures:
             raise ValueError(f"{self.source}: a figure that states no number")
         if len(set(measures)) != len(measures):
             raise ValueError(f"{self.source}: a figure that states one number twice")
+        self._bounded()
+
+    def _bounded(self) -> None:
+        """Each number stated is a number, and how near is never below nothing."""
         for stated in self.stated:
             if not (stated.value.is_finite() and stated.within.is_finite()):
                 raise ValueError(f"{self.source}: {stated.measure.value} is stated by no number")
@@ -248,29 +261,37 @@ KNOWN = "connors_double_7"
 
 
 def reproduce(
-    figure: Figure, bars: Sequence[Bar], warm: Sequence[Bar] = (), cash: Sequence[Bar] = ()
+    figure: Figure,
+    bars: Sequence[Bar],
+    warm: Sequence[Bar] = (),
+    cash: Sequence[Bar] = (),
+    signal: Sequence[Bar] = (),
 ) -> Reproduction:
     """The figure's numbers as the desk's code makes them on the author's market, from the
     line's bars, oldest first, each beside the author's own; warmed, where the figure says so,
     by its warm line's bars before the market's first day; its cash, where it says so, earning
-    the bills line's rate (a bar a month, its close the rate in percent a year)."""
+    the bills line's rate (a bar a month, its close the rate in percent a year); its signals,
+    where it names a signal line, read on that line's bars."""
     published.proven(figure.strategy)
     rates = _rates(figure, cash)
     c = Cell(figure.strategy, figure.line, figure.start, figure.end)
     whole = _warmed(figure, bars, warm)
+    if (figure.signal is None) != (not signal):
+        named = "no signal line" if figure.signal is None else f"signal line {figure.signal.symbol}"
+        raise ValueError(f"{figure.source}: {named}, and {len(signal)} signal bars handed")
+    shown = whole if figure.signal is None else signal  #: what the rule is shown
+    told = replace(c, line=figure.signal or figure.line)
     #: a trade held as the years begin was bought before them: the record is asked from earlier
-    since = min(whole[0].day, c.start) if figure.held else c.start
-    record = cell.run(replace(c, start=since), whole)
+    since = min(shown[0].day, c.start) if figure.held else c.start
+    record = cell.run(replace(told, start=since), shown)
     read = cell.shown(c, whole)
     first = min(figure.start, bars[0].day)
-    traded = set(_calendar(figure, first))
-    odd = sorted(traded ^ {bar.day for bar in read if bar.day >= bars[0].day})  #: its own bars
-    if odd:
-        raise ValueError(
-            f"{figure.source}: {len(odd)} days of {figure.line.symbol} from {first} are a "
-            f"session with no bar or a bar on no session, the first {odd[0]}: not the "
-            "author's market, so no reproduction"
-        )
+    _every_session(figure, figure.line, read, first, bars[0].day)  #: its own bars
+    key = cell.key(c, whole)
+    if figure.signal is not None:
+        _every_session(figure, figure.signal, cell.shown(told, signal), first, first)
+        both = key.data + cell.key(told, signal).data
+        key = replace(key, data=hashlib.sha256(both.encode()).hexdigest())
     with localcontext(ARITHMETIC):
         fills = _fills(record.trades, read, figure)
         if not fills:
@@ -285,7 +306,7 @@ def reproduce(
         if any(stated.measure in _POUND for stated in figure.stated):
             made |= _pound(fills, read, figure, rates)
     found = tuple(Found(stated, made[stated.measure]) for stated in figure.stated)
-    return Reproduction(figure, cell.key(c, whole).rung(__name__), found)
+    return Reproduction(figure, key.rung(__name__), found)
 
 
 def said(one: Reproduction) -> str:
@@ -302,6 +323,20 @@ def said(one: Reproduction) -> str:
 
 _POUND = (Measure.CAGR, Measure.DRAWDOWN, Measure.INVESTED)  #: one pound's path, made only if asked
 _Legs = tuple[int, Decimal, int, Decimal]  #: bought and sold: the bar each fills on, its price
+
+
+def _every_session(
+    figure: Figure, line: Line, read: Sequence[Bar], first: date, since: date
+) -> None:
+    """Refuse a line whose bars from `since` are not the period's sessions from `first`."""
+    traded = set(_calendar(figure, first))
+    odd = sorted(traded ^ {bar.day for bar in read if bar.day >= since})
+    if odd:
+        raise ValueError(
+            f"{figure.source}: {len(odd)} days of {line.symbol} from {first} are a "
+            f"session with no bar or a bar on no session, the first {odd[0]}: not the "
+            "author's market, so no reproduction"
+        )
 
 
 def _calendar(figure: Figure, first: date) -> Sequence[date]:
@@ -365,16 +400,16 @@ def _fills(trades: Sequence[Trade], read: Sequence[Bar], figure: Figure) -> list
 
     fills = []
     for trade in trades:
+        #: over before his years: it may be before the market he held had a bar
+        if trade.sold is not None and trade.sold < figure.start:
+            continue
+        early = trade.bought < figure.start  #: only a figure that counts what is held reads one
         sold = None if trade.sold is None else leg(trade.sold)
-        bought = leg(trade.bought)
         if figure.held and sold is None:
             sold = len(read) - 1, read[-1].close
-        if bought is None or sold is None:
+        bought = (first, read[first].close) if early else leg(trade.bought)
+        if bought is None or sold is None or (early and sold[0] <= first):
             continue
-        if trade.bought < figure.start:  #: only a figure that counts what is held reads one
-            if sold[0] <= first:
-                continue
-            bought = first, read[first].close
         fills.append((*bought, *sold))
     return fills
 

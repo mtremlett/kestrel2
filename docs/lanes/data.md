@@ -436,6 +436,10 @@ files become desk/backfill.py, tests/unit/test_backfill.py and the fix is reopen
 Options: a lane edits the patterns file (it may not); the coordinator writes the line (taken).
 No code is written for it here: the twin line comes first, and it is the coordinator's.
 
+The nightly audit's broker-first count (RB-1181): "free" is any source but the broker's three, the
+old desk's free stores among them; left out are the dividend twins, SPY and QQQ and the pound.
+The other option, the archive's two names alone, would pass an old store's free price.
+
 ## 29 Dec: a free five-minute price far off the held ones (data-free-five-minute-price-far-off-held-refused)
 Decided on his standing ruling ("always go with recommended"). "Far off" is a high or low over
 three times above, or under a third of, the middle of the broker's closes held for that UTC day, or with
