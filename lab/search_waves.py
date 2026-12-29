@@ -19,7 +19,7 @@ from desk import bars
 from lab import grid_connors, history_bars
 
 _TABLE = Path(__file__).with_suffix(".toml")
-WAVES = tomllib.loads(_TABLE.read_text("utf-8")) | grid_connors.WAVES  # bounded: one table
+WAVES = tomllib.loads(_TABLE.read_text("utf-8")) | grid_connors.CONNORS_WAVES  # bounded: one table
 GRIDS = {f: tuple(map(tuple, wave["values"])) for f, wave in WAVES.items()}
 
 
