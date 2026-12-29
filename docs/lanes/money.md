@@ -789,3 +789,9 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
   counted with the machinery test's, as unjudged rules (options: a third count; with the desk's
   own). A sale with no recorded buy waits, its night held unknown. Told only. Check:
   tests/unit/test_lab_stop_cost.py::test_the_nightly_command_measures_each_stop_sale_against_its_level_or_a_lower_open.
+- RB-1147, a take-profit needs a named price (29 Dec). A kept count with none is worked out again
+  from the price now and the bars since the buy (after a later buy, the price now alone), and a
+  sale it rested on is withdrawn in words (options: withdraw silently; keep it). With no plan read
+  it cannot be told, so it waits for one. Check: tests/unit/test_t212_one_reached.py.
+  The shares it was reckoned on are kept, so a level proved again never asks for a third he
+  has sold already (options: ask again; forget the sale).

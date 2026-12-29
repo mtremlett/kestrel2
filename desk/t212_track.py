@@ -66,6 +66,8 @@ class Plan:
     risk: Decimal  #: pounds (or dollars) lost if the stop is hit now; none once it is above cost
     sell: Decimal  #: shares to sell to lose MANUAL_RISK at the stop; all once its plan ends
     swing: Decimal  #: the agreed stop with no lift of a take-profit
+    #: for each take-profit the bars reached: the first high after the buy day at it, its day
+    hits: tuple[tuple[Decimal, date], ...] = ()
 
 
 def fills(lines: Iterator[str]) -> list[Fill]:
@@ -138,6 +140,8 @@ def plan(line: Line, held: Holding, seen: Sequence[Bar], risk: Decimal = MANUAL_
     tps = (held.cost + r, held.cost + 2 * r, held.cost + 3 * r)
     high = max((b.high for b in seen if b.day > held.since), default=Decimal(0))
     reached = sum(high >= tp for tp in tps)
+    after = [b for b in seen if b.day > held.since]
+    hits = tuple(next((b.high, b.day) for b in after if b.high >= tp) for tp in tps[:reached])
     floor = (first, held.cost, tps[0], tps[1])[reached]
     today, width = stop_for(line, seen)
     swing = max(first, today)
@@ -156,6 +160,7 @@ def plan(line: Line, held: Holding, seen: Sequence[Bar], risk: Decimal = MANUAL_
         max(loss, Decimal(0)) * held.shares,
         max(held.shares - keep, Decimal(0)),
         swing,
+        hits,
     )
 
 

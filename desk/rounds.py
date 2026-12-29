@@ -6,6 +6,7 @@ cancelled or the round cap carried (`_again`, R-RUNNER-395)."""
 from __future__ import annotations
 
 import csv
+import re
 from collections.abc import Collection, Mapping, Sequence
 from datetime import date, datetime
 from decimal import Decimal
@@ -31,7 +32,17 @@ from desk import (
 from desk.bar_rounds import _fit as _fit
 from desk.lines import TRADED, YARDSTICK, Line
 from desk.orders import is_zoo
-from desk.running_notes import HEAD, MACHINERY, ORDERS, TROUBLE, VENUES, Desk, _note, notes
+from desk.running_notes import (
+    HEAD,
+    MACHINERY,
+    ORDERS,
+    TROUBLE,
+    VENUES,
+    ZOO_NOTE,
+    Desk,
+    _note,
+    notes,
+)
 from desk.store import Bar
 
 #: the ladder's kill verdicts, a file in the desk's root beside INCUBATE: one strategy name a line
@@ -261,14 +272,12 @@ def _round(
     sent = (*sent, *_four(desk, broker, saved, (now, "" if only else venue), placed))
     #: each held line's stop under its fill (R-RUNNER-220), then its thirds at 1R and 2R
     stops = bar_rounds._restop(desk, broker, venue, now, whole, last, placed, tell)
-    said, zoo = [
-        [
-            f"{s.order_id}, {s.filled} shares done" + f" ({s.reason})" * bool(s.reason)
-            for s in (*sent, *stops)
-            if is_zoo(s.order_id) == machine
-        ]
-        for machine in (False, True)
-    ]
+    every = (*sent, *stops)
+    said, refused = _said([s for s in every if not is_zoo(s.order_id)])
+    zoo = [_answer(s) for s in every if is_zoo(s.order_id)]
+    if refused:  #: in full on the record, never told: the rehearsal counts the day's orders here
+        full = f"{VENUES[venue]}, refused orders in full: {'; '.join(refused)}."
+        _note(desk.root, now, f"{ZOO_NOTE} counts {venue} {now:%H%M} refused", full)
     bar_rounds._bar_notes(desk.root, now, venue, {True: [f"{w} ({MACHINERY})" for w in zoo]})
     words = f"{VENUES[venue]}, today's orders: {'; '.join(said) or 'none sent in this round'}."
     carried = any(s.blocker is halt.Blocker.CARRIED for s in sent)  #: still owed: not made again
@@ -279,6 +288,38 @@ def _round(
         _note(desk.root, now, f"{TROUBLE} no line judged {venue}", f"{name} judged no line. {text}")
     else:
         _note(desk.root, now, name, text)
+
+
+def _answer(sent: book.Sent) -> str:
+    """One order's answer in words: its id, the shares done and why any are not."""
+    return f"{sent.order_id}, {sent.filled} shares done" + f" ({sent.reason})" * bool(sent.reason)
+
+
+def _said(sent: Sequence[book.Sent]) -> tuple[list[str], list[str]]:
+    """The round's orders as he is told them, and in full those told only in a group. Refusals
+    that never reached the broker and differ only in their own line and numbers are one limit's:
+    said once, with how many and their lines. Every other order is said by itself."""
+    groups = dict[object, list[tuple[book.Sent, str, str]]]()
+    for at, one in enumerate(sent):
+        parts = one.order_id.split("-", 2)  #: date, strategy, line
+        line, why = parts[-1], (one.reason or "").removeprefix(f"{one.order_id}: ")
+        key: object = at  #: by itself
+        if one.blocker not in (None, halt.Blocker.BROKER) and not one.filled and len(parts) == 3:
+            limit = re.sub(rf"\b{re.escape(line)}\b|\d+(\.\d+)?", "#", why)
+            key = (one.blocker, limit)
+        groups.setdefault(key, []).append((one, line, why))
+    said, full = list[str](), list[str]()
+    for group in groups.values():
+        first, line, why = group[0]
+        if len(group) == 1:
+            said.append(_answer(first))
+            continue
+        lines = ", ".join(dict.fromkeys(name for _, name, _ in group))
+        if any(other != why for _, _, other in group):
+            why = f"as said of {line}: {why}"
+        said.append(f"{len(group)} orders refused, lines {lines}: {why}")
+        full += [_answer(one) for one, _, _ in group]
+    return said, full
 
 
 def _left(root: Path, out: list[str], parked: Collection[str], last: date, venue: str) -> str:
