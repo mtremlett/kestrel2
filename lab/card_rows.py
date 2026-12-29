@@ -221,6 +221,7 @@ class Row:
     keeps: bool = True  #: whether a tie goes to the fund held
     calm: Calm | None = None  #: how the funds held are weighed, where not alike
     weekly: bool = False  #: whether a daily row's rule is shown closed weeks
+    skip: int = 0  #: how many of the best are passed over before the pick
 
     @classmethod
     def parse(cls, name: str, raw: Mapping[str, Any]) -> Row:
@@ -296,7 +297,7 @@ class Row:
             raise ValueError(f"a window or each holds its own lines and takes no {parts}")
         score = Score.parse(raw["score"]) if "score" in raw else None
         pick, other = raw.get("pick", {"top": len(lines), "of": raw["lines"]}), raw.get("else")
-        _only("pick", pick, {"top"}, {"of", "ties"})
+        _only("pick", pick, {"top"}, {"of", "ties", "skip"})
         among = _among(
             "pick of", pick.get("of", list(reads)), reads if score or "pick" in raw else lines
         )
@@ -327,6 +328,7 @@ class Row:
             each=Each.parse(raw["each"], len(lines), "weigh" in raw) if "each" in raw else None,
             calm=Calm.parse(raw["weigh"]) if "weigh" in raw else None,
             keeps=_ties(pick),
+            skip=_whole("pick skip", pick.get("skip", 0), 0, len(among) - pick["top"]),
         )
 
     @property
@@ -434,7 +436,7 @@ class Row:
         met = [figure > c.over for figure, c in zip(figures, asked, strict=True)]
         if not (all(met) if self.every else any(met)):
             return self._best(self.otherwise, scores, now)[:1]
-        return self._best(self.among, scores, now)[: self.top]
+        return self._best(self.among, scores, now)[self.skip :][: self.top]
 
     def _best(self, funds: Held, scores: Closes, now: Held) -> Held:
         """The funds, best score first."""
