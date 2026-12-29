@@ -181,16 +181,17 @@ def counted_as_written(data: Path, capsys: pytest.CaptureFixture[str]) -> str:
 
 
 TODAY = date(2026, 12, 29)
+UNJUDGED = feasibility.Criterion("whole-pot judgement", False, "no list is frozen")
 DRILLED = dict.fromkeys(("go flat", "restart", "lost broker link", "restore a backup"), TODAY)
 
 
 def test_the_a_gate_is_told_as_criteria_met_of_six_and_first_light_meets_only_its_own() -> None:
     """The A-GATE's six criteria (G2): each measured one is met by its own record and by no other,
     an unmeasured one never is, and his signature never is."""
-    none = feasibility.gate(Streak(3, date(2026, 12, 23)), {}, 15, TODAY)
-    lit = feasibility.gate(Streak(10, None), {}, 15, TODAY)
-    sixty = feasibility.gate(Streak(10, None, 60, 60, True), {}, 15, TODAY)
-    drilled = feasibility.gate(Streak(3, None), DRILLED, 15, TODAY)
+    none = feasibility.gate(Streak(3, date(2026, 12, 23)), {}, 15, TODAY, UNJUDGED)
+    lit = feasibility.gate(Streak(10, None), {}, 15, TODAY, UNJUDGED)
+    sixty = feasibility.gate(Streak(10, None, 60, 60, True), {}, 15, TODAY, UNJUDGED)
+    drilled = feasibility.gate(Streak(3, None), DRILLED, 15, TODAY, UNJUDGED)
     assert (none.met, lit.met, sixty.met, drilled.met) == (0, 1, 2, 1)
     assert [c.met for c in sixty.criteria] == [True, True, False, False, False, False]
     assert [c.met for c in drilled.criteria] == [False, False, False, False, True, False]
@@ -198,7 +199,7 @@ def test_the_a_gate_is_told_as_criteria_met_of_six_and_first_light_meets_only_it
     assert "signature" in none.criteria[-1].name
     assert none.says().startswith("A-GATE: 0 of 6")
     assert sixty.says().startswith("A-GATE: 2 of 6")
-    missed = feasibility.gate(Streak(0, TODAY, 3, 2), {}, 15, TODAY).criteria[0]
+    missed = feasibility.gate(Streak(0, TODAY, 3, 2), {}, 15, TODAY, UNJUDGED).criteria[0]
     assert missed.met, "ten in a row once reached stays reached: the sessions after it are the next"
 
 
@@ -208,15 +209,15 @@ def test_one_drill_older_than_thirty_days_leaves_the_drills_unmet(name: str) -> 
     edge = DRILLED | {name: TODAY - timedelta(days=30)}
     stale = DRILLED | {name: TODAY - timedelta(days=31)}
     absent = {k: v for k, v in DRILLED.items() if k != name}
-    assert feasibility.gate(Streak(0, None), edge, 15, TODAY).met == 1
+    assert feasibility.gate(Streak(0, None), edge, 15, TODAY, UNJUDGED).met == 1
     for kept in (stale, absent):
-        told = feasibility.gate(Streak(0, None), kept, 15, TODAY).criteria[4]
+        told = feasibility.gate(Streak(0, None), kept, 15, TODAY, UNJUDGED).criteria[4]
         assert not told.met and name in told.why
 
 
 def test_too_few_rehearsed_faults_leave_the_drills_unmet() -> None:
     """GROUNDHOG catches at least 15 of December's 18 faults."""
-    told = feasibility.gate(Streak(0, None), DRILLED, 14, TODAY).criteria[4]
+    told = feasibility.gate(Streak(0, None), DRILLED, 14, TODAY, UNJUDGED).criteria[4]
     assert not told.met and "14" in told.why
 
 

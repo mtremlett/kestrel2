@@ -279,6 +279,16 @@ def _stalled(market: str, begun: datetime | None, now: datetime) -> timedelta | 
     return now - since if now - since >= 2 * EVERY else None
 
 
+def lines_proven(root: Path, now: datetime) -> set[str]:
+    """The lines a clean run traded within PROVEN_FOR, by the symbol its ledger line names."""
+    named = (
+        re.search(r" steps done on (\S+?),", said)
+        for at, _market, said in _rows(root)
+        if _clean(said) and now - datetime.fromisoformat(at) < PROVEN_FOR
+    )
+    return {on[1] for on in named if on}
+
+
 def unproven(root: Path, now: datetime) -> list[tuple[str, str]]:
     """Each market's thirds of its session no clean run was begun in within PROVEN_FOR."""
     done = _reached(root, lambda when: now - when < PROVEN_FOR)
