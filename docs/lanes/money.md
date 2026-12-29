@@ -23,27 +23,8 @@ Invariants are seeded with the standard library's random numbers, not a new depe
 ### 2026-11-15 — summary: Donchian's breakout, Connors' RSI-2, the pound's shared gap, the weekly reversal, Connors %b and the fade, Zanger, Clenow (folded 9 and 28 December; git keeps every word)
 - Donchian's four-week breakout (#246) exits at his own 20-day low, unlike breakout_20_10; Connors' RSI-2 (#247) enters under 10, the book's main, since 5 is the frozen rsi2_pullback. Neither published figure was found; none claimed. One missing shared session is fresh, two stale (`carry.SHARED_MISSING`, #257). The weekly reversal (#248) took Lehmann's five sessions, long only. A flat 20-day window has no %b (#256): it resets the run of low days and forces no exit.
 - Donchian fade in chop (#258): buy at the 20-session low of a channel under 10% wide, sell at its midpoint, source not found. Zanger (#265, deleted 3 Dec): the 50-day base and 1.5x volume are the port's own numbers. Clenow (#267): one line cannot be ranked, so the top fifth becomes a positive score.
-
-### 2026-11-15 — Darvas's box (#251, R-RUNNER-68)
-- `desk/eponymous_breakouts.py`, `darvas_box` in RULES (it keeps RULES, which its decide() uses).
-- Decided: (1) Close-based reading of the stop-buy: the template decides after the close, so a break that closes inside the box is no buy. (2) A box is complete when the lowest low from the top's session on has stood 3 sessions. The blind review's stale-top buy was fixed with a test.
-- Remains: The ladder wiring for RULES is another box.
-
-### 2026-11-15 — Connors' three-day high/low (#261, R-RUNNER-62)
-- `desk/eponymous_connors_three_day_high_low.py`.
-- Decided: Buy at the close or the next open; took the close, as the sibling Connors rule does. His standing ruling: go with recommended.
-
-### 2026-11-15 — Kell's base-and-break (#269, R-RUNNER-70)
-- `desk/eponymous_kell_breakout.py` (deleted 3 Dec, served by its catalogue row).
-- Decided: Base 20 sessions and 10-day trail from the range 10-30 / 10 or 20; 20/10 matches the family's other breakouts.
-
-### 2026-11-15 — Mansfield RS momentum (#271, R-RUNNER-75)
-- `desk/eponymous_mansfield_rs_momentum.py` (deleted 3 Dec, served by its catalogue row).
-- Decided: The template sees one line but RS needs the market. Options: (a) take SPY from the bars given (chosen; loud error without SPY); (b) edit the template (forbidden before Monday 21:30); (c) price-only proxy (not Mansfield). The zero-line cross only.
-
-### 2026-11-15 — Faber's 10-month rule (#264, R-RUNNER-73)
-- `desk/eponymous_faber_tactical.py`.
-- Decided: Month-end detection. (a) judge on the first bar of the next month (exact, one-session lag; chosen); (b) last weekday (breaks on holidays).
+- Folded 29 December. Darvas (#251, `desk/eponymous_breakouts.py`): read on closes, so a break that closes inside the box is no buy; a box is complete when its lowest low since the top has stood 3 sessions; its ladder wiring is another box. Connors' three-day high/low (#261): buys at the close, not the next open, as its sibling does.
+- Kell (#269, deleted 3 Dec): base 20 sessions, 10-day trail, from 10-30 and 10 or 20. Mansfield (#271, deleted 3 Dec): SPY is taken from the bars given, a loud error without it, not a price-only proxy; the zero-line cross only. Faber (#264): judged on the first bar of the next month, one session late, since the last weekday breaks on holidays.
 
 ### 2026-11-15 — Williams' %R (#273, R-RUNNER-67)
 - `desk/eponymous_williams_r.py`.
@@ -797,3 +778,6 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
   day's rate is named as left out. Check: tests/unit/test_lab_slippage_earned.py.
 - 29 Dec, RB-903: 3, 8, 14, 16, 18 counted as lived. Options: also a part mocked, half a fault or a
   look-alike; taken: none. Check: tests/unit/test_rehearse_december.py.
+
+### 2026-12-29 - buys too small for their costs (RB-1143): tests/unit/test_day_told_small_buys.py
+- Part fill: shares filled (not ordered). Line gone from the archive: counted, said not judged.
