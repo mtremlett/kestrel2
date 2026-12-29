@@ -11,7 +11,14 @@ from decimal import Decimal
 from desk.store import Bar
 from lab.block_base import DAYS_RANGE, Block, Kind, Param, Spot
 from lab.block_cards import HouseEma
-from lab.block_own_fresh_strength import UnderHouseEma
+
+
+class _Sided(HouseEma):
+    """The house average, asked for the other side."""
+
+    def under(self, bar: Bar) -> bool:
+        """Takes the bar in; whether it closed under the average, level being neither."""
+        return not self.fires(bar) and bar.close != self._ema
 
 
 class DipReclaimed(Block):
@@ -19,7 +26,7 @@ class DipReclaimed(Block):
 
     def __init__(self, days: int, long: int, n: int, pct: int) -> None:
         self._over = (HouseEma(days), HouseEma(long))
-        self._under = UnderHouseEma(days)
+        self._under = _Sided(days)
         self._n, self._pct, self._dipped = n, pct, False
         self._last: Decimal | None = None
         self._moved: tuple[Decimal, Decimal] | None = None  #: the smoothed gain and loss
@@ -44,7 +51,7 @@ class DipReclaimed(Block):
         del holding
         over = all([average.fires(bar) for average in self._over])  # each takes every bar
         calm = self._calm(bar.close)
-        dipped, self._dipped = self._dipped, self._under.fires(bar)
+        dipped, self._dipped = self._dipped, self._under.under(bar)
         return dipped and over and calm
 
 
@@ -52,12 +59,12 @@ class UnderEitherEma(Block):
     """Fires on a close under its `days` or its `long`-bar exponential average."""
 
     def __init__(self, days: int, long: int) -> None:
-        self._under = (UnderHouseEma(days), UnderHouseEma(long))
+        self._under = (_Sided(days), _Sided(long))
 
     def see(self, bar: Bar, holding: bool) -> bool:
         """Shown the next bar: whether the block fires."""
         del holding
-        return any([average.fires(bar) for average in self._under])  # each takes every bar
+        return any([average.under(bar) for average in self._under])  # each takes every bar
 
 
 DIP_RECLAIM_BLOCKS = {
