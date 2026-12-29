@@ -8,7 +8,9 @@ under the highest price since. It is known only once a message with it was DELIV
 rises only to a level 1% under the price (but for the very first look), by 1% or more. A buy never
 takes it away (22 Dec): only a split, or a buy at it or under it, begins it anew, and highs from
 before a buy then lift nothing. A sale asked for stands until it is made, a half or a third for its
-own day only. The desk never asks him to lower a stop. No broker, clock or file is asked here."""
+own day only. A take-profit reached lifts the stop by however little, and a stop of his under that
+level covers nothing. The desk never asks him to lower a stop. No broker, clock or file is asked
+here."""
 
 from __future__ import annotations
 
@@ -195,9 +197,32 @@ def reached(plan: Plan, price: Decimal, now: Mind) -> int:
     return max(before, now.taken or 0, sum(price >= tp for tp in plan.tps))
 
 
-def bare(s: Seen, stop: Decimal) -> Decimal:
-    """The shares no pending stop of his covers at a level, within PER_CENT of it, or above."""
-    covered = sum((n for at, n in s.stops or () if at * (1 + PER_CENT) > stop), ZERO)
+def _lifted(s: Seen, now: Mind) -> Decimal:
+    """The level the take-profits reached lift its stop to: what he paid at the first, then the
+    take-profit before each; zero with none reached. With no plan the first alone is known."""
+    plan, cost = s.plan, s.held.cost
+    if isinstance(plan, str):
+        return tick(cost, s.held.unit) or ZERO if now.taken else ZERO
+    lift = (ZERO, cost, plan.tps[0], plan.tps[1])[reached(plan, s.price, now)]
+    return tick(lift, s.held.unit) or ZERO
+
+
+def _floor(s: Seen, now: Mind, goal: Decimal) -> Decimal:
+    """The level under which a stop of his covers nothing: the lift, once the level asked for is at
+    it or over it."""
+    lift = _lifted(s, now)
+    return lift if lift <= goal else ZERO
+
+
+def covers(at: Decimal, goal: Decimal, floor: Decimal) -> bool:
+    """Whether a stop of his stands for a level: within PER_CENT of it or above, and not under the
+    floor."""
+    return at * (1 + PER_CENT) > goal and at >= floor
+
+
+def bare(s: Seen, stop: Decimal, floor: Decimal = ZERO) -> Decimal:
+    """The shares no pending stop of his covers at a level."""
+    covered = sum((n for at, n in s.stops or () if covers(at, stop, floor)), ZERO)
     left = s.held.shares - covered
     return left if left > PER_CENT * s.held.shares else ZERO
 
@@ -277,15 +302,14 @@ class _Look:
         s, plan = self.s, self.s.plan
         if isinstance(plan, str):
             return None
-        hits = reached(plan, s.price, self.now)
-        lift = (ZERO, s.held.cost, plan.tps[0], plan.tps[1])[hits]
+        lift = _lifted(s, self.now)
         if self.now.order and lift * (1 + PER_CENT) > s.price:
             lift = ZERO
         return tick(max(plan.swing, lift), self.unit)
 
     def levelled(self) -> None:
-        """THE ONE STOP: raised by 1% or more to a level 1% under the price; after a gap up it
-        trails, and only a new high raises it, never a dip measured anew."""
+        """THE ONE STOP: raised by 1% or more, or by any amount when a take-profit lifts it, to a
+        level 1% under the price; after a gap up it trails, and only a new high raises it."""
         s, now, stop = self.s, self.now, self.now.stop
         if stop is None:
             self._begin()
@@ -297,7 +321,12 @@ class _Look:
         if trail is not None and not now.trails:
             self.note(FOLLOWS)
         now = replace(now, trails=trail is not None, top=now.high if room else now.top)
-        if to is not None and stop * (1 + PER_CENT) <= to <= s.price / (1 + PER_CENT):
+        lift = _lifted(s, now) if trail is None else ZERO
+        cap = s.price / (1 + PER_CENT)
+        if to is not None and to > cap and stop < lift <= cap:
+            to = lift  #: the daily stop is too near the price: the take-profit's lift still counts
+        due = to is not None and (stop * (1 + PER_CENT) <= to or stop < lift <= to)
+        if to is not None and due and to <= cap:
             now = replace(now, stop=to)
         self.now = now
 
@@ -415,11 +444,12 @@ class _Look:
             return Order(Kind.LOOK, why="none")
         if s.stops is None:
             return Order(Kind.SET, held, goal, "unread", None)
-        left = bare(s, goal)
+        floor = _floor(s, now, goal)
+        left = bare(s, goal, floor)
         if not left:
             return Order(Kind.NOTHING)
-        lower = tuple(sorted(at for at, _ in s.stops if at * (1 + PER_CENT) <= goal))
-        stays = sum((n for at, n in s.stops if at * (1 + PER_CENT) > goal), ZERO)
+        lower = tuple(sorted(at for at, _ in s.stops if not covers(at, goal, floor)))
+        stays = sum((n for at, n in s.stops if covers(at, goal, floor)), ZERO)
         limits = self._limits() if stays + left + self._waiting() > held else ()
         return Order(Kind.SET, left, goal, "", lower, limits)
 
@@ -636,10 +666,11 @@ def _part(one: One, first: list[str], look: bool) -> list[str]:
         sale = [head, *first, f"sell by hand what {rest}"]
     left, goal = s.held.shares - o.shares, o.level or ZERO
     stays = () if first else tuple(s.stops or ())
-    good = sum((n for at, n in stays if at * (1 + PER_CENT) > goal), ZERO)
+    floor = _floor(s, one.mind, goal)
+    good = sum((n for at, n in stays if covers(at, goal, floor)), ZERO)
     if left - good <= PER_CENT * s.held.shares:
         return sale
-    low = " and ".join(shown(at, unit) for at, _ in sorted(stays) if at * (1 + PER_CENT) <= goal)
+    low = " and ".join(shown(at, unit) for at, _ in sorted(stays) if not covers(at, goal, floor))
     what = f"the {count(left - good)} " + ("no stop then covers" if good else "left")
     higher = ", or where yours was if that is higher" if o.cancel is None and not look else ""
     new = f"set a new stop yourself for {what}: the desk knows no level for it"

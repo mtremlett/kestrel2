@@ -33,6 +33,8 @@ def test_a_notice_in_place_of_data_is_owed_and_asked_first_the_next_evening(
         asked.append(address)
         if "EARNINGS_CALENDAR" in address:
             return b"symbol,name,reportDate\n"
+        if "LISTING_STATUS" in address:
+            return b"symbol,delistingDate\nAAPL,null\n"
         if PRICES in address:
             return json.dumps({"Time Series (Daily)": {}}).encode()
         quarter = {"fiscalDateEnding": "2026-09-30", "reportedDate": "2026-10-30"}
