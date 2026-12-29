@@ -14,6 +14,7 @@ from functools import partial
 from pathlib import Path
 
 from desk import (
+    day,
     gateway,
     messenger,
     order_test_week,
@@ -43,6 +44,16 @@ ALARMS = (
     "stranger",
     "halt",
 )
+#: A failed step's error names that say the broker link dropped or fell silent.
+DROPPED_LINK = (
+    "Disconnected",
+    "TimeoutError",
+    "ConnectionError",
+    "ConnectionRefusedError",
+    "ConnectionResetError",
+    "ConnectionAbortedError",
+)
+WHY = ((True, "the broker link dropped or fell silent"), (False, "a step of the desk failed"))
 OLDER = "older"  #: the name, before its day, of the one line for alarms of the days before it
 OLDER_SAID = "📭 {} older message{} never delivered, from {:%a %d %b}: see the record"
 
@@ -83,6 +94,23 @@ def _owed(
     return first, then
 
 
+def _unrecorded(root: Path, now: datetime, post: messenger.Post) -> None:
+    """Once the evening message has gone with no record of today: why, from the failed steps on
+    record (running.step notes each as TROUBLE and its error's name), never the error's text."""
+    local = venues.uk_time(now)
+    today, sent = local.date(), {d.name for d in messenger.deliveries(root)}
+    if local.time() >= messenger.SLEEPS or f"{messenger.EVENING.name} {today}" not in sent:
+        return
+    if any(r.day == today for r in day.records(root)[-1:]):
+        return
+    failed = [n.what.split() for n in notes(root) if n.at.date() == now.date()]
+    lost = {w[1] in DROPPED_LINK for w in failed if w[0] == TROUBLE and w[1][:1].isupper()}
+    if lost:
+        why = " and ".join(said for link, said in WHY if link in lost)
+        said = f"📅 Why today is not on record: {why}"
+        messenger.send(root, now, f"unrecorded {today}", said, post)
+
+
 def _shut(fault: Exception) -> bool:
     """Whether a fault says the door is shut: one message that may have arrived does not."""
     return isinstance(fault, messenger.Undelivered) and not isinstance(fault, Unsure)
@@ -109,6 +137,7 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
         partial(messenger.idle, root, now, post),
         partial(messenger.fills, root, now, post),
         partial(messenger.evening, root, now, known, post, len(late)),
+        partial(_unrecorded, root, now, post),
         partial(messenger.lost, root, now, post),
     ]
     if known.state is State.HIS:
