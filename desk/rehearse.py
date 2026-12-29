@@ -26,6 +26,10 @@ from desk.running_notes import VENUES, Desk
 
 GATE_FAULTS = 15  #: the faults of December's eighteen the A-GATE asks the rehearsals to live
 _STEP = "tests/unit/test_running"  #: where the scenes of the desk's own step stand
+_LEDGER = (  #: one scene lives both ledger faults, 7 and 10
+    "tests/unit/test_rehearse_december_ledger.py::test_a_ledger_sold_short_and_a_day_with_no_"
+    "profit_are_told_and_the_other_line_still_trades"
+)
 
 
 @dataclass(frozen=True)
@@ -49,7 +53,7 @@ DECEMBER = (
     Fault(4, "5 Dec: the gateway refused for three hours, and a cancel was refused"),
     Fault(5, "7 Dec: the pre-flight was not ready, a stop's shares not the holding's"),
     Fault(6, "7 and 8 Dec: no US bars were held, and reads timed out"),
-    Fault(7, "8 Dec: the ledger sold more than it bought, and rounds failed"),
+    Fault(7, "8 Dec: the ledger sold more than it bought, and rounds failed", _LEDGER),
     Fault(
         8,
         "15 Dec: an order test's buy timed out and was left unbooked",
@@ -57,7 +61,7 @@ DECEMBER = (
         "unbooked_go_to_its_own_book_never_the_desks",
     ),
     Fault(9, "16 to 18 Dec: unbooked order-test shares left three mornings not clean"),
-    Fault(10, "18 to 21 Dec: the loss limit could not be judged after a withheld day"),
+    Fault(10, "18 to 21 Dec: the loss limit could not be judged after a withheld day", _LEDGER),
     Fault(11, "21 Dec: a price check went falsely red, pence set against pounds"),
     Fault(12, "21 Dec: a sale was accepted and never filled, and London's order tests stopped"),
     Fault(13, "21 Dec: the zoo rules judged nothing, with no fresh bar"),
