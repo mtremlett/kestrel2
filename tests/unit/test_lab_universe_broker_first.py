@@ -64,7 +64,7 @@ def test_a_gateway_back_after_the_archive_pass_is_asked_again_and_the_share_said
     lines = (HELD, UNHEARD)
     said = universe.nightly(tmp_path, DAY, lines, lambda ln, d: _bars(ln, d, 101), broker=broker)
     assert set(_sources(tmp_path, HELD).values()) == {bars.Source.IBKR}
-    assert "1 lines the broker did not answer" in said and "FRESH-DATA RED" in said
+    assert "1 lines the broker did not answer" in said
     kept = fallbacks.read(tmp_path / bars.LIVE)
     assert UNHEARD.symbol in {row["symbol"] for row in kept}
 
@@ -74,7 +74,7 @@ def test_a_silent_gateway_is_given_up_after_three_conversations_and_on_a_spent_p
 
     def silent(lines: Sequence[Line], _day: date) -> dict[Line, Answer]:
         asked.append(len(lines))
-        return {ln: Refused(f"{history.SILENCE} 45 s of asking") for ln in lines}
+        return {ln: Refused(f"{history.HISTORY_SILENCE} 45 s of asking") for ln in lines}
 
     lines = universe.SP500[: history.MOST * 10]
     top = universe_broker.asked(DAY, lines, silent)

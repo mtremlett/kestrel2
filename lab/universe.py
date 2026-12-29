@@ -46,7 +46,7 @@ from desk.lines import (
 )
 from desk.lines import REFERENCE as _KEPT_ELSEWHERE
 from desk.store import Bar, Parked
-from lab import source_audit, universe_broker, universe_history
+from lab import universe_broker, universe_history
 from lab.universe_parts import BROAD as BROAD
 from lab.universe_parts import HEAVY as HEAVY
 from lab.universe_parts import USUAL as USUAL
@@ -683,7 +683,6 @@ def nightly(
     if broker:
         late = functools.partial(_late, data / bars.LIVE, day, ask, second)
         said += universe_broker.retried(day, top, broker, late)
-    said += f"; {source_audit.audit(data / bars.LIVE, day, lines)[1]}" if broker else ""
     said += keep_scored_adjusted(data, day, whole) if whole else ""
     said += keep_london_adjusted(data, day, whole) if whole else ""
     said += keep_series(

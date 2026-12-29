@@ -24,7 +24,7 @@ from desk.spans import FIVE, SPANS, Five, Timed
 from desk.store import Answer, Bar, Refused
 
 GATEWAY_AWAY = "the broker was not asked"  #: its refusal while it cannot be asked at all
-SILENCE = "no 1d bars heard in"  #: its refusal of a line the gateway never answered
+HISTORY_SILENCE = "no 1d bars heard in"  #: its refusal of a line the gateway never answered
 CLIENT = 225  #: the history reader's own client id at the gateway (never 222 or 223)
 #: Seconds an ask waits for the broker's bars: VUAG's came whole after 30.1 s (12 Dec, paper
 #: gateway), the 30.3 s measured and half again; no socket step of a history talk is shorter.
@@ -302,7 +302,7 @@ def unreached(answer: Answer) -> bool:
     """Whether an answer says nothing of the line: the broker not asked, or not heard."""
     if not isinstance(answer, Refused):
         return False
-    return answer.reason.startswith(GATEWAY_AWAY) or SILENCE in answer.reason
+    return answer.reason.startswith(GATEWAY_AWAY) or HISTORY_SILENCE in answer.reason
 
 
 def gather(
@@ -343,7 +343,7 @@ def gather(
                 continue
             slowed(got, wait)
             answers[line] = got
-        silent = f"{SILENCE} {ANSWER_SECONDS} s of asking"
+        silent = f"{HISTORY_SILENCE} {ANSWER_SECONDS} s of asking"
         return {line: answers.get(line, Refused(f"{line.symbol}: {silent}")) for line in lines}
 
     return paper.dial(paper.Slow(talk, ANSWER_SECONDS))
