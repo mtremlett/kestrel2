@@ -13,6 +13,7 @@ import os
 import shutil
 import sys
 import time as clocks
+from bisect import bisect_left
 from collections.abc import Callable, Container, Iterable, Iterator, Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
@@ -596,6 +597,22 @@ def _steps(db: str, path: Path, lines: list[Line]) -> str:
     return f"{db} steps that stay: {len(odd)}{named}"
 
 
+def _untaken(db: str, path: Path, lines: list[Line]) -> str:
+    """One table row: recorded splits whose held close still jumps by the split's own factor,
+    within a fifth; a factor near one is not judged, a day's own move looks alike; goal none."""
+    odd = []
+    for line in lines:
+        held = sorted(backfill._held(path, line), key=lambda b: b.day)
+        for day, factor in sorted(line.splits):
+            at = bisect_left(held, day, key=lambda b: b.day)
+            if factor * 4 >= 3 and factor * 3 <= 4 or not 0 < at < len(held):
+                continue
+            if abs(held[at].close / held[at - 1].close / factor - 1) <= Decimal("0.2"):
+                odd.append((line.symbol, day))
+    first = f", the first {odd[0][0]} {odd[0][1]}" if odd else ""
+    return f"{db} recorded splits not taken: {len(odd)}{first}"
+
+
 def _apart(was: Bar, now: Bar) -> bool:
     """Whether one close is over three times or under a third of the other."""
     return not Decimal(1) / 3 <= now.close / was.close <= 3
@@ -638,6 +655,7 @@ def table(paths: dict[str, Path], lines: Iterable[Line], now: datetime) -> str:
         rows.append(_units(db, path, held, now))
         rows.append(_leaps(db, path, held))
         rows.append(_steps(db, path, held))
+        rows.append(_untaken(db, path, held))
         counts, replaced = register(path, held)
         rows.append(f"{db} sources: {counts}; replaced: {', '.join(replaced) or 'none'}")
     if paths:

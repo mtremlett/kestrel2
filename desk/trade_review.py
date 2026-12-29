@@ -1,10 +1,14 @@
 """One line of review for a closed paper trade, judged by code against its own rule."""
 
-from dataclasses import dataclass
-from datetime import date
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass, replace
+from datetime import date, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 
+from desk import book, book_parts2
 from desk.book_fills import RoundTrip
+from desk.broker import Fill
 from desk.orders import Order, Sale
 
 
@@ -43,6 +47,7 @@ class WeekCounts:
     kept: int
     broken: int
     first_cause: str | None
+    unjudged: int = 0  #: closed, its days or size not kept
 
 
 def week_counts(lines: tuple[ReviewLine, ...]) -> WeekCounts:
@@ -80,15 +85,21 @@ def told(line: ReviewLine) -> str:
 
 
 def week_told(counts: WeekCounts) -> str:
-    """The week as one plain sentence: kept, broken and the first cause, or that none closed."""
+    """The week in plain words: kept, broken and the first cause, any it could not judge, or
+    that none closed."""
+    owed = ""
+    if counts.unjudged:
+        trades = "trade" if counts.unjudged == 1 else "trades"
+        owed = f"{counts.unjudged} closed {trades} could not be judged: days and size not known."
     if counts.kept + counts.broken == 0:
-        return "No closed trade this week."
+        return owed or "No closed trade this week."
     cause = (
         f"; the cause that most often came first: {counts.first_cause}"
         if counts.first_cause
         else ""
     )
-    return f"This week {counts.kept} kept their rules and {counts.broken} broke them{cause}."
+    told = f"This week {counts.kept} kept their rules and {counts.broken} broke them{cause}."
+    return f"{told} {owed}".rstrip()
 
 
 def of_trip(
@@ -112,3 +123,53 @@ def of_trip(
         risked=(bought.price - bought.stop) * shares * bought.fx,
         risk_limit=risk_limit,
     )
+
+
+def closed(fills: Iterable[Fill]) -> Iterator[tuple[Fill, Fill, date]]:
+    """Each closed trade on the ledger, a line from held to none: its sale, its opening buy and
+    the day it was opened."""
+    shares, opened = dict[str, int](), dict[str, Fill]()
+    for fill in fills:
+        before = shares.get(fill.symbol, 0)
+        if before <= 0:
+            opened[fill.symbol] = fill
+        shares[fill.symbol] = before + fill.quantity
+        if before > 0 >= shares[fill.symbol]:
+            yield fill, opened[fill.symbol], opened[fill.symbol].day
+
+
+def _ruled_day(order_id: str) -> date | None:
+    """The day an order's own name carries (YYYYMMDD first), or None when it holds none."""
+    try:
+        return datetime.strptime(order_id[:8], "%Y%m%d").date()
+    except ValueError:
+        return None
+
+
+def judged(root: Path, sale: Fill, buy: Fill) -> ReviewLine | None:
+    """The closed trade's days and size against what its rule left on the ledger; None when a
+    day or the size was not kept, never taken as kept. A stop's sale is named after the buy, so
+    its rule's day to leave is the day the stop sold."""
+    entry = _ruled_day(buy.order_id)
+    exit_ = sale.day if sale.order_id.endswith("-stop") else _ruled_day(sale.order_id)
+    row = book_parts2._sizes(root).get(buy.order_id)
+    if entry is None or exit_ is None or row is None or not row[1].isdigit():
+        return None
+    zero = Decimal(0)  #: cost and risk are not kept by trade, so neither is judged here
+    trade = ClosedTrade(
+        buy.symbol, entry, buy.day, exit_, sale.day, int(row[1]), buy.quantity,
+        zero, zero, zero, zero, zero,
+    )  # fmt: skip
+    return review(trade)
+
+
+def week(root: Path, today: date) -> WeekCounts:
+    """The trades closed from this week's Monday to today, counted."""
+    monday = today - timedelta(days=today.weekday())
+    lines = [
+        judged(root, sale, buy)
+        for sale, buy, _ in closed(book.fills(root))
+        if monday <= sale.day <= today
+    ]
+    known = tuple(line for line in lines if line is not None)
+    return replace(week_counts(known), unjudged=len(lines) - len(known))

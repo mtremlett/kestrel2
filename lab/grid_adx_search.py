@@ -75,7 +75,7 @@ def spaced(whole: Sequence[tuple[int, ...]], filters: int) -> tuple[tuple[int, .
     return tuple(whole[:: -(-len(whole) // room)])
 
 
-def _bars(home: Path, line: Line, frame: str) -> Sequence[Priced]:
+def frame_bars(home: Path, line: Line, frame: str) -> Sequence[Priced]:
     """The line's bars of the frame, none unfinished when the sealed year opens."""
     if frame not in history_bars.READS:
         raise ValueError(f"{frame!r} is no frame the desk reads: {', '.join(history_bars.READS)}")
@@ -97,7 +97,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     family, symbol, *frame = argv
     home = Path(env["KESTREL2_DATA"])
     line = {each.symbol: each for each in universe.UNIVERSE}[symbol]
-    bars = _bars(home, line, *(frame or [store.DAILY]))
+    bars = frame_bars(home, line, *(frame or [store.DAILY]))
     settings = spaced(WHOLE_RANGES[family], len(FILTERS))
     found = search(family, bars, settings, FILTERS)
     file = home / "grid_adx_search" / ("-".join((family, line.venue, symbol, *frame)) + ".jsonl")
