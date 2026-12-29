@@ -43,7 +43,9 @@ def _read(kind: Any, kept: Any) -> Any:
         parts = [options[0]] * len(kept) if options[-1] is Ellipsis else options
         return tuple(_read(part, one) for part, one in zip(parts, kept, strict=True))
     if is_dataclass(kind):
-        hints, made = get_type_hints(kind), {f.name: kept[f.name] for f in fields(kind)}
+        #: a row kept before RB-1147 has no `hit`: none, not a mind to refuse
+        named = [f.name for f in fields(kind) if f.name != "hit" or f.name in kept]
+        hints, made = get_type_hints(kind), {name: kept[name] for name in named}
         whole: Any = kind
         return whole(**{name: _read(hints[name], one) for name, one in made.items()})
     return _plain(kind, kept)

@@ -73,6 +73,15 @@ class Ask:
 
 
 @dataclass(frozen=True)
+class Hit:
+    """The price that reached a take-profit: of a look at its moment, or a daily bar's high."""
+
+    price: Decimal
+    day: date
+    at: datetime | None = None  #: None: the high of that day's bar
+
+
+@dataclass(frozen=True)
 class Seen:
     """A holding's whole state at one look; prices in the store's units."""
 
@@ -118,6 +127,7 @@ class Mind:
     base: Decimal = ZERO  #: the shares held at the first one, that a third is reckoned on
     ended: bool = False  #: the third take-profit was reached: the rest is to go
     ask: Ask | None = None
+    hit: Hit | None = None  #: what reached the last of `taken`; with none it does not stand
     order: Order | None = None  #: the last instruction he was told
     marks: tuple[str, ...] = ()  #: the standing troubles he was told of
     own: Decimal | None = None  #: his own highest stop when last looked at, and
@@ -236,7 +246,15 @@ class _Look:
 
     def worked(self) -> tuple[Mind, Order, list[tuple[datetime, str]]]:
         """The look worked out, step by step: the mind, the one instruction, what happened."""
-        for step in (self.gapped, self.hit, self.levelled, self.asked, self.targets, self.kept):
+        for step in (
+            self.proved,
+            self.gapped,
+            self.hit,
+            self.levelled,
+            self.asked,
+            self.targets,
+            self.kept,
+        ):
             step()
         order = self.order()
         if order.kind is Kind.ALL:  #: no word of a call that ended beside one that stands
@@ -275,6 +293,42 @@ class _Look:
         if now.gap is not None:  #: trailing or not yet: its high is from before the buy
             now = replace(now, past=now.gap, gap=None)
         return replace(now, stop=None, out=False, sold=ZERO, trails=False, top=ZERO)
+
+    def proved(self) -> None:
+        """A count kept with no price behind it (RB-1147) is worked out again from the prices; what
+        was asked for on a level none reached is withdrawn. With no plan it cannot be told."""
+        s, now, plan = self.s, self.now, self.s.plan
+        if not now.taken or now.hit or isinstance(plan, str):
+            return
+        n = min(reached(plan, s.price, replace(now, taken=None)), now.taken)
+        if n < now.taken:
+            ask = now.ask
+            if ask is not None and ask.kind is not Kind.HALF:
+                least = ask.base * (3 - n) / 3
+                ask = replace(ask, leaves=max(ask.leaves, least)) if n else None
+                self.note(
+                    "A sale was asked for with no price at its take-profit: that is put right"
+                )
+            ended = now.ended and n == len(plan.tps)
+            now = replace(now, taken=n, ask=ask, ended=ended, base=now.base if n else ZERO)
+        self.now = replace(now, hit=self._proof(n))
+
+    def _proof(self, n: int) -> Hit | None:
+        """What reached the n-th take-profit: the price of this look, else a bar since the buy."""
+        s, plan = self.s, self.s.plan
+        if not n or isinstance(plan, str):
+            return None
+        if s.price >= plan.tps[n - 1]:
+            return Hit(s.price, s.at.date(), s.at)
+        return Hit(*plan.hits[n - 1]) if len(plan.hits) >= n else None
+
+    def _by(self, hit: Hit | None) -> str:
+        """The words of what reached a take-profit."""
+        if hit is None:
+            return ""
+        if hit.at is None:
+            return f": the high of {hit.day:%a %d %b} was {shown(hit.price, self.unit)}"
+        return f": the price was {shown(hit.price, self.unit)} at {clock(hit.at)} UK"
 
     def gapped(self) -> None:
         """A newer gap up taken up: half is asked for on its own day, once."""
@@ -383,14 +437,17 @@ class _Look:
         if isinstance(plan, str) or now.trails:
             return
         hits, was = reached(plan, s.price, now), now.taken
+        hit = self._proof(max(hits, was or 0)) or now.hit
         if was is None:  #: reached before the desk followed it, or before he bought: no sale
             was = hits
             if hits and not now.bought:
                 nth = ("first", "second", "third")[hits - 1]
-                self.note(f"It passed its {nth} take-profit before the desk followed it")
-        now = replace(now, taken=max(hits, was))
+                said = f"It passed its {nth} take-profit before the desk followed it"
+                self.note(said + self._by(hit))
+        now = replace(now, taken=max(hits, was), hit=hit)
         if hits > was:
-            self.note(f"It reached take-profit {hits}, {shown(plan.tps[hits - 1], self.unit)}")
+            level = shown(plan.tps[hits - 1], self.unit)
+            self.note(f"It reached take-profit {hits}, {level}{self._by(hit)}")
             half = now.ask is not None and now.ask.kind is Kind.HALF
             if hits == len(plan.tps):
                 now = replace(now, ended=True, ask=None)
@@ -475,7 +532,7 @@ def _plan_anew(now: Mind) -> Mind:
     half = now.ask if now.ask and now.ask.kind is Kind.HALF else None
     if half and now.shares > half.base:
         half = replace(half, base=now.shares, leaves=now.shares / 2)
-    return replace(now, ask=half, taken=None, base=ZERO, ended=False, bought=True)
+    return replace(now, ask=half, taken=None, hit=None, base=ZERO, ended=False, bought=True)
 
 
 def _split(was: Mind, s: Seen) -> Mind:
@@ -491,6 +548,7 @@ def _split(was: Mind, s: Seen) -> Mind:
     now = replace(now, ask=ask, base=was.base * up, high=was.high / up, top=ZERO, to=s.at, owed=())
     now = replace(now, stop=None, out=False, sold=ZERO, trails=False, own=None, near=False)
     now = replace(now, keep=was.keep and tick(was.keep / up, h.unit))
+    now = replace(now, hit=was.hit and replace(was.hit, price=was.hit.price / up))
     return _plan_anew(now) if h.shares > was.shares * up * (1 + PER_CENT) else now
 
 
