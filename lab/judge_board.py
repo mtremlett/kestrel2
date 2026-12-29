@@ -42,6 +42,7 @@ from lab import (
     judge_catalogue_tries,
     judge_costs,
     judge_counted,
+    judge_facts,
     judge_final,
     judge_luck,
     judge_results,
@@ -442,8 +443,8 @@ def command(
     _ladder_whole()  #: `rows` asks only after the prices
     agree(filed(THE_FOUR), live(THE_FOUR))
     accept(filed(THE_FOUR), {name: judged for name in THE_FOUR})
-    if card:
-        return _card(str(only), door, judged, tries, keep, take)
+    if card or (why := judge_facts.held(only, keep)):
+        return _card(str(only), door, judged, tries, keep, take) if card else (str(why),)
     lines = tuple(replace(ln, symbol=ln.symbol + TAG) for ln in lines or funds())  #: with dividends
     held_: dict[str, list[Bar]] = {}
     for ln in lines:

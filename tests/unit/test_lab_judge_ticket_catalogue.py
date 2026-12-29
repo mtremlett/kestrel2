@@ -30,6 +30,7 @@ from lab import (
     history_bars,
     judge_catalogue,
     judge_counted,
+    judge_facts,
     judge_fresh,
     judge_handoff,
     judge_path,
@@ -129,6 +130,12 @@ def _walked_once(
 @pytest.fixture(autouse=True)
 def _given(monkeypatch: pytest.MonkeyPatch, planted: Path) -> None:
     """The board's rungs handed over proved, each still asked for real; nothing kept before."""
+    facts = "".join(
+        f'["{n}"]\nmarket = "mix"\nfill = "next open"\nfigures = "none printed"\n'
+        for n in {n.split("[")[0] for n in judge_catalogue.fed()}
+    )
+    (planted / "facts.toml").write_text(facts, encoding="utf-8")
+    monkeypatch.setattr(judge_facts, "RULE_FACTS", planted / "facts.toml")
     monkeypatch.setattr(jb, "_up", lambda: jb.BOARD_RUNGS)
     monkeypatch.setattr(judge_rung_walk, "_read", _walked_once)
     for kept in (VERDICTS, RESULTS, judge_counted.KEPT_COUNTS, judge_ticket.TICKETS):

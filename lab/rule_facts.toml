@@ -1,0 +1,8 @@
+# What the board reads before it answers a catalogue rule on the ten-fund mix (lab/judge_facts.py).
+# market: the rule's own market, or "mix" when its source names the mix. figures: what the author
+# printed, or "none printed".
+
+[connors_double_7]
+market = "SPY"
+fill = "at the close"
+figures = "153 trades, 80.4 in 100 winners, 0.85% a trade, 122.36 points, 1993-2007 (Connors and Alvarez 2008, page 70)"
