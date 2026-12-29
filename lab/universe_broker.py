@@ -28,8 +28,8 @@ def asked(
     broker: Broker,
     clock: Callable[[], float] = time.monotonic,
 ) -> Top:
-    """The broker's daily bars before day of each share and fund, one venue at a time. The copies
-    with dividends in, the indexes and the currencies are the archive's. A line the pass gives up
+    """The broker's daily bars before day of each line of the night, one venue at a time. The copies
+    with dividends in are the archive's (the indexes and currencies are kept apart). A line given up
     on is refused as not reached, so it is asked again and its reason is on record."""
     want = sorted(
         (
