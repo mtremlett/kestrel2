@@ -426,7 +426,7 @@ def test_each_named_economic_series_held_only_in_part_is_asked_whole_once_then_n
     env = {"FRED_API_KEY": HIDDEN}
     assert collector.run(tmp_path, env, now, _fred) == 0
     names = collector.SERIES
-    assert len(names) == 43
+    assert len(names) == 58
     first = {
         s: [a for a in asked if f"series_id={s}&" in a + "&" and "output_type" not in a]
         for s in names
@@ -441,9 +441,8 @@ def test_each_named_economic_series_held_only_in_part_is_asked_whole_once_then_n
     assert [s for s, got in later.items() if len(got) != 1 or "limit=" not in got[0]] == []
 
 
-def test_the_uk_ten_year_gilt_yield_and_three_month_rate_are_asked_whole_once_then_newest(
-    tmp_path: Path,
-) -> None:
+def _asked_whole_once_then_newest(tmp_path: Path, names: list[str]) -> None:
+    """Each series is asked whole on the first evening and only its newest on the next."""
     whole = [{"date": f"{1990 + n // 12}-{n % 12 + 1:02d}-01", "value": str(n)} for n in range(40)]
     asked: list[str] = []
 
@@ -452,48 +451,62 @@ def test_the_uk_ten_year_gilt_yield_and_three_month_rate_are_asked_whole_once_th
         rows = whole[-5:][::-1] if "limit=" in address else whole
         return json.dumps({"observations": rows}).encode()
 
-    env = {"FRED_API_KEY": HIDDEN}
-    uk = ("IRLTLT01GBM156N", "IR3TIB01GBM156N")  # ten-year gilt yield, three-month rate
-    assert collector.run(tmp_path, env, NOW, _fred) == 0
-    first = {s: [a for a in asked if f"series_id={s}&" in a + "&"] for s in uk}
-    assert {s: got for s, got in first.items() if len(got) != 1 or "limit=" in got[0]} == {}
-    assert {s: len(collector.macro(tmp_path, s, NOW)) for s in uk} == dict.fromkeys(uk, 40)
-    asked.clear()
-    later = NOW + timedelta(days=1)
-    assert collector.run(tmp_path, env, later, _fred) == 0
-    again = {s: [a for a in asked if f"series_id={s}&" in a + "&"] for s in uk}
-    assert {s: got for s, got in again.items() if len(got) != 1 or "limit=" not in got[0]} == {}
-    assert {s: len(collector.macro(tmp_path, s, later)) for s in uk} == dict.fromkeys(uk, 40)
+    for when, newest in ((NOW, False), (NOW + timedelta(days=1), True)):
+        asked.clear()
+        assert collector.run(tmp_path, {"FRED_API_KEY": HIDDEN}, when, _fred) == 0
+        got = {s: [a for a in asked if f"series_id={s}&" in a] for s in names}
+        assert {s: g for s, g in got.items() if len(g) != 1 or ("limit=" in g[0]) != newest} == {}
+        assert {s: len(collector.macro(tmp_path, s, when)) for s in names} == dict.fromkeys(
+            names, 40
+        )
+
+
+def test_the_uk_ten_year_gilt_yield_and_three_month_rate_are_asked_whole_once_then_newest(
+    tmp_path: Path,
+) -> None:
+    uk = ["IRLTLT01GBM156N", "IR3TIB01GBM156N"]  # ten-year gilt yield, three-month rate
+    _asked_whole_once_then_newest(tmp_path, uk)
 
 
 def test_the_us_yields_dollar_rates_and_seven_interbank_rates_are_asked_whole_once_then_newest(
     tmp_path: Path,
 ) -> None:
     """Nine researched strategies wait on these free economic series (survey of 27 Dec)."""
-    whole = [{"date": f"{1990 + n // 12}-{n % 12 + 1:02d}-01", "value": str(n)} for n in range(40)]
-    asked: list[str] = []
-
-    def _fred(address: str) -> bytes:
-        asked.append(address)
-        rows = whole[-5:][::-1] if "limit=" in address else whole
-        return json.dumps({"observations": rows}).encode()
-
-    env = {"FRED_API_KEY": HIDDEN}
     new = (
         "DGS3 DGS5 DGS7 T5YIE DEXUSEU DEXJPUS DEXUSUK DEXCAUS DEXSZUS DEXUSAL DEXUSNZ"
         " IR3TIB01USM156N IR3TIB01EZM156N IR3TIB01JPM156N IR3TIB01CAM156N IR3TIB01CHM156N"
         " IR3TIB01AUM156N IR3TIB01NZM156N"
     ).split()
-    assert collector.run(tmp_path, env, NOW, _fred) == 0
-    first = {s: [a for a in asked if f"series_id={s}&" in a + "&"] for s in new}
-    assert {s: got for s, got in first.items() if len(got) != 1 or "limit=" in got[0]} == {}
-    assert {s: len(collector.macro(tmp_path, s, NOW)) for s in new} == dict.fromkeys(new, 40)
-    asked.clear()
-    later = NOW + timedelta(days=1)
-    assert collector.run(tmp_path, env, later, _fred) == 0
-    again = {s: [a for a in asked if f"series_id={s}&" in a + "&"] for s in new}
-    assert {s: got for s, got in again.items() if len(got) != 1 or "limit=" not in got[0]} == {}
-    assert {s: len(collector.macro(tmp_path, s, later)) for s in new} == dict.fromkeys(new, 40)
+    _asked_whole_once_then_newest(tmp_path, new)
+
+
+def test_the_evening_collection_asks_each_waited_public_figure_once_and_a_first_print_only_from_its_release_day(  # noqa: E501 - the check is named by the card
+    tmp_path: Path,
+) -> None:
+    firsts = (
+        "RSAFS INDPRO HOUST PERMIT UNRATE CCSA NFCI HTRUCKSSAAR USCONS TEMPHELPS CPIAUCSL"
+        " CPILFESL PPIACO"
+    ).split()
+    plain = "INTDSRUSM193N VXOCLS UMCSENT DGS1MO IRSTCI01USM156N".split()
+    plain += [f"THREEFF{n}" for n in range(1, 11)]
+    asked: list[str] = []
+
+    def ask(address: str) -> bytes:
+        asked.append(address)
+        rows = [{"date": "2026-10-01", "value": "7.5", "realtime_start": "2026-11-13"}]
+        return json.dumps({"observations": rows}).encode()
+
+    collector.run(tmp_path, {"FRED_API_KEY": HIDDEN}, NOW, ask)
+    assert len(set(asked)) == len(asked)
+    named = [(a.split("series_id=")[1].split("&")[0], "output_type=4" in a) for a in asked]
+    assert [s for s in firsts if named.count((s, True)) != 1] == []
+    assert [s for s in plain if named.count((s, False)) != 1] == []
+    # FRED's own window is today alone, which would date every old month's release today
+    every = "realtime_start=1776-07-04&realtime_end=9999-12-31"
+    assert all(every in a for a in asked if "output_type=4" in a)
+    october = (date(2026, 10, 1), Decimal("7.5"), date(2026, 11, 13))
+    assert collector.first_prints(tmp_path, "RSAFS", date(2026, 11, 12)) == ()
+    assert collector.first_prints(tmp_path, "RSAFS", date(2026, 11, 13)) == (october,)
 
 
 def test_us_inflation_is_kept_as_first_printed_with_its_release_day_and_never_seen_before_it(
@@ -515,7 +528,8 @@ def test_us_inflation_is_kept_as_first_printed_with_its_release_day_and_never_se
 
     assert collector.run(tmp_path, {"FRED_API_KEY": HIDDEN}, now, ask) == 0
     prints = [a for a in asked if "output_type=4" in a]
-    assert prints and all("series_id=CPIAUCSL" in a and "1994-01-01" in a for a in prints)
+    assert any("series_id=CPIAUCSL" in a for a in prints)
+    assert all("1994-01-01" in a for a in prints)
     september = (date(2026, 9, 1), Decimal("323.9"), date(2026, 10, 24))
     october = (date(2026, 10, 1), Decimal("324.8"), date(2026, 11, 13))
     assert collector.first_prints(tmp_path, "CPIAUCSL", date(2026, 11, 12)) == (september,)
