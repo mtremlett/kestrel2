@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import book, halt, handpark, paper, placing, trend
+from desk import book, halt, handpark, paper, placing, risk, trend
 from desk.book_parts import retry_id
 from desk.broker import Broker, Report
 from desk.halt import Blocker, Stopped
@@ -19,7 +19,6 @@ from desk.orders import Order, Refused, Sale, Settings, strategy_of
 from desk.risk import Exposure, Standing
 from desk.store import Bar
 
-MAX_BUYS = 3  #: filled buys of one line in a day, past which the desk parks it
 PARKER = "desk"  #: the parker's name on the desk's own parking
 WRONG_UNIT_TIMES = 50  #: a newest close this many times from the one before: a wrong unit
 RESTS = timedelta(days=14)  #: how far back an unfilled buy is asked after
@@ -186,15 +185,17 @@ def _send(
 
 
 def _park_if_bought_again(root: Path, symbol: str) -> None:
-    """THE PARKER'S OWN PARKING: when a line's filled buys of the day pass MAX_BUYS, park it under
-    the desk's name (handpark), so the next buy is refused by name; its sales and stops go on."""
+    """THE PARKER'S OWN PARKING: when a line's filled buys of the day pass the one limit
+    (risk.lines_bought_too_often), park it under the desk's name (handpark), so the next buy is
+    refused by name; its sales and stops go on."""
     buys = [f for f in book.fills(root) if f.symbol == symbol and f.quantity > 0]
     if not buys:
         return
     today = max(f.day for f in buys)
-    bought = {f.order_id for f in buys if f.day == today}
-    if len(bought) > MAX_BUYS:
-        why = f"{len(bought)} buys filled on {today}, more than {MAX_BUYS}"
+    bought = tuple(f for f in buys if f.day == today)
+    if risk.lines_bought_too_often(bought):
+        said = len({f.order_id for f in bought})  # for the words only; risk decides
+        why = f"{said} buys filled on {today}, more than {risk.BUYS_PER_LINE_PER_DAY}"
         handpark.park(root, symbol, PARKER, why)
 
 
