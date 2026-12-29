@@ -28,6 +28,7 @@ from typing import BinaryIO
 
 from desk import clearance, day_parts, gateway, kill, order_times, paper, reports, venues
 from desk import placing_parts as parts
+from desk.book_parts2 import _revision
 from desk.broker import Disconnected, Fill, Report
 from desk.listing import Listing, Unlisted
 from desk.orders import Order, Refused, Sale, is_zoo
@@ -44,7 +45,15 @@ SHUT_SECONDS = 3  #: the fill wait of a rehearsal's account: the market is shut,
 @dataclass(frozen=True)
 class Shut(paper.Door):
     """The door of a rehearsal, the markets shut: an order sent through it is given SHUT_SECONDS
-    to fill, not paper.FILL_SECONDS (the one wait for each door, here)."""
+    to fill, not paper.FILL_SECONDS (the one wait for each door, here). The fills the account
+    reported as it began (before, their execution ids) are never its own."""
+
+    before: frozenset[str] = frozenset()
+
+    def since(self, made: Sequence[reports.Execution]) -> tuple[reports.Execution, ...]:
+        """The fills made since it began: a later correction of an earlier one is not new."""
+        old = {_revision(e)[0] for e in self.before}
+        return tuple(e for e in made if _revision(e.execution_id)[0] not in old)
 
 
 class Unprotected(Exception):
@@ -558,6 +567,8 @@ class Paper:
     def fills(self, seconds: float | None = None) -> tuple[Fill, ...]:
         """The desk's own fills of today and the zoo's, as its ledger keeps them (reports.fills)."""
         executions = reports.read(self._door, seconds)
+        if isinstance(self._door, Shut):
+            executions = self._door.since(executions)
         return reports.fills(executions, self._listings, self._door, True).ours
 
     def holdings(self) -> tuple[tuple[str, Decimal], ...]:

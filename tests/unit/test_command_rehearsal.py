@@ -17,11 +17,12 @@ from test_command import FRI, SUNDAY, _run
 from test_paper import _account, _but, _order
 from test_reports import BOUGHT, CENT, END, LISTED
 
-from desk import command, day, keeper, listing, running, running_notes
+from desk import command, day, keeper, listing, placing, running, running_notes
 from desk.command_parts import Found
 from desk.lines import TRADED, Line
 from desk.listing import Listing, Unlisted
 from desk.paper import Account, Holding, Resting
+from desk.running_notes import Desk
 
 HERE = Path(__file__).parent
 COMMAND = HERE / "test_command.py"
@@ -199,3 +200,26 @@ def test_the_held_account_rehearsal_lives_one_day_and_its_ending_judges_the_rest
     assert not missing, f"endings no test judges by the rehearsal ending: {missing}"
     lines = len(COMMAND.read_text(encoding="utf-8").splitlines())
     assert lines <= 640, f"the pre-flight test file is {lines} lines, over 640"
+
+
+def test_a_fill_already_there_at_the_start_is_not_the_rehearsals_own(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    answers = _world(monkeypatch)
+    fast_store(tmp_path / keeper.HOT, 51)
+    old, corrected, new = (
+        _but(_but(_but(BOUGHT, 4, name), 14, f"e859.{name}.{v}"), 26, f"20261113-rsi2-{name}")
+        for name, v in (("IB1T", "01.01"), ("IB1T", "01.02"), ("MSTR", "01.01"))
+    )
+    answers.update({tp.FILLS: [old, END], tp.ACCOUNT: tp.EMPTY})
+    seen: list[list[str]] = []
+
+    def step(desk: Desk, at: datetime) -> None:
+        if not seen:
+            answers[tp.FILLS] = [old, corrected, new, END]  # the old one corrected since
+            broker = placing.Paper(LISTED, desk.root, lambda: at, desk.door)
+            seen.append([fill.execution_id for fill in broker.fills()])
+
+    monkeypatch.setattr(running, "step", step)
+    _run(tmp_path, SUNDAY, "--rehearse")
+    assert seen == [["e859.MSTR.01.01"]]

@@ -61,6 +61,7 @@ from desk import (
     paper,
     placing,
     pnl,
+    reports,
     rounds,
     running,
     running_notes,
@@ -663,6 +664,7 @@ def rehearse(
     today = now.date()
     try:
         before = paper.whole(paper.Door(paper.DESK))
+        made = reports.read(paper.Door(paper.DESK))  #: the fills there before it began
     except NAMED as why:
         return False, f"REHEARSAL NO-GO: the account read before the run stalled: {why}."
     open_now = trading(now)
@@ -685,7 +687,8 @@ def rehearse(
         frozenset(h.name for h in before.holdings if h.shares),
         frozenset(o.broker_id for o in before.orders),
     )
-    door = placing.Shut(paper.DESK, found)  #: the account found is not the rehearsal's to see
+    old = frozenset(e.execution_id for e in made)
+    door = placing.Shut(paper.DESK, found, before=old)  #: none of what was found is its own
     desk = _desk(root / REHEARSALS / f"{now:%Y%m%dT%H%M%S}", post, root.parent)
     #: the desk's switch, rehearsed; its pretend moments ask the broker for no bar
     desk = replace(desk, door=door, fresh=None, clock=None, zoo=(root / ZOO_ON).exists())
