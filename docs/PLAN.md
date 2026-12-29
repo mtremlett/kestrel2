@@ -1407,16 +1407,10 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
       {id: grid-combinations-searched-on-every-time-frame; outcome: ag; goal: AG; evidence: his-2026-12-22; files: lab/grid_combo_search.py, tests/unit/test_lab_grid_combo_search_frames.py; check: tests/unit/test_lab_grid_combo_search_frames.py::test_the_combinations_are_searched_over_a_lines_four_hour_bars_in_a_file_named_for_them}
 - [x] **URGENT The pooled search can be asked on hourly, two-hour, four-hour and weekly bars, not days alone**
       {id: grid-pooled-search-asked-on-longer-time-frames; outcome: ag; goal: AG; files: lab/pooled_run.py, tests/unit/test_lab_pooled_run.py; evidence: his-2026-12-22; check: tests/unit/test_lab_pooled_run.py::test_the_pooled_command_searches_a_longer_time_frame_and_names_its_finds_for_it}
-- [x] **The best three at the top of a ticker's page stand beside holding the line, their worst fall, trades and time held** Part of RB-912. His question of 26 December: how can i see the results?
-  Must be true: each of the three settings that open the every-family page shows its worst fall, its closed trades, its share of days in the market and what holding the line made a year over the same days, and the opening says the figures were chosen on their own days and not tested on unseen years. The choice of the three, the count of tries and each family's own page do not change.
-  Seen failing: 29 Dec 2026, on main the three opening rows give a yearly return and a count of tries alone, so a setting that only rode the market, or fell hard on the way, reads as a good one.
-  Done when: the test finds, in each of the three opening rows, the fall, trades, time held and holding figure of that same setting, and the warning above them.
-  {id: grid-ticker-page-best-three-beside-holding-the-line; outcome: ag; goal: AG; evidence: his-2026-12-26; files: lab/ticker_page.py, tests/unit/test_lab_ticker_page.py; check: tests/unit/test_lab_ticker_page.py::test_the_best_three_across_families_stand_beside_holding_the_line_and_their_fall}
-- [x] **URGENT A wave's report tells the worst fall and the number of trades beside every yearly return it names** Part of RB-1114. URGENT: these reports are what he reads of the waves now running, and a yearly return alone reads as a good one.
-  Must be true: the all-tickers line gives the middle worst fall and the middle count of closed trades of the setting it names, and each ticker's own line gives that setting's worst fall and closed trades. A trade still open is not counted. Which setting is named, and the count of tries, do not change.
-  Seen failing: 29 Dec 2026, on main the report gives a setting's yearly return and nothing of how far it fell or how often it traded.
-  Done when: the test keeps two tickers' results with known falls and trades and finds both figures on the all-tickers line and on each ticker's line.
-  {id: grid-wave-report-tells-the-fall-and-trades; outcome: ag; goal: AG; files: lab/search_waves.py, tests/unit/test_lab_search_waves_fall.py; evidence: his-2026-12-26; check: tests/unit/test_lab_search_waves_fall.py::test_a_waves_report_tells_the_worst_fall_and_trades_beside_each_return}
+- [x] **The best three at the top of a ticker's page stand beside holding the line, their worst fall, trades and time held**
+      {id: grid-ticker-page-best-three-beside-holding-the-line; outcome: ag; goal: AG; evidence: his-2026-12-26; files: lab/ticker_page.py, tests/unit/test_lab_ticker_page.py; check: tests/unit/test_lab_ticker_page.py::test_the_best_three_across_families_stand_beside_holding_the_line_and_their_fall}
+- [x] **URGENT A wave's report tells the worst fall and the number of trades beside every yearly return it names**
+      {id: grid-wave-report-tells-the-fall-and-trades; outcome: ag; goal: AG; files: lab/search_waves.py, tests/unit/test_lab_search_waves_fall.py; evidence: his-2026-12-26; check: tests/unit/test_lab_search_waves_fall.py::test_a_waves_report_tells_the_worst_fall_and_trades_beside_each_return}
 - [x] **The hourly pairs command says which pair did best and how it then fared beside holding the line** Part of RB-611. His question of 26 December: how can i see the results?
   Must be true: after its run the command names the pair that did best on the earlier half of the days, what that pair made on the later half, and what holding the line made over the same later half after the same costs. It says the pair was chosen on the earlier half. Every pair is still kept and counted as now.
   Seen failing: 29 Dec 2026, on main the command says only how many pairs it tried and where they are kept.
@@ -1438,6 +1432,12 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   Seen failing: 29 Dec 2026, on main the report names whichever single setting returned most, even when both settings beside it lost.
   Done when: the test keeps a lone high setting between two losing ones and a run of three that all earned, and sees the middle of the three named on the all-tickers line and on each ticker's line.
   {id: grid-wave-report-names-no-lone-lucky-setting; outcome: ag; goal: AG; files: lab/search_waves.py, tests/unit/test_lab_search_waves_plateau.py; evidence: his-2026-12-28; check: tests/unit/test_lab_search_waves_plateau.py::test_a_waves_report_names_the_setting_whose_neighbours_earned_too}
+- [ ] **URGENT Every wave of the search has its kept results judged, so a find in any indicator can reach the ladder** Part of RB-1114. URGENT: the search is running these waves now, and nothing they find in ten of them can reach the waiting list.
+  Must be true: the kept results of every indicator the search walks in waves are judged by the same rule, and a find in any of them goes on the ladder's waiting list under its own indicator's name. This includes the indicators that are not yet named in the lab's book of strategies. Every try is still counted. No pass mark, luck line or plateau rule changes.
+  Seen failing: 29 Dec 2026, on main the judging refuses a whole file of rate of change, on-balance volume, Ichimoku, parabolic stop-and-reverse and others, saying no strategy is called that, so a find there is never listed.
+  Measured on main: 10 of 28 waves can never be judged, at 2aff33471.
+  Done when: the test keeps results for every wave and sees none refused, and finds a planted rate of change find on the waiting list with every row counted as a try.
+  {id: grid-every-wave-can-be-judged; outcome: ag; goal: AG; files: lab/grid_judge.py, tests/unit/test_lab_grid_judge_every_wave.py; evidence: his-2026-12-28; check: tests/unit/test_lab_grid_judge_every_wave.py::test_every_waves_kept_results_are_judged_and_a_find_is_listed_under_its_own_name}
 
 ### The rungs lane's book
 
