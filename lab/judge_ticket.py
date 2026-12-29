@@ -33,6 +33,7 @@ from lab import (
     card_freeze,
     card_rows,
     judge_catalogue,
+    judge_facts,
     judge_final,
     judge_fresh,
     judge_inputs,
@@ -252,7 +253,7 @@ def _stopped(root: Path, strategy: str) -> str | None:
     return "the last pre-flight is NO-GO" if ": NO-GO" in newest[:NO_GO_WITHIN] else None
 
 
-def _keep(root: Path, made: Sequence[orders.Order], tier: dict[str, str]) -> None:
+def _keep(root: Path, made: Sequence[orders.Order], tier: Mapping[str, object]) -> None:
     """Add each order to the tickets kept in `root`, with its tier; one already there is left."""
     path = root / TICKETS
     kept: set[str] = set()
@@ -262,7 +263,7 @@ def _keep(root: Path, made: Sequence[orders.Order], tier: dict[str, str]) -> Non
     with path.open("a", encoding="utf-8") as out:
         for order in made:
             if order.order_id not in kept:
-                row = {"order": order.order_id, "shares": order.quantity} | tier
+                row = {"order": order.order_id, "shares": order.quantity, **tier}
                 out.write(json.dumps(row) + "\n")
 
 
@@ -310,5 +311,6 @@ def make(
     )
     if not passed:
         made = tuple(replace(order, quantity=TRIAL_SHARES) for order in made)
-    _keep(root, made, {} if passed else {"tier": "paper trial"})
+    beside = judge_facts.mark(judge_facts.soak(strategy, data))
+    _keep(root, made, beside | ({} if passed else {"tier": "paper trial"}))
     return made

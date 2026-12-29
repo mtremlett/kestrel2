@@ -316,3 +316,21 @@ def test_the_gate_refuses_a_buy_over_half_its_room_while_buying_is_new_after_a_b
     orders.gate(replace(_buy("A"), quantity=21), TEN_K, {}, _standing())
     behind = replace(_standing(), resumed=risk.Resumed(0, Decimal(1), TEN_K.capital))
     orders.gate(Sale("s-A", line, 30), TEN_K, {"A": 30}, behind)
+
+
+def test_a_second_big_fall_inside_twelve_months_refuses_every_buy_until_he_signs() -> None:
+    first, second = date(2026, 3, 2), date(2027, 3, 1)
+    ready = risk.Restart(20, Decimal("5100"), Decimal("5000"), cause_written=True)
+    twice = replace(ready, falls=(first, second))
+    for unsigned in (None, date(2027, 2, 28)):
+        refused = risk.restart_refused(replace(twice, signed=unsigned))
+        assert refused is not None and "signature" in refused
+    signed = replace(twice, signed=second)
+    for allowed in (
+        signed,
+        replace(ready, falls=(first, date(2027, 3, 2))),
+        replace(ready, falls=(second,)),
+    ):
+        assert risk.restart_refused(allowed) is None
+    uncaused = risk.restart_refused(replace(signed, cause_written=False))
+    assert uncaused is not None and "cause" in uncaused

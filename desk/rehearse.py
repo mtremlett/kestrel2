@@ -30,6 +30,10 @@ _LEDGER = (  #: one scene lives both ledger faults, 7 and 10
     "tests/unit/test_rehearse_december_ledger.py::test_a_ledger_sold_short_and_a_day_with_no_"
     "profit_are_told_and_the_other_line_still_trades"
 )
+_GATEWAY = (  #: one scene lives both gateway faults, 4 and 5
+    "tests/unit/test_rehearse_december_gateway.py::test_a_gateway_shut_three_hours_then_a_"
+    "refused_cancel_and_a_stray_stop_are_told_by_name"
+)
 
 
 @dataclass(frozen=True)
@@ -50,8 +54,8 @@ DECEMBER = (
         f"{_STEP}.py::test_a_step_that_fails_tells_him_once_and_is_an_error_and_a_silent_"
         "gateway_is_his",
     ),
-    Fault(4, "5 Dec: the gateway refused for three hours, and a cancel was refused"),
-    Fault(5, "7 Dec: the pre-flight was not ready, a stop's shares not the holding's"),
+    Fault(4, "5 Dec: the gateway refused for three hours, and a cancel was refused", _GATEWAY),
+    Fault(5, "7 Dec: the pre-flight was not ready, a stop's shares not the holding's", _GATEWAY),
     Fault(6, "7 and 8 Dec: no US bars were held, and reads timed out"),
     Fault(7, "8 Dec: the ledger sold more than it bought, and rounds failed", _LEDGER),
     Fault(
@@ -63,7 +67,12 @@ DECEMBER = (
     Fault(9, "16 to 18 Dec: unbooked order-test shares left three mornings not clean"),
     Fault(10, "18 to 21 Dec: the loss limit could not be judged after a withheld day", _LEDGER),
     Fault(11, "21 Dec: a price check went falsely red, pence set against pounds"),
-    Fault(12, "21 Dec: a sale was accepted and never filled, and London's order tests stopped"),
+    Fault(
+        12,
+        "21 Dec: a sale was accepted and never filled, and London's order tests stopped",
+        "tests/unit/test_rehearse_december_unfilled_sale.py::test_a_sale_accepted_and_never_"
+        "filled_twice_never_stops_londons_order_tests",
+    ),
     Fault(13, "21 Dec: the zoo rules judged nothing, with no fresh bar"),
     Fault(
         14,

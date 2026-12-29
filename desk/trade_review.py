@@ -155,9 +155,11 @@ def judged(root: Path, sale: Fill, buy: Fill) -> ReviewLine | None:
     row = book_parts2._sizes(root).get(buy.order_id)
     if entry is None or exit_ is None or row is None or not row[1].isdigit():
         return None
+    parts = (f for f in book.fills(root) if (f.order_id, f.symbol) == (buy.order_id, buy.symbol))
+    shares = sum(f.quantity for f in parts if f.quantity > 0)
     zero = Decimal(0)  #: cost and risk are not kept by trade, so neither is judged here
     trade = ClosedTrade(
-        buy.symbol, entry, buy.day, exit_, sale.day, int(row[1]), buy.quantity,
+        buy.symbol, entry, buy.day, exit_, sale.day, int(row[1]), shares,
         zero, zero, zero, zero, zero,
     )  # fmt: skip
     return review(trade)
