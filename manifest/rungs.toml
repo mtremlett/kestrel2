@@ -124,6 +124,7 @@
 "lab/block_own_prior_high.py" = "the old house code's dip sell, in a file of its own: a sell on a close over the high of the bar before, silent on the first bar seen"
 "lab/block_own_near_high.py" = "the old house code's switch on the year's high, in a file of its own: a buy on a close within pct per cent of the n-bar high, today's in, and a sell on one further under it"
 "lab/block_own_vwma.py" = "the 50-day volume-weighted average crossing the 70-day plain one (g1373), in a file of its own: a buy on the cross up and a sell on the cross down, a day with no volume giving no reading"
+"lab/block_own_week_vwap.py" = "the old house code's week dip buy, in a file of its own: a buy on the first close pct per cent under the week's average paid price, the day before not being one"
 "lab/block_own_bull_bear.py" = "the 20 and 15 per cent bull and bear filter of g205, in a file of its own: bull after three lifts or a rise of up per cent over the trough, bear after three lowerings or a fall of down per cent under the peak"
 "lab/block_own_chandelier.py" = "the old house code's chandelier exit, in a file of its own: a sell on a close under the n-bar highest high, today's in, less k plain-mean true ranges, silent till bar n + 1"
 "lab/block_own_turtle.py" = "the Turtles' second system, in a file of its own: a buy on a high over the n days' highest, a sell on a low under the n days' lowest, and a stop k N under the high beaten"
