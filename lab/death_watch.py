@@ -2,13 +2,15 @@
 A strategy's account is made from its own fills on the most money it had put in at once, day by
 day from its first buy to its last sale, or to the last session while it holds. Its turnover is
 over every session since the first buy, those in cash too, and over a full year at the least: a
-young trial is told only for what it has traded already. It only reads and says: it sells nothing,
-sends nothing, writes nothing and moves no mark."""
+young trial is told only for what it has traded already. It sells nothing, sends nothing and
+moves no mark. All it writes is a stop: the hand-off (`judge_handoff`) asks `stopped`, and a
+strategy once past a line is kept with its day and why, and no program lifts it."""
 
 from __future__ import annotations
 
+import json
 from collections import Counter
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
@@ -17,23 +19,30 @@ from pathlib import Path
 
 import numpy as np
 
-from desk import book, venues
+from desk import book, tickets, venues
 from desk.book_fills import _priced
 from desk.broker import Fill
 from desk.lines import TAG, TRADED, Line
 from desk.orders import strategy_of
 from desk.store import Bar
 from lab import batch, judge_board, kill_board
+from lab.verdict_parts import _keep
 from lab.worlds import YEAR
 
 Door = Callable[[Line], Sequence[Bar]]
 Closes = Callable[[Line, date], Decimal]
+DEATH_STOPS = "death_stops.json"  #: in the desk's root: each stop, its day and why
+
+
+def whose(order_id: str) -> str:
+    """The strategy an order is of, as its id carries the name: a ticket's own order too."""
+    return strategy_of(order_id).removeprefix(tickets.FRONT)
 
 
 def filled(root: Path, name: str) -> list[Fill]:
     """The strategy's own fills; an order's id carries its name with spaces for dashes."""
     said = name.replace("-", " ")
-    return [f for f in book.fills(root) if strategy_of(f.order_id) == said]
+    return [f for f in book.fills(root) if whose(f.order_id) == said]
 
 
 def _closes(door: Door) -> Closes:
@@ -107,28 +116,55 @@ def record(root: Path, fills: Sequence[Fill], door: Door) -> kill_board.Record:
     )
 
 
-def _against(root: Path, name: str, fills: Sequence[Fill], door: Door) -> list[str]:
-    """What the note says of one strategy: each line it broke, or that it has none kept."""
+def _against(root: Path, name: str, fills: Sequence[Fill], door: Door) -> list[str] | None:
+    """Each line the strategy broke, or None when it has no lines kept."""
     board = kill_board.kept(root, name)
     if board is None:
-        return [f"{name}: no death lines kept for it, so its paper trial is not judged"]
+        return None
     lines = kill_board.DeathFile(
         name, board.fall.written, board.fall, board.cost, board.turnover, board.index
     )
     return list(kill_board.lines_broken(lines, record(root, fills, door)))
 
 
-def told(root: Path, names: Iterable[str], door: Door) -> list[str]:
-    """Each named strategy that has bought on paper, against its own lines; one's fault is said
-    by its name and ends only its own."""
-    said: list[str] = []
+def _bought(
+    root: Path, names: Iterable[str], door: Door
+) -> Iterator[tuple[str, list[str] | None | Exception]]:
+    """THE ONE READING: each named strategy that has bought on paper, against its own lines;
+    one's fault is given as its own and ends no other's."""
     for name in sorted(names):
         fills = filled(root, name)
-        if not any(f.quantity > 0 for f in fills):
-            continue
-        got = batch.attempt(partial(_against, root, name, fills, door))
+        if any(f.quantity > 0 for f in fills):
+            yield name, batch.attempt(partial(_against, root, name, fills, door))
+
+
+def told(root: Path, names: Iterable[str], door: Door) -> list[str]:
+    """What the nightly note says of each: a line broken, no lines kept, or why not judged."""
+    said: list[str] = []
+    for name, got in _bought(root, names, door):
         if isinstance(got, Exception):
             said.append(f"{name}: not set beside its death lines: {got}")
+        elif got is None:
+            said.append(f"{name}: no death lines kept for it, so its paper trial is not judged")
         else:
             said.extend(got)
     return said
+
+
+def stopped(
+    root: Path, names: Iterable[str], door: Door, day: date
+) -> tuple[dict[str, str], dict[str, str]]:
+    """Every strategy stopped, tonight or before, with the words of its stop; and each that could
+    not be judged tonight, with why. A stop is kept on `day` and never read again."""
+    file = root / DEATH_STOPS
+    kept: dict[str, dict[str, str]] = {}
+    if file.exists():
+        kept = json.loads(file.read_text(encoding="utf-8"))  # bounded: a row a stop
+    unread = dict[str, str]()
+    for name, got in _bought(root, set(names) - set(kept), door):
+        if isinstance(got, Exception):
+            unread[name] = f"not stopped, not set beside its death lines: {got}"
+        elif got:
+            kept[name] = {"day": day.isoformat(), "why": "; ".join(got)}
+            _keep(file, json.dumps(kept, indent=1))
+    return {n: f"stopped on {k['day']}: {k['why']}" for n, k in kept.items()}, unread

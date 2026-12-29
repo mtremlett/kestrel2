@@ -13,7 +13,9 @@ the night's price refresh has ENDED, never at a time of the clock. Nothing here 
 
 A faithful card's row is handed over by its own funds and prices (`judge_ticket.wanted`). One
 refused is named and stops no other; one whose own prices are late keeps the lines it was last
-handed, dated as they were, so nothing is sold for want of a price and nothing bought."""
+handed, dated as they were, so nothing is sold for want of a price and nothing bought. So does one
+whose paper account cannot be set beside its death lines; one past a line is stopped for good
+(`death_watch.stopped`, RB-788)."""
 
 from __future__ import annotations
 
@@ -37,6 +39,7 @@ from desk.store import Bar
 from lab import (
     batch,
     card_board,
+    death_watch,
     history_bars,
     judge,
     judge_board,
@@ -137,62 +140,94 @@ def _written(root: Path, name: str, door: Door, judged: date, day: date) -> str:
     return said
 
 
-def made(data: Path, door: Door, now: datetime) -> tuple[dict[str, object], dict[str, str]]:
+def _chosen(
+    data: Path,
+    name: str,
+    door: Door,
+    now: datetime,
+    fx: Decimal | None,
+    day: date,
+    out: dict[str, str],
+    unread: dict[str, str],
+) -> tuple[list[str], dict[str, str]] | None:
+    """The lines a strategy's ticket names and its late mark, or None for no ticket, the reason
+    put into `out` or `unread`."""
+    root = data / ROOT
+    try:
+        if name in unread:  #: nothing sold and nothing bought on a guess
+            if (held := _last_handed(root, name)) is None:
+                unread[name] += "; it had no ticket before, so none now"
+                return None
+            return list(held[1]), {"late": held[0].isoformat()}
+        jumped, kept = judge_ticket.doubt(name, door)  #: its lines then for the sales alone
+        lines = [*_lines(data, name, door, now, None if jumped else fx), *kept]
+        out |= {name: jumped} if jumped else {}
+        return lines, {"late": day.isoformat()} if jumped else {}
+    except (ValueError, Refused) as why:
+        if name not in card_board.names():
+            raise
+        out[name] = str(why).removeprefix(f"{name}: no paper ticket, ")
+        held = _last_handed(root, name) if isinstance(why, judge_ticket.Late) else None
+        return None if held is None else (list(held[1]), {"late": held[0].isoformat()})
+
+
+def made(
+    data: Path, door: Door, now: datetime
+) -> tuple[dict[str, object], dict[str, str], dict[str, str]]:
     """The file's words: the last finished session, and a row for each strategy in standing at it,
     a pass first, then a trial, then the weather's best, each once and each its own ticket's lines
     (`judge_ticket.make`, sized at the dollar the desk last kept), a machinery test none. NOTHING
     DELAYS A SALE (RB-387): under a halt or a NO-GO, or on a fund whose jump waits to be checked, no
     ticket is made and the file says why, its lines there only so the desk sells what is left. With
-    it, each strategy its death lines do not clear, each card's row refused, and why. ValueError,
+    it, each strategy its death lines do not clear or have stopped, each card's row refused, and
+    why, then each whose paper account could not be judged. ValueError,
     by name, on prices not fresh or not whole, or a store that is locked."""
     if found := judge_fresh.faults(door, now):
         raise ValueError("; ".join(found))
     root, sound = data / ROOT, judge_trial.sound(data)
     day = judge_ticket._last(door, judge_board.funds())[0].day
+    #: first: a line kept with no size is worked out again, and keeps its day if the same
+    sized = {n: _written(root, n, door, now.date(), day) for n in kill_board.unsized(root)}
+    stops, unread = death_watch.stopped(root, judge_results.newest(data), door, day)
     if not (ladder := judge_counted.standing(data)).proven:
-        return _carried(root, day, ladder), {}
+        return _carried(root, day, ladder, stops), stops, unread
     tiers = (judge_trial.passed(data), judge_trial.on_trial(data), judge_top.on_trial(data, day))
     tier_of = dict[str, str]()
     for tier, names in zip(tickets.TIERS, tiers, strict=True):
         real = (n for n in names if not judge_catalogue.machinery_test(n))
         tier_of |= {name: tier for name in real if name not in tier_of}
     no_buys = next((why for name in tier_of if (why := judge_ticket._stopped(root, name))), "")
-    #: first: a line kept with no size is worked out again, and keeps its day if the same
-    sized = {n: _written(root, n, door, now.date(), day) for n in kill_board.unsized(root)}
     out = {n: why for n in tier_of if (why := judge_ticket.barred(n) or _unkept(root, n, day))}
     out |= {n: sized[n] for n in out if n in sized and not judge_ticket.barred(n)}
+    out |= stops
     tier_of = {n: t for n, t in tier_of.items() if n not in out}
     fx = rate(root, "USD", day) if tier_of and not no_buys else None
     rows, whole = [], judge_trial.seen_whole(data, judge_trial.last_years(data))
     for name, tier in tier_of.items():
-        try:
-            jumped, kept = judge_ticket.doubt(name, door)  #: its lines then for the sales alone
-            lines = [*_lines(data, name, door, now, None if jumped else fx), *kept]
-            late = {"late": day.isoformat()} if jumped else {}
-            out |= {name: jumped} if jumped else {}
-        except (ValueError, Refused) as why:
-            if name not in card_board.names():
-                raise
-            out[name] = str(why).removeprefix(f"{name}: no paper ticket, ")
-            held = _last_handed(root, name) if isinstance(why, judge_ticket.Late) else None
-            if held is None:
-                continue
-            lines, late = list(held[1]), {"late": held[0].isoformat()}
+        if (chosen := _chosen(data, name, door, now, fx, day, out, unread)) is None:
+            continue
+        lines, late = chosen
         row = {"strategy": name, "tier": tier, "symbols": lines, "answer": sound[name]}
         rows.append(row | {"judged": _judged(data, name, whole)} | late)
-    return {"day": day.isoformat(), "no_buys": no_buys, "tickets": rows}, out
+    return {"day": day.isoformat(), "no_buys": no_buys, "tickets": rows}, out, unread
 
 
-def _carried(root: Path, day: date, ladder: judge_counted.Standing) -> dict[str, object]:
+def _carried(
+    root: Path, day: date, ladder: judge_counted.Standing, stops: Collection[str]
+) -> dict[str, object]:
     """The file under a ladder with no proven count (RB-1063): no strategy was judged, so each
     ticket of the file before is kept as it was, so nothing is sold on that account, but a card's
-    row refused now; nothing is bought, and why is said. ValueError, by name, on a file before
-    that the desk refuses too, which is left as it was."""
+    row refused now or a stopped strategy's; nothing is bought, and why is said. ValueError, by
+    name, on a file before that the desk refuses too, which is left as it was."""
     rows = []
     if tickets.handed(root).day is not None:
         file = root / tickets.TICKETS_ON
         kept = json.loads(file.read_text(encoding="utf-8"))  # bounded: a row a strategy
-        rows = [row for row in kept["tickets"] if not judge_ticket.barred(row["strategy"])]
+        rows = [
+            row
+            for row in kept["tickets"]
+            if not judge_ticket.barred(row["strategy"]) and row["strategy"] not in stops
+        ]
         for row in rows:  #: one handed over before the mark was said says it now
             if judge_facts.SOAK_SAID not in row["judged"]:
                 row["judged"] += judge_facts.SOAK_SAID * judge_facts.soak(
@@ -264,12 +299,13 @@ def hand(data: Path, door: Door, now: datetime) -> list[str]:
     none, which a halt does not stop and the file does not wait for. What could not be asked again
     is returned, and each strategy with no ticket, and why."""
     failed = ask_again(data, now)
-    file, left_out = made(data, door, now)
+    file, left_out, unread = made(data, door, now)
     _keep(data / ROOT / tickets.TICKETS_ON, json.dumps(file))
     root, day = data / ROOT, date.fromisoformat(str(file["day"]))
     for name, why in left_out.items():
         if not judge_ticket.barred(name):
             left_out[name] = _written(root, name, door, now.date(), day) or why
+    failed += [f"{name}: {why}" for name, why in unread.items()]
     return failed + [f"{name}: no ticket, {why}" for name, why in left_out.items()]
 
 
