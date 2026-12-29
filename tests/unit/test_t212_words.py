@@ -1,4 +1,4 @@
-"""Contract tests for desk.t212_words: a late price is said late, first (his 22 Dec)."""
+"""Contract tests for desk.t212_words: a price with no fresh trade is said stale (his 29 Dec)."""
 
 from __future__ import annotations
 
@@ -39,36 +39,38 @@ def _told(price: str, stops: Pending | None, was: Mind | None = None, **new: obj
     return decide(replace(seen, **new), was)  # type: ignore[arg-type]
 
 
-def test_the_second_line_is_the_age_in_five_words_and_a_late_one_heads_the_message() -> None:
+def test_the_second_line_is_the_age_in_five_words_and_a_stale_one_heads_the_message() -> None:
     bar = _at(TODAY, time(8, 57), "100", "100", "100", "100")
     assert aged(LINE, [bar], AT) == ("", "Price 3 min old.")
-    late = aged(LINE, [bar], AT + timedelta(minutes=9))
-    assert late == ("LATE: ", "LATE: price 12 min old.")
+    stale = aged(LINE, [bar], AT + timedelta(minutes=9))
+    assert stale == ("STALE: ", "STALE: price 12 min old, last traded Mon 21 Dec 08:57 UK.")
     assert aged(LINE, [bar], AT + timedelta(minutes=2))[0] == ""  #: five minutes old, and fresh
-    assert aged(LINE, [bar], AT + timedelta(minutes=2, seconds=1))[0] == "LATE: "
-    assert aged(LINE, [], AT)[0] == "PRICE AGE NOT KNOWN: "
+    assert aged(LINE, [bar], AT + timedelta(minutes=2, seconds=1))[0] == "STALE: "
+    unknown = "STALE: no trade of it is held, so when it last traded is not known"
+    assert aged(None, [], AT) == aged(None, [replace(bar, volume=0)], AT)
+    assert aged(None, [], AT) == ("STALE: ", f"{unknown}.")
     assert aged(LINE, [bar], AT + timedelta(hours=12))[1].endswith("; the market is shut.")
 
 
 def test_a_message_and_the_table_begin_with_the_same_instruction_and_hold_no_other() -> None:
     one = _told("100", ())
-    said = message(one, ("LATE: ", "LATE: price 12 min old.")).split("\n")
+    said = message(one, ("", "Price 3 min old.")).split("\n")
     assert said == [
-        "LATE: T212 TST £100.00: SET STOP TO £97.00 on all 10 shares",
-        "LATE: price 12 min old.",
+        "T212 TST £100.00: SET STOP TO £97.00 on all 10 shares",
+        "Price 3 min old.",
         "Held: 10 shares at £100.00.",
         "Its stop: £97.00, the agreed one, losing £30.00 from the price if it sold all held.",
         "Your own stop: none pending.",
     ]
-    table = row(one, ("LATE: ", "LATE: price 12 min old.")).split("\n  ")
+    table = row(one, ("", "Price 3 min old.")).split("\n  ")
     assert table[:2] == said[:2] and table[-1] == "Next take-profit: £104.00."
 
 
-def test_a_price_over_three_days_old_gives_no_action_in_the_message_or_the_table() -> None:
+def test_a_stale_price_gives_no_action_in_the_message_or_the_table() -> None:
     one = _told("96", ((D(97), D(10)),))  #: fresh, this would call him to sell
     bar = _at(TODAY, time(8, 57), "100", "100", "100", "100")
     age = aged(LINE, [bar], AT + timedelta(days=4))
-    assert age[0] == "STALE: " and aged(LINE, [bar], AT + timedelta(days=2))[0] == "LATE: "
+    assert age[0] == "STALE: "
     want = f"STALE: T212 TST: the price is stale, no instruction\n{age[1]}"
     assert message(one, age) == want
     assert row(one, age) == want.replace("\n", "\n  ")
@@ -146,9 +148,9 @@ def test_a_price_carried_since_the_last_trade_says_when_that_was() -> None:
     def bar(minutes: int, volume: int) -> Timed:
         return Timed("1m", AT - timedelta(minutes=minutes), *(D(100),) * 4, volume)
 
-    assert aged(None, [bar(90, 5), bar(3, 0)], AT) == (
+    assert aged(None, [bar(5, 5), bar(3, 0)], AT) == (
         "",
-        "Price 3 min old, last traded Mon 21 Dec 07:30 UK.",
+        "Price 3 min old, last traded Mon 21 Dec 08:55 UK.",
     )
     assert aged(None, [bar(90, 5), bar(3, 5)], AT)[1] == "Price 3 min old."
     assert aged(None, [bar(-1, 5)], AT)[1] == "Price 0 min old."

@@ -789,3 +789,8 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
   counted with the machinery test's, as unjudged rules (options: a third count; with the desk's
   own). A sale with no recorded buy waits, its night held unknown. Told only. Check:
   tests/unit/test_lab_stop_cost.py::test_the_nightly_command_measures_each_stop_sale_against_its_level_or_a_lower_open.
+
+### 2026-12-29 - a Trading 212 order only on a trade five minutes old or less (RB-1145)
+- Past five minutes since the last trade, or with none held, the holding is stale: no instruction, no message, no new RSI or CCI reading, and nothing held back counts as told. The LATE heading is gone.
+- Options: a stale notice for each, or silence until the first fresh trade (taken: he asks for fewer messages, and the table still says stale). A span that cannot be read is still told, as a data fault. A thin fund gets its orders later, and a table sent while its market is shut says stale.
+- Found, not fixed: the churn guard holds this change (third fix of `desk/t212_words.py` and `desk/t212_watch.py`) until a pattern names them, which a lane cannot write. For pattern 33 in FAILURE_PATTERNS: "`desk/t212_words.py` aged a price by the newest minute held, which a minute with no dealing renews, so `desk/t212_watch.py` asked him to sell on a trade 14 minutes old (29 Dec, RB-1145; `test_a_last_trade_six_minutes_old_gives_no_order_and_no_reading_and_one_of_five_gives_both`)."

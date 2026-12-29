@@ -346,8 +346,10 @@ def looked(
         mind = was[h.isin][1] if h.isin in was else None
         state = seen(h, price, line, bars_, None if sales is None else stops, p, mind, at)
         one = decide(replace(state, limits=limits), mind)
-        ones[h.isin] = (one, aged(line, bars_, at))
-        states |= crossings(h, price, line, read, at) if line else {}
+        ones[h.isin] = (one, age := aged(line, bars_, at))
+        found = crossings(h, price, line, read, at) if line else {}
+        #: on an old price a reading not yet told is neither sent nor held as told
+        states |= {k: w for k, w in found.items() if not age[0] or k in told or "unread" in k}
     return Looked(ones, states, {k: v for k, v in was.items() if k not in ones}), unread
 
 
@@ -362,14 +364,9 @@ def _messages(look: Looked, told: Mapping[str, str], at: datetime) -> list[tuple
         out.append((isin, message(one, age)))
     out += [(isin, gone(ticker, mind.owed, at)) for isin, (ticker, mind) in look.left.items()]
     for key, words in sorted(new(told, look.states).items(), key=lambda k: k[0][:7] != "account"):
-        out.append((key, _dated(key, words, look)))
+        pair = look.ones.get(key.split()[0])  #: an RSI or a CCI says how old the price is
+        out.append((key, f"{words}\n{pair[1][1]}" if pair else words))
     return [(key, f"t212 {key} {at:%Y%m%d%H%M}", words) for key, words in out]
-
-
-def _dated(key: str, words: str, look: Looked) -> str:
-    """The words of an RSI or a CCI with how old the price is, first when LATE."""
-    pair = look.ones.get(key.split()[0])
-    return f"{pair[1][0]}{words}\n{pair[1][1]}" if pair else words
 
 
 def watch(

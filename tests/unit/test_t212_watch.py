@@ -199,7 +199,14 @@ def test_the_commonest_life_is_one_message_a_change_and_silence_while_nothing_ch
 
 def test_a_gap_up_is_sold_in_half_and_the_rest_followed_up_step_by_step(tmp_path: Path) -> None:
     phone = Phone(tmp_path)
-    phone.look(_client(10, 100, 97, 10), time(7, 30))
+    early = AT.replace(hour=7, minute=30)  #: before the open, on a trade a minute old
+    dealt = Timed("1m", early - timedelta(minutes=1), *(Decimal(100),) * 4, 100)
+    ahead = [*_minutes(early), dealt]
+
+    def read(line: Line, span: str) -> Sequence[Priced]:
+        return ahead if span == "1m" else _calm(line, span)
+
+    phone.look(_client(10, 100, 97, 10), time(7, 30), read)
 
     def gapped(minute: int, high: int = 110) -> Reader:
         return _fresh(_calm, AT + timedelta(minutes=minute), 106, high)
@@ -251,7 +258,7 @@ def test_a_span_unread_short_or_stale_is_told_never_read_as_calm(tmp_path: Path)
             raise LookupError("the store never held 1h bars")
         return stale[:5] if stored == "4h" else stale
 
-    said = Phone(tmp_path).look(_client(10, 100), time(10), _fresh(read, AT))
+    said = Phone(tmp_path).look(_client(10, 100), time(10), read)  #: no trade: still told
     data = sorted(s for s in said if s.startswith("T212 DATA"))
     assert [d.split(":")[1].split()[1] for d in data] == ["15m", "1d", "1h", "4h", "5m"], data
     assert "5 bars, 20 needed" in " ".join(data) and "never held" in " ".join(data)
@@ -296,10 +303,10 @@ def test_the_table_says_what_the_messages_say_twice_a_day_and_is_asked_again_whe
     tmp_path: Path,
 ) -> None:
     phone = Phone(tmp_path)
-    message, table = phone.look(_client(10, 100, None), time(7, 42))
-    assert table.startswith("T212 TABLE morning, Mon 21 Dec 07:42 UK, 1 holding\n\n")
+    message, table = phone.look(_client(10, 100, None), time(8, 5))
+    assert table.startswith("T212 TABLE morning, Mon 21 Dec 08:05 UK, 1 holding\n\n")
     assert _heads([message])[0] in table
-    assert phone.look(_client(10, 100, None), time(7, 45)) == []
+    assert phone.look(_client(10, 100, None), time(8, 8)) == []
     phone.out = True
     with pytest.raises(ValueError, match="1 message not delivered"):
         phone.look(_client(10, 100, None), time(14, 15))
@@ -408,28 +415,6 @@ def test_a_locked_record_of_messages_ends_no_look_and_loses_no_message(
     phone.out = False
     (told,) = phone.look(_client(10, 100, 80), time(10, 18))
     assert "SET STOP TO £97.00" in told
-
-
-def test_a_stop_told_on_a_late_price_says_late_first(tmp_path: Path) -> None:
-    phone = Phone(tmp_path)
-    phone.look(_client(10, 100, 97, 10), time(9))
-    late = _fresh(_calm, AT - timedelta(minutes=12))
-    (told,) = phone.look(_client(10, 90, None), time(10), late)
-    assert told.startswith("LATE: T212 TST £90.00: SELL ALL")
-    assert told.split("\n")[1] == "LATE: price 14 min old."
-
-
-def test_a_stale_price_tells_no_order_and_the_fresh_one_after_tells_it(tmp_path: Path) -> None:
-    phone = Phone(tmp_path)
-    phone.look(_client(10, 100, 97, 10), time(9))
-    old = [b for b in _minutes(AT) if b.start.date() < TODAY - timedelta(days=4)]
-
-    def stale(line: Line, span: str) -> Sequence[Priced]:
-        return old if span == "1m" else _calm(line, span)
-
-    assert phone.look(_client(10, 90, None), time(10), stale) == []
-    (told,) = phone.look(_client(10, 90, None), time(10, 5))
-    assert told.startswith("T212 TST £90.00: SELL ALL")
 
 
 def test_a_held_line_is_priced_from_the_paper_quote_and_says_when_it_falls_back() -> None:
