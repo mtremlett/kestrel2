@@ -4,7 +4,9 @@ when the last breakout ended a winner, and then only over the highest of the 55 
 stop is two N under the level beaten, or under the open where the open is over it. How a breakout
 ended is kept by a trade on paper alone, one at a time, up or down: opened at the 20 days' edge or
 the open beyond it, ended from the next day on at two N against it or past the ten days' far edge,
-whichever is met first. N is the second system's. Ours: two edges as near the open count as up."""
+whichever is met first. On the day one ends, only the other side's breakout comes after it for
+sure: it is opened, and one up is judged by how that trade ended; one up after an upward trade is
+left to the days after. N is the second system's. Ours: two edges as near the open count as up."""
 
 from __future__ import annotations
 
@@ -31,35 +33,41 @@ class Breakouts(TwoNUnderBreakout):
 
     def _follow(self, bar: Bar) -> Decimal | None:
         """Take the next bar in: the level it beat, where that breakout is one to buy."""
+        before = self._won
+        ended = self._end(bar)
+        won = before if ended == _UP else self._won  # an up trade ends after any high of its day
         level = None
         if len(self._highs) == _LONG:
-            edge = max(list(self._highs)[-_SHORT:]) if not self._won else max(self._highs)
+            edge = max(self._highs) if won else max(list(self._highs)[-_SHORT:])
             level = edge if bar.high > edge else None
         if self._paper is None:
-            self._open(bar)
-        else:
-            self._end(bar, *self._paper)
+            self._open(bar, ended)
         self._highs.append(bar.high)
         self._lows.append(bar.low)
         self._ranged(bar)
         return level
 
-    def _open(self, bar: Bar) -> None:
-        """Open on paper on a break of either edge of the 20 days, the one nearer the open."""
+    def _open(self, bar: Bar, ended: int) -> None:
+        """Open on paper on a break of an edge of the 20 days, the one nearer the open, but never
+        the way of a trade that ended on this bar."""
         if len(self._lows) < _SHORT or self._n is None:
             return
         high, low = max(list(self._highs)[-_SHORT:]), min(self._lows)
         broke = []
-        if bar.high > high:
+        if ended != _UP and bar.high > high:
             broke.append((_UP, max(high, bar.open)))
-        if bar.low < low:
+        if ended != _DOWN and bar.low < low:
             broke.append((_DOWN, min(low, bar.open)))
         if broke:
             way, at = min(broke, key=lambda side: abs(side[1] - bar.open))
             self._paper = (way, at, self._n)
 
-    def _end(self, bar: Bar, way: int, opened: Decimal, n: Decimal) -> None:
-        """End the trade on paper if this bar meets its stop or passes the ten days' far edge."""
+    def _end(self, bar: Bar) -> int:
+        """End the trade on paper if this bar meets its stop or passes the ten days' far edge: the
+        way of the one ended, or 0 where none did."""
+        if self._paper is None:
+            return 0
+        way, opened, n = self._paper
         stop = opened - way * _K * n
         if way == _UP:
             edge = min(list(self._lows)[-_OUT:])
@@ -69,8 +77,10 @@ class Breakouts(TwoNUnderBreakout):
             edge = max(list(self._highs)[-_OUT:])
             met, level = bar.high >= stop or bar.high > edge, min(stop, edge)
             price = max(level, bar.open)
-        if met:
-            self._won, self._paper = way * (price - opened) > 0, None
+        if not met:
+            return 0
+        self._won, self._paper = way * (price - opened) > 0, None
+        return way
 
 
 class TurtleOneBreakout(Breakouts):

@@ -47,6 +47,7 @@ def test_a_twenty_day_breakout_is_bought_unless_the_last_one_won() -> None:
         assert (row.lines, row.reads, row.fill) == ((fund,), (fund,), "next_open")
         _the_rule(name)
         _the_stop(name)
+        _the_day_a_paper_trade_ends(name)
 
 
 def _the_rule(name: str) -> None:
@@ -66,6 +67,22 @@ def _the_rule(name: str) -> None:
     skipped_lost = [*WON, (100, "111"), (101, "105"), (124, "107")]
     assert _held(name, skipped_lost, 124) == "60-74 124-124", "one passed over never counted"
     assert _held(name, [*WON_BELOW, (100, "93")], 100) == "", "a winner downwards never counted"
+
+
+def _the_day_a_paper_trade_ends(name: str) -> None:
+    """The other side's breakout comes after the end on that day: judged by it, and followed."""
+    fell: dict[int, Shape] = {100: ("109", "110", "107", "109")}
+    turned = [*WON, (101, "111")]
+    assert _held(name, turned, 101, fell) == "60-74 101-101", "a loser downwards not yet counted"
+    both: dict[int, Shape] = {101: ("109", "112.5", "100", "109")}
+    assert _held(name, [*WON, (100, "111")], 101, both) == "60-74", "an end up put before the high"
+    won: list[Told] = [*WON_BELOW[:5]]
+    wide: dict[int, Shape] = {84: ("88", "100", "87", "88")}
+    assert _held(name, won, 84, wide) == "", "a winner downwards not yet counted"
+    ran = [*turned, (102, "125"), (113, "120"), (140, "123")]
+    assert _held(name, ran, 140, fell) == "60-74 101-112", "the breakout up never followed"
+    sank = [*LOST, (62, "94"), (63, "90"), (64, "86"), (80, "95"), (81, "89"), (110, "93")]
+    assert _held(name, sank, 110) == "60-60", "the breakout down never followed"
 
 
 def _the_stop(name: str) -> None:

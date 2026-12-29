@@ -2,7 +2,9 @@ card = "trend/T4-1-turtle-system-1-daily-bar-reading.md"
 card_sha256 = "6609caca9f9b50be87fd4f47ea3855bc34e1d1d04a2b6c3e397923fe8755fb52"
 # Ours, not the author's: funds for futures; long only, though breaks downward are followed for the
 # skip; filled at the next open, not inside the day; one whole position, no adding each half N and
-# no size from N; the trade on paper that says how a breakout ended is read on daily bars.
+# no size from N; the trade on paper that says how a breakout ended is read on daily bars: on
+# the day one ends only the other side's breakout is taken to come after it, and a ten-day
+# sale at a loss short of two N counts as a loser.
 variant = "Turtle System 1 on a fund, long only, next open, one position, paper skip daily, SPY"
 lines = ["SPY"] # ours, a US share fund
 when = "every_close"
