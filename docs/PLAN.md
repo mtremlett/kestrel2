@@ -1555,6 +1555,18 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
       {id: grid-search-runs-the-two-day-rsi-and-band-dips; outcome: ag; goal: AG; evidence: his-2026-12-25; files: lab/cell.py, lab/grid_connors.py, lab/grid_search.py, tests/unit/test_lab_grid_connors_dips.py, tests/unit/test_lab_pooled_run.py; check: tests/unit/test_lab_grid_connors_dips.py::test_the_two_day_rsi_and_band_dips_hold_the_rule_books_days_and_are_answered_pooled}
 - [x] **URGENT The search walks the two-day RSI dip and band dip strategies line by line, each with its neighbours**
       {id: grid-search-walks-the-two-day-rsi-and-band-dips; after: grid-search-runs-the-two-day-rsi-and-band-dips; outcome: ag; goal: AG; evidence: his-2026-12-25; files: lab/grid_connors.py, tests/unit/test_lab_grid_connors_dip_waves.py; check: tests/unit/test_lab_grid_connors_dip_waves.py::test_both_dips_are_waves_with_neighbours_round_the_rule_books_setting}
+- [ ] **A search of many strategies at once judges each find by the luck of all of them, not of its own family alone** Part of RB-858. Today the run over every family sets each family's luck mark from that family's few settings.
+      Must be true: when one run pools several strategy families, every find is held to the luck mark set by every setting tried in that run, and is put on the waiting list with that whole count. A run of one family alone answers as it does now.
+      Seen failing: 29 December, read on main: the run over every family tells one total of tries, yet each family is marked and its finds listed with its own count only, so a lucky find passes too easily.
+      Done when: a made-up run of two families gives each of them the same count, equal to both families' tries added together.
+      goal: AG. The count is of the families the engine answers in that run; a kept told line made under the smaller count is not read back as this one.
+      {id: grid-pooled-run-marks-luck-by-every-family-tried; outcome: ag; goal: AG; files: lab/pooled_run.py, tests/unit/test_lab_pooled_run.py, tests/unit/test_lab_pooled_run_tries.py; evidence: his-2026-12-25; check: tests/unit/test_lab_pooled_run_tries.py::test_every_family_of_one_run_is_marked_by_all_the_runs_tries}
+- [ ] **URGENT A find on the ladder's waiting list carries every try the search has made, not only its own file's** Part of RB-827. URGENT because the ladder judges luck by this count, so a lucky find can pass today.
+      Must be true: each find on the waiting list carries the number of settings and stops tried in all the search's kept files, the same number the search's own count of tries gives. A find is listed once; when more has been searched, its count rises.
+      Seen failing: 29 December, read on main: a find is listed with the tries of its own line and family alone, while the search counts the whole total and the ladder never reads it.
+      Done when: with one made-up file a find carries 15 tries; once a second line has been searched, the same find is listed once with 30.
+      goal: AG. One home for the count: share the search job's own count, never a second copy of it.
+      {id: grid-waiting-find-carries-every-try; outcome: ag; goal: AG; files: lab/grid_queue.py, lab/grind.py, tests/unit/test_lab_grid_queue.py, tests/unit/test_lab_grid_queue_frames.py, tests/unit/test_lab_grid_queue_tries.py, tests/unit/test_lab_grind.py; after: grid-daily-line-never-calls-a-bare-gain-a-find; evidence: his-2026-12-25; check: tests/unit/test_lab_grid_queue_tries.py::test_a_listed_find_carries_every_try_of_the_search_and_its_count_rises}
 
 ### The rungs lane's book
 
