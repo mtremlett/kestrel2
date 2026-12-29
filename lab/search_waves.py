@@ -14,6 +14,7 @@ import sys
 import tomllib
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import NamedTuple
 
 from desk import bars
 from lab import grid_connors, history_bars
@@ -31,7 +32,15 @@ def settings(family: str) -> list[tuple[int, ...]]:
     return [s for s in whole if not keep or (s[0] > s[1]) == (keep == "falling")]
 
 
-Got = dict[tuple[tuple[int, ...], str], float]  #: a setting and stop to its yearly return
+class Figures(NamedTuple):
+    """What one setting under one stop did; a trade still open is not counted."""
+
+    yearly: float
+    fall: float
+    closed: int
+
+
+Got = dict[tuple[tuple[int, ...], str], Figures]  #: a setting and stop to its figures
 
 
 def _kept(file: Path) -> tuple[Got, int]:
@@ -42,33 +51,44 @@ def _kept(file: Path) -> tuple[Got, int]:
         for line in lines:
             if not line.endswith("\n"):
                 continue
-            for setting, stop, _, _, yearly, *_ in json.loads(line):
+            for setting, stop, trades, _, yearly, fall, *_ in json.loads(line):
                 tries += 1
                 if yearly is not None:
-                    got[tuple(setting), stop] = yearly
+                    closed = sum(sold is not None for _, sold, *_ in trades)
+                    got[tuple(setting), stop] = Figures(yearly, fall, closed)
     return got, tries
 
 
 def _told(found: Mapping[str, Got], declared: set[tuple[int, ...]]) -> list[str]:
     """One time frame's words: the steadiest setting across the tickers, then three tickers' own."""
     near = {name: {k: v for k, v in got.items() if k[0] in declared} for name, got in found.items()}
-    pooled: dict[tuple[tuple[int, ...], str], list[float]] = {}
+    pooled: dict[tuple[tuple[int, ...], str], list[Figures]] = {}
     for got in near.values():
-        for key, yearly in got.items():
-            pooled.setdefault(key, []).append(yearly)
-    middle = {k: statistics.median(v) for k, v in pooled.items() if len(v) * 2 > len(found)}
+        for key, figures in got.items():
+            pooled.setdefault(key, []).append(figures)
+    middle = {
+        k: statistics.median(f.yearly for f in v)
+        for k, v in pooled.items()
+        if len(v) * 2 > len(found)
+    }
     if middle:
         key = max(middle, key=middle.__getitem__)
-        earned = sum(v > 0 for v in pooled[key])
+        earned = sum(f.yearly > 0 for f in pooled[key])
+        fall = statistics.median(f.fall for f in pooled[key])
+        closed = statistics.median(f.closed for f in pooled[key])
         said = [
             f"  all tickers: {key[0]} stop {key[1]}: {middle[key]:.1%} a year in the middle, "
-            f"earned on {earned} of {len(pooled[key])} that tried it"
+            f"earned on {earned} of {len(pooled[key])} that tried it; "
+            f"worst fall {fall:.1%} and {closed:g} closed trades in the middle"
         ]
     else:
         said = ["  all tickers: none ranked, no setting was worked out on more than half of them"]
-    own = {name: max(got.items(), key=lambda p: p[1]) for name, got in near.items() if got}
-    for name, ((setting, stop), yearly) in sorted(own.items(), key=lambda p: -p[1][1])[:3]:
-        said.append(f"  {name} on its own: {setting} stop {stop}: {yearly:.1%} a year")
+    own = {name: max(got.items(), key=lambda p: p[1].yearly) for name, got in near.items() if got}
+    for name, ((setting, stop), best) in sorted(own.items(), key=lambda p: -p[1][1].yearly)[:3]:
+        said.append(
+            f"  {name} on its own: {setting} stop {stop}: {best.yearly:.1%} a year; "
+            f"worst fall {best.fall:.1%}, {best.closed} closed trades"
+        )
     return said
 
 
