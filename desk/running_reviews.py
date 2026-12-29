@@ -138,8 +138,10 @@ def _ruled_day(order_id: str) -> date | None:
 
 def _kept_rule(root: Path, sale: Fill, buy: Fill, start: date, today: date) -> str:
     """The trade's days and size judged by trade_review: rules kept, or broken with each cause;
-    a day or size the rule did not leave is told as not known, never as kept."""
-    entry, exit_ = _ruled_day(buy.order_id), _ruled_day(sale.order_id)
+    a day or size the rule did not leave is told as not known, never as kept. A stop's sale is
+    named after the buy, so its rule's day to leave is the day the stop sold."""
+    entry = _ruled_day(buy.order_id)
+    exit_ = sale.day if sale.order_id.endswith("-stop") else _ruled_day(sale.order_id)
     row = book_parts2._sizes(root).get(buy.order_id)
     if entry is None or exit_ is None or row is None or not row[1].isdigit():
         return "its rule's days and size are not known"
