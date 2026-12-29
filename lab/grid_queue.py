@@ -31,7 +31,7 @@ from typing import Any
 from desk.lines import Line
 from desk.spans import DAILY, Timed
 from desk.store import Bar
-from lab import grid_judge, grid_search, history_bars, search_waves, universe
+from lab import grid_judge, grid_search, grind, history_bars, search_waves, universe
 from lab.cell import RUNGS
 from lab.grid_finds import Found, Kind
 from lab.grid_search import Priced
@@ -176,7 +176,7 @@ def judge_kept(
     """Judge every daily file and other frame's file the grind kept in the folder, and put each
     find on the list; a file that cannot be judged (one of a frame with no bars given too) is
     refused by name with its reason, and the files after it are judged."""
-    lines = {(each.venue, each.symbol): each for each in universe.UNIVERSE}
+    lines = {(each.venue, each.symbol): each for each in grind.order(universe.UNIVERSE)}
     refused: dict[str, str] = {}
     noted, listed = _noted(_record(path)), set(waiting(path))
     code = f"{RUNGS['lab.grid_queue']} {grid_search.LEG}"  #: every file the verdict reaches
@@ -185,7 +185,7 @@ def judge_kept(
         span = where[2] if len(where) == 3 else DAILY
         try:
             if (venue_symbol := (where[0], where[1])) not in lines:
-                raise ValueError(f"{file}: {venue_symbol} is no line of the universe")
+                raise ValueError(f"{file}: {venue_symbol} is no line the search walks")
             line = lines[venue_symbol]
             read = bars_of if len(where) == 2 else (frames or {}).get(span)
             if read is None:

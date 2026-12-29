@@ -767,3 +767,12 @@ restart + 7 days; runner ops and docs/PLAN.md, neither this lane's; left to the 
 a wave removed and with a range starting at the book's own number. grid-week's held restart, his
 words "always go with recommended": restart the grid week job from current main, re-date its wait
 to restart + 7 days. Runner ops and docs/PLAN.md, neither this lane's; not done, left to the runner.
+
+### 2026-12-29 — finds on his held lines are judged (RB-828)
+
+The queue now judges `grind.order(universe.UNIVERSE)`, the grind's own list, so it cannot drift
+from what the search walks; a name on neither list is still refused. Found, not fixed:
+`lab/find_board.py` (RUNGS) reads only the research list, so a find on a held line off it is
+listed but told as "pooled over a list". The held-back grid-week ruling, his words "always go
+with recommended": restart the grid week job from current main, re-date its wait to restart + 7
+days. It needs the runner's folder and docs/PLAN.md, both shut to a lane: not done.
