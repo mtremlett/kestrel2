@@ -190,7 +190,7 @@ def test_the_grind_tells_every_try_counted_across_lines_and_families(tmp_path: P
 def test_a_line_with_nothing_left_is_known_without_opening_its_kept_rows(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """A finished line's note gives its day and tries; other bars still open its rows, refused."""
+    """A finished line's note gives its day and tries; other bars set its file aside."""
     from lab import grind
 
     lines, walk = grind.order(universe.UNIVERSE[:4])[:2], _walk(3, 400)
@@ -210,8 +210,8 @@ def test_a_line_with_nothing_left_is_known_without_opening_its_kept_rows(
     assert said[0].startswith("ema_cross: 2 of 2 lines done, 4 settings tried, 0 left"), said
     assert said[-1].startswith("tries counted: 12"), said
     other = _walk(4, 400)
-    with pytest.raises(ValueError, match="carry on refused"):
-        grind.walk(ranges, lines, lambda ln: other if ln == lines[1] else walk, tmp_path, 100)
+    grind.walk(ranges, lines, lambda ln: other if ln == lines[1] else walk, tmp_path, 100)
+    assert [f.name.split(".")[0] for f in (tmp_path / "stale").glob("*.jsonl")], "not set aside"
 
 
 def test_a_ticker_the_store_holds_nothing_for_is_named_and_the_grind_walks_on(
@@ -444,3 +444,25 @@ def test_the_grind_command_ends_its_stretch_in_five_minutes_and_the_next_carries
     fresh.mkdir()  # a call already out of time still tries one new line, never none
     said = grind.walk(ranges, lines, lambda _: walk, fresh, 100, seconds=0)
     assert said.startswith("ema_cross: 1 of 4 lines done"), said
+
+
+def test_a_file_of_changed_prices_is_set_aside_and_searched_again(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """29 Dec 2026: one line's mended prices halted the whole search. Its file is kept in `stale`,
+    said in a line, its tries still counted, and the line is searched again."""
+    from lab import grid_search, grind
+
+    lines = grind.order(universe.UNIVERSE[:4])[:1]
+    old, new = _walk(3, 400), _walk(4, 400)
+    name = f"ema_cross-{lines[0].venue}-{lines[0].symbol}.jsonl"
+    grind.run("ema_cross", SETTINGS, lines, lambda _: old, tmp_path, most=10)
+    was, tried = (tmp_path / name).read_bytes(), grind.tries(tmp_path)
+    capsys.readouterr()
+    said = grind.run("ema_cross", SETTINGS, lines, lambda _: new, tmp_path, most=10)
+    assert said.startswith("ema_cross: 1 of 1 lines done, 3 settings tried, 0 left"), said
+    assert f"{name}: its prices have changed; kept in stale" in capsys.readouterr().out
+    (kept,) = (tmp_path / "stale").glob("*.jsonl")
+    assert kept.read_bytes() == was
+    assert grind.tries(tmp_path) == 2 * tried
+    assert grid_search.search("ema_cross", new, (), tmp_path / name, 0).tried == tried
