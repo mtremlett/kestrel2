@@ -28,6 +28,14 @@ def test_a_third_is_asked_only_on_a_named_price_that_reached_the_take_profit() -
     assert old.mind is not None and not old.mind.taken
     assert "no price" in " ".join(text for _, text in now.events)
 
+    #: the third take-profit too: all was to go, and no ask stands beside it
+    kept = packed(replace(old.mind, taken=3, ended=True, base=D(10), ask=None))
+    kept.pop("hit")
+    old.mind = unpacked(kept)
+    now = old.look("101")
+    assert now.order.kind is not Kind.ALL and not old.mind.ended
+    assert "no price" in " ".join(text for _, text in now.events), "withdrawn unsaid"
+
     told = Told()
     told.look("100")
     hit = told.look("104.60")

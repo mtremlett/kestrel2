@@ -302,14 +302,15 @@ class _Look:
             return
         n = min(reached(plan, s.price, replace(now, taken=None)), now.taken)
         if n < now.taken:
-            ask = now.ask
-            if ask is not None and ask.kind is not Kind.HALF:
-                least = ask.base * (3 - n) / 3
-                ask = replace(ask, leaves=max(ask.leaves, least)) if n else None
+            ask, ended = now.ask, now.ended and n == len(plan.tps)
+            part = ask is not None and ask.kind is not Kind.HALF
+            if part or now.ended and not ended:  #: a part, or all of it, was asked for
                 self.note(
                     "A sale was asked for with no price at its take-profit: that is put right"
                 )
-            ended = now.ended and n == len(plan.tps)
+            if ask is not None and part:
+                least = ask.base * (3 - n) / 3
+                ask = replace(ask, leaves=max(ask.leaves, least)) if n else None
             now = replace(now, taken=n, ask=ask, ended=ended, base=now.base if n else ZERO)
         self.now = replace(now, hit=self._proof(n))
 
