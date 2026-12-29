@@ -17,6 +17,8 @@ from desk.t212_track import shown
 
 TABLE_HOURS = (("morning", time(7, 40), time(10)), ("afternoon", time(14, 15), time(16, 30)))
 TABLE_ROWS = 4  #: holdings to one Telegram, which cuts a message at 4,096 characters
+OLD_PRICE = "STALE: "  #: heads what is said of a price too old to act on: it carries no instruction
+OLD_AFTER = timedelta(days=3)  #: past a weekend: older than this, no order is worked from it
 HIS_CHOICE = "That is your choice; the desk does not ask you to lower a stop."
 PRICE_LATE = timedelta(minutes=5)  #: a price older than this is said LATE (his 22 Dec)
 
@@ -31,6 +33,8 @@ def aged(line: Line | None, seen: Sequence[Timed], at: datetime) -> tuple[str, s
     age = f"{minutes} min" if minutes < 120 else f"{minutes // 60} h {minutes % 60} min"
     trade = next((b for b in reversed(seen) if b.volume), seen[-1])  #: a minute may carry its price
     dealt = f", last traded {clock(trade.start)} UK" if trade is not seen[-1] else ""
+    if at - seen[-1].start > OLD_AFTER:
+        return OLD_PRICE, f"{OLD_PRICE}price {age} old{dealt}{shut}."
     if at - seen[-1].start > PRICE_LATE:
         return "LATE: ", f"LATE: price {age} old{dealt}{shut}."
     return "", f"Price {age} old{dealt}{shut}."
@@ -39,6 +43,8 @@ def aged(line: Line | None, seen: Sequence[Timed], at: datetime) -> tuple[str, s
 def message(one: One, age: tuple[str, str]) -> str:
     """What he is sent of a holding: the instruction, the age of its price, what happened, what is
     so. What did not reach him before comes with its own time, below what is true now."""
+    if age[0] == OLD_PRICE:
+        return "\n".join([_head(one, OLD_PRICE), age[1]])
     happened = _happened(one.events, one.seen.at)
     facts, stop = _facts(one), one.mind.stop
     if (
@@ -73,7 +79,10 @@ def _happened(events: Sequence[tuple[datetime, str]], at: datetime) -> list[str]
 
 
 def row(one: One, age: tuple[str, str]) -> str:
-    """The same holding in the table he is sent twice a day: the same instruction and facts."""
+    """The same holding in the table he is sent twice a day: the same instruction and facts; of an
+    old price, that it is stale and nothing more."""
+    if age[0] == OLD_PRICE:
+        return "\n  ".join([_head(one, OLD_PRICE), age[1]])
     held = f"{count(one.seen.held.shares)} at {shown(one.seen.held.cost, one.seen.held.unit)}"
     facts = [f"Held: {held}.", *_facts(one)]
     return "\n  ".join([_head(one, age[0]), age[1], *facts, *_target(one)])
@@ -81,6 +90,8 @@ def row(one: One, age: tuple[str, str]) -> str:
 
 def _head(one: One, late: str) -> str:
     held = one.seen.held
+    if late == OLD_PRICE:
+        return f"{late}T212 {held.ticker}: the price is stale, no instruction"
     return f"{late}T212 {held.ticker} {shown(one.seen.price, held.unit)}: {utter(one)}"
 
 

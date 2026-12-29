@@ -14,7 +14,8 @@ A fill of a symbol no traded line has (`lines.TRADED`, the zoo's lines too) is r
 with no kept fill moment is named and left out, never given one; a fill whose moment has no bar
 yet is counted as waiting, never dropped silently. Prints one line per line and a line of counts,
 and what the closed trades have earned after every cost by strategy and by line (RB-1141): told
-only, from the one reckoning (`book.round_trips`), no limit or mark moved.
+only, from the one reckoning (`book.round_trips`), no limit or mark moved. The zoo is a machinery
+test (his 22 Nov): the pot's kept cost and those earnings leave it out, its trades told apart.
     python -m lab.slippage            reads KESTREL2_DATA's ledger, fill times and five-minute bars
 """
 
@@ -148,7 +149,10 @@ def report(rows: Sequence[Slip], waiting: int, untimed: Sequence[str] = ()) -> s
 
 def earned(trips: Sequence[book.RoundTrip], owed: int) -> str:
     """The closed trades' pounds after every cost, cut by the opening order's strategy and by
-    line, each cut beside the whole; a fill owed its day's rate is said to be left out."""
+    line, each cut beside the whole, the zoo's trades told apart on a line of their own; a fill
+    owed its day's rate is said to be left out."""
+    zoo = [t for t in trips if orders.is_zoo(t.buy.order_id)]
+    trips = [t for t in trips if not orders.is_zoo(t.buy.order_id)]
     whole = sum((t.profit for t in trips), Decimal(0))
     told = []
     for cut, named in (
@@ -162,6 +166,12 @@ def earned(trips: Sequence[book.RoundTrip], owed: int) -> str:
         sums = f"{each}; whole £{whole:+.2f} over {len(trips)} closed trades"
         said = sums if trips else "none, no closed trade"
         told.append(f"earned by {cut}, after every cost: {said}")
+    if zoo:
+        pounds = sum((t.profit for t in zoo), Decimal(0))
+        told.append(
+            f"the zoo's, a machinery test and no evidence: £{pounds:+.2f} "
+            f"over {len(zoo)} closed trades"
+        )
     if owed:
         told.append(f"earned: {owed} fills await their day's rate, their trades are not counted")
     return "\n".join(told)
@@ -234,7 +244,7 @@ def record(name: str, got: Verdict) -> dict[str, object]:
 
 def keep(path: Path, judged: Mapping[str, Verdict], pot: Verdict) -> None:
     """Write one JSON line per strategy to the desk record the A-GATE's cost condition reads,
-    and beside it, in the pot's own file, the one record over every strategy's fills."""
+    and beside it, in the pot's own file, the one record over every fill but the zoo's."""
     rows = [record(name, got) for name, got in judged.items()]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
@@ -270,7 +280,8 @@ def main(env: Mapping[str, str]) -> int:
     judged = judge(fills, moments, prices, sent_by, LEAST_FILLS)
     for name, got in judged.items():
         sys.stdout.write(say(name, got, LEAST_FILLS) + "\n")
-    whole = judge(fills, moments, prices, dict.fromkeys(sent_by, "pot"), LEAST_FILLS)
+    own = [f for f in fills if not orders.is_zoo(f.order_id)]
+    whole = judge(own, moments, prices, dict.fromkeys(sent_by, "pot"), LEAST_FILLS)
     unfilled = {name: Verdict(0, "not known", None, None) for name in STRATEGIES}
     keep(
         root / "fill_costs.jsonl",

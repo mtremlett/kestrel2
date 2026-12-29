@@ -1,0 +1,51 @@
+card = "reversal/g725-old-code-two-percent-fall-five-days.md"
+card_sha256 = "383f8af81315c0ccf5bee683f0a46ef4ea0a4c3ccde2f331101c2daf5e038a80"
+# The published entry the code names was not found, so no author is named.
+variant = """\
+our form of the old house code's rule, whose numbers are not trusted, so none is told; the \
+published entry the code names was not found, so no author is named; the next open and SPY are \
+ours; the page's London fund is left for later"""
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "with_dividends" # ours: the desk's bars, dividends in
+entry = "lone_fall"
+exit = "no_exit"
+stop = "time_stop" # the sale, five sessions on; no price stop
+filter = "no_filter"
+params = { entry = { wait = 10, pct = 2 }, stop = { n = 5 } }
+
+[[cases]] # the page: held on days 21 to 25; a fall eight days after buys nothing, 13 after does
+before = { bars = 20, close = 100 }
+closes = [97, 98, 99, 100, 100, 100, 100, 100, 97, 98, 99, 100, 100, 97, 97, 97]
+wants = [1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1]
+
+[[cases]] # the page: 1.9 per cent does not buy
+before = { bars = 20, close = 100 }
+closes = [98.1, 98.1]
+wants = [0, 0]
+
+[[cases]] # ours: a hair less than 2 per cent
+before = { bars = 20, close = 100 }
+closes = [98.01, 98.01]
+wants = [0, 0]
+
+[[cases]] # ours: 2 per cent exactly buys
+before = { bars = 20, close = 100 }
+closes = [98, 98]
+wants = [1, 1]
+
+[[cases]] # the page: ten sessions after buys nothing
+before = { bars = 20, close = 100 }
+closes = [97, 99, 99, 99, 99, 99, 99, 99, 99, 99, 96, 99]
+wants = [1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # the page: eleven after does
+before = { bars = 20, close = 100 }
+closes = [97, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 96, 99]
+wants = [1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1]
+
+[[cases]] # ours: the fall passed over on day 29 starts no new wait
+before = { bars = 20, close = 100 }
+closes = [97, 99, 99, 99, 99, 99, 99, 99, 96, 98, 98, 95]
+wants = [1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1]

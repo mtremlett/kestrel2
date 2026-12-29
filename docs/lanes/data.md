@@ -382,11 +382,19 @@ Decided on his standing ruling ("always go with recommended"). A notice is Alpha
 services' "error" words as a notice (rejected: a bad question would be owed for ever). Owed
 questions are asked at the next run, oldest day first, and are not asked twice in that run.
 
+## 29 Dec: the scan names one-day jumps (data-repair-scan-names-a-jump-that-comes-straight-back)
+"More than a quarter" is strict, above the higher or below the lower of the two days either side;
+those two count as within a quarter measured from the earlier. `SCAN` is told as the one word it
+was, so the spike days print after the dollar days. A first or last held day is not judged.
+His ruling on data-quality-broker-silence ("always go with recommended"): already met on main,
+nothing changed.
+
 ## 29 Dec: US listing status kept each evening (data-us-listing-status-kept-each-evening-...)
 Decided on his standing ruling ("always go with recommended"). Options: (a) judge each state's answer
 alone; (b) know no symbol until both the listed and the left list have been had. Took (b): half a list
 would read a leaver as never there. Both come from one run: a later run
 with only one list leaves the last complete pair standing (blind review of #8754). A ticker both left and listed again reads as listed; one left twice
 takes the later day; a left one told with no day stays in the raw answer only.
-The ruling on data-quality-broker-silence was looked at again: already recorded under 12 Dec; the
-pattern-15 line naming desk/backfill.py is the coordinator's and is not on main, so nothing built.
+His ruling, "always go with recommended", on data-quality-broker-silence, handed again as
+"runner ops: claim gap ... the fix is reopened from 1b68873b": the pattern-15 line naming
+`desk/backfill.py` is on main; the reopening is that box's own session, nothing of it built here.
