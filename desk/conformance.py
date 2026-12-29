@@ -581,9 +581,7 @@ def main(
     if not (asks or list(argv) == ["--conformance-why"]) or not root.is_absolute():
         use = "python -m desk.conformance --conformance london|us|-why"
         raise SystemExit(f"{use}, KESTREL2_DATA whole")
-    go = (
-        partial(tape.soak, trade=partial(trade, seeded=True)) if soaks else trade
-    )  #: a soak records its round
+    go = partial(tape.soak, trade=partial(trade, seeded=True)) if soaks else trade  #: soak records
     good, line = go(root, argv[1], clock) if asks else why(clock())
     print(line)  # noqa: T201 - the command's answer to whoever asked
     return int(not good)
