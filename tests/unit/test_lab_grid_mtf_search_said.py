@@ -39,13 +39,13 @@ def test_the_pairs_command_says_its_best_pair_beside_holding_the_line(
     assert grid_mtf_search.main(["VUSA"], {"KESTREL2_DATA": str(tmp_path)}) == 0
 
     want = grid_mtf_search.search(hours, [b.day for b in daily], [float(b.close) for b in daily])
-    best = max(want.rows, key=lambda row: row.earlier)
+    best = max(want.rows, key=lambda row: row.earlier or 0.0)
     later = [bar for bar in hours if bar.start.date() >= want.cut]
     held = (1 - LEG) ** 2 * float(later[-1].close / later[0].open) - 1
     said = capsys.readouterr().out
     assert "chosen on the earlier half" in said, said
     assert all(str(part) in said for part in best.pair), said
-    assert f"{best.later:.1%}" in said, said
+    assert f"under the {best.stop} stop" in said and f"{best.later:.1%}" in said, said
     assert "holding the line" in said and f"{held:.1%}" in said, said
 
 

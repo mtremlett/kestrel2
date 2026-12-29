@@ -145,6 +145,8 @@ class Order:
     limit: Decimal | None = field(default=None, kw_only=True)
     #: The limits size() cut its shares by; None on an order made any other way.
     sized: Sizing | None = field(default=None, kw_only=True, compare=False)
+    #: True fills a market order at the day's close, not its open (RB-1034).
+    at_close: bool = field(default=False, kw_only=True)
 
     def __post_init__(self) -> None:
         _whole("order", self.order_id, self.quantity)

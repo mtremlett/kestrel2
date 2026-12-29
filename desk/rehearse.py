@@ -30,6 +30,10 @@ _LEDGER = (  #: one scene lives both ledger faults, 7 and 10
     "tests/unit/test_rehearse_december_ledger.py::test_a_ledger_sold_short_and_a_day_with_no_"
     "profit_are_told_and_the_other_line_still_trades"
 )
+_GATEWAY = (  #: one scene lives both gateway faults, 4 and 5
+    "tests/unit/test_rehearse_december_gateway.py::test_a_gateway_shut_three_hours_then_a_"
+    "refused_cancel_and_a_stray_stop_are_told_by_name"
+)
 
 
 @dataclass(frozen=True)
@@ -50,8 +54,8 @@ DECEMBER = (
         f"{_STEP}.py::test_a_step_that_fails_tells_him_once_and_is_an_error_and_a_silent_"
         "gateway_is_his",
     ),
-    Fault(4, "5 Dec: the gateway refused for three hours, and a cancel was refused"),
-    Fault(5, "7 Dec: the pre-flight was not ready, a stop's shares not the holding's"),
+    Fault(4, "5 Dec: the gateway refused for three hours, and a cancel was refused", _GATEWAY),
+    Fault(5, "7 Dec: the pre-flight was not ready, a stop's shares not the holding's", _GATEWAY),
     Fault(6, "7 and 8 Dec: no US bars were held, and reads timed out"),
     Fault(7, "8 Dec: the ledger sold more than it bought, and rounds failed", _LEDGER),
     Fault(

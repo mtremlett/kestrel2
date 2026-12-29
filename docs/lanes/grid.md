@@ -711,8 +711,6 @@ the restart date plus 7 days).
 A setting scores the lowest growth after costs of itself and its one-step neighbours under the same
 stop; a tie goes to its own growth; one with no neighbour worked out is never picked. Options for a tie: its own growth; the order of the list. Own
 growth taken. Lines the walk already marked done keep their old parts: it never asks a line twice.
-grid-week's held restart (his "always go with recommended"): runner ops and docs/PLAN.md, neither a
-lane's; left to the runner (job on current main, wait set to the restart date plus 7 days).
 
 ### 2026-12-28 — what a cut run says while it is stopped is no red (`check.py`)
 
@@ -725,9 +723,7 @@ before the cut still stops the ship. This box was shipped by the mended `check.p
 ### 2026-12-28 — a stretch of the grind ends itself after five minutes
 
 The command starts no further line five minutes in, once it has tried something new. A line
-already started is finished. grid-week: by his "please always go with recommended to avoid
-waiting for me to attend", restart the job from current main and re-date its wait to the restart
-date plus 7 days; runner ops and docs/PLAN.md, neither a lane's, so left to the runner.
+already started is finished.
 
 ### 2026-12-28 — the finds job judges only new or changed kept files (RB-828)
 A judged file's note holds the version of every module the judge reaches (`cell.RUNGS`), not four
@@ -737,9 +733,7 @@ main and listed 33 files for its 3, so a new pull request took its place, not a 
 ### 2026-12-28 — a wave's results told from the kept rows (RB-1114)
 
 `python -m lab.search_waves <family>` reads `grind` only, the walk's files; a line half written is
-skipped. "Tried", for the half rule and the middle, is a worked-out result. grid-week's held restart,
-his words "always go with recommended": runner ops and docs/PLAN.md, neither a lane's; left to the
-runner (job on current main, wait set to the restart date plus 7 days).
+skipped. "Tried", for the half rule and the middle, is a worked-out result.
 
 ### 2026-12-29 — his combinations on a time frame (RB-830)
 
@@ -757,21 +751,23 @@ runner ops and docs/PLAN.md, neither a lane's; not done here, left to the runner
 ### 2026-12-29 — a wave's report tells the worst fall and the closed trades (RB-1114)
 
 The all-tickers line gives the middle fall and middle closed count of the setting it names, over the
-tickers that tried it; a ticker's line gives its own. An open trade is not counted. grid-week's held
-restart: as the 29 Dec entry above, left to the runner.
+tickers that tried it; a ticker's line gives its own. An open trade is not counted.
 
 ### 2026-12-29 — a wave's report names a setting its neighbours bear out (RB-1114)
 
 Named: the highest weakest result over the setting and those one step off on one axis of the
 wave's declared grid, same stop; a tie to its own result; one with no worked-out neighbour only when
 none has one. The ticker lines shown are the three whose named setting returned most.
-grid-week's held restart, his words "always go with recommended": restart the grid week job from
-current main and re-date its wait to restart + 7 days. Runner ops and docs/PLAN.md, neither a
-lane's; not done here, left to the runner.
 
 ### 2026-12-29 — every wave's kept results are judged (RB-1114)
 
 A wave the lab's book of strategies does not name is judged under its own name, by the same rule.
-grid-week's held restart, his words "always go with recommended": restart the grid week job from
-current main and re-date its wait to restart + 7 days. Runner ops and docs/PLAN.md, neither a
-lane's; not done here, left to the runner.
+
+### 2026-12-29 — the hourly pairs under each of his three stops (RB-611)
+
+A stop is set and walked from the close of the hour the pair's buy is known: an hourly buy's
+deciding close, a daily buy's first hour held, so no buy or sale moves where no stop is hit. Other
+option: an hour earlier, losing a buy made in the hour of a sale. A trade held across the cut is
+parted at the last close before it, a cost leg each side, so the choice reads no later price.
+grid-week's held restart, his words "always go with recommended": restart from current main, wait =
+restart + 7 days; left to the runner.
