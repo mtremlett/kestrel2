@@ -452,6 +452,14 @@ the store's own contract writes such values); judge against the day's held free 
 blind review: one bad bar arriving first would lock the true ones out); judge against any one
 held bar (rejected: one bad bar held would let the next in).
 
+## 29 Dec: a withdrawn day the archive only repeats stays withdrawn (RB-919)
+Decided on his standing ruling ("always go with recommended"). A source other than the broker's
+lifts a mark only with prices or volume other than the row held, whichever source gave that row.
+Options: compare only with the archive's own rows (rejected: an old store's same wrong price
+would be brought back by the archive's copy of it). The broker's bar and `restored` lift it as
+before. The ruling handed to this session on data-quality-broker-silence ("always go with
+recommended"): already met on main (recorded 12 Dec above), so nothing was built for it.
+
 ## 29 Dec: the unwatched share was already priced (data-broker-unit-looked-up-for-every-line-asked)
 The behaviour landed with #8847; only the box's named check was missing, so it was moved out of
 `test_history_broker_first.py` under that name, with no product change. His ruling "always go with
