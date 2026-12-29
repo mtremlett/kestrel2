@@ -1235,6 +1235,11 @@ check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1,
   Seen failing: 28 Dec 2026, on main the order test's own file started as a program does nothing and says nothing.
   Done when: the test starts the order test by its own file and by the door's, with no market named, and each answers with its words of use naming the new start.
   {id: paper-order-test-runs-when-started-by-its-own-name; outcome: fl; goal: enabler; files: desk/conformance.py, tests/unit/test_conformance_starts.py; evidence: his-2026-12-20; check: tests/unit/test_conformance_starts.py::test_the_order_test_answers_when_started_by_its_own_name_and_by_the_doors}
+- [ ] **The evening names a cancel and a put-back stop that no clean order test has proven this week** Part of RB-1115. He asked that the order tests vary and that he is told what has not been proven for a week; today he is told of times of day and kinds of line only.
+  Must be true: after both markets shut, when no clean order test of the last seven days cancelled an order that could not fill, or put a lost stop back, the message names each one missing, once that day; with both proven, or with no order test tape kept, nothing is said of them. No order is sent or changed.
+  Seen failing: 29 December 2026, on main a week of clean order tests with no cancel and no stop put back says nothing of either.
+  Done when: the named test shows both named after a week whose only proofs are a failed run and a run ten days old, and neither named once a clean run of this week holds both.
+  {id: paper-evening-names-order-kinds-not-proven; outcome: fl; goal: FL; files: desk/order_test_week.py, tests/unit/test_order_test_week_not_proven.py; evidence: his-2026-12-28; check: tests/unit/test_order_test_week_not_proven.py::test_the_evening_names_a_cancel_and_a_put_back_stop_no_clean_order_test_proved_this_week}
 
 ## Phase 4 — the ladder
 
