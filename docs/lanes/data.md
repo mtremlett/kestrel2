@@ -366,3 +366,18 @@ whose turn it is for its past earnings (taken). An empty list is kept as "has pa
 rate-limit note is loud. A declaration after the ex-dividend day, or an amount that is no payment,
 refuses that company's whole answer by name. His ruling on data-quality-broker-silence ("always
 go with recommended"): already met on main, nothing changed.
+
+## 29 Dec: the public figures waiting strategies name (data-waited-public-figures-asked-by-the-evening-collection)
+Thirteen are asked as first published, the rest as plain series. The first-print ask now names the
+whole real-time period: the service's own window is today alone, which by its documentation would
+date each old month's release today. Options: keep the default window (rejected: a first print
+could not be read back before the collection day) or the whole period (taken). Not tried against
+the live service: this run holds no key. Watch the first evening for `fred-first` in its words.
+His ruling on data-quality-broker-silence ("always go with recommended"): already met on main
+(the pattern-15 line names `desk/backfill.py`), nothing changed.
+
+## 29 Dec: a notice of a limit is owed (data-free-notice-owed-and-asked-first-next-evening)
+Decided on his standing ruling ("always go with recommended"). A notice is Alpha Vantage's
+"Information" or "Note" alone, or status 429 from any free service. Options: also read other
+services' "error" words as a notice (rejected: a bad question would be owed for ever). Owed
+questions are asked at the next run, oldest day first, and are not asked twice in that run.

@@ -6,10 +6,11 @@ of desk.bars): a PRICE second opinion on each US line's last session (Massive, T
 London line a day), MACRO series (FRED, BLS, BEA, EIA), EARNINGS dates (Finnhub), a company's
 past QUARTERS of earnings (Alpha Vantage, desk.earnings_history), its past DIVIDENDS (the same,
 desk.dividends) and NEWS with the moment each was published (Finnhub, Marketaux, GNews). Every
-answer is also kept raw and timestamped, under its source and subject. A PRICE is kept as the
-vendor told it and, beside that, turned once into its line's currency by the unit the broker
-lists the line in; one whose unit is not known is refused by name, and `prices` is the only
-reader of either (RB-362).
+answer is also kept raw and timestamped, under its source and subject; a notice of a limit is
+not one: its question is owed (desk.free_asks) and asked first at the next run. A PRICE is kept
+as the vendor told it and, beside that, turned once into its line's currency by the unit the
+broker lists the line in; one whose unit is not known is refused by name, and `prices` is the
+only reader of either (RB-362).
 
 A key is read from the environment as <NAME>_API_KEY and goes into an address and nowhere
 else: nothing prints or stores an address. A source with no key is skipped, saying which; one
@@ -30,7 +31,7 @@ import os
 import re
 import sqlite3
 import sys
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
@@ -41,7 +42,7 @@ from typing import Any, NamedTuple
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from desk import bars, dividends, earnings_history, listing, venues
+from desk import bars, dividends, earnings_history, free_asks, listing, venues
 from desk.bars_parts import holding, named
 from desk.earnings_history import Fact as Fact  # its callers name it here
 from desk.lines import LINES
@@ -49,7 +50,10 @@ from desk.lines import LINES
 Ask = Callable[[str], bytes]
 PRICE, MACRO, EARNINGS, NEWS = "price", "macro", "earnings", "news"
 FIRST_PRINT = "first"  #: a macro figure as first published, kept with its release day
-FIRST_SERIES = "CPIAUCSL"  #: the all-items consumer price index
+FIRST_SERIES = (  #: the figures waiting strategies read as first published
+    "RSAFS INDPRO HOUST PERMIT UNRATE CCSA NFCI HTRUCKSSAAR USCONS TEMPHELPS"
+    " CPIAUCSL CPILFESL PPIACO"  # the last three: consumer prices, core, producer prices
+).split()
 SCHEMA = (
     "CREATE TABLE IF NOT EXISTS raw (source TEXT NOT NULL, subject TEXT NOT NULL,"
     " fetched TEXT NOT NULL, body BLOB NOT NULL)",
@@ -60,6 +64,7 @@ SCHEMA = (
     "CREATE TABLE IF NOT EXISTS price (subject TEXT NOT NULL, source TEXT NOT NULL,"
     " at TEXT NOT NULL, told TEXT NOT NULL, unit INTEGER NOT NULL, close TEXT NOT NULL,"
     " PRIMARY KEY (subject, source, at, told)) WITHOUT ROWID",
+    free_asks.OWED_TABLE,
 )
 SERIES = (
     "DGS10 DGS2 T10Y2Y VIXCLS VXVCLS BAMLH0A0HYM2 FEDFUNDS CPIAUCSL UNRATE CPILFESL T10Y3M TB3MS"
@@ -68,6 +73,9 @@ SERIES = (
     " DGS3 DGS5 DGS7 T5YIE DEXUSEU DEXJPUS DEXUSUK DEXCAUS DEXSZUS DEXUSAL DEXUSNZ"
     " IR3TIB01USM156N IR3TIB01EZM156N IR3TIB01JPM156N IR3TIB01CAM156N IR3TIB01CHM156N"
     " IR3TIB01AUM156N IR3TIB01NZM156N"  # US yields, inflation, dollar rates, interbank rates
+    " INTDSRUSM193N VXOCLS UMCSENT DGS1MO IRSTCI01USM156N"  # discount, old VIX, sentiment
+    " THREEFF1 THREEFF2 THREEFF3 THREEFF4 THREEFF5"  # the fitted forward rates
+    " THREEFF6 THREEFF7 THREEFF8 THREEFF9 THREEFF10"
 ).split()
 FROM_ITS_FIRST_YEARS = timedelta(
     days=365
@@ -176,12 +184,12 @@ def _fred_read(series: str, answer: Any, _: date) -> Iterator[Fact]:
 
 
 def _fred_first(key: str, _: date) -> Iterator[tuple[str, str]]:
-    """The all-items price index as first released (FRED's output type 4), from January 1994."""
+    """Each figure as first released (FRED's output type 4), from January 1994: asked over every
+    real-time day, since FRED's own window is today alone."""
     address = "https://api.stlouisfed.org/fred/series/observations?file_type=json&output_type=4"
-    yield (
-        FIRST_SERIES,
-        f"{address}&observation_start=1994-01-01&series_id={FIRST_SERIES}&api_key={key}",
-    )
+    address += "&realtime_start=1776-07-04&realtime_end=9999-12-31&observation_start=1994-01-01"
+    for series in FIRST_SERIES:
+        yield series, f"{address}&series_id={series}&api_key={key}"
 
 
 def _first_read(series: str, answer: Any, _: date) -> Iterator[Fact]:
@@ -323,20 +331,36 @@ def _held(store: sqlite3.Connection, source: Source, day: date) -> set[str]:
 
 
 def _keep(
-    store: sqlite3.Connection, file: Path, source: Source, day: date, key: str, ask: Ask, at: str
-) -> str | None:
-    """Keep a source's answers: raw first, then each fact it reads. A price already told is not
-    asked again: None if none was owed. Returns what a price source has not told, in words."""
+    store: sqlite3.Connection,
+    file: Path,
+    source: Source,
+    day: date,
+    key: str,
+    ask: Ask,
+    at: str,
+    only: set[str] | None,
+    done: set[tuple[str, str, str]],
+) -> tuple[bool, str]:
+    """Keep a source's answers: raw first, then each fact it reads. A price already told, or a
+    question answered earlier in this run (done), is not asked again. Returns whether any answer
+    was kept, and what a price source has not told or was given a notice for, in words."""
     held = _held(store, source, day)
-    asks = [(subject, address) for subject, address in source.asks(key, day) if subject not in held]
+    when = str(day) if source.kind == PRICE else ""  # other questions are the same on any day
+    asks = [
+        (subject, address)
+        for subject, address in source.asks(key, day)
+        if subject not in held
+        and (only is None or subject in only)
+        and (source.name, subject, when) not in done
+    ]
     if source.kind == MACRO:  # a series not yet held from its first years is asked whole, once
         known = {
             row[0] for row in store.execute(*_KNOWN, (source.name, str(day - FROM_ITS_FIRST_YEARS)))
         }
         asks = [(s, a if s in known else a.replace(_NEWEST_FIVE, "")) for s, a in asks]
     if not asks:
-        return None
-    answers = [(subject, ask(address)) for subject, address in asks]
+        return False, ""
+    answers, noticed = free_asks.answers(asks, ask)
     with store:  # owns the rollback from the BEGIN on: one short write, all or none
         store.execute("BEGIN IMMEDIATE")  # a refusal here is the caller's `named` wait
         with holding(file, source.name, bool):  # taken above: the tag only (pid, job, source)
@@ -350,10 +374,12 @@ def _keep(
                         "INSERT OR IGNORE INTO fact VALUES (?, ?, ?, ?, ?)",
                         (fact.kind, source.name, fact.subject, fact.at, fact.value),
                     )
-    silent = {subject for subject, _ in asks} - _held(store, source, day)
-    if source.kind != PRICE or not silent:
-        return ""
-    return f"{source.name}: no close of {day} yet for {', '.join(sorted(silent))}: ask again"
+                free_asks.settle(store, source.name, subject, when)
+                done.add((source.name, subject, when))
+            free_asks.owe(store, source.name, day, noticed)
+    silent = {subject for subject, _ in answers} - _held(store, source, day)
+    missing = silent if source.kind == PRICE else set()
+    return bool(answers), free_asks.words(source.name, day, noticed, missing)
 
 
 def _priced(store: sqlite3.Connection, root: Path, day: date) -> tuple[list[Price], list[str]]:
@@ -428,17 +454,25 @@ def _disagreements(root: Path, now: datetime) -> list[str]:
 
 
 def _collect(
-    store: sqlite3.Connection, file: Path, source: Source, key: str, now: datetime, ask: Ask
+    store: sqlite3.Connection,
+    file: Path,
+    source: Source,
+    key: str,
+    now: datetime,
+    ask: Ask,
+    days: Sequence[date],
+    only: set[str] | None,
+    done: set[tuple[str, str, str]],
 ) -> tuple[bool, list[str]]:
-    """One source asked for its market's last ended session, a price source for the one before
-    it too, each day on its own: whether any was kept, and each fault or silence in words."""
+    """One source asked for each of the days, each on its own: whether any was kept, and each
+    fault or silence in words."""
     kept, said, at = False, list[str](), now.astimezone(UTC).isoformat()
-    for day in _ended(source.venue, now)[: 2 if source.kind == PRICE else 1]:
+    for day in days:
         try:
             with named(file, bars.WAIT):  # one namer per wait, never one inside another
-                silence = _keep(store, file, source, day, key, ask, at)
-            kept |= silence is not None  # nothing owed is neither kept nor a fault
-            said += [silence] if silence else []
+                got, words = _keep(store, file, source, day, key, ask, at, only, done)
+            kept |= got  # nothing to ask is neither kept nor a fault
+            said += [words] if words else []
         except bars.StoreWait as wait:  # its words hold the file and a pid, never the key
             said.append(f"{source.name}: {wait}")
         except HTTPError as refusal:  # its status only: the url holds the key
@@ -461,12 +495,22 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
         with named(file, bars.WAIT):  # held at the start: loud, and nothing is asked or kept
             for table in SCHEMA:
                 store.execute(table)
+        done: set[tuple[str, str, str]] = set()
+        by_name = {source.name: source for source in SOURCES}
+        for day, name, subjects in free_asks.owed(store):  # owed first, the oldest day first
+            source = by_name.get(name)
+            key = env.get(f"{source.key}_API_KEY") if source else None
+            if source and key:
+                got, said = _collect(store, file, source, key, now, ask, (day,), subjects, done)
+                kept += got
+                failed += said
         for source in SOURCES:
             key = env.get(f"{source.key}_API_KEY")
             if not key:
                 skipped.append(f"no {source.key}_API_KEY: {source.name} skipped")
                 continue
-            got, said = _collect(store, file, source, key, now, ask)
+            days = _ended(source.venue, now)[: 2 if source.kind == PRICE else 1]
+            got, said = _collect(store, file, source, key, now, ask, days, None, done)
             kept += got
             failed += said
         for day in sorted({day for venue in ("LSE", "US") for day in _ended(venue, now)}):

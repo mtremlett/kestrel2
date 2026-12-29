@@ -76,6 +76,21 @@ def search(hours: Sequence[Timed], days: Sequence[date], daily_close: Sequence[f
     return Searched(tuple(rows), len(rows), cut)
 
 
+def _best_said(found: Searched, hours: Sequence[Timed]) -> str:
+    """The pair best on the earlier half, its later half, and holding the line over that half."""
+    bought = [row for row in found.rows if any(day_of(hours[t[0]]) < found.cut for t in row.trades)]
+    if not bought:
+        return f"No pair bought before {found.cut}, so none can be called best."
+    best = max(bought, key=lambda row: row.earlier)
+    later = [bar for bar in hours if day_of(bar) >= found.cut]
+    held = (1 - LEG) ** 2 * float(later[-1].close / later[0].open) - 1
+    return (
+        f"Best pair, chosen on the earlier half (before {found.cut}): {' with '.join(best.pair)}. "
+        f"On the later half it made {best.later:.1%}; holding the line made {held:.1%}, "
+        "after the same costs."
+    )
+
+
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     """`python -m lab.grid_mtf_search VUSA`: the forty-two pairs over the line's hours and its daily
     closes as traded, none after `SEALED_TO`, every pair's trades and gain in one file."""
@@ -98,6 +113,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     )
     file.write_text("".join(json.dumps(row) + "\n" for row in kept), encoding="utf-8")
     sys.stdout.write(f"{found.tried} pairs tried to {daily[-1].day}, kept in {file}\n")
+    sys.stdout.write(_best_said(found, hours) + "\n")
     return 0
 
 

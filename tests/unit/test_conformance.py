@@ -50,7 +50,6 @@ FX = {"GBP": Decimal(1), "USD": Decimal("0.8")}
 #: Friday's close and shares traded: VUAG traded the most money, 44 million pounds to ISF's 30
 LAST = {"ISF": (10, 3_000_000), "VUAG": (110, 400_000), "SPY": (750, 9)}
 LISTED: dict[str, Listing | Unlisted] = {
-    "3LGO": Listing(LINES[0], "1", "LSEETF", 1, CENT),  # leveraged: never the run's line
     "ISF": Listing(ISF, "2", "LSEETF", 1, CENT),
     "VUAG": Listing(VUAG, "3", "LSEETF", 100, CENT),  # priced in pence at the broker
     "SPY": Listing(SPY, "4", "ARCA", 1, CENT),

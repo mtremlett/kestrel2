@@ -57,6 +57,18 @@ def best(found: Searched, bars: Sequence[Priced], n: int) -> tuple[Best, ...]:
     )
 
 
+OWN_DAYS = "Each figure was chosen on its own days: none was tested on unseen years."
+
+
+def _figures(b: Best) -> str:
+    """One setting's figures: what it made, beside what it took and what holding made."""
+    return (
+        f"{b.setting} stop {b.stop}: {b.yearly:.1%} a year, worst fall {b.fall:.1%}, "
+        f"{b.trades} trades, in the market {b.held:.0%} of days, holding the line "
+        f"{b.holding:.1%} a year, best of {b.tries} tries"
+    )
+
+
 def page(
     family: str,
     symbol: str,
@@ -67,7 +79,7 @@ def page(
     """The page's words; with `later`, each setting's yearly return on the unused years,
     ending with `later_holding`, what holding the line made a year over those same days."""
     lines = [f"{symbol}: best {family} settings by yearly return after costs"]
-    lines.append("Each figure was chosen on its own days: none was tested on unseen years.")
+    lines.append(OWN_DAYS)
     for i, b in enumerate(top, 1):
         unseen = ""
         if later is not None:
@@ -76,11 +88,7 @@ def page(
             unseen = f", on later unused years {words}"
             if later_holding is not None:
                 unseen += f", holding the line {later_holding:.1%} a year"
-        lines.append(
-            f"{i}. {b.setting} stop {b.stop}: {b.yearly:.1%} a year, worst fall {b.fall:.1%}, "
-            f"{b.trades} trades, in the market {b.held:.0%} of days, holding the line "
-            f"{b.holding:.1%} a year, best of {b.tries} tries{unseen}"
-        )
+        lines.append(f"{i}. {_figures(b)}{unseen}")
     return "\n".join(lines)
 
 
@@ -154,14 +162,12 @@ def write_every(
     """Write ONE page in `folder`: the three best settings across every family, each the best
     of all the families' tries, then each family's own page; give its path."""
     pages = [family_page(f, symbol, bars, s, folder, first, span) for f, s in families.items()]
-    found = {f: _early(f, symbol, bars, s, folder, first, span)[1] for f, s in families.items()}
-    tried = sum(x.tried for x in found.values())
-    pool = [(f, r) for f, x in found.items() for r in x.rows if None not in (r.yearly, r.fall)]
-    top = sorted(pool, key=lambda p: p[1].yearly or 0.0, reverse=True)[:3]
-    head = [f"{symbol}: best three across every family by yearly return"]
-    for i, (f, r) in enumerate(top, 1):
-        head.append(f"{i}. {f} {r.setting} stop {r.stop}: {r.yearly or 0.0:.1%} a year, ")
-        head[-1] += f"best of {tried} tries"
+    found = {f: _early(f, symbol, bars, s, folder, first, span) for f, s in families.items()}
+    tried = sum(x.tried for _, x, _ in found.values())
+    pool = [(f, b) for f, (early, x, _) in found.items() for b in best(x, early, len(x.rows))]
+    top = sorted(pool, key=lambda p: p[1].yearly, reverse=True)[:3]
+    head = [f"{symbol}: best three across every family by yearly return", OWN_DAYS]
+    head += [f"{i}. {f} {_figures(b._replace(tries=tried))}" for i, (f, b) in enumerate(top, 1)]
     pages.insert(0, "\n".join(head))
     out = folder / f"{symbol}{span}-every-family.txt"
     out.write_text("\n\n".join(pages) + "\n", encoding="utf-8")
