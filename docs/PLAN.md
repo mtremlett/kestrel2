@@ -1404,7 +1404,7 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   Measured on main: 24 of 50 written pooled families cannot be run, these two among them, at eba6f93de.
   Done when: the test runs both strategies on one made-up price series through the fast engine and through the rule book's own rule, and finds the same days held, with trades on both.
   {id: grid-connors-dip-strategies-on-whole-arrays; outcome: ag; goal: AG; files: lab/grid_connors.py, lab/cell.py, lab/grid_search.py, manifest/grid.toml, tests/unit/test_lab_grid_connors.py; evidence: his-2026-12-28; check: tests/unit/test_lab_grid_connors.py::test_double_seven_and_three_day_high_low_hold_the_same_days_as_the_rule_book}
-- [ ] **URGENT One command runs the pooled search over every research list, not one list a call** Part of RB-858. His word of 28 December: the search covers all tickers, and each list today needs its own command typed. Called by: lab.pooled_run, itself the command.
+- [x] **URGENT One command runs the pooled search over every research list, not one list a call** Part of RB-858. His word of 28 December: the search covers all tickers, and each list today needs its own command typed. Called by: lab.pooled_run, itself the command.
   Must be true: asked for every list, the pooled run takes each research list once in the desk's order, keeps and tells each list's answer under that list's own name, and a list it refuses is named with the reason while the others still run. A single named list reads as today. The sealed last year stays shut.
   Seen failing: 29 Dec 2026, on main asking for every list is refused as no research list.
   Measured on main: 1 of 7 lists a call, at eba6f93de.
