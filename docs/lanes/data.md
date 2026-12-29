@@ -435,3 +435,7 @@ coordinator writes the pattern-15 twin line naming `desk/backfill.py` on main, t
 files become desk/backfill.py, tests/unit/test_backfill.py and the fix is reopened from 1b68873b".
 Options: a lane edits the patterns file (it may not); the coordinator writes the line (taken).
 No code is written for it here: the twin line comes first, and it is the coordinator's.
+
+The nightly audit's broker-first count (RB-1181): "free" is any source but the broker's three, the
+old desk's free stores among them; left out are the dividend twins, SPY and QQQ and the pound.
+The other option, the archive's two names alone, would pass an old store's free price.
