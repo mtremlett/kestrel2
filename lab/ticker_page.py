@@ -17,8 +17,7 @@ from desk import bars as desk_bars
 from desk.lines import LINES, STUDIED, Line
 from desk.spans import EPOCH
 from lab import grid_search, history_bars, search_waves, universe
-from lab.grid_search import LEG, Priced, Searched, day_of
-from lab.worlds import YEAR
+from lab.grid_search import Priced, Searched, day_of
 
 
 class Best(NamedTuple):
@@ -34,16 +33,10 @@ class Best(NamedTuple):
     tries: int  #: the rows it is the best of
 
 
-def holding(bars: Sequence[Priced]) -> float:
-    """Holding the line, first open to last close, less both legs, a year of the bars' days."""
-    grown = float(bars[-1].close) / float(bars[0].open) * (1 - LEG) ** 2
-    return float(grown ** (YEAR / len({day_of(b) for b in bars})) - 1)
-
-
 def best(found: Searched, bars: Sequence[Priced], n: int) -> tuple[Best, ...]:
     """The n highest yearly returns of the search's rows; unfigured rows left out."""
     last = len(bars) - 1
-    held = holding(bars)
+    held = search_waves.holding(bars)
     figured = [r for r in found.rows if r.yearly is not None and r.fall is not None]
     ranked = sorted(figured, key=lambda r: r.yearly or 0.0, reverse=True)[:n]
     return tuple(
@@ -133,7 +126,7 @@ def family_page(
     unseen: dict[tuple[tuple[int, ...], str], float | None] = {}
     later_hold: float | None = None
     if later and top:
-        later_hold = holding(later)
+        later_hold = search_waves.holding(later)
         file = folder / f"{stem}-later.jsonl"
         tried = grid_search.search(family, later, [b.setting for b in top], file)
         unseen = {(r.setting, r.stop): r.yearly for r in tried.rows}
