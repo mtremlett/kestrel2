@@ -1,8 +1,9 @@
 """judge_told - WHAT IS SAID BESIDE A STRATEGY'S FINAL ANSWER, information and never a gate: its
-worst fold (canon B6), the largest account the volume of the lines it trades would carry, and how
+gain before and after costs, its worst fold (canon B6), the largest account the volume of the lines it trades would carry, and how
 often random entries did as well (`random_entry`).
 
-All are read from the one daily book every rung is asked of, at that book's own costs."""
+All are read from the one daily book every rung is asked of, at that book's own costs; the gain
+before costs alone is from the same holdings booked at none."""
 
 from __future__ import annotations
 
@@ -25,7 +26,7 @@ from lab import (
     judge_rung_walk,
     random_entry,
 )
-from lab.judge_book import Book
+from lab.judge_book import Book, Costs
 from lab.judge_holdings import Holdings
 from lab.rung_cpcv import EMBARGO, HELD_OUT, STRETCHES, _split
 from lab.worlds import YEAR
@@ -41,8 +42,16 @@ class Printed(NamedTuple):
     before: float
 
 
+class _Free(Holdings):
+    """The same strategy with every trade free: its holdings, days and prices, no cost charged."""
+
+    def book(self, capital: int, costs: Costs, held: NDArray[np.int64] | None = None) -> Book:
+        """Its one daily book at no cost, whatever costs are asked."""
+        return super().book(capital, Costs(0, 0, 0), held)
+
+
 class Told(NamedTuple):
-    """The two figures; one not made is None and its reason a fault, never left out."""
+    """The figures; one not made is None and its reason a fault, never left out."""
 
     worst_fold: float | None  #: a year's gain beyond cash, as a part of the account
     capacity: float | None  #: pounds of account, the strategy at its full size
@@ -52,6 +61,7 @@ class Told(NamedTuple):
     walk: str = ""  #: what the walk chose, and whether the rule was asked for peeking
     printed: Printed | None = None  #: None where nothing is held before the judged days
     random: str = ""  #: how often random buys did as well, in `random_entry`'s words
+    gains: tuple[float, float] | None = None  #: a year's over cash, before costs and after
 
     def words(self) -> str:
         """The figures as the board's row says them, each fault named."""
@@ -70,8 +80,16 @@ class Told(NamedTuple):
             since = "unread"
         else:
             since = "no days before"
+        if self.gains is None:
+            paid = "gain over cash before and after costs unread"
+        else:
+            free, net = self.gains
+            paid = (
+                f"gain over cash {free:+.2%} a year before costs, {net:+.2%} after, "
+                f"costs took {free - net:.2%} a year"
+            )
         return (
-            f"; told: worst fold {fold}, capacity {pounds}, edge gone at {gone}, "
+            f"; told: {paid} (costs assumed from the desk's table, none measured), worst fold {fold}, capacity {pounds}, edge gone at {gone}, "
             f"left after the market {left}, since printed {since}"
             + f"; {self.walk}" * bool(self.walk)
             + f"; {self.random or 'random entries: unread'}"
@@ -112,7 +130,14 @@ def told(h: Holdings, traded: Grid | None) -> Told:
     walked = judge_rung_walk.words(h)
     fills = None if h.how is None else h.how.fills
     random = random_entry.said(np.array(book.held), h.closes, fills)
-    return Told(worst, capacity, tuple(faults), edge, market, walked, _printed(h, book), random)
+    printed, gains = _printed(h, book), _gains(h, book)
+    return Told(worst, capacity, tuple(faults), edge, market, walked, printed, random, gains)
+
+
+def _gains(h: Holdings, book: Book) -> tuple[float, float]:
+    """A year's mean gain over cash of the strategy's holdings booked free, and of its `book`."""
+    free = _Free(*h).own_book()[0]
+    return float(np.mean(free.returns)) * YEAR, float(np.mean(book.returns)) * YEAR
 
 
 def _printed(h: Holdings, book: Book) -> Printed | None:
