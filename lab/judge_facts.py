@@ -8,9 +8,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from pathlib import Path
 
-from lab import judge_final, judge_results, search_door
+from lab import judge_final, judge_results, judge_strategies, search_door
 from lab.judge_holdings import AT_MONTH_ENDS_TAIL
-from lab.judge_strategies import THE_FOUR
 from lab.universe_parts import BROAD
 
 #: a rule needs all three: its author's market, the fill, the figures ("none printed" is one)
@@ -30,7 +29,7 @@ def held_back(name: str | None, card: bool, keep: Path | None) -> str | None:
     question may go on to the prices."""
     if keep is None or card or name is None or name in search_door.names():
         return None
-    if name.removesuffix(AT_MONTH_ENDS_TAIL) in THE_FOUR:
+    if name.removesuffix(AT_MONTH_ENDS_TAIL) in judge_strategies.THE_FOUR:
         return None
     if judge_results.newest(keep).get(name, {}).get("verdict") in ON_PAPER:
         return None
