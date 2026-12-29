@@ -29,6 +29,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 from desk import audit, bars, collector, command, listing, venues
+from desk.conformance_tape import tape_end
 from desk.lines import TRADED
 from desk.running_notes import VENUES
 from desk.store import AGREE
@@ -75,7 +76,8 @@ def _record(file: str, data: Path, session: date) -> str:
 
 
 def _order_test(data: Path, session: date) -> str:
-    """The order test's check on the tapes there were that morning, by the time in their names."""
+    """The order test's check on the tapes there were that morning, by the time in their names,
+    each with its end mark if it has one."""
     morning, home = _morning(session), command.RECORD_HOMES["trades"]
     with TemporaryDirectory() as folder:
         then = Path(folder) / home
@@ -83,6 +85,8 @@ def _order_test(data: Path, session: date) -> str:
         for tape in (data / home).glob("trades-*-*-*.csv"):
             if "".join(tape.stem.split("-")[-2:]) <= f"{morning:%Y%m%d%H%M}":
                 (then / tape.name).touch()
+                if tape_end(tape).exists():
+                    (then / tape_end(tape).name).touch()
         return command._tested(Path(folder) / command.ROOT, morning.date())
 
 

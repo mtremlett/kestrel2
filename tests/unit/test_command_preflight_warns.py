@@ -73,7 +73,7 @@ def _redden(patch: pytest.MonkeyPatch, home: Path, name: str) -> None:
     elif name == command.ORDER_TEST:
         (home / "conformance").mkdir()
         old = home / "conformance" / "trades-london-20261106-1005.csv"
-        old.write_text("at,step\n", encoding="utf-8")
+        tc._ran(old)
     else:
         probe = "whole" if name == command.SUMS else "canary"
         patch.setattr(audit, probe, Mock(side_effect=audit.Broken("RED")))

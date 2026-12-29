@@ -410,11 +410,11 @@ def _last(today: date) -> date:
 
 def _tested(root: Path, today: date) -> str:
     """The daily order test (conformance) was run on the last day a venue traded before today,
-    or since, read from its tapes' names (trades-<market>-<day>-<hhmm>.csv). Else ValueError
-    saying how old the newest is, or that there is none."""
+    or since, read from the names of its tapes that have an end mark (a run killed part-way
+    leaves none). Else ValueError saying how old the newest is, or that there is none."""
     since = _last(today)
     tapes = (root.parent / RECORD_HOMES["trades"]).glob("trades-*-*-*.csv")
-    newest = max((p.stem.split("-")[2] for p in tapes), default="")
+    newest = max((p.stem.split("-")[2] for p in tapes if tape.tape_end(p).exists()), default="")
     if not newest:
         raise ValueError("there is no conformance run on record")
     day = datetime.strptime(newest, "%Y%m%d").date()

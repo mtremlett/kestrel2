@@ -171,11 +171,17 @@ def _run(root: Path, now: datetime, *argv: str, **env: str) -> int:
     return _bare(root, now, *argv, **env)
 
 
+def _ran(record: Path) -> None:
+    """A finished order test: its tape and its end mark."""
+    record.write_text("at,step\n", encoding="utf-8")
+    conformance_tape.tape_end(record).write_text("code", encoding="utf-8")
+
+
 def _bare(root: Path, now: datetime, *argv: str, **env: str) -> int:
     runs = root / "conformance"  #: today's order test made, unless a test keeps London's own
     if argv == ("--preflight",) and not [*runs.glob("trades-london-*")]:
         runs.mkdir(exist_ok=True)
-        (runs / f"trades-us-{now:%Y%m%d}-0000.csv").write_text("at,step\n", encoding="utf-8")
+        _ran(runs / f"trades-us-{now:%Y%m%d}-0000.csv")
     return command.main(argv, {"KESTREL2_DATA": str(root)} | env, lambda: now)
 
 
@@ -333,7 +339,7 @@ def test_each_record_the_preflight_reads_is_read_from_the_one_home_its_writer_wr
     homes["trades"].mkdir()
     deep, green = homes["deep.record"] / "deep.record", "SIMCITY GREEN, 2026-11-15 23:40 UTC"
     deep.write_text(green + "\n", encoding="utf-8")
-    (homes["trades"] / "trades-london-20261113-1005.csv").write_text("at,step\n", encoding="utf-8")
+    _ran(homes["trades"] / "trades-london-20261113-1005.csv")
     assert _run(tmp_path, MON, "--preflight", **KEYS) == 1, "a red quality night read as ready"
     line = capsys.readouterr().out
     assert f"the quality record: ValueError: {said}" in line, line
@@ -368,7 +374,7 @@ def test_a_preflight_with_no_conformance_run_since_the_last_trading_day_is_not_r
     _elsewhere(monkeypatch)
     runs = tmp_path / "conformance"
     runs.mkdir()
-    (runs / "trades-london-20261106-1005.csv").write_text("at,step\n", encoding="utf-8")
+    _ran(runs / "trades-london-20261106-1005.csv")
     assert _run(tmp_path, MON, "--preflight", **KEYS) == 1, "a week-old order test read as ready"
     said = capsys.readouterr().out
     assert "NO-GO" in said and "conformance run" in said and "10 days old" in said
@@ -382,11 +388,11 @@ def test_a_preflight_with_a_stale_order_test_halts_buying_until_one_has_run(
     _elsewhere(monkeypatch)
     runs, desk = tmp_path / "conformance", tmp_path / "desk"
     runs.mkdir()
-    (runs / "trades-london-20261106-1005.csv").write_text("at,step\n", encoding="utf-8")
+    _ran(runs / "trades-london-20261106-1005.csv")
     his = halt.call(desk, MON, "his word")
     assert _run(tmp_path, MON, "--preflight", **KEYS) == 1
     assert [h.by for h in halt.in_force(desk)] == [his.by, command.PREFLIGHT]
-    (runs / "trades-london-20261113-1005.csv").write_text("at,step\n", encoding="utf-8")
+    _ran(runs / "trades-london-20261113-1005.csv")
     assert _run(tmp_path, MON, "--preflight", **KEYS) == 0  # Friday's, read on Monday: current
     assert halt.in_force(desk) == (his,)
 
