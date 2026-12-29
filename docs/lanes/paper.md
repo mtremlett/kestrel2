@@ -775,3 +775,10 @@ day, but a second try would change the line under test). Check:
 Its own message, beside the week's, which stays as it is (option: one joined message; the week's
 words were to stay). "That day" is the UK day; "none" is said once any order test is on record.
 Check: `tests/unit/test_order_test_week_today.py`.
+
+## The evening's late or missing bar spans (29 Dec 2026, RB-1125)
+A span is named for a market when its first bar is due and no line of the span holds its latest
+whole bar at a step; a bar that arrives after that step still counts as late. Told once after every
+market open that day has shut; silent otherwise. A step that never reaches the soak's record (the
+gateway down) is not named here. Option: name each line (too long for a phone). Check:
+`tests/unit/test_soak_record_late.py`.
