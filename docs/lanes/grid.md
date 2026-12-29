@@ -790,3 +790,8 @@ main and listed 33 files for its 3, so a new pull request took its place, not a 
 skipped. "Tried", for the half rule and the middle, is a worked-out result. grid-week's held restart,
 his words "always go with recommended": runner ops and docs/PLAN.md, neither a lane's; left to the
 runner (job on current main, wait set to the restart date plus 7 days).
+
+- 29 Dec 2026: lab.grind now ends by judging what is kept (`grid_queue.main`): finds listed once,
+  a file it cannot judge named and the command red. grid-week's held restart (his "always go with
+  recommended": restart the grid week job from current main, re-date its wait to restart + 7 days):
+  runner ops and docs/PLAN.md, neither a lane's; not done here, left to the runner.
