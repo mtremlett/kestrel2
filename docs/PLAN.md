@@ -409,7 +409,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Seen failing: 28 Dec 2026, the order to hold splits and recorded moves the same in both price databases; on main the table skips recorded split days and says nothing about them.
   Done when: the test plants a halving with its split recorded in one database and sees it counted and named, sees none for a database whose prices run on unbroken, and none where no split is recorded.
   {id: data-recorded-split-not-applied-named-in-the-hourly-table; outcome: ag; goal: AG; files: desk/quality.py, tests/unit/test_quality.py; evidence: his-2026-12-28; check: tests/unit/test_quality.py::test_the_hourly_table_names_a_recorded_split_that_a_databases_prices_still_show}
-- [ ] **The store repair's scan names each plain line's day that jumps or falls by over a quarter and comes straight back**
+- [x] **The store repair's scan names each plain line's day that jumps or falls by over a quarter and comes straight back**
   Part of RB-523. The scan names only days kept in dollars, so the bad days that make two funds swing wildly are not listed for mending.
   Must be true: a day of a line that is not geared, whose close stands more than a quarter above, or more than a quarter below, both the held day before and the held day after, while those two stand within a quarter of each other, is printed with its line. A move that stays and a geared line are not named. Nothing is changed.
   Seen failing: 22 Dec 2026, a study of the price store found VLUE and QYLD with yearly swings of 64 and 83 in a hundred from bad prices, and the scan on main names no such day.
