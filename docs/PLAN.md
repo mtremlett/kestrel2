@@ -1470,7 +1470,7 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
       Done when: on two made-up tickers, one beaten and one not, the report gives each one's holding figure and says the setting beat holding on 1 of 2.
       goal: AG. Holding is the first open to the last close of the sealed daily bars, less both legs, taken to a year, as the ticker page does it; each other time frame over its own bars. The ticker page imports this module, so it cannot be imported back.
       {id: grid-wave-report-says-what-holding-made; outcome: ag; goal: AG; files: lab/search_waves.py, tests/unit/test_lab_search_waves_holding.py; evidence: his-2026-12-28; check: tests/unit/test_lab_search_waves_holding.py::test_a_waves_report_says_what_holding_made_and_on_how_many_lines_it_was_beaten}
-- [ ] **The search under the trend-strength filter says how many of its settings beat simply holding the line** Part of RB-1114. His test of a strategy is whether it beats buy and hold, and this command gives only a count of tries. Called by: lab.grid_adx_search, the command itself.
+- [x] **The search under the trend-strength filter says how many of its settings beat simply holding the line** Part of RB-1114. His test of a strategy is whether it beats buy and hold, and this command gives only a count of tries. Called by: lab.grid_adx_search, the command itself.
       Must be true: the command's answer says what holding the line made a year over the days searched, after the same costs, and how many of the rows it kept made more than that.
       Seen failing: 28 December, the command says how many tries it made and nothing of holding.
       Done when: on a made-up line the command says the holding figure and a count that matches the rows in its own file.
