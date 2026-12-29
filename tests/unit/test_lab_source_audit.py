@@ -67,3 +67,15 @@ def test_a_missing_bar_is_red_unless_the_broker_itself_refused_it(tmp_path: Path
     fallbacks.keep(path, LINES[-1], SESSION, bars.Source.ARCHIVE, ["ibkr: no such line"])
     green, said = source_audit.audit(path, DAY, LINES)
     assert green and "AA49: no bar, ibkr: no such line" in said
+
+
+def test_under_98_in_100_is_red_though_every_exception_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / bars.LIVE
+    for line in LINES[:-2]:
+        _keep(path, line, bars.Source.IBKR)
+    for line in LINES[-2:]:
+        _keep(path, line, bars.Source.ARCHIVE)
+        fallbacks.keep(path, line, SESSION, bars.Source.ARCHIVE, ["ibkr: no such line"])
+    green, said = source_audit.audit(path, DAY, LINES)
+    assert not green and "48 of 50 daily bars from IBKR, 96.0 in 100" in said
+    assert "no refusal on record" not in said, "red by the share alone"
