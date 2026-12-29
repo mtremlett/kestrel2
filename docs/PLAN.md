@@ -452,7 +452,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Seen failing: 29 Dec 2026, the desk's register: days of six lines withdrawn at 08:3x were all read again by 08:50.
   Done when: the test withdraws two days, sends the archive's same bars again and sees both stay unread, then sees one come back on a changed archive price and the other on the broker's bar.
   {id: data-withdrawn-day-stays-withdrawn-when-the-archive-repeats-it; outcome: ag; goal: AG; files: desk/bars.py, desk/bars_parts.py, tests/unit/test_bars.py, tests/unit/test_bars_withdrawn.py; evidence: records-2026-12-29; check: tests/unit/test_bars_withdrawn.py::test_a_withdrawn_day_the_archive_only_repeats_stays_withdrawn}
-- [ ] **URGENT The nightly price audit names every day a free source holds with no trade between two traded days**
+- [x] **URGENT The nightly price audit names every day a free source holds with no trade between two traded days**
   Part of RB-1108. A price nobody traded can stand far from the market in a line the desk trades, and every backtest over that day reads it. This box finds and counts such days for all lines; it changes and removes no price.
   Must be true: each daily price from a source other than the broker that shows no trade, while the day before and the day after both traded, is a named fault in the nightly audit with its date and close; a broker's day, and a day without a traded day on each side, is not named by this rule.
   Seen failing: on 28 Dec 2026 the geared Nasdaq fund the desk trades held 2.047 for 24 Oct 2025 with no trade, between 1.441 and 1.650, and the audit has no rule that names such a day.
