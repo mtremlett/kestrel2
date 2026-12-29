@@ -20,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -35,6 +36,7 @@ from lab.grid_search import Priced
 from lab.presets import STOP_BLOCKS
 
 FRAMES = tuple(n for n in history_bars.READS if n != bars.FIVE)  #: his frames beside the day
+ASIDE = "stale"  #: the folder inside the grind's for files of prices since changed
 
 
 class Note(NamedTuple):
@@ -112,7 +114,7 @@ def tries(folder: Path) -> int:
     """RB-827: every try the folder's files hold, each setting under each stop, on every line of
     every family, counted once; the number the ladder's luck rung reads."""
     total = 0
-    for file in folder.glob("*.jsonl"):
+    for file in (*folder.glob("*.jsonl"), *folder.glob(f"{ASIDE}/*.jsonl")):
         if notes := _notes(file, older=True):
             total += next(iter(notes.values())).tries
             continue
@@ -120,6 +122,31 @@ def tries(folder: Path) -> int:
             next(kept, None)
             total += sum(len(json.loads(text)) for text in kept)
     return total
+
+
+def _set_aside(file: Path, family: str, bars: Sequence[Priced]) -> None:
+    """A file written for other bars (a price since mended) is copied, with its note, into the
+    folder's `stale`, where only `tries` reads it, and started again under its own name. Copied,
+    not moved: a reader holding it cannot refuse that."""
+    if not file.is_file():
+        return
+    with file.open(encoding="utf-8") as kept:
+        head = json.loads(next(kept))
+    key = f"{family} {hashlib.sha256(repr(tuple(bars)).encode()).hexdigest()}"
+    if head == key:  # the head `grid_search.search` wants
+        return
+    aside = file.parent / ASIDE / f"{file.stem}-{head.rsplit(' ', 1)[-1][:12]}.jsonl"
+    while (
+        aside.exists()
+    ):  # the same prices back and gone again: an earlier one is never written over
+        aside = aside.with_stem(f"{aside.stem}-again")
+    aside.parent.mkdir(exist_ok=True)
+    shutil.copyfile(file, aside)
+    if (note := file.with_suffix(".note")).is_file():
+        shutil.copyfile(note, aside.with_suffix(".note"))
+        note.write_text("{}", encoding="utf-8")
+    file.write_text(json.dumps(key) + "\n", encoding="utf-8")
+    sys.stdout.write(f"{file.name}: its prices have changed; kept in {ASIDE}, searched again\n")
 
 
 def _spread(settings: Sequence[tuple[int, ...]], count: int) -> Sequence[tuple[int, ...]]:
@@ -150,7 +177,9 @@ def close(
 def _todo(
     settings: Sequence[tuple[int, ...]], wide: int, file: Path, family: str, bars: Sequence[Priced]
 ) -> Sequence[tuple[int, ...]]:
-    """What a line looks at: all of `settings`, or the spaced ones and the close ones."""
+    """What a line looks at: all of `settings`, or the spaced ones and the close ones, its file
+    of other prices set aside first."""
+    _set_aside(file, family, bars)
     if wide <= 0:
         return settings
     rows = grid_search.search(family, bars, (), file, 0).rows if file.is_file() else ()
