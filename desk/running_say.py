@@ -19,7 +19,8 @@ from desk.messenger_parts import DOOR_SECONDS, SUMMARY_SECONDS, Mail, Patience, 
 from desk.running_notes import DAY, RECOVERED, TROUBLE, UNCLEAN, ZOO_NOTE, Desk, Note, _note, notes
 
 Tell = Callable[[], object]  #: one message, sent when called
-COMMIT_NOTE = "traded on commit"  #: kept whole on the record, told to him short and in words
+COMMIT_NOTE = "traded on commit"  #: each code kept whole on the record
+CODE_SAID = "The desk's code for the day is checked, with no file changed"  #: once a day
 WAITED = "waited"  #: a message his phone did not take, once a day each: counted, never itself told
 WATCH_WORD = "watch"  #: the first word of each of the crash watch's messages
 #: The first word of each alarm: the market's, a stop's, or the book differing from the broker's.
@@ -54,14 +55,11 @@ def _owed(
     if told := awake and did is not None:
         past = {a.name for a in messenger.waiting(root) if a.at.date() < now.date()}
         for note in (n for n in did or () if n.what.split()[0] not in (ZOO_NOTE, WAITED)):
-            done.add(name := f"{note.what} {note.at:%Y-%m-%d %H:%M:%S}")
+            code = note.what == COMMIT_NOTE
+            stamp = "%Y-%m-%d" if code else "%Y-%m-%d %H:%M:%S"  #: the code: one name a day
+            done.add(name := f"{note.what} {note.at.strftime(stamp)}")
             if now - note.at < DAY and name not in past:
-                words = (
-                    f"commit {note.words[:10]} is on main"
-                    if note.what == COMMIT_NOTE
-                    else note.words
-                )
-                fresh.setdefault(name, words)
+                fresh.setdefault(name, CODE_SAID if code else note.words)
     messenger.ask(root, now, fresh)
     left = [a for a in messenger.waiting(root) if a.name in done or a.name.split()[0] == WATCH_WORD]
     lines = [d.at for d in messenger.deliveries(root) if d.name.split()[0] == OLDER]
