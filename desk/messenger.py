@@ -51,7 +51,7 @@ from desk import (
 from desk.broker import Fill
 from desk.gateway import Known
 from desk.halt import Blocker
-from desk.lines import LINES, TRADED
+from desk.lines import LINES, POLLED_LINES, TRADED
 from desk.messenger_parts import DOOR_SECONDS, Daily, Mail, Patience, Unsure, sound
 from desk.messenger_parts import SECONDS as SECONDS
 from desk.messenger_parts import Undelivered as Undelivered
@@ -605,15 +605,30 @@ def hourly(root: Path, now: datetime, words: Callable[[], str], post: Post) -> D
 
 def fills(root: Path, now: datetime, post: Post) -> tuple[Delivery, ...]:
     """EACH FILL OF TODAY, TOLD ONCE (his 29 Nov), the zoo's and the desk's alike, at the first
-    asking after the ledger holds it: one line under the broker's own id, a correction's revision
-    dropped (book._revision), so never twice. The time
-    is the moment told, within a step of the booking; the ledger keeps a fill's day, not its time.
+    asking after the ledger holds it, London's found together in one line (his 29 Dec): each
+    under the broker's own ids, a correction's revision dropped (book._revision), so never twice.
+    A line not yet taken keeps its fills. The time is the moment told, within a step of the
+    booking; the ledger keeps a fill's day, not its time.
     A fill of an earlier day is never told late. One that may have arrived holds back no other."""
     local, told, unsure = venues.uk_time(now), list[Delivery](), list[Unsure]()
-    for fill in (fill for fill in book.fills(root) if fill.day == local.date()):
-        name = f"fill {book._revision(fill.execution_id)[0]}"
+    today = {
+        book._revision(f.execution_id)[0]: f for f in book.fills(root) if f.day == local.date()
+    }
+    with _record(root) as record:
+        names = [n for (n,) in record.execute("SELECT name FROM messages")]
+    kept = {i: n for n in names if n.startswith("fill ") for i in n.split()[1:]}
+    london = {line.symbol for line in POLLED_LINES if line.venue == "LSE"}
+    new = [i for i in today if i not in kept]
+    together = " ".join(i for i in new if today[i].symbol in london)
+    lines: dict[str, list[Fill]] = {}
+    for i, fill in today.items():
+        alone = f"fill {i}"
+        name = kept.get(i, f"fill {together}" if fill.symbol in london else alone)
+        lines.setdefault(name, []).append(fill)
+    for name, found in lines.items():
+        words = f"{local:%H:%M} UK · " + "; ".join(map(_fill, found))
         try:
-            told.append(send(root, now, name, _fill(local, fill), post))
+            told.append(send(root, now, name, words, post))
         except Unsure as cut:
             unsure.append(cut)
     if unsure:
@@ -621,8 +636,8 @@ def fills(root: Path, now: datetime, post: Post) -> tuple[Delivery, ...]:
     return tuple(told)
 
 
-def _fill(local: datetime, fill: Fill) -> str:
-    """A fill in one line: time UK, ticker, rule, side, shares, price. An order id no rule reads
+def _fill(fill: Fill) -> str:
+    """A fill's words: ticker, rule, side, shares, price. An order id no rule reads
     from leaves the rule out, never its raw id (rule 13, his 23 Dec; pattern 20)."""
     try:
         rule = f"{strategy_of(fill.order_id)} · "
@@ -630,7 +645,7 @@ def _fill(local: datetime, fill: Fill) -> str:
         rule = ""
     side, shares = ("BUY" if fill.quantity > 0 else "SELL"), abs(fill.quantity)
     many = f"{shares} share{'s' if shares != 1 else ''}"
-    told = f"{local:%H:%M} UK · {fill.symbol} · {rule}{side} · {many} · {fill.price}"
+    told = f"{fill.symbol} · {rule}{side} · {many} · {fill.price}"
     return told + said(rule.partition(" · ")[0])
 
 

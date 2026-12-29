@@ -759,9 +759,15 @@ Named: the highest weakest result over the setting and those one step off on one
 wave's declared grid, same stop; a tie to its own result; one with no worked-out neighbour only when
 none has one. The ticker lines shown are the three whose named setting returned most.
 
+### 2026-12-29 — every wave's kept results are judged (RB-1114)
+
+A wave the lab's book of strategies does not name is judged under its own name, by the same rule.
+
 ### 2026-12-29 — the hourly pairs under each of his three stops (RB-611)
 
 A stop is set and walked from the close of the hour the pair's buy is known: an hourly buy's
 deciding close, a daily buy's first hour held, so no buy or sale moves where no stop is hit. Other
-option: an hour earlier, losing a buy made in the hour of a sale. grid-week's held restart, his words
-"always go with recommended": restart from current main, wait = restart + 7 days; left to the runner.
+option: an hour earlier, losing a buy made in the hour of a sale. A trade held across the cut is
+parted at the last close before it, a cost leg each side, so the choice reads no later price.
+grid-week's held restart, his words "always go with recommended": restart from current main, wait =
+restart + 7 days; left to the runner.

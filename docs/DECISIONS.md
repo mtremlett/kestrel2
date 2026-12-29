@@ -2376,17 +2376,6 @@ on the 10 SimCity incident boxes planted in MONEY's book on desk/simcity.py,
 desk/simcity_incidents.py and tests/unit/test_simcity_incidents.py (15, 15 and 16 boxes against
 10 slots). A file named by a glob counts once per box for every tracked file it matches.
 
-## 28 Nov - rungs-rows-as-rules ticked; deleting the twins stays R-RUNNER-127 (coordinator 281)
-B4 asked for the rows proven identical, then the 19 `desk/eponymous_*.py` files deleted. Its check
-passes on main, but the files are still there: they are MONEY's, the zoo's daily rules import 11 of them,
-and the ladder's EPON set, promotion and the rulebook find their rules by them (1,623 lines, 925 of tests).
-Sessions handed the box ended empty (patterns 12, 22). Options: (a) widen the claim to the 19 files:
-refused by the 27 Nov ruling above (a lane box names only its lane's files) and still short of their
-readers; (b) carve one deletion box: the same refusal, plus a claim of hub files (G30); (c) tick B4
-for the half its lane can do, and leave the deletion to the builder's request R-RUNNER-127 that
-STATUS already names: chosen. Deleting code is not deleting data (git keeps it), so no hard line
-waits; it waits on the readers moving to the rows, after EPON's re-run.
-
 ## 28 Nov - desk/running.py split along its rounds (his 07:4x (g) and 15:1x "do it now", O79)
 MONEY ended money-small and money-time-gaps BLOCKED on PAPER's step file and its tests (15:10), and
 money-round-cap, R-MONEY-76 (zoo-own-side) and the resend all live in the step's rounds. Options: (a)
@@ -3294,10 +3283,6 @@ Check: tests/guards/test_workflow.py::test_a_changed_doc_runs_every_unit_test_th
 His words, Fri 11 Dec, to seat #859: "Drop the daily cap", then "why keep the once-an-hour spacing? i told you to chain work to avoid any unecessary pauses." Why: in the build-out each runner fix waited for midnight once four restarts were spent (11 Dec, the hourly rebuild 4ce603c). Kept, none of them a time: a restart only onto new code whose full sweep is green, never twice onto one commit, never with a step half done. Built in the runner by #858, rounds.refuse_restart.
 Check: drive: drive_restart
 
-## 2026-12-12 — Seven carding notes of 11 and 12 Dec, in one
-His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified"; 16:5x, to "I'd do 1-3 first" (the ladder's speed cards): "yes"; 17:4x: "elite desk recommendations to fix in code, in gates, in goals, in loops". Each raised max_open_plan_boxes for a red record (eight on 11 Dec; the ceiling is 20 since 17 Dec); and, 12 Dec, 19 -> 23: two ladder cards read as "plainly over one session" cut in three each.
-Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
-
 ## 2026-12-12 — the lab's room rises, and the Monte Carlo rung stays
 His words, Sat 12 Dec 2026 08:4x, of lab/ standing 10 lines under its 20,500: "increase the limit." lab_lines 20,500 -> 22,500 in
 3-money-paper: room for the Monte Carlo rung, EPON's speed cards and his ladder review's outcome. Of the card that would have
@@ -3594,3 +3579,16 @@ Room: the 13 Nov entry on Fable's figure and its 97% switch, the runner's own ma
 Check: tests/guards/test_guards.py::test_a_free_source_is_listed_only_beside_its_whole_record
 
 His words, Mon 28 Dec 2026: "increase to 50,000 in this time of development.", on the lab ceiling (`phases:3-money-paper:lab_lines`, 41,000 to 50,000), answering the chat seat: "Your strategy code is full again at 41,000 lines".
+
+## The open-card cap is 90 (Tue 29 Dec 2026)
+
+His words, 29 Dec 2026: "Raise cap of open cards as necessary", on `max_open_plan_boxes`: 50 to 90, AHEAD 10 to 18 a running lane, so the uncarded urgent rows and a stack of cards for every lane fit. The 25 unmerged limit is unchanged.
+Check: tests/guards/test_ratchets.py::test_the_open_box_ceiling_never_falls_below_his_cap
+
+## 2026-12-29 - The four-line holding is invested in full, with no borrowing
+His words, 29 Dec 2026, typed in chat: "yes, invest the four-asset holding fully on paper, no borrowing", and to the recommendations beside it: "YES TO ALL. I trust your recommendations."
+On paper, this holding alone: its own buys leave the open-risk cap (3 in 100), which held it to about 30 in 100 of the pot, and the fifth a line, since equal risk puts some lines well over a fifth. Every other limit and every other buy is unchanged; its stops and the quarter-fall sale of the whole book stay. The 0.90 correlation limit stays. His words, 29 Dec: "sell the paper IITU so the holding can buy VUAG": sold that day, parked. The BALANCED switch is not placed until money-four-line-holding-is-bought-in-full is on main: a line bought small is not asked for again before the month end.
+Also: month-end changes within 2 in 100 of the pot are not traded; no fixed swing is forced on the whole book; pysystemtrade (GPL-3.0) is read for ideas, never copied into this public repository; broker and PC stay.
+Room: the 28 Nov tick note on rungs-rows-as-rules is removed; git keeps it.
+Check: gate: money-four-line-holding-is-bought-in-full
+
