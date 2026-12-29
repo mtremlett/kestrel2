@@ -413,3 +413,25 @@ Only the one-minute price job names it as no trade and drops it from the owed li
 polled rounds still say it was not given: they need its bars to decide. "Other lines gave bars"
 means at least one line of the same round answered with a bar. His ruling on
 data-quality-broker-silence ("always go with recommended"): already met on main, nothing changed.
+## 29 Dec: WITHDRAW of a day about double is built but cannot land
+
+Box data-repair-withdraws-a-day-about-double-both-sides stays open. Its fix is the third to
+`desk/store_repair.py` in two days, so `tests/guards/test_churn.py` is red until
+`docs/FAILURE_PATTERNS.md` names the file (no lane may write it) and the file does not grow, or
+an open box other than this one names the file in its `files:`. Retitling it `feat` was refused.
+
+Found, not fixed (for the coordinator to record): `desk/store_repair.py` keeps breaking because
+each shape of bad price has its own judge and threshold (splice, dollar day, spike, doubtful
+day, other unit); each new shape found in the store needs another. Replacement to card: one
+judge of a close against the days either side, the thresholds its only difference.
+
+To rebuild: WITHDRAW takes a day or short run at least 1.8 times above or below the days either
+side, those agreeing within a quarter; ARCHIVE keeps 3 times. It passed the repair tests.
+
+Ruling taken for the operator by his standing ruling ("always go with recommended"), on
+data-quality-broker-silence, held back as waiting on the operator: "runner ops: claim gap
+data-quality-broker-silence lists docs/FAILURE_PATTERNS.md, which no lane may change; the
+coordinator writes the pattern-15 twin line naming `desk/backfill.py` on main, then the box's
+files become desk/backfill.py, tests/unit/test_backfill.py and the fix is reopened from 1b68873b".
+Options: a lane edits the patterns file (it may not); the coordinator writes the line (taken).
+No code is written for it here: the twin line comes first, and it is the coordinator's.
