@@ -1407,7 +1407,7 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   Measured on main: 1 of 7 lists a call, at eba6f93de.
   Done when: the test asks for every list of three, one of them refused, and sees the other two answered in order under their own names and the refused one named with its reason.
   {id: grid-pooled-run-takes-every-list-in-one-call; outcome: ag; goal: AG; files: lab/pooled_run.py, tests/unit/test_lab_pooled_run_lists.py; evidence: his-2026-12-28; check: tests/unit/test_lab_pooled_run_lists.py::test_one_call_runs_the_pooled_search_over_every_list_and_names_the_one_refused}
-- [ ] **His ADX filter can be searched on each of his time frames, not on days alone** Part of RB-830. His list of 22 December asks every indicator on every time frame.
+- [x] **His ADX filter can be searched on each of his time frames, not on days alone** Part of RB-830. His list of 22 December asks every indicator on every time frame.
   Must be true: a time frame named after the ticker is read from the store up to the sealed year's end and no later, the same settings, filters, stops, costs and count of tries are used, and the file is named with the frame. A frame the desk does not read is refused by name. Without a frame the days are searched into today's file, as now.
   Seen failing: 29 Dec 2026, on main the command given a time frame after the ticker stops at once, as it takes only a family and a ticker.
   Done when: the test's four-hour bars, some in the sealed year, give a file of that frame whose rows are the search's own on the earlier bars, and a one-minute frame is refused.
