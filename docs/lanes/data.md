@@ -381,3 +381,9 @@ Decided on his standing ruling ("always go with recommended"). A notice is Alpha
 "Information" or "Note" alone, or status 429 from any free service. Options: also read other
 services' "error" words as a notice (rejected: a bad question would be owed for ever). Owed
 questions are asked at the next run, oldest day first, and are not asked twice in that run.
+
+## 29 Dec: the London bond, gilt and cash funds (data-london-hedged-bond-gilt-and-cash-funds...)
+AGBP, VAGP, IGLS, IGLT, INXG and CSH2 are on the research list in pounds, studied, never traded.
+The first night's fetch is the proof the archive names each; a refusal is named in its words.
+His ruling on data-quality-broker-silence ("always go with recommended"): already recorded above
+as met on main, nothing changed.
