@@ -381,3 +381,12 @@ Decided on his standing ruling ("always go with recommended"). A notice is Alpha
 "Information" or "Note" alone, or status 429 from any free service. Options: also read other
 services' "error" words as a notice (rejected: a bad question would be owed for ever). Owed
 questions are asked at the next run, oldest day first, and are not asked twice in that run.
+
+## 29 Dec: a free five-minute price far off the held ones (data-free-five-minute-price-far-off-held-refused)
+Decided on his standing ruling ("always go with recommended"). "Far off" is a high or low over
+three times above, or under a third of, the middle close held for that UTC day. The broker's
+own bars and the two-minute and ten-minute fold of them are not judged, and a day with nothing
+held is not judged. It is judged where answers enter (`bars.keep`). Options: judge every
+five-minute write (rejected: the old desk import and the broker's writers go round `keep`, and
+the store's own contract writes such values); judge against any one held bar (rejected: one bad
+bar held would let the next in).

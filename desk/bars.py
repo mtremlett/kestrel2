@@ -23,7 +23,7 @@ from typing import Any
 
 from desk import bars_read
 from desk.bars_form import HOLDING, barred, entered, restated
-from desk.bars_parts import CLOSES, OTHERS, RESTORE, WITHDRAW, drifted, named
+from desk.bars_parts import CLOSES, OTHERS, RESTORE, WITHDRAW, drifted, far_off, named
 from desk.bars_parts import READ as READ
 from desk.bars_parts import StoreWait as StoreWait
 from desk.bars_parts import checked as checked
@@ -370,8 +370,10 @@ def keep(
             given = list(bars)
             since = min((bar.start for bar in given), default=EPOCH)
             kept, found = checked(line, given, round_.closes(line, since))
+            kept, off = far_off(round_._db(FIVE), source, line, kept)
+            round_.astray += off  # told as the round ends
             differ = round_.apart(line, kept)[1]
             round_.five(line, kept)
             gave = [f"{differ} bars held from another source differ, and gave way"] * (differ > 0)
-            faults[line] = (*found, *gave)
+            faults[line] = (*found, *off, *gave)
     return faults

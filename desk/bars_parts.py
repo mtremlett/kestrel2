@@ -24,10 +24,10 @@ from statistics import median_low
 from typing import TypeVar
 
 from desk import venues
-from desk.bars_schema import SCHEMA
+from desk.bars_schema import SCHEMA, Source
 from desk.bars_units import LEAP
 from desk.lines import Line
-from desk.spans import Five, Timed
+from desk.spans import DAILY, FIVE, SPANS, Five, Timed
 from desk.store import FAR, JUMP, STRETCH
 
 B = TypeVar("B", bound=Five | Timed)  #: a bar of the five-minute kind or of any other span
@@ -133,12 +133,39 @@ NEWEST = (
     " ORDER BY at DESC LIMIT 1"
 )
 CLOSES = "SELECT close FROM bar WHERE venue = ? AND symbol = ? AND span = ? AND at >= ?"
+ON_DAY = CLOSES + " AND at < ?"
+#: The sources whose five-minute bars are the broker's own, or folded from them (keeper_live).
+BROKERS = frozenset({Source.IBKR, Source.IBKR_STORE, Source.ROLLUP_1M})
 READ = (
     "SELECT at, open, high, low, close, volume FROM bar"
     " WHERE venue = ? AND symbol = ? AND span = ? AND at >= ? AND at < ?"
     " AND NOT EXISTS (SELECT 1 FROM withdrawn w WHERE w.venue = bar.venue AND"
     " w.symbol = bar.symbol AND w.span = bar.span AND w.at = bar.at) ORDER BY at"
 )
+
+
+def far_off(
+    held: sqlite3.Connection, source: Source, line: Line, bars: list[B]
+) -> tuple[list[B], list[str]]:
+    """The bars within three times of the middle close held for their own day, and the others
+    named: not to be kept. The broker's bars, a day with a split or real move on record and a
+    day with no close held are not judged (RB-703)."""
+    excused = {d for d, _ in line.splits} | {d for d, _ in line.real_moves}
+    kept: list[B] = []
+    told: list[str] = []
+    length = SPANS[DAILY].seconds
+    for bar in bars:
+        start = int(bar.start.timestamp()) // length * length
+        rows = held.execute(ON_DAY, (line.venue, line.symbol, FIVE, start, start + length))
+        judged = source not in BROKERS and bar.start.date() not in excused
+        closes = [Decimal(close) for (close,) in rows] if judged else []
+        middle = median_low(closes) if closes else None
+        if middle and not middle / LEAP <= bar.low <= bar.high <= middle * LEAP:
+            at = f"{bar.start:%Y-%m-%d %H:%M}"
+            told.append(f"{line.symbol} on {line.venue}: {at} is over three times off: not kept")
+        else:
+            kept.append(bar)
+    return kept, told
 
 
 class StoreWait(sqlite3.OperationalError):
