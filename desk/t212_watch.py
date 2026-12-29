@@ -23,7 +23,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from desk import bars, messenger, t212, venues
+from desk import bars, messenger, t212, t212_ways, venues
 from desk.book_parts import keep
 from desk.lines import POLLED_LINES, Line
 from desk.paper import Live
@@ -44,9 +44,7 @@ RSI_LOW, RSI_HIGH = Decimal(30), Decimal(70)  #: oversold under, overbought over
 CCI_LIMIT = Decimal(100)  #: CCI oversold under -100, overbought over +100
 LAMBERT = Decimal("0.015")  #: Lambert's constant, so most CCI readings fall within 100
 SPAN_STALE = timedelta(days=4)  #: a span whose newest bar is older is stale: a long weekend passes
-BARS_BACK = (
-    2000  #: bars of a span read back, enough for both indicators across weekends and holidays
-)
+BARS_BACK = 2000  #: bars of a span read back: both indicators, across weekends and holidays
 MINUTE, MINUTES_BACK = "1m", timedelta(days=60)  #: read back for the normal dip's 20 sessions
 UNREAD = (LookupError, OSError, sqlite3.Error)  #: a store that has no bars, or is locked
 LOOKS_FAILED, FAILS_TOLD = "watch_failing.csv", 3  #: looks failed in a row before he is told
@@ -100,9 +98,8 @@ def store_bars(home: Path, line: Line, stored: str, now: datetime) -> Sequence[P
     path = home / bars.LIVE
     if stored == "daily":
         return bars.daily(path, line)[-BARS_BACK:]
-    since = now - timedelta(seconds=SPANS[stored].seconds * BARS_BACK)
-    if stored == MINUTE:
-        since = now - MINUTES_BACK
+    back = timedelta(seconds=SPANS[stored].seconds * BARS_BACK)
+    since = now - (MINUTES_BACK if stored == MINUTE else back)
     if stored == FIVE:
         return bars.five(path, line, since, now)
     return bars.timed(path, line, stored, since, now)
@@ -201,15 +198,11 @@ def tell(
         try:
             messenger.send(folder, at, name, words, post)
             sent += 1
-        except messenger.Undelivered as err:  # reason: told again at the next look, never lost
+        except (messenger.Undelivered, *UNREAD) as err:  # reason: all told at the next look
             refused.append(key)
             sys.stdout.write(f"{key}: {err}\n")
-        except (
-            UNREAD
-        ) as err:  # reason: the record is locked: one wait, and all told at the next look
-            refused.append(key)
-            sys.stdout.write(f"{key}: {err}\n")
-            break
+            if isinstance(err, UNREAD):  #: the record is locked: one wait is enough
+                break
     return sent, [*refused, *(key for key, _, _ in waiting)]
 
 
@@ -222,8 +215,7 @@ def _found(path: Path) -> list[Path]:
     """The copies held of a record, the newest first; before 22 Dec 2026 it was one JSON file."""
     both = [p for p in (path, _copy(path)) if p.is_file()]
     old = path.with_suffix(".json")
-    ordered = sorted(both, key=lambda p: p.stat().st_mtime_ns, reverse=True)
-    return ordered or [old] * old.is_file()
+    return sorted(both, key=lambda p: p.stat().st_mtime_ns, reverse=True) or [old] * old.is_file()
 
 
 def _held(path: Path) -> dict[str, Any] | None:
@@ -362,14 +354,9 @@ def _messages(look: Looked, told: Mapping[str, str], at: datetime) -> list[tuple
         out.append((isin, message(one, age)))
     out += [(isin, gone(ticker, mind.owed, at)) for isin, (ticker, mind) in look.left.items()]
     for key, words in sorted(new(told, look.states).items(), key=lambda k: k[0][:7] != "account"):
-        out.append((key, _dated(key, words, look)))
+        pair = look.ones.get(key.split()[0])  #: of an RSI or a CCI: how old its price is, too
+        out.append((key, f"{pair[1][0]}{words}\n{pair[1][1]}" if pair else words))
     return [(key, f"t212 {key} {at:%Y%m%d%H%M}", words) for key, words in out]
-
-
-def _dated(key: str, words: str, look: Looked) -> str:
-    """The words of an RSI or a CCI with how old the price is, first when LATE."""
-    pair = look.ones.get(key.split()[0])
-    return f"{pair[1][0]}{words}\n{pair[1][1]}" if pair else words
 
 
 def watch(
@@ -395,13 +382,12 @@ def watch(
     due = tables([*look.ones.values()], at)
     owed = len(refused) + len(tell(folder, [(n, n, w) for n, w in due.items()], post, at)[1])
     #: Of an old price he was told nothing to do, so what he holds as told stays as it was.
-    stale = {isin for isin, (_, age) in look.ones.items() if age[0] == OLD_PRICE}
     after = {
         isin: (one.seen.held.ticker, one.after(isin not in refused))
-        for isin, (one, _) in look.ones.items()
-        if isin not in stale
+        for isin, (one, age) in look.ones.items()
+        if age[0] != OLD_PRICE
     }
-    after |= {isin: was[isin] for isin in stale if isin in was}
+    after |= {isin: was[isin] for isin in look.ones if isin in was and isin not in after}
     after |= {isin: pair for isin, pair in look.left.items() if isin in refused}
     _keep(record, {isin: [ticker, packed(mind)] for isin, (ticker, mind) in after.items()})
     states = {k: w for k, w in look.states.items() if k not in refused}
@@ -455,10 +441,15 @@ def failed(folder: Path, why: str) -> None:
     _keep(folder / LOOKS_FAILED, {**_kept(folder / LOOKS_FAILED), "why": why})
 
 
-def main(home: Path, env: Mapping[str, str]) -> int:
-    """THE COMMAND, `python -m desk.t212_watch`, run every few minutes by his scheduled task."""
+def main(home: Path, env: Mapping[str, str], words: Sequence[str] = ()) -> int:
+    """THE COMMAND, `python -m desk.t212_watch`, run every few minutes by his scheduled task. With
+    the word COMPARE it only says how the two ways of moving a stop did (desk.t212_ways)."""
+    lines, path = {ln.isin: ln for ln in POLLED_LINES if ln.isin}, home / bars.LIVE
+    if list(words) == ["COMPARE"]:
+        held = [ln for ln in POLLED_LINES if ln.isin]  #: two lines may share one ISIN
+        sys.stdout.write(t212_ways.compared(held, lambda ln: bars.daily(path, ln)))
+        return 0
     now, folder, post = datetime.now(UTC), home / WATCH_HOME, messenger.telegram(env)
-    lines = {ln.isin: ln for ln in POLLED_LINES if ln.isin}
     try:
         begun(folder, post, now)
     except UNREAD as err:  # reason: a count or a message locked never stops the look itself
@@ -470,7 +461,7 @@ def main(home: Path, env: Mapping[str, str]) -> int:
             client,
             lines,
             lambda ln, span: store_bars(home, ln, span, now),
-            lambda ln: bars.daily(home / bars.LIVE, ln),
+            lambda ln: bars.daily(path, ln),
             post,
             now,
         )
@@ -482,4 +473,4 @@ def main(home: Path, env: Mapping[str, str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(Path(os.environ["KESTREL2_DATA"]), os.environ))
+    sys.exit(main(Path(os.environ["KESTREL2_DATA"]), os.environ, sys.argv[1:]))
