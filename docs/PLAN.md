@@ -1145,6 +1145,11 @@ check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1,
   Seen failing: on 29 December 2026 the weekday rehearsal could not start Tuesday to Friday, because the desk would take the day's earlier fills for the rehearsal's own.
   Done when: the test named in check: begins a rehearsal with one old fill on the account, adds a new one during its first step, and the rehearsal's broker reports the new one alone.
   {id: paper-rehearsal-leaves-out-old-fills; outcome: fl; goal: FL; files: desk/command.py, desk/command_parts.py, desk/placing.py, tests/unit/test_command_rehearsal_old_fills.py; evidence: his-2026-12-29; check: tests/unit/test_command_rehearsal_old_fills.py::test_a_fill_already_there_at_the_start_is_not_the_rehearsals_own}
+- [ ] **The evening names the kinds of London line no clean order test has traded this week** Part of RB-1115.
+  Must be true: each evening he is told which kinds of London line, plain, geared or priced in dollars, no clean order test has traded in the last seven days, and nothing is said of a kind that one has traded.
+  Seen failing: on 29 December 2026 the evening message named only the parts of each session not reached, so a week in which every order test traded one plain pound line read as fully proven.
+  Done when: the test named in check: keeps a week of clean order tests on a plain line alone and the one message names geared and dollar lines, names only the dollar lines once a geared one is traded cleanly, and says nothing once all three kinds are.
+  {id: paper-order-tests-name-kinds-of-line-untried; outcome: fl; goal: enabler; files: desk/order_test_week.py, tests/unit/test_order_test_week_kinds.py; evidence: his-2026-12-28; check: tests/unit/test_order_test_week_kinds.py::test_the_evening_names_the_kinds_of_london_line_no_clean_order_test_traded_this_week}
 - [ ] **A closed trade's review says that its cost and limits were not checked, so kept never means more than days and size** Part of RB-795.
   Must be true: each closed trade's message that judges its rule also says that cost and limits were not checked.
   Seen failing: on 29 December 2026 a closed trade was told as having kept its rules when only its days and its size had been looked at.
