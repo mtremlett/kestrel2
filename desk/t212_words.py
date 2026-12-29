@@ -1,6 +1,6 @@
 """t212_words - THE MESSAGE AND THE TABLE ROW OF A HOLDING ON TRADING 212 (his 22 Dec 2026). Both
 begin with the one instruction, in the words of desk.t212_one alone; the age of the price comes
-next, said first when LATE; the facts stand below. No fact here tells him to do anything. No
+next; the facts stand below, but none of a stale one. No fact here tells him to do anything. No
 broker, no clock and no file is asked here."""
 
 from __future__ import annotations
@@ -18,26 +18,23 @@ from desk.t212_track import shown
 TABLE_HOURS = (("morning", time(7, 40), time(10)), ("afternoon", time(14, 15), time(16, 30)))
 TABLE_ROWS = 4  #: holdings to one Telegram, which cuts a message at 4,096 characters
 OLD_PRICE = "STALE: "  #: heads what is said of a price too old to act on: it carries no instruction
-OLD_AFTER = timedelta(days=3)  #: past a weekend: older than this, no order is worked from it
+OLD_AFTER = timedelta(minutes=5)  #: a last trade older than this carries no order (his 29 Dec)
 HIS_CHOICE = "That is your choice; the desk does not ask you to lower a stop."
-PRICE_LATE = timedelta(minutes=5)  #: a price older than this is said LATE (his 22 Dec)
 
 
 def aged(line: Line | None, seen: Sequence[Timed], at: datetime) -> tuple[str, str]:
     """HOW OLD A PRICE IS: the word that heads a message (none when fresh) and its second line.
-    Trading 212 gives its price no time, so the age is that of the newest one the desk holds."""
+    Trading 212 gives its price no time, so the age is that of the last trade the desk holds: a
+    minute with no dealing repeats an old price."""
     shut = "; the market is shut" if line and venues.open_at(line.venue, at) is None else ""
-    if not seen:
-        return "PRICE AGE NOT KNOWN: ", f"Price age not known: the desk holds none of it{shut}."
-    minutes = max(-((seen[-1].start - at) // timedelta(minutes=1)), 0)
+    trade = next((b for b in reversed(seen) if b.volume), None)
+    if trade is None:
+        return OLD_PRICE, f"{OLD_PRICE}last trade not known{shut}."
+    minutes = max(-((trade.start - at) // timedelta(minutes=1)), 0)
     age = f"{minutes} min" if minutes < 120 else f"{minutes // 60} h {minutes % 60} min"
-    trade = next((b for b in reversed(seen) if b.volume), seen[-1])  #: a minute may carry its price
-    dealt = f", last traded {clock(trade.start)} UK" if trade is not seen[-1] else ""
-    if at - seen[-1].start > OLD_AFTER:
-        return OLD_PRICE, f"{OLD_PRICE}price {age} old{dealt}{shut}."
-    if at - seen[-1].start > PRICE_LATE:
-        return "LATE: ", f"LATE: price {age} old{dealt}{shut}."
-    return "", f"Price {age} old{dealt}{shut}."
+    if at - trade.start > OLD_AFTER:
+        return OLD_PRICE, f"{OLD_PRICE}last traded {clock(trade.start)} UK, {age} ago{shut}."
+    return "", f"Price {age} old{shut}."
 
 
 def message(one: One, age: tuple[str, str]) -> str:
@@ -88,11 +85,11 @@ def row(one: One, age: tuple[str, str]) -> str:
     return "\n  ".join([_head(one, age[0]), age[1], *facts, *_target(one)])
 
 
-def _head(one: One, late: str) -> str:
+def _head(one: One, stale: str) -> str:
     held = one.seen.held
-    if late == OLD_PRICE:
-        return f"{late}T212 {held.ticker}: the price is stale, no instruction"
-    return f"{late}T212 {held.ticker} {shown(one.seen.price, held.unit)}: {utter(one)}"
+    if stale:
+        return f"{stale}T212 {held.ticker}: the price is stale, no instruction"
+    return f"T212 {held.ticker} {shown(one.seen.price, held.unit)}: {utter(one)}"
 
 
 def _facts(one: One) -> list[str]:
