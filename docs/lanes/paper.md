@@ -797,3 +797,4 @@ no stop is sent. Check: `tests/unit/test_placing_part_fill.py`.
 ### 2026-12-29 — London fills found at one look are one line (his "too many messages")
 Each fill keeps its rule and author credit (RB-489), not cut for length; New York stays one a
 fill. Named `fill <id> <id>`, so a line not taken goes again under its own name.
+### 2026-12-29 — untried London kinds (RB-1115): a line is one: geared, dollars, else plain
