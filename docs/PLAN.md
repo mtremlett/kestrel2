@@ -1527,7 +1527,7 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
       Done when: the named test keeps results for a first wave, a second wave and a family that is no wave, and sees them taken in that order, not by name.
       Measured on main: 1,477 judged of 83,360 kept at 6eab3059b; one daily file took 8 seconds to read and judge. goal: AG
       {id: grid-kept-results-judged-in-the-waves-order; outcome: ag; goal: AG; evidence: his-2026-12-28; files: lab/grid_queue.py, tests/unit/test_lab_grid_queue.py; check: tests/unit/test_lab_grid_queue.py::test_the_kept_results_are_judged_in_the_waves_order_the_first_wave_first}
-- [ ] **URGENT The search can run his two-day RSI dip and band dip strategies, over many lines at once** Part of RB-858. URGENT: the pooled search is the one that can clear the luck mark, and it passes over these two published strategies by name. Called by: lab.pooled_run, the pooled search command itself.
+- [x] **URGENT The search can run his two-day RSI dip and band dip strategies, over many lines at once** Part of RB-858. URGENT: the pooled search is the one that can clear the luck mark, and it passes over these two published strategies by name. Called by: lab.pooled_run, the pooled search command itself.
   Must be true: the fast search holds the same days as the rule book's own two-day RSI dip and percent band dip strategies, and the pooled search answers both instead of naming them as not answered.
   Seen failing: on 29 Dec 2026 both have settings written down for the pooled search, and it answers neither.
   Measured on main: 22 of the 50 families with written settings are not answered at 99128156d.
