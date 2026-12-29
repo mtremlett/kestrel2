@@ -241,23 +241,37 @@ def run(family: str, lines: Mapping[str, Sequence[Bar]], first: date) -> pooled_
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     """`python -m lab.pooled_run ema_cross funds 2018-01-02`: the family pooled over the held
     lines of the named list, the sealed last year shut, its one line told; each find joins the
-    ladder's waiting list in the data folder."""
+    ladder's waiting list in the data folder. The list `every` takes each research list in turn,
+    each told under its own name, a refused one with its reason."""
     family, name, first = argv
     every_one = family == "all"
-    if name not in universe.LISTS:
-        raise ValueError(f"{name!r} is no research list: one of {', '.join(universe.LISTS)}")
+    if name != "every" and name not in universe.LISTS:
+        known = ", ".join(universe.LISTS)
+        raise ValueError(f"{name!r} is no research list: one of {known}, or every")
+    if not every_one:
+        pooled_sets.chosen(family)
     home = Path(env["KESTREL2_DATA"])
-    held = history_bars.lines(home, universe.LISTS[name])
     door = history_bars.Daily(history_bars.database(home), sealed=True)
     start = date.fromisoformat(first)
-    joined = partial(join, home / grid_queue.WAITING_FILE, name)
-    kept = (home / KEPT_FILE, name)
-    told = (
-        every(held, door, start, joined=joined, keep=kept)
-        if every_one
-        else over(family, held, door, start, joined, kept)
-    )
-    sys.stdout.write(told + "\n")
+
+    def one(listed: str) -> str:
+        held = history_bars.lines(home, universe.LISTS[listed])
+        joined = partial(join, home / grid_queue.WAITING_FILE, listed)
+        kept = (home / KEPT_FILE, listed)
+        return (
+            every(held, door, start, joined=joined, keep=kept)
+            if every_one
+            else over(family, held, door, start, joined, kept)
+        )
+
+    for listed in universe.LISTS if name == "every" else (name,):
+        try:
+            told = one(listed)
+        except ValueError as fault:
+            if name != "every":
+                raise
+            told = f"refused, {fault}"
+        sys.stdout.write((f"{listed}: {told}" if name == "every" else told) + "\n")
     return 0
 
 
