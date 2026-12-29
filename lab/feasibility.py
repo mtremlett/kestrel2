@@ -8,6 +8,7 @@ met or not with its reason.
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from collections.abc import Mapping, Sequence
@@ -28,6 +29,9 @@ NEEDED = 3  #: ladder-passed rules asked before A-GATE paper
 POUNDS_A_DAY = Decimal(100)  #: the A-GATE's average net pounds a day (AG-01)
 TARGET = POUNDS_A_DAY / CAPITAL * 100  #: the same as a percent a day of the desk's capital
 GATE_DRILL_DAYS = 30  #: a drill counts for this long (G2 (5))
+POT_LIST = Path("judge", "pot_list.json")  #: the pot's frozen list, under KESTREL2_DATA
+POT_VERDICTS = Path("judge", "pot_verdicts.jsonl")  #: its kept verdicts, a row a line
+POT_COSTS = 2  #: the pot is judged paying at least this many times the true costs (G2 (3))
 #: the drills the A-GATE asks: those the full night rehearses, and the backup's restore
 GATE_DRILLS = (*(name for name, _ in DRILLS), "restore a backup")
 
@@ -123,7 +127,34 @@ class Gate:
         return f"A-GATE: {self.met} of {len(self.criteria)}: {told}"
 
 
-def gate(first_light: streak.Streak, kept: Mapping[str, date], lived: int, today: date) -> Gate:
+@dataclass(frozen=True)
+class PotList:
+    """The list of books frozen to be judged as one pot, and the day it was frozen."""
+
+    frozen: date
+    books: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class PotVerdict:
+    """One kept judging of a list as one pot: its day, costs paid, three figures and answer."""
+
+    day: date
+    books: tuple[str, ...]
+    times_true_costs: float
+    luck: float
+    over_market: float
+    inside: float
+    passed: bool
+
+
+def gate(
+    first_light: streak.Streak,
+    kept: Mapping[str, date],
+    lived: int,
+    today: date,
+    pot: Criterion,
+) -> Gate:
     """The six criteria (NORTH_STAR G2), each from its own record: the run of counted days, the
     day each drill was last kept and December's faults the rehearsals live. One with no record to
     read is never met, and his signature never is."""
@@ -135,11 +166,74 @@ def gate(first_light: streak.Streak, kept: Mapping[str, date], lived: int, today
         f"{first_light.after_counted} counted of {first_light.after} after FIRST-LIGHT, "
         f"{streak.SIXTY_COUNTED} of {streak.SIXTY} asked, the last {streak.SIXTY_LAST} all",
     )
-    pot = Criterion("whole-pot judgement", False, "no verdict on a frozen list is on record")
     predicted = Criterion("paper as predicted", False, "no written range or cost verdict on record")
     sign = Criterion("his signature", False, "his alone, no input meets it")
     criteria = (one, sixty, pot, predicted, _drills(kept, lived, today), sign)
     return Gate(criteria, sum(c.met for c in criteria))
+
+
+def _pot(listed: PotList | None, newest: PotVerdict | None) -> Criterion:
+    """Criterion three: the newest kept verdict is of the frozen list, since, dear and passed."""
+    met = False
+    if listed is None:
+        why = "no list is frozen"
+    elif newest is None:
+        why = f"no verdict on the list frozen {listed.frozen} is on record"
+    elif sorted(newest.books) != sorted(listed.books):
+        why = f"the newest verdict ({newest.day}) is of another list than the one frozen"
+    elif newest.day < listed.frozen:
+        why = f"the newest verdict ({newest.day}) is from before the freeze of {listed.frozen}"
+    elif newest.times_true_costs < POT_COSTS:
+        why = f"judged at {newest.times_true_costs} times the true costs, {POT_COSTS} asked"
+    else:
+        met = newest.passed
+        figures = f"luck {newest.luck}, over market {newest.over_market}, inside {newest.inside}"
+        why = f"the pot {'passed' if met else 'failed'} on {newest.day}: {figures}"
+    return Criterion("whole-pot judgement", met, why)
+
+
+def _record(text: str, dated: str, where: str) -> tuple[date, tuple[str, ...], dict[str, object]]:
+    """One kept pot record: its day, its books and all its parts; a bad one is named."""
+    try:
+        row = json.loads(text)
+        on, books = date.fromisoformat(row[dated]), row["books"]
+    except (ValueError, KeyError, TypeError) as bad:
+        raise ValueError(f"{where}: not a pot record: {bad!r}") from bad
+    if not isinstance(books, list) or not all(isinstance(name, str) for name in books):
+        raise ValueError(f"{where}: books is not a list of names: {books!r}")
+    return on, tuple(books), row
+
+
+def _verdict(text: str, where: str) -> PotVerdict:
+    """One row of the kept verdicts; a figure or answer of the wrong kind is refused."""
+    on, books, row = _record(text, "day", where)
+    figures: list[float] = []
+    for part in ("times_true_costs", "luck", "over_market", "inside"):
+        value = row.get(part)
+        if not isinstance(value, int | float) or isinstance(value, bool):
+            raise ValueError(f"{where}: {part} is not a number: {value!r}")
+        figures.append(value)
+    if not isinstance(passed := row.get("passed"), bool):
+        raise ValueError(f"{where}: passed is not true or false: {passed!r}")
+    costs, luck, over, inside = figures
+    return PotVerdict(on, books, costs, luck, over, inside, passed)
+
+
+def pot_judged(data: Path) -> Criterion:
+    """Criterion three from the kept records; a file that cannot be read is a fault, never met."""
+    path = data / POT_LIST
+    if not path.exists():
+        return _pot(None, None)
+    text = path.read_text(encoding="utf-8")  # bounded: one list, frozen once
+    frozen, books, _ = _record(text, "frozen", path.name)
+    newest: PotVerdict | None = None
+    if (kept := data / POT_VERDICTS).exists():
+        with kept.open(encoding="utf-8") as record:  #: it only grows: a line at a time
+            for number, line in enumerate(record, 1):
+                row = _verdict(line, f"{kept.name}:{number}")
+                if newest is None or row.day >= newest.day:
+                    newest = row
+    return _pot(PotList(frozen, books), newest)
 
 
 def _drills(kept: Mapping[str, date], lived: int, today: date) -> Criterion:
@@ -176,7 +270,8 @@ def drills_kept(data: Path) -> dict[str, date]:
 def gate_now(data: Path, today: date) -> Gate:
     """The A-GATE as the records under `data` stand on `today`."""
     lived = sum(bool(fault.scene) for fault in rehearse.DECEMBER)
-    return gate(streak.count(day.records(data / "desk")), drills_kept(data), lived, today)
+    run = streak.count(day.records(data / "desk"))
+    return gate(run, drills_kept(data), lived, today, pot_judged(data))
 
 
 def _say(head: str, passed: Sequence[str], cleared: frozenset[str], named: Sequence[str]) -> str:
