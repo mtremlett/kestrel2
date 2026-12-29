@@ -32,11 +32,7 @@ def asked(
     with dividends in are the archive's (the indexes and currencies are kept apart). A line given up
     on is refused as not reached, so it is asked again and its reason is on record."""
     want = sorted(
-        (
-            x
-            for x in lines
-            if not x.adjusted and not x.symbol.startswith("^") and "=" not in x.symbol
-        ),
+        (x for x in lines if not x.adjusted),
         key=lambda x: x.venue,
     )
     batches = [
