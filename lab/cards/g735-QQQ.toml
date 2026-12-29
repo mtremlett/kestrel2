@@ -1,0 +1,33 @@
+card = "reversal/g735-house-week-vwap-1pct-reversion.md"
+card_sha256 = "db8aa59e7def94e42153688c65e08aa857eb313d0c26470a3570ce51d483220c"
+# A house rule of the old code: its old numbers are not trusted, so none is printed. Ours, fixed
+# before any test of returns: the week and 1 per cent, chosen from the old code's settings; the
+# next open, where the old code filled at the signal's close; three funds, each judged alone.
+# The catalogue already holds a near copy (the same average and distance, with neither the first
+# day alone nor the wait to day 121), so this is one more try and no new idea.
+variant = "our form on QQQ alone: the week and 1 per cent, filled at the next open"
+tried = ["the catalogue's avwap_mean_revert_week: no first day alone, no wait to day 121"]
+lines = ["QQQ"]
+when = "every_close"
+fill = "next_open"
+prices = "with_dividends"
+entry = "first_close_under_week_average"
+exit = "back_over_avwap_week"
+stop = "no_stop"
+filter = "bar_or_later"
+params = { entry = { pct = 1 }, filter = { n = 121 } }
+
+[[cases]] # the page: in on day 121's close 1.5 under, out on a close on the average
+before = { bars = 120, close = 100, beyond = 1 }
+bars = [[103, 98.5, 98.5], [103, 98.5, 98.5], [101, 99, 100]]
+wants = [1, 1, 0]
+
+[[cases]] # the page: a run begun on day 120 buys nothing, then or after
+before = { bars = 119, close = 100, beyond = 1 }
+bars = [[103, 98.5, 98.5], [103, 98.5, 98.5]]
+wants = [0, 0]
+
+[[cases]] # the page: a close exactly 1 per cent under the average buys nothing
+before = { bars = 120, close = 100, beyond = 1 }
+bars = [[102, 99, 99]]
+wants = [0]
