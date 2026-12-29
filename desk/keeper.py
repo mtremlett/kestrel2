@@ -24,6 +24,7 @@ from desk import (
     archive,
     bars,
     carry,
+    fallbacks,
     history,
     history_write,
     keeper_live,
@@ -139,6 +140,7 @@ def _refresh(
     ordered = order(asked, last.tried if last and same else ())
     first = broker(ordered[:ROOM], readied) if broker else {}  # IBKR first, the yardstick first
     heard = {ln for ln, got in first.items() if isinstance(got, list | tuple)}
+    _keep_fallbacks(hot, answers, first)
     unasked = frozenset(ln.symbol for ln in asked if broker and ln not in heard)
     refused = {ln.symbol for ln, a in answers.items() if isinstance(a, Refused) and ln not in heard}
     given = {line: answer for line, answer in answers.items() if line.symbol not in refused}
@@ -160,6 +162,22 @@ def _refresh(
     )
     _record(folder, kept)
     return kept
+
+
+def _keep_fallbacks(
+    hot: Path, answers: Mapping[Line, object], first: Mapping[Line, object]
+) -> None:
+    """Each line's newest archive day the broker was asked for and did not give, kept in its
+    words (RB-1181: no fallback loses the broker's reason)."""
+    for line, ibkr in first.items():
+        theirs = answers.get(line)
+        if not isinstance(theirs, tuple) or not theirs:
+            continue
+        day = theirs[-1].day
+        if isinstance(ibkr, list | tuple) and any(bar.day == day for bar in ibkr):
+            continue
+        said = ibkr.reason if isinstance(ibkr, Refused) else "it gave no bar for the day"
+        fallbacks.keep(hot, line, day, bars.Source.BACKFILL, [f"ibkr: {said}"])
 
 
 def _both(
