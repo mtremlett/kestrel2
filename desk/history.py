@@ -23,7 +23,7 @@ from desk.rollup import Candle
 from desk.spans import FIVE, SPANS, Five, Timed
 from desk.store import Answer, Bar, Refused
 
-NOT_ASKED = "the broker was not asked"  #: its refusal while it cannot be asked at all
+GATEWAY_AWAY = "the broker was not asked"  #: its refusal while it cannot be asked at all
 CLIENT = 225  #: the history reader's own client id at the gateway (never 222 or 223)
 #: Seconds an ask waits for the broker's bars: VUAG's came whole after 30.1 s (12 Dec, paper
 #: gateway), the 30.3 s measured and half again; no socket step of a history talk is shorter.
@@ -416,7 +416,7 @@ def daily(
             got = gather(lines[:MOST], day, day - RECENT, now, wait)
             return priced(home, now, got, paper.Door(CLIENT))
         except (Busy, OSError) as err:
-            return {line: Refused(f"{NOT_ASKED}: {err}") for line in lines}
+            return {line: Refused(f"{GATEWAY_AWAY}: {err}") for line in lines}
 
     return ask_all
 

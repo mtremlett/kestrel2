@@ -1,5 +1,5 @@
 """source_audit - WHERE THE NIGHT'S DAILY BARS CAME FROM (RB-1181, O901): of each venue's shares
-and funds, how many of the last ended session's bars are the broker's. Green is PASS in 100 or
+and funds, how many of the last ended session's bars are the broker's. Green is BROKER_SHARE in 100 or
 more with every other bar explained by the broker's own refusal (desk/fallbacks.py). The copies
 with dividends in, the indexes and the currencies are the archive's by rule and are not counted.
 `python -m lab.source_audit` counts the research list and exits 1 when red."""
@@ -15,8 +15,10 @@ from pathlib import Path
 from desk import bars, fallbacks, venues
 from desk.lines import Line
 
-PASS = 98  #: of 100 lines, those whose night's bar must be the broker's (RB-1181's done-when)
-NAMED = 10  #: exceptions named in the line; the rest are counted
+BROKER_SHARE = (
+    98  #: of 100 lines, those whose night's bar must be the broker's (RB-1181's done-when)
+)
+EXCEPTIONS_SAID = 10  #: exceptions named in the line; the rest are counted
 
 
 def _source(path: Path, line: Line, day: date) -> bars.Source | None:
@@ -27,8 +29,8 @@ def _source(path: Path, line: Line, day: date) -> bars.Source | None:
 
 
 def _some(names: Sequence[str]) -> str:
-    more = f" and {len(names) - NAMED} more" if len(names) > NAMED else ""
-    return "; ".join(names[:NAMED]) + more
+    more = f" and {len(names) - EXCEPTIONS_SAID} more" if len(names) > EXCEPTIONS_SAID else ""
+    return "; ".join(names[:EXCEPTIONS_SAID]) + more
 
 
 def _venue(
@@ -48,7 +50,7 @@ def _venue(
     said += f"{share:.1f} in 100, {len(none)} with no bar"
     said += f", no refusal on record: {_some(silent)}" if silent else ""
     said += f", not the broker's: {_some(explained)}" if explained else ""
-    return share >= PASS and not silent, said
+    return share >= BROKER_SHARE and not silent, said
 
 
 def audit(path: Path, day: date, lines: Sequence[Line]) -> tuple[bool, str]:

@@ -521,7 +521,7 @@ def _away(top: Top) -> list[Line]:
     return [
         line
         for line, a in top.items()
-        if isinstance(a, store.Refused) and a.reason.startswith(history.NOT_ASKED)
+        if isinstance(a, store.Refused) and a.reason.startswith(history.GATEWAY_AWAY)
     ]
 
 
