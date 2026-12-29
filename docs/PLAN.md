@@ -1135,6 +1135,18 @@ check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1,
   Seen failing: on 29 December 2026 a closed trade was told as having kept its rules when only its days and its size had been looked at.
   Done when: the test named in check: closes a trade that followed its days and size, and the one message about it says the rules were kept and that cost and limits were not checked.
   {id: paper-review-says-what-it-did-not-check; outcome: fl; goal: enabler; files: desk/running_reviews.py, tests/unit/test_running_reviews_unchecked.py; evidence: his-2026-12-25; check: tests/unit/test_running_reviews_unchecked.py::test_a_kept_trades_review_says_cost_and_limits_were_not_checked}
+- [ ] **A stop the London order test left behind never stops the whole New York order test** Its row RB-1191: one order test's leftover stop stops every order of the other market's order test.
+  Cards the set-aside job-conformance-us-step-2115441249 and job-conformance-us-step-3219296608, one cause.
+  Must be true: a sell stop left by either market's order test, for no more shares than the order tests' own book holds, does not stop the other market's orders on other lines. A stranger's order, or a stop for more shares than that book holds, still stops everything, and the desk's own daily check is unchanged.
+  Seen failing: on 29 Dec at 15:12 and 15:18 both New York runs sent nothing on their first buy, because the London run's stop on three 2MU shares was called not the desk's own.
+  Done when: the named test shows an order on another line cleared while the other market's order test stop rests, and still refused for a stranger's order or an oversized stop.
+  {id: paper-london-leftover-stop-leaves-new-york-test-running; outcome: fl; goal: FL; files: desk/clearance.py, tests/unit/test_clearance_order_test_stop.py; evidence: job-conformance-us-step-2115441249; check: tests/unit/test_clearance_order_test_stop.py::test_the_other_markets_order_test_stop_does_not_stop_every_order}
+- [ ] **The order test's closing sale that the broker leaves unfilled is tried once more at a price under the market** Part of RB-571.
+  Cards the set-aside job-conformance-london-step-3223624621.
+  Must be true: when the last step's sale of the run's own shares fills nothing, those shares are offered once more as a limit sale just under the line's latest price. If that fills nothing too, the run still says the account is not as found and the shares stay under their stop.
+  Seen failing: on 29 Dec at 15:12 the London run's sales of 2MU were accepted and never filled, three shares stayed behind, and the two New York runs that followed could not trade.
+  Done when: the named test shows one market sale left unfilled, one limit sale after it for the same shares, and the account then found as it was left.
+  {id: paper-order-test-closing-sale-tried-once-more; outcome: fl; goal: FL; files: desk/conformance_parts.py, tests/unit/test_conformance_closing_sale.py; evidence: job-conformance-london-step-3223624621; check: tests/unit/test_conformance_closing_sale.py::test_a_closing_sale_left_unfilled_is_tried_once_more_as_a_limit_sale}
 
 ## Phase 4 — the ladder
 
