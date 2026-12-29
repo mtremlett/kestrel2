@@ -331,6 +331,14 @@ unanswered now reads 0 pages a minute (asked, none answered: a measured nought);
 no page still has no speed. Options: that, or no speed for it (hides a silent broker). Taken on
 his "always go with recommended". Broker-silence: already on main (entries above).
 
+## 28 Dec: old rows with false opens are replaced first (data-old-rows-with-false-opens-replaced-first)
+A false open is an old day whose open, against its close, is further from the adjusted twin's than
+the board's `OPENS_AGREE`; a line with no twin held cannot be told and keeps its place. Options:
+import the board's limit (taken: one home) or call the board's `_opens` (refused: it refuses for
+other causes too). Ruling under his "please always go with recommended to avoid waiting for me to
+attend" on data-quality-broker-silence: already met on main (the pattern-15 line names
+`desk/backfill.py`); nothing built for it here.
+
 ## 28 Dec: past company earnings (data-past-earnings-asked-by-the-evening-collection)
 Options: ask all seven companies each evening (rejected: nine calls in a few seconds of a free
 tier) or one a weekday in turn (taken: each company every seven weekdays). Companies are the US
@@ -341,5 +349,4 @@ Taken for the operator by his standing ruling ("always go with recommended"): "r
 gap data-quality-broker-silence lists docs/FAILURE_PATTERNS.md, which no lane may change; the
 coordinator writes the pattern-15 twin line naming `desk/backfill.py` on main, then the box's
 files become desk/backfill.py, tests/unit/test_backfill.py and the fix is reopened from
-1b68873b". Recorded here; the line on main and the box's file list are the coordinator's, not
-this session's card.
+1b68873b". Main already holds that line (the entry above): nothing left to build here.

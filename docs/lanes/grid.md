@@ -787,6 +787,11 @@ before pytest, which calls the test in hand red. Options: ship again until green
 cut (the 90 s cap goes); drop what is said after the cut (chosen). No limit moves, and a red said
 before the cut still stops the ship. This box was shipped by the mended `check.py`.
 
+### 2026-12-28 — the finds job judges only new or changed kept files (RB-828)
+A judged file's note holds the version of every module the judge reaches (`cell.RUNGS`), not four
+by name (#8580's review). #8580 was BLOCKED on a file it never changed: GitHub held its base at old
+main and listed 33 files for its 3, so a new pull request took its place, not a wait for RUNGS.
+
 ### 2026-12-28 — a wave's results told from the kept rows (RB-1114)
 
 `python -m lab.search_waves <family>` reads `grind` only, the walk's files; a line half written is
