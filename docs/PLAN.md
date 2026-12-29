@@ -470,6 +470,12 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Seen failing: since 14 Dec 2026 free-archive days have far outnumbered broker days and, on 29 Dec, no record said why the broker gave none.
   Done when: the test fills a day the broker refuses, and finds the share, the day and the broker's words kept together on the desk's own disk.
   {id: data-archive-fill-keeps-the-brokers-reason; outcome: ag; goal: AG; files: desk/backfill.py, tests/unit/test_backfill_fallback.py; evidence: records-2026-12-29; check: tests/unit/test_backfill_fallback.py::test_a_day_the_archive_gives_after_a_broker_refusal_keeps_the_brokers_words}
+- [ ] **The repair command's withdrawal of bad days lives in a part of its own, doing exactly what it does today** Part of RB-854. The set-aside box data-repair-withdraws-a-day-about-double-both-sides was built and could not land: its change would have been one more mend piled onto the repair command, which only grows. Moving the withdrawal out first, with no change in what it does, makes the command shorter and gives the next step a small part of its own.
+  Must be true: the withdrawal of days kept in another unit sits in its own part, the repair command is shorter, and the command shows and withdraws the same days as before.
+  Seen failing: on 29 Dec 2026 the finished withdrawal of days about double was refused because the repair command had been mended twice in two days and may not grow with a third mend.
+  Done when: the test asks the new part and the command for the same stretch and both tell the same days, and writing takes them out of what is read.
+  Called by: desk.store_repair. This is a move only, titled as a restructuring; no rule or threshold changes.
+  {id: data-withdrawal-moved-to-its-own-part; outcome: ag; goal: enabler; files: desk/store_withdraw.py, desk/store_repair.py, manifest/data.toml, tests/unit/test_store_withdraw.py; evidence: records-2026-12-29; check: tests/unit/test_store_withdraw.py::test_the_withdrawal_has_its_own_part_that_the_repair_command_uses}
 
 ## Phase 2 — the money path, in simulation
 
