@@ -94,3 +94,4 @@
 "desk/eponymous_breakouts.py" = "rules named for their authors, ported one at a time under the strategy template and judged on the ladder, never traded by the paper desk: Darvas's box"
 "desk/tickets.py" = "a judged strategy's paper ticket on the desk's own road (RB-388): the one file of tickets read, each line wanted bought at one share on the incubation's side and limits through the one send, each no longer wanted sold"
 "desk/incubation.py" = "an INCUBATE rule's buy on paper (R-RUNNER-232): GBP 250 a position, at most two open, on its own book line (strategy name begins inc_), through the one gate; never promoted by the ladder"
+"desk/drills.py" = "the restart and lost broker link drills, rehearsed on a practice desk at the pretend broker by the full night and dated on the desk's record (RB-1138)"
