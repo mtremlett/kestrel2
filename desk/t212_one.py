@@ -208,12 +208,13 @@ def reached(plan: Plan, price: Decimal, now: Mind) -> int:
 
 
 def _lifted(s: Seen, now: Mind) -> Decimal:
-    """The level the take-profits reached lift its stop to: what he paid at the first, then the
-    take-profit before each; zero with none reached. With no plan the first alone is known."""
-    plan, cost = s.plan, s.held.cost
+    """The level the take-profits reached lift its stop to, by its plan's rule; zero with none
+    reached. With no plan the first alone is known: what he paid."""
+    plan = s.plan
     if isinstance(plan, str):
-        return tick(cost, s.held.unit) or ZERO if now.taken else ZERO
-    lift = (ZERO, cost, plan.tps[0], plan.tps[1])[reached(plan, s.price, now)]
+        return tick(s.held.cost, s.held.unit) or ZERO if now.taken else ZERO
+    n = reached(plan, s.price, now)
+    lift = plan.lift(n) if n else ZERO
     return tick(lift, s.held.unit) or ZERO
 
 
