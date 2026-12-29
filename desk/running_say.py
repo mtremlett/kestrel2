@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 from functools import partial
 from pathlib import Path
 
-from desk import gateway, messenger, rsi_alarm, running_reviews, venues
+from desk import gateway, messenger, order_test_week, rsi_alarm, running_reviews, venues
 from desk.gateway import Known, State
 from desk.messenger_parts import DOOR_SECONDS, SUMMARY_SECONDS, Mail, Patience, Unsure
 from desk.running_notes import DAY, RECOVERED, TROUBLE, UNCLEAN, ZOO_NOTE, Desk, Note, _note, notes
@@ -112,6 +112,7 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
         told.append(partial(messenger.remind, root, now, post))
     told.append(partial(running_reviews.closed_review, desk, now, post))
     told.append(partial(running_reviews.soak_day, root, now, post))
+    told.append(partial(order_test_week.tell, root, now, post))
     told.append(partial(running_reviews.soak_ran, root, now, post))
     told += did
     for tell in (t for t in told if sum(map(_shut, faults)) < 2):
