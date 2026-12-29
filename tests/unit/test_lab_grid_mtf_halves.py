@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import math
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -15,8 +15,8 @@ from desk import venues
 from desk.bars import Source
 from desk.spans import Timed
 from desk.store import Bar
-from lab import grid_mtf_search, history_bars, universe
-from lab.grid_search import LEG
+from lab import grid_mtf, grid_mtf_search, history_bars, universe
+from lab.grid_search import LEG, Trade
 
 VUSA = next(ln for ln in universe.UNIVERSE if (ln.symbol, ln.venue) == ("VUSA", "LSE"))
 
@@ -50,9 +50,28 @@ def test_each_kept_pair_tells_its_earlier_and_later_years_apart(tmp_path: Path) 
             later = int(bought >= 4 * half)
             seen[later] += 1
             out = hours[-1].close if sold is None or got is None else got
-            grown[later] *= (1 - LEG) ** 2 * float(out / paid)
+            if not later and (sold is None or sold >= 4 * half):
+                mark = hours[4 * half - 1].close
+                grown[0] *= (1 - LEG) * float(mark / paid)
+                grown[1] *= (1 - LEG) * float(out / mark)
+            else:
+                grown[later] *= (1 - LEG) ** 2 * float(out / paid)
         assert row["cut"] == str(hourly[half])
         assert row["earlier"] == pytest.approx(grown[0] - 1)
         assert row["later"] == pytest.approx(grown[1] - 1)
         assert math.isclose((1 + row["earlier"]) * (1 + row["later"]), 1 + row["gain"])
     assert all(seen), "the planted line no longer trades in both halves"
+
+
+def test_a_trade_held_across_the_cut_gives_the_earlier_half_nothing_later() -> None:
+    """The line doubles only after the cut: the earlier half, which picks the winner, sees none."""
+    days = (date(2024, 1, 1), date(2024, 1, 2))
+    hours = [
+        Timed("1h", datetime.combine(d, time(h), UTC), c, c, c, c, 10)
+        for d, c in zip(days, (Decimal(100), Decimal(200)), strict=True)
+        for h in (10, 11)
+    ]
+    held: tuple[Trade, ...] = ((1, 3, Decimal(100), Decimal(220)), (1, None, Decimal(100), None))
+    for trade, out in zip(held, (2.2, 2.0), strict=True):
+        row = grid_mtf_search._row(grid_mtf.PAIRS[0], "fixed", (trade,), hours, days[1])
+        assert (row.earlier, row.later) == pytest.approx((-LEG, (1 - LEG) * out - 1))
