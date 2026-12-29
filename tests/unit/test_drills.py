@@ -38,13 +38,21 @@ def test_each_full_night_dates_a_restart_drill_and_a_lost_link_drill_and_a_broke
 
     monkeypatch.setattr(simcitycmd, "_lived", green)
     assert simcitycmd.main(["--full"], env, lambda: FIRST) == 0
-    first = [("2026-12-28", "restart"), ("2026-12-28", "lost broker link")]
+    first = [
+        ("2026-12-28", "restart"),
+        ("2026-12-28", "lost broker link"),
+        ("2026-12-28", "go flat"),
+    ]
     assert sorted(_kept(root)) == sorted(first), "a full night dated no drill"
 
     monkeypatch.setattr(simcitycmd, "_lived", dies)
     with pytest.raises(RuntimeError, match="the worlds died"):
         simcitycmd.main(["--full"], env, lambda: SECOND)
-    both = first + [("2026-12-29", "restart"), ("2026-12-29", "lost broker link")]
+    both = first + [
+        ("2026-12-29", "restart"),
+        ("2026-12-29", "lost broker link"),
+        ("2026-12-29", "go flat"),
+    ]
     assert sorted(_kept(root)) == sorted(both), "worlds that died took the drills with them"
 
     monkeypatch.setattr(simcitycmd, "_lived", green)
@@ -54,6 +62,7 @@ def test_each_full_night_dates_a_restart_drill_and_a_lost_link_drill_and_a_broke
     said = capsys.readouterr().out
     assert "restart" in said and "lost broker link" in said, said
     assert len(lived) == 2, "a broken drill stopped the night's worlds"
+    both += [("2026-12-30", "go flat")]  #: it sends no buy twice, so this fault leaves it kept
     assert sorted(_kept(root)) == sorted(both), "a broken drill was dated as passed"
 
     monkeypatch.setattr(Pretend, "report", dies)  #: a drill that dies is told, not the night

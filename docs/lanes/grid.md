@@ -759,3 +759,12 @@ runner ops and docs/PLAN.md, neither a lane's; not done here, left to the runner
 The all-tickers line gives the middle fall and middle closed count of the setting it names, over the
 tickers that tried it; a ticker's line gives its own. An open trade is not counted. grid-week's held
 restart: as the 29 Dec entry above, left to the runner.
+
+### 2026-12-29 — a wave's report names a setting its neighbours bear out (RB-1114)
+
+Named: the highest weakest result over the setting and those one step off on one axis of the
+wave's declared grid, same stop; a tie to its own result; one with no worked-out neighbour only when
+none has one. The ticker lines shown are the three whose named setting returned most.
+grid-week's held restart, his words "always go with recommended": restart the grid week job from
+current main and re-date its wait to restart + 7 days. Runner ops and docs/PLAN.md, neither a
+lane's; not done here, left to the runner.

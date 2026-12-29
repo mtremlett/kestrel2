@@ -270,7 +270,7 @@ class Paper:
             )
             silent = last is None
             if silent:
-                last = self._cancelled_in_silence(number, order)
+                last = self._cancelled_in_silence(number, order, (listed, was, new))
                 times.note("cancelled")
             report = self.report(ref) or Report(ref, (), f"{ref}: the broker tells nothing of it")
             if silent:
@@ -297,13 +297,36 @@ class Paper:
             return report
         return replace(report, reason=f"{report.reason}; it said: {'; '.join(notices)}")
 
-    def _cancelled_in_silence(self, number: str, order: Order | Sale) -> str:
+    def _cancelled_in_silence(
+        self, number: str, order: Order | Sale, line: tuple[Listing, Decimal, Stop | None]
+    ) -> str:
         """The broker's last word of an order the desk cancelled after its wait; the cancel met
-        with no answer is settled by the account (_settled_by_account)."""
+        with no answer is settled by the account (_settled_by_account). line is the buy's listing,
+        the shares held before it and its stop: a cancel refused, its part is stopped first."""
         try:
             return self._ended({number: order.order_id}).require()[number]
         except TimeoutError as unanswered:
             return self._settled_by_account(order, unanswered)
+        except NotCancelled as refused:  #: part of a buy may have filled: stop it
+            listed, was, new = line
+            if new:
+                self._stop_the_part(listed, was, new, refused)
+            raise
+
+    def _stop_the_part(
+        self, listed: Listing, was: Decimal, new: Stop, refused: NotCancelled
+    ) -> None:
+        """A buy whose rest the broker will not cancel: the shares it got are left under its
+        stop before the refusal goes on. None got, or the line not long (a short bought back in
+        part): no stop is sent, and the one waiting on the buy is left as it is.
+        A stop that cannot be left is said with the refusal."""
+        try:
+            held, stops = on(paper.read(self._door, paper.FILL_SECONDS), listed, self._door)
+            if held > max(was, Decimal(0)):
+                self.settle(listed, held, stops, new._replace(shares=held))
+        except UNMOVED as failed:
+            why = f"{refused}; the stop for the shares filled is not settled: {failed}"
+            raise NotCancelled(why, refused.cancelled, refused.refused) from failed
 
     def _settled_by_account(self, order: Order | Sale, silence: TimeoutError) -> str:
         """A cancel the broker gave no answer to, settled by reading the account again: the
