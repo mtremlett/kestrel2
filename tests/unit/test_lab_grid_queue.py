@@ -324,3 +324,22 @@ def test_a_kept_file_already_judged_and_unchanged_is_not_judged_again(
     monkeypatch.setitem(cell.RUNGS, "lab.grid_queue", "a judge changed anywhere it reaches")
     assert judged() == both
     assert judged() == set()
+
+
+def test_the_kept_results_are_judged_in_the_waves_order_the_first_wave_first(
+    tmp_path: Path,
+) -> None:
+    """Files written for other bars are each refused by name, so the refusals tell the order."""
+    folder = tmp_path / "grind"
+    folder.mkdir()
+    waves = [
+        "price_vs_ema_vs_time-LSE-VUSA.jsonl",
+        "ema_cross-LSE-ISF.jsonl",
+        "ema_cross-LSE-VUSA.jsonl",
+        "super_trend-LSE-ISF.jsonl",
+        "aaa_no_wave-LSE-ISF.jsonl",
+    ]
+    for name in waves:
+        (folder / name).write_text(json.dumps("other bars") + "\n", encoding="utf-8")
+    refused = grid_queue.judge_kept(folder, lambda _line: [], tmp_path / "waiting.jsonl")
+    assert list(refused) == waves
