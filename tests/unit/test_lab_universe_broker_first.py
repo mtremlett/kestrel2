@@ -71,7 +71,7 @@ def test_a_gateway_back_after_the_archive_pass_is_asked_again_and_the_share_said
     said = universe.nightly(tmp_path, DAY, lines, free, broker=broker)
     assert fetched.count(HELD.symbol) == 1, "a late broker answer fetches nothing from the archive"
     assert set(_sources(tmp_path, HELD).values()) == {bars.Source.IBKR}
-    assert "1 lines the broker did not answer" in said
+    assert "1 lines the broker did not answer" in said and "FRESH-DATA RED" in said
     kept = fallbacks.read(tmp_path / bars.LIVE)
     assert UNHEARD.symbol in {row["symbol"] for row in kept}
 
