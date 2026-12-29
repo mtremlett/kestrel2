@@ -387,3 +387,10 @@ AGBP, VAGP, IGLS, IGLT, INXG and CSH2 are on the research list in pounds, studie
 The first night's fetch is the proof the archive names each; a refusal is named in its words.
 His ruling on data-quality-broker-silence ("always go with recommended"): already recorded above
 as met on main, nothing changed.
+
+## 29 Dec: the scan names one-day jumps (data-repair-scan-names-a-jump-that-comes-straight-back)
+"More than a quarter" is strict, above the higher or below the lower of the two days either side;
+those two count as within a quarter measured from the earlier. `SCAN` is told as the one word it
+was, so the spike days print after the dollar days. A first or last held day is not judged.
+His ruling on data-quality-broker-silence ("always go with recommended"): already met on main,
+nothing changed.

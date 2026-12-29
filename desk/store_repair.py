@@ -92,18 +92,40 @@ def dollar_days(store: Path, line: Line) -> tuple[date, ...]:
     )
 
 
-def dollar_lines(store: Path) -> dict[tuple[str, str], tuple[date, ...]]:
-    """Every held daily line the instrument master names a plain pound fund, with its dollar days:
-    one scan over the whole store, naming only the funds that hold a stretch kept in dollars. A
-    rally that stays, a late crash and a geared fund are not named. Nothing is changed."""
+def _plain(store: Path) -> list[Line]:
+    """Every line holding daily bars that the instrument master does not name geared."""
     query = "SELECT DISTINCT venue, symbol FROM bar WHERE span = ? ORDER BY venue, symbol"
     with closing(bars.opened(bars.files(store)[bars.DAILY], reader=True)) as one:
         names = [(row[0], row[1]) for row in one.execute(query, (bars.DAILY,))]
     lines = [held(*name) for name in names if name[0] in CURRENCY]
+    return [line for line in lines if line.leverage == 1]
+
+
+def spike_days(store: Path, line: Line) -> tuple[date, ...]:
+    """Each day whose close stands over SPLICE_GAP above, or below, both the held day before and
+    the held day after, while those two stand within it of each other. The first and last held
+    days cannot be judged. Nothing is changed by asking."""
+    closes = _closes(store, line)
+    days = sorted(closes)
+    found: list[date] = []
+    for before, day, after in zip(days, days[1:], days[2:], strict=False):
+        sides = (closes[before], closes[after])
+        if abs(sides[1] - sides[0]) <= SPLICE_GAP * sides[0] and (
+            closes[day] > (1 + SPLICE_GAP) * max(sides)
+            or closes[day] < (1 - SPLICE_GAP) * min(sides)
+        ):
+            found.append(day)
+    return tuple(found)
+
+
+def dollar_lines(store: Path) -> dict[tuple[str, str], tuple[date, ...]]:
+    """Every held daily line the instrument master names a plain pound fund, with its dollar days:
+    one scan over the whole store, naming only the funds that hold a stretch kept in dollars. A
+    rally that stays, a late crash and a geared fund are not named. Nothing is changed."""
     found = {
         (line.venue, line.symbol): dollar_days(store, line)
-        for line in lines
-        if line.leverage == 1 and dollar_stretches(store, line)
+        for line in _plain(store)
+        if dollar_stretches(store, line)
     }
     return {name: days for name, days in found.items() if days}
 
@@ -318,9 +340,13 @@ def _flags(argv: Sequence[str]) -> tuple[bool, bool] | None:
 
 
 def _scan(store: Path) -> int:
-    """Each plain pound fund holding dollar days, printed with them."""
-    for (venue, symbol), days in dollar_lines(store).items():
-        sys.stdout.write(f"DOLLAR DAYS {venue} {symbol}: {' '.join(map(str, days))}\n")
+    """Each plain pound fund holding dollar days, then each plain line holding spike days,
+    printed with them."""
+    spikes = {(line.venue, line.symbol): spike_days(store, line) for line in _plain(store)}
+    for label, named in (("DOLLAR", dollar_lines(store)), ("SPIKE", spikes)):
+        for (venue, symbol), days in named.items():
+            if days:
+                sys.stdout.write(f"{label} DAYS {venue} {symbol}: {' '.join(map(str, days))}\n")
     return 0
 
 
