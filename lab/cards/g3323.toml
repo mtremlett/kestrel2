@@ -1,0 +1,69 @@
+card = "trend/g3323-awesome-oscillator-je-suis-tm-code.md"
+card_sha256 = "6b6a7bf44d03db380da10f0184bfda52961c51f5f0569e4c7ea78662e6ccb105"
+# Fixed 29 Dec 2026, before any test of returns. The rule is the public code of je-suis-tm on
+# GitHub, which prints no figure of its own, so none is told. Ours: SPY and the whole pot, where
+# the code buys 100 shares. Left out: the code's two-bar pattern, for its own later lines write
+# over it every time. Bill Williams, whom the code names, was not read: the row is not his.
+variant = "our form on SPY alone, the whole pot: the two averages only, long or cash"
+tried = []
+lines = ["SPY"]
+when = "every_close"
+fill = "same_close"
+prices = "with_dividends"
+entry = "short_middles_over_long"
+exit = "short_middles_under_long"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { short = 5, long = 34 }, exit = { short = 5, long = 34 } }
+
+[[cases]] # the page: bought on day 35, sold on day 44
+closes = [
+    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    101, 102, 103, 104, 103, 102, 101, 100, 99, 98, 97, 96,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0,
+]
+
+[[cases]] # the walk: each length of either signal tells
+closes = [
+    100, 102, 104, 100, 100, 104, 107, 109, 109, 112, 113, 112, 116, 114, 114, 112, 109,
+    109, 113, 111, 111, 108, 105, 106, 109, 113, 110, 111, 113, 114, 113, 117, 120, 123,
+    127, 127, 123, 127, 123, 120, 122, 118, 121, 122, 121, 122, 119, 118, 117, 116, 114,
+    118, 121, 118, 115, 116, 120, 123, 120, 120, 124, 124, 121, 125, 126, 130, 129, 133,
+    133, 136, 133, 135, 136, 135, 135, 133, 132,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    0, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1,
+]
+
+[[cases]] # no reading before day 34
+closes = [
+    100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116,
+    117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133,
+    134, 135,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+    1, 1,
+]
+
+[[cases]] # the fall leaves the five days on day 40
+closes = [
+    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    90, 100, 100, 100, 100, 100,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 1,
+]
