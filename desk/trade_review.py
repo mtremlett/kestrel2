@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import book, book_parts2
+from desk import book, book_parts2, intraday, lines, orders
 from desk.book_fills import RoundTrip
 from desk.broker import Fill
 from desk.orders import Order, Sale
@@ -38,6 +38,7 @@ class ReviewLine:
     symbol: str
     broken: bool
     causes: tuple[str, ...]
+    buy_cost_checked: bool = True  #: False: the price the buy was sized at is not known
 
 
 @dataclass(frozen=True)
@@ -146,23 +147,43 @@ def _ruled_day(order_id: str) -> date | None:
         return None
 
 
+def _over_sized(row: list[str], parts: list[Fill]) -> tuple[Decimal, Decimal] | None:
+    """What the buy filled at above the price its order was sized at, beside the spread and the
+    slippage the cost model assumes for its line, in the line's money; None when the row kept no
+    such price or the line is not known."""
+    known = {line.symbol: line for line in (*intraday.zoo_lines(), *lines.POLLED_LINES)}
+    line = known.get(parts[0].symbol)
+    if len(row) < len(book_parts2.SIZE_COLUMNS) or line is None:
+        return None
+    sized, shares = Decimal(row[-1]), sum(f.quantity for f in parts)
+    quoted = orders.is_intraday(parts[0].order_id) and line.symbol in orders.QUOTED
+    model = orders.charges(line, orders.Leg.BUY, shares, sized, Decimal(1), quoted)
+    over = sum((f.quantity * (f.price - sized) for f in parts), Decimal(0))
+    return over, model.spread + model.slippage
+
+
 def judged(root: Path, sale: Fill, buy: Fill) -> ReviewLine | None:
-    """The closed trade's days and size against what its rule left on the ledger; None when a
-    day or the size was not kept, never taken as kept. A stop's sale is named after the buy, so
+    """The closed trade's days, size and buy price against what was left on the ledger; None when
+    a day or the size was not kept, never taken as kept. A stop's sale is named after the buy, so
     its rule's day to leave is the day the stop sold."""
     entry = _ruled_day(buy.order_id)
     exit_ = sale.day if sale.order_id.endswith("-stop") else _ruled_day(sale.order_id)
     row = book_parts2._sizes(root).get(buy.order_id)
     if entry is None or exit_ is None or row is None or not row[1].isdigit():
         return None
-    parts = (f for f in book.fills(root) if (f.order_id, f.symbol) == (buy.order_id, buy.symbol))
-    shares = sum(f.quantity for f in parts if f.quantity > 0)
-    zero = Decimal(0)  #: cost and risk are not kept by trade, so neither is judged here
+    parts = [
+        f
+        for f in book.fills(root)
+        if (f.order_id, f.symbol) == (buy.order_id, buy.symbol) and f.quantity > 0
+    ]
+    shares = sum(f.quantity for f in parts)
+    cost = _over_sized(row, parts)
+    zero = Decimal(0)  #: the sale's cost and the risk are not kept by trade, so not judged here
     trade = ClosedTrade(
         buy.symbol, entry, buy.day, exit_, sale.day, int(row[1]), shares,
-        zero, zero, zero, zero, zero,
+        *(cost or (zero, zero)), zero, zero, zero,
     )  # fmt: skip
-    return review(trade)
+    return replace(review(trade), buy_cost_checked=cost is not None)
 
 
 def week(root: Path, today: date) -> WeekCounts:

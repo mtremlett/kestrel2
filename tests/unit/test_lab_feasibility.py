@@ -2,17 +2,19 @@
 
 import json
 from dataclasses import replace
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+import numpy as np
 import pytest
 from last_year import answered
+from test_lab_judge_pot import DAYS, EARLY, EDGE, _books
 
 from desk import day, drills
 from desk.command import CAPITAL
 from desk.streak import Streak
-from lab import feasibility, judge_final, ladder, ladder_sets
+from lab import feasibility, judge_final, judge_pot, ladder, ladder_sets
 from lab.feasibility import Earned
 
 
@@ -248,3 +250,21 @@ def test_the_gate_reads_the_days_from_the_desks_own_folder(
     monkeypatch.setattr(day, "records", none_kept)
     feasibility.gate_now(tmp_path, TODAY)
     assert asked == [tmp_path / "desk"]
+
+
+def test_criterion_three_reads_the_frozen_lists_kept_verdict(tmp_path: Path) -> None:
+    """RB-1175: the list frozen from the command line, judged once, and its verdict read."""
+    home, env = tmp_path / "data", {"KESTREL2_DATA": str(tmp_path / "data")}
+    names = [f"book-{n}" for n in range(6)]
+    market = np.random.default_rng(3).normal(0.0002, 0.01, DAYS).tolist()
+    books = {n: b.returns.tolist() for n, b in zip(names, _books(EDGE, 1.0, 9), strict=True)}
+    said = {"insample": EARLY, "market": market, "books": books, "times_true_costs": 2}
+    file = tmp_path / "handed.json"
+    file.write_text(json.dumps(said), encoding="utf-8")
+    assert judge_pot.command(["freeze", *names], {}) == 2, "no data home to keep the list in"
+    assert judge_pot.command(["freeze", *names], env) == 0
+    assert judge_pot.command(["freeze", *names, "late"], env) == 2
+    today = datetime.now(UTC).date()
+    assert "no verdict" in feasibility.gate_now(home, today).criteria[2].why
+    assert judge_pot.command([str(file)], env) == 0
+    assert feasibility.gate_now(home, today).criteria[2].met

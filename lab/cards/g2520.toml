@@ -1,0 +1,43 @@
+card = "trend/g2520-risk-parity-five-asset-ten-month-average.md"
+card_sha256 = "5ff9afd385524e7118e13f374f2a49642d41cceeb1e26530dc239d884f62972e"
+# Our fund form of Clare, Seaton, Smith and Thomas, The Trend is Our Friend (December 2015).
+# Ours: funds for his indices, the next open, idle cash where he holds bills, dividends in for
+# every average where he reads four on price alone, and a close level with its mean changing
+# nothing. Close kin to our five-fund ten-month row (g1543).
+# His figures, written down before any run: 1994 to 2015, 6.92 per cent a year, Sharpe 1.06,
+# worst fall 4.92 per cent, no costs.
+variant = "our fund form, weighed by calm: funds for his indices, next open, idle cash, no bills"
+tried = []
+lines = ["SPY", "EEM", "IEF", "DBC", "VNQ"]
+when = "month_end"
+weigh = { calm = 12, by = "months" }
+each = { over_average = 10, equal = "keep" }
+fill = "next_open"
+prices = "with_dividends"
+
+[[cases]] # the page: moves of 1, 2, 4, 4 and 4% by turns; the bonds end under their mean, in cash
+first = "2019-01"
+closes.SPY = [100, 99, 100, 99, 100, 99, 100, 99, 100, 99, 100, 99, 100]
+closes.EEM = [100, 98, 100, 98, 100, 98, 100, 98, 100, 98, 100, 98, 100]
+closes.IEF = [100, 104, 100, 104, 100, 104, 100, 104, 100, 104, 100, 104, 100]
+closes.DBC = [100, 96, 100, 96, 100, 96, 100, 96, 100, 96, 100, 96, 100]
+closes.VNQ = [100, 96, 100, 96, 100, 96, 100, 96, 100, 96, 100, 96, 100]
+wants = [{ SPY = 0.4453, EEM = 0.2215, DBC = 0.1096, VNQ = 0.1096 }]
+
+[[cases]] # ours: eleven moves weigh nothing
+first = "2019-01"
+closes.SPY = [100, 99, 100, 99, 100, 99, 100, 99, 100, 99, 100, 99]
+closes.EEM = [100, 98, 100, 98, 100, 98, 100, 98, 100, 98, 100, 98]
+closes.IEF = [100, 104, 100, 104, 100, 104, 100, 104, 100, 104, 100, 104]
+closes.DBC = [100, 96, 100, 96, 100, 96, 100, 96, 100, 96, 100, 96]
+closes.VNQ = [100, 96, 100, 96, 100, 96, 100, 96, 100, 96, 100, 96]
+wants = [{}]
+
+[[cases]] # ours: ten month ends, not nine (SPY's 140 counts) nor eleven (EEM's 140 does not)
+first = "2019-01"
+closes.SPY = [100, 101, 100, 140, 100, 101, 100, 101, 100, 101, 100, 101, 103]
+closes.EEM = [100, 101, 140, 101, 100, 101, 100, 101, 100, 101, 100, 101, 103]
+closes.IEF = [100, 104, 100, 104, 100, 104, 100, 104, 100, 104, 100, 104, 100]
+closes.DBC = [100, 96, 100, 96, 100, 96, 100, 96, 100, 96, 100, 96, 100]
+closes.VNQ = [100, 96, 100, 96, 100, 96, 100, 96, 100, 96, 100, 96, 100]
+wants = [{ EEM = 0.082, DBC = 0.2758, VNQ = 0.2758 }]

@@ -8,13 +8,15 @@ against 95 in 100. It passes only when all three stand. No rung, mark or ticket 
 the command tells how many different bets the books hold (`real_bets`), which moves no answer.
 
 With the data home given, only the list of names frozen there first (`freeze`) is judged, once at
-each level of costs, and its verdict is kept beside the list."""
+each level of costs, and its verdict is kept beside the list. The command freezes it too:
+`freeze NAME...`; otherwise it takes the file of books."""
 
 from __future__ import annotations
 
 import json
 import os
 import sys
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -121,6 +123,24 @@ def main(file: Path, data: Path | None = None) -> int:
     return 0 if got.passed else 1
 
 
+def command(argv: Sequence[str], env: Mapping[str, str]) -> int:
+    """`freeze NAME...` keeps the pot's list with today's day; a file of books is judged by `main`.
+
+    A refused freeze is 2, and so is one with no data home to keep it in."""
+    home = env.get("KESTREL2_DATA")
+    if argv[0] != "freeze":
+        return main(Path(argv[0]), Path(home) if home else None)
+    if not home:
+        sys.stderr.write("freeze refused: KESTREL2_DATA names no data home\n")
+        return 2
+    try:
+        freeze(Path(home), list(argv[1:]), datetime.now(UTC).date())
+    except ValueError as refused:
+        sys.stderr.write(f"freeze refused: {refused}\n")
+        return 2
+    sys.stdout.write(f"the pot's list is frozen: {', '.join(sorted(argv[1:]))}\n")
+    return 0
+
+
 if __name__ == "__main__":
-    home = os.environ.get("KESTREL2_DATA")
-    sys.exit(main(Path(sys.argv[1]), Path(home) if home else None))
+    sys.exit(command(sys.argv[1:], os.environ))
