@@ -1586,6 +1586,13 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
       Done when: with one made-up file a find carries 15 tries; once a second line has been searched, the same find is listed once with 30.
       goal: AG. One home for the count: share the search job's own count, never a second copy of it.
       {id: grid-waiting-find-carries-every-try; outcome: ag; goal: AG; files: lab/grid_queue.py, lab/grind.py, tests/unit/test_lab_grid_queue.py, tests/unit/test_lab_grid_queue_frames.py, tests/unit/test_lab_grid_queue_tries.py, tests/unit/test_lab_grind.py; after: grid-daily-line-never-calls-a-bare-gain-a-find; evidence: his-2026-12-25; check: tests/unit/test_lab_grid_queue_tries.py::test_a_listed_find_carries_every_try_of_the_search_and_its_count_rises}
+- [ ] **URGENT The opening-range breakout on his list is searched, with his three stops and costs, as the walk goes line by line** Part of RB-881. URGENT: the engine for this family is built and no search has ever asked it, so it can produce no candidate for the ladder.
+  Must be true: one call over a line tries the opening ranges of fifteen, thirty and sixty minutes on its quarter-hour prices under each of his three stops, bought and sold at the next bar's open after costs, never reading the sealed last year, every try kept in one file. The walk through his lines makes that call for each line it walks. A line with no quarter-hour prices is told and the walk goes on. A line the walk had already finished is searched only when asked by name.
+  Seen failing: 29 Dec 2026, read on main: the opening-range engine is used by no search and no command, while the row asking for it to join the search reads as finished.
+  Done when: the test gives the walk one made-up line with one breakout and finds nine tries kept, each with its one trade.
+  Called by: lab.grid_walk, the walk through his lines.
+  goal: AG
+  {id: grid-opening-range-searched-as-the-walk-goes; outcome: ag; goal: AG; files: lab/grid_orb_search.py, lab/grid_walk.py, manifest/grid.toml, tests/unit/test_lab_grid_orb_search.py, tests/unit/test_lab_grid_walk.py; evidence: his-2026-12-25; check: tests/unit/test_lab_grid_orb_search.py::test_the_walk_searches_each_lines_opening_ranges_under_his_three_stops}
 
 ### The rungs lane's book
 
