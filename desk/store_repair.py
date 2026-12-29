@@ -373,9 +373,15 @@ def _strays(
 ) -> list[tuple[Decimal, Sequence[Bar]]]:
     """Each run of days from first to last in another unit, with the factor it stands from the
     days around it. Levels that come and go together are judged by the days outside them all:
-    none unless those agree and outnumber the strays. A level that never comes back is no run."""
+    none unless those agree and outnumber the strays. A level that never comes back is no run,
+    but for a single first day of history before FEW_SESSIONS or more days in one other unit."""
     levels = _levels(bars_read)
     found: list[tuple[Decimal, Sequence[Bar]]] = []
+    if len(levels) > 1 and len(levels[0]) == 1 and len(levels[1]) >= FEW_SESSIONS:
+        opening = levels[0][0]
+        alone = all(_off(opening.close, [level[0].close]) for level in levels[1:])
+        if alone and first <= opening.day <= last:
+            found.append((opening.close / levels[1][0].close, levels[0]))
     start = 1
     while start < len(levels):
         end = start
