@@ -86,7 +86,7 @@ class Archive:
     def past(self, _line: Line, now: datetime) -> tuple[Five, ...]:
         """The archive's: a bar of today, which must never land, and one of Friday."""
         return tuple(
-            Five(now - back, *(Decimal(20),) * 4, 9) for back in (timedelta(0), timedelta(3))
+            Five(now - back, *(Decimal(101),) * 4, 9) for back in (timedelta(0), timedelta(3))
         )
 
     def clock(self) -> float:

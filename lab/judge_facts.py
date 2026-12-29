@@ -15,7 +15,14 @@ from __future__ import annotations
 from collections.abc import Mapping
 from pathlib import Path
 
-from lab import card_board, judge_catalogue, judge_final, judge_results, search_door
+from lab import (
+    card_board,
+    judge_catalogue,
+    judge_final,
+    judge_results,
+    judge_strategies,
+    search_door,
+)
 from lab.judge_final import Verdict
 from lab.judge_holdings import AT_MONTH_ENDS_TAIL
 
@@ -57,9 +64,12 @@ def _lacks(name: str) -> str | None:
 def soak(name: str, data: Path | None) -> bool:
     """Whether the name trades on paper as a soak test alone: its newest answer kept by a proven
     ladder lets it trade, and its own facts are not whole. A card passed on its own funds is
-    no soak test; one on paper trial is."""
+    no soak test; one on paper trial is. The board's first four are asked without their facts, so
+    each is one from the first ask, nothing yet kept: a second ask says what the first did."""
     if data is None or _lacks(name) is None:
         return False
+    if _base(name) in judge_strategies.THE_FOUR:
+        return True
     rows = (r for f in (judge_final.VERDICTS, judge_results.RESULTS) for r in _rows(data / f))
     said = [v for who, v in rows if who == name and v != Verdict.UNPROVEN.value]
     if not said or said[-1] == Verdict.REFUSED.value:
