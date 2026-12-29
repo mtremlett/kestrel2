@@ -23,13 +23,14 @@ import importlib
 import itertools
 import os
 import sys
+import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from desk import archive, bars, store
+from desk import archive, bars, fallbacks, history, store
 from desk.bars import Source
 from desk.bars_read import BROKERS_ONLY
 from desk.lines import (
@@ -46,7 +47,7 @@ from desk.lines import (
 )
 from desk.lines import REFERENCE as _KEPT_ELSEWHERE
 from desk.store import Bar, Parked
-from lab import universe_history
+from lab import universe_broker, universe_history
 from lab.universe_parts import BROAD as BROAD
 from lab.universe_parts import HEAVY as HEAVY
 from lab.universe_parts import USUAL as USUAL
@@ -498,23 +499,32 @@ def keep(
     lines: Iterable[Line] = UNIVERSE,
     ask: Callable[[Line, date], tuple[Bar, ...]] = archive.fetch,
     second: Callable[[Line, date], tuple[Bar, ...]] | None = None,
+    top: universe_broker.Top | None = None,
 ) -> dict[Line, Parked]:
     """Fetch each ticker's bars before day, judge them by the one store's checks and let the
     sound ones into the history database at path through its one writer, one ticker at a time,
     so the whole list is never held at once. A day only the second source gives enters under
     its own source. A ticker whose bars hold a fault the store parks for is parked with its
     reason, its sound bars kept; one the archive refuses today adds nothing, so none from an
-    earlier day is read as today's. The rest carry on."""
+    earlier day is read as today's. The rest carry on. The broker's bars (top) stand first,
+    kept as the broker's over a free one already held; a newest day the archive gives without
+    them keeps the broker's words (desk/fallbacks.py)."""
     parked: dict[Line, Parked] = {}
     for line in lines:
         answer = archive.gather([line], day, ask)[line]
         given = set() if isinstance(answer, store.Refused) else {bar.day for bar in answer}
         shelf = _older(path, line) if second is None else second(line, day)
         under = [bar for bar in shelf if bar.day not in given]
-        kept, _, park = store.judge(line, answer, day, shelf=under)
-        lower = [bar for bar in kept if bar.day not in given]
+        broker = (top or {}).get(line)
+        kept, theirs, park = universe_broker.judged(line, answer, day, under, broker)
+        universe_broker.write(path, line, [bar for bar in kept if bar.day in theirs], shelf)
+        lower = [bar for bar in kept if bar.day not in given | theirs]
         universe_history.fill(path, line, Source.MATRIX_DAILY, lower)
-        universe_history.fill(path, line, Source.ARCHIVE, (b for b in kept if b.day in given))
+        free = [bar for bar in kept if bar.day in given - theirs]
+        universe_history.fill(path, line, Source.ARCHIVE, free)
+        if broker is not None and free and free[-1].day == kept[-1].day:
+            said = broker.reason if isinstance(broker, store.Refused) else "no bar of its stood"
+            fallbacks.keep(path, line, free[-1].day, Source.ARCHIVE, [f"ibkr: {said}"])
         if park:
             parked[line] = park
     return parked
@@ -531,14 +541,15 @@ def _mended(
     line: Line,
     ask: Callable[[Line, date], tuple[Bar, ...]],
     second: Callable[[Line, date], tuple[Bar, ...]] | None,
+    top: universe_broker.Top | None = None,
 ) -> tuple[int, str]:
     """Keep a line; if it is a yardstick missing sessions, name them, and with a second source
     fill them (they enter the database, so every later refresh finds them held) and keep
     again. Returns the lines parked, and the days that stayed missing, named."""
-    parked = len(keep(path, day, [line], ask))
+    parked = len(keep(path, day, [line], ask, top=top))
     lost = universe_history.missing(path, line, day) if line in YARDSTICKS else ()
     if lost and second is not None:
-        parked = len(keep(path, day, [line], ask, second))
+        parked = len(keep(path, day, [line], ask, second, top))
         lost = universe_history.missing(path, line, day)
     return (
         parked,
@@ -552,6 +563,7 @@ def refresh(
     lines: Iterable[Line] = UNIVERSE,
     ask: Callable[[Line, date], tuple[Bar, ...]] = archive.fetch,
     second: Callable[[Line, date], tuple[Bar, ...]] | None = None,
+    top: universe_broker.Top | None = None,
 ) -> str:
     """Keep each line into the history database at path through the one writer, one at a time
     (a stopped run resumes by running again), and say what it did: lines refreshed, bars added
@@ -562,7 +574,7 @@ def refresh(
     faults = ""
     for line in lines:
         before = _held(path, line)
-        more, note = _mended(path, day, line, ask, second)
+        more, note = _mended(path, day, line, ask, second, top)
         parked += more
         faults += note
         added += max(0, _held(path, line) - before)
@@ -636,6 +648,11 @@ def _leavers_told(home: Path, day: date, names: list[str]) -> str:
     return f"; {kept}" + "".join(f", none held of {name}" for name in bare)
 
 
+def _late(path: Path, day: date, line: Line, answer: store.Answer) -> None:
+    """A line's late broker bars judged beside those held: the archive is not asked again."""
+    keep(path, day, [line], lambda x, _: _older(path, x), top={line: answer})
+
+
 def nightly(
     data: Path,
     day: date,
@@ -645,8 +662,10 @@ def nightly(
     noon: Callable[[Path], str] | None = None,
     listed: Callable[[date], str] | None = None,
     whole: Callable[..., tuple[Bar, ...]] | None = None,
+    broker: universe_broker.Broker | None = None,
 ) -> str:
-    """The night's work: refresh every line's daily bars into the history database
+    """The night's work, the broker asked first when given (history.daily): refresh every
+    line's daily bars into the history database
     (market_history.db: `bars.files` puts dailies beside the live path, the door), and write
     REFLECTS.txt in data/grid/store: the day, each list's size and a fingerprint of the
     tickers, so a reader knows which day and which list the database reflects. Given `noon`, the
@@ -654,12 +673,18 @@ def nightly(
     line of the members by date, read last; given `whole`, the scored funds are kept with their
     dividends in from it, and a fund it refuses is named."""
     home = data / "grid" / "store"
-    said = refresh(data / bars.LIVE, day, lines, ask, second)
+    began = time.monotonic()
+    top = universe_broker.asked(day, lines, broker) if broker else {}
+    left = universe_broker.ASK_SECONDS - (time.monotonic() - began)
+    said = refresh(data / bars.LIVE, day, lines, ask, second, top)
     said += keep_scored_adjusted(data, day, whole) if whole else ""
     said += keep_london_adjusted(data, day, whole) if whole else ""
     said += keep_series(
         data, day, functools.partial(whole, since=archive.REFERENCE_SINCE) if whole else ask
     )
+    if broker:
+        late = functools.partial(_late, data / bars.LIVE, day)
+        said += universe_broker.retried(day, top, broker, late, left)
     names = sorted(f"{line.venue}:{line.symbol}" for line in lines)
     finger = hashlib.sha256(" ".join(names).encode()).hexdigest()[:12]
     sizes = " ".join(f"{name}={len(found)}" for name, found in LISTS.items())
@@ -744,6 +769,7 @@ if __name__ == "__main__":
             noon=universe_history.noon,
             listed=members_feed.drift,
             whole=archive.fetch,
+            broker=history.daily(datetime.now(UTC), home=DATA),
         )
         sys.stdout.write(said + chr(10))
     elif sys.argv[1:] == ["broad"]:

@@ -249,12 +249,18 @@ def gentle(now: datetime, simcity: bool) -> str | None:
     return "a trading day's hours" if busy else "SimCity runs" if simcity else None
 
 
-def say(seen: Seen, given: Given, left: int, gaps: Mapping[Key, Mapping[str, date]]) -> str:
-    """The fresh figures in words: ours, the store's, what is left, lines with no bar, holes."""
+def say(
+    seen: Seen, given: Given, left: int, gaps: Mapping[Key, Mapping[str, date]], cut: bool
+) -> str:
+    """The fresh figures in words: ours, the store's, what is left, lines with no bar, holes;
+    `cut`: the hole search ran out of its time, so only the holes already known are told."""
     owing = sorted(
         f"{'/'.join(k)} {sp} from {d}" for k, got in gaps.items() for sp, d in got.items()
     )
     holes_owed = f"; HOLES OWED: {f'{len(owing)}: ' + ', '.join(owing) if owing else 'none'}"
+    if cut:
+        known = ", ".join(owing) or "none known, the rest not searched"
+        holes_owed = f"; HOLE SEARCH NOT FINISHED, searched again next pass; known holes: {known}"
     never = sorted(f"{v}/{s}" for v, s in given.known if (v, s) not in seen)
     own = [f for k, got in seen.items() if k in given.tiers[0] for _, f in got.values()]
     by = {sp: [got[sp][1] for got in seen.values() if sp in got] for sp in SEEN}
@@ -515,7 +521,8 @@ def _fetch(b: Batch, asks: list[Page], open_: int) -> None:
 
 def _holes_kept(home: Path, notes: dict[str, Any], now: datetime) -> dict[Key, dict[str, date]]:
     """The holes owed: the earlier passes' kept in the notes (each checked again), plus those found
-    after the last pass's day; the next search starts from yesterday, whatever is still owed."""
+    after the last pass's day; the next search starts from yesterday, whatever is still owed.
+    A search out of its time leaves the kept holes and day, and marks `holes_cut`."""
     kept = notes.get("holes") or {"day": None, "found": []}
     since = date.fromisoformat(kept["day"]) if kept["day"] else None
     out: dict[Key, dict[str, date]] = {}
@@ -527,7 +534,13 @@ def _holes_kept(home: Path, notes: dict[str, Any], now: datetime) -> dict[Key, d
         else:  # filled: the line's later holes are searched for from that day
             back = date.fromisoformat(day) - timedelta(1)
             since = None if kept["day"] is None else min(since or back, back)
-    for key, spans in holes(home, since).items():
+    notes.pop("holes_cut", None)
+    try:
+        new = holes(home, since)
+    except TimeoutError:  # reason: said as HOLE SEARCH NOT FINISHED; the next pass asks again
+        notes["holes_cut"] = True
+        return out
+    for key, spans in new.items():
         for span, day in spans.items():
             out.setdefault(key, {})[span] = min(day, out.get(key, {}).get(span, day))
     found = [[*k, s, d.isoformat()] for k, spans in out.items() for s, d in spans.items()]
@@ -560,7 +573,7 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     daily = f"; {brought} daily bars brought" if brought else ""
     if budget < 60 or not wants:
         given.notes.write_text(json.dumps(notes), "utf-8")
-        told = say(seen, given, len(todo), gaps) + daily
+        told = say(seen, given, len(todo), gaps, "holes_cut" in notes) + daily
         return told + ("; the pass left no time" if wants else "")
     asked = [w for w in wants if w.frame != "roll"]  # a roll asks the broker nothing
     units = _said(given, home, now, asked, notes)
@@ -580,7 +593,7 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     row |= {"left": left, "ended": "; ".join(b.ended)} | b.speed()
     given.record(row)
     return (
-        say(after, given, row["left"], gaps)
+        say(after, given, row["left"], gaps, "holes_cut" in notes)
         + daily
         + (
             f"; this batch ({small or 'full size'}): {row['pages']} pages asked, "

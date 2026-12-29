@@ -451,3 +451,15 @@ five-minute write (rejected: the old desk import and the broker's writers go rou
 the store's own contract writes such values); judge against the day's held free bars (rejected by the
 blind review: one bad bar arriving first would lock the true ones out); judge against any one
 held bar (rejected: one bad bar held would let the next in).
+
+## 29 Dec: the unwatched share was already priced (data-broker-unit-looked-up-for-every-line-asked)
+The behaviour landed with #8847; only the box's named check was missing, so it was moved out of
+`test_history_broker_first.py` under that name, with no product change. His ruling "always go with
+recommended" on "data-quality-broker-silence waits on operator": unchanged from the 12 Dec entry,
+the claim gap on FAILURE_PATTERNS.md is the coordinator's and this session holds nothing of it.
+
+## 29 Dec: a hole search out of its time (data-store-batch-goes-on-when-its-hole-search-runs-out)
+Decided on his standing ruling ("always go with recommended"). Options: (a) save the known holes
+re-checked this pass; (b) leave the kept notes exactly as they were. Took (b): a hole filled since
+moves the search back, and saving without searching would lose that. Also the runner's first order
+(data-quality-broker-silence): settled 12 Dec above, nothing left to build.
