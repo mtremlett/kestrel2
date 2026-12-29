@@ -382,9 +382,17 @@ Decided on his standing ruling ("always go with recommended"). A notice is Alpha
 services' "error" words as a notice (rejected: a bad question would be owed for ever). Owed
 questions are asked at the next run, oldest day first, and are not asked twice in that run.
 
+## 29 Dec: the London bond, gilt and cash funds (data-london-hedged-bond-gilt-and-cash-funds...)
+AGBP, VAGP, IGLS, IGLT, INXG and CSH2 are on the research list in pounds, studied, never traded.
+The first night's fetch is the proof the archive names each; a refusal is named in its words.
+His ruling on data-quality-broker-silence ("always go with recommended"): already recorded above
+as met on main, nothing changed.
+
 ## 29 Dec: the scan names one-day jumps (data-repair-scan-names-a-jump-that-comes-straight-back)
 "More than a quarter" is strict, above the higher or below the lower of the two days either side;
 those two count as within a quarter measured from the earlier. `SCAN` is told as the one word it
 was, so the spike days print after the dollar days. A first or last held day is not judged.
 His ruling on data-quality-broker-silence ("always go with recommended"): already met on main,
 nothing changed.
+
+**29 Dec, data-audit-names-untraded-days-between-traded-days:** Decided on his standing ruling ("always go with recommended"). "The broker's" means IBKR paper and the old desk's two ibkr_store sources; every other source is free. "Day before and after" are the held days either side. A run of two or more untraded days is not named (the box asks both sides traded). Also the ruling handed over for data-quality-broker-silence: nothing to build, the pattern-15 twin line naming `desk/backfill.py` and `test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it` are on main. Check: `test_the_audit_names_a_free_sources_untraded_day_between_two_traded_days`.
