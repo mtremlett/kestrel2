@@ -1437,6 +1437,12 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   Seen failing: 29 Dec 2026, on main the report names whichever single setting returned most, even when both settings beside it lost.
   Done when: the test keeps a lone high setting between two losing ones and a run of three that all earned, and sees the middle of the three named on the all-tickers line and on each ticker's line.
   {id: grid-wave-report-names-no-lone-lucky-setting; outcome: ag; goal: AG; files: lab/search_waves.py, tests/unit/test_lab_search_waves_plateau.py; evidence: his-2026-12-28; check: tests/unit/test_lab_search_waves_plateau.py::test_a_waves_report_names_the_setting_whose_neighbours_earned_too}
+- [ ] **URGENT Every wave of the search has its kept results judged, so a find in any indicator can reach the ladder** Part of RB-1114. URGENT: the search is running these waves now, and nothing they find in ten of them can reach the waiting list.
+  Must be true: the kept results of every indicator the search walks in waves are judged by the same rule, and a find in any of them goes on the ladder's waiting list under its own indicator's name. This includes the indicators that are not yet named in the lab's book of strategies. Every try is still counted. No pass mark, luck line or plateau rule changes.
+  Seen failing: 29 Dec 2026, on main the judging refuses a whole file of rate of change, on-balance volume, Ichimoku, parabolic stop-and-reverse and others, saying no strategy is called that, so a find there is never listed.
+  Measured on main: 10 of 28 waves can never be judged, at 2aff33471.
+  Done when: the test keeps results for every wave and sees none refused, and finds a planted rate of change find on the waiting list with every row counted as a try.
+  {id: grid-every-wave-can-be-judged; outcome: ag; goal: AG; files: lab/grid_judge.py, tests/unit/test_lab_grid_judge_every_wave.py; evidence: his-2026-12-28; check: tests/unit/test_lab_grid_judge_every_wave.py::test_every_waves_kept_results_are_judged_and_a_find_is_listed_under_its_own_name}
 
 ### The rungs lane's book
 
