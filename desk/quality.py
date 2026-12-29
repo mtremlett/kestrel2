@@ -580,6 +580,27 @@ def _leaps(db: str, path: Path, lines: list[Line]) -> str:
     return f"{db} moves over three times: {len(odd)}{first}"
 
 
+def _steps(db: str, path: Path, lines: list[Line]) -> str:
+    """One table row: held days whose close is over three times or under a third of the day
+    before and stays there (two days together each side), with no split, real move or change of
+    quote recorded for the day; goal none."""
+    odd = []
+    for line in lines:
+        held = sorted(backfill._held(path, line), key=lambda b: b.day)
+        known = {day for day, _ in [*line.splits, *line.real_moves]} | line.requoted
+        for first, was, bar, then in zip(held, held[1:], held[2:], held[3:], strict=False):
+            stands = not _apart(first, was) and not _apart(bar, then)
+            if stands and _apart(was, bar) and bar.day not in known:
+                odd.append((line.symbol, bar.day))
+    named = f", the first {odd[0][0]} {odd[0][1]}" if odd else ""
+    return f"{db} steps that stay: {len(odd)}{named}"
+
+
+def _apart(was: Bar, now: Bar) -> bool:
+    """Whether one close is over three times or under a third of the other."""
+    return not Decimal(1) / 3 <= now.close / was.close <= 3
+
+
 def _red(why: Finding | None) -> bool:
     """Whether a cell counts against fresh: judged, and of a kind the desk does not call green (a
     hour no line of its market traded is green: RB-987)."""
@@ -616,6 +637,7 @@ def table(paths: dict[str, Path], lines: Iterable[Line], now: datetime) -> str:
         rows.append(f"{db} golden: {', '.join(red) or 'green'}")
         rows.append(_units(db, path, held, now))
         rows.append(_leaps(db, path, held))
+        rows.append(_steps(db, path, held))
         counts, replaced = register(path, held)
         rows.append(f"{db} sources: {counts}; replaced: {', '.join(replaced) or 'none'}")
     if paths:

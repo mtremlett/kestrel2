@@ -12,7 +12,8 @@ centre, and a find goes on the list with the count of every row the file holds. 
 or straddling the cut, is counted in neither third.
 The plateau is judged on the neighbourhood the family's wave declares (`lab/search_waves.py`):
 other settings the file holds are tries only, and a file holding none of it is refused.
-A line's hourly file (`-1h`) is judged alike on its sealed hours, named for the hour.
+A line's file of another frame (`-1h`, `-4h`, `-1wk`) is judged alike on that frame's sealed
+bars, named for the frame; a find on bars under an hour is a lead only, never listed.
 `python -m lab.grid_queue` judges the data folder's grind on sealed prices; a file it cannot judge
 is named with its reason, the rest still judged, and the command ends red.
 A file judged is noted beside the list with its size and time, its prices, its
@@ -36,7 +37,7 @@ from typing import Any
 
 from desk.lines import Line
 from desk.orders import Charges
-from desk.spans import Timed
+from desk.spans import DAILY, Timed
 from desk.store import Bar
 from lab import grid_finds, grid_search, history_bars, rung, search_waves, universe
 from lab.cell import RUNGS, Cell, Key, Trade
@@ -49,9 +50,6 @@ from lab.rung import Verdict
 
 #: The waiting list's file name in the data folder.
 WAITING_FILE = "ladder_waiting.jsonl"
-
-#: The bar size a line's hourly kept file is named for and goes on the list as.
-HOURLY_SPAN = "1h"
 
 #: The family that names a cell when the caller gives none: only its name tells settings apart.
 NAMING_FAMILY = "price_vs_ema_vs_time"
@@ -283,7 +281,7 @@ def _judge_new(
     line: Line,
     bars: Sequence[Priced],
     path: Path,
-    hourly: bool,
+    timeframe: str,
     judged_on: str,
     note: tuple[str, list[list[object]]] | None,
     listed: set[Entry],
@@ -295,7 +293,7 @@ def _judge_new(
     stamp = f"{size} {changed} {judged_on} {wave}"
     if note and note[0] == stamp and {_entry(row) for row in note[1]} <= listed:
         return
-    finds = _judge_file(file, line, bars, path, HOURLY_SPAN if hourly else "daily")
+    finds = _judge_file(file, line, bars, path, timeframe)
     done = [file.name, stamp, [_row_of(f) for f in finds]]
     with _record(path).open("a", encoding="utf-8") as notes:
         notes.write(f"\n{json.dumps(done)}\n")  # its own line, past a torn one
@@ -310,50 +308,58 @@ def judge_kept(
     folder: Path,
     bars_of: Callable[[Line], Sequence[Bar]],
     path: Path,
-    hours_of: Callable[[Line], Sequence[Timed]] | None = None,
+    frames: Mapping[str, Callable[[Line], Sequence[Timed]]] | None = None,
 ) -> dict[str, str]:
-    """Judge every daily and hourly file the grind kept in the folder, and put each find on the
-    list; a file that cannot be judged (an hourly one with no hours given too) is refused by name
-    with its reason, and the files after it are judged."""
+    """Judge every daily file and other frame's file the grind kept in the folder, and put each
+    find on the list; a file that cannot be judged (one of a frame with no bars given too) is
+    refused by name with its reason, and the files after it are judged."""
     lines = {(each.venue, each.symbol): each for each in universe.UNIVERSE}
     refused: dict[str, str] = {}
     noted, listed = _noted(_record(path)), set(waiting(path))
     code = f"{RUNGS['lab.grid_queue']} {grid_search.LEG}"  #: every file the verdict reaches
-    prices: dict[tuple[Line, bool], str] = {}
+    prices: dict[tuple[Line, str], str] = {}
     for file in sorted(folder.glob("*.jsonl")):
         family, *where = file.stem.split("-")
-        hourly = len(where) == 3 and where[2] == HOURLY_SPAN
-        if len(where) != 2 and not hourly:
+        if len(where) not in (2, 3):
             continue
+        span = where[2] if len(where) == 3 else DAILY
         try:
             if (venue_symbol := (where[0], where[1])) not in lines:
                 raise ValueError(f"{file}: {venue_symbol} is no line of the universe")
             line = lines[venue_symbol]
-            if hourly and hours_of is None:
-                raise ValueError(f"{file}: no hourly bars were given to judge it on")
-            bars = hours_of(line) if hourly and hours_of else bars_of(line)
-            if (line, hourly) not in prices:
-                prices[line, hourly] = _key("", bars)
-            judged_on = f"{prices[line, hourly]} {code}"
-            _judge_new(file, line, bars, path, hourly, judged_on, noted.get(file.name), listed)
+            read = bars_of if len(where) == 2 else (frames or {}).get(span)
+            if read is None:
+                raise ValueError(f"{file}: no {span} bars were given to judge it on")
+            bars = read(line)
+            if (line, span) not in prices:
+                prices[line, span] = _key("", bars)
+            judged_on = f"{prices[line, span]} {code}"
+            _judge_new(file, line, bars, path, span, judged_on, noted.get(file.name), listed)
         except ValueError as fault:  # told by name below and in main's red end, never dropped
             refused[file.name] = str(fault)
     return refused
 
 
+def _sealed(read: Callable[[Line], Sequence[object]]) -> Callable[[Line], list[Timed]]:
+    """A frame's reader held to the sealed year, its bars cut as the grind cut them."""
+
+    def sealed(line: Line) -> list[Timed]:
+        return [b for b in read(line) if isinstance(b, Timed) and b.start.date() <= SEALED_TO]
+
+    return sealed
+
+
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     """`python -m lab.grid_queue`: judge the grind's folder in the data folder on the lines'
-    sealed daily prices, say each file refused and the finds the list holds; red if any refused."""
+    sealed prices of each file's frame, say each file refused and the finds the list holds;
+    red if any refused."""
     if argv:
         raise ValueError(f"{list(argv)}: the command takes no arguments")
     home = Path(env["KESTREL2_DATA"])
     path = home / WAITING_FILE
-    hours = history_bars.reader(home, HOURLY_SPAN)
-
-    def sealed_hours(line: Line) -> list[Timed]:
-        return [h for h in hours(line) if isinstance(h, Timed) and h.start.date() <= SEALED_TO]
-
-    refused = judge_kept(home / "grind", history_bars.reader(home, sealed=True), path, sealed_hours)
+    others = (span for span in history_bars.READS if span != DAILY)
+    frames = {span: _sealed(history_bars.reader(home, span)) for span in others}
+    refused = judge_kept(home / "grind", history_bars.reader(home, sealed=True), path, frames)
     for name, reason in refused.items():
         sys.stdout.write(f"refused {name}: {reason}\n")
     sys.stdout.write(f"the ladder's waiting list holds {len(waiting(path))} find(s)\n")
