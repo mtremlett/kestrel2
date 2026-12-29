@@ -1,0 +1,55 @@
+card = "trend/video_averages.md"
+card_sha256 = "84863d9d42d363e1a26f1e6fd5dca928375e66cc9bd7c49532a0e52b6246f208"
+# His video's (TradeIQ, tSTd_kvNFGw), in the frame of all ten: a buy only over the 200-day
+# exponential average, their stop of 1.5 average true ranges (14), never moved; ours: next open.
+variant = "his video's Zero-Lag average of 15, SPY or cash; the source's code was not read"
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "zero_lag_turns_up"
+exit = "zero_lag_turns_down"
+stop = "atr_ratchet"
+filter = "close_over_ema"
+
+[params]
+entry = { n = 15 }
+exit = { n = 15 }
+stop = { n = 14, k = "1.5", step = 0 }
+filter = { n = 200 }
+
+# Made-up days, ours: between them any one setting a step either way fails a case.
+[[cases]]
+before = { bars = 200, close = 100 }
+closes = [100.6, 101, 102, 103, 103.9, 105.3, 105.2]
+wants = [1, 1, 1, 1, 1, 1, 1]
+
+[[cases]]
+before = { bars = 199, close = 100 }
+bars = [[99.5, 97.4, 98], [101.4, 99.5, 100], [102.1, 99.4, 101], [101.2, 98.4, 100], [100.4, 99,
+    100]]
+wants = [0, 0, 0, 0, 0]
+
+[[cases]]
+before = { bars = 199, close = 100 }
+bars = [[100.2, 99.8, 100.1], [100.2, 99.9, 100], [101.6, 101.3, 101.3], [101.5, 101.3, 101.5],
+    [102, 102, 102], [102.3, 102, 102.1], [101.2, 100.8, 101], [99.2, 98.9, 99], [99, 98.6, 98.8],
+    [99.4, 99.1, 99.2], [100.2, 100, 100], [100.3, 99.9, 100], [101, 100.8, 101]]
+wants = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+[[cases]]
+before = { bars = 199, close = 100 }
+bars = [[100.5, 98.1, 100], [102.4, 99.8, 100.7], [101.5, 100.1, 100.4], [100.7, 99, 100.2], [99.5,
+    98.1, 99], [101.2, 99.1, 100], [101.1, 99.3, 100.3], [101.5, 98.2, 100]]
+wants = [0, 1, 1, 1, 0, 0, 1, 0]
+
+[[cases]]
+before = { bars = 199, close = 100 }
+bars = [[100.6, 99.7, 100.1], [101, 99.7, 100]]
+wants = [1, 0]
+
+[[cases]]
+before = { bars = 200, close = 100 }
+bars = [[99.3, 98.9, 99.2], [96.6, 95.9, 96], [97.2, 96.8, 97], [97.6, 96.4, 97.1], [101.3, 100.9,
+    101], [103.3, 101.7, 102.4], [100.6, 99.4, 100], [100.4, 99.9, 100.4], [100, 98.9, 99]]
+wants = [0, 0, 0, 0, 0, 0, 0, 1, 0]
