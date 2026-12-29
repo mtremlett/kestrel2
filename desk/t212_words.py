@@ -18,14 +18,14 @@ from desk.t212_track import shown
 TABLE_HOURS = (("morning", time(7, 40), time(10)), ("afternoon", time(14, 15), time(16, 30)))
 TABLE_ROWS = 4  #: holdings to one Telegram, which cuts a message at 4,096 characters
 OLD_PRICE = "STALE: "  #: heads what is said of a price too old to act on: it carries no instruction
-OLD_AFTER = timedelta(days=3)  #: past a weekend: older than this, no order is worked from it
 HIS_CHOICE = "That is your choice; the desk does not ask you to lower a stop."
-PRICE_LATE = timedelta(minutes=5)  #: a price older than this is said LATE (his 22 Dec)
+OLD_AFTER = timedelta(minutes=5)  #: an order is worked only from a trade this new (his 29 Dec)
 
 
 def aged(line: Line | None, seen: Sequence[Timed], at: datetime) -> tuple[str, str]:
     """HOW OLD A PRICE IS: the word that heads a message (none when fresh) and its second line.
-    Trading 212 gives its price no time, so the age is that of the newest one the desk holds."""
+    Trading 212 gives its price no time, so the age is that of the newest one the desk holds; it is
+    stale, whatever that age, when the last trade is more than five minutes old."""
     shut = "; the market is shut" if line and venues.open_at(line.venue, at) is None else ""
     if not seen:
         return "PRICE AGE NOT KNOWN: ", f"Price age not known: the desk holds none of it{shut}."
@@ -33,10 +33,9 @@ def aged(line: Line | None, seen: Sequence[Timed], at: datetime) -> tuple[str, s
     age = f"{minutes} min" if minutes < 120 else f"{minutes // 60} h {minutes % 60} min"
     trade = next((b for b in reversed(seen) if b.volume), seen[-1])  #: a minute may carry its price
     dealt = f", last traded {clock(trade.start)} UK" if trade is not seen[-1] else ""
-    if at - seen[-1].start > OLD_AFTER:
+    if at - trade.start > OLD_AFTER or not trade.volume:
+        dealt = f", last traded {clock(trade.start)} UK" if trade.volume else ", no trade held"
         return OLD_PRICE, f"{OLD_PRICE}price {age} old{dealt}{shut}."
-    if at - seen[-1].start > PRICE_LATE:
-        return "LATE: ", f"LATE: price {age} old{dealt}{shut}."
     return "", f"Price {age} old{dealt}{shut}."
 
 

@@ -347,7 +347,10 @@ def looked(
         state = seen(h, price, line, bars_, None if sales is None else stops, p, mind, at)
         one = decide(replace(state, limits=limits), mind)
         ones[h.isin] = (one, aged(line, bars_, at))
-        states |= crossings(h, price, line, read, at) if line else {}
+        if ones[h.isin][1][0] == OLD_PRICE:  #: no reading of a stale price, what he was told stays
+            states |= {k: w for k, w in told.items() if k.split()[0] == h.isin}
+        else:
+            states |= crossings(h, price, line, read, at) if line else {}
     return Looked(ones, states, {k: v for k, v in was.items() if k not in ones}), unread
 
 
@@ -367,9 +370,9 @@ def _messages(look: Looked, told: Mapping[str, str], at: datetime) -> list[tuple
 
 
 def _dated(key: str, words: str, look: Looked) -> str:
-    """The words of an RSI or a CCI with how old the price is, first when LATE."""
+    """The words of an RSI or a CCI with how old the price is."""
     pair = look.ones.get(key.split()[0])
-    return f"{pair[1][0]}{words}\n{pair[1][1]}" if pair else words
+    return f"{words}\n{pair[1][1]}" if pair else words
 
 
 def watch(
