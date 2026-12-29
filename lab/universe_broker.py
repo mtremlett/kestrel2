@@ -8,10 +8,10 @@ from __future__ import annotations
 import itertools
 import time
 from collections.abc import Callable, Iterable, Sequence
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
-from desk import bars, history, store
+from desk import bars, fallbacks, history, store, venues
 from desk.bars import Source
 from desk.lines import Line
 from desk.store import Bar, Parked, Refused
@@ -126,3 +126,16 @@ def write(path: Path, line: Line, theirs: Sequence[Bar], held: Sequence[Bar]) ->
     if new:
         with bars.writing(path, Source.IBKR) as opened:
             opened.daily(line, new)
+
+
+def unfilled(
+    path: Path, line: Line, day: date, theirs: set[date], broker: store.Answer | None
+) -> None:
+    """The last session before day, asked of the broker and not held as its own: its words kept,
+    whether the archive filled the day or no source did."""
+    if broker is None:
+        return
+    session = venues.sessions(line.venue, day - timedelta(14), day - timedelta(1))[-1]
+    if session not in theirs:
+        said = broker.reason if isinstance(broker, Refused) else "no bar of its stood"
+        fallbacks.keep(path, line, session, Source.ARCHIVE, [f"ibkr: {said}"])
