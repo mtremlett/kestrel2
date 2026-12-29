@@ -51,6 +51,10 @@ def step(root: Path, broker: Broker, room: Settings, now: datetime, sell: bool =
     return said
 
 
+#: step as loaded, for the kill switch's drill: a test's stand-in put in `step` never reaches it
+FLAT_STEP = step
+
+
 def _left(root: Path, broker: Broker, halt_: Halt) -> list[str]:
     """The book empty: what the broker still holds and the desk's stops resting, by line and
     shares, asked at every step; both empty is flat, said once for the halt. Nothing is sent."""

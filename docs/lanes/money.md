@@ -24,18 +24,8 @@ Invariants are seeded with the standard library's random numbers, not a new depe
 - Donchian's four-week breakout (#246) exits at his own 20-day low, unlike breakout_20_10; Connors' RSI-2 (#247) enters under 10, the book's main, since 5 is the frozen rsi2_pullback. Neither published figure was found; none claimed. One missing shared session is fresh, two stale (`carry.SHARED_MISSING`, #257). The weekly reversal (#248) took Lehmann's five sessions, long only. A flat 20-day window has no %b (#256): it resets the run of low days and forces no exit.
 - Donchian fade in chop (#258): buy at the 20-session low of a channel under 10% wide, sell at its midpoint, source not found. Zanger (#265, deleted 3 Dec): the 50-day base and 1.5x volume are the port's own numbers. Clenow (#267): one line cannot be ranked, so the top fifth becomes a positive score.
 
-### 2026-11-15 — Darvas's box (#251, R-RUNNER-68)
-- `desk/eponymous_breakouts.py`, `darvas_box` in RULES (it keeps RULES, which its decide() uses).
-- Decided: (1) Close-based reading of the stop-buy: the template decides after the close, so a break that closes inside the box is no buy. (2) A box is complete when the lowest low from the top's session on has stood 3 sessions. The blind review's stale-top buy was fixed with a test.
-- Remains: The ladder wiring for RULES is another box.
-
-### 2026-11-15 — Connors' three-day high/low (#261, R-RUNNER-62)
-- `desk/eponymous_connors_three_day_high_low.py`.
-- Decided: Buy at the close or the next open; took the close, as the sibling Connors rule does. His standing ruling: go with recommended.
-
-### 2026-11-15 — Kell's base-and-break (#269, R-RUNNER-70)
-- `desk/eponymous_kell_breakout.py` (deleted 3 Dec, served by its catalogue row).
-- Decided: Base 20 sessions and 10-day trail from the range 10-30 / 10 or 20; 20/10 matches the family's other breakouts.
+### 2026-11-15 — summary: Darvas's box, Connors' three-day, Kell's base (folded 29 December; git keeps every word)
+- Darvas (#251): close-based stop-buy, a box complete after 3 sessions, a stale-top buy fixed with a test. Connors three-day (#261): buys at the close. Kell (#269, deleted 3 Dec): base 20, trail 10.
 
 ### 2026-11-15 — Mansfield RS momentum (#271, R-RUNNER-75)
 - `desk/eponymous_mansfield_rs_momentum.py` (deleted 3 Dec, served by its catalogue row).
@@ -798,3 +788,9 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 - A limit is the refusal's words without the order's name, its line's symbol and its numbers (a number naming a thing, as 200-day, stays). A mean of exactly nothing gets neither word. The gate's one mean over all limits is gone, its count stays. Options: keep the line's symbol (one limit then splits by line). Told only, no limit moves. Check: tests/unit/test_day_told_each_limit.py::test_each_limits_stopped_signals_are_told_apart_with_what_they_saved_or_cost.
 - 29 Dec, RB-943: world files. Options: all of `desk/`, or SimCity's own that deal, live, plant.
   Taken: the second, and all of `desk/incidents/`; the census only measures, so is left out.
+### 2026-12-29 - the monthly drill also goes flat (money-monthly-drill-goes-flat-by-its-own-steps)
+- The one drill has a second rehearsal desk: it raises the flag and runs ten one-minute steps of
+  go flat in an open London market (`at` if open, else the next open). Its step is `goflat.FLAT_STEP`,
+  kept at load, so a test's stand-in never reaches it; a by-name import in kill made an import
+  cycle. Options: a second drill with its own record (nobody would run it); this taken. Check:
+  tests/unit/test_kill.py::test_the_drill_also_goes_flat_and_a_go_flat_that_sells_nothing_is_no_drill.

@@ -123,7 +123,7 @@ def test_a_drill_at_a_broker_that_breaks_a_promise_names_it_and_is_not_on_the_re
 def test_a_drill_that_keeps_every_promise_is_on_the_record_for_a_month(tmp_path: Path) -> None:
     assert not kill.drilled(tmp_path, MON)
     kept = kill.drill(tmp_path, NOW)
-    assert len(kept) == 8 and all("DRILL" not in promise for promise in kept)
+    assert len(kept) == 11 and all("DRILL" not in promise for promise in kept)
     assert book.killed(tmp_path) is None, "the drill stopped the real desk"
     assert [p.name for p in tmp_path.iterdir()] == [book.SWITCH], "it wrote in the desk's books"
     assert [day for day in range(-1, 33) if kill.drilled(tmp_path, MON + timedelta(day))] == list(
@@ -145,3 +145,20 @@ def test_his_typed_release_turns_the_switch_off_in_his_words_and_refuses_when_of
     assert all(word in said for word in ("the link fell mid-send", "book checked", "no drill"))
     assert kill.main([*typed, "again"], lambda: LATER) == 1
     assert "not on" in capsys.readouterr().out and book.switch(tmp_path)[-1][2] == "book checked"
+
+
+def test_the_drill_also_goes_flat_and_a_go_flat_that_sells_nothing_is_no_drill(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """EMG-02: one action sells everything, and the drill proves it, whatever the hour."""
+    for hour in (5, 9):
+        root = tmp_path / str(hour)
+        root.mkdir()
+        kept = kill.drill(root, datetime(2025, 11, 10, hour, 30, tzinfo=UTC))
+        assert sum("go flat" in promise for promise in kept) == 3, f"not drilled: {kept}"
+    broken = tmp_path / "broken"
+    broken.mkdir()
+    monkeypatch.setattr("desk.goflat._held", lambda *_args: [])  # go flat itself, broken inside
+    with pytest.raises(kill.Failed, match="go flat"):
+        kill.drill(broken, datetime(2025, 11, 10, 9, 30, tzinfo=UTC))
+    assert not list(broken.iterdir()), "a broken drill went on the record"
