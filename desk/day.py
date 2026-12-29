@@ -503,7 +503,7 @@ def _orders(
     _peak_fall(root, day, settings, tell)
     _currency(root, archive, day, tell)
     _interest(root, archive, day, settings, tell)
-    _blocked_week(root, archive, day, tell)
+    _blocked_week(root, archive, day, tell and partial(_once_a_week, root, tell))
     watch = partial(_watch, root, archive, rates)  #: read again at each buy
     waiting = cache(partial(resting, root, broker, day))  #: read once, at the first buy
     thins = list[str]()  #: the buys flagged THIN, told together once the buys are done
@@ -619,3 +619,11 @@ def _buy(
     pounds, moves = looked or (None, None)
     stands = standing(root, day)
     return _send(root, broker, order, settings, tell, stands, pounds, moves, round_, traded)
+
+
+def _once_a_week(root: Path, tell: book.Tell, name: str, words: str) -> None:
+    """A week's message ONCE, whichever round asks (RB-1146): kept only once tell returns."""
+    kept = root / "blocked-told"
+    if not kept.exists() or kept.read_text("utf-8") != name:  # bounded: one message's name
+        tell(name, words)
+        kept.write_text(name, "utf-8")
