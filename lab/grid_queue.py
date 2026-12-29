@@ -181,10 +181,7 @@ def judge_kept(
     noted, listed = _noted(_record(path)), set(waiting(path))
     code = f"{RUNGS['lab.grid_queue']} {grid_search.LEG}"  #: every file the verdict reaches
     prices: dict[tuple[Line, str], str] = {}
-    for file in sorted(folder.glob("*.jsonl")):
-        family, *where = file.stem.split("-")
-        if len(where) not in (2, 3):
-            continue
+    for file, where in search_waves.kept_files(folder):
         span = where[2] if len(where) == 3 else DAILY
         try:
             if (venue_symbol := (where[0], where[1])) not in lines:

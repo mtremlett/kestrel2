@@ -32,7 +32,7 @@ ROUTE = "SMART"  #: where the desk's orders will go: the broker's own router
 #: research list's, 28 Nov). A line listed on any other is unlisted until its exchange is named.
 EXCHANGES = {
     "LSE": frozenset({"LSEETF", "LSE"}),
-    "US": frozenset({"NASDAQ", "ARCA", "NYSE", "BATS"}),
+    "US": frozenset({"NASDAQ", "ARCA", "NYSE", "BATS", "AMEX"}),
 }
 #: The exchange a line is asked under, by its venue: London's fund board, where the desk's own
 #: London lines list (a share asked there came back as itself on LSE: 255 kept on 28 Nov);
@@ -238,7 +238,7 @@ KEPT = "listings"  #: the folder, under the desk's root, of the days' answers: o
 
 def _kept_row(listed: Listing | Unlisted) -> dict[str, object]:
     if isinstance(listed, Unlisted):
-        return {"unlisted": listed.reason}
+        return {"unlisted": listed.reason, "venue": listed.line.venue}
     steps = [[str(low), str(step)] for low, step in listed.steps]
     return {
         "contract": listed.contract,
@@ -274,6 +274,7 @@ def _load(
             line.symbol: _kept_listing(line, rows[line.symbol])
             for line in lines
             if line.symbol in rows
+            and rows[line.symbol].get("venue", line.venue) == line.venue
             and rows[line.symbol].get("exchange") in {None, *EXCHANGES[line.venue]}
         }
     except (KeyError, TypeError, ValueError, ArithmeticError) as fault:

@@ -435,3 +435,25 @@ coordinator writes the pattern-15 twin line naming `desk/backfill.py` on main, t
 files become desk/backfill.py, tests/unit/test_backfill.py and the fix is reopened from 1b68873b".
 Options: a lane edits the patterns file (it may not); the coordinator writes the line (taken).
 No code is written for it here: the twin line comes first, and it is the coordinator's.
+
+The nightly audit's broker-first count (RB-1181): "free" is any source but the broker's three, the
+old desk's free stores among them; left out are the dividend twins, SPY and QQQ and the pound.
+The other option, the archive's two names alone, would pass an old store's free price.
+
+## 29 Dec: a free five-minute price far off the held ones (data-free-five-minute-price-far-off-held-refused)
+Decided on his standing ruling ("always go with recommended"). "Far off" is a high or low over
+three times above, or under a third of, the middle of the broker's closes held for that UTC day, or with
+none the newest daily close held before the day: a free bar never sets what free bars are
+judged by, so a bad first one cannot refuse the true ones after it. The broker's own bars and
+the two-minute and ten-minute fold of them are not judged; with neither close held the day
+cannot be judged and is kept. It is judged where answers enter (`bars.keep`). Options: judge every
+five-minute write (rejected: the old desk import and the broker's writers go round `keep`, and
+the store's own contract writes such values); judge against the day's held free bars (rejected by the
+blind review: one bad bar arriving first would lock the true ones out); judge against any one
+held bar (rejected: one bad bar held would let the next in).
+
+## 29 Dec: a hole search out of its time (data-store-batch-goes-on-when-its-hole-search-runs-out)
+Decided on his standing ruling ("always go with recommended"). Options: (a) save the known holes
+re-checked this pass; (b) leave the kept notes exactly as they were. Took (b): a hole filled since
+moves the search back, and saving without searching would lose that. Also the runner's first order
+(data-quality-broker-silence): settled 12 Dec above, nothing left to build.

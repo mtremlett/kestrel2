@@ -17,7 +17,11 @@ from pathlib import Path
 from typing import NamedTuple
 
 from desk import bars
-from lab import grid_connors, history_bars
+from desk.spans import Timed
+from desk.store import Bar
+from lab import grid_connors, history_bars, universe
+from lab.grid_search import LEG, Priced, day_of
+from lab.worlds import YEAR
 
 _TABLE = Path(__file__).with_suffix(".toml")
 WAVES = tomllib.loads(_TABLE.read_text("utf-8")) | grid_connors.CONNORS_WAVES  # bounded: one table
@@ -60,6 +64,45 @@ def _kept(file: Path) -> tuple[Got, int]:
     return got, tries
 
 
+def kept_files(folder: Path) -> list[tuple[Path, list[str]]]:
+    """A folder's kept files by name, each with its venue, symbol and any frame as named; a
+    file named for no line is none."""
+    named = [(file, file.stem.split("-")[1:]) for file in sorted(folder.glob("*.jsonl"))]
+    return [(file, where) for file, where in named if len(where) in (2, 3)]
+
+
+def holding(held: Sequence[Priced]) -> float:
+    """What holding made a year, first open to last close, less both legs."""
+    grown = float(held[-1].close) / float(held[0].open) * (1 - LEG) ** 2
+    return float(grown ** (YEAR / len({day_of(b) for b in held}))) - 1
+
+
+def _holdings(home: Path, span: str, names: Sequence[str]) -> dict[str, float]:
+    """Each VENUE-SYMBOL's holding figure over its sealed bars of the span; one whose prices
+    are not held has none."""
+    path = history_bars.database(home)
+    if not bars.files(path)[bars.FIVE if span == bars.FIVE else bars.DAILY].is_file():
+        return {}
+    read = history_bars.reader(home, span, sealed=span == bars.DAILY)
+    listed = {f"{line.venue}-{line.symbol}": line for line in universe.UNIVERSE}
+    got = {}
+    for name in listed.keys() & set(names):
+        try:
+            served = read(listed[name])
+        except history_bars.NeverHeld:
+            continue  # said as not known by the report
+        held = [
+            b for b in served if isinstance(b, Bar | Timed) and day_of(b) <= history_bars.SEALED_TO
+        ]
+        if held:
+            got[name] = holding(held)
+    return got
+
+
+def _beside(made: float | None) -> str:
+    return "holding the line " + ("not known" if made is None else f"{made:.1%} a year")
+
+
 def _steadiest(family: str, yearly: Mapping[Key, float]) -> Key:
     """The setting whose worst, of itself and those a step off under its stop, is highest."""
 
@@ -77,7 +120,7 @@ def _steadiest(family: str, yearly: Mapping[Key, float]) -> Key:
     return max(yearly, key=worth)
 
 
-def _told(family: str, found: Mapping[str, Got]) -> list[str]:
+def _told(family: str, found: Mapping[str, Got], held: Mapping[str, float]) -> list[str]:
     """One time frame's words: the steadiest setting across the tickers, then three tickers' own."""
     declared = set(settings(family))
     near = {name: {k: v for k, v in got.items() if k[0] in declared} for name, got in found.items()}
@@ -95,10 +138,14 @@ def _told(family: str, found: Mapping[str, Got]) -> list[str]:
         earned = sum(f.yearly > 0 for f in pooled[key])
         fall = statistics.median(f.fall for f in pooled[key])
         closed = statistics.median(f.closed for f in pooled[key])
+        beside = [(got[key].yearly, held[n]) for n, got in near.items() if key in got and n in held]
+        beaten = f"beat holding on {sum(made > hold for made, hold in beside)} of {len(beside)}"
+        if unknown := len(pooled[key]) - len(beside):
+            beaten = f"{beaten}, not known on {unknown}" if beside else "holding not known"
         said = [
             f"  all tickers: {key[0]} stop {key[1]}: {middle[key]:.1%} a year in the middle, "
             f"earned on {earned} of {len(pooled[key])} that tried it; "
-            f"worst fall {fall:.1%} and {closed:g} closed trades in the middle"
+            f"worst fall {fall:.1%} and {closed:g} closed trades in the middle; {beaten}"
         ]
     else:
         said = ["  all tickers: none ranked, no setting was worked out on more than half of them"]
@@ -110,7 +157,7 @@ def _told(family: str, found: Mapping[str, Got]) -> list[str]:
     for name, ((setting, stop), best) in sorted(own.items(), key=lambda p: -p[1][1].yearly)[:3]:
         said.append(
             f"  {name} on its own: {setting} stop {stop}: {best.yearly:.1%} a year; "
-            f"worst fall {best.fall:.1%}, {best.closed} closed trades"
+            f"worst fall {best.fall:.1%}, {best.closed} closed trades, {_beside(held.get(name))}"
         )
     return said
 
@@ -122,7 +169,8 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
         raise ValueError(f"{family}: is no wave of the search: one of {', '.join(WAVES)}")
     frames: dict[str, dict[str, Got]] = {}
     tries: dict[str, int] = {}
-    for file in sorted((Path(env["KESTREL2_DATA"]) / "grind").glob(f"{family}-*.jsonl")):
+    home = Path(env["KESTREL2_DATA"])
+    for file in sorted((home / "grind").glob(f"{family}-*.jsonl")):
         name = file.stem.removeprefix(f"{family}-")
         ticker, _, span = name.rpartition("-")
         if span not in history_bars.READS:
@@ -137,7 +185,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     for span in sorted(frames, key=(bars.DAILY, *history_bars.READS).index):
         label = "daily" if span == bars.DAILY else span
         said.append(f"{label}: {len(frames[span])} tickers tried, {tries[span]} tries")
-        said += _told(family, frames[span])
+        said += _told(family, frames[span], _holdings(home, span, list(frames[span])))
     sys.stdout.write("\n".join(said) + "\n")
     return 0
 
