@@ -21,10 +21,11 @@ from desk.broker import Fault
 from desk.day_parts import Clause
 from desk.lines import Line
 from desk.orders import pennies
+from desk.simcity_baseline import WORLD_FILES, code, unfit
 from desk.simcity_mishaps import _behind, _gapped, _killed, _past_the_limit
 from desk.store import Bar
 
-__all__ = ["_behind", "_gapped", "_killed", "_past_the_limit"]  #: given on, from simcity_mishaps
+__all__ = ["_behind", "_gapped", "_killed", "_past_the_limit", "WORLD_FILES"]  #: given on
 Archive = Mapping[Line, Sequence[Bar]]
 MONTH = 20  #: sessions of a line's that stay together, in their saved order, in every world
 WORLDS_TO = date(2026, 12, 24)  #: worlds are dealt from bars to this day; a commit moves it
@@ -100,9 +101,10 @@ def keep_baseline(
     root: Path, night: Past, commit: str, later: Sequence[str], bars: Mapping[str, Sequence[Bar]]
 ) -> None:
     """The baseline (RB-899): a night's seeds lived on the desk's code of commit, with the files
-    taken from a later day, and a fingerprint of the bars of every line its worlds were dealt."""
+    taken from a later day, and fingerprints of its worlds' code and of every line's dealt bars."""
     root.mkdir(parents=True, exist_ok=True)
-    kept = {"night": asdict(night), "commit": commit, "later": list(later), "bars": _prints(bars)}
+    prints = {"bars": _prints(bars), "code": code(WORLD_FILES)}
+    kept = {"night": asdict(night), "commit": commit, "later": list(later), **prints}
     (root / BASELINE).write_text(json.dumps(kept, indent=1), encoding="utf-8")
 
 
@@ -125,10 +127,8 @@ def judged_beside(
     base, commit, now = Past(**kept["night"]), kept["commit"], _prints(bars)
     if (base.seeds, base.dealt) != (seeds, dealt):
         return list(nights), told
-    if commit != APPROVED:
-        return list(nights), (f"baseline of {commit} set aside, not the approved {APPROVED}",)
-    if moved := sorted(k for k in now.keys() | kept["bars"] if now.get(k) != kept["bars"].get(k)):
-        return list(nights), (f"baseline of {commit} set aside, bars moved: {', '.join(moved)}",)
+    if why := unfit(kept, APPROVED, now, WORLD_FILES):
+        return list(nights), (f"baseline of {commit} set aside, {why}",)
     later, rest = ", ".join(kept["later"]) or "none", [n for n in nights if n not in mine]
     gone = f"; left out, on other bars: {', '.join(n.at for n in mine)}" if mine else ""
     return [base, *rest], (f"set beside the baseline of {commit}, files from later: {later}{gone}",)
