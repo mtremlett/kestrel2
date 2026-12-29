@@ -82,3 +82,13 @@ def test_the_ftse_fund_is_kept_with_its_dividends_only_when_the_brokers_prices_a
     # with no price of the broker's to check it on, it is not kept, and that is said
     said = _night(tmp_path / "alone", _adjusted(), broker=False)
     assert not _kept(tmp_path / "alone") and TWIN.symbol in said, said
+
+
+def test_the_pound_hedged_bond_gilt_and_cash_funds_are_studied_in_pounds_and_never_traded() -> None:
+    """RB-517, his 22 Dec: the research list holds the lines the hundred pounds plan needs."""
+    from desk.lines import TRADED
+
+    studied = {(line.venue, line.symbol): line.currency for line in universe.UNIVERSE}
+    wanted = "AGBP VAGP IGLS IGLT INXG CSH2".split()
+    assert {s: studied.get(("LSE", s)) for s in wanted} == dict.fromkeys(wanted, "GBP")
+    assert not set(wanted) & {line.symbol for line in TRADED}

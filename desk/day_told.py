@@ -12,10 +12,10 @@ from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import book, day_money, goflat, halt, missed, venues
+from desk import book, book_parts2, day_money, goflat, halt, missed, venues
 from desk.day_parts import Clause, Record, records, standing
 from desk.lines import Line
-from desk.orders import Settings
+from desk.orders import Leg, Settings, charges, pennies
 from desk.risk import fall_limit, sale_due
 from desk.store import Bar
 
@@ -103,7 +103,8 @@ def _blocked_week(
 ) -> None:
     """ROW 252: on a week's first trading day, last week's signals each blocker stopped whole, a
     missing price (UNREAD) apart from a risk limit (GATE), the gate's limit by limit; then the
-    missed winners by name. Told only: nothing is loosened."""
+    missed winners by name; with them the buys too small for their costs. Told only: nothing is
+    loosened, no buy refused."""
     monday = day - timedelta(days=day.weekday())
     before = monday, day - timedelta(days=1)
     if tell is None or any(venues.sessions(v, *before) for v in {x.venue for x in archive}):
@@ -117,13 +118,45 @@ def _blocked_week(
         if got
     )
     won = _winners(root, archive, days, day - timedelta(days=1))
-    if words or won:
+    small = _too_small(root, archive, days)
+    if words or won or small:
         faults = [x.order_id for _, x in whole[halt.Blocker.UNREAD]]
         fault = f"; data fault: {', '.join(faults)}" if faults else ""
         tell(
             f"blocked {monday}",
-            f"BLOCKED last week, signals by rule: {words or 'none'}{fault}.{won}",
+            f"BLOCKED last week, signals by rule: {words or 'none'}{fault}.{won}{small}",
         )
+
+
+def _too_small(root: Path, archive: Mapping[Line, Sequence[Bar]], days: Sequence[date]) -> str:
+    """Those days' filled buys whose costs in and out, at the price and rate kept with the size,
+    pass the pounds risked to the first stop: the five costliest for their risk named, the rest
+    counted; "" where none. A buy with no size kept is in neither count; one whose line the
+    archive no longer holds cannot be priced, and is said."""
+    lines, kept = {x.symbol: x for x in archive}, book_parts2._sizes(root)
+    bought = Counter[tuple[str, str]]()
+    for f in book.fills(root):
+        if f.quantity > 0 and f.day in days and f.order_id in kept:
+            bought[f.order_id, f.symbol] += f.quantity
+    small, unpriced = list[tuple[Decimal, str, Decimal, Decimal]](), list[str]()
+    for (order_id, symbol), shares in bought.items():
+        if symbol not in lines:
+            unpriced.append(symbol)
+            continue
+        price, fx, stop = map(Decimal, kept[order_id][2:5])
+        trip = (charges(lines[symbol], leg, shares, price, fx) for leg in (Leg.BUY, Leg.SALE))
+        cost, risk = sum((c.total for c in trip), Decimal(0)), shares * (price - stop) * fx
+        if cost > risk:
+            small.append((cost / risk, symbol, cost, risk))
+    named = [
+        f"{symbol} cost £{pennies(cost)} to risk £{pennies(risk)}"
+        for _, symbol, cost, risk in sorted(small, reverse=True)[:5]
+    ]
+    more = f", and {len(small) - 5} more" if len(small) > 5 else ""
+    said = f" {len(small)} of {len(bought)} buys too small for their costs in and out: "
+    said = said + f"{', '.join(named)}{more}." if small else ""
+    lost = f" Not judged for size, no line: {', '.join(unpriced)}." if unpriced else ""
+    return said + lost
 
 
 def _winners(

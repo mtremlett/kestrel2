@@ -1,0 +1,73 @@
+card = "reversal/g2239-three-down-days-lowest-volume-in-10.md"
+card_sha256 = "e735bc414cd25102518995437702992d9af0ca3e6ac5ccf08970534b03fd3dc6"
+variant = """\
+our form of Rob Hanna's pullback that ends on very low volume (Quantifiable Edges, 28 September \
+2009): SPY's closes for the index's and SPY's volume for the author's, which he does not name, so \
+his trades will not be matched one for one; two days, the cell he shades among one to three. His \
+figure, written down before any run: the index from 1990 to September 2009, 38 trades, at two \
+days 68.42 per cent winners and 943.83 dollars a trade on 100,000, before costs"""
+tried = ["sold one day on", "sold three days on"]
+lines = ["SPY"]
+when = "every_close"
+fill = "same_close"
+prices = "as_traded"
+sum = "fixed" # the same sum each trade
+entry = "third_fall_on_least_volume"
+exit = "no_exit"
+stop = "time_stop" # the sale, the second session after; no price stop
+filter = "no_filter"
+params = { entry = { n = 10 }, stop = { n = 2 } }
+
+[[cases]] # the page: bought on day 11, sold at the close of day 13
+bars = [
+    [100, 100, 100, 100, 1000],
+    [101, 101, 101, 101, 1000],
+    [102, 102, 102, 102, 1000],
+    [103, 103, 103, 103, 1000],
+    [104, 104, 104, 104, 1000],
+    [105, 105, 105, 105, 1000],
+    [106, 106, 106, 106, 1000],
+    [107, 107, 107, 107, 1000],
+    [106, 106, 106, 106, 1000],
+    [105, 105, 105, 105, 1000],
+    [104, 104, 104, 104, 900],
+    [105, 105, 105, 105, 1000],
+    [106, 106, 106, 106, 1000],
+]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0]
+
+[[cases]] # less volume on day 2, nine days back: nothing
+bars = [
+    [100, 100, 100, 100, 1000],
+    [101, 101, 101, 101, 850],
+    [102, 102, 102, 102, 1000],
+    [103, 103, 103, 103, 1000],
+    [104, 104, 104, 104, 1000],
+    [105, 105, 105, 105, 1000],
+    [106, 106, 106, 106, 1000],
+    [107, 107, 107, 107, 1000],
+    [106, 106, 106, 106, 1000],
+    [105, 105, 105, 105, 1000],
+    [104, 104, 104, 104, 900],
+    [105, 105, 105, 105, 1000],
+    [106, 106, 106, 106, 1000],
+]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # less volume on day 1, ten days back: bought again
+bars = [
+    [100, 100, 100, 100, 850],
+    [101, 101, 101, 101, 1000],
+    [102, 102, 102, 102, 1000],
+    [103, 103, 103, 103, 1000],
+    [104, 104, 104, 104, 1000],
+    [105, 105, 105, 105, 1000],
+    [106, 106, 106, 106, 1000],
+    [107, 107, 107, 107, 1000],
+    [106, 106, 106, 106, 1000],
+    [105, 105, 105, 105, 1000],
+    [104, 104, 104, 104, 900],
+    [105, 105, 105, 105, 1000],
+    [106, 106, 106, 106, 1000],
+]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0]

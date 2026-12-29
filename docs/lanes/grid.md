@@ -753,6 +753,12 @@ runner ops and docs/PLAN.md, neither a lane's; not done here, left to the runner
 The all-tickers line gives the middle fall and middle closed count of the setting it names, over the
 tickers that tried it; a ticker's line gives its own. An open trade is not counted.
 
+### 2026-12-29 — a wave's report names a setting its neighbours bear out (RB-1114)
+
+Named: the highest weakest result over the setting and those one step off on one axis of the
+wave's declared grid, same stop; a tie to its own result; one with no worked-out neighbour only when
+none has one. The ticker lines shown are the three whose named setting returned most.
+
 ### 2026-12-29 — the hourly pairs under each of his three stops (RB-611)
 
 A stop is set and walked from the close of the hour the pair's buy is known: an hourly buy's

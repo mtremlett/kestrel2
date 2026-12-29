@@ -51,6 +51,7 @@ def _audited(path: Path, venue: str, symbol: str, span: str) -> tuple[int, list[
     end = max((b.day for b in every_day), default=date.today()) + timedelta(1)
     kept, faults = cleaned(line, every_day, end, end)
     told = [f.what for f in faults] + _spliced(path, line, kept) + _dollar_days(path, line, kept)
+    told += _untraded(path, line, kept)
     return len(all_days), told, len(all_days) - len(every_day)
 
 
@@ -90,6 +91,22 @@ def _spliced(path: Path, line: Line, kept: list[store.Bar]) -> list[str]:
                 f"changes from {was.value} to {now.value}: a splice, not a market move"
             )
     return told
+
+
+#: the sources whose daily bars are the broker's own, as `bars.Source` names them
+BROKERS = (bars.Source.IBKR, bars.Source.IBKR_STORE, bars.Source.IBKR_DAILY)
+
+
+def _untraded(path: Path, line: Line, kept: list[store.Bar]) -> list[str]:
+    """Each day not from the broker that shows no trade while the held days either side of it
+    both traded: a price nobody traded, named with its date and close. Nothing is changed."""
+    source = bars.by_day(path, line)
+    return [
+        f"{day.day}: close {day.close} with no trade between two traded days,"
+        f" from {source[day.day].value}"
+        for before, day, after in zip(kept, kept[1:], kept[2:], strict=False)
+        if not day.volume and before.volume and after.volume and source[day.day] not in BROKERS
+    ]
 
 
 #: what a line's held rows come to, in one SQL pass that builds no bar: a changed, added or
@@ -192,13 +209,14 @@ def _rules() -> str:
         _audited,
         _spliced,
         _dollar_days,
+        _untraded,
         store_parts.pound_days,
         cleaned,
         checked,
         bars.by_day,
     )
     digest = hashlib.sha256(_judging_code(_JUDGED, judging).encode())
-    digest.update(f"{AGREE}{SPLICE}{store_parts.POUND_DAY}".encode())
+    digest.update(f"{AGREE}{SPLICE}{BROKERS}{store_parts.POUND_DAY}".encode())
     return digest.hexdigest()
 
 
