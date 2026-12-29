@@ -180,22 +180,6 @@ def fx_split(
     return gain, sum((t.gross for t in trips), Decimal(0)) - gain, held
 
 
-def idle_interest(
-    root: Path,
-    archive: Mapping[Line, Sequence[Bar]],
-    day: date,
-    rate: book.Rate,
-    capital: Decimal,
-    annual: Decimal,
-) -> Decimal | None:
-    """BIC-03: what idle cash earned at the yearly rate from the first fill to day. None when
-    nothing traded or a fill's day has no rate from the caller's."""
-    ledger, lines = book.fills(root), tuple(archive)
-    if not _all_rated(root, rate, lines, ledger):
-        return None
-    return book.interest(root, lines, capital, annual, min(f.day for f in ledger), day)
-
-
 def kept_interest(
     root: Path,
     archive: Mapping[Line, Sequence[Bar]],
@@ -207,7 +191,7 @@ def kept_interest(
     """BIC-03: what idle cash earned from the first fill to day, each stretch at the Bank Rate
     kept for it (from its date, oldest first); the one sum the record keeps and he is told. None
     with no Bank Rate kept, nothing traded or a fill's day unrated: never an assumed rate."""
-    if not kept or idle_interest(root, archive, day, rate, capital, Decimal(0)) is None:
+    if not kept or not _all_rated(root, rate, tuple(archive), book.fills(root)):
         return None
     lines, start = tuple(archive), max(min(f.day for f in book.fills(root)), kept[0][0])
     ends = [k[0] - timedelta(days=1) for k in kept[1:]] + [day]
