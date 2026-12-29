@@ -1,7 +1,7 @@
 """tickets - A JUDGED STRATEGY'S PAPER TICKET ON THE DESK'S OWN ROAD (RB-388): what the strategies
 the board passed, or put on paper trial, want held is read from one file in the desk's root, which
 lab.judge_handoff alone writes (the desk never reads lab/). After the desk's own orders each line
-wanted is bought, one share, and each line no longer wanted is sold.
+wanted is bought, one share, and each line no longer wanted, or overheld (day_hold), is sold.
 
 It is one more source of intended orders and no second road: the incubation's side of the book and
 its limits (incubation.buy: at most two lines open, 250 pounds each), every buyer's refusals
@@ -21,6 +21,7 @@ from pathlib import Path
 from desk import book, day_parts, incubation, trend, venues
 from desk.book_parts import add
 from desk.broker import Broker
+from desk.day_hold import overheld
 from desk.day_send import _answer, _holders, _send, refusal, sold_refusal
 from desk.halt import Blocked, Blocker, note
 from desk.lines import TRADED, Line
@@ -278,13 +279,15 @@ def _sell(
     sent: list[book.Sent],
     given: Handed,
 ) -> None:
-    """Each line a judged strategy holds and no longer wants (_wants) is sold, its own shares
-    alone; one bought today waits for the next session, its buy's id being today's."""
+    """Each line a judged strategy holds and no longer wants (_wants), or has held as long as the
+    desk's own may be (overheld), is sold, its own shares alone; one bought today waits for the
+    next session, its buy's id being today's."""
     for symbol, (holder, opened) in sorted(_holders(root, book.Side.INC).items()):
         name = holder.removeprefix(FRONT)
         if name == holder or symbol not in due or opened >= told[0]:
             continue
-        if _wants(given, name, symbol, told[0]):
+        old = overheld({symbol: (holder, opened)}, due, told[0])
+        if not old and _wants(given, name, symbol, told[0]):
             continue
         line = due[symbol]
         bar = archive[line][-1]
@@ -298,7 +301,8 @@ def _sell(
         kept = root / SOLD_ON
         rows = kept.read_text(encoding="utf-8") if kept.exists() else ""  # bounded: a row a sale
         if f"\n{own}," not in rows:
-            add(kept, SOLD_HEADER, [(own, name, _why_sold(given, name, symbol, told[0]))])
+            why = "held ten trading days" if old else _why_sold(given, name, symbol, told[0])
+            add(kept, SOLD_HEADER, [(own, name, why)])
 
 
 def _why_sold(given: Handed, name: str, symbol: str, day: date) -> str:

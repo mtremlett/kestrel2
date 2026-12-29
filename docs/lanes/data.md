@@ -408,6 +408,34 @@ His ruling, "always go with recommended", on data-quality-broker-silence, handed
 
 **29 Dec, data-audit-names-untraded-days-between-traded-days:** Decided on his standing ruling ("always go with recommended"). "The broker's" means IBKR paper and the old desk's two ibkr_store sources; every other source is free. "Day before and after" are the held days either side. A run of two or more untraded days is not named (the box asks both sides traded). Also the ruling handed over for data-quality-broker-silence: nothing to build, the pattern-15 twin line naming `desk/backfill.py` and `test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it` are on main. Check: `test_the_audit_names_a_free_sources_untraded_day_between_two_traded_days`.
 
+## 29 Dec: a quiet line the broker has no data for (data-broker-no-data-for-a-quiet-line-is-no-trade)
+Only the one-minute price job names it as no trade and drops it from the owed list. The intraday and
+polled rounds still say it was not given: they need its bars to decide. "Other lines gave bars"
+means at least one line of the same round answered with a bar. His ruling on
+data-quality-broker-silence ("always go with recommended"): already met on main, nothing changed.
+## 29 Dec: WITHDRAW of a day about double is built but cannot land
+
+Box data-repair-withdraws-a-day-about-double-both-sides stays open. Its fix is the third to
+`desk/store_repair.py` in two days, so `tests/guards/test_churn.py` is red until
+`docs/FAILURE_PATTERNS.md` names the file (no lane may write it) and the file does not grow, or
+an open box other than this one names the file in its `files:`. Retitling it `feat` was refused.
+
+Found, not fixed (for the coordinator to record): `desk/store_repair.py` keeps breaking because
+each shape of bad price has its own judge and threshold (splice, dollar day, spike, doubtful
+day, other unit); each new shape found in the store needs another. Replacement to card: one
+judge of a close against the days either side, the thresholds its only difference.
+
+To rebuild: WITHDRAW takes a day or short run at least 1.8 times above or below the days either
+side, those agreeing within a quarter; ARCHIVE keeps 3 times. It passed the repair tests.
+
+Ruling taken for the operator by his standing ruling ("always go with recommended"), on
+data-quality-broker-silence, held back as waiting on the operator: "runner ops: claim gap
+data-quality-broker-silence lists docs/FAILURE_PATTERNS.md, which no lane may change; the
+coordinator writes the pattern-15 twin line naming `desk/backfill.py` on main, then the box's
+files become desk/backfill.py, tests/unit/test_backfill.py and the fix is reopened from 1b68873b".
+Options: a lane edits the patterns file (it may not); the coordinator writes the line (taken).
+No code is written for it here: the twin line comes first, and it is the coordinator's.
+
 ## 29 Dec: a free five-minute price far off the held ones (data-free-five-minute-price-far-off-held-refused)
 Decided on his standing ruling ("always go with recommended"). "Far off" is a high or low over
 three times above, or under a third of, the middle of the broker's closes held for that UTC day, or with

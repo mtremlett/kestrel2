@@ -768,3 +768,10 @@ none has one. The ticker lines shown are the three whose named setting returned 
 grid-week's held restart, his words "always go with recommended": restart the grid week job from
 current main and re-date its wait to restart + 7 days. Runner ops and docs/PLAN.md, neither a
 lane's; not done here, left to the runner.
+
+### 2026-12-29 — every wave's kept results are judged (RB-1114)
+
+A wave the lab's book of strategies does not name is judged under its own name, by the same rule.
+grid-week's held restart, his words "always go with recommended": restart the grid week job from
+current main and re-date its wait to restart + 7 days. Runner ops and docs/PLAN.md, neither a
+lane's; not done here, left to the runner.

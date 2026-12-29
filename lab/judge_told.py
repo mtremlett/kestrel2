@@ -1,7 +1,8 @@
 """judge_told - WHAT IS SAID BESIDE A STRATEGY'S FINAL ANSWER, information and never a gate: its
-worst fold (canon B6), and the largest account the volume of the lines it trades would carry.
+worst fold (canon B6), the largest account the volume of the lines it trades would carry, and how
+often random entries did as well (`random_entry`).
 
-Both are read from the one daily book every rung is asked of, at that book's own costs."""
+All are read from the one daily book every rung is asked of, at that book's own costs."""
 
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ from lab import (
     judge_rung_command,
     judge_rung_market,
     judge_rung_walk,
+    random_entry,
 )
 from lab.judge_book import Book
 from lab.judge_holdings import Holdings
@@ -49,6 +51,7 @@ class Told(NamedTuple):
     market: tuple[float, float] | None = None  #: the market rung's errors left, and a year's gain
     walk: str = ""  #: what the walk chose, and whether the rule was asked for peeking
     printed: Printed | None = None  #: None where nothing is held before the judged days
+    random: str = ""  #: how often random buys did as well, in `random_entry`'s words
 
     def words(self) -> str:
         """The figures as the board's row says them, each fault named."""
@@ -71,6 +74,7 @@ class Told(NamedTuple):
             f"; told: worst fold {fold}, capacity {pounds}, edge gone at {gone}, "
             f"left after the market {left}, since printed {since}"
             + f"; {self.walk}" * bool(self.walk)
+            + f"; {self.random or 'random entries: unread'}"
             + "".join(f" ({fault})" for fault in self.faults)
         )
 
@@ -106,7 +110,9 @@ def told(h: Holdings, traded: Grid | None) -> Told:
         faults.append("left after the market: nothing to read")
     faults += [f"{fund.line}: {fund.why}" for fund in judge_rung_command.refused(h)]
     walked = judge_rung_walk.words(h)
-    return Told(worst, capacity, tuple(faults), edge, market, walked, _printed(h, book))
+    fills = None if h.how is None else h.how.fills
+    random = random_entry.said(np.array(book.held), h.closes, fills)
+    return Told(worst, capacity, tuple(faults), edge, market, walked, _printed(h, book), random)
 
 
 def _printed(h: Holdings, book: Book) -> Printed | None:
