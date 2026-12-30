@@ -740,6 +740,13 @@ the walk had finished is searched by `python -m lab.grid_orb_search SYMBOL`. gri
 restart, his words "always go with recommended": restart the grid week job from current main,
 re-date its wait to restart + 7 days. Runner ops and docs/PLAN.md, neither this lane's; not done.
 
+### 2026-12-30 — the three line searches take a held line (RB-1206); grid-week restart
+
+Met on main already (#9041, #9044, #9092); only the box's named check was missing, and it is
+added. Ruling taken for him, his words "always go with recommended": restart the grid week
+job from current main, re-date grid-week's wait to restart + 7 days. Not done: runner ops and
+docs/PLAN.md, neither this lane's; left to the runner.
+
 ### 2026-12-30 — finds on his held lines are judged, researched or not (RB-828)
 
 The judging takes `universe.WATCHLIST` beside `UNIVERSE`; a line of neither is still refused.
