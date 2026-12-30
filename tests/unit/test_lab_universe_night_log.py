@@ -11,7 +11,7 @@ import pytest
 from desk import venues
 from desk.lines import Line
 from desk.store import Bar
-from lab import universe, universe_broker
+from lab import night_final, universe, universe_broker
 
 
 def _bars(line: Line, day: date) -> tuple[Bar, ...]:
@@ -70,6 +70,7 @@ def test_the_nights_log_says_how_many_minutes_after_its_start_the_tickets_lines_
     """The tickets' line takes 42 minutes at the archive, the other line ten hours."""
     ticket = universe_broker.tickets(universe.UNIVERSE)[0]
     other = next(x for x in universe.SP500 if not universe_broker.tickets([x]))
+    monkeypatch.setattr(night_final, "TICKET_LINES", {(ticket.symbol, ticket.venue): ticket})
     now = [1000.0]
     monkeypatch.setattr(time, "monotonic", lambda: now[0])
     before_other: list[str] = []
