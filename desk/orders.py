@@ -146,13 +146,13 @@ class Order:
     limit: Decimal | None = field(default=None, kw_only=True)
     #: The limits size() cut its shares by; None on an order made any other way.
     sized: Sizing | None = field(default=None, kw_only=True, compare=False)
-    #: True fills a market order at the day's close, not its open (RB-1034).
-    at_close: bool = field(default=False, kw_only=True)
+    at_close: bool = field(default=False, kw_only=True)  #: fills at the close, not open: RB-1034
 
     def __post_init__(self) -> None:
         _whole("order", self.order_id, self.quantity)
-        if self.limit is not None and self.limit <= 0:
-            raise ValueError(f"order {self.order_id} on {self.line.symbol}: limit {self.limit}")
+        if self.limit is not None and (self.limit <= 0 or self.at_close):
+            at = " at the close" if self.at_close else ""
+            raise ValueError(f"order {self.order_id} on {self.line.symbol}: limit {self.limit}{at}")
         if self.quantity <= 0 or not 0 < self.stop < self.price:
             raise ValueError(f"order {self.order_id}: needs shares, and a stop below its price")
         #: pounds per unit, so never over 1 (dollars per pound), and a pound is exactly 1
