@@ -307,3 +307,68 @@ def test_a_five_times_buy_passes_only_on_a_clear_trend_of_its_200_closes_at_the_
         assert five.symbol in answer[0], f"the refusal on {why} does not name the line"
         assert answer[1] is Blocker.GATE
         assert day_send.rule_refusal(tmp_path, "buy-2", three, {}, bars(closes)) is None, why
+
+
+def test_while_the_holding_is_switched_on_no_rule_buys_a_twin_of_its_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With BALANCED there a rule's buy moving with VUAG is refused; without it, it is bought."""
+    import random
+
+    from desk import balanced, strategy
+    from desk.lines import TRADED
+
+    days = venues.sessions("LSE", date(2024, 1, 2), date(2025, 3, 31))[-262:]
+
+    def walk(seed: int) -> list[Bar]:
+        rng, at, made = random.Random(seed), 50.0, []  # noqa: S311 - made-up prices
+        for on in days:
+            at *= 1 + rng.uniform(-0.01, 0.01)
+            made.append(Bar(on, *(Decimal(f"{at:.4f}"),) * 4, 10**7))
+        return made
+
+    named = {x.symbol: x for x in TRADED}
+    seeds = {"VUAG": 1, "SGLN": 2, "CMOD": 3, "IDTL": 4, "VUSA": 1, "ISF": 5}
+    market = {named[s]: walk(seed) for s, seed in seeds.items()}
+    today, eve = days[-1], days[-2]
+    picks = tuple(Decision("flip", s, eve, Action.BUY) for s in ("VUSA", "ISF"))
+    monkeypatch.setattr(strategy, "today", lambda *_a, **_k: picks)
+
+    def bought(root: Path) -> dict[str, book.Sent]:
+        root.mkdir(exist_ok=True)
+        broker = Pretend(market, {})
+        broker.open(today)
+        before = {line: bars[:-1] for line, bars in market.items()}
+        rates = {"GBP": Decimal(1), "USD": Decimal("0.8")}
+        room = Settings(Decimal(100_000), open_risk=Decimal("0.5"))
+        sent = day.trade(root, before, broker, room, today, rates)
+        return {x.order_id.split("-")[2]: x for x in sent}
+
+    off = bought(tmp_path / "off")
+    assert off["VUSA"].filled and off["ISF"].filled, "with no file nothing changes"
+    (tmp_path / "on").mkdir()
+    (tmp_path / "on" / balanced.BALANCED_SWITCH).write_text("", encoding="utf-8")
+    on = bought(tmp_path / "on")
+    assert on["ISF"].filled, "an unrelated line is still bought"
+    assert not on["VUSA"].filled, "a twin of VUAG is refused while the holding is on"
+    assert "VUSA" in (on["VUSA"].reason or ""), "refused by name"
+
+
+def test_a_twin_check_says_could_not_tell_and_lets_an_opposite_line_through(tmp_path: Path) -> None:
+    """With the file there: a return series not read is said, a line moving against the holding
+    is bought, a twin is refused; with no file the check asks nothing (no answer is none)."""
+    from desk import balanced
+
+    up = (0.01, -0.02, 0.03, -0.01, 0.02)
+    four = {s: up for s in ("VUAG", "SGLN", "CMOD", "IDTL")}
+    buy = Mock(order_id="20250328-flip-VUSA")
+    buy.line.symbol = "VUSA"
+    settings = Settings(Decimal(10_000))
+    (tmp_path / balanced.BALANCED_SWITCH).write_text("", encoding="utf-8")
+    said = day_send.twin_refusal(tmp_path, buy, settings, {})
+    assert said is not None and "could not" in said, "a missing return series was let through"
+    against = {**four, "VUSA": tuple(-x for x in up)}
+    assert day_send.twin_refusal(tmp_path, buy, settings, against) is None
+    twin = day_send.twin_refusal(tmp_path, buy, settings, {**four, "VUSA": up})
+    assert twin is not None and "VUSA" in twin, "a twin of VUAG was not refused by name"
+    assert day_send.twin_refusal(tmp_path / "none", buy, settings, {}) is None
