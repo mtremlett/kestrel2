@@ -504,6 +504,11 @@ Decided on his standing ruling ("always go with recommended"). "A short run" is 
 ## 30 Dec: the night log's stages, and the broker-silence ruling handed to this run
 Handed: "held back: data-quality-broker-silence waits on operator. Do: runner ops: claim gap ... the coordinator writes the pattern-15 twin line naming `desk/backfill.py` on main, then the box's files become desk/backfill.py, tests/unit/test_backfill.py and the fix is reopened from 1b68873b", under his "always go with recommended". Both are already on main (the twin line in pattern 15, and `test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it`, as recorded on 12 Dec), so nothing was left to build. Night log: every counted stage is worded `night: <stage> begins`, `: N of M lines done`, `took S s`; the archive's minutes stay. A stage the archive refuses outright ends with its count short of its total. Check: `test_the_night_names_each_stage_counts_its_lines_and_says_how_long_it_took`.
 
+## 30 Dec: a line the broker gave in full is not asked of the archive (data-night-no-archive-ask-for-brokers-days)
+On "always go with recommended". Options: (a) skip on any full answer, so a bad broker bar is never
+filled; (b) skip only when the closes agree on scale and, judged with the kept bars, no session of
+the last 100 days is missing and nothing parks. Took (b).
+
 ## 30 Dec: the last month's free days, asked of the broker again (RB-1181)
 `python -m desk.backfill AGAIN`, decided on his standing ruling ("always go with recommended").
 Free means any source not in `audit.BROKERS`. A day the broker refuses or answers with no bar is
