@@ -9,24 +9,30 @@ in is never restated. A session with no bar is named, for quality-backfill, neve
 `python -m lab.universe history` names the research list's missing sessions;
 `python -m lab.universe_history shiller|monthend|monthprice|bills|index <table.csv>` lets in
 Shiller's 1901 line, the month-end one (Welch-Goyal) and its price alone, the short rate, or the
-S&P 500 index's daily closes from 1983."""
+S&P 500 index's daily closes from 1983.
+
+The paying London funds are also kept with their dividends in (RB-1219), by the search job: each
+one's second history is the desk's own traded price, raised or lowered only by the dividend step
+the free archive shows (its adjusted close over its plain one, day to day), from the first day
+both hold to the archive's last. A step of more than a tenth keeps nothing and is named."""
 
 from __future__ import annotations
 
 import os
 import sys
 from collections.abc import Callable, Iterable, Sequence
-from datetime import date, timedelta
+from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
 from urllib.request import urlopen
 
-from desk import bars, keeper_round, store, venues
+from desk import archive, bars, keeper_round, store, venues
 from desk.bars import Source
-from desk.lines import POUND, Line
+from desk.lines import POUND, TAG, Line
 from desk.rollup import Candle
-from desk.store import ASTRAY, Bar
+from desk.store import ASTRAY, Bar, Refused
 from lab import bills, shiller
 
 
@@ -179,6 +185,80 @@ def run(path: Path, named: Iterable[Line], day: date, london: Iterable[Line] = (
         if line.venue == "LSE" and (odd := astray(path, line, day))
     )
     return f"research history{gaps}{units}"
+
+
+#: a dividend step above this is a misread price, as pence read as pounds
+MOST_STEP = Decimal("0.1")
+
+
+def stepped(
+    traded: Sequence[Bar], plain: Sequence[Bar], adjusted: Sequence[Bar]
+) -> list[Bar] | str:
+    """The traded bars with the archive's dividend steps in; or why none can be made."""
+    twin = {b.day: b.close for b in adjusted}
+    factors = {
+        b.day: twin[b.day] / b.close
+        for b in plain
+        if b.close > 0 and twin.get(b.day, Decimal(0)) > 0
+    }
+    both = [b.day for b in traded if b.day in factors]
+    if not both:
+        return "the archive and the store hold no day in common"
+    scale, last = Decimal(1), factors[both[0]]
+    steps: dict[date, Decimal] = {}
+    for day in sorted(d for d in factors if d >= both[0]):
+        step = factors[day] / last
+        if abs(step - 1) > MOST_STEP:
+            return f"a dividend step of {step:.2f} times on {day}"
+        scale, last = scale * step, factors[day]
+        steps[day] = scale
+    out, scale = [], Decimal(1)
+    for b in traded:
+        if both[0] <= b.day <= max(factors):
+            scale = steps.get(b.day, scale)  # a day the archive lacks takes no new step
+            o, h, lo, c = (p * scale for p in (b.open, b.high, b.low, b.close))
+            out.append(Bar(b.day, o, h, lo, c, b.volume))
+    return out
+
+
+def _made(home: Path, twin: Line, line: Line, traded: Sequence[Bar], day: date) -> str:
+    """Ask the archive for one fund and keep its second history; what happened, in a line."""
+    got = archive.gather([line, twin], day, lambda ln, d: archive.fetch(ln, d, home))
+    plain, adjusted = got[line], got[twin]
+    if isinstance(plain, Refused) or isinstance(adjusted, Refused):
+        why = "; ".join(a.reason for a in (plain, adjusted) if isinstance(a, Refused))
+        return f"{line.symbol}: no dividends kept: {why}"
+    made = stepped(traded, plain, adjusted)
+    if isinstance(made, str):
+        return f"{line.symbol}: no dividends kept: {made}"
+    faults = archive.keep_reference(home / bars.LIVE, twin, made)
+    left = f"; {len(faults)} days left out, first {faults[0]}" if faults else ""
+    kept = len(made) - len(faults)
+    return f"{line.symbol}: {kept} days kept with dividends, to {made[-1].day}{left}"
+
+
+def keep_london_payers(home: Path, twins: Iterable[Line]) -> list[str]:
+    """Each paying London fund's second history, dividends in, made at most once a day from the
+    desk's traded price; a line for each. A fund with no traded price held is not asked for."""
+    day = datetime.now(UTC).date()
+    said = []
+    for twin in twins:
+        line = replace(twin, symbol=twin.symbol.removesuffix(TAG), adjusted=False)
+        note = home / "london_dividends" / f"{line.symbol}.txt"
+        held = note.read_text(encoding="utf-8") if note.is_file() else ""  # bounded: one line
+        if held.startswith(f"{day} "):
+            said.append(held.removeprefix(f"{day} "))
+            continue
+        try:
+            traded = bars.daily(home / bars.LIVE, line)
+        except (LookupError, FileNotFoundError):
+            continue  # no traded price held: not asked for
+        if not traded:
+            continue
+        said.append(_made(home, twin, line, traded, day))
+        note.parent.mkdir(parents=True, exist_ok=True)
+        note.write_text(f"{day} {said[-1]}", encoding="utf-8")
+    return said
 
 
 if __name__ == "__main__":

@@ -781,9 +781,6 @@ Options for `lab/grid_mtf_search.py`: (a) keep its own lookup first, `grid_searc
 `find` alone, as the settings sweep and the ticker page do. Chose (b), one home for the rule. The
 one name it moves is EDV: bare, it is now New York's fund; London's is asked as `EDV.L`.
 
-The grid-week restart was handed out twice more ("always go with recommended"): the answer is
-the entry above, unchanged, and still runner ops'.
-
 ## A London fund that pays nothing (30 Dec 2026, card grid-london-fund-paying-nothing-is-answered)
 
 `lab/card_london.py` answers it; VUAG and SGLN words read 30 Dec 2026. Vanguard's sites refuse
@@ -796,5 +793,6 @@ guard, so (chosen) the list is `PAYS_NOTHING` in the module, under "always go wi
 `lab.grind` first runs `card_london.keep`: each held PAYS_NOTHING fund's traded prices are written
 as its `-ADJUSTED` twin, and a day the traded prices no longer serve is withdrawn there too.
 
-grid-week handed out again (held back on 2026-12-06; "always go with recommended"): not done,
-restarting the clone is runner ops' and `docs/PLAN.md` no lane's; `week.jsonl` last written 21 Nov.
+`lab/universe_history.py`, a writer, does the paying London funds; its series stops at the archive's last day.
+grid-week handed out again (held back on 2026-12-06), his words "always go with recommended": not
+done, restarting the clone is runner ops' and `docs/PLAN.md` no lane's.

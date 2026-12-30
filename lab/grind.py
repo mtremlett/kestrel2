@@ -46,6 +46,7 @@ from lab import (
     search_waves,
     ticker_page,
     universe,
+    universe_history,
 )
 from lab.grid_search import Priced
 from lab.presets import STOP_BLOCKS
@@ -399,6 +400,8 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     most, named = int(argv[0]), argv[1:]
     home = Path(env["KESTREL2_DATA"])
     card_london.keep(home)
+    paying = universe_history.keep_london_payers(home, universe.LONDON_ADJUSTED)
+    sys.stdout.write("".join(f"{said}\n" for said in paying))
     daily = history_bars.Daily(history_bars.database(home), sealed=True)
     folder = home / "grind"
     folder.mkdir(exist_ok=True)
