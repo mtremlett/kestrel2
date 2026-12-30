@@ -1,4 +1,4 @@
-- [ ] **The night does not ask the free archive for days the broker has just given** (Part of RB-1215)
+- [x] **The night does not ask the free archive for days the broker has just given** (Part of RB-1215)
   URGENT: on 30 Dec the night's refresh ran over five hours and held back the hand-off of the tickets. The tickets' own lines now go first and the log names its stages; still left is the archive being asked for every line, even one the broker has answered in full.
   Must be true: a line whose kept prices and the broker's answer together reach the last session with no session missing, on the same price scale, is refreshed with no archive ask and passes every check it passes today; a line the broker refused, left short or gave on another scale (a split) is still asked of the archive; the log also says how long the broker's asks took.
   Seen failing: on 30 Dec the night asked 3,597 lines of the broker and then of the archive as well, for over five hours. Measured on main: 1 archive ask for a line the broker gave in full at 6fdee1954.
