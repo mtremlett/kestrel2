@@ -1,4 +1,4 @@
-- [ ] **The night says how long its source check and its noon rates and members took, so all of its closing time is measured** Part of RB-1215. URGENT: the row is urgent, and the tickets wait on a night that ran over five hours.
+- [x] **The night says how long its source check and its noon rates and members took, so all of its closing time is measured** Part of RB-1215. URGENT: the row is urgent, and the tickets wait on a night that ran over five hours.
   Must be true: each of the night's two closing stages, the source check and the noon rates with the members, says in the log how many whole seconds it took. No price, check or order of work changes.
   Seen failing: on 30 Dec 2026 the night ran over five hours and on main these two stages are named as they begin but never timed, so their share of that time cannot be told. This was read from the night's program, not seen in a night's log.
   Done when: the named test runs a made-up night whose source check and noon rates with members each take a known time, and the log gives each stage that time.
