@@ -12,6 +12,7 @@ import random
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import Future, ProcessPoolExecutor
+from copy import copy
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -63,9 +64,9 @@ HEADER = (
 )
 #: THE MONEY PATH: the modules an order travels through, from a rule's decision to the record.
 PATH: tuple[ModuleType, ...] = (strategy, orders, broker, book, book_fills, day, kill)
-#: how a world's broker faults are dealt: changed with that way, so no night is set beside one
-#: dealt otherwise (RB-765); from 24 Dec each by the world's seed, day and the line's own orders
-DEALT = "seed, day, line's order count (#6822)"
+#: how a world's faults and things done are dealt: changed with that way, so no night is set
+#: beside one dealt otherwise (RB-765); faults by seed, day and line's orders, the rest by day
+DEALT = "seed, day, line's order count; things done by seed and day (RB-564)"
 WORLDS = range(100)  #: a night's worlds, each named by the number that seeds its every draw
 EVENTFUL = 8  #: of the mornings a desk is fit for it, one in so many has something done to it
 RULES = "the rules alone, on all the data"
@@ -301,28 +302,27 @@ def _break(life: _Life, on: date, agreed: bool) -> bool:
     return True
 
 
-def _plain(life: _Life, on: date) -> None:
-    """A day with no scenario."""
-    life.live(on)
-
-
 def eventful(rng: random.Random, left: int, owed: int) -> bool:
     """A fit morning has a scenario: the one-in-EVENTFUL draw, always made; forced when no
     more sessions are left than scenarios owed."""
     return rng.randrange(EVENTFUL) == 0 or left <= owed
 
 
-def _sessions(life: _Life) -> Iterable[tuple[int, date]]:
+def _sessions(life: _Life) -> Iterable[tuple[int, date, random.Random]]:
     """The days the life lives, in order, each with how many sessions are left, itself counted."""
     days = sorted({b.day for bs in life.market.values() for b in bs if b.day > life.began})
-    return zip(range(len(days), 0, -1), days, strict=True)
+    turn = copy(life.rng)  #: a stream of its own, for the order things wait their turn
+    for left, on in zip(range(len(days), 0, -1), days, strict=True):
+        life.rng.seed(f"{life.seed}/{on}")  #: the day's draws: the world and day alone
+        turn.seed(f"{life.seed}/{on}/turn")
+        yield left, on, turn
 
 
 def _live(life: _Life) -> None:
     """The life, day by day, and its reckoning; on one in EVENTFUL mornings, a thing is done."""
     census, pretend, todo = life.census, life.pretend, list[Event]()
     pretend.quiet = life.planted == NO_FAULT  #: no random fault from the first morning
-    for left, on in _sessions(life):
+    for left, on, turn in _sessions(life):
         census.now(DAY)
         morning(life, on)
         agreed = bool(life.records) and not life.records[-1].mismatches
@@ -332,7 +332,7 @@ def _live(life: _Life) -> None:
             continue
         weekend = life.planted not in ("", NO_FAULT) and THROUGH not in life.done  #: no draw
         if fit and (weekend or eventful(life.rng, left, len(todo) or len(EVENTS))):
-            todo = todo or life.rng.sample(EVENTS, len(EVENTS))
+            todo = todo or turn.sample(EVENTS, len(EVENTS))
             scenario, happen = (THROUGH, _through) if weekend else todo.pop()
             census.now(scenario)
             ran = happen(life, on) is not False  #: False: it could not run today, still owed
@@ -343,7 +343,7 @@ def _live(life: _Life) -> None:
             ran = owed[0][1](life, on) is not False  #: False: not set up today, still owed
             life.done |= {owed[0][0]} if ran else set()
         else:
-            _plain(life, on)
+            life.live(on)  #: a day with no scenario
     census.now(RECKONING)
     records, fills, reached = life.records, book.fills(life.desk), pretend.submitted()
     plain = [record for record in records if record.profit is not None]
