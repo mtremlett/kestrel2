@@ -31,28 +31,19 @@ from desk.day_parts import RECORDS as RECORDS
 from desk.day_parts import Record as Record
 from desk.day_parts import _alert as _alert
 from desk.day_parts import _bare as _bare
-from desk.day_parts import _barred as _barred
-from desk.day_parts import _due as _due
+from desk.day_parts import _barred, _due, _unreached, _unread
 from desk.day_parts import _row as _row
-from desk.day_parts import _unreached as _unreached
-from desk.day_parts import _unread as _unread
 from desk.day_parts import _watch as _watch
 from desk.day_parts import records as records
 from desk.day_parts import standing as standing
-from desk.day_send import _answer as _answer
+from desk.day_send import _answer, _working, resting, resting_since, rule_refusal, sold_refusal
 from desk.day_send import _holders as _holders
 from desk.day_send import _send as _send
-from desk.day_send import _working as _working
 from desk.day_send import refusal as refusal
-from desk.day_send import resting as resting
-from desk.day_send import resting_since as resting_since
-from desk.day_send import rule_refusal
-from desk.day_send import sold_refusal as sold_refusal
-from desk.day_told import _blocked_week as _blocked_week
+from desk.day_told import _blocked_week, bank_rates
 from desk.day_told import _currency as _currency
 from desk.day_told import _interest as _interest
 from desk.day_told import _peak_fall as _peak_fall
-from desk.day_told import bank_rates
 from desk.day_zoo import _stand_down as _stand_down_zoo
 from desk.day_zoo import _yields as _yields
 from desk.day_zoo import _zoo as _zoo
