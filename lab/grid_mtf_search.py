@@ -14,8 +14,8 @@ import numpy as np
 
 from desk import bars as store
 from desk.spans import EPOCH, Timed
-from lab import cell, grid_mtf, history_bars, ticker_page, universe
-from lab.grid_search import LEG, Trade, day_of, trades_of
+from lab import cell, grid_mtf, history_bars
+from lab.grid_search import LEG, Trade, day_of, find, trades_of
 from lab.presets import STOP_BLOCKS, Overlay
 
 
@@ -130,13 +130,9 @@ def _best_said(found: Searched, hours: Sequence[Timed]) -> str:
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     """`python -m lab.grid_mtf_search VUSA`: the forty-two pairs under his three stops over the
-    line's hours and its daily closes as traded, none after `SEALED_TO`, every try in one file.
-    A listed or watched symbol keeps its own market; any other name is read as a ticker page's."""
+    line's hours and its daily closes as traded, none after `SEALED_TO`, every try in one file."""
     (symbol,) = argv
-    listed = (*universe.UNIVERSE, *universe.WATCHLIST)
-    named = [each for each in listed if each.symbol == symbol]
-    line = named[0] if named else ticker_page.find(symbol)
-    home = Path(env["KESTREL2_DATA"])
+    home, line = Path(env["KESTREL2_DATA"]), find(symbol)
     path = history_bars.database(home)
     sealed = datetime.combine(history_bars.SEALED_TO + timedelta(1), time(), UTC)
     hours = store.timed(path, line, "1h", EPOCH, sealed)

@@ -47,14 +47,19 @@ def test_the_pairs_command_answers_for_a_held_line_off_the_research_list(
 def test_the_hourly_pairs_are_asked_of_a_held_line_off_the_research_list(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Found, it is refused only for want of bars; a listed bare name stays on its own market."""
+    """Found, it is refused only for want of bars; `.L` asks London, a bare name New York first."""
     asked: list[Line] = []
-    monkeypatch.setattr(grid_mtf_search.store, "timed", lambda _, line, *__: asked.append(line))
+
+    def no_hours(_: Path, line: Line, *__: object) -> list[Timed]:
+        asked.append(line)
+        return []
+
+    monkeypatch.setattr(store, "timed", no_hours)
     monkeypatch.setattr(history_bars.Daily, "traded", lambda *_: [])
     env = {"KESTREL2_DATA": str(tmp_path)}
-    for typed in ("SMGB", "iii.L", "III"):  # SMGB: held, off the list; III: New York's too
+    for typed in ("SMGB", "iii.L", "III"):  # SMGB: off the list; III: on both markets
         with pytest.raises(ValueError, match="before the sealed year"):
             grid_mtf_search.main([typed], env)
-    assert [f"{ln.venue}:{ln.symbol}" for ln in asked] == ["LSE:SMGB", "LSE:III", "LSE:III"]
+    assert [f"{ln.venue}:{ln.symbol}" for ln in asked] == ["LSE:SMGB", "LSE:III", "US:III"]
     with pytest.raises(ValueError, match="NOSUCHNAME"):
         grid_mtf_search.main(["NOSUCHNAME"], env)
