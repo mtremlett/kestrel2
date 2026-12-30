@@ -45,7 +45,8 @@ def asked(
 ) -> Top:
     """The broker's daily bars before day of each line of the night, one venue at a time. The copies
     with dividends in are the archive's (the indexes and currencies are kept apart). A line given up
-    on is refused as not reached, so it is asked again and its reason is on record."""
+    on is refused as not reached, so it is asked again and its reason is on record. After each
+    conversation the log says how many of this asking's lines are done."""
     want = sorted(
         (x for x in lines if not x.adjusted),
         key=lambda x: x.venue,
@@ -57,7 +58,7 @@ def asked(
         for at in range(0, len(lot), history.MOST)
     ]
     got: Top = {}
-    silent, began = 0, clock()
+    silent, done, began = 0, 0, clock()
     for batch in batches:
         why = "it fell silent" if silent >= SILENT_RUN else ""
         why = why or ("the night's asking time was spent" if clock() - began >= seconds else "")
@@ -71,6 +72,9 @@ def asked(
         else:
             silent = 0
         got |= answers
+        done += len(batch)
+        sys.stdout.write(f"broker: {done} of {len(want)} lines asked" + chr(10))
+        sys.stdout.flush()
     return got
 
 
