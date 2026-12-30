@@ -6,7 +6,7 @@ import runpy
 import sys
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 from desk import venues
-from desk.lines import TAG, Line
+from desk.lines import POUND, TAG, Line
 from desk.store import Bar
 from lab import (
     block_weights,
@@ -792,6 +792,9 @@ def test_a_jump_in_a_fund_a_card_only_reads_is_refused_as_one_in_the_fund_it_hol
     assert got == {"": (), "IEF": ("IEF" + TAG,), "GLD": ("GLD" + TAG,)}
 
 
+DEARER = date(2003, 6, 2)  #: from here a planted pound buys 1.25 dollars, before it 1.60
+
+
 def _london(store: Store) -> None:
     """One London fund planted beside the made-up New York funds, on London's own sessions."""
     days = venues.sessions("LSE", FIRST, LAST)
@@ -802,6 +805,9 @@ def _london(store: Store) -> None:
         for d, o, c in zip(days, opens, closes, strict=True)
     ]
     store.held["VUSA" + TAG] = store.held["VUSA"]
+    new_york = venues.sessions("US", FIRST - timedelta(5), LAST)
+    each = [Decimal("1.6") if d < DEARER else Decimal("1.25") for d in new_york]
+    store.held[POUND.symbol] = [Bar(d, r, r, r, r, 0) for d, r in zip(new_york, each, strict=True)]
 
 
 def test_a_row_of_london_funds_is_answered_on_london_sessions(cards: Path, store: Store) -> None:
@@ -817,7 +823,8 @@ def test_a_row_of_london_funds_is_answered_on_london_sessions(cards: Path, store
         own = [b for b in store.held["VUSA"] if b.day == day][0]
         assert fed.closes[k, 1] == round(own.close * 100)
         earlier = [b for b in store.held["SPY" + TAG] if b.day < day][-1]
-        assert fed.closes[k, 0] == round(earlier.close * 100)
+        rate = [b for b in store.held[POUND.symbol] if b.day < day][-1].close
+        assert abs(fed.closes[k, 0] - float(earlier.close * 100 / rate)) <= 1
     with pytest.raises(card_board.Waits, match="two markets"):
         _write(cards, "mixed", fund='SPY", "VUSA', fill="same_close")
         card_board.read("mixed", store)
@@ -853,3 +860,23 @@ def test_a_london_fund_whose_rule_reads_new_york_alone_is_answered(
     del store.held["GLD"][-40]
     with pytest.raises(card_board.Waits, match="GLD"):
         card_board.read("l2", store)
+
+
+def test_a_move_of_the_pound_moves_new_yorks_columns_and_never_the_london_funds(
+    cards: Path, store: Store
+) -> None:
+    """The day after the dollar rises by 28 in the 100 the cash fund, still in dollars, is worth as
+    much more in pounds and the London fund shows its own close; with no rate the row waits."""
+    _write(cards, "l3", fund="VUSA", fill="same_close")
+    _london(store)
+    fed = card_board.read("l3", store)
+    at = next(k for k, day in enumerate(fed.days) if day > DEARER)
+    assert fed.closes[at, 2] / fed.closes[at - 1, 2] == pytest.approx(1.28, abs=0.002)
+    own = {b.day: b.close for b in store.held["VUSA"]}
+    assert [fed.closes[k, 1] for k in (at - 1, at)] == [
+        round(own[fed.days[k]] * 100) for k in (at - 1, at)
+    ]
+    assert "in pounds" in fed.said
+    del store.held[POUND.symbol]
+    with pytest.raises(card_board.Waits, match="pound"):
+        card_board.read("l3", store)

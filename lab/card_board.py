@@ -25,7 +25,7 @@ from numpy.typing import NDArray
 from desk import venues
 from desk.lines import TAG, Line
 from desk.store import Bar
-from lab import card_freeze, card_rows, judge_strategies, universe
+from lab import card_freeze, card_rows, judge_strategies, ladder, universe
 from lab.bills import RATE_LINE
 from lab.card_dates import Window
 from lab.card_rows import Row
@@ -132,6 +132,7 @@ def read(name: str, door: Door) -> Fed:
         np.column_stack([*(_pence(grid[f], days, of) for f in lines[:-1]), cash[n]])
         for n, of in enumerate(("close", "open"))
     )
+    closes, opens = _in_pounds((closes, opens), lines, days, door, market)
     if row.fill == "next_open":
         for fund in lines:  #: SPY and cash too: they stand in the same grid of fills
             _opens(fund, held[fund], _bars(door, fund, False))
@@ -199,7 +200,7 @@ def _said(row: Row, days: Sequence[date]) -> str:
     falls = "".join(f"; {f} gains as its index falls, one for one each day" for f in _inverse(row))
     london = ""
     if _market(row) == "LSE":
-        london = "; the market and cash on their earlier New York closes"
+        london = "; in pounds, all of New York at its close and the pound's of an earlier day"
     return (
         f"; {form}on {', '.join(row.lines)} from {days[0]} to {days[-1]}, decided on {signal}prices"
         f" {prices}, traded at {TRADED_AT[row.fill]}, gains with dividends"
@@ -259,6 +260,24 @@ def _start(fund: str, bars: Sequence[Bar], market: str) -> date:
     if not _aligned(fund, market):
         return bars[0].day
     return venues.sessions(market, bars[0].day + timedelta(1), bars[0].day + timedelta(14))[0]
+
+
+def _in_pounds(
+    grids: tuple[Grid, Grid], funds: Sequence[str], days: Sequence[date], door: Door, market: str
+) -> tuple[Grid, Grid]:
+    """A London row's prices in pounds, each day's: a dollar one at the ladder's one rate, from the
+    pound's last close before that day. A New York row's stay as they are, in dollars."""
+    if market != "LSE":
+        return grids
+    try:
+        rates = ladder.rates(lambda line, _: door(line))
+        dollar = np.array([float(rates[day]) for day in days])
+    except (KeyError, ValueError) as why:
+        raise Waits(f"{WAITS}a pound's price in dollars is not held: {why}") from why
+    own = {ln.symbol for ln in universe.UNIVERSE if (ln.venue, ln.currency) == ("LSE", "GBP")}
+    each = np.column_stack([dollar**0 if fund in own else dollar for fund in funds])
+    closes, opens = (np.rint(grid * each).astype(np.int64) for grid in grids)
+    return closes, opens
 
 
 def _new_york(own: Series, signals: Series, first: date, end: date) -> None:
