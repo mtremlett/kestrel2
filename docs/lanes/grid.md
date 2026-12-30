@@ -774,3 +774,10 @@ A symbol is looked up in the research list, then his held lines; the first match
 name on neither is refused. grid-week's held restart, his words "always go with recommended":
 restart the grid week job from current main, re-date its wait to restart + 7 days. Runner ops and
 docs/PLAN.md, neither this lane's; not done, left to the runner.
+
+### 2026-12-30 — the settings sweep takes any held or watched line (RB-1206)
+
+`grid_search.find` (moved from `ticker_page`, still the one home of a typed name) picks the line,
+so `3lgo.l` and `3LGO` sweep one file. The ruling handed with it, taken by his words "always go with
+recommended": restart the grid week job on current main, re-date grid-week's wait to the restart
+date plus seven days. It needs the runner's folder and docs/PLAN.md, neither a lane's: not done.
