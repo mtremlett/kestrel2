@@ -32,7 +32,7 @@ def _bars() -> list[Bar]:
     return out
 
 
-def test_the_combination_search_runs_on_a_held_line_off_the_research_list(
+def test_a_held_line_off_the_research_list_has_its_combinations_searched(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert HELD not in universe.UNIVERSE
