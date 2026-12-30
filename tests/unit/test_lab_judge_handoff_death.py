@@ -100,44 +100,53 @@ def test_a_dear_paper_account_is_stopped_for_good(
     assert _handed(root) == []
 
 
-def test_a_tickets_own_buy_is_stopped_by_its_lines_but_never_on_its_cost_or_a_doubted_price(
+def test_a_tickets_own_buy_is_stopped_by_its_fall_alone_never_its_costs_or_a_doubted_price(
     home: Path,  # noqa: F811 - the fixture above
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """One share bought as the desk's round names it: dear, then on a price that jumped, then
-    fallen past its line."""
+    """One share bought as the desk's round names it, past every line but the fall's: its price
+    still, then a hundredth of itself (pence read as pounds), then three tenths down."""
     root = home / ROOT
     _answer(home, Verdict.REFUSED, ("luck",), 2.0, name=DUAL)
     monkeypatch.setattr(judge_top, "on_trial", lambda *_: (DUAL,))
-    dear = replace(WIDE, cost=kill_board.CostLine(1e-9, 8e-10, WROTE))
-    _lines(root, WIDE, dear)
+    tight = kill_board.Board(
+        kill_board.Deaths(0.001, 0.0006, WROTE),  #: under what one share costs to buy
+        kill_board.CostLine(1e-9, 8e-10, WROTE),
+        kill_board.TurnoverLine(1e-9, 5e-10, WROTE),
+        kill_board.IndexLine(-1.0, -1.0, WROTE),
+    )
+    _lines(root, WIDE, tight)
+
+    def at(times: str) -> judge_handoff.Door:
+        """The planted prices, VUSA's last close moved so many times."""
+
+        def door(line: Line) -> list[Bar]:
+            *before, last = _door(line)
+            moved = last.close * (Decimal(times) if line.symbol == "VUSA" else 1)
+            return [*before, replace(last, close=moved)]
+
+        return door
+
     assert judge_handoff.main(home, _door, AFTER) == 0
     assert "on its ticket" not in capsys.readouterr().out
     assert "no fill yet" in judge_top.paper(root, DUAL)
     order = f"{DAY:%Y%m%d}-{tickets.FRONT}{DUAL}-VUSA"
     book._record(root, [Fill("VUSA2.01", order, "VUSA", 1, Decimal(100), DAY)])
     assert judge_handoff.main(home, _door, AFTER) == 0
-    assert _handed(root) == [DUAL], "stopped by a cost line made at another fund's price"
+    assert _handed(root) == [DUAL], "stopped with its price where it was bought"
     assert f"{DUAL}: bought on its ticket" in capsys.readouterr().out
     assert "no fill yet" not in judge_top.paper(root, DUAL)
 
-    def jumped(line: Line) -> list[Bar]:
-        """VUSA's last close a hundredth of itself: pence read as pounds."""
-        bars = list(_door(line))
-        if line.symbol == "VUSA":
-            bars[-1] = replace(bars[-1], close=bars[-1].close / 100)
-        return bars
-
-    _lines(root, WIDE, replace(dear, fall=kill_board.Deaths(1e-9, 8e-10, WROTE)))
-    assert judge_handoff.main(home, jumped, AFTER) == 0
+    assert judge_handoff.main(home, at("0.01"), AFTER) == 0
     (one,) = tickets.handed(root).tickets
     assert one.late == DAY, "its last lines are not kept, dated"
     assert f"{DUAL}: not stopped, not set beside its death lines: VUSA" in capsys.readouterr().out
     assert not (root / death_watch.DEATH_STOPS).exists(), "stopped for good on a doubted price"
 
-    assert judge_handoff.main(home, _door, AFTER) == 0
+    assert judge_handoff.main(home, at("0.7"), AFTER) == 0
     assert _handed(root) == [], "a ticket's own buy past its fall line kept its ticket"
     said = capsys.readouterr().out
     assert f"{DUAL}: no ticket, stopped on {DAY}: fall line" in said
-    assert "paper fell" in said
+    assert "paper fell 30.0%, past the line 0.1%" in said
+    assert "paper paid" not in said
