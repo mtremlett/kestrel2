@@ -511,20 +511,6 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 <!-- cards: money -->
 
-
-
-**Lane objective:** the kill switch, by his ruling of 13 November ("kill switch first"):
-one command stops all new orders and cancels the open ones, the desk says so, and the drill
-is run against the pretend broker (the step below, EMG-02). The paper lane sends no order
-until it is drilled. Cancelling is a sixth question of any broker (`broker.Broker`), so the
-paper adapter answers it too. After it, in order: the costs whole in the desk's one cost model
-(`desk/orders.py`): what a sale itself costs, and spread and slippage on both legs, the
-stop's sale included, each a stated assumption recorded in `docs/DECISIONS.md`; the rungs
-lane waits for them too. Then the day's record (`day.run`), once the data lane has put
-each line's UK tax on the line: scenes 6 and 7 read the same record, so they pass together
-(`docs/DECISIONS.md`, the money lane's). The pretend broker, the send path, the book, the
-day's trading and reconciliation are built, and any broker can stand behind them.
-
 - [x] **A SimCity day costs the same however many days lie behind it, in the rules' replays too**
       {id: money-replay-copy-flat; files: desk/strategy.py, tests/unit/test_strategy.py; check: tests/unit/test_strategy.py::test_keeping_a_rule_for_tomorrow_costs_the_same_whatever_the_days_behind}
 - [x] The pretend broker: fills at the day's prices, rejects, partial fills, disconnection,
