@@ -8,6 +8,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -113,17 +114,46 @@ def _refused(home: Home, on: date, why: str, blocker: Blocker = Blocker.GATE) ->
     ]
 
 
+def _closing(home: Home) -> None:
+    """Gold's ticket filling at the close, on a day that opens at 49 and closes at 51."""
+    path = home.root / tickets.TICKETS_ON
+    kept = json.loads(path.read_text(encoding="utf-8"))
+    kept["tickets"][0]["fills_at"] = "close"
+    path.write_text(json.dumps(kept), encoding="utf-8")
+    moved = Bar(DAYS[1], Decimal(49), Decimal(52), Decimal(48), Decimal(51), 10**7)
+    home.broker._bars["SGLN", DAYS[1]] = moved
+
+
+def test_a_close_buyers_ticket_is_sent_one_share_for_the_close_and_not_refused(home: Home) -> None:
+    """Part of RB-1034: a ticket that fills at the close goes through the one send as one share
+    for the close, under every gate as any ticket, and is never refused for its moment."""
+    _closing(home)
+    (sent,) = home.round(DAYS[1])
+    assert (sent.filled, sent.asked, sent.blocker, sent.reason) == (1, 1, None, None)
+    assert home.broker.submitted() == (ID,)
+    assert home.broker.resting_stops() == {"SGLN": (1, stop_under(GOLD, Decimal(50)))}
+    assert [f.price for f in book.fills(home.root)] == [Decimal(51)]  #: not the open, 49
+
+
+class _Account:
+    """A broker that is not the pretend one, as the paper account is not."""
+
+    def __init__(self, inner: Pretend) -> None:
+        self.inner = inner
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self.inner, name)
+
+
 def test_a_close_buyers_ticket_is_not_bought_at_the_next_open_and_says_why_by_name(
     home: Home,
 ) -> None:
-    """Part of RB-1034: a strategy that buys at the close it decided on is never bought at the
-    next open as if it were another strategy; the round names it, its moment and the reason, and
-    sends nothing."""
-    row = {"strategy": "dual-momentum", "tier": "passed", "symbols": ["SGLN"], "answer": ANSWER}
-    row |= {"judged": tickets.DOLLARS, "fills_at": "close"}
-    words = json.dumps({"day": DAYS[0].isoformat(), "tickets": [row]})
-    (home.root / tickets.TICKETS_ON).write_text(words, encoding="utf-8")
-    _refused(home, DAYS[1], "buys at the close")
+    """Part of RB-1034: an account that cannot yet send for the close is never sent it, to
+    fill at once as another strategy would; the round says so by the order's name."""
+    _closing(home)
+    home.broker = cast(Pretend, _Account(home.broker))
+    _refused(home, DAYS[1], f"{ID}: not sent, this account cannot yet")
+    assert ID not in book.reached(home.root)  #: it never left the desk
     assert dict(home.broker.holdings()) == {}
 
 

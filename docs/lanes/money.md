@@ -798,3 +798,5 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 
 ### 2026-12-30 - one message for a look's RSI and CCI (RB-1146)
 - Over Telegram's length, whole holding lines go on to a second message (options: one message, cut: readings lost yet counted as told). An unread span stays its own message. Check: tests/unit/test_t212_watch_one_message.py.
+
+- 30 December (RB-1034). A close buyer's ticket is now sent marked for the close. The paper account (`desk/placing.py`, the paper lane's) still sends every order without a limit at the market, at once, so `desk/tickets.py` sends a close ticket to the pretend broker alone and refuses it elsewhere by name, until the account can send for the close and wait for it. Options: send it at the market (rejected: another strategy than the one judged); refuse it (taken).
