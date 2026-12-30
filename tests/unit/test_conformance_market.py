@@ -86,14 +86,14 @@ def test_a_whole_london_run_ends_well_with_new_yorks_leftover_still_in_the_book(
 def test_a_leftover_share_its_sale_cannot_sell_sits_out_its_own_line_and_the_run_tests_the_next(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """An earlier London run left 1 EQQQ and the sale that settles it goes unfilled, as VUSA's did
-    at 08:45 and 08:53 on 21 Dec: EQQQ sits out, named, and London's run trades ISF, never EQQQ;
+    """An earlier London run left 1 ISF and the sale that settles it goes unfilled, as VUSA's did
+    at 08:45 and 08:53 on 21 Dec: ISF sits out, named, and London's run trades EQQQ, never ISF;
     the leftover stays in the tests' book, a difference the paper day still reads."""
-    root, name = tmp_path / "conformance", "20261113-conf8lse0853-EQQQ"
+    root, name = tmp_path / "conformance", "20261113-conf8lse0853-ISF"
     test_conformance._world(monkeypatch)
-    vuag = paper.Holding("DU1", "EQQQ", "STK", "GBP", Decimal(1))
+    vuag = paper.Holding("DU1", "ISF", "STK", "GBP", Decimal(1))
     monkeypatch.setattr(paper, "whole", lambda _door: paper.Account((vuag,), ()))
-    book._record(root, [Fill("e1", name, "EQQQ", 1, Decimal(0), test_conformance.FRI)])
+    book._record(root, [Fill("e1", name, "ISF", 1, Decimal(0), test_conformance.FRI)])
     sent, real = list[str](), book.send
 
     def send(at: Path, to: Broker, order: Order | Sale, room: Settings) -> Any:
@@ -106,26 +106,26 @@ def test_a_leftover_share_its_sale_cannot_sell_sits_out_its_own_line_and_the_run
     good = test_conformance._run(tmp_path, test_conformance.MON, "london")
     said = capsys.readouterr().out
     assert good == 0, said
-    assert "steps done on ISF" in said and "EQQQ" in said, "the line sat out is named"
-    assert not [x for x in sent if "EQQQ" in x and "conf8" not in x], "no run order names EQQQ"
-    assert book.positions(root).get("EQQQ") == 1
+    assert "steps done on EQQQ" in said and "ISF" in said, "the line sat out is named"
+    assert not [x for x in sent if "ISF" in x and "conf8" not in x], "no run order names ISF"
+    assert book.positions(root).get("ISF") == 1
 
 
 def test_an_earlier_runs_leftover_share_sits_its_line_out_named_and_the_run_tests_the_next_line(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """21 Dec: one VUSA share a died run left, its sale unfilled, stopped every London order test
-    all morning. One share an earlier run's own book still holds on ISF, the broker holding it
-    too: London's run sends no order on ISF, tests EQQQ, and its line names ISF sat out with
+    all morning. One share an earlier run's own book still holds on EQQQ, the broker holding it
+    too: London's run sends no order on EQQQ, tests ISF, and its line names EQQQ sat out with
     its share still held, a fault (the run reads failed), never hidden."""
     test_conformance._world(monkeypatch)
     real_positions, real_send = book.positions, book.send
 
     def positions(root: Path, *upto: date) -> dict[str, int]:
-        return {"ISF": 1} if root == tmp_path / "conformance" else real_positions(root, *upto)
+        return {"EQQQ": 1} if root == tmp_path / "conformance" else real_positions(root, *upto)
 
     monkeypatch.setattr(book, "positions", positions)
-    held = paper.Account((paper.Holding("DU1", "ISF", "STK", "GBP", Decimal(1)),), ())
+    held = paper.Account((paper.Holding("DU1", "EQQQ", "STK", "GBP", Decimal(1)),), ())
     monkeypatch.setattr(paper, "whole", lambda _door=None: held)
     sent: list[str] = []
 
@@ -138,7 +138,7 @@ def test_an_earlier_runs_leftover_share_sits_its_line_out_named_and_the_run_test
     assert good == 1, "a leftover is a fault until it is cleared"
     out = capsys.readouterr().out
     assert "NOT BEGUN" not in out, f"one line's leftover never stops the whole run: {out}"
-    assert any(s.endswith(" EQQQ") for s in sent), f"the next line is tested: {sent}"
-    tested = [s for s in sent if s.endswith(" ISF") and "-conf8" not in s]  #: but its own sale
+    assert any(s.endswith(" ISF") for s in sent), f"the next line is tested: {sent}"
+    tested = [s for s in sent if s.endswith(" EQQQ") and "-conf8" not in s]  #: but its own sale
     assert not tested, f"no order of the run's test on the line sat out: {sent}"
-    assert "ISF sat out: an earlier run's own 1 still held" in out, out
+    assert "EQQQ sat out: an earlier run's own 1 still held" in out, out

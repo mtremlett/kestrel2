@@ -23,8 +23,8 @@ def test_within_five_sessions_the_unseeded_order_test_sends_a_limit_it_then_canc
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _store(monkeypatch, _fetch)
-    days = venues.sessions(ISF.venue, date(2027, 1, 11), date(2027, 1, 15))
-    runs = [parts.plan([ISF, EQQQ], SPY, day, FX, STAMP, HOME) for day in days]
+    days = venues.sessions(EQQQ.venue, date(2027, 1, 11), date(2027, 1, 15))
+    runs = [parts.plan([EQQQ, ISF], SPY, day, FX, STAMP, HOME) for day in days]
 
     assert len(runs) == 5
     assert any(run.rest is not None and 4 in run.draw for run in runs)

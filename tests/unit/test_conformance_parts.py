@@ -39,6 +39,6 @@ def test_a_kept_tape_replays_against_the_pretend_and_a_step_it_answers_otherwise
 
     keep(words)
     assert conformance.replay(run, tape) == []
-    held = f"done; fills: none; held: EQQQ {run.second.quantity}; stops: none"
+    held = f"done; fills: none; held: ISF {run.second.quantity}; stops: none"
     keep({**words, conformance_parts.TRIGGER: held})
     assert conformance.replay(run, tape) == [conformance_parts.TRIGGER]
