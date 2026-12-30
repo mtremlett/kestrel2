@@ -65,6 +65,7 @@ from desk import (
     venues,
 )
 from desk import conformance_tape as tape
+from desk.balanced import BALANCED_LINES
 from desk.conformance_parts import (
     BOUGHT,
     NO_FILL,
@@ -354,13 +355,15 @@ def _plain(
 ) -> list[Line]:
     """The venue's lines open to retail that the desk neither holds nor has an order on, and none
     sat out: no order of the run names a line whose leftover's sale went unfilled. The geared ones
-    are offered beside the plain ones, never in their place: no plain line free, none at all."""
+    are offered beside the plain ones, never in their place: no plain line free, none at all. The
+    plain holding's four lines are never the run's, held or not (RB-1041)."""
     free = [
         line
         for line in listed
         if (line.venue, line.retail) == fits
         if listed[line].contract not in busy and paper.own(line) not in held
         if line.symbol not in _sat(aside)
+        if line.symbol not in {x.symbol for x in BALANCED_LINES}
     ]
     return free if any(line.leverage == 1 for line in free) else []
 
