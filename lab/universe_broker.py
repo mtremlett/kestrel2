@@ -160,24 +160,32 @@ def tickets_first(
     """The night's lines, the tickets' own first: they are asked of the broker alone, and once the
     caller has kept each (filling parked) their copies with dividends in are refreshed (`copies`,
     giving the lines whose copy was not kept) and how many are final is said, before any other is
-    asked."""
-    first = tickets(lines)
-    if first:
-        ask(first)
-        yield from first
-        bad = copies(first)
-        late = [ln.symbol for ln in first if ln in parked or not _last_held(path, day, ln)]
-        late += [
-            f"{ln.symbol} (its copy with dividends)"
-            for ln in first
-            if (ln.symbol, ln.venue) in bad and ln.symbol not in late
-        ]
-        said = f"tickets' lines final: {len(first) - len(late)} of {len(lines)} lines of the night"
-        said += f"; not final: {', '.join(late)}" if late else ""
-        say(said)
-    rest = [ln for ln in lines if ln not in first]
-    ask(rest)
-    yield from rest
+    asked, and the whole minutes since this call, made as the night starts."""
+    began = time.monotonic()
+
+    def ordered() -> Iterator[Line]:
+        first = tickets(lines)
+        if first:
+            ask(first)
+            yield from first
+            bad = copies(first)
+            late = [ln.symbol for ln in first if ln in parked or not _last_held(path, day, ln)]
+            late += [
+                f"{ln.symbol} (its copy with dividends)"
+                for ln in first
+                if (ln.symbol, ln.venue) in bad and ln.symbol not in late
+            ]
+            said = f"tickets' lines final: {len(first) - len(late)} of {len(lines)}"
+            said += " lines of the night"
+            said += f"; not final: {', '.join(late)}" if late else ""
+            say(said)
+            took = int((time.monotonic() - began) // 60)
+            say(f"night: the tickets' lines were final {took} min after the start")
+        rest = [ln for ln in lines if ln not in first]
+        ask(rest)
+        yield from rest
+
+    return ordered()
 
 
 def _last_session(line: Line, day: date) -> date:

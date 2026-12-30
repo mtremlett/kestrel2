@@ -54,3 +54,25 @@ def test_the_nights_log_names_each_stage_how_far_it_is_and_where_the_time_went(
     assert "night: refresh: 2 of 3 lines done\n" in before_third[0]
     assert "night: refresh asked the archive for 18 min\n" in out
     assert "night: refresh took 1140 s\n" in out
+
+
+def test_the_nights_log_says_how_many_minutes_after_its_start_the_tickets_lines_were_final(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The tickets' line takes 42 minutes at the archive, the other line ten hours."""
+    ticket = universe_broker.tickets(universe.UNIVERSE)[0]
+    other = next(x for x in universe.SP500 if not universe_broker.tickets([x]))
+    now = [1000.0]
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
+    before_other: list[str] = []
+
+    def archive(line: Line, day: date) -> tuple[Bar, ...]:
+        if line == ticket:
+            now[0] += 42 * 60.0
+        if line == other:
+            before_other.append(capsys.readouterr().out)
+            now[0] += 36000.0
+        return _bars(line, day)
+
+    universe.nightly(tmp_path, date(2026, 11, 13), (other, ticket), archive)
+    assert "night: the tickets' lines were final 42 min after the start\n" in before_other[0]
