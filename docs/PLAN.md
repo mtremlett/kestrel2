@@ -489,6 +489,16 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Seen failing: on 29 Dec 2026 the long database held none of the four, though it held the American ten-year yield.
   Done when: the test runs one evening against a made-up source and finds all four asked for and kept.
   {id: data-uk-overnight-rate-and-us-curve-points-are-collected; outcome: ag; goal: AG; files: desk/collector.py, tests/unit/test_collector.py, tests/unit/test_collector_rates.py; evidence: his-2026-12-22; check: tests/unit/test_collector_rates.py::test_the_uk_overnight_rate_and_the_us_curve_points_are_kept}
+- [ ] **The store check counts the days a free source kept with no trade between two traded days** Part of RB-1108. The fund 5QQQ, which the desk trades, holds a free-source day with no trade and a price no market made, and nothing says how many more such days there are.
+  Must be true: the store check says how many daily prices from a free source show no trade while the day held before and the day held after both traded, and names the first few with their dates. A day the broker gave is not counted. It only tells: no price changes and the check does not fail on it.
+  Seen failing: on 28 Dec 2026 a scan found 5QQQ on 24 Oct 2025 held from the free archive with no trade, at about a quarter above the days beside it, and no check had named it.
+  Done when: the test keeps a free-source day with no trade between two traded days, sees it counted and named with its date, then keeps the same day as the broker's and sees nothing said.
+  {id: data-store-check-counts-free-days-with-no-trade; outcome: ag; goal: AG; files: lab/store_hot.py, tests/unit/test_lab_store_hot_no_trade_days.py; evidence: his-2026-12-23; check: tests/unit/test_lab_store_hot_no_trade_days.py::test_the_store_check_counts_and_names_free_days_with_no_trade_between_traded_days}
+- [ ] **One command names each day whose opening price with dividends in is false, for any American fund asked** Part of RB-1104. Strategies for falling markets buy at the next open and are refused for a handful of bad opening prices, and nobody can list the days that need asking again.
+  Must be true: asked for a fund, the command names every day whose opening price with dividends in is outside that day's range, or does not stand to the close as the traded open stands to the traded close within two in a hundred, and says so plainly when there is none. It reads only and changes no price.
+  Seen failing: on 28 Dec 2026 the strategy board refused rows on SH for 3 bad opening prices, and on FXY and UUP for 1 each, naming only the first day it met.
+  Done when: the test keeps a made-up fund with one false opening price, asks the command and reads that one date, then mends the price and reads that there is none.
+  {id: data-command-names-each-funds-false-opening-prices; outcome: ag; goal: AG; files: lab/universe_history.py, tests/unit/test_lab_universe_history_opens.py; evidence: his-2026-12-23; check: tests/unit/test_lab_universe_history_opens.py::test_the_command_names_each_false_opening_price_with_dividends_in}
 
 ## Phase 2 — the money path, in simulation
 
