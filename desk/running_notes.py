@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import csv
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -15,7 +15,7 @@ from typing import NamedTuple
 from desk import book, intraday, messenger, paper
 from desk.lines import Line
 from desk.messenger_parts import Mail
-from desk.orders import Settings
+from desk.orders import REAL_MONEY_LINES, Settings
 from desk.store import Bar
 
 NOTES, HEAD = "running.csv", ("at", "what", "words")
@@ -40,7 +40,7 @@ class Desk:
     """All a step is given beside the moment: the desk's records, and its doors out."""
 
     root: Path  #: where the ledger, the checks, the switch, the records and the messages are
-    room: Settings
+    room: Settings  #: past any door but the paper one, held to REAL_MONEY_LINES lines
     post: messenger.Post  #: the door to his phone
     #: A day's pounds per unit of each currency: the same answer at every asking.
     rates: Callable[[date], Mapping[str, Decimal]]
@@ -60,7 +60,12 @@ class Desk:
     zoo: bool = False  #: whether the zoo's rules trade on paper too (ZOO_ON): OFF unless set
 
     def __post_init__(self) -> None:
-        """A day's rates are fixed at their first record: later steps price at the kept ones."""
+        """A day's rates are fixed at their first record: later steps price at the kept ones.
+        A door that is not the paper Gateway's own is real money (command.on_paper), whose room
+        holds five lines whatever it was given: twenty is paper's alone (his 27 Dec)."""
+        if type(self.door) is not paper.Door:
+            lines = min(self.room.lines, REAL_MONEY_LINES)
+            object.__setattr__(self, "room", replace(self.room, lines=lines))
         fetch, root = self.rates, self.root
 
         def first(day: date) -> Mapping[str, Decimal]:

@@ -38,7 +38,7 @@ def test_a_buy_is_250_pounds_on_its_own_line_and_an_eleventh_is_refused(tmp_path
         book.send(tmp_path, broker, order, incubation.SMALL)
     assert set(incubation.held(tmp_path)) == set("ABCDEFGHIJ")
     with pytest.raises(Refused, match="10 open"):
-        incubation.buy(tmp_path, _decision("r", "C"), LINES[10], ten, Decimal(1), None)
+        incubation.buy(tmp_path, _decision("r", "K"), LINES[10], ten, Decimal(1), None)
 
 
 def test_a_pass_rule_is_untouched() -> None:

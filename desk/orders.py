@@ -67,7 +67,8 @@ STALE_BARS = 2
 #: buy decided on this session or later; an earlier buy keeps the size its room gave it.
 ONE_SHARE_FROM = date(2026, 12, 22)
 #: The most lines held at once with real money (his 13 Nov ruling); on paper four times that
-#: (his 27 Dec, RB-1043), still a fifth of the capital a line.
+#: (his 27 Dec, RB-1043), still a fifth of the capital a line. The desk's room is held to the five
+#: by running_notes.Desk at any door but the paper one.
 REAL_MONEY_LINES = HOLDINGS
 PAPER_LINES = 4 * REAL_MONEY_LINES
 
