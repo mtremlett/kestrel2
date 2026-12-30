@@ -180,7 +180,8 @@ def tickets_first(
             said += f"; not final: {', '.join(late)}" if late else ""
             say(said)
             took = int((time.monotonic() - began) // 60)
-            say(f"night: the tickets' lines were final {took} min after the start")
+            ended = f"pass ended, {len(late)} of them not final," if late else "lines were final"
+            say(f"night: the tickets' {ended} {took} min after the start")
         rest = [ln for ln in lines if ln not in first]
         ask(rest)
         yield from rest
