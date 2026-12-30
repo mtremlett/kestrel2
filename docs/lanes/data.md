@@ -471,3 +471,10 @@ Decided on his standing ruling ("always go with recommended"). Options: (a) save
 re-checked this pass; (b) leave the kept notes exactly as they were. Took (b): a hole filled since
 moves the search back, and saving without searching would lose that. Also the runner's first order
 (data-quality-broker-silence): settled 12 Dec above, nothing left to build.
+
+## 30 Dec: a day about double both neighbours (data-archive-day-double-both-sides-is-not-kept)
+A free day (archive or backfill) of a plain line at 1.8 times or more both held days, or that far
+under, while they agree within a quarter, is not kept. A real one-day spike that size on a plain
+share is refused too, and named: taken, as the card asks. `test_bars.py`'s 3x fund's worst day now
+uses a geared line. The runner's first order on data-quality-broker-silence, taken on his "always
+go with recommended": runner ops and the coordinator's line on main come first; nothing built here.

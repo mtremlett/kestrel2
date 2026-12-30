@@ -837,7 +837,7 @@ def test_a_daily_move_over_three_times_no_split_explains_is_refused_on_entry(
     with bars.writing(tmp_path / bars.LIVE, Source.ARCHIVE) as held:
         assert held.days(line, [bar(tue, "480")]) == 0  # NVDA's 4.8 times: no market made it
         assert any(str(tue) in told for told in held.astray)
-        assert held.days(line, [bar(tue, "45")]) == 1  # a 3x fund's worst day, down 55%
+        assert held.days(replace(line, leverage=3), [bar(tue, "45")]) == 1  # 3x: down 55%
     split = replace(line, splits=frozenset({(tue, Decimal(10))}))
     with bars.writing(tmp_path / "split.db", Source.IBKR) as held:
         held.days(split, [bar(tue - timedelta(1), "1000"), bar(tue + timedelta(1), "1000")])
