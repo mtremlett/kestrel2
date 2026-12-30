@@ -1,8 +1,7 @@
 """handpark - A LINE PARKED BY HAND (R-RUNNER-397): a symbol in `parked.csv` under the desk's data
-folder (symbol, who, why) is never bought while listed; it is sold and stopped as ever. ONE DOOR in,
-one row per symbol and parker (EMG-01): `park` adds, `held` reads, `release` takes back its own, and
-desk/halt.py's writer swaps the file in whole. A rehearsal's orders carry a prefix the desk never
-makes for itself, so a fill under one is found on the account, never traded."""
+folder (symbol, who, why) is never bought while listed, and is sold and stopped as ever. One row per
+symbol and parker (EMG-01), the file swapped in whole. A rehearsal's orders carry a prefix the desk
+never makes for itself, so a fill under one is found on the account, never traded."""
 
 from __future__ import annotations
 

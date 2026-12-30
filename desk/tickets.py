@@ -33,6 +33,7 @@ from desk.ticket_answers import TIERS as TIERS
 from desk.ticket_answers import Handed as Handed
 from desk.ticket_answers import Ticket as Ticket
 from desk.ticket_answers import _closes as _closes
+from desk.ticket_answers import _unready as _unready
 from desk.ticket_answers import handed as handed
 from desk.ticket_answers import said as said
 
@@ -42,6 +43,7 @@ SENT_HEADER = ("order", "strategy", "tier", "judged", "currency")
 SOLD_ON = "tickets_sold.csv"  #: each ticket line's sale, and why it was sold
 SOLD_HEADER = ("order", "strategy", "why")
 TICKET_SHARES = 1  #: a ticket's buy, whatever its tier, until the desk's size is ruled for a pass
+_stopped = answers.stopped  #: the name lab.rehearse_buys asks it by
 
 
 def _wants(given: Handed, name: str, symbol: str, day: date) -> bool:

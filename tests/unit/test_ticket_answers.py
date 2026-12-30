@@ -32,7 +32,6 @@ def test_the_round_asks_one_home_why_a_ticket_is_not_bought(
         assert (said.filled, said.blocker) == (0, Blocker.GATE)
         assert f"planted by {asked}" in str(said.reason)
         assert list(home.broker.submitted()) == []
-    left = {"_unlike", "_stopped", "_unready", "_unpriced", "_newest", "_ticket"} & set(
-        vars(tickets)
-    )
-    assert not left, "a reason, or the reading of the file, is still in the round"
+    names = ("_unlike", "_stopped", "_unready", "_unpriced", "_newest", "_ticket")
+    homes = {getattr(tickets, n).__module__ for n in names if hasattr(tickets, n)}
+    assert homes <= {answers.__name__}, "a reason, or the file's reading, is still in the round"

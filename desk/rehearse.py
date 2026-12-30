@@ -1,9 +1,8 @@
 """rehearse - A STRETCH OF A PLANTED DAY LIVED THROUGH THE DESK'S OWN STEP (root blocker 560).
 running.step is called every five minutes from start up to, not including, end, on that fixed
 clock alone; no step is imitated. A failed step is kept with its moment, error kind and words (a
-lost round if a market was open) and the next is lived. It then reads what the desk wrote: orders
-that may have reached the broker, and whether, or why not, the day's record counts. As a command it
-says how many of DECEMBER's eighteen real faults (22 December review) a rehearsal lives."""
+lost round if a market was open), and the orders that may have reached the broker and the day's
+verdict are read. As a command: which of DECEMBER's faults (22 Dec review) a rehearsal lives."""
 
 from __future__ import annotations
 
