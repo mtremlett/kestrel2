@@ -1668,6 +1668,11 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   Seen failing: 26 Dec 2026, the single-line search commands were found to know only the research list; on 30 Dec 2026 the sweep on main still refuses a held line off that list.
   Done when: the test plants days for a held line off the research list, sweeps two settings of one family and finds them kept in that line's own file, and sees a made-up name refused.
   {id: grid-sweep-finds-any-held-line; outcome: ag; goal: AG; files: lab/grid_search.py, tests/unit/test_lab_grid_search_held.py; evidence: his-2026-12-25; check: tests/unit/test_lab_grid_search_held.py::test_the_sweep_answers_for_a_held_line_off_the_research_list}
+- [ ] **URGENT A wave's report says what holding made for his held lines that are off the research list** Part of RB-1206. URGENT: his held lines are the ones to search first, and a find on one cannot be told from simply holding it.
+  Must be true: the wave report says what holding made for a held line off the research list, and counts that line when it says on how many lines holding was beaten. A line whose prices are not held is still said as not known.
+  Seen failing: 30 Dec 2026, read on main: the report looks only along the research list, so such a held line reads as holding not known although its prices are held. Done when: the named test plants results and made-up prices for one such held line and finds its holding figure worked out by hand, and the line counted.
+  goal: AG
+  {id: grid-wave-report-knows-holding-on-held-lines; outcome: ag; goal: AG; files: lab/search_waves.py, tests/unit/test_lab_search_waves_held.py; evidence: his-2026-12-28; check: tests/unit/test_lab_search_waves_held.py::test_a_waves_report_says_what_holding_made_on_a_held_line_off_the_research_list}
 
 ### The rungs lane's book
 
