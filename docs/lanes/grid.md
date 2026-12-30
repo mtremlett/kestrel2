@@ -767,3 +767,10 @@ restart + 7 days; runner ops and docs/PLAN.md, neither this lane's; left to the 
 a wave removed and with a range starting at the book's own number. grid-week's held restart, his
 words "always go with recommended": restart the grid week job from current main, re-date its wait
 to restart + 7 days. Runner ops and docs/PLAN.md, neither this lane's; not done, left to the runner.
+
+### 2026-12-30 — finds on his held lines are judged, researched or not (RB-828)
+
+The judging takes `universe.WATCHLIST` beside `UNIVERSE`; a line of neither is still refused.
+grid-week's held restart, his words "always go with recommended": restart the grid week job from
+current main, wait = restart + 7 days; runner ops and docs/PLAN.md, neither this lane's; left to
+the runner.
