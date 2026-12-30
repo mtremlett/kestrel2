@@ -771,6 +771,15 @@ to restart + 7 days. Runner ops and docs/PLAN.md, neither this lane's; not done,
 ### 2026-12-30 — finds on his held lines are judged, researched or not (RB-828)
 
 The judging takes `universe.WATCHLIST` beside `UNIVERSE`; a line of neither is still refused.
+Found, not fixed (RUNGS owns it): `lab/find_board.py` knows only `UNIVERSE`, so it will call a held
+line's find "pooled over a list" and not judge it; it needs `WATCHLIST` too.
 grid-week's held restart, his words "always go with recommended": restart the grid week job from
 current main, wait = restart + 7 days; runner ops and docs/PLAN.md, neither this lane's; left to
 the runner.
+
+### 2026-12-29 — the hourly pairs command takes any held line (RB-1206)
+
+A symbol is looked up in the research list, then his held lines; the first match is the line. A
+name on neither is refused. grid-week's held restart, his words "always go with recommended":
+restart the grid week job from current main, re-date its wait to restart + 7 days. Runner ops and
+docs/PLAN.md, neither this lane's; not done, left to the runner.

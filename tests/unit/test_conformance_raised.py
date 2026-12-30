@@ -16,13 +16,13 @@ from desk.listing import Listing
 def test_the_real_stop_is_put_above_the_price_paid_and_sold_or_not_the_line_is_left_under_its_own(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    listed, run = LISTED["VUAG"], _plan(monkeypatch)
+    listed, run = LISTED["ISF"], _plan(monkeypatch)
     shares = run.second.quantity
     assert isinstance(listed, Listing)
-    paid = Fill("0001", ID.format(3), "VUAG", shares, Decimal("110.004"), MON.date())
+    paid = Fill("0001", ID.format(3), "ISF", shares, Decimal("110.004"), MON.date())
     book._record(tmp_path, [paid])
     held, gone = (
-        paper.Account((paper.Holding("DU1", "VUAG", "STK", "GBP", Decimal(shares)),), ()),
+        paper.Account((paper.Holding("DU1", "ISF", "STK", "GBP", Decimal(shares)),), ()),
         paper.Account((), ()),
     )
     reads, settled, waited = iter([held, held, gone, gone]), list[object](), list[float]()

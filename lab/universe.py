@@ -406,9 +406,10 @@ def keep_scored_adjusted(
     return f"; with dividends refused: {', '.join(refused)}" if refused else ""
 
 
-#: The FTSE 100 fund again with its dividends in, kept only where the broker's own prices agree.
+#: The London funds that pay, again with dividends in, kept only where the broker's prices agree.
 LONDON_ADJUSTED = tuple(
-    replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in YARDSTICKS if ln.symbol == "ISF"
+    replace(ln, symbol=ln.symbol + TAG, adjusted=True)
+    for ln in (*YARDSTICKS, *(x for x in LINES if x.symbol in ("VUSA", "EQQQ", "IDTL")))
 )
 #: A day's move may differ from the broker's by this much (rounding); a dividend adds up to a tenth.
 AGREE, DIVIDEND = Decimal("0.001"), Decimal("1.1")

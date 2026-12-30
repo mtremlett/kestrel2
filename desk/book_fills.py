@@ -272,11 +272,14 @@ def conformance_cost(root: Path, lines: Iterable[Line]) -> Decimal:
 Lots = dict[str, deque[tuple[Fill, int]]]
 
 
-def round_trips(root: Path, lines: Iterable[Line]) -> tuple[RoundTrip, ...]:
+def round_trips(root: Path, lines: Iterable[Line], *, strict: bool = True) -> tuple[RoundTrip, ...]:
     """Each sale matched with the buys it closes, oldest first, in pounds after every cost (shares
     sold past them stay open short, day.short's fault, until a buy closes them: its buy-back),
-    carried on over the fills since (_summed)."""
+    carried on over the fills since (_summed). Not strict: a line not given has its trips left out,
+    never refused."""
     known = tuple(lines)
+    names = {line.symbol for line in known}
+    ledger = tuple(f for f in fills(root) if strict or f.symbol in names)
 
     def more(
         made: tuple[Lots, list[RoundTrip]], ledger: Sequence[Fill]
@@ -310,9 +313,7 @@ def round_trips(root: Path, lines: Iterable[Line]) -> tuple[RoundTrip, ...]:
     def fresh(ledger: tuple[Fill, ...]) -> tuple[Lots, list[RoundTrip]]:
         return more((Lots(), list[RoundTrip]()), ledger)
 
-    return tuple(
-        _summed(("trips", root, known, _unrated(root, known)), fills(root), fresh, more)[1]
-    )
+    return tuple(_summed(("trips", root, known, _unrated(root, known)), ledger, fresh, more)[1])
 
 
 Rate = Callable[[str, date], Decimal]

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from test_conformance import (
+    EQQQ,
     FX,
     HOME,
     ID,
@@ -13,7 +14,6 @@ from test_conformance import (
     MON,
     SPY,
     STAMP,
-    VUAG,
     _fetch,
     _market,
     _plan,
@@ -31,10 +31,10 @@ def test_a_cancel_that_took_effect_before_the_link_broke_is_skipped_never_failed
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     _store(monkeypatch, _fetch)
-    lines = ([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME)
+    lines = ([EQQQ, ISF], SPY, MON.date(), FX, STAMP, HOME)
     run = next(r for r in (conformance.plan(*lines, seed=s) for s in range(12)) if r.rest)
     assert run.rest is not None
-    broker, dropped = _market(run, *{VUAG, run.rest.line}), list[int]()
+    broker, dropped = _market(run, *{ISF, run.rest.line}), list[int]()
     cancel = broker.cancel
 
     def after_effect() -> tuple[str, ...]:
@@ -59,7 +59,7 @@ def test_a_step_that_fails_is_named_and_the_account_is_still_put_back(
 ) -> None:
     # the stop put above the market never sells: the run says so, and its last step sells
     run, said = _plan(monkeypatch), dict[str, str]()
-    broker, shares = _market(run, VUAG), run.second.quantity
+    broker, shares = _market(run, ISF), run.second.quantity
 
     def stuck(order: Order) -> None:
         raise TimeoutError(f"{order.order_id}-stop: it has not sold")
@@ -71,7 +71,7 @@ def test_a_step_that_fails_is_named_and_the_account_is_still_put_back(
     )  # refused by the gate: sent to no broker
     assert said["the stop triggered"] == (
         f"FAILED, TimeoutError: {ID.format(3)}-stop: it has not sold"
-        + parts.SILENCE_AT.format("the stop triggered", "VUAG")
+        + parts.SILENCE_AT.format("the stop triggered", "ISF")
     )
     assert said["the account left as found"] == (
         f"{ID.format(9)}: {shares} of {shares} shares done; "
