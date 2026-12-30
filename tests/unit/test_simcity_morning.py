@@ -279,7 +279,7 @@ def test_a_stray_held_over_its_shut_market_carries_its_planted_cause_and_a_new_s
     and the night called the day unplanted, a desk fault, on 25 Dec."""
     monkeypatch.setattr(simcity_world, "FAULTY", 10**9)
     life = simcity._Life(tmp_path, SHORT, ROOM, RATES, 0, Census(simcity.PATH))
-    days = [on for _, on in simcity._sessions(life)]
+    days = [on for _, on, _ in simcity._sessions(life)]
     planted, shut = days[1], days[2]
     lines = {x.symbol: x for x in life.market}
     for symbol, closed in (("L01", (planted, shut)), ("L02", (shut,))):
@@ -310,7 +310,7 @@ def test_a_day_apart_only_for_a_strangers_shares_names_the_stranger_though_their
     named it STRAND, a new row, and went red."""
     monkeypatch.setattr(simcity_world, "FAULTY", 10**9)
     life = simcity._Life(tmp_path, SHORT, ROOM, RATES, 0, Census(simcity.PATH))
-    days = [on for _, on in simcity._sessions(life)]
+    days = [on for _, on, _ in simcity._sessions(life)]
     for d in days[:2]:
         life.census.now(simcity.DAY)
         simcity_world.morning(life, d)
