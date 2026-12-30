@@ -5,7 +5,7 @@ stands, the lines due, what the gate reads before a buy). desk.day gives them to
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
@@ -315,39 +315,46 @@ def _since(root: Path, day: date) -> date:
     return since if since <= day else date.min  # a release not yet given lifts nothing
 
 
-def _walk(
-    kept: Sequence[Record], since: date, made: Mapping[date, Decimal], run: tuple[Decimal, Decimal]
-) -> Iterator[tuple[date, Decimal, Decimal]]:
-    """Each record's day from since on, with the desk's running total and its highest so far."""
-    total, peak = run
-    for r in kept:
-        if r.day >= since:
-            total += _part(r, False, made)
-            peak = max(peak, total)
-            yield r.day, total, peak
-
-
 def _waited(last: date, day: date) -> int:
     """London's whole sessions between two days, neither of them counted."""
     one = timedelta(days=1)
     return len(venues.sessions("LSE", last + one, day - one))
 
 
-def _big_fall(root: Path, day: date, settings: Settings) -> tuple[date, date] | None:
-    """THE NEWEST BIG FALL of the desk's own records since his release: the first and the last day
-    they stood at or past the fall limit (risk.fall_limit), or None if none did. It is one fall
-    until the book is back at its highest, or has stood clear of the limit the whole wait."""
-    kept, none = records(root), Decimal(0)
-    found: tuple[date, date] | None = None
-    healed = True
-    for on, total, peak in _walk(kept, _since(root, day), _zoo_made(root, kept), (none, none)):
-        stood = Standing(none, none, 0, peak - total)
-        healed = healed or total == peak
-        if fall_limit(stood, settings.capital, settings.peak_fall) is not None:
-            anew = found is None or healed or _waited(found[1], on) >= RESTART_WAIT_DAYS
-            found = (on if found is None or anew else found[0], on)
-            healed = False
-    return found
+#: the running total, its highest, the newest big fall's two days, and whether it has healed since
+Fell = tuple[Decimal, Decimal, tuple[date, date] | None, bool]
+
+
+def _ran(
+    root: Path,
+    day: date,
+    kept: Sequence[Record],
+    made: Mapping[date, Decimal],
+    room: Settings | None = None,
+) -> Fell:
+    """The desk's own records summed since his release, and under a room THE NEWEST BIG FALL: the
+    first and the last day they stood at or past the fall limit (risk.fall_limit), None if none did.
+    It is one fall until the book is back at its highest, or stood clear of the limit the whole
+    wait. Carried on from yesterday's records (_summed); old ones are split by the trips (made), so
+    summed afresh."""
+    none, since = Decimal(0), _since(root, day)
+    limit = (room.capital, room.peak_fall) if room else None
+
+    def more(run: Fell, new: Sequence[Record]) -> Fell:
+        total, peak, found, healed = run
+        for r in (r for r in new if r.day >= since):
+            total += _part(r, False, made)
+            peak = max(peak, total)
+            healed = healed or total == peak
+            if limit and fall_limit(Standing(none, none, 0, peak - total), *limit) is not None:
+                anew = healed or found is None or _waited(found[1], r.day) >= RESTART_WAIT_DAYS
+                found = (r.day if anew or found is None else found[0], r.day)
+                healed = False
+        return total, peak, found, healed
+
+    fresh = partial(more, (none, none, None, True))
+    key = ("fall", root, since, limit)
+    return fresh(kept) if made else _summed(key, tuple(kept), fresh, more)
 
 
 def _cause(root: Path, first: date, last: date) -> bool | str:
@@ -383,7 +390,8 @@ def restart(
     was served (this rule let it, so buying has begun again: it is no standing filter), and the
     reason in words when the S&P 500 or the cause cannot be read. The days counted are London's
     whole sessions since the last day of the fall, today's own not among them. bars: by symbol."""
-    if (fall := _big_fall(root, day, settings)) is None:
+    kept = records(root)
+    if (fall := _ran(root, day, kept, _zoo_made(root, kept), settings)[2]) is None:
         return None
     bought = (
         f.day for f in book.fills(root) if f.quantity > 0 and strategy_of(f.order_id) in STRATEGIES
@@ -404,19 +412,8 @@ def _fall(
     """The pounds the desk's records so far stand below their highest running total (AG-05); the
     zoo's own standing is never charged it (0). HIS RELEASE LIFTS IT: with a date in
     FALL_RELEASE the running total starts on that day, so the fall halt holds until he gives it."""
-    since = _since(root, day)
-    if zoo:
-        return Decimal(0)
-
-    def more(run: tuple[Decimal, Decimal], new: Sequence[Record]) -> tuple[Decimal, Decimal]:
-        for _, total, peak in _walk(new, since, made, run):
-            run = total, peak
-        return run
-
-    fresh = partial(more, (Decimal(0), Decimal(0)))
-    #: carried on from yesterday's records; old ones are split by the trips, so summed afresh
-    total, peak = fresh(kept) if made else _summed(("fall", root, since), tuple(kept), fresh, more)
-    return peak - total
+    total, peak, *_ = _ran(root, day, kept, made)
+    return Decimal(0) if zoo else peak - total
 
 
 def _part(r: Record, zoo: bool, made: Mapping[date, Decimal]) -> Decimal:
@@ -545,7 +542,7 @@ def _zoo_made(root: Path, kept: Sequence[Record]) -> dict[date, Decimal]:
     """The zoo's pounds after every cost by the day each of its round trips closed: none unless a
     record was kept before the sides, for only those need the trips (_part)."""
     made = dict[date, Decimal]()
-    old = any(r.own is None and r.zoo is None for r in kept)
+    old = any(True for r in kept if r.own is None and r.zoo is None)  #: one call, not one a record
     if not (old and any(is_zoo(f.order_id) for f in book.fills(root))):
         return made
     for trip in book.round_trips(root, TRADED):

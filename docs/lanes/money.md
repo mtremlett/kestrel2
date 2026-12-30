@@ -791,6 +791,7 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 - The rule ends when one of the five buys after the wait, for that buy passed it (options: end it at a new high, which could skip the wait, the index or the cause; hold for ever, a standing index filter).
 - Twenty days are whole London sessions: today's own is not counted (options: count it, a day less).
 - Found: a London round made again is handed neither fund, so its buy is refused (rounds.py).
+- His `fall_release.txt` ends the restart rule too (no wait, index or cause asked): his word outranks it (options: ask the rule after his release as well).
 - A cause that cannot be read refuses the buys in words, never stops the day: sales and stops go on.
 - Not done here: the second fall's signature and the half size after a restart are not handed over.
 - Found, in other lanes' files: the backup (records_kept.py) and the rehearsal copy (lab/rehearse_buys.py) list `fall_release.txt` but not `fall_cause.txt`.
