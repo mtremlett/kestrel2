@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from dataclasses import astuple, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 from desk import book, day, day_parts
-from desk.broker import Pretend
+from desk.broker import Fill, Pretend
 from desk.lines import YARDSTICK, Line
 from desk.orders import Charges, Settings
 from desk.risk import Restart
@@ -37,11 +38,20 @@ def _kept(root: Path, *made: tuple[date, int]) -> None:
 
 
 def _bought(
-    root: Path, on: date, fall: int = -1_600, step: int = 1, index: Line | None = SPY, **files: str
+    root: Path,
+    on: date,
+    fall: int = -1_600,
+    step: int = 1,
+    index: Line | None = SPY,
+    later: tuple[Fill, ...] = (),
+    **files: str,
 ) -> tuple[int, str]:
     """The shares one buy of the day got, and its answer, by a book that fell and won back 400,
     in a round handed the S&P 500 by the line `index`: New York's by SPY, London's by VUAG."""
     _kept(root, (HIGH, 2_000), (FELL, fall), (UP, 400))
+    book._write(root / book.LEDGER, [book.COLUMNS, *map(astuple, later)])
+    for on_day in sorted({f.day for f in later}):
+        book.record_rates(root, on_day, {"GBP": Decimal(1)})
     for name, text in files.items():
         (root / f"{name}.txt").write_text(text, "utf-8")
     whole = {MINE: _bars(on, 50, 0), **({index: _bars(on, 1_000, step)} if index else {})}
@@ -110,3 +120,30 @@ def test_the_restart_rule_is_read_from_the_last_day_of_the_fall_and_a_fund_fresh
         on = date(2025, 11, 10)
         later = read(on, VUAG=_bars(on, 1_000, 1)[:-1])
         assert isinstance(later, Restart) and not later.cause_written, f"{what} ends the fall"
+
+
+def test_a_fall_whose_wait_ended_in_a_buy_of_the_five_never_holds_a_buy_again(
+    tmp_path: Path,
+) -> None:
+    """The rule is asked until buying begins again, never as a standing index filter."""
+
+    waited, early = date(2025, 10, 31), date(2025, 10, 30)
+
+    def bought(on: date, rule: str = "rsi2_pullback") -> tuple[Fill, ...]:
+        """One share bought on a day, and sold on the first day after the wait."""
+        ids = (f"{d:%Y%m%d}-{rule}-A" for d in (on, waited))
+        buy, sale = (Fill(i, i, "A", 1, Decimal(1), on) for i in ids)
+        return buy, replace(sale, execution_id="sale", quantity=-1, day=waited)
+
+    never, _ = _bought(tmp_path / "never", LATER, fall=-1_400)
+    for index in (SPY, None):  #: under its average, or not read at all, with no cause written
+        at = tmp_path / f"again{index is None}"
+        again, why = _bought(at, LATER, step=-1, index=index, later=bought(waited))
+        assert again == never > 0, why
+    for what, fills in {
+        "bought inside the wait": bought(early),
+        "bought before the fall": bought(HIGH),
+        "a stranger's shares booked": bought(waited, "stranger"),
+    }.items():
+        shares, words = _bought(tmp_path / what, LATER, step=-1, later=fills)
+        assert shares == 0 and "restart refused" in words, f"{what}: {words}"

@@ -788,6 +788,7 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 ### 2026-12-30 - the day's buys ask the restart rule after a big fall (RB-1014, money-days-buys-ask-the-restart-rule-in-either-market)
 - The S&P 500 is SPY where a round has it fresh with 200 closes, else VUAG (options: refuse every London buy; taken: the pound fund). A stale or short fund is not read; neither read refuses.
 - One fall lasts until the book is back at its highest or clear of the limit for the whole wait, when buying may have begun again (options: a new fall at each dip past the limit; a new high alone). Its cause serves if dated on a day of it.
+- The rule ends when one of the five buys after the wait, for that buy passed it (options: end it at a new high, which could skip the wait, the index or the cause; hold for ever, a standing index filter).
 - Twenty days are whole London sessions: today's own is not counted (options: count it, a day less).
 - Found: a London round made again is handed neither fund, so its buy is refused (rounds.py).
 - A cause that cannot be read refuses the buys in words, never stops the day: sales and stops go on.

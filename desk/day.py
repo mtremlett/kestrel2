@@ -479,9 +479,8 @@ def _orders(
     desks = book.own(root, book.positions(root), book.Side.DESK)  #: its shares alone, not the zoo's
     for d in (d for d in decided if d.action is Action.SELL):  #: by the rule that holds it
         sale = Sale(order_id_of(d), due[d.symbol], desks[d.symbol], session=d.day)
-        made = book.intend(
-            root, sale.order_id, (d.strategy, d.symbol, d.day), archive[sale.line][-1]
-        )
+        bar = archive[sale.line][-1]
+        made = book.intend(root, sale.order_id, (d.strategy, d.symbol, d.day), bar)
         answer = _answer(root, day, _send(root, broker, sale, settings, tell, None, round_=sent))
         book.chain(root, made, answer)
         sent.append(answer)

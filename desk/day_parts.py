@@ -18,7 +18,7 @@ from desk.book_fills import _summed
 from desk.book_parts import Rows, read_once
 from desk.halt import Blocker
 from desk.lines import TRADED, YARDSTICK, Line
-from desk.orders import Charges, Settings, is_zoo, moves, order_id_of, pennies
+from desk.orders import Charges, Settings, is_zoo, moves, order_id_of, pennies, strategy_of
 from desk.risk import RESTART_WAIT_DAYS, Restart, Standing, Unrated, fall_limit
 from desk.store import Bar
 from desk.store_parts import upto
@@ -186,11 +186,8 @@ def _unreached(
     answered = {s.order_id for s in sent}
     why = f"not reached, the desk stopped on {type(dead).__name__}: {dead}"
     names = (order_id_of(d) for d in decided if d.action is not Action.HOLD)
-    halt.note(
-        root,
-        day,
-        [halt.Blocked(n, Blocker.BROKER, 0, f"{n}: {why}") for n in names if n not in answered],
-    )
+    left = [halt.Blocked(n, Blocker.BROKER, 0, f"{n}: {why}") for n in names if n not in answered]
+    halt.note(root, day, left)
 
 
 def _alert(root: Path, day: date, settings: Settings, tell: book.Tell | None) -> None:
@@ -319,10 +316,7 @@ def _since(root: Path, day: date) -> date:
 
 
 def _walk(
-    kept: Sequence[Record],
-    since: date,
-    made: Mapping[date, Decimal],
-    run: tuple[Decimal, Decimal] = (Decimal(0), Decimal(0)),
+    kept: Sequence[Record], since: date, made: Mapping[date, Decimal], run: tuple[Decimal, Decimal]
 ) -> Iterator[tuple[date, Decimal, Decimal]]:
     """Each record's day from since on, with the desk's running total and its highest so far."""
     total, peak = run
@@ -346,7 +340,7 @@ def _big_fall(root: Path, day: date, settings: Settings) -> tuple[date, date] | 
     kept, none = records(root), Decimal(0)
     found: tuple[date, date] | None = None
     healed = True
-    for on, total, peak in _walk(kept, _since(root, day), _zoo_made(root, kept)):
+    for on, total, peak in _walk(kept, _since(root, day), _zoo_made(root, kept), (none, none)):
         stood = Standing(none, none, 0, peak - total)
         healed = healed or total == peak
         if fall_limit(stood, settings.capital, settings.peak_fall) is not None:
@@ -385,15 +379,20 @@ def restart(
     root: Path, settings: Settings, day: date, bars: Mapping[str, Sequence[Bar]]
 ) -> Restart | str | None:
     """WHAT THE RESTART RULE READS BEFORE THE DESK'S OWN DAILY BUYS (risk.restart_refused), once a
-    round: None if the book never fell to the limit, and the reason in words when the S&P 500 or
-    the cause cannot be read. The days counted are London's whole sessions since the last day of
-    the fall, today's own not among them. bars: by symbol."""
+    round: None if the book never fell to the limit, or one of the five has bought since the wait
+    was served (this rule let it, so buying has begun again: it is no standing filter), and the
+    reason in words when the S&P 500 or the cause cannot be read. The days counted are London's
+    whole sessions since the last day of the fall, today's own not among them. bars: by symbol."""
     if (fall := _big_fall(root, day, settings)) is None:
+        return None
+    bought = (
+        f.day for f in book.fills(root) if f.quantity > 0 and strategy_of(f.order_id) in STRATEGIES
+    )
+    if any(_waited(fall[1], on) >= RESTART_WAIT_DAYS for on in bought):
         return None
     index, cause = _index(bars, day), _cause(root, *fall)
     if index is None:
-        funds = " nor ".join(symbol for _, symbol in SP500_FUNDS)
-        return f"the S&P 500 cannot be read: neither {funds} has {TREND_SESSIONS} fresh closes"
+        return f"the S&P 500 cannot be read: no fund of it has {TREND_SESSIONS} fresh closes"
     if isinstance(cause, str):
         return cause
     return Restart(_waited(fall[1], day), *index, cause)
