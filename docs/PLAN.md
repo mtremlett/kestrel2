@@ -1659,6 +1659,11 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   Seen failing: 26 Dec 2026, the filtered search told its results only over the days they would be chosen on.
   Done when: the test runs the command twice on made-up days that differ only in the last third, sees the same choice with the day it was chosen up to, and sees the later figure told from the next day.
   {id: grid-filtered-search-tells-its-best-on-unseen-days; outcome: ag; goal: AG; files: lab/grid_adx_search.py, tests/unit/test_lab_grid_adx_search_later.py; evidence: his-2026-12-25; check: tests/unit/test_lab_grid_adx_search_later.py::test_the_best_filtered_setting_is_chosen_early_and_told_on_the_later_days}
+- [ ] **URGENT The settings sweep answers for any line the desk holds, not only the research list** Part of RB-1206. URGENT: most of his held lines are refused by the command that searches one family's whole range.
+  Must be true: the one command that sweeps a family's settings over a line finds a typed name the way a ticker's page does, so a held or watched line outside the research list is swept and kept under its own name. A name that no list holds is still refused by name.
+  Seen failing: 26 Dec 2026, the single-line search commands were found to know only the research list; on 30 Dec 2026 the sweep on main still refuses a held line off that list.
+  Done when: the test plants days for a held line off the research list, sweeps two settings of one family and finds them kept in that line's own file, and sees a made-up name refused.
+  {id: grid-sweep-finds-any-held-line; outcome: ag; goal: AG; files: lab/grid_search.py, tests/unit/test_lab_grid_search_held.py; evidence: his-2026-12-25; check: tests/unit/test_lab_grid_search_held.py::test_the_sweep_answers_for_a_held_line_off_the_research_list}
 
 ### The rungs lane's book
 
