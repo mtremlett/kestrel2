@@ -20,11 +20,11 @@ def test_a_sale_accepted_and_never_filled_twice_never_stops_londons_order_tests(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """21 Dec 08:45 and 08:53: the sale of the one share a died run left was never filled."""
-    root, name = tmp_path / "conformance", "20261113-conf8lse0853-VUAG"
+    root, name = tmp_path / "conformance", "20261113-conf8lse0853-EQQQ"
     broker = test_conformance._world(monkeypatch)  #: one broker for the morning, as at Gateway
-    left = paper.Holding("DU1", "VUAG", "STK", "GBP", Decimal(1))
+    left = paper.Holding("DU1", "EQQQ", "STK", "GBP", Decimal(1))
     monkeypatch.setattr(paper, "whole", lambda _: paper.Account((left,), ()))
-    book._record(root, [Fill("e1", name, "VUAG", 1, Decimal(0), test_conformance.FRI)])
+    book._record(root, [Fill("e1", name, "EQQQ", 1, Decimal(0), test_conformance.FRI)])
     sent, real = list[str](), book.send
 
     def send(at: Path, to: Broker, order: Order | Sale, room: Settings) -> Any:
@@ -41,10 +41,10 @@ def test_a_sale_accepted_and_never_filled_twice_never_stops_londons_order_tests(
         good = test_conformance._run(tmp_path, at, "london")
         said = capsys.readouterr().out
         assert good == 0, said
-        assert "steps done on ISF" in said and "VUAG" in said, "the line sat out is named"
+        assert "steps done on ISF" in said and "EQQQ" in said, "the line sat out is named"
         assert any("conf8" in one for one in sent), "the leftover's sale was tried"
-        assert not [x for x in sent if "VUAG" in x and "conf8" not in x], sent
-        assert book.positions(root).get("VUAG") == 1
+        assert not [x for x in sent if "EQQQ" in x and "conf8" not in x], sent
+        assert book.positions(root).get("EQQQ") == 1
 
     me = "test_a_sale_accepted_and_never_filled_twice_never_stops_londons_order_tests"
     here = f"tests/unit/{Path(__file__).name}::{me}"
