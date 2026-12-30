@@ -541,14 +541,14 @@ def _mended(
     ask: Callable[[Line, date], tuple[Bar, ...]],
     second: Callable[[Line, date], tuple[Bar, ...]] | None,
     top: universe_broker.Top | None = None,
-) -> tuple[int, str]:
+) -> tuple[dict[Line, Parked], str]:
     """Keep a line; if it is a yardstick missing sessions, name them, and with a second source
     fill them (they enter the database, so every later refresh finds them held) and keep
     again. Returns the lines parked, and the days that stayed missing, named."""
-    parked = len(keep(path, day, [line], ask, top=top))
+    parked = keep(path, day, [line], ask, top=top)
     lost = universe_history.missing(path, line, day) if line in YARDSTICKS else ()
     if lost and second is not None:
-        parked = len(keep(path, day, [line], ask, second, top))
+        parked = keep(path, day, [line], ask, second, top)
         lost = universe_history.missing(path, line, day)
     return (
         parked,
@@ -563,22 +563,24 @@ def refresh(
     ask: Callable[[Line, date], tuple[Bar, ...]] = archive.fetch,
     second: Callable[[Line, date], tuple[Bar, ...]] | None = None,
     top: universe_broker.Top | None = None,
+    parked: set[Line] | None = None,
 ) -> str:
     """Keep each line into the history database at path through the one writer, one at a time
     (a stopped run resumes by running again), and say what it did: lines refreshed, bars added
     (a line's gain on what it held; a bar is never invented or restated, so a day's second run
     adds none) and lines parked. A yardstick with a missing session is a named data fault,
-    filled from the second source when one is given."""
-    refreshed = added = parked = 0
+    filled from the second source when one is given. Each parked line is added to parked."""
+    refreshed = added = 0
+    parked = set() if parked is None else parked
     faults = ""
     for line in lines:
         before = _held(path, line)
         more, note = _mended(path, day, line, ask, second, top)
-        parked += more
+        parked |= more.keys()
         faults += note
         added += max(0, _held(path, line) - before)
         refreshed += 1
-    done = f"{refreshed} lines refreshed, {added} bars added, {parked} parked"
+    done = f"{refreshed} lines refreshed, {added} bars added, {len(parked)} parked"
     return f"research refresh: {done}{faults}"
 
 
@@ -663,19 +665,26 @@ def nightly(
     whole: Callable[..., tuple[Bar, ...]] | None = None,
     broker: universe_broker.Broker | None = None,
 ) -> str:
-    """The night's work, the broker asked first when given (history.daily): refresh every
-    line's daily bars into the history database
-    (market_history.db: `bars.files` puts dailies beside the live path, the door), and write
-    REFLECTS.txt in data/grid/store: the day, each list's size and a fingerprint of the
-    tickers, so a reader knows which day and which list the database reflects. Given `noon`, the
-    pound's noon rates are let in last, and its one line is said; given `listed`, so is its
-    line of the members by date, read last; given `whole`, the scored funds are kept with their
-    dividends in from it, and a fund it refuses is named."""
+    """The night's work, the broker asked first when given (history.daily): refresh every line's
+    daily bars, the tickets' lines first and said final, into the history database (beside the
+    live path, the door), and write REFLECTS.txt in data/grid/store: the day, each list's size
+    and a fingerprint of the tickers, so a reader knows which day and list the database reflects.
+    Given `noon`, the pound's noon rates are let in last, and its one line is said; given
+    `listed`, so is its line of the members by date, read last; given `whole`, the scored funds
+    are kept with their dividends in from it, and a fund it refuses is named."""
     home = data / "grid" / "store"
-    began = time.monotonic()
-    top = universe_broker.asked(day, lines, broker) if broker else {}
-    left = universe_broker.ASK_SECONDS - (time.monotonic() - began)
-    said = refresh(data / bars.LIVE, day, lines, ask, second, top)
+    top: universe_broker.Top = {}
+    left, parked = float(universe_broker.ASK_SECONDS), set[Line]()
+
+    def heard(part: Sequence[Line]) -> None:
+        nonlocal left
+        if broker:
+            began = time.monotonic()
+            top.update(universe_broker.asked(day, part, broker, seconds=left))
+            left -= time.monotonic() - began
+
+    ordered = universe_broker.tickets_first(data / bars.LIVE, day, lines, heard, parked)
+    said = refresh(data / bars.LIVE, day, ordered, ask, second, top, parked)
     said += keep_scored_adjusted(data, day, whole) if whole else ""
     said += keep_london_adjusted(data, day, whole) if whole else ""
     said += keep_series(

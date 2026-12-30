@@ -6,6 +6,8 @@ from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
+
 from desk import bars, fallbacks, history, venues
 from desk.lines import Line
 from desk.store import Answer, Bar, Refused
@@ -133,3 +135,48 @@ def test_the_retry_asks_only_in_what_the_first_pass_left_and_reaches_the_unheard
     assert not asked and not kept, "no asking time left: nothing is asked"
     universe_broker.retried(DAY, top, broker, lambda ln, _: kept.append(ln), 60.0)
     assert kept == [HELD], "a line never heard is asked again"
+
+
+def test_the_night_asks_the_tickets_own_lines_first_and_says_they_are_final(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A desk line listed last is asked, kept and said final before any other line is asked;
+    one with no bar for the last session is said not to be."""
+    listed = {line.symbol: line for line in universe.SP500}
+    other, mine = universe.SP500[0], listed["AAPL"]
+    printed: list[str] = []
+    before_other: list[tuple[str, bool]] = []
+    short = False
+
+    def made(line: Line) -> tuple[Bar, ...]:
+        return _bars(line, DAY, 100)[: -1 if short and line == mine else None]
+
+    def seen(line: Line) -> None:
+        printed.append(capsys.readouterr().out)
+        if line == other:
+            try:
+                held = bool(_sources(tmp_path, mine))
+            except FileNotFoundError:
+                held = False
+            before_other.append(("".join(printed), held))
+
+    def broker(lines: Sequence[Line], _day: date) -> dict[Line, Answer]:
+        for line in lines:
+            seen(line)
+        return {line: made(line) for line in lines}
+
+    def archive(line: Line, _day: date) -> tuple[Bar, ...]:
+        seen(line)
+        return made(line)
+
+    universe.nightly(tmp_path, DAY, (other, mine), archive, broker=broker)
+    said, kept = before_other[0]
+    assert kept, "the desk's own line is kept before any other line is asked"
+    assert "tickets' lines final: 1 of 2 lines of the night\n" in said
+    short, tmp_path = True, tmp_path / "short"
+    printed.clear()
+    before_other.clear()
+    universe.nightly(tmp_path, DAY, (other, mine), archive, broker=broker)
+    assert "tickets' lines final: 0 of 2 lines of the night; not final: AAPL" in before_other[0][0]
+    broad = [ln for ln in universe.UNIVERSE if ln.symbol in ("VTI", "CMOD")]
+    assert {ln.symbol for ln in universe_broker.tickets((other, *broad))} == {"VTI", "CMOD"}
