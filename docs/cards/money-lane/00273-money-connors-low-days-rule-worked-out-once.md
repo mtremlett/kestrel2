@@ -1,0 +1,12 @@
+- [ ] **URGENT Connors' rule of three low days in the Bollinger bands is worked out once, by its row in the strategy catalogue, and the desk's second copy goes** Part of RB-1208, a small cut of its own: the desk stands about a hundred lines under its ceiling with other cards riding on them, so the next urgent desk card that adds lines can go red. The rule is written twice: as a row of the catalogue, which the judge can make a rule from by itself, and as code in the desk's library, which no paper job names, not even the zoo. The catalogue's own proof already holds the row to the very same trades on five made-up markets. Options weighed: keep both (refused: two copies of one rule), drop the row (refused: the searches are built on rows), or drop the desk's copy (chosen). Zweig's rule and the reader of his exported trades are also asked for by tests alone, but other lanes' tests use them, so they are not in this card.
+  Must be true: the desk's copy of this one rule and the notes only it needed are gone, about forty-five lines, and the rule is still in the judge's book under its name, with the same buys and sales on the same days. The number of days in the bands, which the searches read from here, stays. Connors' two-day dip rule, the zoo, every order, stop, message and saved record are as before. No line is squeezed, nothing moves elsewhere to dodge the count and no ceiling is raised. The rule's older test keeps its name and its made-up days and asks the catalogue's rule instead.
+  Seen failing: 30 Dec 2026, on main the judge's book still takes this rule from the desk's second copy, though its catalogue row makes the same trades; the desk held 39,897 lines of 40,000.
+  Done when: the test finds the desk's library offering the two-day dip rule alone and at least forty lines shorter, and the judge's book making the other rule from its row, which buys after three low days, holds, and sells once the close is high in the bands, and buys nothing after two.
+  Deletes: no test
+  Measured on main: 92 lines at 1824b2b16; a trial of this very change left 44.
+  {id: money-connors-low-days-rule-worked-out-once; outcome: fl; goal: enabler; files: desk/eponymous_connors.py, tests/unit/test_eponymous_connors.py, tests/unit/test_eponymous_connors_low_days.py; evidence: his-2026-12-10; check: tests/unit/test_eponymous_connors_low_days.py::test_the_low_days_rule_is_made_from_its_catalogue_row_and_trades_as_before;
+      row: RB-1208;
+      priority: urgent;
+      risk: money;
+      size: S;
+      model: haiku}
