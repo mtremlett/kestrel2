@@ -565,7 +565,7 @@ def test_a_part_behind_a_wrapper_is_still_a_part() -> None:
         (book, "_settle", lambda *_: None, ["left working"], 0, 44),
         (day, "_bare", lambda *_: None, ["on that day's list"], 2, 44),
         (day, "pennies", lambda p: orders.pennies(p) + Decimal("0.01"), ["profits add up"], 0, 44),
-        (simcity_world, "HOLDINGS", 3, ["never more than 3 lines are held"], 0, 24),
+        (simcity_world, "PAPER_LINES", 3, ["never more than 3 lines are held"], 0, 24),
         (
             simcity_world,
             "_Counted",

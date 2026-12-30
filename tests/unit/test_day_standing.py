@@ -53,7 +53,7 @@ from desk.risk import Standing
 from desk.spans import Timed
 from desk.store import Bar
 
-ROOM = Settings(Decimal(10_000))
+ROOM = Settings(Decimal(10_000), lines=orders.REAL_MONEY_LINES)
 MON, TUE, A = date(2025, 11, 10), date(2025, 11, 11), Line("A", "LSE", "GBP", 1)
 BARS = {
     A: tuple(Bar(d, Decimal(50), Decimal(51), Decimal(49), Decimal(51), 10**7) for d in (MON, TUE))

@@ -66,6 +66,10 @@ STALE_BARS = 2
 #: His 22 Dec ruling (NORTH_STAR T8, root-blocker row 633): the five buy one share a line, on a
 #: buy decided on this session or later; an earlier buy keeps the size its room gave it.
 ONE_SHARE_FROM = date(2026, 12, 22)
+#: The most lines held at once with real money (his 13 Nov ruling); on paper four times that
+#: (his 27 Dec, RB-1043), still a fifth of the capital a line.
+REAL_MONEY_LINES = HOLDINGS
+PAPER_LINES = 4 * REAL_MONEY_LINES
 
 
 @dataclass(frozen=True)
@@ -93,7 +97,7 @@ class Settings:
     #: share of the capital; a buy that would take it past is refused.
     open_risk: Decimal = Decimal("0.03")
     holdings: int = HOLDINGS  #: the parts the capital is cut in; one line's room is a part
-    lines: int = HOLDINGS  #: the most lines held at once: the desk's five, the zoo's own twenty
+    lines: int = PAPER_LINES  #: the most lines held at once, the desk's and the zoo's own
     fees: Schedule | None = None  #: the broker's fees a buy is sized under; None is today's (FEES)
     #: His 22 Dec (root-blocker row 633): the most shares of one line a buy holds it to, held
     #: shares counted; None sizes by the room alone.
