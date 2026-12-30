@@ -1,8 +1,9 @@
 """tickets - A JUDGED STRATEGY'S PAPER TICKET ON THE DESK'S OWN ROAD (RB-388): after the desk's own
 orders each line wanted (ticket_answers) is bought, one share, and each no longer wanted, or
-overheld (day_hold), is sold. No second road: the incubation's side and limits (incubation.buy: two
-lines open, 250 pounds each), every buyer's refusals, the one send, gate, halts, kill switch, stop
-and ledger. An order's id is its session, strategy and line, so a day's ticket goes once."""
+overheld (day_hold), is sold. No second road: the incubation's side and limits (incubation.buy:
+MOST_OPEN lines open, 250 pounds each), every buyer's refusals, the one send, gate, halts, kill
+switch, stop and ledger. An order's id is its session, strategy and line, so a day's ticket goes
+once."""
 
 from __future__ import annotations
 

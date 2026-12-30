@@ -96,7 +96,10 @@ def test_a_holding_is_a_fifth_of_the_capital_counted_at_what_the_line_controls()
     held = {"V": 10, "W": 10, "X": 10, "P": 998}  #: four holdings, P's 998 of its 1998 at a pound
     assert orders.size(_buy(PLAIN), PLAIN, Decimal(1), Decimal(1), TEN_K, held).quantity == 1000
     assert orders.size(_buy(PLAIN), PLAIN, Decimal(2), Decimal(1), TEN_K, held).quantity == 1
-    for full, why in (({"P": 1998}, "no room"), ({s: 1 for s in "VWXYZ"}, "5 holdings already")):
+    for full, why in (
+        ({"P": 1998}, "no room"),
+        ({f"S{n}": 1 for n in range(20)}, "20 holdings already"),
+    ):
         with pytest.raises(orders.Refused, match=why):
             orders.size(_buy(PLAIN), PLAIN, Decimal(1), Decimal(1), TEN_K, full)
 
@@ -347,8 +350,8 @@ def test_the_zoo_is_refused_at_its_21st_line_and_the_desk_at_its_6th() -> None:
     orders.gate(_order(PLAIN, 1, "1"), zoo, {f"S{n}": 1 for n in range(19)})  # a 20th line
     with pytest.raises(orders.Refused, match="20 holdings already, at most 20"):
         orders.gate(_order(PLAIN, 1, "1"), zoo, twenty)  # a 21st
-    with pytest.raises(orders.Refused, match="5 holdings already, at most 5"):
-        orders.gate(_order(PLAIN, 1, "1"), TEN_K, {s: 1 for s in "VWXYZ"})  # the desk's 6th
+    with pytest.raises(orders.Refused, match="20 holdings already, at most 20"):
+        orders.gate(_order(PLAIN, 1, "1"), TEN_K, twenty)  # the desk's 21st
 
 
 def test_the_expected_gain_is_the_mean_daily_move_on_the_orders_shares() -> None:
@@ -752,3 +755,11 @@ def test_an_order_can_be_marked_to_fill_at_the_close_and_never_with_a_limit() ->
     assert (plain.at_close, close.at_close) == (False, True)
     with pytest.raises(ValueError, match="b3 on P: limit 10, but .* close takes no limit"):
         replace(close, limit=Decimal(10))
+
+
+def test_on_paper_the_desk_holds_twenty_lines_and_ten_trials_each_line_still_a_fifth() -> None:
+    from desk import incubation
+
+    paper = orders.Settings(Decimal(10_000))
+    assert (paper.lines, incubation.MOST_OPEN, orders.REAL_MONEY_LINES) == (20, 10, 5)
+    assert (paper.holdings, paper.open_risk, paper.new_lines) == (5, Decimal("0.03"), 4)
