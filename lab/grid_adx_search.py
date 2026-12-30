@@ -97,7 +97,11 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     `... VUSA 4h` searches that frame's bars, its file named with the frame."""
     family, symbol, *frame = argv
     home = Path(env["KESTREL2_DATA"])
-    line = {each.symbol: each for each in universe.UNIVERSE}[symbol]
+    listed = (*universe.UNIVERSE, *universe.WATCHLIST)
+    named = [each for each in listed if each.symbol == symbol]
+    if not named:
+        raise ValueError(f"{symbol}: not on the research list or among his held lines")
+    line = named[0]
     bars = frame_bars(home, line, *(frame or [store.DAILY]))
     settings = spaced(WHOLE_RANGES[family], len(FILTERS))
     found = search(family, bars, settings, FILTERS)
