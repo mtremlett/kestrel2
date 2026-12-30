@@ -750,5 +750,5 @@ def test_an_order_can_be_marked_to_fill_at_the_close_and_never_with_a_limit() ->
     plain = _order(PLAIN, 1, "10")
     close = replace(plain, order_id="b3", at_close=True)
     assert (plain.at_close, close.at_close) == (False, True)
-    with pytest.raises(ValueError, match="b3 on P: limit 10 at the close"):
+    with pytest.raises(ValueError, match="b3 on P: limit 10, but .* close takes no limit"):
         replace(close, limit=Decimal(10))
