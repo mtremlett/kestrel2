@@ -1,0 +1,27 @@
+card = "momentum-rank/g1400-middle-three-sector-rotation.md"
+card_sha256 = "403396079c0e9ed8794475be134158fadd70ec96980645aaf0e21a5e6ff6e3a6"
+# Our form of Cesar Alvarez's sector rotation (alvarezquanttrading.com, 15 November 2023): the
+# month's measure and the ties by the alphabet are ours. No stop.
+# His figure, written down before any run: ranks 4 to 6, 1 January 2010 to 30 September 2023,
+# 13.48 per cent a year, worst fall 34.49 per cent, 495 trades, 63.43 per cent winners; costs not
+# told. No result of ours is read here.
+lines = ["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"] # the alphabet's order
+when = "month_end"
+score = { months = 1 }
+pick = { top = 3, after = 3, ties = "listed" }
+fill = "next_open"
+prices = "with_dividends"
+
+# Best to worst as listed holds ranks 4 to 6; over the second month alone XLK, XLP and XLY are.
+[[cases]]
+first = "2019-01"
+closes.XLB = [100, 109, 118.81]
+closes.XLE = [100, 108, 116.64]
+closes.XLF = [100, 107, 114.49]
+closes.XLI = [100, 106, 109.18]
+closes.XLK = [100, 105, 111.3]
+closes.XLP = [100, 104, 109.2]
+closes.XLU = [100, 103, 105.06]
+closes.XLV = [100, 102, 103.02]
+closes.XLY = [100, 101, 105.04]
+wants = ["XLI XLK XLP", "XLK XLP XLY"]

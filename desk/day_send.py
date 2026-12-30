@@ -6,12 +6,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from itertools import pairwise
 from pathlib import Path
 
 from desk import book, halt, handpark, paper, placing, risk, trend
+from desk.book import _working as _working
 from desk.book_parts import retry_id
 from desk.broker import Broker, Report
 from desk.halt import Blocker, Stopped
@@ -22,46 +23,20 @@ from desk.store import Bar
 
 PARKER = "desk"  #: the parker's name on the desk's own parking
 WRONG_UNIT_TIMES = 50  #: a newest close this many times from the one before: a wrong unit
-RESTS = timedelta(days=14)  #: how far back an unfilled buy is asked after
-STILL_WORKING = ("working", "still to be done")  #: the pretend's and the paper door's words
 
 
 def resting(root: Path, broker: Broker, day: date) -> dict[str, int]:
-    """Each line with a desk buy sent, unfilled and still working at the broker, at no shares: the
-    gate counts it among the lines held (orders.gate), however late it fills. Read from the last
-    RESTS of the morning's lists, so a day's work stays flat."""
-    found: dict[str, int] = {}
-    for on in (day - timedelta(days=n) for n in range(RESTS.days)):
-        if not _lists_one(root / halt.BLOCKED / f"{on}.csv"):
-            continue
-        for x in halt.morning(root, on)[Blocker.BROKER]:
-            parts = x.order_id.split("-")
-            if x.filled or len(parts) < 3 or not _working(x.reason):
-                continue
-            desks = book.side_of(x.order_id) is book.Side.DESK
-            told = broker.report(x.order_id) if desks else None
-            if told and not told.fills and _working(told.reason or ""):
-                found[parts[2]] = 0
-    return found
+    """Each line with a desk buy sent, unfilled and still working at the broker (book.working), at
+    no shares: the gate counts it among the lines held (orders.gate), however late it fills."""
+    filled = {f.order_id for f in book.fills(root)}
+    left = (i for i in book.working(root, broker, day) if i not in filled)
+    return {i.split("-")[2]: 0 for i in left if book.side_of(i) is book.Side.DESK}
 
 
 def resting_since(round_: Sequence[book.Sent]) -> dict[str, int]:
     """The lines the round's own desk answers left working at the broker, at no shares."""
     left = (a.order_id for a in round_ if not a.filled and _working(a.reason or ""))
     return {i.split("-")[2]: 0 for i in left if book.side_of(i) is book.Side.DESK}
-
-
-def _lists_one(path: Path) -> bool:
-    """Whether a day's list is there and says an order works: only then is it parsed."""
-    if not path.exists():
-        return False
-    with path.open(encoding="utf-8") as kept:
-        return any(_working(row) for row in kept)
-
-
-def _working(said: str) -> bool:
-    """Whether the broker's words say an order still works there."""
-    return any(word in said for word in STILL_WORKING)
 
 
 def _holders(root: Path, side: book.Side) -> dict[str, tuple[str, date]]:
@@ -182,6 +157,9 @@ def _send(
     if _asked(round_) >= paper.MAX_ORDERS:
         words = f"{order.order_id}: not sent today, the round's {paper.MAX_ORDERS} orders spent"
         return book.Sent(order.order_id, 0, f"{words} (the step's time)", Blocker.CARRIED)
+    from desk.command import CAPITAL  #: command imports this
+
+    settings = replace(settings, pot=CAPITAL)  #: never the capital of the side's own settings
     try:
         sent = book.send(root, broker, order, settings, tell, held, pounds, moves, traded)
     except Stopped as stopped:

@@ -11,10 +11,9 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
-from statistics import median
 from typing import Any
 
-from desk import bars, history, paper
+from desk import bars, history, paper, store_withdraw
 from desk.bars_form import HOLDING, same
 from desk.lines import CURRENCY, POUND, Line, held
 from desk.store import Bar, Refused
@@ -244,17 +243,6 @@ def broker(home: Path, now: datetime) -> Ask:
     return ask
 
 
-UNIT_GAP = Decimal(3)  #: a close over this many times, or under its Nth part, is in another unit
-
-
-def _off(close: Decimal, near: Iterable[Decimal]) -> bool:
-    """Whether a close stands over UNIT_GAP times, or under its Nth part, of every close in
-    `near`; false when `near` is empty."""
-    near = list(near)
-    high = bool(near) and all(close > UNIT_GAP * n for n in near)
-    return high or (bool(near) and all(close * UNIT_GAP < n for n in near))
-
-
 def in_archive_unit(store: Path, line: Line, answers: Sequence[Bar]) -> list[Bar]:
     """The archive's answers for the days where the broker's held bar stands in another unit than
     the archive's rows either side of it; an answer itself in another unit is refused by name. A
@@ -268,8 +256,8 @@ def in_archive_unit(store: Path, line: Line, answers: Sequence[Bar]) -> list[Bar
         at = bar.day.toordinal()
         mine = [row for row in rows if row[0] == at and row[6] != bars.Source.ARCHIVE.value]
         near = [c for d, c in sound if d < at][-1:] + [c for d, c in sound if d > at][:1]
-        if mine and _off(Decimal(mine[0][4]), near):
-            if _off(bar.close, near):
+        if mine and store_withdraw.off(Decimal(mine[0][4]), near):
+            if store_withdraw.off(bar.close, near):
                 raise _refuse(line, [bar.day], "in the archive stands in another unit itself")
             kept.append(bar)
     return kept
@@ -350,76 +338,6 @@ def _scan(store: Path) -> int:
     return 0
 
 
-def _levels(bars_read: Sequence[Bar]) -> list[Sequence[Bar]]:
-    """The days cut wherever a close is in another unit than the day before it."""
-    cuts = [
-        at
-        for at in range(1, len(bars_read))
-        if _off(bars_read[at].close, [bars_read[at - 1].close])
-    ]
-    return [bars_read[a:b] for a, b in zip([0, *cuts], [*cuts, len(bars_read)], strict=True)]
-
-
-def _returns(levels: Sequence[Sequence[Bar]], at: int) -> bool:
-    """Whether a level stands off days either side of it that are in one unit."""
-    if not 0 < at < len(levels) - 1:
-        return False
-    before, after = levels[at - 1][-1].close, levels[at + 1][0].close
-    return not _off(after, [before]) and all(_off(b.close, [before, after]) for b in levels[at])
-
-
-def _strays(
-    bars_read: Sequence[Bar], first: date, last: date
-) -> list[tuple[Decimal, Sequence[Bar]]]:
-    """Each run of days from first to last in another unit, with the factor it stands from the
-    days around it. Levels that come and go together are judged by the days outside them all:
-    none unless those agree and outnumber the strays. A level that never comes back is no run."""
-    levels = _levels(bars_read)
-    found: list[tuple[Decimal, Sequence[Bar]]] = []
-    start = 1
-    while start < len(levels):
-        end = start
-        while _returns(levels, end):
-            end += 1
-        if end > start:
-            sides = [levels[start - 1][-1].close, levels[end][0].close]
-            runs = [r for r in levels[start:end] if all(_off(b.close, sides) for b in r)]
-            sound = len(levels[start - 1]) + len(levels[end])
-            if not _off(sides[1], sides[:1]) and sum(map(len, runs)) < sound:
-                found += [
-                    (median(b.close for b in run) / median(sides), run)
-                    for run in runs
-                    if first <= run[0].day and run[-1].day <= last
-                ]
-        start = end + 1
-    return found
-
-
-def _withdraw(store: Path, line: Line, first: date, last: date, write: bool) -> int:
-    """Each stretch in another unit told with its factor and days, and only if `write` read by
-    nothing from then on, its rows kept; no source is asked. 1 when there is none."""
-    try:
-        found = _strays(bars.daily(store, line), first, last)
-        if not found:
-            sys.stderr.write(
-                f"NOT REPAIRED: {line.symbol}: no stretch from {first} to {last} stands in another"
-                " unit from a day before it and a day after it: nothing withdrawn\n"
-            )
-            return 1
-        if write:
-            with bars.writing(store, bars.Source.IBKR) as round_:
-                round_.daily(line, [], withdrawn=[bar.day for _, run in found for bar in run])
-    except (ValueError, OSError, history.Busy) as err:
-        sys.stderr.write(f"NOT REPAIRED: {err}\n")
-        return 1
-    verb = "WITHDRAWN" if write else "WOULD WITHDRAW"
-    for factor, run in found:
-        sys.stdout.write(f"FACTOR {line.symbol}: x{factor:.3f} of the days either side\n")
-        for bar in run:
-            sys.stdout.write(f"{verb} {line.symbol} {bar.day}: {bar.close}\n")
-    return 0
-
-
 def _homes(store: Path, symbol: str) -> list[Line]:
     """The line of each venue whose daily bars hold the symbol."""
     return [held(venue, symbol) for venue in CURRENCY if _closes(store, held(venue, symbol))]
@@ -440,7 +358,7 @@ def _withdrawing(store: Path, argv: Sequence[str]) -> int:
         sys.stderr.write("USAGE: SYMBOL FIRST LAST WITHDRAW [WRITE], the symbol in one venue\n")
         return 1
     first, last = date.fromisoformat(argv[1]), date.fromisoformat(argv[2])
-    return _withdraw(store, homes[0], first, last, len(argv) == 5)
+    return store_withdraw.withdraw(store, homes[0], first, last, len(argv) == 5)
 
 
 def _doubtful(store: Path, argv: Sequence[str], ask: Ask) -> int:

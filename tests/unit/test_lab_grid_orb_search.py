@@ -1,6 +1,7 @@
 """Known answers for the opening-range search as the walk makes it."""
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -53,7 +54,7 @@ def test_a_half_days_buy_is_sold_at_its_last_bars_open_and_no_prices_is_told(
     bars = [_bar(24, at, "100", "101", "99") for at in range(18)]
     bars[4] = _bar(24, 4, "102", "102", "100")
     bars[5] = _bar(24, 5, "100.5", "102", "100")
-    bars[17] = _bar(24, 17, "101", "102", "100")
+    bars[17] = replace(_bar(24, 17, "101", "102", "100"), close=Decimal(100))
     found = grid_orb_search.search("LSE", bars)[0]
     assert found.trades == 1
     assert found.gain == pytest.approx((1 - LEG) ** 2 * 101 / 100.5 - 1)

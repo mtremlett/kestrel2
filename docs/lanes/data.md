@@ -452,6 +452,14 @@ the store's own contract writes such values); judge against the day's held free 
 blind review: one bad bar arriving first would lock the true ones out); judge against any one
 held bar (rejected: one bad bar held would let the next in).
 
+## 29 Dec: a withdrawn day the archive only repeats stays withdrawn (RB-919)
+Decided on his standing ruling ("always go with recommended"). A source other than the broker's
+lifts a mark only with prices or volume other than the row held, whichever source gave that row.
+Options: compare only with the archive's own rows (rejected: an old store's same wrong price
+would be brought back by the archive's copy of it). The broker's bar and `restored` lift it as
+before. The ruling handed to this session on data-quality-broker-silence ("always go with
+recommended"): already met on main (recorded 12 Dec above), so nothing was built for it.
+
 ## 29 Dec: the unwatched share was already priced (data-broker-unit-looked-up-for-every-line-asked)
 The behaviour landed with #8847; only the box's named check was missing, so it was moved out of
 `test_history_broker_first.py` under that name, with no product change. His ruling "always go with
@@ -463,3 +471,26 @@ Decided on his standing ruling ("always go with recommended"). Options: (a) save
 re-checked this pass; (b) leave the kept notes exactly as they were. Took (b): a hole filled since
 moves the search back, and saving without searching would lose that. Also the runner's first order
 (data-quality-broker-silence): settled 12 Dec above, nothing left to build.
+
+## 29 Dec: the overnight rate and the curve points come from FRED (RB-517)
+Decided on his standing ruling ("always go with recommended"). Options: the Bank of England's
+own download (a new source and reader); FRED's IUDSOIA beside DGS6MO, DGS20 and DGS30 (no new
+code). Took FRED. His ruling on "data-quality-broker-silence waits on operator", handed here
+again: met on main already (the 12 Dec entries above), so nothing of it is built here.
+30 Dec: #9037 came back red because the whole-list test in `test_collector.py` still counted 58
+series; it now counts 62, none named twice, as each earlier addition raised it (#8708).
+
+## 30 Dec: the store check counts free days with no trade (RB-1108)
+The count is of every line's daily bars, held day beside held day, a source in `audit.BROKERS`
+never counted; told only. His standing ruling ("always go with recommended") was handed over again
+on "data-quality-broker-silence waits on operator": settled 12 Dec above, the FAILURE_PATTERNS.md
+line is the coordinator's, and this session changes nothing for it.
+
+## 29 Dec: a quiet share asked alone is no trade (data-quiet-line-alone-in-its-minute-is-no-trade-while-the-market-answers)
+Decided on his standing ruling ("always go with recommended"). Options: (a) read every line of the market from the price store each minute; (b) note each market's newest minute in `traded_minutes.json` beside the store. Took (b): a call may hold only the quiet line. A line with no data is no trade only while its own market gave a minute that ended 2 minutes ago or less; another market's prices, or an older minute from a call-mate, no longer excuse it. The ruling on data-quality-broker-silence handed to this session ("always go with recommended"): already recorded above, nothing changed.
+
+## 30 Dec: broker silence is already on main (data-quality-broker-silence)
+Ruled for him on "always go with recommended": reopen the fix from 1b68873b once the pattern-15
+twin line names `desk/backfill.py`. Found: the line is on main, and so is the fix
+(`backfill._broker` takes a silent gateway, an OSError, as that day's refusal; `test_backfill.py`
+pins it). Options: (a) port the old commit over it; (b) build nothing. Took (b): nothing is owed.

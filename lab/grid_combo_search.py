@@ -126,7 +126,11 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     if len(families) < FEWEST_PARTS:
         raise ValueError(f"{len(families)} families: a combination needs {FEWEST_PARTS}")
     home = Path(env["KESTREL2_DATA"])
-    line = {each.symbol: each for each in universe.UNIVERSE}[symbol]
+    listed = (*universe.UNIVERSE, *universe.WATCHLIST)
+    named = [each for each in listed if each.symbol == symbol]
+    if not named:
+        raise ValueError(f"{symbol}: not on the research list or among his held lines")
+    line = named[0]
     bars = grid_adx_search.frame_bars(home, line, *(frame or [store.DAILY]))
     cut = len(bars) // 2
     picks = {f: _pick(f, bars[:cut]) for f in families}

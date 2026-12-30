@@ -38,14 +38,11 @@ def worth(
     only: book.Side | None = None,
     counted: int | None = None,
 ) -> tuple[Decimal, tuple[str, ...]]:
-    """What the lines held at a day's end that have their close were worth, in pounds: each at
-    its close then, at the caller's rate for that very day. A held line owed its close is named
-    (NO_CLOSE_OWED) and left out, never priced by an older bar: the day's profit is withheld, and
-    the next record opens from the last that carried one. A held line with no rate kept for the
-    day is named alike (NO_RATE_OWED), never priced at a guessed rate, and the day goes on (5 Dec,
-    pattern 20). A held line that has left LINES is named (LEFT_LINES), never looked up
-    (book_fills.given). Of one side's lines alone if only names it, and of the fills a record
-    counted."""
+    """What the lines held at a day's end that have their close were worth, in pounds, each at its
+    close and that day's rate. A held line owed its close (NO_CLOSE_OWED) or rate (NO_RATE_OWED, 5
+    Dec, pattern 20) is named and left out, never priced by an older bar or a guess: the profit is
+    withheld and the next record opens from the last that carried one. One gone from LINES is named
+    (LEFT_LINES). Of one side alone if only names it, and of the fills a record counted."""
     (held, gone), owner = (
         book_fills.given(root, archive, upto, counted),
         book.owners(root, upto, counted),
