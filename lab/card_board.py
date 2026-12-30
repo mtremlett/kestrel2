@@ -42,6 +42,8 @@ TRADED_AT = {
     "next_close": "the next close",
 }
 INVERSE = "inverse fund"  #: the words the variant of a row that holds one must say
+#: London funds no dividend form is wanted of, each with its issuer's word: traded is whole.
+PAYS_NOTHING = {"SGLN": "BlackRock fact sheet, November 2026: Use of Income, No Income"}
 A_MONTH_LONG = 31  #: days a month's own short rate stands for
 OPENS_AGREE = Decimal("0.02")  #: two sources' opens of one day differ by up to 0.015; a fund's
 #: dividends, left out of its opens, by far more
@@ -361,6 +363,7 @@ def _bars(door: Door, fund: str, dividends: bool) -> Sequence[Bar]:
     if fund in (known := _published()):
         return _reference(door, known[fund])
     line, traded = _listed(fund, _home(fund)), getattr(door, "traded", None)
+    dividends = dividends and fund not in PAYS_NOTHING
     what = f"{fund} {'with its dividends in' if dividends else 'as traded'}"
     if not dividends and traded is None:
         raise Waits(f"{WAITS}{what}: this door does not serve it")

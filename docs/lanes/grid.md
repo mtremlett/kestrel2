@@ -791,3 +791,10 @@ one name it moves is EDV: bare, it is now New York's fund; London's is asked as 
 
 The grid-week restart was handed out again ("please always go with recommended"): the answer is
 the entry above, unchanged, and still runner ops'.
+
+## 2026-12-30: a London fund that pays nothing (grid-london-funds-that-pay-nothing-judged-as-traded)
+His "always go with recommended": SGLN is judged as traded (BlackRock's Nov 2026 fact sheet:
+"Use of Income : No Income"). VUAG stays off: Vanguard refused each automated read, so its word
+is unread (option not taken: its name as proof). To finish: read fund-docs.vanguard.com/
+ie00bfmxxd54-en.pdf in a browser, then add VUAG's line and pounds pricing; box stays open.
+Grid-week restart, handed out again: unchanged, runner ops'.
