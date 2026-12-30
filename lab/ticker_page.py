@@ -14,10 +14,10 @@ from pathlib import Path
 from typing import NamedTuple
 
 from desk import bars as desk_bars
-from desk.lines import LINES, STUDIED, Line
 from desk.spans import EPOCH
-from lab import grid_search, history_bars, search_waves, universe
+from lab import grid_search, history_bars, search_waves
 from lab.grid_search import Priced, Searched, day_of
+from lab.grid_search import find as find
 
 
 class Best(NamedTuple):
@@ -169,23 +169,6 @@ def write_every(
     out = folder / f"{symbol}{span}-every-family.txt"
     out.write_text("\n\n".join(pages) + "\n", encoding="utf-8")
     return out
-
-
-def find(name: str) -> Line:
-    """The line a typed name means: any case, `.L` for London, else New York's first."""
-    base = name.upper()
-    london = base.endswith(".L")
-    base = base.removesuffix(".L")
-    sets: list[Sequence[Line]] = [universe.SP500, universe.NASDAQ100, universe.MIDCAP400]
-    sets += [universe.SMALLCAP600, universe.RUSSELL, universe.FTSE350, universe.ETFS]
-    sets += [universe.BROADS, universe.UNIVERSE, universe.WATCHLIST, STUDIED, LINES]
-    every = [each for one in sets for each in one]
-    kinds = ("LSE",) if london else ("US", "LSE")
-    for venue in kinds:
-        for each in every:
-            if each.symbol == base and each.venue == venue:
-                return each
-    raise ValueError(f"{name}: no line of that name is held, watched or on the research list")
 
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
