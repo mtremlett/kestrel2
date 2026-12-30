@@ -7,7 +7,9 @@ from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
+from io import StringIO
 from pathlib import Path
+from typing import Any
 
 from desk import book, day_parts, venues
 from desk.halt import Blocked, Blocker, note
@@ -32,7 +34,7 @@ class Ticket:
     strategy: str  #: as an order's id carries it: no hyphen
     tier: str
     symbols: tuple[str, ...]
-    answer: Mapping[str, object]  #: the board's newest answer when the ticket was made
+    answer: Mapping[str, Any]  #: the board's newest answer when the ticket was made
     judged: str  #: what the strategy's figures were judged in (DOLLARS)
     late: date | None = None  #: the older close its lines are of, prices late: held, none bought
     fills_at: str = FILL_MOMENTS[0]  #: when its strategy buys: "close" or "next open" (the default)
@@ -44,7 +46,7 @@ class Handed:
 
     day: date | None
     tickets: tuple[Ticket, ...]
-    newest: Mapping[str, Mapping[str, object]]
+    newest: Mapping[str, Mapping[str, Any]]
     no_buys: str = ""  #: why its lines were handed over for the sales alone; "" when tickets
 
 
@@ -75,15 +77,11 @@ def _ticket(row: Mapping[str, object]) -> Ticket:
     )
 
 
-def _newest(root: Path, names: set[str]) -> dict[str, Mapping[str, object]]:
+def _newest(root: Path, names: set[str]) -> dict[str, Mapping[str, Any]]:
     """The last answer the board kept of each named strategy, read as this round begins."""
-    path, out = root.parent / BOARD_KEPT, dict[str, Mapping[str, object]]()
-    if path.exists():
-        with path.open(encoding="utf-8") as rows:
-            for row in map(json.loads, rows):
-                if (name := said(row["strategy"])) in names:
-                    out[name] = row
-    return out
+    path = root.parent / BOARD_KEPT
+    with path.open(encoding="utf-8") if path.exists() else StringIO() as rows:
+        return {n: r for r in map(json.loads, rows) if (n := said(r["strategy"])) in names}
 
 
 def handed(root: Path) -> Handed:
@@ -156,6 +154,8 @@ def unlike(root: Path, given: Handed, one: Ticket, day: date) -> tuple[str, Bloc
         return words, Blocker.GATE
     if one.late is not None:
         return f"its own prices were late, its lines are those of {one.late}", Blocker.UNREAD
-    if given.newest.get(one.strategy) == one.answer:
+    new = given.newest.get(one.strategy, {})  #: judged again alike: no day or figure counts
+    was, now = ({k: v[0] for k, v in a.get("rungs", {}).items()} for a in (one.answer, new))
+    if new and was == now and all(new.get(k) == one.answer.get(k) for k in ("verdict", "ladder")):
         return None
     return "its newest answer is not the one its ticket was made on", Blocker.GATE
