@@ -208,8 +208,7 @@ class Apart:
     its own client's and the zoo's)."""
 
     holdings: frozenset[str]
-    #: fills (book_parts2._revision) set apart too: what a rehearsal found already made
-    fills: frozenset[str] = field(default=frozenset(), kw_only=True)
+    fills: frozenset[str] = field(default=frozenset(), kw_only=True)  #: a rehearsal's found
 
     def without(self, account: Account) -> Account:
         """The account less the desk's share: what is left is the process's own to judge."""

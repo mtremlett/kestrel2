@@ -1,7 +1,6 @@
 """command_parts - THE DESK'S POUND PER DOLLAR, moved out of desk/command.py to keep it under its
 cap: the pound's last close in dollars as the price store holds it (the one door, keeper.pound);
-and what a rehearsal
-found on the account (Found)."""
+and the account a rehearsal found (Found)."""
 
 from __future__ import annotations
 

@@ -647,9 +647,8 @@ def _tally(total: int, failed: Sequence[str], stopped: str, unrun: int) -> str:
 def _ending(
     desk: Desk, on: date, now: datetime, found: Found, before: paper.Account, door: placing.Shut
 ) -> list[str]:
-    cancels = placing.Paper(
-        listing.read(TRADED, door), desk.root, lambda: now, door
-    ).cancel_answer()
+    listed = listing.read(TRADED, door)
+    cancels = placing.Paper(listed, desk.root, lambda: now, door).cancel_answer()
     wrong = _amiss(desk, on, cancels.ended, _changes(found, before, door))
     if cancels.refused:
         wrong.append(f"cancel refused for {list(cancels.refused)} ({cancels.why})")
@@ -716,9 +715,7 @@ def hourly(desk: Desk, now: datetime) -> None:
         daily = desk.held(today)[0]
         told = pnl.told(desk.root, desk.hot, daily, desk.rates(today), desk.room.capital, now)
         told += pnl.spans_told(desk.hot, list(daily), now)
-        told += tape.told(
-            desk.root.parent / tape.RUNS_HOME, now
-        )  #: conformance's streak (his 3 Dec)
+        told += tape.told(desk.root.parent / tape.RUNS_HOME, now)  #: the streak (his 3 Dec)
         return told + bar_rounds.zoo_hour(desk.root, now)  #: the zoo's hour, in this message alone
 
     messenger.hourly(desk.root, now, words, desk.post)
