@@ -163,8 +163,7 @@ def quoted(
 
 
 def account(why: str, was: Mapping[str, str]) -> dict[str, str]:
-    """That his pending stops cannot be read, for the whole account: told from the second look in a
-    row, so that one refusal is no message."""
+    """That his pending stops cannot be read, for the account: told from the second look on."""
     if not why:
         return {}
     words = (
@@ -186,10 +185,7 @@ def new(was: Mapping[str, str], is_: Mapping[str, str]) -> dict[str, str]:
 
 
 def tell(
-    folder: Path,
-    messages: Iterable[tuple[str, str, str]],
-    post: messenger.Post,
-    at: datetime,
+    folder: Path, messages: Iterable[tuple[str, str, str]], post: messenger.Post, at: datetime
 ) -> tuple[int, list[str]]:
     """Each (key, name, words) through the one door: how many went, and the keys it refused."""
     sent, refused, waiting = 0, list[str](), list(messages)
@@ -338,8 +334,12 @@ def looked(
         mind = was[h.isin][1] if h.isin in was else None
         state = seen(h, price, line, bars_, None if sales is None else stops, p, mind, at)
         one = decide(replace(state, limits=limits), mind)
-        ones[h.isin] = (one, aged(line, bars_, at))
-        states |= crossings(h, price, line, read, at) if line else {}
+        ones[h.isin] = (one, age := aged(line, bars_, at))
+        found = crossings(h, price, line, read, at) if line else {}
+        if age[0] == OLD_PRICE:  #: no reading of an old price: those he was told stand as told
+            found = {k: w for k, w in found.items() if k.endswith(" unread")}
+            found |= {k: w for k, w in told.items() if k.startswith(h.isin) and k[-7:] != " unread"}
+        states |= found
     return Looked(ones, states, {k: v for k, v in was.items() if k not in ones}), unread
 
 
@@ -355,7 +355,7 @@ def _messages(look: Looked, told: Mapping[str, str], at: datetime) -> list[tuple
     out += [(isin, gone(ticker, mind.owed, at)) for isin, (ticker, mind) in look.left.items()]
     for key, words in sorted(new(told, look.states).items(), key=lambda k: k[0][:7] != "account"):
         pair = look.ones.get(key.split()[0])  #: of an RSI or a CCI: how old its price is, too
-        out.append((key, f"{pair[1][0]}{words}\n{pair[1][1]}" if pair else words))
+        out.append((key, f"{words}\n{pair[1][1]}" if pair else words))
     return [(key, f"t212 {key} {at:%Y%m%d%H%M}", words) for key, words in out]
 
 
