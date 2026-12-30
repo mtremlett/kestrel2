@@ -1,19 +1,6 @@
 """eponymous_connors - Connors' rules, ported under the one template (SET 1 of the eponymous
 strategies, R-RUNNER-60 and R-RUNNER-61). The paper desk does not trade them.
 
-CONNORS %B (R-RUNNER-61). AUTHORS: Larry Connors and Cesar Alvarez. SOURCE: High Probability ETF
-Trading (TradingMarkets, 2009), the %b chapter. The book's rule, long only: buy at the close when
-the close is above its 200-day average and %b (where the close sits in Bollinger's 20-day, 2
-deviation bands: 0 at the lower band, 1 at the upper) has closed under 0.2 three days running;
-sell at the close when %b closes over 0.8. AUTHOR'S TEST: US index and sector ETFs, daily bars,
-from each ETF's launch to 2008. The published figure is NOT written here: no copy of the book was
-on hand and a figure from memory would be a guess; the ladder measures the rule after costs.
-Secondary sources (blogs, undated here) quote the same entry but exit on %b over 0.5 (the
-middle band) or on a close over the 5-day average, so the RANGE of the exit is 0.5 to 0.8; this
-port takes the book's 0.8. A flat window has no bands, so no %b: it ends the run of low days.
-
----- RSI-2 below ----
-
 AUTHORS: Larry Connors and Cesar Alvarez. SOURCE: Short Term Trading Strategies That Work
 (TradingMarkets, 2008), the chapter on the 2-period RSI. The book's rule, long only: buy at the
 close when the close is above its 200-day simple average and the 2-day RSI closes under 10
@@ -26,8 +13,10 @@ read it from, and a figure quoted from memory would be a guess. The ladder measu
 itself, after costs, on the desk's own data. Secondary sources (blogs and forums, undated here)
 quote entry thresholds from 2 to 10 and exits on the 5-day or the 2-day average, so the
 RANGE of the setting is 2 to 10; this port takes the book's own, under 10, and the 5-day exit.
-Holding period: none. Both rules sell on their own signal alone (%b over 0.8, a close over
-the 5-day average); the books give no day limit, so none is declared.
+Holding period: none. The rule sells on its own signal alone (a close over the 5-day average);
+the book gives no day limit, so none is declared.
+
+The %b rule (R-RUNNER-61) is the catalogue row `connors_percent_b` (lab/catalogue.toml).
 
 The old desk is a quarry for the reading only; none of its code is copied.
 """
@@ -36,24 +25,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from decimal import Decimal
-from typing import ClassVar
 
-from desk.lines import LINES
-from desk.store import Bar
-from desk.strategy import (
-    CLOSES,
-    ZERO,
-    Declared,
-    Rule,
-    Timeframe,
-    _Rsi2,
-    _Window,
-    lower_band,
-)
+from desk.strategy import Rule, _Rsi2
 
 NAME = "connors_rsi2"
-#: the book's days of trend, days of exit, and the RSI under which to buy
-TREND, EXIT, ENTRY = 200, 5, 10
+#: the book's days of trend, days of exit and RSI to buy under; the %b book's Bollinger days
+TREND, EXIT, ENTRY, WINDOW = 200, 5, 10, 20
 
 
 class ConnorsRsi2(_Rsi2):
@@ -63,30 +40,4 @@ class ConnorsRsi2(_Rsi2):
         super().__init__(trend=TREND, exit_length=EXIT, below=Decimal(ENTRY))
 
 
-#: the book's Bollinger window, run of low days, the %b to buy under and the %b to sell over
-WINDOW, RUN, LOW, HIGH = 20, 3, Decimal("0.2"), Decimal("0.8")
-
-
-class ConnorsPercentB:
-    """The book's rule: in above the 200-day average after three closes under 0.2; out over 0.8."""
-
-    declared: ClassVar[Declared] = Declared(Timeframe.DAILY, None, LINES, CLOSES)
-
-    def __init__(self) -> None:
-        self._long, self._bands = _Window(TREND), _Window(WINDOW)
-        self._low_days = 0
-
-    def step(self, bar: Bar, holding: bool) -> bool:
-        """Shown the next bar after its close: whether to be in the market from here."""
-        close = bar.close
-        self._long.add(close)
-        self._bands.add(close)
-        dev = self._bands.deviation() if self._bands.full else ZERO
-        b = (close - lower_band(self._bands.mean(), dev)) / (4 * dev) if dev else None
-        self._low_days = self._low_days + 1 if b is not None and b < LOW else 0
-        if holding:
-            return b is None or b <= HIGH
-        return self._long.full and close > self._long.mean() and self._low_days >= RUN
-
-
-EPONYMOUS: Mapping[str, type[Rule]] = {NAME: ConnorsRsi2, "connors_percent_b": ConnorsPercentB}
+EPONYMOUS: Mapping[str, type[Rule]] = {NAME: ConnorsRsi2}
