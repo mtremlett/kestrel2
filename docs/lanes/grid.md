@@ -773,9 +773,6 @@ Options for `lab/grid_mtf_search.py`: (a) keep its own lookup first, `grid_searc
 `find` alone, as the settings sweep and the ticker page do. Chose (b), one home for the rule. The
 one name it moves is EDV: bare, it is now New York's fund; London's is asked as `EDV.L`.
 
-The grid-week restart was handed out twice more ("always go with recommended"): the answer is
-the entry above, unchanged, and still runner ops'.
-
 ## A London fund that pays nothing (30 Dec 2026, card grid-london-fund-paying-nothing-is-answered)
 
 `lab/card_london.py` answers it; VUAG and SGLN words read 30 Dec 2026. Vanguard's sites refuse
@@ -786,13 +783,14 @@ guard, so (chosen) the list is `PAYS_NOTHING` in the module, under "always go wi
 ## The search job keeps the gold fund's full prices (30 Dec 2026, RB-1219)
 
 `lab.grind` first runs `card_london.keep`: each held PAYS_NOTHING fund's traded prices are written
-as its `-ADJUSTED` twin, and a day the traded prices no longer serve is withdrawn there too.
+as its `-ADJUSTED` twin, and a day the traded prices no longer serve is withdrawn there too. It
+walks every London line of the desk's lists, the held VUAG included, not the research list alone.
 
 ## Paying London funds need a DATA writer (30 Dec 2026)
 grid-london-paying-funds-kept-from-own-prices: only the writers in `test_one_price_door.py` may ask
 the archive, none GRID's; adding one loosens a guard. For DATA, built, not test-run, on
 `lane/grid-1230-165731-s7`; settle it against `keep_london_adjusted`, which writes the same names.
-grid-week, again ("always go with recommended"): not done, runner ops'.
+grid-week, handed out again since ("always go with recommended"): not done, runner ops'.
 
 ### 2026-12-30 — which London funds are answered (card grid-london-funds-answered-are-counted)
 
