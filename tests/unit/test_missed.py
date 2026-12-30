@@ -1,5 +1,6 @@
 """The signals the desk did not take, with what their lines did after (R-PAPER-41, MSG-13)."""
 
+import ast
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -59,30 +60,24 @@ def test_a_refused_signal_whose_line_has_no_bar_after_its_session_is_left_out(
     assert [(m.symbol, m.move) for m in named] == [("C", Decimal(10))]
 
 
-def test_the_weeks_refused_signals_are_counted_by_rule_with_how_each_rules_lines_then_did(
-    tmp_path: Path,
-) -> None:
-    """Two buys the gate refused (+10% and +30%) and one refused for no bar (-10%): each rule
-    has its count and average move, and the one that is a data fault is named as that. A signal
-    with no later bar is still counted, and said to be outside its rule's average."""
-    for oid, symbol, blocker in (
-        ("a", "A", Blocker.GATE),
-        ("b", "B", Blocker.GATE),
-        ("c", "C", Blocker.UNREAD),
-    ):
-        _signal(tmp_path, oid, symbol, TUE, "10", Sent(oid, 0, "no", blocker, 5))
-    archive = {
-        Line(s, "LSE", "GBP", 1): [_bar(MON, "10"), _bar(FRI, c)]
-        for s, c in (("A", "11"), ("B", "13"), ("C", "9"))
+def test_every_part_of_the_missed_signals_is_asked_for_by_the_desk_or_the_lab() -> None:
+    """No part the module offers is kept for its own tests alone (RB-1208)."""
+    home = Path(missed.__file__)
+    offered = {
+        node.name
+        for node in ast.parse(home.read_text(encoding="utf-8")).body
+        if isinstance(node, ast.FunctionDef) and not node.name.startswith("_")
     }
-    told = missed.by_rule(tmp_path, (TUE,), archive, FRI)
-    assert told == (
-        "UNREAD (a data fault): 1 refused, their lines then moved -10.0%",
-        "GATE: 2 refused, their lines then moved +20.0%",
-    )
-    _signal(tmp_path, "d", "GONE", TUE, "10", Sent("d", 0, "no", Blocker.GATE, 5))
-    _signal(tmp_path, "e", "GONE", TUE, "10", Sent("e", 0, "no", Blocker.HALT))
-    assert missed.by_rule(tmp_path, (TUE,), archive, FRI)[1:] == (
-        "HALT: 1 refused, no later bar to measure",
-        "GATE: 3 refused, their lines then moved +20.0% (2 of 3 measured)",
-    )
+    asked: set[str] = set()
+    for folder in (home.parent, home.parents[1] / "lab"):
+        for path in sorted(folder.rglob("*.py")):
+            text = path.read_text(encoding="utf-8")
+            if path == home or "missed" not in text:
+                continue
+            for node in ast.walk(ast.parse(text)):
+                if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+                    asked |= {node.attr} if node.value.id == "missed" else set()
+                elif isinstance(node, ast.ImportFrom) and node.module == "desk.missed":
+                    asked |= {name.name for name in node.names}
+    assert offered, "the module offers nothing: this test reads the wrong file"
+    assert offered <= asked, f"asked for by tests alone: {sorted(offered - asked)}"
