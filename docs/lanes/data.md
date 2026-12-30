@@ -477,3 +477,5 @@ Decided on his standing ruling ("always go with recommended"). Options: the Bank
 own download (a new source and reader); FRED's IUDSOIA beside DGS6MO, DGS20 and DGS30 (no new
 code). Took FRED. His ruling on "data-quality-broker-silence waits on operator", handed here
 again: met on main already (the 12 Dec entries above), so nothing of it is built here.
+30 Dec: #9037 came back red because the whole-list test in `test_collector.py` still counted 58
+series; it now counts 62, none named twice, as each earlier addition raised it (#8708).
