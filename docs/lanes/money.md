@@ -769,32 +769,29 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 
 ### 2026-12-28 - the weekly line tells the gate's stopped signals limit by limit (money-weekly-line-says-what-each-limit-saved-or-cost)
 - A limit is the refusal's words without the order's name, its line's symbol and its numbers (a number naming a thing, as 200-day, stays). A mean of exactly nothing gets neither word. The gate's one mean over all limits is gone, its count stays. Options: keep the line's symbol (one limit then splits by line). Told only, no limit moves. Check: tests/unit/test_day_told_each_limit.py::test_each_limits_stopped_signals_are_told_apart_with_what_they_saved_or_cost.
-- 29 Dec, RB-943: world files. Options: all of `desk/`, or SimCity's own that deal, live, plant.
-  Taken: the second, and all of `desk/incidents/`; the census only measures, so is left out.
+- 29 Dec, RB-943: world files. Options: all of `desk/`, or SimCity's own that deal, live, plant. Taken: the second, and all of `desk/incidents/`; the census only measures, so is left out.
 
 ### 2026-12-29 - the night's measure says what each strategy and line earned (RB-1141)
-- A trade belongs to the strategy of its buy order; every side of the book is counted (desk, zoo,
-  incubation). Options: the desk's own side only (leaves most closed trades unsaid). A fill owed its
-  day's rate is named as left out. Check: tests/unit/test_lab_slippage_earned.py.
-- 29 Dec, RB-903: 3, 8, 14, 16, 18 counted as lived. Options: also a part mocked, half a fault or a
-  look-alike; taken: none. Check: tests/unit/test_rehearse_december.py.
+- A trade belongs to the strategy of its buy order; every side of the book is counted (desk, zoo, incubation). Options: the desk's own side only (leaves most closed trades unsaid). A fill owed its day's rate is named as left out. Check: tests/unit/test_lab_slippage_earned.py.
+- 29 Dec, RB-903: 3, 8, 14, 16, 18 counted as lived. Options: also a part mocked, half a fault or a look-alike; taken: none. Check: tests/unit/test_rehearse_december.py.
 - 29 Dec, RB-666 desk mark: all of desk/, not only world files. tests/unit/test_simcity_night_beside_which.py
 
 ### 2026-12-29 - buys too small for their costs (RB-1143): tests/unit/test_day_told_small_buys.py
 - Part fill: shares filled (not ordered). Line gone from the archive: counted, said not judged.
 
 ### 2026-12-29 - the night's measure says what each stop sale cost (RB-794)
-- A stop should get its kept level, or the day's first saved price if lower and bought earlier.
-  One stop's parts in a day are one sale, at their mean price by shares. The incubation's sales are
-  counted with the machinery test's, as unjudged rules (options: a third count; with the desk's
-  own). A sale with no recorded buy waits, its night held unknown. Told only. Check:
-  tests/unit/test_lab_stop_cost.py::test_the_nightly_command_measures_each_stop_sale_against_its_level_or_a_lower_open.
-- RB-1147, a take-profit needs a named price (29 Dec). A kept count with none is worked out again
-  from the price now and the bars since the buy (after a later buy, the price now alone), and a
-  sale it rested on is withdrawn in words (options: withdraw silently; keep it). With no plan read
-  it cannot be told, so it waits for one. Check: tests/unit/test_t212_one_reached.py.
-  The shares it was reckoned on are kept, so a level proved again never asks for a third he
-  has sold already (options: ask again; forget the sale).
-- RB-1148 `t212_watch COMPARE`: take-profits at their level; each mean beside the middle holding.
-  Options: the mean alone (a few holdings of a tiny R move it). Neither way is shown better yet.
+- A stop should get its kept level, or the day's first saved price if lower and bought earlier. One stop's parts in a day are one sale, at their mean price by shares. The incubation's sales are counted with the machinery test's, as unjudged rules (options: a third count; with the desk's own). A sale with no recorded buy waits, its night held unknown. Told only. Check: tests/unit/test_lab_stop_cost.py::test_the_nightly_command_measures_each_stop_sale_against_its_level_or_a_lower_open.
+- RB-1147, a take-profit needs a named price (29 Dec). A kept count with none is worked out again from the price now and the bars since the buy (after a later buy, the price now alone), and a sale it rested on is withdrawn in words (options: withdraw silently; keep it). With no plan read it cannot be told, so it waits for one. Check: tests/unit/test_t212_one_reached.py. The shares it was reckoned on are kept, so a level proved again never asks for a third he has sold already (options: ask again; forget the sale).
+- RB-1148 `t212_watch COMPARE`: take-profits at their level; each mean beside the middle holding. Options: the mean alone (a few holdings of a tiny R move it). Neither way is shown better yet.
 - BALANCED twins: trials pass; room from unused re-exports (else: a higher ceiling, his).
+
+### 2026-12-30 - the day's buys ask the restart rule after a big fall (RB-1014, money-days-buys-ask-the-restart-rule-in-either-market)
+- The S&P 500 is SPY where a round has it fresh with 200 closes, else VUAG (options: refuse every London buy; taken: the pound fund). A stale or short fund is not read; neither read refuses.
+- One fall lasts until the book is back at its highest or clear of the limit for the whole wait, when buying may have begun again (options: a new fall at each dip past the limit; a new high alone). Its cause serves if dated on a day of it.
+- The rule ends when one of the five buys after the wait, for that buy passed it (options: end it at a new high, which could skip the wait, the index or the cause; hold for ever, a standing index filter).
+- Twenty days are whole London sessions: today's own is not counted (options: count it, a day less).
+- Found: a London round made again is handed neither fund, so its buy is refused (rounds.py).
+- His `fall_release.txt` ends the restart rule too (no wait, index or cause asked): his word outranks it (options: ask the rule after his release as well).
+- A cause that cannot be read refuses the buys in words, never stops the day: sales and stops go on.
+- Not done here: the second fall's signature and the half size after a restart are not handed over.
+- Found, in other lanes' files: the backup (records_kept.py) and the rehearsal copy (lab/rehearse_buys.py) list `fall_release.txt` but not `fall_cause.txt`.
