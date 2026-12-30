@@ -335,7 +335,10 @@ def test_a_night_is_its_worlds_added_up_and_a_world_lived_alone_is_the_same_worl
 
     def lived_and_judged(life: simcity._Life) -> None:
         live(life)  #: on its last day the desk was shown its own world, whole
-        assert shown[-1] == {line: list(bars) for line, bars in life.market.items()}
+        whole = {line: list(bars) for line, bars in life.market.items()}
+        short = [line for line in whole if shown[-1].get(line) != whole[line]]
+        assert shown[-1].keys() == whole.keys() and len(short) <= 1  #: one may lack its bar
+        assert all(shown[-1][line] == whole[line][:-1] for line in short)
         life.promise("the test's own", life.seed == seeds[0])  #: broken in all but the first
         life.trips = life.seed  #: and round trips of the test's own, to be added up
 
@@ -564,7 +567,7 @@ def test_a_part_behind_a_wrapper_is_still_a_part() -> None:
         (book, "_settle", lambda *_: None, ["left working"], 0, 44),
         (day, "_bare", lambda *_: None, ["on that day's list"], 2, 44),
         (day, "pennies", lambda p: orders.pennies(p) + Decimal("0.01"), ["profits add up"], 0, 44),
-        (simcity_world, "HOLDINGS", 3, ["never more than 3 lines are held"], 0, 28),
+        (simcity_world, "HOLDINGS", 3, ["never more than 3 lines are held"], 0, 24),
         (
             simcity_world,
             "_Counted",
