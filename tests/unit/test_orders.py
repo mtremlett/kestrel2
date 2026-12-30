@@ -763,3 +763,19 @@ def test_on_paper_the_desk_holds_twenty_lines_and_ten_trials_each_line_still_a_f
     paper = orders.Settings(Decimal(10_000))
     assert (paper.lines, incubation.MOST_OPEN, orders.REAL_MONEY_LINES) == (20, 10, 5)
     assert (paper.holdings, paper.open_risk, paper.new_lines) == (5, Decimal("0.03"), 4)
+
+
+def test_a_holdings_buy_over_its_free_cash_is_refused_by_that_name() -> None:
+    """A buy the holding sized to its own pounds is refused by those pounds, not by the fifth."""
+    line = next(x for x in TRADED if x.currency == "GBP" and x.leverage == 1)
+    order = orders.Order(
+        "20261231-balanced-X",
+        line,
+        10,
+        Decimal(50),
+        Decimal(1),
+        Decimal(40),
+        full_pounds=Decimal(100),
+    )
+    with pytest.raises(orders.Refused, match="holding's free cash of 100"):
+        orders.gate(order, orders.Settings(Decimal(234_000)), {})
