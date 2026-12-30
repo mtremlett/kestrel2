@@ -7,6 +7,10 @@ from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+from test_tickets import DAYS, GOLD, RATES
+from test_tickets import ROOM as POT
+from test_tickets_restart import _fallen
+
 from desk import book, day, day_parts
 from desk.book_parts import add
 from desk.broker import Fill, Pretend
@@ -94,6 +98,14 @@ def test_after_a_big_fall_a_days_buy_in_either_market_waits_for_the_restart_rule
     assert shares == 0 and "fall_cause.txt must hold" in words, f"bought {shares}, {words}"
     freed, why = _bought(tmp_path / "freed", SOON, index=None, fall_release=str(SOON))
     assert freed == never, why
+    home, sent = _fallen(tmp_path / "both", 40_000), list[book.Sent]()
+    (ticket,) = (s for s in home.round(DAYS[1]) if "-inc_" in s.order_id)
+    known = {x: [b for b in bars if b.day < DAYS[1]] for x, bars in home.prices.items()}
+    own = [Decision("rsi2", "SGLN", DAYS[0], Action.BUY)]
+    args = own, {"SGLN": GOLD}, known, RATES, sent, None
+    day._orders(home.root, home.broker, POT, DAYS[1], None, frozenset(), *args)
+    said = [str(a.reason).split(": ", 1)[1] for a in (ticket, *sent)]
+    assert said[0] == said[1] and "restart refused" in said[0], said
 
 
 def test_the_restart_rule_is_read_from_the_last_day_of_the_fall_and_a_fund_fresh_and_long_enough(

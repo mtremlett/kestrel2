@@ -11,10 +11,11 @@ import csv
 import os
 import socket
 import sqlite3
-from collections.abc import Sequence
-from contextlib import AbstractContextManager, closing, nullcontext
+from collections.abc import Iterator, Sequence
+from contextlib import AbstractContextManager, closing, contextmanager, nullcontext
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
@@ -421,6 +422,25 @@ def one_read(life: _Life, on: date) -> None:
     life.live(on)
 
 
+@contextmanager
+def _held(database: Path) -> Iterator[None]:
+    """Another writer's write held on the database, the world waiting 50 ms, not a night's 5 s."""
+    with closing(sqlite3.connect(database, timeout=0, isolation_level=None)) as other:
+        other.execute("BEGIN IMMEDIATE")
+        with patch.object(bars, "WAIT", 0.05):
+            yield
+
+
+def _refused(database: Path, ask: Callable[[], object]) -> bool:
+    """Ask behind a held write: did it end in the store's own word, its waiter and database?"""
+    with _held(database):
+        try:
+            ask()
+        except bars.StoreWait as busy:
+            return f"pid {os.getpid()}" in str(busy) and database.name in str(busy)
+    return False
+
+
 AUDIT_WAIT = "a reader behind a held write is refused by name after its limit, never a bare lock"
 
 
@@ -433,18 +453,8 @@ def audit_waits(life: _Life, on: date) -> None:
         round_.daily(YARDSTICK, [Bar(on, *(Decimal(1),) * 4, 1)])
     with closing(sqlite3.connect(hot.with_name(bars.HISTORY))) as old:
         old.execute("DROP TABLE withdrawn")  #: the reader must now write the table: it waits
-    named, wait = False, bars.WAIT
-    bars.WAIT = 0.05  #: the world will not wait the five seconds a real night does
-    try:
-        with closing(sqlite3.connect(hot.with_name(bars.HISTORY), isolation_level=None)) as other:
-            other.execute("BEGIN IMMEDIATE")
-            try:
-                bars.daily(hot, YARDSTICK)
-            except bars.StoreWait as busy:  #: the store's own word, its waiter and its database
-                named = f"pid {os.getpid()}" in str(busy) and bars.HISTORY in str(busy)
-    finally:
-        bars.WAIT = wait
-    life.promise(AUDIT_WAIT, named)
+    held = hot.with_name(bars.HISTORY)
+    life.promise(AUDIT_WAIT, _refused(held, lambda: bars.daily(hot, YARDSTICK)))
     life.live(on)
 
 
@@ -656,6 +666,19 @@ def sized_stop(life: _Life, on: date) -> None:
     life.live(on)
 
 
+def _due_round(hot: Path, on: date) -> tuple[Five, datetime, partial[tuple[list[str], list[str]]]]:
+    """Both databases made at `hot`, and a round asked in session: its bar, moment and ask."""
+    first = venues.sessions(YARDSTICK.venue, on, on + timedelta(days=10))[0]
+    now = venues.hours(YARDSTICK.venue, first).open + timedelta(hours=1)
+    bar = Five(now - timedelta(minutes=5), *(Decimal(1),) * 4, 1)
+    with bars.writing(hot) as made:
+        made.five(YARDSTICK, ())
+    return bar, now, partial(
+        keeper.keep, hot.parent, now, [YARDSTICK], five=lambda _line, _at: (bar,),
+        clock=lambda: 0.0, series=(), back=lambda _line, _at: (), every=(),
+    )  # fmt: skip
+
+
 ROUND_LOCK = "a keeper round beside a held lock on the long database ends, its bars kept"
 
 
@@ -664,21 +687,9 @@ def round_beside_lock(life: _Life, on: date) -> None:
     into the long database while another writer held that one, and the job died. A round never
     rolls (O349): beside the held lock it must end, no line missed, its five-minute bar kept."""
     hot = life.desk / f"round-lock-{on}" / keeper.HOT
-    first = venues.sessions(YARDSTICK.venue, on, on + timedelta(days=10))[0]  #: asks in session
-    now = venues.hours(YARDSTICK.venue, first).open + timedelta(hours=1)
-    bar = Five(now - timedelta(minutes=5), *(Decimal(1),) * 4, 1)
-    with bars.writing(hot) as made:  # both databases made
-        made.five(YARDSTICK, ())
-    wait, bars.WAIT = bars.WAIT, 0.05  #: the world will not wait the five seconds a real night does
-    try:
-        with closing(sqlite3.connect(bars.files(hot)[bars.DAILY], timeout=0)) as other:
-            other.execute("BEGIN IMMEDIATE")  #: the other writer's write, in flight all round
-            _, missed = keeper.keep(
-                hot.parent, now, [YARDSTICK], five=lambda _line, _at: (bar,),
-                clock=lambda: 0.0, series=(), back=lambda _line, _at: (), every=(),
-            )  # fmt: skip
-    finally:
-        bars.WAIT = wait
+    bar, now, ask = _due_round(hot, on)
+    with _held(bars.files(hot)[bars.DAILY]):  #: the other writer's write, in flight all round
+        _, missed = ask()
     life.promise(ROUND_LOCK, not missed and bool(bars.five(hot, YARDSTICK, bar.start, now)))
     life.live(on)
 
@@ -691,28 +702,10 @@ def keeper_live_wait(life: _Life, on: date) -> None:
     market_live.db, held by another. A round whose reader must write a missing table, behind a
     held write, ends inside its limit in the named StoreWait: its pid and the live database."""
     hot = life.desk / f"live-wait-{on}" / keeper.HOT
-    first = venues.sessions(YARDSTICK.venue, on, on + timedelta(days=10))[0]
-    now = venues.hours(YARDSTICK.venue, first).open + timedelta(hours=1)
-    bar = Five(now - timedelta(minutes=5), *(Decimal(1),) * 4, 1)
-    with bars.writing(hot) as made:
-        made.five(YARDSTICK, ())
+    ask = _due_round(hot, on)[2]
     with closing(sqlite3.connect(hot)) as old:
         old.execute("DROP TABLE withdrawn")  #: the round's reader must now write the table
-    named, wait = False, bars.WAIT
-    bars.WAIT = 0.05  #: the world will not wait the five seconds a real night does
-    try:
-        with closing(sqlite3.connect(hot, timeout=0)) as other:
-            other.execute("BEGIN IMMEDIATE")
-            try:
-                keeper.keep(
-                    hot.parent, now, [YARDSTICK], five=lambda _line, _at: (bar,),
-                    clock=lambda: 0.0, series=(), back=lambda _line, _at: (), every=(),
-                )  # fmt: skip
-            except bars.StoreWait as busy:
-                named = f"pid {os.getpid()}" in str(busy) and keeper.HOT in str(busy)
-    finally:
-        bars.WAIT = wait
-    life.promise(LIVE_WAIT, named)
+    life.promise(LIVE_WAIT, _refused(hot, ask))
     life.live(on)
 
 
@@ -731,18 +724,7 @@ def keeper_roll_wait(life: _Life, on: date) -> None:
     long = bars.files(hot)[bars.DAILY]
     with closing(sqlite3.connect(long)) as old:
         old.execute("DROP TABLE withdrawn")  #: the roll's opener must now write the table
-    named, wait = False, bars.WAIT
-    bars.WAIT = 0.05  #: the world will not wait the five seconds a real night does
-    try:
-        with closing(sqlite3.connect(long, timeout=0)) as other:
-            other.execute("BEGIN IMMEDIATE")
-            try:
-                keeper_live.roll(hot)
-            except bars.StoreWait as busy:
-                named = f"pid {os.getpid()}" in str(busy) and long.name in str(busy)
-    finally:
-        bars.WAIT = wait
-    life.promise(ROLL_WAIT, named)
+    life.promise(ROLL_WAIT, _refused(long, lambda: keeper_live.roll(hot)))
     life.live(on)
 
 

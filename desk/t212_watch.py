@@ -206,7 +206,7 @@ class Looked:
 
     ones: dict[str, tuple[One, tuple[str, str]]]
     states: dict[str, str]
-    readings: tuple[dict[str, str], dict[str, str]]
+    readings: tuple[dict[str, str], t212_readings.Send]
     left: dict[str, tuple[str, Mind]]
 
 
@@ -247,7 +247,8 @@ def _messages(look: Looked, told: Mapping[str, str], at: datetime) -> list[tuple
     news.sort(key=lambda n: list(Kind).index(n[1].order.kind))
     out = [(isin, message(one, age)) for isin, one, age in news]
     out += [(isin, gone(ticker, mind.owed, at)) for isin, (ticker, mind) in look.left.items()]
-    out += [*new(told, look.states).items(), *look.readings[1].items()]
+    out += new(told, look.states).items()
+    out += [(key, words) for key, (words, _) in look.readings[1].items()]
     return [(key, f"t212 {key} {at:%Y%m%d%H%M}", words) for key, words in out]
 
 
@@ -271,6 +272,8 @@ def watch(
     if lost or LOST_OWED in told:
         look.states[LOST] = RECORD_LOST
     sent, refused = tell(folder, _messages(look, told, at), post, at)
+    #: A message of readings refused: every reading in it is told at the next look.
+    untold = {k for r in refused for k in look.readings[1].get(r, ("", (r,)))[1]}
     due = tables([*look.ones.values()], at)
     owed = len(refused) + len(tell(folder, [(n, n, w) for n, w in due.items()], post, at)[1])
     #: Of an old price he was told nothing to do, so what he holds as told stays as it was.
@@ -282,7 +285,7 @@ def watch(
     after |= {isin: was[isin] for isin in look.ones if isin in was and isin not in after}
     after |= {isin: pair for isin, pair in look.left.items() if isin in refused}
     _keep(record, {isin: [ticker, packed(mind)] for isin, (ticker, mind) in after.items()})
-    states = {k: w for k, w in (look.states | look.readings[0]).items() if k not in refused}
+    states = {k: w for k, w in (look.states | look.readings[0]).items() if k not in untold}
     states.pop(LOST, None)
     states |= {LOST_OWED: ""} if LOST in refused else {}
     if f"{STOPS_UNREAD} over" in refused:

@@ -9,10 +9,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date
+from pathlib import Path
 
+from desk import bars as store
 from desk.lines import POLLED_LINES, TAG
 from desk.store import Bar
-from lab import universe
+from lab import history_bars, universe
 from lab.card_board import Door
 
 #: A fund whose page cannot be read is left off.
@@ -28,6 +30,21 @@ PAYS_NOTHING: dict[str, tuple[str, date]] = {
     # sgln-ishares-physical-gold-etc-fund-fact-sheet-en-gb.pdf
     "SGLN": ("Use of Income : No Income", date(2026, 12, 30)),
 }
+
+
+def keep(home: Path) -> None:
+    """Keep each held PAYS_NOTHING fund's traded prices as its prices with dividends in too,
+    dropping a day its traded ones no longer serve. A fund with none held is left alone."""
+    path = history_bars.database(home)
+    if not store.files(path)[store.DAILY].is_file():
+        return
+    paying_nothing = [x for x in universe.UNIVERSE if x.venue == "LSE" and x.symbol in PAYS_NOTHING]
+    for line in history_bars.lines(home, paying_nothing):
+        traded = store.daily(path, line)
+        full = replace(line, symbol=line.symbol + TAG, adjusted=True)
+        with store.writing(path) as opened:
+            kept = opened.held(full, date.min, date.max)
+            opened.daily(full, traded, withdrawn=set(kept) - {bar.day for bar in traded})
 
 
 def bars(fund: str, door: Door) -> Sequence[Bar]:
