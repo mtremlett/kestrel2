@@ -485,3 +485,6 @@ The count is of every line's daily bars, held day beside held day, a source in `
 never counted; told only. His standing ruling ("always go with recommended") was handed over again
 on "data-quality-broker-silence waits on operator": settled 12 Dec above, the FAILURE_PATTERNS.md
 line is the coordinator's, and this session changes nothing for it.
+
+## 29 Dec: a quiet share asked alone is no trade (data-quiet-line-alone-in-its-minute-is-no-trade-while-the-market-answers)
+Decided on his standing ruling ("always go with recommended"). Options: (a) read every line of the market from the price store each minute; (b) note each market's newest minute in `traded_minutes.json` beside the store. Took (b): a call may hold only the quiet line. A line with no data is no trade only while its own market gave a minute that ended 2 minutes ago or less; another market's prices, or an older minute from a call-mate, no longer excuse it. The ruling on data-quality-broker-silence handed to this session ("always go with recommended"): already recorded above, nothing changed.
