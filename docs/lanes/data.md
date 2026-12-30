@@ -471,3 +471,9 @@ Decided on his standing ruling ("always go with recommended"). Options: (a) save
 re-checked this pass; (b) leave the kept notes exactly as they were. Took (b): a hole filled since
 moves the search back, and saving without searching would lose that. Also the runner's first order
 (data-quality-broker-silence): settled 12 Dec above, nothing left to build.
+
+## 30 Dec: the store check counts free days with no trade (RB-1108)
+The count is of every line's daily bars, held day beside held day, a source in `audit.BROKERS`
+never counted; told only. His standing ruling ("always go with recommended") was handed over again
+on "data-quality-broker-silence waits on operator": settled 12 Dec above, the FAILURE_PATTERNS.md
+line is the coordinator's, and this session changes nothing for it.

@@ -147,6 +147,29 @@ def _brokers(live: Path, now: datetime, held: list[tuple[str, str, str]]) -> str
     )
 
 
+def _no_trade(live: Path) -> str:
+    """The daily bars not from the broker with no trade while the days held either side both
+    traded, counted and the first few named with their dates; told, never a failure."""
+    file = bars.files(live)[DAILY]
+    sql = (
+        "SELECT symbol, at, source FROM (SELECT venue, symbol, at, source, volume,"
+        " lag(volume) OVER line AS before, lead(volume) OVER line AS after FROM bar WHERE span = ?"
+        " WINDOW line AS (PARTITION BY venue, symbol ORDER BY at))"
+        " WHERE volume = 0 AND before > 0 AND after > 0 ORDER BY symbol, venue, at"
+    )
+    brokers = {source.value for source in audit.BROKERS}
+    with closing(sqlite3.connect(f"{file.as_uri()}?mode=ro", uri=True, timeout=bars.WAIT)) as db:
+        found = [
+            f"{symbol} {date.fromordinal(at)}"
+            for symbol, at, source in db.execute(sql, (DAILY,))
+            if source not in brokers
+        ]
+    if not found:
+        return ""
+    shown = ", ".join(found[:5])
+    return f"; {len(found)} free-source days with no trade between traded days: {shown}"
+
+
 def report(live: Path, now: datetime) -> tuple[str, bool]:
     """The store's one line and whether it is hot: cells short by span, the first few named with
     what the store fill last did about each, the lines listed apart with their reasons."""
@@ -187,6 +210,7 @@ def report(live: Path, now: datetime) -> tuple[str, bool]:
         + _brokers(live, now, held)
         + _shallow(live, now)
         + _middle(live)
+        + _no_trade(live)
         + "".join(f"; apart: {y}, {w}" for y, w in sorted(apart.items()))
     )
     return said, not by_span
