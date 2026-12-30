@@ -6,8 +6,9 @@ young trial is told only for what it has traded already. It sells nothing, sends
 moves no mark. All it writes is a stop: the hand-off (`judge_handoff`) asks `stopped`, and a
 strategy once past a line is kept with its day and why, and no program lifts it.
 
-A strategy that bought on its ticket, under `tickets.FRONT`, is told past its fall line alone, its
-account read before costs; the hand-off does NOT YET stop it. NOT YET JUDGED, and named
+What a strategy bought on its ticket, under `tickets.FRONT`, is an account of its own, told past
+its fall line alone, read before costs; the hand-off does NOT YET stop it: the line was made on a
+whole account, cash and all, and one share is wholly invested. NOT YET JUDGED, and named
 (`unjudged`): its cost, for one share of a London twin costs up to two thirds of itself and the
 line was made at the United States funds' prices; its turnover, for the first buy alone is a
 year's; and its likeness to the index, which a sound strategy passes by chance in its first month
@@ -160,11 +161,13 @@ def _bought(
     root: Path, names: Iterable[str], door: Door, on_tickets: bool = True
 ) -> Iterator[tuple[str, list[str] | None | Exception]]:
     """THE ONE READING: each named strategy that has bought on paper, against its own lines;
-    one's fault is given as its own and ends no other's. Its tickets' buys only if `on_tickets`."""
+    one's fault is given as its own and ends no other's. Its tickets' buys, an account apart so
+    that its other buys keep all four lines, only if `on_tickets`."""
     for name in sorted(names):
-        fills = [f for f in filled(root, name) if on_tickets or not _on_ticket(f)]
-        if any(f.quantity > 0 for f in fills):
-            yield name, batch.attempt(partial(_against, root, name, fills, door))
+        for ticket in (False, True) if on_tickets else (False,):
+            fills = [f for f in filled(root, name) if _on_ticket(f) is ticket]
+            if any(f.quantity > 0 for f in fills):
+                yield name, batch.attempt(partial(_against, root, name, fills, door))
 
 
 def unjudged(root: Path, names: Iterable[str]) -> list[str]:
@@ -190,7 +193,7 @@ def told(root: Path, names: Iterable[str], door: Door) -> list[str]:
             said.append(f"{name}: no death lines kept for it, so its paper trial is not judged")
         else:
             said.extend(got)
-    return said
+    return list(dict.fromkeys(said))  #: its two accounts may say the same
 
 
 def stopped(
