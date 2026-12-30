@@ -1,7 +1,9 @@
 """balanced_replay - THE PLAIN FOUR-ASSET HOLDING REPLAYED ON ITS OWN HISTORY (RB-1010), a command
 run by hand: `python -m lab.balanced_replay <data folder>`. The four lines, re-set at each month
-end by part 1's own rule (`desk.balanced`) under the desk's open-risk cap and its 10% stops, nothing
-else held, each trade charged the judge's one cost table for its line. The yearly swing, counted
+end to what paper buys (`desk.balanced`): the pot less the cash kept and the zoo's allowance, shared
+one over each line's swing, nothing else held. Stops move as paper's: 10% under the newest buy, then
+up only, with the trail and the gain's lock (`desk.restop`). Each trade is charged the judge's one
+cost table for its line. The yearly swing, counted
 from the first day held, is kept twice: of the money in the four lines (the figure set beside
 paper, which holds less while other lines are held) and of the whole capital. It reads the
 history with its last year sealed; a line with no dividends-in history is named. The answer is
@@ -13,18 +15,21 @@ from __future__ import annotations
 import json
 import os
 import sys
+from bisect import bisect_right
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import NamedTuple
 
-from desk.balanced import equal_risk_shares
+from desk.balanced import KEPT_CASH, weighed
+from desk.balanced import _swing as line_swing
 from desk.command import CAPITAL
 from desk.lines import TAG, TRADED, Line
-from desk.orders import Settings
+from desk.orders import ZOO_ROOM
 from desk.orders_stop import stop_under
+from desk.restop import chandelier, locked
 from desk.risk import TRADING_DAYS_A_YEAR, volatility
 from desk.store import Bar
 from lab import history_bars, rung
@@ -33,7 +38,6 @@ from lab.rung import Rates
 
 HOLDING_FOUR = ("VUAG", "SGLN", "CMOD", "IDTL")  #: the holding he said yes to on 27 Dec
 REPLAY_FILE = Path("judge") / "balanced_replay.json"  #: under the data folder, written once
-CAP = Settings(capital=CAPITAL).open_risk  #: the desk's own open-risk cap, never a second copy
 Door = Callable[[Line], Sequence[Bar]]
 Prices = dict[str, dict[date, Decimal]]
 
@@ -46,12 +50,32 @@ def _history(door: Door, line: Line) -> tuple[Sequence[Bar], bool]:
         return door(line), False
 
 
-def _aim(price: Prices, stops: dict[str, Decimal], day: date, equity: Decimal) -> dict[str, int]:
-    """Part 1's shares at the month end `day`, in pounds, sized on the equity under each line's
-    stop that day; none while a line is short."""
-    closes = {s: sorted((d, p) for d, p in price[s].items() if d <= day) for s in stops}
-    on = (day.replace(day=28) + timedelta(days=4)).replace(day=1)
-    return dict(equal_risk_shares(closes, stops, {}, equity, CAP, on).shares)
+def _aim(price: Prices, day: date, equity: Decimal) -> dict[str, int]:
+    """Paper's full sizing at the month end `day`, in pounds, nothing else held: the equity less
+    the cash kept and the zoo's allowance, weighed one over each swing; none while one is short."""
+    closes = {s: sorted((d, p) for d, p in price[s].items() if d <= day) for s in price}
+    if any(len(c) <= TRADING_DAYS_A_YEAR for c in closes.values()):
+        return {}
+    free = max(equity * (1 - KEPT_CASH) - ZOO_ROOM.capital, Decimal(0))
+    aim = weighed(free, {s: line_swing(s, c, day) for s, c in closes.items()})
+    return {s: int(aim[s] / c[-1][1]) for s, c in closes.items()}
+
+
+class Buy(NamedTuple):
+    """A line's newest buy, in its own money, and the stop resting under it."""
+
+    at: Decimal
+    entry: date
+    stop: Decimal
+
+
+def _raised(line: Line, seen: Sequence[Bar], buy: Buy) -> Buy:
+    """Paper's stop after the day's close, the newest of `seen`: up to the trail or the gain's
+    lock where either is higher, never down."""
+    if seen[-1].day <= buy.entry:
+        return buy
+    ups = (chandelier(line, seen, buy.entry), locked(buy.at, seen[-1].close))
+    return buy._replace(stop=max([buy.stop, *(x for x in ups if x is not None)]))
 
 
 def _fee(line: Line, traded: Decimal) -> Decimal:
@@ -72,33 +96,38 @@ class Run(NamedTuple):
 
 
 def replay(lines: Mapping[str, Line], bars: Mapping[str, Sequence[Bar]], rates: Rates) -> Run:
-    """The holding over the days every line traded, re-set at each month-end close, each line
-    bought carrying the desk's stop under that close, on its own price as the desk's order
-    rests: a day whose low reaches it sells there, at the open when it opened under, valued in
-    pounds at that day's rate, and the money waits as cash for the next month end. A dollar
-    line's day with no rate is refused by name."""
+    """The holding over the days every line traded, re-set at each month-end close, each buy
+    carrying the desk's stop under that close, on its own price as the desk's order rests,
+    moved up as paper moves it: a day whose low reaches it sells there, at the open when it
+    opened under, valued in pounds at that day's rate, and the money waits as cash for the next
+    month end. A dollar line's day with no rate is refused by name."""
     days = sorted(set.intersection(*({b.day for b in bars[s]} for s in lines)))
     rate = {s: {d: rung.rate(line, rates, d) for d in days} for s, line in lines.items()}
     bar = {s: {b.day: b for b in bars[s] if b.day in rate[s]} for s in lines}
     price = {s: {d: b.close * rate[s][d] for d, b in bar[s].items()} for s in lines}
-    shares, stop, cash = dict.fromkeys(lines, 0), dict.fromkeys(lines, Decimal(0)), CAPITAL
+    shares, buys, cash = dict.fromkeys(lines, 0), dict[str, Buy](), CAPITAL
+    own = {s: sorted(bars[s], key=lambda b: b.day) for s in lines}
+    on = {s: [b.day for b in own[s]] for s in lines}
     run, first = Run([], [], Decimal(0), [], (days[0], days[-1])), None
     for n, day in enumerate(days):
         before = sum((shares[s] * price[s][days[n - 1]] for s in lines), Decimal(0)) if n else 0
         equity, sold, paid = cash + before, Decimal(0), Decimal(0)
-        for s in [s for s in lines if shares[s] and bar[s][day].low <= stop[s]]:
-            out = shares[s] * min(stop[s], bar[s][day].open) * rate[s][day]
+        for s in [s for s in lines if shares[s] and bar[s][day].low <= buys[s].stop]:
+            out = shares[s] * min(buys[s].stop, bar[s][day].open) * rate[s][day]
             sold, paid, shares[s] = sold + out, paid + _fee(lines[s], out), 0
             run.stopped.append((s, day.isoformat()))
         cash += sold - paid
         worth = sum((shares[s] * price[s][day] for s in lines), Decimal(0))
         if n + 1 < len(days) and days[n + 1].month != day.month:
-            stop = {s: stop_under(line, bar[s][day].close) for s, line in lines.items()}
-            pounds = {s: stop[s] * rate[s][day] for s in lines}
-            for s, held in _aim(price, pounds, day, cash + worth).items():
+            for s, held in _aim(price, day, cash + worth).items():
+                if held > shares[s]:  #: a new buy: paper's stop rests afresh under it
+                    close = bar[s][day].close
+                    buys[s] = Buy(close, day, stop_under(lines[s], close))
                 fee = _fee(lines[s], abs(held - shares[s]) * price[s][day])
                 cash -= (held - shares[s]) * price[s][day] + fee
                 paid, shares[s] = paid + fee, held
+        seen = {s: own[s][: bisect_right(on[s], day)] for s in lines if shares[s]}
+        buys.update({s: _raised(lines[s], to, buys[s]) for s, to in seen.items()})
         if before:
             run.invested.append(float((worth + sold - paid) / before - 1))
             after = cash + sum((shares[s] * price[s][day] for s in lines), Decimal(0))
