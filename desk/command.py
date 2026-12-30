@@ -37,7 +37,6 @@ import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
-from decimal import Decimal
 from functools import partial
 from http.client import HTTPException
 from pathlib import Path
@@ -72,6 +71,9 @@ from desk import (
 from desk import conformance_tape as tape
 from desk import day as days
 from desk.bars_read import one_pass
+from desk.command_names import CAPITAL as CAPITAL
+from desk.command_names import PREFLIGHTS as PREFLIGHTS
+from desk.command_names import ROOT as ROOT
 from desk.command_parts import POUND as POUND
 from desk.command_parts import POUND_LOG as POUND_LOG
 from desk.command_parts import Found as Found
@@ -85,8 +87,7 @@ from desk.running_parts import order_test_leftovers
 from desk.store import Bar
 from desk.trading_hours import HOUR, trading
 
-ROOT, STORE, REHEARSALS = "desk", "store", "rehearsals"  #: folders, each inside the one before
-CAPITAL = Decimal(234_000)  #: the paper desk's one capital, in pounds, until he rules another
+STORE, REHEARSALS = "store", "rehearsals"  #: folders, each inside the one before
 FIRST, LAST, EVERY = time(5, 30), time(22), timedelta(minutes=5)  #: the runner's day, UK clock
 NAMED = (
     audit.Unknown,
@@ -325,7 +326,6 @@ REDS = (
     *(f"{n}: {audit.Broken.__name__}" for n in (SUMS, CANARY)),
 )
 CLEARS = (PHONE, ORDER_TEST, SUMS, CANARY, QUALITY)  #: ready or HARMLESS lifts
-PREFLIGHTS = "preflight.record"  #: every pre-flight's line, one a row, only ever added to
 
 
 def _record(root: Path, file: str) -> str:
