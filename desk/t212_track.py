@@ -1,21 +1,18 @@
-"""t212_track - HIS OWN TRADING 212 HOLDINGS, TRACKED (his 20 Dec 2026): each one still open in
-his exported history, with the agreed stop, R, TP1/2/3 (TP1 lifts the stop to the buy, TP2 to TP1,
+"""t212_track - HIS OWN TRADING 212 HOLDINGS, TRACKED (his 20 Dec 2026): each one in his live
+account, with the agreed stop, R, TP1/2/3 (TP1 lifts the stop to the buy, TP2 to TP1,
 TP3 sells the rest) and the shares to sell to hold a set risk. Plain code, no model, no broker."""
 
 from __future__ import annotations
 
 import csv
-import os
-import sys
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from itertools import chain
-from pathlib import Path
 
-from desk import bars, t212
-from desk.lines import POLLED_LINES, Line
+from desk import t212
+from desk.lines import Line
 from desk.orders_stop import atr
 from desk.store import Bar
 
@@ -23,7 +20,6 @@ from desk.store import Bar
 #: bars, or their lowest low, whichever is nearer the price.
 WINDOW, FLOOR, RECENT = 14, Decimal(2), 5
 MANUAL_RISK = Decimal(1000)  #: the pounds a holding may lose at its stop (his 20 Dec)
-FLAT = Decimal("0.000001")  #: shares left under this after a sale are none: the export rounds
 PER_UNIT = {"GBX": Decimal("0.01"), "GBP": Decimal(1)}  #: to pounds: MANUAL_RISK is pounds, no FX
 APART = 3  #: a buy price this many times off its day's close is in another unit: refused
 
@@ -99,29 +95,6 @@ def fills(lines: Iterator[str]) -> list[Fill]:
     return sorted(got, key=lambda f: f.at)
 
 
-def holdings(given: Iterable[Fill]) -> list[Holding]:
-    """Each ISIN still held: buys average the cost, a sale lowers the shares at that cost; a
-    sale of more than is held is refused by its ticker."""
-    book: dict[str, Holding] = {}
-    for f in given:
-        was = book.get(f.isin)
-        if f.shares > 0:
-            n = f.shares + (was.shares if was else 0)
-            cost = (f.shares * f.price + (was.shares * was.cost if was else 0)) / n
-            book[f.isin] = Holding(
-                f.isin, f.ticker, n, cost, was.since if was else f.at.date(), f.unit
-            )
-            continue
-        left = (was.shares if was else Decimal(0)) + f.shares
-        if was is None or left < -FLAT:
-            raise ValueError(f"{f.ticker}: sold {-f.shares} with {was.shares if was else 0} held")
-        if left < FLAT:
-            del book[f.isin]
-        else:
-            book[f.isin] = replace(was, shares=left)
-    return list(book.values())
-
-
 def stop_for(line: Line, seen: Sequence[Bar]) -> tuple[Decimal, Decimal]:
     """THE AGREED STOP and the ATR it was read with: the nearer the price of FLOOR ATR under the
     highest close of the last RECENT bars and their lowest low; at or under nothing is refused."""
@@ -182,15 +155,6 @@ def shown(value: Decimal, unit: str) -> str:
     return f"{text}p" if unit == "GBX" else f"{'£' if unit == 'GBP' else '$'}{text}"
 
 
-def _sizing(p: Plan) -> str:
-    """What stands at risk, a fact and no instruction: that is desk.t212_one's alone."""
-    why = "TP3 reached" if p.reached == len(p.tps) else "its stop is at or over the close"
-    if p.reached == len(p.tps) or p.stop >= p.last.close:
-        return f"  its plan is at an end: {why}"
-    over = f"{p.sell:.4f} sh over what would lose £{MANUAL_RISK:,.0f}"
-    return f"  lost at the stop £{p.risk:,.0f}; {over}"
-
-
 def live(client: t212.Client) -> tuple[list[Holding], dict[str, Decimal]]:
     """His holdings as Trading 212 holds them now, and each one's price now by ISIN, both in the
     store's units; a holding in a currency not in PER_UNIT is refused by its ticker."""
@@ -203,56 +167,3 @@ def live(client: t212.Client) -> tuple[list[Holding], dict[str, Decimal]]:
         held.append(Holding(isin, name, h.quantity, h.average * per, h.since.date(), unit))
         now[isin] = h.current * per
     return held, now
-
-
-def state(p: Plan, price: Decimal) -> str:
-    """Where a price stands against a plan: under its stop, or the highest take-profit it is at."""
-    if price <= p.stop:
-        return "AT OR UNDER ITS STOP"
-    hit = sum(price >= tp for tp in p.tps)
-    if len(p.tps) in (hit, p.reached):
-        return "AT TP3, its last"
-    if hit > p.reached:
-        return f"AT TP{hit}, not yet counted as taken"
-    return (
-        f"TP{p.reached} taken, TP{p.reached + 1} next" if p.reached else "between its stop and TP1"
-    )
-
-
-def told(made: Sequence[Plan | str], now: Mapping[str, Decimal] | None = None) -> str:
-    """The report, one block a holding, with its price now and where it stands when known."""
-    out = []
-    for p in made:
-        if isinstance(p, str):
-            out.append(f"NOT PLANNED  {p}")
-            continue
-        h, u = p.holding, p.holding.unit
-        price = (now or {}).get(h.isin)
-        out.append(
-            f"{h.ticker}  {h.shares:.4f} sh, bought {shown(h.cost, u)},"
-            f" close {shown(p.last.close, u)} on {p.last.day}, ATR {p.width / p.last.close:.1%}\n"
-            f"  STOP {shown(p.stop, u)}  R {shown(p.r, u)}  TP1 {shown(p.tps[0], u)}"
-            f"  TP2 {shown(p.tps[1], u)}  TP3 {shown(p.tps[2], u)}  reached {p.reached} of 3\n"
-            + _sizing(p)
-            + ("" if price is None else f"\n  NOW {shown(price, u)}: {state(p, price)}")
-        )
-    return "\n".join(out) + "\n"
-
-
-def main(home: Path, export: str, env: Mapping[str, str]) -> int:
-    """THE COMMAND: `python -m desk.t212_track LIVE` reads his live account (his approval, 20 Dec;
-    the runner's job every five minutes), `... <his export.csv>` his exported history; each
-    holding's plan from the store under KESTREL2_DATA; exit 1 when one could not be planned."""
-    lines, now = {ln.isin: ln for ln in POLLED_LINES if ln.isin}, None
-    if export == "LIVE":
-        held, now = live(t212.Client(t212.Side.LIVE, t212.keys(env, home / t212.KEY_FILE)))
-    else:
-        with Path(export).open(encoding="utf-8-sig", newline="") as rows:
-            held = holdings(fills(rows))
-    made = plans(held, lines, lambda line: bars.daily(home / bars.LIVE, line))
-    sys.stdout.write(f"{datetime.now(UTC):%Y-%m-%d %H:%M} UTC\n" + told(made, now))
-    return int(any(isinstance(p, str) for p in made))
-
-
-if __name__ == "__main__":
-    sys.exit(main(Path(os.environ["KESTREL2_DATA"]), sys.argv[1], os.environ))
