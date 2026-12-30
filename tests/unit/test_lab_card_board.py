@@ -790,3 +790,34 @@ def test_a_jump_in_a_fund_a_card_only_reads_is_refused_as_one_in_the_fund_it_hol
         got[jumped] = judge_board._card("g2344", door, RAN, (), None, take)
     assert held["IEF"] < held[""], "the split it only reads changed what it held"
     assert got == {"": (), "IEF": ("IEF" + TAG,), "GLD": ("GLD" + TAG,)}
+
+
+def _london(store: Store) -> None:
+    """One London fund planted beside the made-up New York funds, on London's own sessions."""
+    days = venues.sessions("LSE", FIRST, LAST)
+    closes = [Decimal(str(round(100 + 8 * np.sin(n / 5), 2))) for n in range(len(days))]
+    opens = [closes[0], *closes[:-1]]
+    store.held["VUSA"] = [
+        Bar(d, o, max(o, c), min(o, c), c, 1000)
+        for d, o, c in zip(days, opens, closes, strict=True)
+    ]
+    store.held["VUSA" + TAG] = store.held["VUSA"]
+
+
+def test_a_row_of_london_funds_is_answered_on_london_sessions(cards: Path, store: Store) -> None:
+    """A row of one London fund is judged on London's sessions, its own closes as held; the market
+    and the cash beside it show their last New York close from an earlier day; a row naming both
+    markets waits and says so."""
+    _write(cards, "l1", fund="VUSA", fill="same_close")
+    _london(store)
+    fed = card_board.read("l1", store)
+    assert fed.days[0] == date(2001, 1, 3)
+    assert fed.days == venues.sessions("LSE", fed.days[0], fed.days[-1])
+    for k, day in enumerate(fed.days):
+        own = [b for b in store.held["VUSA"] if b.day == day][0]
+        assert fed.closes[k, 1] == round(own.close * 100)
+        earlier = [b for b in store.held["SPY"] if b.day < day][-1]
+        assert fed.closes[k, 0] == round(earlier.close * 100)
+    with pytest.raises(card_board.Waits, match="two markets"):
+        _write(cards, "mixed", fund='SPY", "VUSA', fill="same_close")
+        card_board.read("mixed", store)
