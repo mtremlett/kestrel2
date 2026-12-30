@@ -489,6 +489,16 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Seen failing: on 29 Dec 2026 the long database held none of the four, though it held the American ten-year yield.
   Done when: the test runs one evening against a made-up source and finds all four asked for and kept.
   {id: data-uk-overnight-rate-and-us-curve-points-are-collected; outcome: ag; goal: AG; files: desk/collector.py, tests/unit/test_collector.py, tests/unit/test_collector_rates.py; evidence: his-2026-12-22; check: tests/unit/test_collector_rates.py::test_the_uk_overnight_rate_and_the_us_curve_points_are_kept}
+- [ ] **The store check counts the days a free source kept with no trade between two traded days** Part of RB-1108. The fund 5QQQ, which the desk trades, holds a free-source day with no trade and a price no market made, and nothing says how many more such days there are.
+  Must be true: the store check says how many daily prices from a free source show no trade while the day held before and the day held after both traded, and names the first few with their dates. A day the broker gave is not counted. It only tells: no price changes and the check does not fail on it.
+  Seen failing: on 28 Dec 2026 a scan found 5QQQ on 24 Oct 2025 held from the free archive with no trade, at about a quarter above the days beside it, and no check had named it.
+  Done when: the test keeps a free-source day with no trade between two traded days, sees it counted and named with its date, then keeps the same day as the broker's and sees nothing said.
+  {id: data-store-check-counts-free-days-with-no-trade; outcome: ag; goal: AG; files: lab/store_hot.py, tests/unit/test_lab_store_hot_no_trade_days.py; evidence: his-2026-12-23; check: tests/unit/test_lab_store_hot_no_trade_days.py::test_the_store_check_counts_and_names_free_days_with_no_trade_between_traded_days}
+- [ ] **One command names each day whose opening price with dividends in is false, for any American fund asked** Part of RB-1104. Strategies for falling markets buy at the next open and are refused for a handful of bad opening prices, and nobody can list the days that need asking again.
+  Must be true: asked for a fund, the command names every day whose opening price with dividends in is outside that day's range, or does not stand to the close as the traded open stands to the traded close within two in a hundred, and says so plainly when there is none. It reads only and changes no price.
+  Seen failing: on 28 Dec 2026 the strategy board refused rows on SH for 3 bad opening prices, and on FXY and UUP for 1 each, naming only the first day it met.
+  Done when: the test keeps a made-up fund with one false opening price, asks the command and reads that one date, then mends the price and reads that there is none.
+  {id: data-command-names-each-funds-false-opening-prices; outcome: ag; goal: AG; files: lab/universe_history.py, tests/unit/test_lab_universe_history_opens.py; evidence: his-2026-12-23; check: tests/unit/test_lab_universe_history_opens.py::test_the_command_names_each_false_opening_price_with_dividends_in}
 
 ## Phase 2 — the money path, in simulation
 
@@ -1495,12 +1505,8 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
 - [x] **Each shadow account's gain is told apart for a rising and a falling market**
       {id: grid-shadow-accounts-gain-told-by-rising-and-falling-market; outcome: ag; goal: AG; files: lab/shadow.py, tests/unit/test_lab_shadow_weather.py; evidence: his-2026-12-22; check: tests/unit/test_lab_shadow_weather.py::test_each_shadow_accounts_gain_is_told_apart_for_a_rising_and_a_falling_market}
 
-- [x] **URGENT A ladder row can pass over its best funds and take the next ones, the missing part of the strategies that buy the middle of a ranking** Part of RB-856: one missing block, with its known answers. Called by: lab.card_rows itself, the engine every row is read by; the first row to use it is the card for the middle three sectors.
-  Must be true: a row's pick may name how many of the best it passes over before it takes its own number. None is passed over when it does not say, so every row of today holds what it holds now. A count that is no whole number from nothing up, or that leaves too few funds for the number taken, is refused by name.
-  Seen failing: 28 Dec 2026, on main a pick can say only how many of the best it takes, and a row that asks to pass over three is refused as holding an unknown word.
-  Measured on main: 0 rows can say it at db7a0e2e7; one researched page held for want of it alone, the middle three of nine sectors.
-  Done when: the test ranks nine funds, passes over none, one, three and six, finds the right funds each time, and sees seven, less than nothing and one and a half refused.
-  {id: grid-row-pick-passes-over-its-best; outcome: ag; goal: AG; files: lab/card_rows.py, tests/unit/test_lab_card_rows_pass_over.py; evidence: his-2026-12-25; check: tests/unit/test_lab_card_rows_pass_over.py::test_a_pick_passes_over_as_many_of_the_best_as_it_says_and_none_when_it_does_not}
+- [x] **URGENT A ladder row can pass over its best funds and take the next ones, the missing part of the strategies that buy the middle of a ranking**
+      {id: grid-row-pick-passes-over-its-best; outcome: ag; goal: AG; files: lab/card_rows.py, tests/unit/test_lab_card_rows_pass_over.py; evidence: his-2026-12-25; check: tests/unit/test_lab_card_rows_pass_over.py::test_a_pick_passes_over_as_many_of_the_best_as_it_says_and_none_when_it_does_not}
 
 
 **Lane objective:** auto-tune, so a pass can never take the PC down; then the cell's key, the
@@ -1627,12 +1633,8 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   Done when: the named test keeps the results of a held line that is off the research list, judges the folder, lists its find under that line with nothing refused, and still refuses a line of neither list by name.
   goal: AG. This is reach the judging never had, so title the pull request as a feature, not a fix: the file changed already has two fixes in its last ten changes. The judging takes his held lines beside the research list, and grows by no line. If the guard on repeated fixes still refuses, end BLOCKED and say so.
   {id: grid-held-line-finds-join-the-list; outcome: ag; goal: AG; files: lab/grid_queue.py, tests/unit/test_lab_grid_queue_held.py; evidence: his-2026-12-25; check: tests/unit/test_lab_grid_queue_held.py::test_a_find_on_a_held_line_off_the_research_list_joins_the_waiting_list}
-- [x] **URGENT The hourly pairs can be tried on any of his held lines, not only those on the research list** Its row RB-1206: the single-line search commands know only the research list, so most of his held lines are refused by them. URGENT: his held lines are the ones to search first.
-  Must be true: the hourly pairs command answers for a held line that is off the research list, keeping its results and saying its best pair as for any other line. A name that is a line of neither list is still refused by name.
-  Seen failing: on 29 December the command refuses 17 of his 23 held lines as not on the research list.
-  Done when: the named test runs the command over made-up prices of one such held line, finds its results kept under that line, and sees a name on neither list refused.
-  goal: AG. The command looks a symbol up among the research list and then his held lines, one line a symbol, the research list's first.
-  {id: grid-hourly-pairs-asked-of-any-held-line; outcome: ag; goal: AG; files: lab/grid_mtf_search.py, tests/unit/test_lab_grid_mtf_search_held.py; evidence: his-2026-12-25; check: tests/unit/test_lab_grid_mtf_search_held.py::test_the_pairs_command_answers_for_a_held_line_off_the_research_list}
+- [x] **URGENT The hourly pairs can be tried on any of his held lines, not only those on the research list** (root-blocker row 1206)
+      {id: grid-hourly-pairs-asked-of-any-held-line; outcome: ag; goal: AG; files: lab/grid_mtf_search.py, tests/unit/test_lab_grid_mtf_search_held.py; evidence: his-2026-12-25; check: tests/unit/test_lab_grid_mtf_search_held.py::test_the_pairs_command_answers_for_a_held_line_off_the_research_list}
 - [ ] **The search under the trend-strength filter names its best setting from the earlier years and says what it then made on the later years** Its row RB-1207: the filtered search tells its results only over the days they would be chosen on, so nobody can see whether the best one earned afterwards.
   Must be true: the best row is chosen only on the trades bought and sold in the earlier two thirds of the line's days, after costs; what it made from then on is said beside what holding the line made over those same days. Changing later prices never changes which row is chosen.
   Seen failing: on 29 December the command says how many rows beat holding the line over all the days, and names no row chosen on earlier years and tried on later ones.
