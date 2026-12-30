@@ -20,7 +20,6 @@ from __future__ import annotations
 import functools
 import hashlib
 import importlib
-import itertools
 import os
 import sys
 from collections.abc import Callable, Iterable, Sequence
@@ -31,7 +30,6 @@ from pathlib import Path
 
 from desk import archive, bars, history, store
 from desk.bars import Source
-from desk.bars_read import BROKERS_ONLY
 from desk.lines import (
     CURRENCY,
     LINES,
@@ -46,7 +44,7 @@ from desk.lines import (
 )
 from desk.lines import REFERENCE as _KEPT_ELSEWHERE
 from desk.store import Bar, Parked
-from lab import source_audit, universe_broker, universe_history
+from lab import source_audit, universe_broker, universe_history, universe_london
 from lab.universe_parts import BROAD as BROAD
 from lab.universe_parts import HEAVY as HEAVY
 from lab.universe_parts import USUAL as USUAL
@@ -386,13 +384,18 @@ SHARES_ADJUSTED = tuple(
 
 
 def keep_scored_adjusted(
-    root: Path, day: date, ask: Callable[..., tuple[Bar, ...]] = archive.fetch
+    root: Path,
+    day: date,
+    ask: Callable[..., tuple[Bar, ...]] = archive.fetch,
+    lines: Sequence[Line] | None = None,
+    bad: set[tuple[str, str]] | None = None,
 ) -> str:
     """Take each scored and read fund's dividend-adjusted history whole from the archive, in one
     answer, and restate it at root under its twin's name, never in place of the traded one. A fund
-    the archive refuses is named, and the others are kept. Says nothing when all are kept."""
+    the archive refuses is named, and the others are kept. Says nothing when all are kept.
+    `lines`: only these twins; `bad`: filled with the plain line of each not kept."""
     answers = archive.gather(
-        (*FUNDS_ADJUSTED, *SHARES_ADJUSTED),
+        (*FUNDS_ADJUSTED, *SHARES_ADJUSTED) if lines is None else lines,
         day,
         functools.partial(ask, since=archive.REFERENCE_SINCE),
     )
@@ -400,6 +403,8 @@ def keep_scored_adjusted(
     for line, answer in answers.items():
         if isinstance(answer, store.Refused):
             refused.append(f"{line.symbol} ({answer.reason})")
+            if bad is not None:
+                bad.add(universe_london.plain_of(line))
         else:
             archive.keep_reference(root / bars.LIVE, line, answer)
     return f"; with dividends refused: {', '.join(refused)}" if refused else ""
@@ -410,53 +415,6 @@ LONDON_ADJUSTED = tuple(
     replace(ln, symbol=ln.symbol + TAG, adjusted=True)
     for ln in (*YARDSTICKS, *(x for x in LINES if x.symbol in ("VUSA", "EQQQ", "IDTL")))
 )
-#: A day's move may differ from the broker's by this much (rounding); a dividend adds up to a tenth.
-AGREE, DIVIDEND = Decimal("0.001"), Decimal("1.1")
-
-
-def _false_falls(answer: Sequence[Bar], broker: Sequence[Bar]) -> list[date]:
-    """The days the answer moves otherwise than the broker's price: a fall the broker never had,
-    or a rise more than a dividend explains, between two days both hold."""
-    mine = {bar.day: bar.close for bar in broker}
-    both = [(bar.day, bar.close, mine[bar.day]) for bar in answer if bar.day in mine]
-    fault = []
-    for (_, was, base), (day, now, price) in itertools.pairwise(both):
-        if not 1 - AGREE <= (now / was) / (price / base) <= DIVIDEND:
-            fault.append(day)
-    return fault
-
-
-def keep_london_adjusted(
-    root: Path, day: date, ask: Callable[..., tuple[Bar, ...]] = archive.fetch
-) -> str:
-    """Ask the archive for each London fund with its dividends in and keep the answer under its
-    twin's name only when, on the days the desk holds the broker's own price, its moves match
-    the broker's but for a rise a dividend explains. A false move is named by its day, and no
-    broker price to check on is said: in either, nothing of the answer is kept."""
-    said = ""
-    answers = archive.gather(
-        LONDON_ADJUSTED, day, functools.partial(ask, since=archive.REFERENCE_SINCE)
-    )
-    for line, answer in answers.items():
-        if isinstance(answer, store.Refused):
-            said += f"; with dividends refused: {line.symbol} ({answer.reason})"
-            continue
-        plain = replace(line, symbol=line.symbol.removesuffix(TAG), adjusted=False)
-        try:
-            broker = bars.daily(root / bars.LIVE, plain, BROKERS_ONLY)
-        except (LookupError, FileNotFoundError):
-            broker = ()
-        false = _false_falls(answer, broker)
-        if len({b.day for b in answer} & {b.day for b in broker}) < 2:
-            said += f"; {line.symbol} not kept: no broker price of {plain.symbol} to check it on"
-        elif false:
-            said += f"; {line.symbol} not kept: moves the broker's price never had on "
-            said += ", ".join(map(str, false))
-        else:
-            archive.keep_reference(root / bars.LIVE, line, answer)
-    return said
-
-
 #: Eight currencies' dollar rates and eight US index closes, as the archive names them: kept
 #: nightly as reference series, never in UNIVERSE, so no study or trade reads them as a line.
 REFERENCE_SERIES = _lines(
@@ -656,11 +614,47 @@ def _late(path: Path, day: date, line: Line, answer: store.Answer) -> None:
     keep(path, day, [line], lambda x, _: _older(path, x), top={line: answer})
 
 
-def _with_dividends(data: Path, day: date, whole: Callable[..., tuple[Bar, ...]]) -> str:
-    """The funds and shares with dividends in, both keepers one counted stage."""
-    total = len((*FUNDS_ADJUSTED, *SHARES_ADJUSTED, *LONDON_ADJUSTED))
-    with universe_broker.asking("with dividends", total, whole) as one:
-        return keep_scored_adjusted(data, day, one) + keep_london_adjusted(data, day, one)
+def _with_dividends(
+    data: Path,
+    day: date,
+    whole: Callable[..., tuple[Bar, ...]],
+    wanted: Callable[[tuple[str, str]], bool],
+    stage: str = "with dividends",
+) -> tuple[str, set[tuple[str, str]]]:
+    """The copies with dividends in of the wanted lines, both keepers one counted stage: what to
+    say, and the lines whose copy was not kept."""
+    us = [ln for ln in (*FUNDS_ADJUSTED, *SHARES_ADJUSTED) if wanted(universe_london.plain_of(ln))]
+    london = [ln for ln in LONDON_ADJUSTED if wanted(universe_london.plain_of(ln))]
+    bad: set[tuple[str, str]] = set()
+    with universe_broker.asking(stage, len(us) + len(london), whole) as one:
+        said = keep_scored_adjusted(data, day, one, us, bad)
+        asked = functools.partial(one, since=archive.REFERENCE_SINCE)
+        return said + universe_london.kept(data, archive.gather(london, day, asked), bad), bad
+
+
+def _in_turn(
+    data: Path, day: date, whole: Callable[..., tuple[Bar, ...]] | None
+) -> tuple[Callable[[Sequence[Line]], set[tuple[str, str]]], Callable[[], str]]:
+    """The night's copies with dividends in, in two turns, none asked twice: the first call takes
+    the tickets' lines' own (giving the lines whose copy was not kept), the second all the others
+    and gives what both turns have to say."""
+    early, told = set[tuple[str, str]](), list[str]()
+
+    def copies(first: Sequence[Line]) -> set[tuple[str, str]]:
+        if not whole:
+            return set()
+        early.update((ln.symbol, ln.venue) for ln in first)
+        stage = "tickets' copies with dividends"
+        words, bad = _with_dividends(data, day, whole, early.__contains__, stage)
+        told.append(words)
+        return bad
+
+    def others() -> str:
+        if whole:
+            told.append(_with_dividends(data, day, whole, lambda x: x not in early)[0])
+        return "".join(told)
+
+    return copies, others
 
 
 def nightly(
@@ -689,10 +683,11 @@ def nightly(
         if broker:
             top.update(universe_broker.asked(day, part, broker, seconds=left - spent[0]))
 
-    ordered = universe_broker.tickets_first(data / bars.LIVE, day, lines, heard, parked)
+    copies, dividends = _in_turn(data, day, whole)
+    ordered = universe_broker.tickets_first(data / bars.LIVE, day, lines, heard, parked, copies)
     counted = universe_broker.counted(ordered, len(lines), ask)
     said = refresh(data / bars.LIVE, day, *counted, second, top, parked)
-    said += _with_dividends(data, day, whole) if whole else ""
+    said += dividends()
     series = functools.partial(whole, since=archive.REFERENCE_SINCE) if whole else ask
     with universe_broker.asking("reference series", len(REFERENCE_SERIES), series) as one:
         said += keep_series(data, day, one)
