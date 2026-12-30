@@ -15,7 +15,7 @@ from pathlib import Path
 from desk import book, incubation, trend
 from desk import ticket_answers as answers
 from desk.book_parts import add
-from desk.broker import Broker
+from desk.broker import Broker, Pretend
 from desk.day_hold import overheld
 from desk.day_send import _answer, _holders, _send, refusal, sold_refusal
 from desk.halt import Blocker
@@ -116,7 +116,13 @@ def _buy(
     (a line of unknown trade is refused). Kept first, once an order, with its cost (SENT_ON)."""
     plain = replace(own, strategy=own.strategy.removeprefix(book.INC))  #: buy puts INC before it
     try:
-        order = replace(incubation.buy(root, plain, line, *price), quantity=TICKET_SHARES)
+        close = one.fills_at == answers.FILL_MOMENTS[1]
+        if close and not isinstance(broker, Pretend):  #: desk.placing would send it at once
+            name = order_id_of(own)
+            why = f"{name}: not sent, this account cannot yet send an order for the close"
+            return book.Sent(name, 0, why, Blocker.GATE)
+        order = incubation.buy(root, plain, line, *price)
+        order = replace(order, quantity=TICKET_SHARES, at_close=close)
     except Refused as refused:
         return book.Sent(order_id_of(own), 0, str(refused), Blocker.GATE)
     kept = root / SENT_ON
