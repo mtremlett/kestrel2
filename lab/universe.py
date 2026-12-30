@@ -23,7 +23,6 @@ import importlib
 import itertools
 import os
 import sys
-import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime
@@ -509,14 +508,16 @@ def keep(
     reason, its sound bars kept; one the archive refuses today adds nothing, so none from an
     earlier day is read as today's. The rest carry on. The broker's bars (top) stand first,
     kept as the broker's over a free one already held; a newest day the archive gives without
-    them keeps the broker's words (desk/fallbacks.py)."""
+    them keeps the broker's words (desk/fallbacks.py). A line the broker gave in full is judged
+    on the kept bars and the broker's, the archive not asked."""
     parked: dict[Line, Parked] = {}
     for line in lines:
-        answer = archive.gather([line], day, ask)[line]
+        broker, held = (top or {}).get(line), _older(path, line)
+        full = universe_broker.in_full(line, day, held, broker)
+        answer = held if full else archive.gather([line], day, ask)[line]
         given = set() if isinstance(answer, store.Refused) else {bar.day for bar in answer}
-        shelf = _older(path, line) if second is None else second(line, day)
+        shelf = held if second is None else second(line, day)
         under = [bar for bar in shelf if bar.day not in given]
-        broker = (top or {}).get(line)
         kept, theirs, park = universe_broker.judged(line, answer, day, under, broker)
         universe_broker.write(path, line, [bar for bar in kept if bar.day in theirs], shelf)
         lower = [bar for bar in kept if bar.day not in given | theirs]
@@ -681,13 +682,12 @@ def nightly(
     home = data / "grid" / "store"
     top: universe_broker.Top = {}
     left, parked = float(universe_broker.ASK_SECONDS), set[Line]()
+    spent = [0.0]  # the seconds inside the broker's asks, both passes
+    broker = universe_broker.timed(broker, spent) if broker else None
 
     def heard(part: Sequence[Line]) -> None:
-        nonlocal left
         if broker:
-            began = time.monotonic()
-            top.update(universe_broker.asked(day, part, broker, seconds=left))
-            left -= time.monotonic() - began
+            top.update(universe_broker.asked(day, part, broker, seconds=left - spent[0]))
 
     ordered = universe_broker.tickets_first(data / bars.LIVE, day, lines, heard, parked)
     counted = universe_broker.counted(ordered, len(lines), ask)
@@ -698,7 +698,8 @@ def nightly(
         said += keep_series(data, day, one)
     if broker:
         late = functools.partial(_late, data / bars.LIVE, day)
-        said += universe_broker.retried(day, top, broker, late, left)
+        said += universe_broker.retried(day, top, broker, late, left - spent[0])
+        universe_broker.say(f"night: the broker's asks took {round(spent[0])} s")
         said += f"; {source_audit.audit(data / bars.LIVE, day, lines)[1]}"
     names = sorted(f"{line.venue}:{line.symbol}" for line in lines)
     finger = hashlib.sha256(" ".join(names).encode()).hexdigest()[:12]
