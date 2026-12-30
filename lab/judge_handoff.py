@@ -16,7 +16,7 @@ refused is named and stops no other; one whose own prices are late keeps the lin
 handed, dated as they were, so nothing is sold for want of a price and nothing bought. So does one
 whose paper account cannot be set beside its death lines; one past a line is stopped for good
 (`death_watch.stopped`, RB-788);
-a ticket's own buys are not yet read so, and are only named (`death_watch.unattributed`)."""
+what a ticket's own buys cost is not yet judged so, and is only named (`death_watch.uncosted`)."""
 
 from __future__ import annotations
 
@@ -323,7 +323,7 @@ def main(data: Path, door: Door, now: datetime) -> int:
         for t in given.tickets
     ]
     head = f"TICKETS handed to the desk on the close of {given.day}: {len(told)} strategies"
-    told += failed + death_watch.unattributed(data / ROOT, judge_results.newest(data))
+    told += failed + death_watch.uncosted(data / ROOT, judge_results.newest(data))
     told += [f"no buy of these goes: {given.no_buys}"] * bool(given.no_buys)
     sys.stdout.write("\n".join((head, *told)) + "\n")
     return 0

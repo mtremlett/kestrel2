@@ -58,6 +58,11 @@ wants = [0, 0, 1, 0, 0, 0]
 """
 
 
+def _flat(days: Sequence[date]) -> list[Bar]:
+    """Gold's London fund, at 50 pounds on each of these days."""
+    return [Bar(d, *(Decimal(50),) * 4, 10**7) for d in days]
+
+
 class Store:
     """Every fund a walk of its own, its price as traded half its dividend twin's; US shares rise.
     `short` ends that fund a session sooner."""
@@ -73,6 +78,7 @@ class Store:
                 closes = [Decimal(str(round(float(p) * share, 2))) for p in path]
                 bars = [Bar(d, c, c, c, c, 1000) for d, c in zip(days, closes, strict=True)]
                 self.held[fund + tail] = bars[:-1] if fund == short else bars
+        self.held[GOLD.symbol] = _flat(venues.sessions("LSE", days[0], last))
 
     def __call__(self, line: Line) -> Sequence[Bar]:
         if line.symbol not in self.held:
@@ -149,7 +155,7 @@ def _round(home: Path, on: date, broker: Pretend, held: Sequence[Bar]) -> list[t
 
 
 def _gold() -> tuple[Pretend, list[Bar]]:
-    held = [Bar(d, *(Decimal(50),) * 4, 10**7) for d in SESSIONS]
+    held = _flat(SESSIONS)
     return Pretend({GOLD: held}, {}), held
 
 
@@ -167,7 +173,8 @@ def test_a_card_on_paper_trial_ends_as_one_share_of_its_own_fund(home: Path, sto
     assert _round(home, SESSIONS[1], broker, held) == [("None", 1)]
     assert broker.holdings() == broker.stops() == (("SGLN", 1),)
     out = venues.sessions("US", LAST, date(2026, 12, 4))[3]  #: the row's own last day has gone
-    book.record_rates(home / ROOT, out, RATES)
+    for on in venues.sessions("US", SESSIONS[1], out):  #: its paper account is read each day
+        book.record_rates(home / ROOT, on, RATES)
     night = datetime(2026, 12, 4, 2, tzinfo=UTC)
     assert judge_handoff.hand(home, Store(out), night) == []
     assert _given(home)["g1"].symbols == ()
