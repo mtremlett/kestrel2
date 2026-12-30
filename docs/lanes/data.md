@@ -494,3 +494,6 @@ Ruled for him on "always go with recommended": reopen the fix from 1b68873b once
 twin line names `desk/backfill.py`. Found: the line is on main, and so is the fix
 (`backfill._broker` takes a silent gateway, an OSError, as that day's refusal; `test_backfill.py`
 pins it). Options: (a) port the old commit over it; (b) build nothing. Took (b): nothing is owed.
+
+## 30 Dec: the night does the tickets' lines first (data-night-does-the-tickets-lines-first)
+On "always go with recommended". Options: (a) sort the one pass; (b) ask, keep and check the desk's own, studied and broad-fund lines whole, then ask the rest, both within the one hour of asking. Took (b): under (a) nothing is kept until every line is asked. Final means its last session is held and it is not parked; one that is not is named. Check: `test_the_night_asks_the_tickets_own_lines_first_and_says_they_are_final`.
