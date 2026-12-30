@@ -793,11 +793,3 @@ Ruling taken for him, his words "always go with recommended": restart the grid w
 clone at current main, then date grid-week's wait restart plus seven days. Not done here: no lane
 session may touch the runner's folder or a scheduled task, docs/PLAN.md is not a lane's to edit,
 and it holds no grid-week box or wait today. The restart stays runner ops'.
-
-### 2026-12-30 — the filtered search tells its best on later days (RB-1207)
-
-The first two thirds of the days choose setting, filter and stop by gain a year; the last third
-is told for that one try, its averages run on from earlier days (not restarted cold). The file of
-every try still covers all days. grid-week's held restart, his words "always go with
-recommended": restart the grid week job from current main, re-date its wait to restart + 7 days.
-Runner ops and docs/PLAN.md, neither this lane's; not done, left to the runner.
