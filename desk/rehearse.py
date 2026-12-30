@@ -1,15 +1,8 @@
 """rehearse - A STRETCH OF A PLANTED DAY LIVED THROUGH THE DESK'S OWN STEP (root blocker 560).
-Given a desk on a scratch folder and a start and an end moment in UTC, the desk's own step
-(running.step) is called at every five minutes from the start, up to but not including the
-end, on that fixed clock alone: no real clock is read, nothing is placed beyond what the step
-does, and nothing of the step is imitated. A step that fails is kept with its moment and its
-error's kind and words, and the next step is lived all the same; one that failed while a market
-was open is a lost round. What the stretch did is then
-read from what the desk itself wrote: the orders its book says may have reached the broker in
-the stretch, and whether that day's record counts by the desk's own verdict (no record: it
-does not count), and why it does not, in the words the desk sends him that evening.
-Run as a command, it says how many of December's eighteen real faults a rehearsal lives
-(DECEMBER, in the order of the 22 December review), and names each that none does."""
+running.step is called every five minutes from start up to, not including, end, on that fixed
+clock alone; no step is imitated. A failed step is kept with its moment, error kind and words (a
+lost round if a market was open), and the orders that may have reached the broker and the day's
+verdict are read. As a command: which of DECEMBER's faults (22 Dec review) a rehearsal lives."""
 
 from __future__ import annotations
 
