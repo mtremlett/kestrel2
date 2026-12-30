@@ -53,7 +53,10 @@ def _with_sums(files: tuple[Path, ...]) -> tuple[Path, ...]:
 #: and the block files it reads itself, never the blocks a row may name (`held` adds those)
 ENGINE = _with_sums(
     (
-        *(LAB / f"card_{part}.py" for part in ("rows", "dates", "anchors", "pairs", "board")),
+        *(
+            LAB / f"card_{part}.py"
+            for part in ("rows", "dates", "anchors", "pairs", "board", "london")
+        ),
         LAB / "search_sums.py",
         LAB / "spec.py",
         *(

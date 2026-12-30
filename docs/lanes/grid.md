@@ -34,19 +34,11 @@ moves verdicts' keys and leaves the trades'. The first pass ran what the desk's 
 one ticker a worker, all 1,065 tickers, whole history; a ticker listed twice is refused. Git has
 the full entries.
 
-### 2026-11-14 — the grid's week: who starts it, how it runs, what breaks it (grid-week, #111)
+### 2026-11-14 — the grid's week: who starts it, how it runs, what breaks it (folded; #111)
 
-**Decided.** By the GRID lane as the desk's mentor, no one watching.
-- *Who starts the seven-day run.* This session, now, detached, from a pinned copy of the code, or a command left for the operator. Chosen now: the box cannot close for seven days, so each hour unstarted is an hour later; paper research only, below-normal priority under the memory ceiling, one process to end. His ruling: always go with recommended.
-- *Ticks: none.* Tick when the service runs, or when the log shows seven days. Chosen the log: "runs seven days" is a measurement nobody has seen. Recommended to the scribe: let grid-declared start now, as it waited on the shared file, not the week.
-- *Each pass in a fresh process*, not one long-lived process: five lanes change code day and night, and a crash or leak should cost one pass, not the week.
-- *A pass every hour*, not back to back or daily: prices change daily and code a few times a day; hourly picks changes up and leaves the PC to the lanes.
-- *What breaks "without stopping".* A failed pass, a pass holding no cell, a gap over an hour. Chosen to break on a failed pass: a service alive and producing nothing is not the grid running. One dead ticker does not break it.
-- *The window ends today*, so each midnight every cell is new; the cost is growth of results (Found, not fixed).
-- *A failed cell is written once*, only where the outcome differs from its last line; a cell's last line is its outcome now.
-- *No time limit on a pass*: any number is a guess; a hung pass writes no line, so the log shows the stop.
-
-**Evidence.** 36 deliberate breaks over two rounds: 30 caught at first, 4 after strengthening, 1 changes nothing, 1 left uncaught (named). Two blind reviews; two blocking defects fixed. Real run: 5,325 cells in 3 min 58 s; a short week of four passes read 17 min 50 s.
+Started by the lane, detached, below-normal priority. Each pass is a fresh process, hourly; a
+failed pass, one holding no cell or a gap over an hour breaks the week; a failed cell is written
+once. Ticked only when the log shows seven days. His ruling: always go with recommended.
 
 ### 2026-11-14 — seven days, and a limit on a pass (folded; grid-week, #118, #125)
 
@@ -798,3 +790,10 @@ the entry above, unchanged, and still runner ops'.
 (403); its KID: bm.pkobp.pl/media_files/kid_pdfs/IE00BFMXXD54_202506240803.pdf. The card asked the
 list in `lab/card_london.toml`: no lane may own that file without widening `manifest.toml`, a
 guard, so (chosen) the list is `PAYS_NOTHING` in the module, under "always go with recommended".
+
+## The board asks the London rule (30 Dec 2026, card grid-london-board-asks-the-london-rule)
+
+A London fund's prices with dividends now come from `lab/card_london.py`; a London line the desk
+trades but its list lacks (VUAG) is a London fund to the board. The ruling on grid-week ("always
+go with recommended": restart the week job on current main, re-date its wait in docs/PLAN.md to the
+restart plus seven days) is runner ops': a lane touches neither the runner nor PLAN.

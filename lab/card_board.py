@@ -23,9 +23,9 @@ import numpy as np
 from numpy.typing import NDArray
 
 from desk import carry, venues
-from desk.lines import DOLLARS, POUND, TAG, Line
+from desk.lines import DOLLARS, POLLED_LINES, POUND, TAG, Line
 from desk.store import Bar
-from lab import card_freeze, card_rows, judge_strategies, universe
+from lab import card_freeze, card_london, card_rows, judge_strategies, universe
 from lab.bills import RATE_LINE
 from lab.card_dates import Window
 from lab.card_rows import Row
@@ -226,7 +226,7 @@ def _may_hold(row: Row) -> None:
         raise Waits(f"{WAITS}{held[0]} is a reference series, read and never held")
     if (late := [f for f in row.reads if f in known]) and row.fill == "same_close":
         raise Waits(f"{WAITS}{late[0]} is not known at that close: it closes after the exchange")
-    if geared := [f for f in row.lines if _listed(f, _home(f)).leverage != 1]:
+    if geared := [f for f in row.lines if _listed(f).leverage != 1]:
         raise Waits(f"{WAITS}{geared[0]} is leveraged, and the market rung is not given its index")
     if (short := _inverse(row)) and INVERSE not in row.says.get("variant", ""):
         raise Waits(f"{UNCONFIRMED}{short[0]} is an {INVERSE}, and its variant does not say so")
@@ -236,7 +236,7 @@ def _may_hold(row: Row) -> None:
 
 def _inverse(row: Row) -> list[str]:
     """The funds it holds that move against their index."""
-    return [f for f in row.lines if _listed(f, _home(f)).inverse]
+    return [f for f in row.lines if _listed(f).inverse]
 
 
 def _home(fund: str) -> str:
@@ -245,7 +245,7 @@ def _home(fund: str) -> str:
     are New York's."""
     if fund in _published() or fund in (MARKET, CASH):
         return "US"
-    homes = {ln.venue for ln in universe.UNIVERSE if ln.symbol == fund}
+    homes = {ln.venue for ln in _funds() if ln.symbol == fund}
     return "LSE" if homes and "US" not in homes else "US"
 
 
@@ -291,7 +291,7 @@ def _in_pounds(
             raise Waits(f"{WAITS}the pound's price in dollars is not held before {day}")
         rates.append(float(rate))
     dollar = np.array(rates)
-    own = {ln.symbol for ln in universe.UNIVERSE if (ln.venue, ln.currency) == ("LSE", "GBP")}
+    own = {ln.symbol for ln in _funds() if (ln.venue, ln.currency) == ("LSE", "GBP")}
     each = np.column_stack([dollar**0 if fund in own else dollar for fund in funds])
     closes, opens = (np.rint(grid * each).astype(np.int64) for grid in grids)
     return closes, opens
@@ -348,23 +348,32 @@ def _reference(door: Door, line: Line) -> Sequence[Bar]:
     return [bar for bar in kept if bar.day in open_on]
 
 
-def _listed(fund: str, venue: str = "US") -> Line:
-    """The desk's own line for a fund on a venue, United States by default."""
-    listed = {ln.symbol: ln for ln in universe.UNIVERSE if ln.venue == venue}
+def _funds() -> tuple[Line, ...]:
+    """The desk's funds: its list, and the London lines it trades that the list does not hold."""
+    return (*(ln for ln in POLLED_LINES if ln.venue == "LSE"), *universe.UNIVERSE)
+
+
+def _listed(fund: str, venue: str | None = None) -> Line:
+    """The desk's own line for a fund on a venue, its home by default."""
+    venue = venue or _home(fund)
+    listed = {ln.symbol: ln for ln in _funds() if ln.venue == venue}
     if fund not in listed:
         raise Waits(f"{WAITS}{fund} is no fund of the desk's list")
     return listed[fund]
 
 
 def _bars(door: Door, fund: str, dividends: bool) -> Sequence[Bar]:
-    """One fund's bars, with its dividends in or as traded; a reference series' as published."""
+    """One fund's bars, with its dividends in or as traded; a London fund's with dividends by the
+    London rule; a reference series' as published."""
     if fund in (known := _published()):
         return _reference(door, known[fund])
-    line, traded = _listed(fund, _home(fund)), getattr(door, "traded", None)
+    line, traded = _listed(fund), getattr(door, "traded", None)
     what = f"{fund} {'with its dividends in' if dividends else 'as traded'}"
     if not dividends and traded is None:
         raise Waits(f"{WAITS}{what}: this door does not serve it")
     try:
+        if dividends and line.venue == "LSE":
+            return card_london.bars(fund, door)
         bars = door(replace(line, symbol=fund + TAG)) if dividends or not traded else traded(line)
     except ValueError as why:  #: the door's own word for a line it lacks
         raise Waits(f"{WAITS}{what} is not held: {why}") from why

@@ -9,11 +9,14 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date
+from typing import TYPE_CHECKING
 
 from desk.lines import POLLED_LINES, TAG
 from desk.store import Bar
 from lab import universe
-from lab.card_board import Door
+
+if TYPE_CHECKING:  #: the board reads this module: an import back would be a circle
+    from lab.card_board import Door
 
 #: A fund whose page cannot be read is left off.
 PAYS_NOTHING: dict[str, tuple[str, date]] = {
