@@ -100,7 +100,7 @@ def test_a_dear_paper_account_is_stopped_for_good(
     assert _handed(root) == []
 
 
-def test_a_tickets_own_buy_is_stopped_by_its_fall_alone_never_its_costs_or_a_doubted_price(
+def test_a_tickets_own_buy_is_told_by_its_fall_alone_never_its_costs_or_a_doubted_price(
     home: Path,  # noqa: F811 - the fixture above
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -134,19 +134,16 @@ def test_a_tickets_own_buy_is_stopped_by_its_fall_alone_never_its_costs_or_a_dou
     order = f"{DAY:%Y%m%d}-{tickets.FRONT}{DUAL}-VUSA"
     book._record(root, [Fill("VUSA2.01", order, "VUSA", 1, Decimal(100), DAY)])
     assert judge_handoff.main(home, _door, AFTER) == 0
-    assert _handed(root) == [DUAL], "stopped with its price where it was bought"
-    assert f"{DUAL}: bought on its ticket" in capsys.readouterr().out
+    named = f"{DUAL}: bought on its ticket, and no death line stops those buys yet"
+    assert named in capsys.readouterr().out
     assert "no fill yet" not in judge_top.paper(root, DUAL)
 
-    assert judge_handoff.main(home, at("0.01"), AFTER) == 0
-    (one,) = tickets.handed(root).tickets
-    assert one.late == DAY, "its last lines are not kept, dated"
-    assert f"{DUAL}: not stopped, not set beside its death lines: VUSA" in capsys.readouterr().out
-    assert not (root / death_watch.DEATH_STOPS).exists(), "stopped for good on a doubted price"
-
+    (only,) = death_watch.told(root, [DUAL], _door)
+    assert only.startswith(named), "told past a line with its price where it was bought"
+    (_, doubted) = death_watch.told(root, [DUAL], at("0.01"))
+    assert doubted.startswith(f"{DUAL}: not set beside its death lines: VUSA")
+    (_, fell) = death_watch.told(root, [DUAL], at("0.7"))
+    assert f"fall line, {DUAL}: broken: paper fell 30.0%, past the line 0.1%" in fell
     assert judge_handoff.main(home, at("0.7"), AFTER) == 0
-    assert _handed(root) == [], "a ticket's own buy past its fall line kept its ticket"
-    said = capsys.readouterr().out
-    assert f"{DUAL}: no ticket, stopped on {DAY}: fall line" in said
-    assert "paper fell 30.0%, past the line 0.1%" in said
-    assert "paper paid" not in said
+    assert named in capsys.readouterr().out
+    assert _handed(root) == [DUAL], "stopped, while its words say that nothing stops it yet"

@@ -6,11 +6,12 @@ young trial is told only for what it has traded already. It sells nothing, sends
 moves no mark. All it writes is a stop: the hand-off (`judge_handoff`) asks `stopped`, and a
 strategy once past a line is kept with its day and why, and no program lifts it.
 
-A strategy that bought on its ticket, under `tickets.FRONT`, is stopped by its fall line alone, its
-account read before costs. NOT YET JUDGED, and named (`unjudged`): its cost, for one share of a
-London twin costs up to two thirds of itself and the line was made at the United States funds'
-prices; its turnover, for the first buy alone is a year's; and its likeness to the index, which a
-sound strategy passes by chance in its first month about four times in ten, asked every night."""
+A strategy that bought on its ticket, under `tickets.FRONT`, is told past its fall line alone, its
+account read before costs; the hand-off does NOT YET stop it. NOT YET JUDGED, and named
+(`unjudged`): its cost, for one share of a London twin costs up to two thirds of itself and the
+line was made at the United States funds' prices; its turnover, for the first buy alone is a
+year's; and its likeness to the index, which a sound strategy passes by chance in its first month
+about four times in ten, asked every night."""
 
 from __future__ import annotations
 
@@ -156,22 +157,23 @@ def _against(root: Path, name: str, fills: Sequence[Fill], door: Door) -> list[s
 
 
 def _bought(
-    root: Path, names: Iterable[str], door: Door
+    root: Path, names: Iterable[str], door: Door, on_tickets: bool = True
 ) -> Iterator[tuple[str, list[str] | None | Exception]]:
     """THE ONE READING: each named strategy that has bought on paper, against its own lines;
-    one's fault is given as its own and ends no other's."""
+    one's fault is given as its own and ends no other's. Its tickets' buys only if `on_tickets`."""
     for name in sorted(names):
-        fills = filled(root, name)
+        fills = [f for f in filled(root, name) if on_tickets or not _on_ticket(f)]
         if any(f.quantity > 0 for f in fills):
             yield name, batch.attempt(partial(_against, root, name, fills, door))
 
 
 def unjudged(root: Path, names: Iterable[str]) -> list[str]:
-    """Each named strategy that bought on its own ticket, said so: only its fall line stops it."""
+    """Each named strategy that bought on its own ticket, said so: only its fall line is
+    read, and nothing stops it yet."""
     bought = {strategy_of(f.order_id) for f in book.fills(root) if f.quantity > 0}
     return [
-        f"{name}: bought on its ticket, so its fall line alone can stop it, before costs: "
-        "its cost, turnover and index lines are not yet judged"
+        f"{name}: bought on its ticket, and no death line stops those buys yet: the nightly note "
+        "reads its fall line alone, before costs"
         for name in sorted(names)
         if tickets.FRONT + tickets.said(name) in bought
     ]
@@ -195,13 +197,14 @@ def stopped(
     root: Path, names: Iterable[str], door: Door, day: date
 ) -> tuple[dict[str, str], dict[str, str]]:
     """Every strategy stopped, tonight or before, with the words of its stop; and each that could
-    not be judged tonight, with why. A stop is kept on `day` and never read again."""
+    not be judged tonight, with why. A stop is kept on `day` and never read again. A ticket's own
+    buys stop nothing yet (`unjudged`)."""
     file = root / DEATH_STOPS
     kept: dict[str, dict[str, str]] = {}
     if file.exists():
         kept = json.loads(file.read_text(encoding="utf-8"))  # bounded: a row a stop
     unread = dict[str, str]()
-    for name, got in _bought(root, set(names) - set(kept), door):
+    for name, got in _bought(root, set(names) - set(kept), door, on_tickets=False):
         if isinstance(got, Exception):
             unread[name] = f"not stopped, not set beside its death lines: {got}"
         elif got:

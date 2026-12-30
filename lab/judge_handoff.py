@@ -16,7 +16,7 @@ refused is named and stops no other; one whose own prices are late keeps the lin
 handed, dated as they were, so nothing is sold for want of a price and nothing bought. So does one
 whose paper account cannot be set beside its death lines; one past a line is stopped for good
 (`death_watch.stopped`, RB-788);
-one that bought on a ticket, past its fall line alone, the rest named (`death_watch.unjudged`)."""
+a ticket's own buys stop nothing yet, and are only named (`death_watch.unjudged`)."""
 
 from __future__ import annotations
 
