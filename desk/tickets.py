@@ -231,9 +231,9 @@ def trade(
 
 
 def _said(answer: Mapping[str, Any]) -> tuple[object, ...]:
-    """An answer's verdict, ladder and rungs passed or failed: not its day, not its figures."""
+    """An answer's verdict, ladder, card's row and rungs passed or not: not its day or figures."""
     rungs = {name: kept[0] for name, kept in answer.get("rungs", {}).items()}
-    return answer.get("verdict"), answer.get("ladder"), rungs
+    return answer.get("verdict"), answer.get("ladder"), answer.get("row"), rungs
 
 
 def _unlike(given: Handed, one: Ticket) -> tuple[str, Blocker] | None:

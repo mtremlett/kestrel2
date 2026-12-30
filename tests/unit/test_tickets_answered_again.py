@@ -27,6 +27,7 @@ CHANGED: dict[str, Mapping[str, object]] = {
     "refused": AGAIN | {"verdict": "refused"},
     "another tier": AGAIN | {"verdict": "passed"},
     "another ladder": AGAIN | {"ladder": "493d8468"},
+    "a card's rule changed since": AGAIN | {"row": "0b7e19c4"},
     "a rung now failed": AGAIN | {"rungs": AGAIN["rungs"] | {"costs": [False, -1.0, 0.0]}},
     "a rung no longer said": AGAIN | {"rungs": {"costs": [True, 34736.7, 0.0]}},
 }
