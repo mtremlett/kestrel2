@@ -14,6 +14,7 @@ from desk.strategy import ZERO, _Exponential, _Supertrend, _Wilder
 from lab import block_parabolic
 from lab.block_bands import CloseUnderEma
 from lab.block_base import Block, Kind, Param, Spot
+from lab.block_close_over_ema import CloseOverEma
 from lab.block_oscillators import RsiReader
 
 _MULT = Param(Decimal, 1, 6)  #: average true ranges wide: his 3, the desk 2 to 4
@@ -52,37 +53,6 @@ class Stack(Block):
         """Shown the next bar: whether the block fires."""
         a, b, c = (ema.add(bar.close) for ema in self._emas)
         return a is not None and b is not None and c is not None and (a > b > c) != self._broken
-
-
-class _TrueRange:
-    """Wilder's `n`-bar average of the true range: each bar's high less its low, or further
-    from the close before; None until its first `n` bars are seen."""
-
-    def __init__(self, n: int) -> None:
-        self._range = _Wilder(n)
-        self._last: Decimal | None = None
-
-    def add(self, bar: Bar) -> Decimal | None:
-        """Takes in the bar; the average true range, this bar's included."""
-        spread = bar.high - bar.low
-        if self._last is not None:
-            spread = max(spread, abs(bar.high - self._last), abs(bar.low - self._last))
-        self._last = bar.close
-        return self._range.add(spread)
-
-
-class CloseOverEma(Block):
-    """Fires on a close over its `n`-bar exponential average plus `mult` of Wilder's `atr`-bar
-    average true range, this bar's included, not before both are seeded: Keltner's upper band
-    as it is drawn today; at `mult` 0, the average itself. A close on the band is not over."""
-
-    def __init__(self, n: int, atr: int = 1, mult: Decimal = ZERO) -> None:
-        self._ema, self._range, self._mult = _Exponential(n), _TrueRange(atr), mult
-
-    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
-        """Shown the next bar: whether the block fires."""
-        ema, width = self._ema.add(bar.close), self._range.add(bar)
-        return ema is not None and width is not None and bar.close > ema + self._mult * width
 
 
 class CloseOffEma(Block):
@@ -206,7 +176,6 @@ def table(days: Param, pct: Param) -> Mapping[str, Spot]:
         "ema_cross_under": Spot(Kind.EXIT, partial(_Cross, over=False), {"n": days, "slow": days}),
         "ema_stack": Spot(Kind.FILTER, Stack, abc),
         "ema_stack_broken": Spot(Kind.EXIT, partial(Stack, broken=True), abc),
-        "close_over_ema": Spot(Kind.FILTER, CloseOverEma, {"n": days}),
         "close_off_ema": Spot(Kind.ENTRY, CloseOffEma, {"n": days, "pct": _OFF}),
         #: his EMA_DISTANCE_REVERT's sell: the close back over the average its buy measured from
         "close_back_over_ema": Spot(Kind.EXIT, CloseOverEma, {"n": days}),
