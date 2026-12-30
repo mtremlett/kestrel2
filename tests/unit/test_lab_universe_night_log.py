@@ -49,8 +49,8 @@ def test_the_nights_log_names_each_stage_how_far_it_is_and_where_the_time_went(
     monkeypatch.setattr(universe_broker, "write", slow_write)
     universe.nightly(tmp_path, date(2026, 11, 13), lines, archive)
     out = "".join(printed) + capsys.readouterr().out
-    assert "night stage: lines, 3 to refresh\n" in before_third[0]
-    assert "night: lines 1 of 3 after 6 min\n" in before_third[0]
-    assert "night: lines 2 of 3 after 12 min\n" in before_third[0]
-    assert "night: lines 3 of 3 done in 19 min, 18 of them asking the archive\n" in out
-    assert "night stage: reference series\n" in out
+    assert "night: refresh begins\n" in before_third[0]
+    assert "night: refresh: 1 of 3 lines done\n" in before_third[0]
+    assert "night: refresh: 2 of 3 lines done\n" in before_third[0]
+    assert "night: refresh asked the archive for 18 min\n" in out
+    assert "night: refresh took 1140 s\n" in out
