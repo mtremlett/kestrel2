@@ -42,7 +42,7 @@ def keep(home: Path) -> None:
     path = history_bars.database(home)
     if not store.files(path)[store.DAILY].is_file():
         return
-    paying_nothing = [x for x in universe.UNIVERSE if x.venue == "LSE" and x.symbol in PAYS_NOTHING]
+    paying_nothing = [x for x in _listed().values() if x.symbol in PAYS_NOTHING]
     for line in history_bars.lines(home, paying_nothing):
         traded = store.daily(path, line)
         full = replace(line, symbol=line.symbol + TAG, adjusted=True)
