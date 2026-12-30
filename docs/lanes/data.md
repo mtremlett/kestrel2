@@ -488,3 +488,9 @@ line is the coordinator's, and this session changes nothing for it.
 
 ## 29 Dec: a quiet share asked alone is no trade (data-quiet-line-alone-in-its-minute-is-no-trade-while-the-market-answers)
 Decided on his standing ruling ("always go with recommended"). Options: (a) read every line of the market from the price store each minute; (b) note each market's newest minute in `traded_minutes.json` beside the store. Took (b): a call may hold only the quiet line. A line with no data is no trade only while its own market gave a minute that ended 2 minutes ago or less; another market's prices, or an older minute from a call-mate, no longer excuse it. The ruling on data-quality-broker-silence handed to this session ("always go with recommended"): already recorded above, nothing changed.
+
+## 30 Dec: broker silence is already on main (data-quality-broker-silence)
+Ruled for him on "always go with recommended": reopen the fix from 1b68873b once the pattern-15
+twin line names `desk/backfill.py`. Found: the line is on main, and so is the fix
+(`backfill._broker` takes a silent gateway, an OSError, as that day's refusal; `test_backfill.py`
+pins it). Options: (a) port the old commit over it; (b) build nothing. Took (b): nothing is owed.
