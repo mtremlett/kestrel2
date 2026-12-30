@@ -743,3 +743,12 @@ def test_the_pot_counts_the_costs_paid_on_a_buy_still_held(tmp_path: Path, line:
     book._within_pot(tmp_path, broker, after, replace(TEN_K, pot=both + penny))
     with pytest.raises(orders.Refused, match="20251114-more-P: .* pot"):
         book._within_pot(tmp_path, broker, after, replace(TEN_K, pot=both - penny))
+
+
+def test_an_order_can_be_marked_to_fill_at_the_close_and_never_with_a_limit() -> None:
+    """A buy fills at once unless marked for the close, and a close order takes no limit."""
+    plain = _order(PLAIN, 1, "10")
+    close = replace(plain, order_id="b3", at_close=True)
+    assert (plain.at_close, close.at_close) == (False, True)
+    with pytest.raises(ValueError, match="b3 on P: limit 10, but .* close takes no limit"):
+        replace(close, limit=Decimal(10))
