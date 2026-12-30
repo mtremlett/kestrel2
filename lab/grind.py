@@ -38,6 +38,7 @@ from desk.lines import Line
 from desk.spans import Timed
 from desk.store import Bar
 from lab import (
+    card_london,
     grid_queue,
     grid_search,
     history_bars,
@@ -397,6 +398,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     known_answers.quiet()
     most, named = int(argv[0]), argv[1:]
     home = Path(env["KESTREL2_DATA"])
+    card_london.keep(home)
     daily = history_bars.Daily(history_bars.database(home), sealed=True)
     folder = home / "grind"
     folder.mkdir(exist_ok=True)
