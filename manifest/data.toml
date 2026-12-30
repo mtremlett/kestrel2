@@ -41,6 +41,7 @@
 "desk/compare.py" = "how an old store's bars meet the bars the store holds: agreeing, the adjusted form of the raw as-traded bar (a factor, never written over it), or a real disagreement counted by day"
 "desk/snapshot.py" = "the nightly backup copy: one consistent snapshot of each price database and the ledger in the data folder's backup folder, the last few kept"
 "lab/universe.py" = "the research list: the tickers research may study, none of them traded, and their bars kept by the one store"
+"lab/universe_london.py" = "the London funds' copies with dividends in, each kept only where its moves agree with the broker's prices"
 "lab/universe_parts.py" = "how research reads the list's bars, split from lab/universe.py: its rule for unconfirmed large moves, the longest run on one scale of price, and the second source of London's daily bars, and the ten broad kinds of asset each with its US fund and London twin and how closely their months agree"
 "lab/universe_history.py" = "the research bars in the history database: the research store's CSV bars and the ladder's pound table and Shiller's 1901 line let in through the one writer, each bar under its source, only on days the database holds none"
 "lab/source_audit.py" = "where the night's daily bars came from: each venue's share of the last session's bars that are the broker's, green at 98 in 100 with every other explained by its refusal"
