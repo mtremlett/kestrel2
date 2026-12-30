@@ -816,7 +816,7 @@ def test_a_row_of_london_funds_is_answered_on_london_sessions(cards: Path, store
     for k, day in enumerate(fed.days):
         own = [b for b in store.held["VUSA"] if b.day == day][0]
         assert fed.closes[k, 1] == round(own.close * 100)
-        earlier = [b for b in store.held["SPY"] if b.day < day][-1]
+        earlier = [b for b in store.held["SPY" + TAG] if b.day < day][-1]
         assert fed.closes[k, 0] == round(earlier.close * 100)
     with pytest.raises(card_board.Waits, match="two markets"):
         _write(cards, "mixed", fund='SPY", "VUSA', fill="same_close")
