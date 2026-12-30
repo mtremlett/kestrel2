@@ -219,7 +219,8 @@ def _said(row: Row, days: Sequence[date]) -> str:
 
 def _may_hold(row: Row) -> None:
     """Refused by name: a series that is only read held, or read for a trade at a close it is not
-    known at; a leveraged fund; an inverse one in a row that does not say it is our variant."""
+    known at; a leveraged fund; an inverse one in a row that does not say it is our variant; and a
+    London row that trades at the close it decides on, beside prices of the day before."""
     known = _published()
     if held := [f for f in row.lines if f in known]:
         raise Waits(f"{WAITS}{held[0]} is a reference series, read and never held")
@@ -229,6 +230,8 @@ def _may_hold(row: Row) -> None:
         raise Waits(f"{WAITS}{geared[0]} is leveraged, and the market rung is not given its index")
     if (short := _inverse(row)) and INVERSE not in row.says.get("variant", ""):
         raise Waits(f"{UNCONFIRMED}{short[0]} is an {INVERSE}, and its variant does not say so")
+    if row.fill == "same_close" and _market(row) == "LSE":  #: its dollars' rate is yesterday's
+        raise Waits(f"{WAITS}a London row cannot trade at that close: no dollar price is held then")
 
 
 def _inverse(row: Row) -> list[str]:

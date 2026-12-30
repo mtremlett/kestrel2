@@ -811,10 +811,9 @@ def _london(store: Store) -> None:
 
 
 def test_a_row_of_london_funds_is_answered_on_london_sessions(cards: Path, store: Store) -> None:
-    """A row of one London fund is judged on London's sessions, its own closes as held; the market
-    and the cash beside it show their last New York close from an earlier day; a row naming both
-    markets waits and says so. The day the dollar rises by 28 in the 100 the cash, still in
-    dollars, is worth as much more in pounds, the London fund is not; with no rate the row waits."""
+    """One London fund is judged on London's sessions, its own closes as held, market and cash at
+    New York's last close of an earlier day, in pounds: a 28 in 100 dearer dollar moves those two
+    alone. Both markets, a fill at that close or no rate waits."""
     _write(cards, "l1", fund="VUSA", fill="next_open")
     _london(store)
     fed = card_board.read("l1", store)
@@ -831,6 +830,9 @@ def test_a_row_of_london_funds_is_answered_on_london_sessions(cards: Path, store
     with pytest.raises(card_board.Waits, match="two markets"):
         _write(cards, "mixed", fund='SPY", "VUSA', fill="same_close")
         card_board.read("mixed", store)
+    with pytest.raises(card_board.Waits, match="cannot trade at that close"):
+        _write(cards, "now", fund="VUSA", fill="same_close")
+        card_board.read("now", store)
     at = next(k for k, day in enumerate(fed.days) if day > DEARER)
     assert fed.closes[at, 2] / fed.closes[at - 1, 2] == pytest.approx(1.28, abs=0.002)
     assert "in pounds" in fed.said
@@ -851,7 +853,7 @@ def test_a_london_row_waits_for_a_new_york_series_with_a_hole(
 ) -> None:
     """A New York close missing inside the years, or a series that ends early, is refused by name,
     never filled with the close before it."""
-    _write(cards, "l1", fund="VUSA", fill="same_close")
+    _write(cards, "l1", fund="VUSA", fill="next_open")
     _london(store)
     card_board.read("l1", store)
     del store.held[fund + TAG][lost]
@@ -864,7 +866,7 @@ def test_a_london_fund_whose_rule_reads_new_york_alone_is_answered(
 ) -> None:
     """A London fund bought on a New York fund's closes is judged on London's sessions, and that
     fund's own hole is refused too."""
-    _write(cards, "l2", fund="VUSA", fill="same_close", more='signal = "GLD"')
+    _write(cards, "l2", fund="VUSA", fill="next_open", more='signal = "GLD"')
     _london(store)
     fed = card_board.read("l2", store)
     assert fed.days == venues.sessions("LSE", fed.days[0], LAST)
