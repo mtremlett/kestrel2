@@ -471,3 +471,9 @@ Decided on his standing ruling ("always go with recommended"). Options: (a) save
 re-checked this pass; (b) leave the kept notes exactly as they were. Took (b): a hole filled since
 moves the search back, and saving without searching would lose that. Also the runner's first order
 (data-quality-broker-silence): settled 12 Dec above, nothing left to build.
+
+## 30 Dec: broker silence is already on main (data-quality-broker-silence)
+Ruled for him on "always go with recommended": reopen the fix from 1b68873b once the pattern-15
+twin line names `desk/backfill.py`. Found: the line is on main, and so is the fix
+(`backfill._broker` takes a silent gateway, an OSError, as that day's refusal; `test_backfill.py`
+pins it). Options: (a) port the old commit over it; (b) build nothing. Took (b): nothing is owed.
