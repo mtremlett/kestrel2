@@ -813,7 +813,8 @@ def _london(store: Store) -> None:
 def test_a_row_of_london_funds_is_answered_on_london_sessions(cards: Path, store: Store) -> None:
     """A row of one London fund is judged on London's sessions, its own closes as held; the market
     and the cash beside it show their last New York close from an earlier day; a row naming both
-    markets waits and says so."""
+    markets waits and says so. The day the dollar rises by 28 in the 100 the cash, still in
+    dollars, is worth as much more in pounds, the London fund is not; with no rate the row waits."""
     _write(cards, "l1", fund="VUSA", fill="same_close")
     _london(store)
     fed = card_board.read("l1", store)
@@ -828,6 +829,19 @@ def test_a_row_of_london_funds_is_answered_on_london_sessions(cards: Path, store
     with pytest.raises(card_board.Waits, match="two markets"):
         _write(cards, "mixed", fund='SPY", "VUSA', fill="same_close")
         card_board.read("mixed", store)
+    at = next(k for k, day in enumerate(fed.days) if day > DEARER)
+    assert fed.closes[at, 2] / fed.closes[at - 1, 2] == pytest.approx(1.28, abs=0.002)
+    own = {b.day: b.close for b in store.held["VUSA"]}
+    assert [fed.closes[k, 1] for k in (at - 1, at)] == [
+        round(own[fed.days[k]] * 100) for k in (at - 1, at)
+    ]
+    assert "in pounds" in fed.said
+    del store.held[POUND.symbol][300:320]
+    with pytest.raises(card_board.Waits, match="pound's price in dollars is not held before"):
+        card_board.read("l1", store)
+    del store.held[POUND.symbol]
+    with pytest.raises(card_board.Waits, match="pound's price in dollars is not held"):
+        card_board.read("l1", store)
 
 
 @pytest.mark.parametrize("fund", ["SPY", "SHY"])
@@ -860,26 +874,3 @@ def test_a_london_fund_whose_rule_reads_new_york_alone_is_answered(
     del store.held["GLD"][-40]
     with pytest.raises(card_board.Waits, match="GLD"):
         card_board.read("l2", store)
-
-
-def test_a_move_of_the_pound_moves_new_yorks_columns_and_never_the_london_funds(
-    cards: Path, store: Store
-) -> None:
-    """The day after the dollar rises by 28 in the 100 the cash fund, still in dollars, is worth as
-    much more in pounds and the London fund shows its own close; with no rate the row waits."""
-    _write(cards, "l3", fund="VUSA", fill="same_close")
-    _london(store)
-    fed = card_board.read("l3", store)
-    at = next(k for k, day in enumerate(fed.days) if day > DEARER)
-    assert fed.closes[at, 2] / fed.closes[at - 1, 2] == pytest.approx(1.28, abs=0.002)
-    own = {b.day: b.close for b in store.held["VUSA"]}
-    assert [fed.closes[k, 1] for k in (at - 1, at)] == [
-        round(own[fed.days[k]] * 100) for k in (at - 1, at)
-    ]
-    assert "in pounds" in fed.said
-    del store.held[POUND.symbol][300:320]
-    with pytest.raises(card_board.Waits, match="pound's price in dollars is not held before"):
-        card_board.read("l3", store)
-    del store.held[POUND.symbol]
-    with pytest.raises(card_board.Waits, match="pound's price in dollars is not held"):
-        card_board.read("l3", store)

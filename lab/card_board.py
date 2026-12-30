@@ -126,13 +126,7 @@ def read(name: str, door: Door) -> Fed:
     decided = np.zeros((len(days), len(lines)), dtype=np.int64)
     for at, fund in enumerate(row.lines):
         decided[:, lines.index(fund)] = np.floor(wants[:, at] * FULL + 1e-6)
-    grid = {f: _grid(f, held[f], days, market) for f in lines}
-    cash = _cash(grid[CASH], days, door)
-    closes, opens = (
-        np.column_stack([*(_pence(grid[f], days, of) for f in lines[:-1]), cash[n]])
-        for n, of in enumerate(("close", "open"))
-    )
-    closes, opens = _in_pounds((closes, opens), lines, days, door, market)
+    closes, opens = _priced(held, lines, days, door, market)
     if row.fill == "next_open":
         for fund in lines:  #: SPY and cash too: they stand in the same grid of fills
             _opens(fund, held[fund], _bars(door, fund, False))
@@ -147,6 +141,19 @@ def read(name: str, door: Door) -> Fed:
         said=_said(row, days),
     )
     return _judged(row, whole)
+
+
+def _priced(
+    held: Series, lines: Sequence[str], days: Sequence[date], door: Door, market: str
+) -> tuple[Grid, Grid]:
+    """The row's closes and opens, a day by line, cash last, in the money the row is judged in."""
+    grid = {f: _grid(f, held[f], days, market) for f in lines}
+    cash = _cash(grid[CASH], days, door)
+    closes, opens = (
+        np.column_stack([*(_pence(grid[f], days, of) for f in lines[:-1]), cash[n]])
+        for n, of in enumerate(("close", "open"))
+    )
+    return _in_pounds((closes, opens), lines, days, door, market)
 
 
 def _judged(row: Row, whole: Fed) -> Fed:
