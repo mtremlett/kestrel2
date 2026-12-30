@@ -1,18 +1,12 @@
-"""running - THE DESK UNATTENDED, AND RECOVERED AFTER A RESTART. One step (`step`) does
-whatever the desk owes at the moment it is given, each thing once; whoever keeps the desk
-alive asks for a step every few minutes. A step remembers nothing: what is done is on the
-records, what is not is done by the next, so a desk that died restarts by a step.
-
-What a step owes, in this order, and only of a gateway that says it is ready:
-- THE LEDGER takes the broker's fills; THE KILL SWITCH'S DRILL (`_drill`) runs once a day.
-- THE DAY'S CHECK (clearance.check) before each round, put right by `recover`: unclean, no order.
-- THE DAY'S ORDERS (desk/rounds.py), a round for each venue while it trades; the send path asks
-  the broker of every order first, so a round begun twice sends nothing twice. THE INTRADAY
-  ROUNDS (desk/bar_rounds.py) follow; ZOO_ON adds the zoo's: a MACHINERY TEST, NOT EVIDENCE.
-  Near a close, a share an intraday test still holds is then sold, bar or none (sell_soak).
-- THE DAY'S RECORD (day.publish), once each market that traded has its closes kept.
-- HIS MESSAGES (desk/running_say.py), last: no trading waits on one, none untaken fails a step.
-"""
+"""running - THE DESK UNATTENDED, AND RECOVERED AFTER A RESTART. One step (`step`), asked every
+few minutes, does whatever the desk owes then, each thing once; it remembers nothing, the records
+do, so a desk that died restarts by a step. Only of a gateway that says it is ready, in order:
+the ledger takes the fills and the kill switch is drilled (`_drill`, once a day); the day's check
+before each round, put right by `recover` (unclean, no order); the day's orders (desk/rounds.py;
+the send path asks the broker first, so nothing goes twice), the intraday rounds
+(desk/bar_rounds.py; ZOO_ON adds the zoo's: a MACHINERY TEST, NOT EVIDENCE) and, near a close,
+sell_soak; the day's record (day.publish). His messages (desk/running_say.py) come last. A step
+that ran through is kept as a round (messenger.rounded), for the evening's longest gap."""
 
 from __future__ import annotations
 
@@ -34,6 +28,7 @@ from desk import (
     keeper,
     kill,
     listing,
+    messenger,
     placing,
     rounds,
     soak_record,
@@ -256,9 +251,8 @@ def _where(fault: BaseException) -> str:
 
 def step(desk: Desk, now: datetime) -> None:
     """ONE STEP OF THE DESK UNATTENDED, at a moment in UTC: of a gateway that says it is ready,
-    whatever is owed is done (_work). A step that fails goes on the record, the day's first,
-    and the error is raised all the same. Done or failed, he is then told all he is owed (_say),
-    the look's own among them."""
+    whatever is owed is done (_work). A step that fails goes on the record, the day's first, and
+    the error is raised all the same. Done or failed, he is then told all he is owed (_say)."""
     if now.utcoffset() != timedelta(0):
         raise ValueError(f"{now} is no moment in UTC: the desk's day is kept in UTC alone")
     known, seen, unseen = UNASKED, None, None  #: the look, or the error that it failed with
@@ -277,6 +271,7 @@ def step(desk: Desk, now: datetime) -> None:
             unseen = failed
         if known:
             _work(desk, now, seen)
+            messenger.rounded(desk.root, now)
         if unseen:
             raise unseen
     except Exception as fault:

@@ -1,21 +1,13 @@
-"""messenger - THE DESK'S ONE VOICE. Every word the desk says to the operator goes through one
-door, to his phone by Telegram, and onto one delivery record. A message has a name. It goes
-on the record as asked before the door is tried, so a record that cannot be written stops it
-unsaid; once the door takes it Telegram's own number is kept, and under that name it is never
-sent again. One the door did not take is an error raised, and is asked again (`waiting`): a
-round does its trading first, and no message fails it (desk/running_say.py). The record is
-one SQLite file: the desk and the watch outside it are two processes, each write whole.
-
-Two messages are owed on every day a venue of the desk's trades, each by an hour on a UK
-clock (he sleeps 22:00 to 08:00). THE MORNING MESSAGE, from 05:40, owed by 05:50:
-whether anything the desk can ask before the open would stop today's orders. THE EVENING
-MESSAGE, from 21:05, owed by 21:15: fills, blocked signals, the week's cost against its net
-profit, what is held, the last day on record. One that is late still goes, until 22:00.
-
-THE ALARM ON SILENCE (`watch`), from outside the desk's process: a daily message not
-delivered by its hour is told to him, once. Each says the kill switch and halts (_gate).
-THE EMAIL FALLBACK (with_mail, summary): after two Telegram refusals every line also goes by
-email; one summary each day."""
+"""messenger - THE DESK'S ONE VOICE. Every word to the operator goes through one door, to his
+phone by Telegram, and onto one SQLite delivery record (the desk and the watch outside it are two
+processes, each write whole). A named message is recorded as asked before the door is tried, and
+once taken is never sent again; one not taken is an error raised and asked again (`waiting`): no
+message fails a round (desk/running_say.py).
+Owed on every day a venue trades, by a UK clock (he sleeps 22:00 to 08:00): THE MORNING MESSAGE,
+from 05:40, owed by 05:50, whether anything would stop today's orders; THE EVENING MESSAGE, from
+21:05, owed by 21:15. A late one still goes, until 22:00. THE ALARM ON SILENCE (`watch`), from
+outside the desk's process, tells him once of one not delivered by its hour. THE EMAIL FALLBACK
+(with_mail, summary): after two Telegram refusals every line goes by email too, and a daily one."""
 
 from __future__ import annotations
 
@@ -65,6 +57,7 @@ TABLES = (
     "CREATE TABLE IF NOT EXISTS messages (at, name PRIMARY KEY, number, text)",
     "CREATE TABLE IF NOT EXISTS mails (at, name PRIMARY KEY, text)",  #: each email sent
     "CREATE TABLE IF NOT EXISTS cuts (name PRIMARY KEY, at)",  #: calls cut short, by message
+    "CREATE TABLE IF NOT EXISTS rounds (at PRIMARY KEY)",  #: each step that ran through
     "CREATE TABLE IF NOT EXISTS door (id INTEGER PRIMARY KEY CHECK (id = 1), fails)",
 )
 ASK = (
@@ -130,9 +123,9 @@ SLEEPS = time(22)  #: the hour he sleeps, on a UK clock: from then a late daily 
 
 def telegram(env: Mapping[str, str]) -> Post:
     """THE ONE REAL DOOR: his phone, by Telegram's bot service, with the key and chat id the
-    environment gives; one missing or of no key's shape is refused here by name, never shown.
-    A post is Undelivered unless Telegram says yes with the message's number, each step inside
-    SECONDS. Its words never hold the key, only the refusal's number and Telegram's description."""
+    environment gives; one missing or of no key's shape is refused here by name, never shown. A
+    post is Undelivered unless Telegram says yes with the message's number, each step inside
+    SECONDS. Its words never hold the key, only the refusal's number and Telegram's words."""
     missing = [name for name in SECRETS if not env.get(name, "").strip()]
     if missing:
         raise ValueError(f"no {' or '.join(missing)} in the desk's environment: {UNSET}")
@@ -248,13 +241,13 @@ def send(
     alarm: bool = False,
     phone: str = "",
 ) -> Delivery:
-    """A MESSAGE THROUGH THE ONE DOOR, ONCE. It is written on the record as asked first: a
-    record that cannot be written stops it unsaid. Already delivered under its name, it is not
-    sent again. Else it goes, cut where Telegram would refuse its length, and its number is
-    kept; phone, when given, is what his phone gets in its place, the record keeping text whole.
-    Undelivered, it stays asked and goes at the next asking; one whose call was cut short
-    may have arrived, so it goes again saying so, an alarm at once, any other after AGAIN. A
-    moment not in UTC, or no words, is refused."""
+    """A MESSAGE THROUGH THE ONE DOOR, ONCE. It is written on the record as asked first: a record
+    that cannot be written stops it unsaid. Already delivered under its name, it is not sent
+    again. Else it goes, cut where Telegram would refuse its length, and its number is kept;
+    phone, when given, is what his phone gets in its place, the record keeping text whole.
+    Undelivered, it stays asked and goes at the next asking; one whose call was cut short may
+    have arrived, so it goes again saying so, an alarm at once, any other after AGAIN. A moment
+    not in UTC, or no words, is refused."""
     sound(now, name, text)
     opens = _cut(root, now, name, alarm)
     with _record(root) as record:
@@ -310,6 +303,26 @@ def stops(root: Path, now: datetime, known: Known) -> tuple[str, ...]:
     undrilled = f"the kill switch was not drilled in the last {kill.DRILL_DAYS} days"
     reasons = (book.killed(root), None if drilled else undrilled, unchecked)
     return (*filter(None, reasons), *(() if known else (known.words,)))
+
+
+def rounded(root: Path, now: datetime) -> None:
+    """A round the desk made, kept for the evening's longest gap."""
+    with _record(root) as record:
+        record.execute("INSERT OR IGNORE INTO rounds VALUES (?)", (now.isoformat(),))
+
+
+def _gap(root: Path, now: datetime) -> str:
+    """Today's longest time with no round, first open to last close; "" before any was kept."""
+    day_, markets = venues.uk_time(now).date(), {line.venue for line in LINES}
+    hours = [venues.hours(v, day_) for v in markets if venues.sessions(v, day_, day_)]
+    start, end = min(h.open for h in hours), min(now, max(h.close for h in hours))
+    with _record(root) as record:
+        kept = [datetime.fromisoformat(a) for (a,) in record.execute("SELECT at FROM rounds")]
+    times = [start, *sorted(at for at in kept if start < at < end), end]
+    wide, since, till = max((b - a, a, b) for a, b in zip(times, times[1:], strict=False))
+    span = f"{venues.uk_time(since):%H:%M} to {venues.uk_time(till):%H:%M}"
+    said = f"⏱️ Longest gap between rounds: {wide // timedelta(minutes=1)} min, {span}\n"
+    return said if kept else ""
 
 
 def _state(root: Path, today: date | None = None) -> str:
@@ -479,12 +492,12 @@ def _brief(
     head = opens.split(" ", 2)[2].replace(" UK", "")
     last = next((r for r in day.records(root)[-1:] if r.day == today), None)
     causes = [f"🛑 {stopped.count('🛑')} stop(s) filled"] * bool(stopped)
-    causes += waited.split("\n")[:-1] if waited.endswith("\n") else waited.split("\n")
-    causes = [c for c in causes if c]
     if halt.in_force(root):
         causes.append("⛔ Halt in force")
     if book.killed(root):
         causes.append("🔌 Kill switch on")
+    causes += waited.split("\n")[:-1] if waited.endswith("\n") else waited.split("\n")
+    causes = [c for c in causes if c]
     back = " ".join(_lost(root, today).split())
     causes += [back] if back else []
     if last is None or last.profit is None:
@@ -510,11 +523,9 @@ def _brief(
 
 
 def evening(root: Path, now: datetime, known: Known, post: Post, late: int = 0) -> Delivery | None:
-    """THE EVENING MESSAGE, once on each day a venue trades, five minutes after every market
-    shuts: the day's fills, what is held, the last day on record; and, if the gateway was not
-    ready, that the ledger may be behind the broker; and how many of the day's messages waited
-    for his phone (late); on the week's last trading day, the week's closed trades counted in
-    a message of their own. None when none goes now."""
+    """THE EVENING MESSAGE, once on each day a venue trades, after every market shuts: fills, the
+    longest gap between rounds, holdings, the last day on record, a gateway not ready, the
+    messages that waited (late); on the week's last day, its closed trades in a second one."""
     name, opens = _goes(EVENING, now)
     if name is None:
         return None
@@ -526,7 +537,7 @@ def evening(root: Path, now: datetime, known: Known, post: Post, late: int = 0) 
     )
     stale = "" if known else f"\n{STALE.format(known.words.rstrip('.'))}"
     fills = f"{_stopped(root, today)}🧾 Fills today{dealt or ': none'}\n{_lost(root, today)}"
-    waited = _missed(root, now) + (WAITED_LINE.format(late) if late else "")
+    waited = _gap(root, now) + _missed(root, now) + (WAITED_LINE.format(late) if late else "")
     told = f"{opens}{stale}\n{fills}{_extras(root, today)}{waited}{_gate(root)}"
     told += f"\n{_state(root, today)}"
     brief = _brief(root, today, opens, known, _stopped(root, today), waited)
@@ -577,11 +588,10 @@ def _missed(root: Path, now: datetime, this: str = "") -> str:
 
 
 def hourly(root: Path, now: datetime, words: Callable[[], str], post: Post) -> Delivery | None:
-    """HIS HOUR_WORD PROFIT AND LOSS (desk/pnl.py), once in each UK hour a venue of the desk's
-    trades, at the first asking; words is asked only for one not yet delivered, else None. A
-    door that does not take it in a round's seconds, or hung on a message of this same round,
-    fails nothing: None, and it is asked again at the hour's next step. It waits on the record
-    either way; one its hour never delivered is said in the next message he gets (_missed)."""
+    """HIS HOUR_WORD PROFIT AND LOSS (desk/pnl.py), once in each UK hour a venue trades, at the
+    first asking; words is asked only for one not yet delivered, else None. A door that does not
+    take it in a round's seconds, or hung on a message of this round, fails nothing: None, asked
+    again at the next step; one its hour never delivered is said in the next message (_missed)."""
     sound(now, HOUR_WORD, HOUR_WORD)
     if not any(venues.open_at(v, now) for v in {line.venue for line in LINES}):
         return None
@@ -608,8 +618,8 @@ def fills(root: Path, now: datetime, post: Post) -> tuple[Delivery, ...]:
     asking after the ledger holds it, London's found together in one line (his 29 Dec): each
     under the broker's own ids, a correction's revision dropped (book._revision), so never twice.
     A line not yet taken keeps its fills. The time is the moment told, within a step of the
-    booking; the ledger keeps a fill's day, not its time.
-    A fill of an earlier day is never told late. One that may have arrived holds back no other."""
+    booking; the ledger keeps a fill's day, not its time. A fill of an earlier day is never told
+    late. One that may have arrived holds back no other."""
     local, told, unsure = venues.uk_time(now), list[Delivery](), list[Unsure]()
     today = {
         book._revision(f.execution_id)[0]: f for f in book.fills(root) if f.day == local.date()
@@ -657,9 +667,8 @@ def remind(root: Path, now: datetime, post: Post) -> Delivery | None:
 
 
 def watch(root: Path, now: datetime, post: Post) -> tuple[Delivery, ...]:
-    """THE ALARM ON SILENCE, asked from outside the desk every few minutes: each daily message
-    owed and not delivered is told to him, once, at any hour; one that comes after its alarm is
-    then told as late, not missing, once. Given back: each alarm standing."""
+    """THE ALARM ON SILENCE, asked from outside the desk: each daily message owed and not delivered
+    is told once; one that comes after its alarm is then told as late. Gives each alarm."""
     owed = [(d, *_today(d, now)) for d in (MORNING, EVENING)]
     with _record(root) as record:
         rows = record.execute("SELECT name, at FROM messages WHERE number IS NOT NULL")
@@ -705,10 +714,9 @@ def _mailed(root: Path, now: datetime, name: str, text: str, mail: Mail) -> None
 
 
 def with_mail(root: Path, now: datetime, post: Post, mail: Mail) -> Post:
-    """THE FALLBACK: the Telegram door, counted. Each try is a strike on the record until it is
-    taken, which clears them, so a try the round gave up on counts too; from DOWN strikes every
-    line also goes by email, once, before Telegram is tried. A refused email does not stop
-    Telegram, nor a slow one (MAIL_SECONDS); both refused, both reasons are raised."""
+    """THE FALLBACK: the Telegram door, counted. Each try is a strike until taken, which clears
+    them; from DOWN strikes every line also goes by email, once, first. A refused or slow email
+    (MAIL_SECONDS) does not stop Telegram; both refused, both reasons are raised."""
 
     def go(text: str) -> int:
         failed, line = "", "line " + hashlib.sha256(text.encode()).hexdigest()[:16]
