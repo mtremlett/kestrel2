@@ -235,6 +235,36 @@ def judged(
     return kept, {bar.day for bar in kept if heard.get(bar.day) == bar}, park
 
 
+def in_full(line: Line, day: date, held: Sequence[Bar], broker: store.Answer | None) -> bool:
+    """True when the archive has nothing to add: on the sessions both give, the broker's closes
+    are on the kept prices' scale, and judged together they miss no session of the last hundred
+    days kept, each of the broker's bars standing, with nothing to park."""
+    if broker is None or isinstance(broker, Refused) or not held:
+        return False
+    kept_close = {bar.day: bar.close for bar in held}
+    both = [(bar.close, kept_close[bar.day]) for bar in broker if bar.day in kept_close]
+    if not both or any(abs(new / old - 1) > store.AGREE for new, old in both):
+        return False
+    kept, _, park = judged(line, tuple(held), day, [], broker)
+    days = {bar.day for bar in kept}
+    since = max(min(kept_close), day - timedelta(100))
+    wanted = set(venues.sessions(line.venue, since, _last_session(line, day)))
+    return park is None and wanted | {bar.day for bar in broker} <= days
+
+
+def timed(broker: Broker, spent: list[float]) -> Broker:
+    """The broker's ask, the seconds of each added to spent."""
+
+    def ask(lines: Sequence[Line], day: date) -> dict[Line, store.Answer]:
+        began = time.monotonic()
+        try:
+            return broker(lines, day)
+        finally:  # an ask that failed took its time too
+            spent[0] += time.monotonic() - began
+
+    return ask
+
+
 def write(path: Path, line: Line, theirs: Sequence[Bar], held: Sequence[Bar]) -> None:
     """The broker's bars written as its own, over a free one; a day already held as the broker's
     at the same prices is not written again, so a night that changes nothing takes no lock."""
