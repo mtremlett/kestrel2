@@ -1,32 +1,16 @@
-"""command - THE DESK'S DAY AS THE RUNNER ASKS FOR IT (his ruling, #159). Three commands, each one
-line of answer and a code, 0 when all is well:
+"""command - THE DESK'S DAY AS THE RUNNER ASKS FOR IT (his ruling, #159). Three commands, each
+one line of answer and a code, 0 when all is well:
 
     python -m desk.running              ONE STEP of the desk now (running.step)
     python -m desk.running --preflight  the morning's pre-flight: READY, or what is not
     python -m desk.running --rehearse   a whole trading day lived again, the markets shut
 
-All is kept in `desk` under the folder the environment names (KESTREL2_DATA); the doors:
-
-THE PRICE STORE'S DOOR is the keeper's (`keeper.saved`): a round or a record reads the daily
-bars as the keeper last kept them, and a venue's bars left a session short are refused.
-
-THE DAY'S POUNDS PER DOLLAR (`rates`): the pound's last close in dollars before the day, from the
-price store alone; a day's rate once on the desk's record is given at every asking.
-
-THE PRE-FLIGHT (`preflight`) asks what a morning step would and sends no order: his phone, by
-one named message delivered, the Gateway, the kill switch and today's drill, the paper account
-against the book, the bars of the session before, the pound, any halt. Its one line names each,
-and is added to PREFLIGHTS, the newest last. ON PAPER A RED OF ITS OWN WARNS AND STOPS NO BUY
-(O848); at any door but the paper one (`on_paper`) it halts buying.
-
-THE REHEARSAL (`rehearse`) lives the last session again, every five minutes of its day, on a
-record of its own and at the real paper Gateway. It begins only on a day no market trades,
-the real desk's kill switch off: an order it sends cannot fill, and the adapter cancels what
-the broker did not fill. Its own book is empty: what the paper account holds or has resting
-at the start is the account's, never sold, cancelled or moved. A step that fails is counted
-and the next carries on; at the end whatever of the desk's is still working is cancelled. It
-is GO only if each venue's round and the day's record were made, both daily messages written,
-no check named the account, nothing was left working or filled, and the account is as found."""
+All is kept in `desk` under KESTREL2_DATA. The doors: the price store (`keeper.saved`), the
+pounds per dollar (`rates`), and the pre-flight (`preflight`): no order, a check of his phone,
+the Gateway, the kill switch, the account against the book, the bars and the pound (on paper
+a red warns and stops no buy, O848). THE REHEARSAL (`rehearse`) lives the last session again
+on its own record, at the paper Gateway, only on a day no market trades: nothing it sends can
+fill, and the account's holdings and orders are never sold, cancelled or moved."""
 
 from __future__ import annotations
 
@@ -37,7 +21,6 @@ import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
-from decimal import Decimal
 from functools import partial
 from http.client import HTTPException
 from pathlib import Path
@@ -72,6 +55,9 @@ from desk import (
 from desk import conformance_tape as tape
 from desk import day as days
 from desk.bars_read import one_pass
+from desk.command_names import CAPITAL as CAPITAL
+from desk.command_names import PREFLIGHTS as PREFLIGHTS
+from desk.command_names import ROOT as ROOT
 from desk.command_parts import POUND as POUND
 from desk.command_parts import POUND_LOG as POUND_LOG
 from desk.command_parts import Found as Found
@@ -85,8 +71,7 @@ from desk.running_parts import order_test_leftovers
 from desk.store import Bar
 from desk.trading_hours import HOUR, trading
 
-ROOT, STORE, REHEARSALS = "desk", "store", "rehearsals"  #: folders, each inside the one before
-CAPITAL = Decimal(234_000)  #: the paper desk's one capital, in pounds, until he rules another
+STORE, REHEARSALS = "store", "rehearsals"  #: folders, each inside the one before
 FIRST, LAST, EVERY = time(5, 30), time(22), timedelta(minutes=5)  #: the runner's day, UK clock
 NAMED = (
     audit.Unknown,
@@ -325,7 +310,6 @@ REDS = (
     *(f"{n}: {audit.Broken.__name__}" for n in (SUMS, CANARY)),
 )
 CLEARS = (PHONE, ORDER_TEST, SUMS, CANARY, QUALITY)  #: ready or HARMLESS lifts
-PREFLIGHTS = "preflight.record"  #: every pre-flight's line, one a row, only ever added to
 
 
 def _record(root: Path, file: str) -> str:
