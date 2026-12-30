@@ -392,6 +392,7 @@ def keep_scored_adjusted(
     """Take each scored and read fund's dividend-adjusted history whole from the archive, in one
     answer, and restate it at root under its twin's name, never in place of the traded one. A fund
     the archive refuses is named, and the others are kept. Says nothing when all are kept."""
+    universe_broker.stage("dividend series")
     answers = archive.gather(
         (*FUNDS_ADJUSTED, *SHARES_ADJUSTED),
         day,
@@ -476,6 +477,7 @@ REFERENCE_SERIES += _lines("US", "BZ=F DX-Y.NYB ^MOVE ^VIX9D")
 def keep_series(root: Path, day: date, ask: Callable[[Line, date], tuple[Bar, ...]]) -> str:
     """Ask the archive for each reference series and keep its daily bars at root through the one
     checked writer under its own name. A series the archive refuses is named; the rest are kept."""
+    universe_broker.stage("reference series")
     refused = []
     for line, answer in archive.gather(REFERENCE_SERIES, day, ask).items():
         if isinstance(answer, store.Refused):
@@ -616,6 +618,7 @@ def leavers(data: Path) -> dict[str, date]:
 def _note_leavers(home: Path, day: date, names: list[str]) -> None:
     """Write down once, beside the list as it stood, each share the last night held and this one
     does not. A name already written keeps its first day."""
+    universe_broker.stage("the list's record")
     listed = home / "LISTED.txt"
     before = []
     if listed.exists():
@@ -669,9 +672,7 @@ def nightly(
     daily bars, the tickets' lines first and said final, into the history database (beside the
     live path, the door), and write REFLECTS.txt in data/grid/store: the day, each list's size
     and a fingerprint of the tickers, so a reader knows which day and list the database reflects.
-    Given `noon`, the pound's noon rates are let in last, and its one line is said; given
-    `listed`, so is its line of the members by date, read last; given `whole`, the scored funds
-    are kept with their dividends in from it, and a fund it refuses is named."""
+    `noon`: the pound's noon rates; `listed`: the members by date; `whole`: dividends in."""
     home = data / "grid" / "store"
     top: universe_broker.Top = {}
     left, parked = float(universe_broker.ASK_SECONDS), set[Line]()
@@ -684,7 +685,8 @@ def nightly(
             left -= time.monotonic() - began
 
     ordered = universe_broker.tickets_first(data / bars.LIVE, day, lines, heard, parked)
-    said = refresh(data / bars.LIVE, day, ordered, ask, second, top, parked)
+    counted = universe_broker.counted(ordered, len(lines), ask)
+    said = refresh(data / bars.LIVE, day, *counted, second, top, parked)
     said += keep_scored_adjusted(data, day, whole) if whole else ""
     said += keep_london_adjusted(data, day, whole) if whole else ""
     said += keep_series(
@@ -702,6 +704,7 @@ def nightly(
     _note_leavers(home, day, names)
     said += _leavers_told(home, day, names)
     (home / "REFLECTS.txt").write_text(chr(10).join((*held, "")), encoding="utf-8")
+    universe_broker.stage("noon rates and members")
     said = f"{said}; {noon(data / bars.LIVE)}{pound_gaps(data / bars.LIVE, day)}" if noon else said
     return f"{said}; {listed(day)}" if listed else said
 
