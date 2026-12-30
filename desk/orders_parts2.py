@@ -82,11 +82,14 @@ def _apart(
     held: Mapping[str, int],
     moves: Mapping[str, tuple[float, ...]],
 ) -> None:
-    """Refuses a buy that moves with a line already held above the correlation cap."""
+    """Refuses a buy moving above the correlation cap with a line held, or one of apart."""
     symbol = order.line.symbol
+    four = () if symbol in settings.apart else settings.apart  #: their own buys: held alone
+    if four and not {symbol, *four} <= {*moves}:
+        raise Refused(f"{order.order_id}: {symbol} could not be told apart from the holding")
     if symbol not in moves:
         return
-    others = {s: moves[s] for s in held if s != symbol and s in moves}
+    others = {s: moves[s] for s in (*held, *four) if s != symbol and s in moves}
     together = correlated_with(moves[symbol], others, float(settings.correlation))
     if together is not None:
         raise Refused(f"{order.order_id}: {symbol} is {together}")
