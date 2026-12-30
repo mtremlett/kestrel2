@@ -98,6 +98,7 @@ class Settings:
     #: His 22 Dec (root-blocker row 633): the most shares of one line a buy holds it to, held
     #: shares counted; None sizes by the room alone.
     shares: int | None = None
+    apart: tuple[str, ...] = ()  #: lines a buy stands apart from, held or not: the holding's
     #: The desk's one capital, all three sides' together (his 29 Dec, no borrowing), set by the
     #: day's one send: book._within_pot holds a buy to it; None checks nothing.
     pot: Decimal | None = None

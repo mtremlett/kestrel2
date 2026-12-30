@@ -485,6 +485,7 @@ def _watch(
 ) -> tuple[dict[str, Decimal | Unrated], dict[str, tuple[float, ...]]]:
     """What the gate reads of the book before a buy of the symbol: the pounds it controls per
     underlying, and the daily returns of the symbol and of the lines held."""
-    return day_money.exposure(root, archive, rates), moves(
-        set(book.positions(root)), archive, symbol
-    )
+    from desk.balanced import switched_on  #: balanced imports this module
+
+    held = {*book.positions(root), *switched_on(root)}  #: the holding's four, while it is on
+    return day_money.exposure(root, archive, rates), moves(held, archive, symbol)

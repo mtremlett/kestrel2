@@ -22,18 +22,14 @@ from desk.paper import Live
 from desk.spans import Timed
 from desk.store import Bar
 from desk.t212 import KEY_FILE, Client, Refused, Side, keys
+from desk.t212_readings import Priced, Reader, cci_of, rsi_of, zones
 from desk.t212_watch import (
-    Priced,
-    Reader,
     begun,
-    cci_of,
     ended,
     failed,
-    rsi_of,
     store_bars,
     tell,
     watch,
-    zones,
 )
 from desk.t212_words import HIS_CHOICE
 

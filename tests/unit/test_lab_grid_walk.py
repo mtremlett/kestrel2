@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from lab import grid_combo_search, grid_mtf_search, grind, universe
+from lab import grid_combo_search, grid_mtf_search, grid_orb_search, grind, universe
 
 
 def test_one_command_walks_his_lines_through_the_pairs_and_the_combinations_and_carries_on(
@@ -30,10 +30,16 @@ def test_one_command_walks_his_lines_through_the_pairs_and_the_combinations_and_
 
     monkeypatch.setattr(grid_mtf_search, "main", pairs)
     monkeypatch.setattr(grid_combo_search, "main", combinations)
+
+    def ranges(argv: Sequence[str], _env: Mapping[str, str]) -> int:
+        asked.append(("range", argv[0]))
+        return 0
+
+    monkeypatch.setattr(grid_orb_search, "main", ranges)
     env = {"KESTREL2_DATA": str(tmp_path)}
     assert grid_walk.main(["2"], env) == 0
-    both = [(kind, line) for line in lines[:4] for kind in ("pairs", "combinations")]
-    assert asked == both[:4], "his own lines first, each through both searches"
+    both = [(kind, line) for line in lines[:4] for kind in ("pairs", "combinations", "range")]
+    assert asked == both[:6], "his own lines first, each through all three searches"
     said = capsys.readouterr().out
     assert f"2 of {len(lines)} lines" in said, said
     assert f"{lines[1]}: 0 hours" in said, "a line that cannot be searched is named"

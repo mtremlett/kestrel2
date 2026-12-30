@@ -28,9 +28,8 @@ from desk.lines import Line
 from desk.orders import Settings
 from desk.simcity_census import Census
 from desk.simcity_checks import THROUGH as THROUGH
-from desk.simcity_checks import _stops as _stops
+from desk.simcity_checks import _stops, _told
 from desk.simcity_checks import _through as _through
-from desk.simcity_checks import _told as _told
 from desk.simcity_night import (
     MONTH,
     Archive,
@@ -47,7 +46,6 @@ from desk.simcity_night import (
 )
 from desk.simcity_world import RESTART as RESTART
 from desk.simcity_world import Rates as Rates
-from desk.simcity_world import _Counted as _Counted
 from desk.simcity_world import _Life as _Life
 from desk.simcity_world import _market as _market
 from desk.simcity_world import history as history
