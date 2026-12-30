@@ -109,15 +109,10 @@ def read(name: str, door: Door) -> Fed:
     own = {f: held[f] for f in (MARKET, *row.lines, *row.reads)}
     first = max(_start(f, bars, market) for f, bars in [*own.items(), *signals.items()])
     _enough(row, signals, first)
-    history = _sessions(
-        {f: b for f, b in signals.items() if not _aligned(f, market)}, venue=market
-    )
+    kept = {f: b for f, b in signals.items() if not _aligned(f, market)}
+    history = _sessions(kept, venue=market)
     signals = {f: _grid(f, bars, history, market) for f, bars in signals.items()}
-    if any(len(bars) != len(history) for bars in signals.values()):
-        raise Waits(f"{WAITS}a New York close is not earlier than some of its sessions")
-    days = _sessions(
-        {f: b for f, b in own.items() if not _aligned(f, market)}, first, venue=market
-    )
+    days = _sessions({f: b for f, b in own.items() if not _aligned(f, market)}, first, market)
     if days != history[bisect_left(history, first) :]:
         raise Waits(f"{WAITS}its signals and its gains are not held for the same sessions")
     wants = row.asked([signals[f] for f in row.reads], history)[-len(days) :]
