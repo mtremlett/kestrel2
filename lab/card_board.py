@@ -25,7 +25,7 @@ from numpy.typing import NDArray
 from desk import carry, venues
 from desk.lines import DOLLARS, POUND, TAG, Line
 from desk.store import Bar
-from lab import card_freeze, card_rows, judge_strategies, universe
+from lab import card_freeze, card_london, card_rows, judge_strategies, universe
 from lab.bills import RATE_LINE
 from lab.card_dates import Window
 from lab.card_rows import Row
@@ -365,7 +365,12 @@ def _bars(door: Door, fund: str, dividends: bool) -> Sequence[Bar]:
     if not dividends and traded is None:
         raise Waits(f"{WAITS}{what}: this door does not serve it")
     try:
-        bars = door(replace(line, symbol=fund + TAG)) if dividends or not traded else traded(line)
+        if dividends and line.venue == "LSE":
+            bars = card_london.bars(fund, door)
+        else:
+            bars = (
+                door(replace(line, symbol=fund + TAG)) if dividends or not traded else traded(line)
+            )
     except ValueError as why:  #: the door's own word for a line it lacks
         raise Waits(f"{WAITS}{what} is not held: {why}") from why
     if not bars:
