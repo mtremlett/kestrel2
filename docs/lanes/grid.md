@@ -791,3 +791,5 @@ one name it moves is EDV: bare, it is now New York's fund; London's is asked as 
 
 The grid-week restart was handed out again ("please always go with recommended"): the answer is
 the entry above, unchanged, and still runner ops'.
+### 2026-12-30 — London dividends stop at the archive's last day; grid-week, his words
+"always go with recommended": unchanged from above, still runner ops'.

@@ -42,6 +42,7 @@ from lab import (
     grid_search,
     history_bars,
     known_answers,
+    london_dividends,
     search_waves,
     ticker_page,
     universe,
@@ -402,6 +403,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     folder.mkdir(exist_ok=True)
     ranges = {f: search_waves.settings(f) for f in named or search_waves.GRIDS}
     frames = {n: _sealed(history_bars.reader(home, n)) for n in FRAMES}
+    sys.stdout.write("".join(f"{said}\n" for said in london_dividends.keep(home)))
     sys.stdout.write(
         walk(
             ranges,
