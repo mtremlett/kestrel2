@@ -146,13 +146,7 @@ def test_the_night_asks_the_tickets_own_lines_first_and_says_they_are_final(
     other, mine = universe.SP500[0], listed["AAPL"]
     printed: list[str] = []
     before_other: list[tuple[str, bool]] = []
-    lost: int | None = None
-
-    def made(line: Line) -> tuple[Bar, ...]:
-        given = list(_bars(line, DAY, 100))
-        if lost is not None and line == mine:
-            del given[lost]
-        return tuple(given)
+    answers = {line: _bars(line, DAY, 100) for line in (other, mine)}
 
     def seen(line: Line) -> None:
         printed.append(capsys.readouterr().out)
@@ -166,21 +160,27 @@ def test_the_night_asks_the_tickets_own_lines_first_and_says_they_are_final(
     def broker(lines: Sequence[Line], _day: date) -> dict[Line, Answer]:
         for line in lines:
             seen(line)
-        return {line: made(line) for line in lines}
+        return {line: answers[line] for line in lines}
 
     def archive(line: Line, _day: date) -> tuple[Bar, ...]:
         seen(line)
-        return made(line)
+        return answers.get(line, _bars(line, DAY, 100))
 
     universe.nightly(tmp_path, DAY, (other, mine), archive, broker=broker)
     said, kept = before_other[0]
     assert kept, "the desk's own line is kept before any other line is asked"
     assert "tickets' lines final: 1 of 2 lines of the night\n" in said
     unfinished = "tickets' lines final: 0 of 2 lines of the night; not final: AAPL"
-    for lost in (-1, -4):
+    whole = answers[mine]
+    for lost, cut in (("last", whole[:-1]), ("earlier", whole[:-4] + whole[-3:])):
+        answers[mine] = cut
         printed.clear()
         before_other.clear()
-        universe.nightly(tmp_path / str(lost), DAY, (other, mine), archive, broker=broker)
-        assert unfinished in before_other[0][0], f"session {lost} missing"
+        universe.nightly(tmp_path / lost, DAY, (other, mine), archive, broker=broker)
+        assert unfinished in before_other[0][0], f"the {lost} session missing"
+
+
+def test_the_broad_funds_and_their_london_twins_are_tickets_lines() -> None:
+    """A fund the desk only reads for its rules, and its London twin, are among the first."""
     broad = [ln for ln in universe.UNIVERSE if ln.symbol in ("VTI", "CMOD")]
-    assert {ln.symbol for ln in universe_broker.tickets((other, *broad))} == {"VTI", "CMOD"}
+    assert {ln.symbol for ln in universe_broker.tickets((HELD, *broad))} == {"VTI", "CMOD"}
