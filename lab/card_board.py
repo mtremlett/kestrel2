@@ -261,9 +261,7 @@ def _grid(fund: str, bars: Sequence[Bar], days: Sequence[date], market: str) -> 
         return bars
     ordered = [bar.day for bar in bars]
     early = [
-        replace(bars[at], day=day)
-        for day in days
-        if (at := bisect_left(ordered, day) - 1) >= 0
+        replace(bars[at], day=day) for day in days if (at := bisect_left(ordered, day) - 1) >= 0
     ]
     if not early:
         raise Waits(f"{WAITS}{fund} has no close from an earlier New York day")
