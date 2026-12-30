@@ -265,7 +265,10 @@ def _aims(
     busy = {s for s in four if held.get(s, 0) > 0}
     busy |= {i.split("-")[2] for i in at_work if i.split("-")[2] in four}
     aim = weighed(pool, {s: _swing(s, closes[s], upto) for s in month})
-    pounds = {s: min(aim[s], left) for s in month if s not in busy}  #: never past the cash left
+    missing = {s: aim[s] for s in month if s not in busy}
+    total = sum(missing.values(), Decimal(0))  #: the missing lines' aims together, scaled to left
+    scale = min(Decimal(1), left / total) if total else Decimal(1)
+    pounds = {s: v * scale for s, v in missing.items()}
     return {
         s: (int(pounds[s] / month[s][-1]), pounds[s]) if s in pounds else (0, Decimal(0))
         for s in month

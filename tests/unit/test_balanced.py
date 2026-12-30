@@ -293,3 +293,41 @@ def test_a_fourth_line_bought_after_three_is_sized_to_the_cash_the_three_left(
     total = sum(n * paid[s] for s, n in book.positions(lost.root).items() if n > 0)
     cap = ROOM.capital * (1 - Decimal("0.02")) - ZOO_ROOM.capital
     assert total <= cap, (total, cap)  #: the pot, less cash kept and the zoo's allowance
+
+
+def test_two_lines_missing_after_a_third_party_buy_never_pass_the_pot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two lines bought, two dropped, another line bought, then the two: the four pass no pot."""
+    for symbol, swing in zip(FOUR, (0.15, 0.2, 0.2, 0.25), strict=True):
+        monkeypatch.setitem(SWINGS, symbol, swing)  #: the card's swings: no line past the cap
+    from desk import balanced
+
+    faults = {"CMOD": Fault.DISCONNECT, "IDTL": Fault.DISCONNECT}
+    lost = _World(tmp_path / "f", "", EVE, faults)
+    room = Settings(ROOM.capital, new_lines=20, lines=20)  #: the new-lines limit is not the subject
+
+    def round_() -> list[book.Sent]:
+        sent: list[book.Sent] = []
+        balanced.trade(lost.root, lost.broker, (OPEN, None), lost.saved, RATES, sent, room)
+        return sent
+
+    first = round_()
+    assert sum(1 for s in first if s.filled) == 2, first  #: CMOD and IDTL drop at their buys
+    price = lost.saved[LINE["ISF"]][-1].close
+    isf = Order(
+        f"{OPEN:%Y%m%d}-rsi2_pullback-ISF",
+        LINE["ISF"],
+        200,
+        price,
+        Decimal(1),
+        stop_under(LINE["ISF"], price),
+        session=OPEN,
+    )
+    assert book.send(lost.root, lost.broker, isf, room).filled == 200
+    again = round_()
+    assert sum(1 for s in again if s.filled) == 2, again
+    paid = {f.symbol: f.price * RATES[LINE[f.symbol].currency] for f in book.fills(lost.root)}
+    total = sum(n * paid[s] for s, n in book.positions(lost.root).items() if n > 0)
+    cap = ROOM.capital * (1 - Decimal("0.02")) - ZOO_ROOM.capital
+    assert total <= cap, (total, cap)  #: the pot, less cash kept and the zoo's allowance
