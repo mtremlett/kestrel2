@@ -131,6 +131,9 @@ def test_four_buys_go_once_across_two_rounds_and_a_fifth_new_line_is_refused_by_
     for symbol, swing in zip(FOUR, (0.15, 0.2, 0.2, 0.25), strict=True):
         monkeypatch.setitem(SWINGS, symbol, swing)  #: the card's swings: no line past the cap
     lost = _World(tmp_path / "a", "IITU", EVE, {"IDTL": Fault.DISCONNECT})
+    from desk.balanced import _aims as aims_before
+
+    aim = aims_before(lost.root, lost.saved, RATES, (OPEN, EVE), ROOM, {})
     fifth = _World(tmp_path / "b", "ISF", OPEN, {})
     short = _World(tmp_path / "c", "IITU", EVE, {})
     real, asked = book.send, list[dict[str, Any]]()
@@ -168,9 +171,6 @@ def test_four_buys_go_once_across_two_rounds_and_a_fifth_new_line_is_refused_by_
     cost = sum(bought[s] * paid[s] for s in FOUR)
     free = ROOM.capital * (1 - Decimal("0.02")) - bought["IITU"] * paid["IITU"] - ZOO_ROOM.capital
     assert cost <= free, (cost, free)
-    from desk.balanced import _aims as aims_now
-
-    aim = aims_now(lost.root, lost.saved, RATES, (OPEN, EVE), ROOM, {})
     assert isinstance(aim, dict), aim
     #: each line within one share of the shares it is aimed at (fees take a share at most)
     assert all(abs(bought[s] - aim[s][0]) <= 1 for s in FOUR), (bought, aim)
@@ -256,3 +256,40 @@ def test_the_holding_takes_the_pots_free_cash_and_ten_one_share_trials_still_buy
     assert set(FOUR) <= set(broker.resting_stops()), "each of the four keeps its stop"
     assert [buy("inc_trial", x, 1) for x in spare[:10]] == [1] * 10, "ten trials still buy"
     assert buy("rsi2_pullback", spare[10], 1) == 1, "the holding's risk is not counted"
+
+
+def test_a_fourth_line_bought_after_three_is_sized_to_the_cash_the_three_left(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Three held, another line bought, then the fourth: the four together never pass the pot."""
+    for symbol, swing in zip(FOUR, (0.15, 0.2, 0.2, 0.25), strict=True):
+        monkeypatch.setitem(SWINGS, symbol, swing)  #: the card's swings: no line past the cap
+    from desk import balanced
+
+    lost = _World(tmp_path / "e", "", EVE, {"IDTL": Fault.DISCONNECT})
+    room = Settings(ROOM.capital, new_lines=20, lines=20)  #: the new-lines limit is not the subject
+
+    def round_() -> list[book.Sent]:
+        sent: list[book.Sent] = []
+        balanced.trade(lost.root, lost.broker, (OPEN, None), lost.saved, RATES, sent, room)
+        return sent
+
+    first = round_()
+    assert sum(1 for s in first if s.filled) == 3, first  #: IDTL drops at its buy, the rest go
+    price = lost.saved[LINE["ISF"]][-1].close
+    isf = Order(
+        f"{OPEN:%Y%m%d}-rsi2_pullback-ISF",
+        LINE["ISF"],
+        100,
+        price,
+        Decimal(1),
+        stop_under(LINE["ISF"], price),
+        session=OPEN,
+    )
+    assert book.send(lost.root, lost.broker, isf, room).filled == 100
+    (again,) = round_()
+    assert (again.order_id, again.filled > 0) == (IDS["IDTL"], True), again
+    paid = {f.symbol: f.price * RATES[LINE[f.symbol].currency] for f in book.fills(lost.root)}
+    total = sum(n * paid[s] for s, n in book.positions(lost.root).items() if n > 0)
+    cap = ROOM.capital * (1 - Decimal("0.02")) - ZOO_ROOM.capital
+    assert total <= cap, (total, cap)  #: the pot, less cash kept and the zoo's allowance

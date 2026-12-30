@@ -172,28 +172,57 @@ def _name(eve: date, line: Line) -> str:
     return f"{eve:%Y%m%d}-{BALANCED_WORD}-{line.symbol}"
 
 
-def _others(
-    root: Path, at_work: Mapping[str, Decimal], rates: Mapping[str, Decimal]
-) -> tuple[Decimal, Decimal, tuple[str, ...]]:
-    """What the lines outside the four cost (his 29 Dec): the held ones at their newest buy's price
-    and the day's rate, and the buys still working at the cost kept as sized (at_work), with the
-    zoo's own share of the held. A line whose price or rate is not known is named, never counted
-    as nothing: the caller refuses the four on it."""
-    four = {ln.symbol for ln in BALANCED_LINES}
-    held = {s: n for s, n in book.positions(root).items() if n > 0 and s not in four}
+def _priced(
+    root: Path, shares: Mapping[str, int], rates: Mapping[str, Decimal]
+) -> tuple[dict[str, Decimal], tuple[str, ...]]:
+    """Each line's shares in pounds, at its newest buy's price and the day's rate; a line whose
+    price or rate is not known is named, never counted as nothing."""
     paid = {f.symbol: f.price for f in book.fills(root) if f.quantity > 0}
     listed = {x.symbol: x.currency for x in TRADED}
-    unknown = tuple(sorted(s for s in held if s not in paid or listed.get(s) not in rates))
+    unknown = tuple(sorted(s for s in shares if s not in paid or listed.get(s) not in rates))
+    priced = {s: n * paid[s] * rates[listed[s]] for s, n in shares.items() if s not in unknown}
+    return priced, unknown
 
-    def pounds(shares: Mapping[str, int]) -> Decimal:
-        return sum(
-            (n * paid[s] * rates[listed[s]] for s, n in shares.items() if s not in unknown),
-            Decimal(0),
-        )
 
-    working = sum((v for i, v in at_work.items() if i.split("-")[2] not in four), Decimal(0))
-    zoo = book.own(root, held, book.Side.ZOO)
-    return pounds(held) + working, pounds(zoo), unknown
+def _others(
+    root: Path, at_work: Mapping[str, Decimal], rates: Mapping[str, Decimal]
+) -> tuple[Decimal, Decimal, Decimal, tuple[str, ...]]:
+    """What the pot's lines cost (his 29 Dec), held or working: the four's own (the holding's
+    spend, taken off the cash its lines may still buy with), the other lines', and the zoo's (its
+    allowance less this is unused). A line whose price or rate is not known is named by the caller,
+    which refuses the four on it."""
+    four = {ln.symbol for ln in BALANCED_LINES}
+    held = {s: n for s, n in book.positions(root).items() if n > 0}
+    priced, unknown = _priced(root, held, rates)
+    zoo, _ = _priced(root, book.own(root, held, book.Side.ZOO), rates)  #: a part of held: named
+    inside = {i: v for i, v in at_work.items() if i.split("-")[2] in four}
+    outside = {i: v for i, v in at_work.items() if i not in inside}
+    own = sum((v for s, v in priced.items() if s in four), Decimal(0))
+    rest = sum((v for s, v in priced.items() if s not in four), Decimal(0))
+    zoo_working = sum(
+        (v for i, v in outside.items() if book.side_of(i) is book.Side.ZOO), Decimal(0)
+    )
+    spent = own + sum(inside.values(), Decimal(0))
+    others = rest + sum(outside.values(), Decimal(0))
+    return spent, others, sum(zoo.values(), Decimal(0)) + zoo_working, unknown
+
+
+def _unfit(
+    saved: Mapping[Line, Sequence[Bar]], rates: Mapping[str, Decimal], days: tuple[date, date]
+) -> list[tuple[Line, str]]:
+    """Each of the four not due on the day (no bar of the session before), or with no rate in
+    pounds, and why: none of the four is bought then."""
+    (day, eve), none = days, "so none of the four is bought"
+    due = [
+        (ln, f"{_name(eve, ln)}: no bar of {eve}, {none}")
+        for ln in BALANCED_LINES
+        if not _due(ln, saved.get(ln, ()), day)
+    ]
+    return due + [
+        (ln, f"{_name(eve, ln)}: no rate in pounds for {ln.currency}, {none}")
+        for ln in BALANCED_LINES
+        if ln.currency not in rates
+    ]
 
 
 def _aims(
@@ -204,24 +233,16 @@ def _aims(
     settings: Settings,
     at_work: Mapping[str, Decimal],
 ) -> Aims:
-    """The shares and pounds aimed at of each of the four (his 29 Dec): the pot's free cash, the
-    capital less KEPT_CASH, less what the other lines cost held or working (_others), less the
-    zoo's unused allowance (ZOO_ROOM less the zoo's own cost), shared one over each swing (weighed),
-    each line's shares the whole ones its pounds buy at its month-end close. Else each line that
-    cannot be sized, and why: one not due on the day (no bar of the session before), one without a
-    rate, one short of bars, or a cost of another line that is not known."""
+    """The shares and pounds aimed at of each of the four (his 29 Dec): the pot's cash, the capital
+    less KEPT_CASH, less what the other lines cost held or working, less the zoo's unused allowance
+    (ZOO_ROOM less the zoo's own cost, held or working). From it the four's own held and working
+    cost comes off, and the lines not yet held or working share the rest, one over each swing
+    (weighed); each line's shares are the whole ones its pounds buy at its month-end close. So the
+    four together never pass the pot, however the buys fall across rounds. Else each line that
+    cannot be sized, and why: one not due on the day, one without a rate, one short of bars, or a
+    cost of another line that is not known."""
     (day, eve), none = days, "so none of the four is bought"
-    unfit = [
-        (ln, f"{_name(eve, ln)}: no bar of {eve}, {none}")
-        for ln in BALANCED_LINES
-        if not _due(ln, saved.get(ln, ()), day)
-    ]
-    unfit += [
-        (ln, f"{_name(eve, ln)}: no rate in pounds for {ln.currency}, {none}")
-        for ln in BALANCED_LINES
-        if ln.currency not in rates
-    ]
-    if unfit:
+    if unfit := _unfit(saved, rates, days):
         return unfit
     closes = {
         ln.symbol: [(b.day, b.close * rates[ln.currency]) for b in saved[ln]]
@@ -232,16 +253,21 @@ def _aims(
     if lacking := [ln for ln in BALANCED_LINES if len(month[ln.symbol]) <= TRADING_DAYS_A_YEAR]:
         short = f"short of a year of bars, {none}"
         return [(ln, f"{_name(eve, ln)}: {ln.symbol} {short}") for ln in lacking]
-    worth, zoo_worth, unknown = _others(root, at_work, rates)
+    spent, others, zoo_spent, unknown = _others(root, at_work, rates)
     if unknown:
         why = f"the cost of {', '.join(unknown)} is not known, {none}"
         return [(ln, f"{_name(eve, ln)}: {why}") for ln in BALANCED_LINES]
-    unused = max(ZOO_ROOM.capital - zoo_worth, Decimal(0))
-    free = max(settings.capital * (1 - KEPT_CASH) - worth - unused, Decimal(0))
-    swing = {s: _swing(s, closes[s], upto) for s in month}
-    pounds = weighed(free, swing)
+    unused = max(ZOO_ROOM.capital - zoo_spent, Decimal(0))
+    pool = max(settings.capital * (1 - KEPT_CASH) - others - unused, Decimal(0))
+    left = max(pool - spent, Decimal(0))  #: the cash the four's own buys have not taken
+    held = book.positions(root)
+    four = {ln.symbol for ln in BALANCED_LINES}
+    busy = {s for s in four if held.get(s, 0) > 0}
+    busy |= {i.split("-")[2] for i in at_work if i.split("-")[2] in four}
+    aim = weighed(pool, {s: _swing(s, closes[s], upto) for s in month})
+    pounds = {s: min(aim[s], left) for s in month if s not in busy}  #: never past the cash left
     return {
-        s: (int(pounds[s] / month[s][-1]), pounds[s])  #: whole shares, never past the pounds
+        s: (int(pounds[s] / month[s][-1]), pounds[s]) if s in pounds else (0, Decimal(0))
         for s in month
     }
 

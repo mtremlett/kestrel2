@@ -463,6 +463,15 @@ def _within_five_times(order: Order, settings: Settings, five_times: Decimal | N
         )
 
 
+def _room_named(order: Order | Sale, settings: Settings, limit: Decimal) -> str:
+    """The room a buy is over, named: the holding's own free cash (full_pounds), else the line's
+    fifth, or 2 in 100 of the capital for a five-times line."""
+    if isinstance(order, Order) and order.full_pounds is not None:
+        return f"the holding's free cash of {limit}"
+    share = "2%" if order.line.leverage >= FIVE_TIMES else "a fifth"
+    return f"{share} of the capital of {settings.capital}"
+
+
 def gate(
     order: Order | Sale,
     settings: Settings,
@@ -505,11 +514,10 @@ def gate(
     _liquid(whole, traded, order, settings, five_times)
     limit = room(order.line, settings) if order.full_pounds is None else order.full_pounds
     if (pounds := cost(whole, settings.fees)) > limit:
-        share = "2%" if order.line.leverage >= FIVE_TIMES else "a fifth"
+        why = _room_named(order, settings, limit)
         raise Refused(
             f"{order.order_id}: {pounds} pounds for {whole.quantity} shares, counted "
-            f"{order.line.leverage} times for what it controls, is over {share} of the "
-            f"capital of {settings.capital}"
+            f"{order.line.leverage} times for what it controls, is over {why}"
         )
     _within_open_risk(order, settings, at_risk)
     return None
