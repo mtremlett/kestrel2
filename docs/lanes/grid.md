@@ -725,34 +725,25 @@ does not have), or decide out one bar early so the sale fills at the last bar's 
 second, timed by the scheduled close. Where a day's prices stop early it fills at the next
 stored open, overnight loss included, as a live desk could not have known to sell sooner. A day with no bar inside a range buys nothing on it. A half-day
 ends at its own close; quarter hours outside the session are left out. A line
-the walk had finished is searched by `python -m lab.grid_orb_search SYMBOL`. grid-week's held
-restart, his words "always go with recommended": restart the grid week job from current main,
-re-date its wait to restart + 7 days. Runner ops and docs/PLAN.md, neither this lane's; not done.
+the walk had finished is searched by `python -m lab.grid_orb_search SYMBOL`.
 
-### 2026-12-30 — the three line searches take a held line (RB-1206); grid-week restart
+### 2026-12-30 — the three line searches take a held line (RB-1206)
 
 Met on main already (#9041, #9044, #9092); only the box's named check was missing, and it is
-added. Ruling taken for him, his words "always go with recommended": restart the grid week
-job from current main, re-date grid-week's wait to restart + 7 days. Not done: runner ops and
-docs/PLAN.md, neither this lane's; left to the runner.
+added.
 
 ### 2026-12-30 — finds on his held lines are judged, researched or not (RB-828)
 
 The judging takes `universe.WATCHLIST` beside `UNIVERSE`; a line of neither is still refused.
 Found, not fixed (RUNGS owns it): `lab/find_board.py` knows only `UNIVERSE`, so it will call a held
 line's find "pooled over a list" and not judge it; it needs `WATCHLIST` too.
-grid-week's held restart, his words "always go with recommended": restart the grid week job from
-current main, wait = restart + 7 days; runner ops and docs/PLAN.md, neither this lane's; left to
-the runner.
 
 ### 2026-12-29 — the hourly pairs command takes any held line (RB-1206)
 
 A symbol is looked up in the research list, then his held lines; the first match is the line. A
-name on neither is refused. grid-week's held restart, his words "always go with recommended":
-restart the grid week job from current main, re-date its wait to restart + 7 days. Runner ops and
-docs/PLAN.md, neither this lane's; not done, left to the runner.
+name on neither is refused.
 
-### 2026-12-30 — a kept pooled line is read back only if marked by as many tries; grid-week restart
+### 2026-12-30 — a kept pooled line is read back only if marked by as many tries
 
 A family asked again is told the kept line with the most tries, if that is at least the count
 asked; a line kept without a count was marked by the family's own.
@@ -767,7 +758,7 @@ buy at a price the rule had already seen move. Options: (a) answer it and say so
 London's close, which needs data not held (RB-1219). Next-open and next-close rows are answered.
 
 
-### 2026-12-30 — the hourly pairs read a typed name by the one finder; grid-week restart
+### 2026-12-30 — the hourly pairs read a typed name by the one finder
 
 Options for `lab/grid_mtf_search.py`: (a) keep its own lookup first, `grid_search.find` after; (b)
 `find` alone, as the settings sweep and the ticker page do. Chose (b), one home for the rule. The
@@ -790,9 +781,18 @@ walks every London line of the desk's lists, the held VUAG included, not the res
 grid-london-paying-funds-kept-from-own-prices: only the writers in `test_one_price_door.py` may ask
 the archive, none GRID's; adding one loosens a guard. For DATA, built, not test-run, on
 `lane/grid-1230-165731-s7`; settle it against `keep_london_adjusted`, which writes the same names.
-grid-week, handed out again since ("always go with recommended"): not done, runner ops'.
 
 ### 2026-12-30 — which London funds are answered (card grid-london-funds-answered-are-counted)
 
 A London fund is a London line of the desk's lists paying no purchase tax (a share is refused by
 name). With no history database the command says it could not tell, never "none".
+
+### 2026-12-30 — the board reads a London fund through the London rule
+
+Options: (a) the board keeps its own lookup of London lines; (b) one list, `card_board.london_lines`,
+read by the board and `card_london` alike. Chose (b), so a fund the desk trades is London's, in
+pounds, in both. grid-week's held restart, his words "always go with recommended": restart the grid
+week job from current main, re-date its wait to restart + 7 days. Runner ops and docs/PLAN.md,
+neither this lane's; not done, left to the runner.
+BLOCKED at the lane wall: `lab/cards_frozen.toml` is in no lane's files and this change needs the 35
+rows marked again (all holdings the same, `lab.card_same`, to 13 Nov 2025). Work on this branch.
