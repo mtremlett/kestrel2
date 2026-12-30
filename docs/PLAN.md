@@ -511,20 +511,6 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 <!-- cards: money -->
 
-
-
-**Lane objective:** the kill switch, by his ruling of 13 November ("kill switch first"):
-one command stops all new orders and cancels the open ones, the desk says so, and the drill
-is run against the pretend broker (the step below, EMG-02). The paper lane sends no order
-until it is drilled. Cancelling is a sixth question of any broker (`broker.Broker`), so the
-paper adapter answers it too. After it, in order: the costs whole in the desk's one cost model
-(`desk/orders.py`): what a sale itself costs, and spread and slippage on both legs, the
-stop's sale included, each a stated assumption recorded in `docs/DECISIONS.md`; the rungs
-lane waits for them too. Then the day's record (`day.run`), once the data lane has put
-each line's UK tax on the line: scenes 6 and 7 read the same record, so they pass together
-(`docs/DECISIONS.md`, the money lane's). The pretend broker, the send path, the book, the
-day's trading and reconciliation are built, and any broker can stand behind them.
-
 - [x] **A SimCity day costs the same however many days lie behind it, in the rules' replays too**
       {id: money-replay-copy-flat; files: desk/strategy.py, tests/unit/test_strategy.py; check: tests/unit/test_strategy.py::test_keeping_a_rule_for_tomorrow_costs_the_same_whatever_the_days_behind}
 - [x] The pretend broker: fills at the day's prices, rejects, partial fills, disconnection,
@@ -785,11 +771,6 @@ day's trading and reconciliation are built, and any broker can stand behind them
   {id: money-close-buyers-ticket-sent-for-the-close; outcome: ag; goal: AG; files: desk/tickets.py, tests/unit/test_tickets.py; evidence: his-2026-12-27; waits: 2026-12-30; check: tests/unit/test_tickets.py::test_a_close_buyers_ticket_is_sent_one_share_for_the_close_and_not_refused}
 - [x] **The desk's profit-thirds and stop tests buy outside the five, so they keep proving thirds and stops once the five keep every share**
       {id: money-thirds-tests-buy-outside-the-five; outcome: fl; goal: FL; files: tests/unit/test_rounds_restop.py; evidence: his-2026-12-18; check: tests/unit/test_rounds_restop.py::test_a_desk_buy_outside_the_five_sells_its_thirds_and_names_a_broker_fault}
-- [ ] **Scene 7 charges every cost line without leaning on a five holding's early sale: it also buys one American line outside the five** Part of RB-1100. The second of the steps; it changes the scene alone. Measured 28 Dec 2026 with the five kept whole on a scratch copy: the year then holds no dollar line, so the currency charge is 0.00 while the other four are charged. Tried the same day: nine shares of the first American line, bought through the one send on the second day under a rule outside the five with its stop a tenth under, bring a currency charge of 0.31, sell both thirds, leave by their trailed stop, and the book still ends flat with the days' profits equal to the ledger's. Its first day is lived with the market already open, not opened twice. The SimCity fill tests need nothing: all pass so.
-  Must be true: scene 7's year holds one dollar buy made outside the five, in the replay too, so every cost line is charged whatever the five do; every claim the scene makes today still stands, and the reference run's figures do not move.
-  Seen failing: 28 Dec 2026, with the five kept whole, scene 7 said a cost line was never charged.
-  Done when: the named test keeps the five whole, no third sold and no stop trailed, lives scene 7 and finds every one of its claims true.
-  {id: money-scene-seven-costs-outside-the-five; outcome: fl; goal: FL; files: tests/scenes/test_scenes.py; evidence: his-2026-12-18; check: tests/scenes/test_scenes.py::test_scene_7_charges_every_cost_line_on_a_buy_outside_the_five}
 - [x] **SimCity's test that a night is its worlds added up lives three worlds that differ even once the five keep every share**
       {id: money-simcity-three-worlds-differ-with-the-five-whole; outcome: fl; goal: FL; files: tests/unit/test_simcity.py; evidence: his-2026-12-22; check: tests/unit/test_simcity.py::test_a_night_is_still_its_worlds_added_up_when_the_five_keep_every_share}
 - [x] **URGENT: a rehearsed day that would not count says why, as 24 December's halt would have been said, before it costs a paper day**

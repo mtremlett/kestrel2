@@ -31,5 +31,5 @@ def test_each_way_of_moving_a_stop_wins_where_it_should() -> None:
     paid = Decimal(100)
     held = t212_track.Holding(str(line.isin), "VUAG", Decimal(3), paid, seen[59].day, "GBP")
     made = t212_track.plan(line, held, seen)
-    assert made.reached == 1 and made.stop == paid
-    assert made.swing < Decimal(DIP[2]) < made.stop, "the dip is between the two stops"
+    assert made.reached == 1 and made.lift(1) == paid
+    assert made.swing < Decimal(DIP[2]) < made.lift(1), "the dip is between the two stops"
