@@ -392,7 +392,6 @@ def keep_scored_adjusted(
     """Take each scored and read fund's dividend-adjusted history whole from the archive, in one
     answer, and restate it at root under its twin's name, never in place of the traded one. A fund
     the archive refuses is named, and the others are kept. Says nothing when all are kept."""
-    universe_broker.stage("dividend series")
     answers = archive.gather(
         (*FUNDS_ADJUSTED, *SHARES_ADJUSTED),
         day,
@@ -477,7 +476,6 @@ REFERENCE_SERIES += _lines("US", "BZ=F DX-Y.NYB ^MOVE ^VIX9D")
 def keep_series(root: Path, day: date, ask: Callable[[Line, date], tuple[Bar, ...]]) -> str:
     """Ask the archive for each reference series and keep its daily bars at root through the one
     checked writer under its own name. A series the archive refuses is named; the rest are kept."""
-    universe_broker.stage("reference series")
     refused = []
     for line, answer in archive.gather(REFERENCE_SERIES, day, ask).items():
         if isinstance(answer, store.Refused):
@@ -657,6 +655,13 @@ def _late(path: Path, day: date, line: Line, answer: store.Answer) -> None:
     keep(path, day, [line], lambda x, _: _older(path, x), top={line: answer})
 
 
+def _with_dividends(data: Path, day: date, whole: Callable[..., tuple[Bar, ...]]) -> str:
+    """The funds and shares with dividends in, both keepers one counted stage."""
+    total = len((*FUNDS_ADJUSTED, *SHARES_ADJUSTED, *LONDON_ADJUSTED))
+    with universe_broker.asking("with dividends", total, whole) as one:
+        return keep_scored_adjusted(data, day, one) + keep_london_adjusted(data, day, one)
+
+
 def nightly(
     data: Path,
     day: date,
@@ -687,11 +692,10 @@ def nightly(
     ordered = universe_broker.tickets_first(data / bars.LIVE, day, lines, heard, parked)
     counted = universe_broker.counted(ordered, len(lines), ask)
     said = refresh(data / bars.LIVE, day, *counted, second, top, parked)
-    said += keep_scored_adjusted(data, day, whole) if whole else ""
-    said += keep_london_adjusted(data, day, whole) if whole else ""
-    said += keep_series(
-        data, day, functools.partial(whole, since=archive.REFERENCE_SINCE) if whole else ask
-    )
+    said += _with_dividends(data, day, whole) if whole else ""
+    series = functools.partial(whole, since=archive.REFERENCE_SINCE) if whole else ask
+    with universe_broker.asking("reference series", len(REFERENCE_SERIES), series) as one:
+        said += keep_series(data, day, one)
     if broker:
         late = functools.partial(_late, data / bars.LIVE, day)
         said += universe_broker.retried(day, top, broker, late, left)

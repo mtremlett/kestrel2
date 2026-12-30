@@ -5,6 +5,7 @@ silent gateway never uses up the night, and what it did not reach is asked once 
 
 from __future__ import annotations
 
+import contextlib
 import itertools
 import sys
 import time
@@ -49,9 +50,45 @@ def stage(name: str) -> None:
     say(f"night stage: {name}")
 
 
+@contextlib.contextmanager
+def staged(name: str, total: int) -> Iterator[Callable[[], None]]:
+    """A counted stage of the night: named as it begins, its seconds said at its end. It yields
+    what to call as each line finishes: the count is said at its last line and in between."""
+    say(f"night: {name} begins")
+    began = last = time.monotonic()
+    done = 0
+
+    def one() -> None:
+        nonlocal done, last
+        done += 1
+        now = time.monotonic()
+        if done == total or now - last >= COUNT_EVERY:
+            say(f"night: {name}: {done} of {total} lines done")
+            last = now
+
+    yield one
+    say(f"night: {name} took {round(time.monotonic() - began)} s")
+
+
+@contextlib.contextmanager
+def asking(
+    name: str, total: int, ask: Callable[..., tuple[Bar, ...]]
+) -> Iterator[Callable[..., tuple[Bar, ...]]]:
+    """A counted stage in which a line is done once its ask ends, answered or refused."""
+    with staged(name, total) as one:
+
+        def counting(*args: object, **more: object) -> tuple[Bar, ...]:
+            try:
+                return ask(*args, **more)
+            finally:
+                one()
+
+        yield counting
+
+
 def counted(lines: Iterable[Line], total: int, ask: Ask) -> tuple[Iterator[Line], Ask]:
-    """The lines and the ask to refresh them with: how many of total are done is said as they go,
-    and at the end the minutes they took and how many of those went on the ask."""
+    """The lines and the ask to refresh them with: a counted stage, and at its end the minutes
+    that went on the ask."""
     spent = [0.0]
 
     def timed(line: Line, day: date) -> tuple[Bar, ...]:
@@ -62,17 +99,11 @@ def counted(lines: Iterable[Line], total: int, ask: Ask) -> tuple[Iterator[Line]
             spent[0] += time.monotonic() - began
 
     def each() -> Iterator[Line]:
-        stage(f"lines, {total} to refresh")
-        began = last = time.monotonic()
-        for done, line in enumerate(lines, 1):
-            yield line  # the caller has kept it when the next is asked for
-            now = time.monotonic()
-            if done < total and now - last >= COUNT_EVERY:
-                say(f"night: lines {done} of {total} after {round((now - began) / 60)} min")
-                last = now
-        took = round((time.monotonic() - began) / 60)
-        ending = f"{round(spent[0] / 60)} of them asking the archive"
-        say(f"night: lines {total} of {total} done in {took} min, {ending}")
+        with staged("refresh", total) as one:
+            for line in lines:
+                yield line  # the caller has kept it when the next is asked for
+                one()
+        say(f"night: refresh asked the archive for {round(spent[0] / 60)} min")
 
     return each(), timed
 
