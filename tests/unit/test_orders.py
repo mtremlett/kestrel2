@@ -724,3 +724,22 @@ def test_a_part_filled_buy_counts_only_the_shares_the_ledger_lacks(
         {order.order_id: whole * left / 8} if left else {}
     )
     assert book.working(tmp_path, broker, ON + timedelta(days=15)) == {}, "too old to ask after"
+
+
+@pytest.mark.parametrize("line", [PLAIN, Line("GONE", "LSE", "GBP", 1)])  #: the order's, unlisted
+def test_the_pot_counts_the_costs_paid_on_a_buy_still_held(tmp_path: Path, line: Line) -> None:
+    """The commission a held buy paid is spent: a pot that holds the next buy only by leaving it
+    out refuses it, and one with room for both buys' whole costs lets it go."""
+    from desk import book, book_parts2
+    from desk.broker import Pretend
+
+    first = orders.Order("20251114-rule-X", line, 5, Decimal(100), Decimal(1), Decimal(90))
+    after = replace(first, order_id="20251114-more-P", line=PLAIN, quantity=4)
+    book_parts2.rest(tmp_path, first)
+    book_parts2.keep_size(tmp_path, first)
+    book._record(tmp_path, [Fill("1", first.order_id, line.symbol, 5, Decimal(100), ON)])
+    broker, both = Pretend({PLAIN: ()}, {}), orders.cost(first) + orders.cost(after)
+    penny = Decimal("0.01")
+    book._within_pot(tmp_path, broker, after, replace(TEN_K, pot=both + penny))
+    with pytest.raises(orders.Refused, match="20251114-more-P: .* pot"):
+        book._within_pot(tmp_path, broker, after, replace(TEN_K, pot=both - penny))
