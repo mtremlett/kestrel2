@@ -59,8 +59,9 @@ def test_the_withdrawal_has_its_own_part_that_the_repair_command_uses(
     # the repair command, asked the same stretch, tells the same days and withdraws nothing
     assert store_repair.main(stray, [LINE.symbol, str(first), str(last), "WITHDRAW"], _unasked) == 0
     told = capsys.readouterr().out
-    assert [f"WOULD WITHDRAW {LINE.symbol} {day}" for day in named] == [
-        line for line in told.splitlines() if line.startswith("WOULD WITHDRAW")
+    said = [line for line in told.splitlines() if line.startswith("WOULD WITHDRAW")]
+    assert [line.split(": ")[0] for line in said] == [
+        f"WOULD WITHDRAW {LINE.symbol} {day}" for day in named
     ]
     assert _read(stray) == DAYS
 

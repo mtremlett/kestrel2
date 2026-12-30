@@ -1,6 +1,4 @@
-"""store_withdraw - the days of a line's daily bars held in another unit, taken out of what is read
-(RB-854): the part the repair command calls, so the command grows no further for it. Asking a
-source is not its work; it tells the stretches and, written, withdraws their days, the rows kept."""
+"""store_withdraw - the days held in another unit, taken out of what is read (RB-854)."""
 
 from __future__ import annotations
 
@@ -19,8 +17,7 @@ UNIT_GAP = Decimal(3)  #: a close over this many times, or under its Nth part, i
 
 
 def off(close: Decimal, near: Iterable[Decimal]) -> bool:
-    """Whether a close stands over UNIT_GAP times, or under its Nth part, of every close in
-    `near`; false when `near` is empty."""
+    """Whether a close is over UNIT_GAP times, or under its Nth part, of all `near`."""
     near = list(near)
     high = bool(near) and all(close > UNIT_GAP * n for n in near)
     return high or (bool(near) and all(close * UNIT_GAP < n for n in near))
@@ -45,9 +42,7 @@ def returns(levels: Sequence[Sequence[Bar]], at: int) -> bool:
 def strays(
     bars_read: Sequence[Bar], first: date, last: date
 ) -> list[tuple[Decimal, Sequence[Bar]]]:
-    """Each run of days from first to last in another unit, with the factor it stands from the
-    days around it. Levels that come and go together are judged by the days outside them all:
-    none unless those agree and outnumber the strays. A level that never comes back is no run."""
+    """Each run of days from first to last in another unit, with its factor to the days around."""
     levels = levels_of(bars_read)
     found: list[tuple[Decimal, Sequence[Bar]]] = []
     start = 1
@@ -70,8 +65,7 @@ def strays(
 
 
 def withdraw(store: Path, line: Line, first: date, last: date, write: bool) -> int:
-    """Each stretch in another unit told with its factor and days, and only if `write` read by
-    nothing from then on, its rows kept; no source is asked. 1 when there is none."""
+    """Tell each stretch in another unit with its factor and days; written, its rows are kept."""
     try:
         found = strays(bars.daily(store, line), first, last)
         if not found:

@@ -17,7 +17,6 @@ from desk import bars, history, paper, store_withdraw
 from desk.bars_form import HOLDING, same
 from desk.lines import CURRENCY, POUND, Line, held
 from desk.store import Bar, Refused
-from desk.store_withdraw import off
 
 
 @dataclass(frozen=True)
@@ -257,8 +256,8 @@ def in_archive_unit(store: Path, line: Line, answers: Sequence[Bar]) -> list[Bar
         at = bar.day.toordinal()
         mine = [row for row in rows if row[0] == at and row[6] != bars.Source.ARCHIVE.value]
         near = [c for d, c in sound if d < at][-1:] + [c for d, c in sound if d > at][:1]
-        if mine and off(Decimal(mine[0][4]), near):
-            if off(bar.close, near):
+        if mine and store_withdraw.off(Decimal(mine[0][4]), near):
+            if store_withdraw.off(bar.close, near):
                 raise _refuse(line, [bar.day], "in the archive stands in another unit itself")
             kept.append(bar)
     return kept
