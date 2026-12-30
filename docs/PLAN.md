@@ -1648,7 +1648,7 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   Seen failing: 29 December 2026, on main this search breaks on a held line off the research list.
   Done when: the named test plants prices for a held line off the research list, runs the search, and finds its tries kept in the line's own file.
   {id: grid-filter-search-runs-on-his-held-lines; outcome: ag; goal: AG; files: lab/grid_adx_search.py, tests/unit/test_lab_grid_adx_search_held.py; evidence: his-2026-12-25; check: tests/unit/test_lab_grid_adx_search_held.py::test_a_held_line_off_the_research_list_is_searched_under_the_filter}
-- [ ] **URGENT The hourly pairs can be asked of any line the desk holds, not only the research list** root-blocker row 1206 (RB-1206).
+- [x] **URGENT The hourly pairs can be asked of any line the desk holds, not only the research list** root-blocker row 1206 (RB-1206).
   Must be true: the one command that searches the hourly pairs on a line finds a typed name the way a ticker's page does, so a held or watched line outside the research list is searched. A name that no list holds is still refused by name.
   Seen failing: 26 Dec 2026, the single-line search commands were found to know only the research list and to refuse most held lines.
   Done when: the test types a large British share that is not on the research list and sees the command get as far as asking for its hours and days, and sees a made-up name refused.
