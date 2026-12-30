@@ -24,11 +24,8 @@ key. Git has the full entry.
 
 A cell holds the whole `Line` and does not check it against the research list, so adding a ticker
 re-runs no kept cell. A symbol alone still means one of the twenty, a temporary door (R-GRID-2).
-The journal names a cell by strategy, symbol, venue and window. Git has the full entry.
-
-### 2026-11-13 — box order, a key per rung, the auto-tune and the first pass (folded)
-
-The cell's key came before the first pass; auto-tune is `lab/tune.py`, the pass `lab/sweep.py`.
+The journal names a cell by strategy, symbol, venue and window. Box order, a key per rung, the
+auto-tune and the first pass (same day): the cell's key came before the first pass; auto-tune is `lab/tune.py`, the pass `lab/sweep.py`.
 Each rung has its own code version, the code's text, chained to the record's, so a cost change
 moves verdicts' keys and leaves the trades'. The first pass ran what the desk's engine can make,
 one ticker a worker, all 1,065 tickers, whole history; a ticker listed twice is refused. Git has
@@ -796,5 +793,8 @@ guard, so (chosen) the list is `PAYS_NOTHING` in the module, under "always go wi
 `lab.grind` first runs `card_london.keep`: each held PAYS_NOTHING fund's traded prices are written
 as its `-ADJUSTED` twin, and a day the traded prices no longer serve is withdrawn there too.
 
-grid-week handed out again (held back on 2026-12-06; "always go with recommended"): not done,
-restarting the clone is runner ops' and `docs/PLAN.md` no lane's; `week.jsonl` last written 21 Nov.
+## Paying London funds need a DATA writer (30 Dec 2026)
+grid-london-paying-funds-kept-from-own-prices: only the writers in `test_one_price_door.py` may ask
+the archive, none GRID's; adding one loosens a guard. For DATA, built, not test-run, on
+`lane/grid-1230-165731-s7`; settle it against `keep_london_adjusted`, which writes the same names.
+grid-week, again ("always go with recommended"): not done, runner ops'.
