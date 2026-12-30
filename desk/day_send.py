@@ -157,11 +157,10 @@ def _send(
     if _asked(round_) >= paper.MAX_ORDERS:
         words = f"{order.order_id}: not sent today, the round's {paper.MAX_ORDERS} orders spent"
         return book.Sent(order.order_id, 0, f"{words} (the step's time)", Blocker.CARRIED)
-    if isinstance(order, Order) and (no := twin_refusal(root, order, settings, moves)):
-        return book.Sent(order.order_id, 0, no, Blocker.GATE)
+    from desk.balanced import switched_on  #: balanced imports this module
     from desk.command import CAPITAL  #: command imports this
 
-    settings = replace(settings, pot=CAPITAL)  #: never the capital of the side's own settings
+    settings = replace(settings, pot=CAPITAL, apart=switched_on(root))  #: never the side's own pot
     try:
         sent = book.send(root, broker, order, settings, tell, held, pounds, moves, traded)
     except Stopped as stopped:
@@ -176,38 +175,6 @@ def _send(
     if isinstance(order, Order) and sent.filled:
         _park_if_bought_again(root, order.line.symbol)
     return replace(sent, asked=order.quantity)
-
-
-def twin_lines(root: Path) -> tuple[str, ...]:
-    """The holding's four lines while its switch file (BALANCED) is in the desk's folder, else
-    none: with the file there a rule's buy moving with one of them is refused (twin_refusal)."""
-    from desk.balanced import BALANCED_LINES, BALANCED_SWITCH  #: balanced imports this module
-
-    if not (root / BALANCED_SWITCH).exists():
-        return ()
-    return tuple(ln.symbol for ln in BALANCED_LINES)
-
-
-def twin_refusal(
-    root: Path,
-    order: Order,
-    settings: Settings,
-    moves: Mapping[str, tuple[float, ...]] | None,
-) -> str | None:
-    """A desk buy by a rule of a line that moves with one of the holding's four lines over the
-    correlation cap, refused by name while the holding is on (twin_lines); the four themselves are
-    the holding's to buy. A return series not read is said, not let through: could not tell."""
-    four = twin_lines(root)
-    symbol = order.line.symbol
-    if not four or symbol in four or book.side_of(order.order_id) is not book.Side.DESK:
-        return None
-    returns = moves or {}
-    if symbol not in returns or any(s not in returns for s in four):
-        return f"{order.order_id}: not sent, {symbol} could not be told apart from the holding"
-    rho = risk.correlated_with(
-        returns[symbol], {s: returns[s] for s in four}, float(settings.correlation)
-    )
-    return None if rho is None else f"{order.order_id}: not sent, {symbol} is {rho}"
 
 
 def _park_if_bought_again(root: Path, symbol: str) -> None:

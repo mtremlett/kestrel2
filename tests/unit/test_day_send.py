@@ -27,8 +27,8 @@ from desk import (
 )
 from desk.broker import Pretend
 from desk.halt import Blocker
-from desk.lines import LINES, YARDSTICK
-from desk.orders import Order, Settings, order_id_of
+from desk.lines import LINES, TRADED, YARDSTICK
+from desk.orders import Order, Refused, Settings, gate, order_id_of
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
@@ -316,7 +316,6 @@ def test_while_the_holding_is_switched_on_no_rule_buys_a_twin_of_its_lines(
     import random
 
     from desk import balanced, strategy
-    from desk.lines import TRADED
 
     days = venues.sessions("LSE", date(2024, 1, 2), date(2025, 3, 31))[-262:]
 
@@ -354,21 +353,25 @@ def test_while_the_holding_is_switched_on_no_rule_buys_a_twin_of_its_lines(
     assert "VUSA" in (on["VUSA"].reason or ""), "refused by name"
 
 
-def test_a_twin_check_says_could_not_tell_and_lets_an_opposite_line_through(tmp_path: Path) -> None:
-    """With the file there: a return series not read is said, a line moving against the holding
-    is bought, a twin is refused; with no file the check asks nothing (no answer is none)."""
-    from desk import balanced
-
+def test_a_twin_check_says_could_not_tell_and_lets_an_opposite_line_through() -> None:
+    """The holding's lines, held or not: a return series not read is said, a line moving against
+    them passes, a twin is refused by name, one of the four is not judged against the others."""
     up = (0.01, -0.02, 0.03, -0.01, 0.02)
-    four = {s: up for s in ("VUAG", "SGLN", "CMOD", "IDTL")}
-    buy = Mock(order_id="20250328-flip-VUSA")
-    buy.line.symbol = "VUSA"
-    settings = Settings(Decimal(10_000))
-    (tmp_path / balanced.BALANCED_SWITCH).write_text("", encoding="utf-8")
-    said = day_send.twin_refusal(tmp_path, buy, settings, {})
-    assert said is not None and "could not" in said, "a missing return series was let through"
-    against = {**four, "VUSA": tuple(-x for x in up)}
-    assert day_send.twin_refusal(tmp_path, buy, settings, against) is None
-    twin = day_send.twin_refusal(tmp_path, buy, settings, {**four, "VUSA": up})
-    assert twin is not None and "VUSA" in twin, "a twin of VUAG was not refused by name"
-    assert day_send.twin_refusal(tmp_path / "none", buy, settings, {}) is None
+    four = ("VUAG", "SGLN", "CMOD", "IDTL")
+    room = Settings(Decimal(10_000), apart=four)
+
+    def said(symbol: str, moves: dict[str, tuple[float, ...]]) -> str:
+        line = next(x for x in TRADED if x.symbol == symbol)
+        buy = Order(f"20250328-flip-{symbol}", line, 1, Decimal(10), Decimal(1), Decimal(9))
+        try:
+            gate(buy, room, {}, moves=moves)
+        except Refused as refused:
+            return str(refused)
+        return ""
+
+    held: dict[str, tuple[float, ...]] = dict.fromkeys(four, up)
+    assert "could not" in said("VUSA", {}), "a missing return series was let through"
+    assert "could not" in said("VUSA", {"VUSA": up}), "the holding's missing series let through"
+    assert said("VUSA", {**held, "VUSA": tuple(-x for x in up)}) == ""
+    assert "correlated" in said("VUSA", {**held, "VUSA": up}), "a twin of VUAG passed"
+    assert said("VUAG", held) == "", "one of the four was refused against another"

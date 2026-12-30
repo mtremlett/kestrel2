@@ -15,7 +15,6 @@ from pathlib import Path
 from desk import book, day_money, halt, venues
 from desk.book_fills import _summed
 from desk.book_parts import Rows, read_once
-from desk.day_send import twin_lines
 from desk.halt import Blocker
 from desk.lines import TRADED, Line
 from desk.orders import Charges, Settings, is_zoo, moves, order_id_of, pennies
@@ -486,5 +485,7 @@ def _watch(
 ) -> tuple[dict[str, Decimal | Unrated], dict[str, tuple[float, ...]]]:
     """What the gate reads of the book before a buy of the symbol: the pounds it controls per
     underlying, and the daily returns of the symbol and of the lines held."""
-    held = {*book.positions(root), *twin_lines(root)}  #: the holding's four, while it is on
+    from desk.balanced import switched_on  #: balanced imports this module
+
+    held = {*book.positions(root), *switched_on(root)}  #: the holding's four, while it is on
     return day_money.exposure(root, archive, rates), moves(held, archive, symbol)
