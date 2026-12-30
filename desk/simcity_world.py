@@ -19,7 +19,7 @@ from desk import book, clearance, day, day_money, halt, kill, orders, paper, pla
 from desk.broker import RANDOM_FAULTS, Crash, Fault, Pretend, Report
 from desk.lines import YARDSTICK, Line
 from desk.listing import Listing
-from desk.orders import HOLDINGS, Order, Sale, Settings, pennies
+from desk.orders import PAPER_LINES, Order, Sale, Settings, pennies
 from desk.running_notes import RECOVERED, _note
 from desk.running_parts import PUT_RIGHT, UNRESTED, recover
 from desk.simcity_census import Census
@@ -139,7 +139,7 @@ class _Life:
         for f in book.fills(self.desk):
             net[f.symbol] += f.quantity * (orders.strategy_of(f.order_id) == "stranger")
         own = len(held.keys() - {s for s, n in net.items() if n > 0})
-        self.promise(f"never more than {HOLDINGS} lines are held", own <= HOLDINGS)
+        self.promise(f"never more than {PAPER_LINES} lines are held", own <= PAPER_LINES)
         self.promise("no order is left working at a day's end", not self.pretend.working())
         bare = {*held} - {*stopped} - {*record.mismatches}
         self.promise("a line held with no stop at the broker is named that day", not bare)

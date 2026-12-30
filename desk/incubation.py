@@ -25,7 +25,7 @@ from desk.store import Bar
 from desk.strategy import Action, Decision, Rule
 
 POSITION = Decimal(250)  #: pounds a position may cost, fixed whatever the rule
-MOST_OPEN = 2  #: the most positions open at once
+MOST_OPEN = 10  #: the most positions open at once
 SMALL = Settings(POSITION, holdings=1)  #: one position is the whole of the pounds
 #: the paper switch, a file in the desk's root: a line a rule, its name then its symbols
 INCUBATE_ON = "INCUBATE"
@@ -110,8 +110,8 @@ def standing(root: Path, day: date) -> Standing:
 def buy(
     root: Path, decision: Decision, line: Line, price: Decimal, fx: Decimal, market: Decimal | None
 ) -> Order:
-    """An INCUBATE rule's buy, booked on the incubation line and sized to POSITION pounds; a third
-    open position is refused, as the gate refuses a sixth holding of the desk's."""
+    """An INCUBATE rule's buy, booked on the incubation line and sized to POSITION pounds; one past
+    MOST_OPEN open is refused, as the gate refuses a line past the desk's."""
     mine = held(root)
     if line.symbol not in mine and len(mine) >= MOST_OPEN:
         raise Refused(f"{decision.strategy}-{line.symbol}: {len(mine)} open, at most {MOST_OPEN}")

@@ -17,11 +17,14 @@ from desk import book, halt, venues
 from desk.broker import Fault, Pretend
 from desk.halt import Blocker
 from desk.lines import TRADED, Line
-from desk.orders import Order, Settings, stop_under
+from desk.orders import REAL_MONEY_LINES, Order, Settings, stop_under
 from desk.store import Bar
 
 OPEN, EVE = date(2027, 1, 4), date(2026, 12, 31)  #: the first session of the year, the one before
-RATES, ROOM = {"GBP": Decimal(1), "USD": Decimal("0.8")}, Settings(Decimal(234_000))
+RATES, ROOM = (
+    {"GBP": Decimal(1), "USD": Decimal("0.8")},
+    Settings(Decimal(234_000), lines=REAL_MONEY_LINES),
+)
 FOUR = ("VUAG", "SGLN", "CMOD", "IDTL")
 SWINGS = {"VUAG": 0.1, "SGLN": 0.2, "CMOD": 0.2, "IDTL": 0.4, "IITU": 0.2, "ISF": 0.2}
 LINE = {line.symbol: line for line in TRADED if line.symbol in SWINGS}

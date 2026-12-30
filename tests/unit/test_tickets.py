@@ -274,7 +274,10 @@ def test_a_strategy_with_no_kept_answer_buys_nothing(home: Home) -> None:
     _refused(home, DAYS[1], "its newest answer is not the one its ticket was made on")
 
 
-def test_the_incubations_own_limits_hold_two_lines_open_and_no_line_twice(home: Home) -> None:
+def test_the_incubations_own_limits_hold_lines_open_and_no_line_twice(
+    home: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(incubation, "MOST_OPEN", 2)  #: reached by three tickets, not eleven
     home.answer(BLEND)
     home.hand(
         DAYS[0], (ANSWER, "passed", ["SGLN", "ISF", "VUSA"]), (BLEND, "paper trial", ["SGLN"])

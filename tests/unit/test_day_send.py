@@ -28,7 +28,7 @@ from desk import (
 from desk.broker import Pretend
 from desk.halt import Blocker
 from desk.lines import LINES, TRADED, YARDSTICK
-from desk.orders import Order, Refused, Settings, gate, order_id_of
+from desk.orders import REAL_MONEY_LINES, Order, Refused, Settings, gate, order_id_of
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
@@ -270,10 +270,11 @@ def test_a_buy_still_resting_unfilled_counts_toward_the_five_lines(tmp_path: Pat
     whole = {**CLEAN, YARDSTICK: CLEAN[rehearsed[1]]}
     market = {x: [b for b in v if b.day <= SESSIONS[50]] for x, v in whole.items()}
     broker = Pretend(market, {}, lagging={x.symbol for x in market})
+    room = Settings(Decimal(10_000), lines=REAL_MONEY_LINES)
     for on in SESSIONS[1:51]:
         broker.open(on)
         saved = {x: [b for b in v if b.day <= on] for x, v in market.items() if v[0].day < on}
-        day.run(tmp_path, saved, broker, Settings(Decimal(10_000)), on, rates)
+        day.run(tmp_path, saved, broker, room, on, rates)
         taken = {s for s, _ in broker.holdings()} | {i.rsplit("-", 1)[1] for i in broker.working()}
         assert len(taken) <= 5, f"{on}: {sorted(taken)} held or resting"
 

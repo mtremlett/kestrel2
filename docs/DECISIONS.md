@@ -3557,6 +3557,7 @@ Room: the 29 Nov entry "the unit tests in eight measured shares" is removed: its
 
 ## 2026-12-27 - twenty lines on paper, ten ladder trials
 His words, 27 Dec, to 'raising the desk's paper limit from 5 to 20 holdings': "ok", and "i am happy with a limit of 100 if it helps us mitigate bugs and make a robust desk". On paper only; each line stays at most a fifth of the capital, and open risk, the market cap, the loss limits and real money's five are unchanged.
+Golden run, twenty lines for five: 92 fills (68), 56 trips (42), profit 2,704.84 (1,309.92), costs 438.28 (301.31). The one send holds any broker but the paper ones to five (`book._lines_held`).
 Check: gate: money-paper-holds-twenty-lines-and-ten-trials
 ## 2026-12-27 - The ladder's proof leaves the landing check where a change cannot affect the rungs
 His words, 27 Dec 13:47: "There's a clear cause: one test share, unit 1 of 16, takes 6 to 7.5 minutes while the others take about 3".....remove or swap it out. A change still proves, before it lands, every rung it can affect; the others' proofs are read back once main has kept them. No rung, mark, market or test is dropped.
