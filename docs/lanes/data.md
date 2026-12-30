@@ -479,3 +479,9 @@ code). Took FRED. His ruling on "data-quality-broker-silence waits on operator",
 again: met on main already (the 12 Dec entries above), so nothing of it is built here.
 30 Dec: #9037 came back red because the whole-list test in `test_collector.py` still counted 58
 series; it now counts 62, none named twice, as each earlier addition raised it (#8708).
+
+## 30 Dec: the store check counts free days with no trade (RB-1108)
+The count is of every line's daily bars, held day beside held day, a source in `audit.BROKERS`
+never counted; told only. His standing ruling ("always go with recommended") was handed over again
+on "data-quality-broker-silence waits on operator": settled 12 Dec above, the FAILURE_PATTERNS.md
+line is the coordinator's, and this session changes nothing for it.
