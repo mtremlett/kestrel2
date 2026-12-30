@@ -2,8 +2,7 @@
 
 On Mon 28 Dec 2026 the desk learnt at 05:23 that no ticket could be bought that morning. This asks
 the same question while there is an evening left to mend it: tonight's hand-off (`judge_handoff`)
-and the desk's own rules for buying on it (`ticket_answers.stopped`), at tomorrow's times, on a
-copy.
+and the desk's own rules for buying on it (`tickets._stopped`), at tomorrow's times, on a copy.
 Exit 0 and `tickets N`; 1 and `tickets 0`, with why; 2 when it could not be rehearsed.
 
 THE COPY is the files named here and, from the two price databases, the daily bars of the lines a
@@ -30,7 +29,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from urllib.parse import unquote
 
-from desk import bars, ticket_answers, tickets, venues
+from desk import bars, tickets, venues
 from desk.command import CAPITAL, PREFLIGHTS, ROOT
 from desk.lines import TAG, TRADED, Line
 from desk.orders import Refused, Settings
@@ -215,7 +214,7 @@ def rehearse(copy: Path, door: judge_fresh.Door, night: datetime, morning: date)
         return 0, f"the hand-off refuses: {why}"
     with (root / PREFLIGHTS).open("a", encoding="utf-8") as kept:
         kept.write(f"PREFLIGHT {morning:%a %d %b}: taken as answered, a rehearsal\n")
-    if stopped := ticket_answers.stopped(root, given, morning, Settings(CAPITAL)):
+    if stopped := tickets._stopped(root, given, morning, Settings(CAPITAL)):
         return 0, stopped[0]
     buys = [t.strategy for t in given.tickets if t.symbols and not t.late]
     if buys:
