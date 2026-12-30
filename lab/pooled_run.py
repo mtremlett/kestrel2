@@ -177,9 +177,23 @@ KEPT_FILE = "pooled_kept.json"
 
 
 def _kept_key(listed: str, family: str, of: int) -> str:
-    """The asking's names: list, family, written set and the tries it was marked by (`of`), so a
-    line made under a smaller count is never read back as this one; never the first day."""
+    """The asking's names: list, family, written set and the tries it was marked by (`of`); never
+    the first day."""
     return f"{listed} | {family} | {pooled_sets.chosen(family)} | {of} tries"
+
+
+def _read_before(store: Mapping[str, str], listed: str, family: str, count: int) -> str | None:
+    """The kept line of this asking marked by the most tries, none under `count`; a line kept with
+    no count in its name was marked by the family's own."""
+    own = tries(family)
+    name = _kept_key(listed, family, own).removesuffix(f" | {own} tries")
+    marked = {own: store[name]} if name in store else {}
+    for key, said in store.items():
+        head, _, tail = key.rpartition(" | ")
+        if head == name:
+            marked[int(tail.removesuffix(" tries"))] = said
+    most = max(marked, default=0)
+    return marked[most] if most >= count else None
 
 
 def over(
@@ -194,14 +208,14 @@ def over(
     """Read each line's bars, leave out one whose later days are unlike the rest's, say it all.
 
     `of` is the tries the whole run marks every family by (none: this family's own).
-    With `keep` (the file, the list's name) a family asked before says its kept line, marked
-    "read before", and reads no price: the later years are read once."""
+    With `keep` (the file, the list's name) a family asked before, marked then by no fewer tries,
+    says its kept line, marked "read before", and reads no price: the later years are read once."""
     count = tries(family) if of is None else of
     store: dict[str, str] = {}
     if keep is not None:
         if keep[0].exists():
             store = json.loads(keep[0].read_text(encoding="utf-8"))  # bounded: one line a family
-        if (said := store.get(_kept_key(keep[1], family, count))) is not None:
+        if (said := _read_before(store, keep[1], family, count)) is not None:
             return f"{said} (read before)"
     read = {line.symbol: bars_of(line) for line in lines}
     bare = [name for name, bars in read.items() if not bars]

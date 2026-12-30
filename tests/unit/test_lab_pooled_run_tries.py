@@ -1,16 +1,17 @@
 """The pooled run's luck mark: every family of one run is marked by the whole run's tries."""
 
 import json
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
 
-from lab import cell, judge_tries, pooled_run, pooled_search, pooled_sets
+from lab import cell, judge_tries, pooled_run, pooled_search, pooled_sets, universe
 from lab.presets import STOP_BLOCKS
 
-START = None  # the first day is never read: the lines are made-up and empty
+START = date(2010, 1, 4)  # never read: the lines are made-up and empty
 
 
 def _made_up(monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
@@ -55,7 +56,7 @@ def test_a_family_asked_alone_after_the_run_of_all_says_the_line_kept_under_the_
     keep = (tmp_path / "kept.json", "funds")
     total = sum(written.values()) * len(STOP_BLOCKS)
     pooled_run.every((), _unread, START, ("alpha", "beta"), keep=keep)
-    alone = pooled_run.over("alpha", (object(),), _unread, START, keep=keep)  # type: ignore[arg-type]
+    alone = pooled_run.over("alpha", universe.UNIVERSE[:1], _unread, START, keep=keep)
     assert f"{total} tries, luck mark" in alone and alone.endswith("(read before)")
 
 
@@ -66,7 +67,7 @@ def test_a_line_kept_before_the_count_was_in_its_name_counts_as_the_familys_own(
     keep = (tmp_path / "kept.json", "funds")
     old = f"funds | alpha | {pooled_sets.chosen('alpha')}"
     keep[0].write_text(json.dumps({old: "the old line"}), encoding="utf-8")
-    alone = pooled_run.over("alpha", (object(),), _unread, START, keep=keep)  # type: ignore[arg-type]
+    alone = pooled_run.over("alpha", universe.UNIVERSE[:1], _unread, START, keep=keep)
     assert alone == "the old line (read before)"
     total = sum(written.values()) * len(STOP_BLOCKS)
     wider = pooled_run.over("alpha", (), _unread, START, keep=keep, of=total)
