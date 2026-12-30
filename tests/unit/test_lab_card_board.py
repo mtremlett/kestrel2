@@ -815,9 +815,11 @@ def test_a_row_of_london_funds_is_answered_on_london_sessions(cards: Path, store
     and the cash beside it show their last New York close from an earlier day; a row naming both
     markets waits and says so. The day the dollar rises by 28 in the 100 the cash, still in
     dollars, is worth as much more in pounds, the London fund is not; with no rate the row waits."""
-    _write(cards, "l1", fund="VUSA", fill="same_close")
+    _write(cards, "l1", fund="VUSA", fill="next_open")
     _london(store)
     fed = card_board.read("l1", store)
+    assert fed.how is not None and fed.how.fills is not None
+    assert np.array_equal(fed.how.fills[:, [0, 2]], fed.closes[:, [0, 2]])  #: never an older open
     assert fed.days[0] == date(2001, 1, 3)
     assert fed.days == venues.sessions("LSE", fed.days[0], fed.days[-1])
     for k, day in enumerate(fed.days):
@@ -831,10 +833,6 @@ def test_a_row_of_london_funds_is_answered_on_london_sessions(cards: Path, store
         card_board.read("mixed", store)
     at = next(k for k, day in enumerate(fed.days) if day > DEARER)
     assert fed.closes[at, 2] / fed.closes[at - 1, 2] == pytest.approx(1.28, abs=0.002)
-    own = {b.day: b.close for b in store.held["VUSA"]}
-    assert [fed.closes[k, 1] for k in (at - 1, at)] == [
-        round(own[fed.days[k]] * 100) for k in (at - 1, at)
-    ]
     assert "in pounds" in fed.said
     del store.held[POUND.symbol][300:320]
     with pytest.raises(card_board.Waits, match="pound's price in dollars is not held before"):

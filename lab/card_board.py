@@ -311,12 +311,15 @@ def _new_york(own: Series, signals: Series, first: date, end: date) -> None:
 
 def _grid(fund: str, bars: Sequence[Bar], days: Sequence[date], market: str) -> Sequence[Bar]:
     """A fund's bars on the market's sessions: a New York series takes, for each session, its last
-    close from an earlier day, never one not yet known; any other is held as it is."""
+    close from an earlier day, never one not yet known, and fills an open at that close, never at
+    the older open before it; any other is held as it is."""
     if not _aligned(fund, market):
         return bars
     ordered = [bar.day for bar in bars]
     early = [
-        replace(bars[at], day=day) for day in days if (at := bisect_left(ordered, day) - 1) >= 0
+        replace(bars[at], day=day, open=bars[at].close)
+        for day in days
+        if (at := bisect_left(ordered, day) - 1) >= 0
     ]
     if not early:
         raise Waits(f"{WAITS}{fund} has no close from an earlier New York day")
