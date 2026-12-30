@@ -154,3 +154,5 @@ def test_a_tickets_own_buy_is_told_by_its_fall_alone_never_its_costs_or_a_doubte
     both = death_watch.told(root, [DUAL], at("0.7"))
     assert any(said.startswith(f"cost line, {DUAL}: broken: paper paid") for said in both), both
     assert fell in both
+    (root / kill_board.DEATH_LINES_FILE).unlink()
+    assert len(death_watch.told(root, [DUAL], _door)) == 2, "one reason told once an account"
