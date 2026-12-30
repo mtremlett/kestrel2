@@ -33,6 +33,7 @@ from lab.block_breadth import BreadthThrust
 from lab.block_cards import CARD_BLOCKS
 from lab.block_cci import CCI_BLOCKS
 from lab.block_chaikin import CHAIKIN_BLOCKS
+from lab.block_close_over_ema import CloseOverEma
 from lab.block_daily import OverDailyEma
 from lab.block_either import table as _either
 from lab.block_months import (
@@ -367,4 +368,5 @@ BLOCKS: Mapping[str, Spot] = {
     **WALKED_STOPS,  #: his three stops, walked with the position (lab.block_stops)
     **RESTING_STOPS,  #: the same as orders resting at the broker (lab.block_resting)
     **_trend(DAYS_RANGE, _PCT),  #: the trend family, its own table in lab.block_trend
+    "close_over_ema": Spot(Kind.FILTER, CloseOverEma, {"n": DAYS_RANGE}),  #: an uptrend
 }
