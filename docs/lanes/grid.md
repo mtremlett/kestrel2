@@ -773,6 +773,16 @@ clone at current main, then date grid-week's wait restart plus seven days. Not d
 session may touch the runner's folder or a scheduled task, docs/PLAN.md is not a lane's to edit,
 and it holds no grid-week box or wait today. The restart stays runner ops'.
 
+## London rows: what trades at what price (30 Dec 2026, card grid-row-may-hold-london-funds-recut)
+
+Decided by the GRID lane under his standing ruling, "always go with recommended". A London row's
+New York funds fill an open at their last close. A London row that trades at the close it decides
+on WAITS: its dollar prices and the pound's rate are the day before's, so a switch into cash would
+buy at a price the rule had already seen move. Options: (a) answer it and say so in the row's words;
+(b) refuse it (chosen: a verdict is not bent for scope); (c) a sterling cash fund and a rate at
+London's close, which needs data not held (RB-1219). Next-open and next-close rows are answered.
+
+
 ### 2026-12-30 — the hourly pairs read a typed name by the one finder; grid-week restart
 
 Options for `lab/grid_mtf_search.py`: (a) keep its own lookup first, `grid_search.find` after; (b)
