@@ -22,10 +22,10 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from desk import venues
-from desk.lines import TAG, Line
+from desk import carry, venues
+from desk.lines import DOLLARS, POUND, TAG, Line
 from desk.store import Bar
-from lab import card_freeze, card_rows, judge_strategies, ladder, universe
+from lab import card_freeze, card_rows, judge_strategies, universe
 from lab.bills import RATE_LINE
 from lab.card_dates import Window
 from lab.card_rows import Row
@@ -265,15 +265,22 @@ def _start(fund: str, bars: Sequence[Bar], market: str) -> date:
 def _in_pounds(
     grids: tuple[Grid, Grid], funds: Sequence[str], days: Sequence[date], door: Door, market: str
 ) -> tuple[Grid, Grid]:
-    """A London row's prices in pounds, each day's: a dollar one at the ladder's one rate, from the
+    """A London row's prices in pounds, each day's: a dollar one at the desk's one rate, from the
     pound's last close before that day. A New York row's stay as they are, in dollars."""
     if market != "LSE":
         return grids
     try:
-        rates = ladder.rates(lambda line, _: door(line))
-        dollar = np.array([float(rates[day]) for day in days])
-    except (KeyError, ValueError) as why:
-        raise Waits(f"{WAITS}a pound's price in dollars is not held: {why}") from why
+        pound = [bar for bar in door(POUND) if DOLLARS[0] < bar.close < DOLLARS[1]]
+    except ValueError as why:
+        raise Waits(f"{WAITS}the pound's price in dollars is not held: {why}") from why
+    known, rates = [bar.day for bar in pound], list[float]()
+    for day in days:
+        at = bisect_left(known, day)
+        rate = carry.pounds_per_dollar({b.day: b.close for b in pound[max(at - 1, 0) : at]}, day)
+        if rate is None:
+            raise Waits(f"{WAITS}the pound's price in dollars is not held before {day}")
+        rates.append(float(rate))
+    dollar = np.array(rates)
     own = {ln.symbol for ln in universe.UNIVERSE if (ln.venue, ln.currency) == ("LSE", "GBP")}
     each = np.column_stack([dollar**0 if fund in own else dollar for fund in funds])
     closes, opens = (np.rint(grid * each).astype(np.int64) for grid in grids)

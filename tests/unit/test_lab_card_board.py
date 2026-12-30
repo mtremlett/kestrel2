@@ -877,6 +877,9 @@ def test_a_move_of_the_pound_moves_new_yorks_columns_and_never_the_london_funds(
         round(own[fed.days[k]] * 100) for k in (at - 1, at)
     ]
     assert "in pounds" in fed.said
+    del store.held[POUND.symbol][300:320]
+    with pytest.raises(card_board.Waits, match="pound's price in dollars is not held before"):
+        card_board.read("l3", store)
     del store.held[POUND.symbol]
-    with pytest.raises(card_board.Waits, match="pound"):
+    with pytest.raises(card_board.Waits, match="pound's price in dollars is not held"):
         card_board.read("l3", store)
