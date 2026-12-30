@@ -8,6 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from desk import book, day, day_parts
+from desk.book_parts import add
 from desk.broker import Fill, Pretend
 from desk.lines import YARDSTICK, Line
 from desk.orders import Charges, Settings
@@ -29,12 +30,14 @@ def _bars(on: date, first: int, step: int) -> tuple[Bar, ...]:
     return tuple(Bar(d, c, c, c, c, 10**7) for d, c in zip(days, closes, strict=True))
 
 
-def _kept(root: Path, *made: tuple[date, int]) -> None:
-    """The desk's records: each day with its profit in pounds."""
+def _kept(root: Path, *made: tuple[date, int], grown: bool = False) -> None:
+    """The desk's records, each day with its profit in pounds: made afresh, or grown by these."""
     root.mkdir(exist_ok=True)
+    if not grown:
+        (root / day.RECORDS).unlink(missing_ok=True)
     free = Charges(*[Decimal(0)] * 5)
     rows = [day.Record(d, Decimal(p), free, Decimal(0), (), Decimal(0), 0) for d, p in made]
-    book._write(root / day.RECORDS, [day.HEADER, *(day_parts._row(r) for r in rows)])
+    assert add(root / day.RECORDS, day.HEADER, map(day_parts._row, rows))
 
 
 def _bought(
@@ -116,9 +119,14 @@ def test_the_restart_rule_is_read_from_the_last_day_of_the_fall_and_a_fund_fresh
     healed = ((high_again, 1_600), (date(2025, 10, 8), -1_500))
     waited = ((high_again, 200), (date(2025, 11, 4), -200))
     for what, more in {"a new high": healed, "the whole wait": waited}.items():
-        _kept(tmp_path, *legs, *more)
+        _kept(tmp_path, *legs)
         on = date(2025, 11, 10)
-        later = read(on, VUAG=_bars(on, 1_000, 1)[:-1])
+        fund = _bars(on, 1_000, 1)[:-1]
+        for leg in more:  #: a day at a time, each carried on from the last asking
+            before = read(on, VUAG=fund)
+            assert isinstance(before, Restart) and before.cause_written, what
+            _kept(tmp_path, leg, grown=True)
+        later = read(on, VUAG=fund)
         assert isinstance(later, Restart) and not later.cause_written, f"{what} ends the fall"
 
 
