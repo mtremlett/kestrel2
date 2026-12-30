@@ -34,9 +34,8 @@ OLD_DESK = "old desk"  #: every source the old desk's stores gave starts so
 
 
 def spliced(store: Path, line: Line) -> tuple[tuple[date, date], ...]:
-    """Each stretch, first old row to last, of a line's daily bars where the old desk's rows lie
-    among another source's, or end beside a traded row more than a quarter away in price. A clean
-    join, or one source alone, names none. Nothing is changed by asking."""
+    """Each stretch, first old row to last, where the old desk's rows lie among another source's,
+    or end beside a traded row over a quarter away in price; a clean join names none."""
     key = (line.venue, line.symbol, bars.DAILY, 0, date.max.toordinal())
     with closing(bars.opened(bars.files(store)[bars.DAILY], reader=True)) as one:
         rows = sorted(one.execute(HOLDING, key))
@@ -72,9 +71,8 @@ def _closes(store: Path, line: Line) -> dict[date, Decimal]:
 
 
 def dollar_days(store: Path, line: Line) -> tuple[date, ...]:
-    """Each day of a pound line whose close moves from the held day before by that day's stored
-    pound rate, up or down, within 2 in 100: a day kept in dollars. None for any other line or a
-    day with no rate. Nothing is changed by asking."""
+    """Each day of a pound line whose close moves from the day before by that day's pound rate,
+    either way, within 2 in 100: a day kept in dollars. None for another line or with no rate."""
     if line.currency != "GBP":
         return ()
     rates, closes = _closes(store, POUND), _closes(store, line)
@@ -101,9 +99,8 @@ def _plain(store: Path) -> list[Line]:
 
 
 def spike_days(store: Path, line: Line) -> tuple[date, ...]:
-    """Each day whose close stands over SPLICE_GAP above, or below, both the held day before and
-    the held day after, while those two stand within it of each other. The first and last held
-    days cannot be judged. Nothing is changed by asking."""
+    """Each day closing over SPLICE_GAP above, or below, both held neighbours, while those two
+    stand within it of each other. The first and last days cannot be judged."""
     closes = _closes(store, line)
     days = sorted(closes)
     found: list[date] = []
@@ -118,9 +115,8 @@ def spike_days(store: Path, line: Line) -> tuple[date, ...]:
 
 
 def dollar_lines(store: Path) -> dict[tuple[str, str], tuple[date, ...]]:
-    """Every held daily line the instrument master names a plain pound fund, with its dollar days:
-    one scan over the whole store, naming only the funds that hold a stretch kept in dollars. A
-    rally that stays, a late crash and a geared fund are not named. Nothing is changed."""
+    """Each plain pound fund holding a stretch kept in dollars, with its dollar days, in one scan;
+    a rally that stays, a late crash and a geared fund are not named."""
     found = {
         (line.venue, line.symbol): dollar_days(store, line)
         for line in _plain(store)
@@ -130,9 +126,8 @@ def dollar_lines(store: Path) -> dict[tuple[str, str], tuple[date, ...]]:
 
 
 def dollar_stretches(store: Path, line: Line) -> tuple[tuple[date, date], ...]:
-    """Each stretch of days a pound line was kept in dollars, first day to last: from its first
-    held day when its first pound move is a fall, else from a rise by the day's pound rate to the
-    day before the fall back. A stretch never closed by a fall is not named. Nothing is changed."""
+    """Each stretch a pound line was kept in dollars: from its first day when its first pound move
+    is a fall, else from a rise to the day before the fall back; one never closed is not named."""
     closes, rates = _closes(store, line), _closes(store, POUND)
     days = sorted(closes)
     moves = dollar_days(store, line)
@@ -286,10 +281,9 @@ def _asked(ask: Ask, line: Line, first: date, last: date) -> list[Bar]:
 
 
 def doubtful_days(store: Path, line: Line) -> tuple[date, ...]:
-    """Each day of a pound line, geared or plain, on which no share changed hands and whose close
-    stands from the mean of the days held either side by that day's stored pound rate, up or
-    down, within 2 in 100. None for any other line, a day traded, or one with no rate or no
-    neighbour on a side. Nothing is changed by asking."""
+    """Each day of a pound line with no share traded whose close stands from the mean of the days
+    either side by that day's pound rate, within 2 in 100. None for another line, a day traded,
+    or one with no rate or neighbour."""
     if line.currency != "GBP":
         return ()
     key = (line.venue, line.symbol, bars.DAILY, 0, date.max.toordinal())
@@ -308,10 +302,9 @@ def doubtful_days(store: Path, line: Line) -> tuple[date, ...]:
 
 
 def mend_doubtful(store: Path, line: Line, ask: Ask, write: bool = False) -> Repaired:
-    """Each doubtful day (doubtful_days) asked of the broker alone, every answer in hand before
-    anything is written: a day it gives takes the day, the old row kept; a day it has none for is
-    withdrawn, kept and read by nothing. A refusal raises with nothing changed; unless `write`,
-    it tells what it would change and changes nothing."""
+    """Each doubtful day asked of the broker alone, all answers in hand before a write: a day given
+    takes the day, the old row kept; one it has none for is withdrawn. A refusal raises with
+    nothing changed; unless `write`, it only tells."""
     days = doubtful_days(store, line)
     answers = {day: list(ask(line, day, day)) for day in days}
     done = [repair(store, line, day, day, got, dry=not write) for day, got in answers.items()]
