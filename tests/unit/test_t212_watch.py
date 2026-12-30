@@ -259,6 +259,10 @@ def test_a_span_unread_short_or_stale_is_told_never_read_as_calm(tmp_path: Path)
     data = sorted(s for s in said if s.startswith("T212 DATA"))
     assert [d.split(":")[1].split()[1] for d in data] == ["15m", "1d", "1h", "4h", "5m"], data
     assert "5 bars, 20 needed" in " ".join(data) and "never held" in " ".join(data)
+    old = Phone(tmp_path / "old").look(  #: no trade known: what is not read is still told
+        _client(10, 100), time(10), lambda x, s: [] if s == "1m" else read(x, s)
+    )
+    assert sum("T212 DATA" in s for s in old) == len(data), old
 
 
 def test_while_telegram_is_out_nothing_is_lost_and_the_newest_truth_is_what_comes(
