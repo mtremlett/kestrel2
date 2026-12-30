@@ -25,7 +25,7 @@ def test_the_plan_and_the_watch_of_his_account_lift_a_stop_by_one_rule(
     for high, lift in (("111", D(100)), ("121", D(108))):  # R is 8: past one take-profit, then two
         after = replace_high(replace(seen[0], day=seen[-1].day + timedelta(1), close=D(110)), high)
         made = plan(LINE, held, [*seen, after])
-        assert made.stop == made.lift(made.reached) == lift, "the plan's stop is not its own lift"
+        assert made.swing < made.lift(made.reached) == lift, "the plan's lift is not the rule's"
 
     def looked() -> Decimal | None:
         t = Told((("97", 10),))

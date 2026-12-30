@@ -23,7 +23,10 @@ from desk.orders import Charges, Order, Refused, Sale, Settings
 from desk.store import Bar
 
 A, MON, TUE = Line("A", "LSE", "GBP", 1), date(2025, 11, 10), date(2025, 11, 11)
-SIX, ROOM = (A, *(Line(symbol, "LSE", "GBP", 1) for symbol in "BCDEF")), Settings(Decimal(10_000))
+SIX, ROOM = (
+    (A, *(Line(symbol, "LSE", "GBP", 1) for symbol in "BCDEF")),
+    Settings(Decimal(10_000), lines=orders.REAL_MONEY_LINES),
+)
 
 
 def _bar(day: date, low: int) -> Bar:

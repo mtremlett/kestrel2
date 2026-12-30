@@ -488,3 +488,49 @@ line is the coordinator's, and this session changes nothing for it.
 
 ## 29 Dec: a quiet share asked alone is no trade (data-quiet-line-alone-in-its-minute-is-no-trade-while-the-market-answers)
 Decided on his standing ruling ("always go with recommended"). Options: (a) read every line of the market from the price store each minute; (b) note each market's newest minute in `traded_minutes.json` beside the store. Took (b): a call may hold only the quiet line. A line with no data is no trade only while its own market gave a minute that ended 2 minutes ago or less; another market's prices, or an older minute from a call-mate, no longer excuse it. The ruling on data-quality-broker-silence handed to this session ("always go with recommended"): already recorded above, nothing changed.
+
+## 30 Dec: broker silence is already on main (data-quality-broker-silence)
+Ruled for him on "always go with recommended": reopen the fix from 1b68873b once the pattern-15
+twin line names `desk/backfill.py`. Found: the line is on main, and so is the fix
+(`backfill._broker` takes a silent gateway, an OSError, as that day's refusal; `test_backfill.py`
+pins it). Options: (a) port the old commit over it; (b) build nothing. Took (b): nothing is owed.
+
+## 30 Dec: the night does the tickets' lines first (data-night-does-the-tickets-lines-first)
+On "always go with recommended". Options: (a) sort the one pass; (b) ask, keep and check the desk's own, studied and broad-fund lines whole, then ask the rest, both within the one hour of asking. Took (b): under (a) nothing is kept until every line is asked. Final means its last session is held and it is not parked; one that is not is named. Check: `test_the_night_asks_the_tickets_own_lines_first_and_says_they_are_final`.
+
+## 30 Dec: a day about double both its neighbours is withdrawn (data-withdraw-a-day-about-double-both-sides)
+Decided on his standing ruling ("always go with recommended"). "A short run" is up to five days; the days either side must be within 1.25 of each other; a run holding, or followed by, a split, real move or requote on record stays; it is tried only where the three times unit rule finds nothing. The ruling handed to this session on data-quality-broker-silence ("runner ops: claim gap ... lists docs/FAILURE_PATTERNS.md, which no lane may change; the coordinator writes the pattern-15 twin line"): that line and the reopening are the coordinator's; this session changes nothing for it.
+
+## 30 Dec: the night log's stages, and the broker-silence ruling handed to this run
+Handed: "held back: data-quality-broker-silence waits on operator. Do: runner ops: claim gap ... the coordinator writes the pattern-15 twin line naming `desk/backfill.py` on main, then the box's files become desk/backfill.py, tests/unit/test_backfill.py and the fix is reopened from 1b68873b", under his "always go with recommended". Both are already on main (the twin line in pattern 15, and `test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it`, as recorded on 12 Dec), so nothing was left to build. Night log: every counted stage is worded `night: <stage> begins`, `: N of M lines done`, `took S s`; the archive's minutes stay. A stage the archive refuses outright ends with its count short of its total. Check: `test_the_night_names_each_stage_counts_its_lines_and_says_how_long_it_took`.
+
+## 30 Dec: a line the broker gave in full is not asked of the archive (data-night-no-archive-ask-for-brokers-days)
+On "always go with recommended". Options: (a) skip on any full answer, so a bad broker bar is never
+filled; (b) skip only when the closes agree on scale and, judged with the kept bars, no session of
+the last 100 days is missing and nothing parks. Took (b).
+
+## 30 Dec: the last month's free days, asked of the broker again (RB-1181)
+`python -m desk.backfill AGAIN`, decided on his standing ruling ("always go with recommended").
+Free means any source not in `audit.BROKERS`. A day the broker refuses or answers with no bar is
+kept as settled; a gateway away or silent, pacing, an unreadable answer, or a broker bar the store
+refuses is named and asked again next run (the other option, settling those too, would lose days
+for a passing fault). The broker-silence ruling handed to this run: already on main, nothing built.
+
+**30 Dec, the held data-quality-broker-silence box:** decided on his standing ruling ("always go
+with recommended"). Options: (a) a lane reopens the fix now, though its claim gap lists
+docs/FAILURE_PATTERNS.md; (b) runner ops: the coordinator writes the pattern-15 twin line naming
+`desk/backfill.py` on main, then the box's files become desk/backfill.py and
+tests/unit/test_backfill.py and the fix is reopened from 1b68873b. Took (b): nothing reopened here.
+
+**30 Dec, data-night-tickets-copies-with-dividends-first:** the copies of the night's ticket lines
+are asked after those lines are kept and before they are called final; a line whose copy was
+refused or not kept is named "not final". A ticket fund that is not a line of the night keeps its
+copy in the later stage. Options: ask it early too (rejected: the final count is of night lines).
+The London funds' judging moved to lab/universe_london.py (lab/universe.py had its third fix in two
+days, so it had to get shorter); the archive is still asked only from lab/universe.py, the writer.
+
+## 30 Dec: the night counts what of the last thirty sessions is still to be asked (RB-1181)
+"The broker's" means `audit.BROKERS`, as `backfill AGAIN` reads it, so the count and the asking
+agree (the other option, live IBKR only, would count the old desk's broker bars as free). It only
+says: green and red are unchanged. The broker-silence ruling handed again, under his "always go
+with recommended": already on main (pattern 15's twin line, its test), so nothing was built.

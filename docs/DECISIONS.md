@@ -3161,7 +3161,6 @@ Check: tests/guards/test_guards.py::test_each_limit_has_one_home
 Check: drive: drive_flow
 ## 2026-12-08 - Not enough cards: an open box never gains a prose remainder (ops, his 06:4x)
 His words (8 Dec 06:4x): "we keep having the issue of not enough cards. Fix this at root"; 07:0x: "fix at root and not patch or workaround ... avoid doom loops and sprawl and bloat." Measured (the runner's ready.json, 06:10): 74 boxes open, 0 READY in all six lanes, 69 named unstartable. PLAN alone calls 40 of them free: the holds live in the runner, where no card changes. Options: (a) a floor on each lane's free boxes in the check: refused, it turns the runner's own tick pull requests red when a lane runs low (pattern 20); (b) every open box's check must fail in the tree: refused, a session cannot tick in its own claim, so every landing would go red; (c) chosen, the part this repository produces: the runner hands a box out only while its check fails and ticks it only when its note says nothing remains, so work written as `Remains:` in a box is no card: once the box's check passes it is neither handed out nor ticked (money-time-gaps, 163 set-aside lines; rungs-faults-not-answers shut since 28 Nov with two boxes after it). The plan holds 82 such remainders today (23 open boxes say one); the count over the whole plan may fall, never rise, so a box may still be unticked with its remainder: what remains is its own box with its own failing check, which is a card. The runner's part is O371: its briefs told sessions to write `Remains:`, which this guard refuses on a new line, and a set-aside box that named its own lane's file waits for a seat instead of being widened.
-Driven (A7): `Remains: the measured ramp` planted in the open box data-ibkr-streams: "rise from 82 on main to 83", the planted line named; removed, green (a first draft whose pattern was mistyped stayed green on the plant, and was caught by it). Unticking the ticked money-loss-words (it says Remains:) stays green; a second `Remains:` in a box already saying one is red.
 Check: tests/guards/test_ratchets.py::test_the_plans_prose_remainders_never_rise
 
 ## 2026-12-08 - CPCV reports stretch consistency, never a probability of overfitting (RUNGS, rungs-cpcv-honest)
@@ -3558,6 +3557,7 @@ Room: the 29 Nov entry "the unit tests in eight measured shares" is removed: its
 
 ## 2026-12-27 - twenty lines on paper, ten ladder trials
 His words, 27 Dec, to 'raising the desk's paper limit from 5 to 20 holdings': "ok", and "i am happy with a limit of 100 if it helps us mitigate bugs and make a robust desk". On paper only; each line stays at most a fifth of the capital, and open risk, the market cap, the loss limits and real money's five are unchanged.
+Golden run, twenty lines for five: 92 fills (68), 56 trips (42), profit 2,704.84 (1,309.92), costs 438.28 (301.31). The one send holds any broker but the paper ones to five (`book._lines_held`).
 Check: gate: money-paper-holds-twenty-lines-and-ten-trials
 ## 2026-12-27 - The ladder's proof leaves the landing check where a change cannot affect the rungs
 His words, 27 Dec 13:47: "There's a clear cause: one test share, unit 1 of 16, takes 6 to 7.5 minutes while the others take about 3".....remove or swap it out. A change still proves, before it lands, every rung it can affect; the others' proofs are read back once main has kept them. No rung, mark, market or test is dropped.
@@ -3592,3 +3592,4 @@ Also: month-end changes within 2 in 100 of the pot are not traded; no fixed swin
 Room: the 28 Nov tick note on rungs-rows-as-rules is removed; git keeps it.
 Check: gate: money-four-line-holding-is-bought-in-full
 
+His words, 30 Dec: "increase to 45,000": product_lines 40000 -> 45000 (3-money-paper). Room: the 8 Dec drive note on the measured ramp is removed; git keeps it.

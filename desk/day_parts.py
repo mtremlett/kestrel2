@@ -10,21 +10,26 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from enum import Enum
+from functools import partial
 from pathlib import Path
 
 from desk import book, day_money, halt, venues
 from desk.book_fills import _summed
 from desk.book_parts import Rows, read_once
 from desk.halt import Blocker
-from desk.lines import TRADED, Line
-from desk.orders import Charges, Settings, is_zoo, moves, order_id_of, pennies
-from desk.risk import Standing, Unrated
+from desk.lines import TRADED, YARDSTICK, Line
+from desk.orders import Charges, Settings, is_zoo, moves, order_id_of, pennies, strategy_of
+from desk.risk import RESTART_WAIT_DAYS, Restart, Standing, Unrated, fall_limit
 from desk.store import Bar
 from desk.store_parts import upto
 from desk.strategy import STRATEGIES, Action, Decision
+from desk.trend import INDEX, TREND_SESSIONS
 
 RECORDS = "records.csv"
 FALL_RELEASE = "fall_release.txt"  #: his word, one ISO date: the fall counts from that day on
+FALL_CAUSE = "fall_cause.txt"  #: one line, his hand: the day of a big fall, then why it fell
+#: the S&P 500 by venue and fund, the first that can be read: New York's, else the one in pounds
+SP500_FUNDS = (("US", INDEX["US"]), (YARDSTICK.venue, YARDSTICK.symbol))
 FX = ("currency", "interest")
 MONEY = ("day", "profit", *Charges.__dataclass_fields__, "market", "worth", "counted", "heat", *FX)
 PARTS = ("own", "zoo", "inc", "own_worth", "zoo_worth", "inc_worth")  #: by Side: profit, then worth
@@ -181,11 +186,8 @@ def _unreached(
     answered = {s.order_id for s in sent}
     why = f"not reached, the desk stopped on {type(dead).__name__}: {dead}"
     names = (order_id_of(d) for d in decided if d.action is not Action.HOLD)
-    halt.note(
-        root,
-        day,
-        [halt.Blocked(n, Blocker.BROKER, 0, f"{n}: {why}") for n in names if n not in answered],
-    )
+    left = [halt.Blocked(n, Blocker.BROKER, 0, f"{n}: {why}") for n in names if n not in answered]
+    halt.note(root, day, left)
 
 
 def _alert(root: Path, day: date, settings: Settings, tell: book.Tell | None) -> None:
@@ -283,8 +285,7 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
     counts them alone, so neither spends the other's."""
     fills = book.fills(root)
     kept = records(root)
-    old = any(True for r in kept if r.own is None and r.zoo is None)  #: only these need the trips
-    made = _zoo_made(root) if old and any(is_zoo(f.order_id) for f in fills) else {}
+    made = _zoo_made(root, kept)
     iso, this = day.isocalendar()[:2], list[Loss]()
     for r in reversed(kept):  #: in day order: the week's are read back from the last
         if (on := r.day.isocalendar()[:2]) < iso:
@@ -298,20 +299,111 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
         for f in fills
         if f.day == day and f.quantity > 0 and book.kind(f.order_id) == ("zoo" if zoo else "desk")
     }
-    return Standing(
-        max(lost, Decimal(0)),
-        max(week, Decimal(0)),
-        len(bought),
-        _fall(root, day, kept, zoo, made),
-    )
+    lost, week = max(lost, Decimal(0)), max(week, Decimal(0))
+    return Standing(lost, week, len(bought), _fall(root, day, kept, zoo, made))
 
 
-def _release(text: str) -> date:
-    """His release date, read once; a bad date is named, never guessed."""
+def _since(root: Path, day: date) -> date:
+    """The day the fall is counted from: his release's (FALL_RELEASE), once given; else any. A
+    bad date is named, never guessed."""
+    file = root / FALL_RELEASE
+    text = file.read_text("utf-8").strip() if file.exists() else ""  # bounded: one date, his hand
     try:
-        return date.fromisoformat(text)
+        since = date.fromisoformat(text) if text else date.min
     except ValueError as e:
         raise ValueError(f"{FALL_RELEASE} must hold one ISO date, found {text!r}") from e
+    return since if since <= day else date.min  # a release not yet given lifts nothing
+
+
+def _waited(last: date, day: date) -> int:
+    """London's whole sessions between two days, neither of them counted."""
+    one = timedelta(days=1)
+    return len(venues.sessions("LSE", last + one, day - one))
+
+
+#: the running total, its highest, the newest big fall's two days, and whether it has healed since
+Fell = tuple[Decimal, Decimal, tuple[date, date] | None, bool]
+
+
+def _ran(
+    root: Path,
+    day: date,
+    kept: Sequence[Record],
+    made: Mapping[date, Decimal],
+    room: Settings | None = None,
+) -> Fell:
+    """The desk's own records summed since his release, and under a room THE NEWEST BIG FALL: the
+    first and the last day they stood at or past the fall limit (risk.fall_limit), None if none did.
+    It is one fall until the book is back at its highest, or stood clear of the limit the whole
+    wait. Carried on from yesterday's records (_summed); old ones are split by the trips (made), so
+    summed afresh."""
+    none, since = Decimal(0), _since(root, day)
+    limit = (room.capital, room.peak_fall) if room else None
+
+    def more(run: Fell, new: Sequence[Record]) -> Fell:
+        total, peak, found, healed = run
+        for r in (r for r in new if r.day >= since):
+            total += _part(r, False, made)
+            peak = max(peak, total)
+            healed = healed or total == peak
+            if limit and fall_limit(Standing(none, none, 0, peak - total), *limit) is not None:
+                anew = healed or found is None or _waited(found[1], r.day) >= RESTART_WAIT_DAYS
+                found = (r.day if anew or found is None else found[0], r.day)
+                healed = False
+        return total, peak, found, healed
+
+    fresh = partial(more, (none, none, None, True))
+    key = ("fall", root, since, limit)
+    return fresh(kept) if made else _summed(key, tuple(kept), fresh, more)
+
+
+def _cause(root: Path, first: date, last: date) -> bool | str:
+    """Whether the cause of the fall of those days is written down (FALL_CAUSE): one dated any
+    other day is another fall's. One that cannot be read is named, in words."""
+    file = root / FALL_CAUSE
+    if not file.exists():
+        return False
+    try:
+        (line,) = file.read_text("utf-8-sig").strip().splitlines()  # bounded: one line, his hand
+        on, _ = line.split(maxsplit=1)
+        return first <= date.fromisoformat(on) <= last
+    except (OSError, ValueError) as e:  #: said in the answer of every buy it refuses
+        return f"{FALL_CAUSE} must hold one line, the day of the fall and then its cause: {e}"
+
+
+def _index(bars: Mapping[str, Sequence[Bar]], day: date) -> tuple[Decimal, Decimal] | None:
+    """The S&P 500's last close and 200-day average by the first of SP500_FUNDS whose bars reach the
+    session before day and are 200 or more; None if neither's do."""
+    for venue, symbol in SP500_FUNDS:
+        held = bars.get(symbol, ())[-TREND_SESSIONS:]
+        at = held[-1].day if held else day
+        if len(held) == TREND_SESSIONS and venues.sessions(venue, at, day) == (at, day):
+            return held[-1].close, sum((b.close for b in held), Decimal(0)) / len(held)
+    return None
+
+
+def restart(
+    root: Path, settings: Settings, day: date, bars: Mapping[str, Sequence[Bar]]
+) -> Restart | str | None:
+    """WHAT THE RESTART RULE READS BEFORE THE DESK'S OWN DAILY BUYS (risk.restart_refused), once a
+    round: None if the book never fell to the limit, or one of the five has bought since the wait
+    was served (this rule let it, so buying has begun again: it is no standing filter), and the
+    reason in words when the S&P 500 or the cause cannot be read. The days counted are London's
+    whole sessions since the last day of the fall, today's own not among them. bars: by symbol."""
+    kept = records(root)
+    if (fall := _ran(root, day, kept, _zoo_made(root, kept), settings)[2]) is None:
+        return None
+    bought = (
+        f.day for f in book.fills(root) if f.quantity > 0 and strategy_of(f.order_id) in STRATEGIES
+    )
+    if any(_waited(fall[1], on) >= RESTART_WAIT_DAYS for on in bought):
+        return None
+    index, cause = _index(bars, day), _cause(root, *fall)
+    if index is None:
+        return f"the S&P 500 cannot be read: no fund of it has {TREND_SESSIONS} fresh closes"
+    if isinstance(cause, str):
+        return cause
+    return Restart(_waited(fall[1], day), *index, cause)
 
 
 def _fall(
@@ -320,27 +412,8 @@ def _fall(
     """The pounds the desk's records so far stand below their highest running total (AG-05); the
     zoo's own standing is never charged it (0). HIS RELEASE LIFTS IT: with a date in
     FALL_RELEASE the running total starts on that day, so the fall halt holds until he gives it."""
-    file = root / FALL_RELEASE
-    text = file.read_text("utf-8").strip() if file.exists() else ""  # bounded: one date, his hand
-    since = _release(text) if text else date.min
-    since = since if since <= day else date.min  # a release not yet given lifts nothing
-    if zoo:
-        return Decimal(0)
-
-    def more(run: tuple[Decimal, Decimal], new: Sequence[Record]) -> tuple[Decimal, Decimal]:
-        total, peak = run
-        for r in new:
-            if r.day >= since:
-                total += _part(r, False, made)
-                peak = max(peak, total)
-        return total, peak
-
-    def fresh(all_kept: Sequence[Record]) -> tuple[Decimal, Decimal]:
-        return more((Decimal(0), Decimal(0)), all_kept)
-
-    #: carried on from yesterday's records; old ones are split by the trips, so summed afresh
-    total, peak = fresh(kept) if made else _summed(("fall", root, since), tuple(kept), fresh, more)
-    return peak - total
+    total, peak, *_ = _ran(root, day, kept, made)
+    return Decimal(0) if zoo else peak - total
 
 
 def _part(r: Record, zoo: bool, made: Mapping[date, Decimal]) -> Decimal:
@@ -465,9 +538,13 @@ def _touched(
     )
 
 
-def _zoo_made(root: Path) -> dict[date, Decimal]:
-    """The zoo's pounds after every cost by the day each of its round trips closed."""
+def _zoo_made(root: Path, kept: Sequence[Record]) -> dict[date, Decimal]:
+    """The zoo's pounds after every cost by the day each of its round trips closed: none unless a
+    record was kept before the sides, for only those need the trips (_part)."""
     made = dict[date, Decimal]()
+    old = any(True for r in kept if r.own is None and r.zoo is None)  #: one call, not one a record
+    if not (old and any(is_zoo(f.order_id) for f in book.fills(root))):
+        return made
     for trip in book.round_trips(root, TRADED):
         if is_zoo(trip.buy.order_id):
             made[trip.sell.day] = made.get(trip.sell.day, Decimal(0)) + trip.profit
@@ -485,6 +562,7 @@ def _watch(
 ) -> tuple[dict[str, Decimal | Unrated], dict[str, tuple[float, ...]]]:
     """What the gate reads of the book before a buy of the symbol: the pounds it controls per
     underlying, and the daily returns of the symbol and of the lines held."""
-    return day_money.exposure(root, archive, rates), moves(
-        set(book.positions(root)), archive, symbol
-    )
+    from desk.balanced import switched_on  #: balanced imports this module
+
+    held = {*book.positions(root), *switched_on(root)}  #: the holding's four, while it is on
+    return day_money.exposure(root, archive, rates), moves(held, archive, symbol)

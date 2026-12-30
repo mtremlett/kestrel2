@@ -22,7 +22,7 @@ def _one(price: str, stops: Pending | None, was: Mind | None = None, at: datetim
     held = Holding("X", "TST", D(10), D(100), date(2026, 12, 1), "GBP")
     bar = Bar(TODAY, D(100), D(100), D(100), D(100), 1)
     targets = (D(104), D(108), D(112))
-    plan = Plan(held, bar, D(2), D(97), D(4), targets, 0, D(0), D(0), D(97))
+    plan = Plan(held, bar, D(4), targets, 0, D(97))
     return decide(Seen(at, TODAY, held, D(price), stops, plan), was)
 
 

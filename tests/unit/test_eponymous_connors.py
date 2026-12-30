@@ -9,12 +9,12 @@ from pathlib import Path
 from test_eponymous_bands import decided
 
 from desk import eponymous_connors
-from desk.eponymous_connors import NAME, ConnorsPercentB, ConnorsRsi2
+from desk.eponymous_connors import NAME, ConnorsRsi2
 from desk.store import Bar
 from desk.strategy import Action
+from lab import rulebook
 
 decide = partial(decided, NAME, ConnorsRsi2)
-decide_percent_b = partial(decided, "connors_percent_b", ConnorsPercentB)
 
 DESK = Path(__file__).resolve().parents[2] / "desk"
 MODULES = sorted(p.stem for p in DESK.glob("eponymous_*.py"))
@@ -48,18 +48,21 @@ def test_waits_for_two_hundred_days_and_for_the_uptrend() -> None:
     assert _trades([*range(400, 200, -1), 150, 140]) == {}  # a fall below the 200-day average
 
 
+def _held(closes: list[int]) -> list[int]:
+    """The days, by number, that the book's rule is in the market after the close."""
+    rule, days, holding = rulebook.rule("connors_percent_b")(), [], False
+    for n, bar in enumerate(_bars(closes)):
+        holding = rule.step(bar, holding)
+        days += [n] * holding
+    return days
+
+
 def test_percent_b_buys_after_three_low_days_and_sells_over_point_eight() -> None:
     # 200 days up by 1, then 280, 275, 270: %b is 0.088, -0.061, -0.124 (under 0.2 three days
-    # running, above the 200-day average): BUY on day 202. 285 -> 0.375, 295 -> 0.694: held.
-    # 300 -> 0.824, over 0.8: SELL on day 205.
-    closes = [*range(100, 300), 280, 275, 270, 285, 295, 300, 310]
-    got = decide_percent_b({"X": _bars(closes)})
-    assert {n: d.action for n, d in enumerate(got) if d.action is not Action.HOLD} == {
-        202: Action.BUY,
-        205: Action.SELL,
-    }
-    two_low = decide_percent_b({"X": _bars([*range(100, 300), 280, 275, 285])})
-    assert all(d.action is Action.HOLD for d in two_low)  # only two low days: no buy
+    # running, above the 200-day average): in on day 202. 285 -> 0.375, 295 -> 0.694: held.
+    # 300 -> 0.824, over 0.8: out on day 205.
+    assert _held([*range(100, 300), 280, 275, 270, 285, 295, 300, 310]) == [202, 203, 204]
+    assert _held([*range(100, 300), 280, 275, 285]) == []  # only two low days: no buy
 
 
 def test_declares_no_holding_period_and_says_why() -> None:

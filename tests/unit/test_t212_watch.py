@@ -22,18 +22,14 @@ from desk.paper import Live
 from desk.spans import Timed
 from desk.store import Bar
 from desk.t212 import KEY_FILE, Client, Refused, Side, keys
+from desk.t212_readings import Priced, Reader, cci_of, rsi_of, zones
 from desk.t212_watch import (
-    Priced,
-    Reader,
     begun,
-    cci_of,
     ended,
     failed,
-    rsi_of,
     store_bars,
     tell,
     watch,
-    zones,
 )
 from desk.t212_words import HIS_CHOICE
 
@@ -234,17 +230,18 @@ def test_an_rsi_or_a_cci_is_told_as_it_enters_and_again_only_after_it_has_cleare
     look(0)
     spans["15m"] = _bars(range(130, 100, -1))
     told = look(3)
-    assert sorted(t.split(":")[0] for t in told) == ["T212 CCI OVERSOLD", "T212 RSI OVERSOLD"]
-    assert "TST 15m RSI 0.0, price £100.00\nPrice 2 min old." in " ".join(told)
+    (both,) = told
+    assert both.startswith("T212 RSI/CCI\nTST, price £100.00: 15m RSI 0.0 oversold; 15m CCI -")
+    assert both.endswith(" oversold. Price 2 min old.")
     assert look(6) == []
     del spans["15m"]
     assert look(9) == []
     spans["15m"] = _bars(range(130, 100, -1))
     phone.out = True
-    with pytest.raises(ValueError, match="2 messages not delivered"):
+    with pytest.raises(ValueError, match="1 message not delivered"):
         look(12)
     phone.out = False
-    assert len(look(15)) == 2  #: refused, and told at the next look
+    assert look(15) == told  #: refused, and told at the next look
 
 
 def test_a_span_unread_short_or_stale_is_told_never_read_as_calm(tmp_path: Path) -> None:

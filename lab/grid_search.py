@@ -28,6 +28,7 @@ from numpy.typing import NDArray
 
 from desk import bars as store
 from desk import command
+from desk.lines import LINES, STUDIED, Line
 from desk.spans import EPOCH, Timed
 from desk.store import Bar
 from lab import cell, history_bars, judge_book, universe
@@ -315,13 +316,30 @@ def search(
     return Searched(rows, len(rows))
 
 
+def find(name: str) -> Line:
+    """The line a typed name means: any case, `.L` for London, else New York's first."""
+    base = name.upper()
+    london = base.endswith(".L")
+    base = base.removesuffix(".L")
+    sets: list[Sequence[Line]] = [universe.SP500, universe.NASDAQ100, universe.MIDCAP400]
+    sets += [universe.SMALLCAP600, universe.RUSSELL, universe.FTSE350, universe.ETFS]
+    sets += [universe.BROADS, universe.UNIVERSE, universe.WATCHLIST, STUDIED, LINES]
+    every = [each for one in sets for each in one]
+    kinds = ("LSE",) if london else ("US", "LSE")
+    for venue in kinds:
+        for each in every:
+            if each.symbol == base and each.venue == venue:
+                return each
+    raise ValueError(f"{name}: no line of that name is held, watched or on the research list")
+
+
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     """`python -m lab.grid_search ema_cross VUSA`: the family's whole range over the line's
     sealed daily bars, its file in the data folder, carried on where it was stopped; `... VUSA 1h`
     over its hours, none the store is asked for after `SEALED_TO`, in a file named with the span."""
     family, symbol, *span = argv
     home = Path(env["KESTREL2_DATA"])
-    line = {each.symbol: each for each in universe.UNIVERSE}[symbol]
+    line = find(symbol)
     path = history_bars.database(home)
     sealed = datetime.combine(history_bars.SEALED_TO + timedelta(1), time(), UTC)
     bars: Sequence[Priced] = (
@@ -329,7 +347,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
         if span
         else history_bars.Daily(path, sealed=True)(line)
     )
-    file = home / "grid_search" / ("-".join((family, line.venue, symbol, *span)) + ".jsonl")
+    file = home / "grid_search" / ("-".join((family, line.venue, line.symbol, *span)) + ".jsonl")
     file.parent.mkdir(exist_ok=True)
     found = search(family, bars, WHOLE_RANGES[family], file)
     sys.stdout.write(
