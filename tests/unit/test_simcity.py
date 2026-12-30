@@ -327,7 +327,7 @@ def test_a_worlds_market_is_the_saved_lines_on_their_own_days_dealt_again_by_its
 def test_a_night_is_its_worlds_added_up_and_a_world_lived_alone_is_the_same_world_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    seeds, live, run, shown = (3, 6, 9), simcity._live, day.run, list[object]()
+    seeds, live, run, shown = (3, 6, 9), simcity._live, day.run, list[simcity.Archive]()
 
     def watched(desk: Path, saved: simcity.Archive, *rest: Any) -> day.Record:
         shown.append(saved)
