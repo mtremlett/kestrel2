@@ -774,3 +774,11 @@ A symbol is looked up in the research list, then his held lines; the first match
 name on neither is refused. grid-week's held restart, his words "always go with recommended":
 restart the grid week job from current main, re-date its wait to restart + 7 days. Runner ops and
 docs/PLAN.md, neither this lane's; not done, left to the runner.
+
+### 2026-12-30 — the filtered search tells its best on later days (RB-1207)
+
+The first two thirds of the days choose setting, filter and stop by gain a year; the last third
+is told for that one try, its averages run on from earlier days (not restarted cold). The file of
+every try still covers all days. grid-week's held restart, his words "always go with
+recommended": restart the grid week job from current main, re-date its wait to restart + 7 days.
+Runner ops and docs/PLAN.md, neither this lane's; not done, left to the runner.
