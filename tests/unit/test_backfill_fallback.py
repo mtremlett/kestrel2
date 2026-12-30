@@ -29,20 +29,18 @@ def test_a_day_the_archive_gives_after_a_broker_refusal_keeps_the_brokers_words(
     with bars.writing(path) as held:
         held.days(ISF, [bar(date(2025, 10, 23), "10")])
 
-    def broker(_line: Line, day: date) -> list[Bar] | Refused:
+    def broker(_line: Line, _day: date) -> list[Bar] | Refused:
         return Refused(WORDS)
 
     def archived(_line: Line, day: date) -> list[Bar] | Refused:
         return [bar(LOST, "10")] if day == LOST else Refused("empty")
 
-    wrote, named = backfill.fill(
-        path, [(ISF, LOST)], backfill.ordered(broker, archived), TODAY
-    )
+    wrote, named = backfill.fill(path, [(ISF, LOST)], backfill.ordered(broker, archived), TODAY)
     assert wrote == [f"ISF {LOST}: archive, backfilled"] and not named
     assert bars.sources(path, ISF, bars.DAILY)[Source.BACKFILL] == 1
 
     kept = fallbacks.read(path)
-    assert [
-        (row["symbol"], row["day"], row["source"]) for row in kept
-    ] == [(ISF.symbol, str(LOST), Source.BACKFILL.value)]
+    assert [(row["symbol"], row["day"], row["source"]) for row in kept] == [
+        (ISF.symbol, str(LOST), Source.BACKFILL.value)
+    ]
     assert any(WORDS in why for why in kept[0]["why"])
