@@ -1648,7 +1648,7 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   Seen failing: 29 December 2026, on main this search breaks on a held line off the research list.
   Done when: the named test plants prices for a held line off the research list, runs the search, and finds its tries kept in the line's own file.
   {id: grid-filter-search-runs-on-his-held-lines; outcome: ag; goal: AG; files: lab/grid_adx_search.py, tests/unit/test_lab_grid_adx_search_held.py; evidence: his-2026-12-25; check: tests/unit/test_lab_grid_adx_search_held.py::test_a_held_line_off_the_research_list_is_searched_under_the_filter}
-- [ ] **URGENT The hourly pairs can be asked of any line the desk holds, not only the research list** root-blocker row 1206 (RB-1206).
+- [x] **URGENT The hourly pairs can be asked of any line the desk holds, not only the research list** root-blocker row 1206 (RB-1206).
   Must be true: the one command that searches the hourly pairs on a line finds a typed name the way a ticker's page does, so a held or watched line outside the research list is searched. A name that no list holds is still refused by name.
   Seen failing: 26 Dec 2026, the single-line search commands were found to know only the research list and to refuse most held lines.
   Done when: the test types a large British share that is not on the research list and sees the command get as far as asking for its hours and days, and sees a made-up name refused.
@@ -1658,7 +1658,7 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   Seen failing: 26 Dec 2026, the filtered search told its results only over the days they would be chosen on.
   Done when: the test runs the command twice on made-up days that differ only in the last third, sees the same choice with the day it was chosen up to, and sees the later figure told from the next day.
   {id: grid-filtered-search-tells-its-best-on-unseen-days; outcome: ag; goal: AG; files: lab/grid_adx_search.py, tests/unit/test_lab_grid_adx_search_later.py; evidence: his-2026-12-25; check: tests/unit/test_lab_grid_adx_search_later.py::test_the_best_filtered_setting_is_chosen_early_and_told_on_the_later_days}
-- [ ] **URGENT The daily, filtered and combined searches can be asked of any line the desk holds, not only the research list** Part of RB-1206. URGENT because most of his held lines are refused by these three searches, so no find can be made on them.
+- [x] **URGENT The daily, filtered and combined searches can be asked of any line the desk holds, not only the research list** Part of RB-1206. URGENT because most of his held lines are refused by these three searches, so no find can be made on them.
   Must be true: the three commands that search one line's settings, plain, filtered and combined, find a typed name the way the hourly pairs command does, so a held line outside the research list is searched. A name that no list holds is still refused by name.
   Seen failing: 26 Dec 2026, the single-line search commands were found to know only the research list and to refuse most held lines; only the hourly pairs were mended since.
   Done when: the test types a held line that is not on the research list into each of the three commands and sees each get as far as asking for its prices, and sees a made-up name refused by each.

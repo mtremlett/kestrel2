@@ -497,3 +497,6 @@ pins it). Options: (a) port the old commit over it; (b) build nothing. Took (b):
 
 ## 30 Dec: the night does the tickets' lines first (data-night-does-the-tickets-lines-first)
 On "always go with recommended". Options: (a) sort the one pass; (b) ask, keep and check the desk's own, studied and broad-fund lines whole, then ask the rest, both within the one hour of asking. Took (b): under (a) nothing is kept until every line is asked. Final means its last session is held and it is not parked; one that is not is named. Check: `test_the_night_asks_the_tickets_own_lines_first_and_says_they_are_final`.
+
+## 30 Dec: a day about double both its neighbours is withdrawn (data-withdraw-a-day-about-double-both-sides)
+Decided on his standing ruling ("always go with recommended"). "A short run" is up to five days; the days either side must be within 1.25 of each other; a run holding, or followed by, a split, real move or requote on record stays; it is tried only where the three times unit rule finds nothing. The ruling handed to this session on data-quality-broker-silence ("runner ops: claim gap ... lists docs/FAILURE_PATTERNS.md, which no lane may change; the coordinator writes the pattern-15 twin line"): that line and the reopening are the coordinator's; this session changes nothing for it.

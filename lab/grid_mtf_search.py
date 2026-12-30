@@ -14,8 +14,8 @@ import numpy as np
 
 from desk import bars as store
 from desk.spans import EPOCH, Timed
-from lab import cell, grid_mtf, history_bars, universe
-from lab.grid_search import LEG, Trade, day_of, trades_of
+from lab import cell, grid_mtf, history_bars
+from lab.grid_search import LEG, Trade, day_of, find, trades_of
 from lab.presets import STOP_BLOCKS, Overlay
 
 
@@ -132,11 +132,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     """`python -m lab.grid_mtf_search VUSA`: the forty-two pairs under his three stops over the
     line's hours and its daily closes as traded, none after `SEALED_TO`, every try in one file."""
     (symbol,) = argv
-    listed = (*universe.UNIVERSE, *universe.WATCHLIST)
-    named = [each for each in listed if each.symbol == symbol]
-    if not named:
-        raise ValueError(f"{symbol}: not on the research list or among his held lines")
-    home, line = Path(env["KESTREL2_DATA"]), named[0]
+    home, line = Path(env["KESTREL2_DATA"]), find(symbol)
     path = history_bars.database(home)
     sealed = datetime.combine(history_bars.SEALED_TO + timedelta(1), time(), UTC)
     hours = store.timed(path, line, "1h", EPOCH, sealed)
@@ -144,7 +140,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     if not hours or not daily:
         raise ValueError(f"{symbol}: {len(hours)} hours, {len(daily)} days before the sealed year")
     found = search(hours, [b.day for b in daily], [float(b.close) for b in daily])
-    file = home / "grid_search" / f"hourly-pairs-{line.venue}-{symbol}.jsonl"
+    file = home / "grid_search" / f"hourly-pairs-{line.venue}-{line.symbol}.jsonl"
     file.parent.mkdir(exist_ok=True)
     kept = (
         row._asdict() | {"trades": len(row.trades), "cut": str(found.cut)} for row in found.rows
