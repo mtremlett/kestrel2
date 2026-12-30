@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -11,8 +12,13 @@ import pytest
 from desk import bars as store
 from desk import venues
 from desk.bars import Source
+from desk.lines import Line
 from desk.store import Bar
-from lab import grid_search, history_bars, universe
+from lab import grid_adx_search, grid_combo_search, grid_search, history_bars, universe
+
+
+class Asked(Exception):
+    """A command got as far as asking for a line's prices."""
 
 
 def test_the_sweep_answers_for_a_held_line_off_the_research_list(
@@ -36,3 +42,28 @@ def test_the_sweep_answers_for_a_held_line_off_the_research_list(
     assert kept.read_text("utf-8").strip()
     with pytest.raises(ValueError, match="NOSUCH"):
         grid_search.main(["ema_cross", "NOSUCH"], env)
+
+
+def test_each_line_search_asks_for_the_prices_of_a_held_line_off_the_research_list(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """3LGO is held and not researched; NOPE is on no list."""
+    held = next(ln for ln in universe.WATCHLIST if ln.symbol == "3LGO")
+    assert held not in universe.UNIVERSE
+
+    def asked(line: Line) -> None:
+        raise Asked(line.symbol)
+
+    monkeypatch.setattr(history_bars, "Daily", lambda *_, **__: asked)
+    monkeypatch.setattr(grid_adx_search, "frame_bars", lambda _home, line, *_: asked(line))
+    env = {"KESTREL2_DATA": str(tmp_path)}
+    commands: tuple[tuple[Callable[..., int], list[str]], ...] = (
+        (grid_search.main, ["ema_cross"]),
+        (grid_adx_search.main, ["ema_cross"]),
+        (grid_combo_search.main, []),
+    )
+    for main, before in commands:
+        with pytest.raises(Asked, match="3LGO"):
+            main([*before, "3LGO"], env)
+        with pytest.raises(ValueError, match="NOPE"):
+            main([*before, "NOPE"], env)

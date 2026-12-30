@@ -494,3 +494,6 @@ Ruled for him on "always go with recommended": reopen the fix from 1b68873b once
 twin line names `desk/backfill.py`. Found: the line is on main, and so is the fix
 (`backfill._broker` takes a silent gateway, an OSError, as that day's refusal; `test_backfill.py`
 pins it). Options: (a) port the old commit over it; (b) build nothing. Took (b): nothing is owed.
+
+## 30 Dec: a day about double both its neighbours is withdrawn (data-withdraw-a-day-about-double-both-sides)
+Decided on his standing ruling ("always go with recommended"). "A short run" is up to five days; the days either side must be within 1.25 of each other; a run holding, or followed by, a split, real move or requote on record stays; it is tried only where the three times unit rule finds nothing. The ruling handed to this session on data-quality-broker-silence ("runner ops: claim gap ... lists docs/FAILURE_PATTERNS.md, which no lane may change; the coordinator writes the pattern-15 twin line"): that line and the reopening are the coordinator's; this session changes nothing for it.
