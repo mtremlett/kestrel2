@@ -35,7 +35,6 @@ def test_the_walk_searches_each_lines_opening_ranges_under_his_three_stops(
     monkeypatch.setattr(grind, "order", lambda _: (line,))
     monkeypatch.setattr(grid_mtf_search, "main", lambda *_: 0)
     monkeypatch.setattr(grid_combo_search, "main", lambda *_: 0)
-    assert grid_orb_search.__name__ == "lab.grid_orb_search"
 
     assert grid_walk.main(["1"], {"KESTREL2_DATA": str(tmp_path)}) == 0
 
@@ -65,3 +64,18 @@ def test_a_half_days_buy_is_sold_at_its_last_bars_open_and_no_prices_is_told(
     later = Timed("15m", datetime(2099, 1, 2, 8, tzinfo=UTC), one, one, one, one, 1)
     with pytest.raises(ValueError, match="sealed"):
         grid_orb_search.search("LSE", [later])
+
+
+def test_missing_bars_never_hold_overnight_nor_break_out_of_an_unseen_range() -> None:
+    """Prices stop at 10:00: sold at that day's last open, not the next morning's 90. A day first
+    seen at 09:00 has no opening range, so nothing is bought."""
+    bars = [_bar(2, at, "100", "101", "99") for at in range(8)]
+    bars[4] = _bar(2, 4, "102", "102", "100")
+    bars[5] = _bar(2, 5, "100.5", "102", "100")
+    bars[7] = _bar(2, 7, "101", "102", "100")
+    bars += [_bar(3, at, "90", "91", "89") for at in range(8)]
+    found = grid_orb_search.search("LSE", bars)[0]
+    assert found.trades == 1
+    assert found.gain == pytest.approx((1 - LEG) ** 2 * 101 / 100.5 - 1)
+    late = [_bar(2, at, "100", "101", "99") for at in range(4, 10)]
+    assert {row.trades for row in grid_orb_search.search("LSE", late)} == {0}

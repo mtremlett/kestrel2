@@ -772,7 +772,8 @@ to restart + 7 days. Runner ops and docs/PLAN.md, neither this lane's; not done,
 
 Options: sell the open after the session's last bar (next morning, an overnight hold a day trade
 does not have), or decide out one bar early so the sale fills at the last bar's open. Taken: the
-second. A half-day ends at its own close; quarter hours outside the session are left out. A line
+second, on the day's last stored bar. A day with no bar inside a range buys nothing on it. A half-day
+ends at its own close; quarter hours outside the session are left out. A line
 the walk had finished is searched by `python -m lab.grid_orb_search SYMBOL`. grid-week's held
 restart, his words "always go with recommended": restart the grid week job from current main,
 re-date its wait to restart + 7 days. Runner ops and docs/PLAN.md, neither this lane's; not done.

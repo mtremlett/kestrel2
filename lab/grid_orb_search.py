@@ -38,9 +38,10 @@ class Row(NamedTuple):
 
 def _held(venue: str, bars: Sequence[Timed]) -> tuple[list[Timed], NDArray[np.bool_]]:
     """The bars inside their day's session and, a column a range, in or out after each. The rule
-    is out from the bar before the last, so the sale fills at the last bar's open, that day."""
+    is out from the bar before the day's last stored one, so the sale fills at that day's last
+    open even where prices stop early. A day with no bar inside a range buys nothing on it."""
     inside: list[Timed] = []
-    day_of, minute, length = [], [], []
+    day_of, minute = [], []
     for bar in bars:
         day = bar.start.date()
         if venues.sessions(venue, day, day) != (day,):
@@ -50,25 +51,19 @@ def _held(venue: str, bars: Sequence[Timed]) -> tuple[list[Timed], NDArray[np.bo
             inside.append(bar)
             day_of.append(day.toordinal())
             minute.append((bar.start - hours.open) // timedelta(minutes=1))
-            length.append((hours.close - hours.open) // timedelta(minutes=1))
     highs, lows, closes = (
         np.array([float(getattr(b, k)) for b in inside]) for k in ("high", "low", "close")
     )
-    days, minutes, lengths = (np.array(x, dtype=np.int64) for x in (day_of, minute, length))
+    days, minutes = (np.array(x, dtype=np.int64) for x in (day_of, minute))
     ranges = np.array(OPENINGS, dtype=np.int64)
-    held = np.zeros((len(inside), len(OPENINGS)), dtype=np.bool_)
-    for session in set(length):  # a half-day ends sooner than a whole one
-        on = lengths == session
-        held[on] = grid_orb.opening_range_in(
-            highs[on],
-            lows[on],
-            closes[on],
-            days[on],
-            minutes[on],
-            QUARTER_MINUTES,
-            session - QUARTER_MINUTES,
-            ranges,
-        )
+    whole_day = 24 * 60  # the engine's own exit is by the clock; the one below is by the bars
+    held = grid_orb.opening_range_in(
+        highs, lows, closes, days, minutes, QUARTER_MINUTES, whole_day, ranges
+    )
+    firsts = np.unique(days, return_index=True)[1].tolist()
+    for first, end in zip(firsts, [*firsts, len(inside)][1:], strict=True):
+        held[max(first, end - 2) : end] = False
+        held[first:end, ranges <= minutes[first]] = False
     return inside, held
 
 
