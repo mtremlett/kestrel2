@@ -33,8 +33,8 @@ def _at(day: date, clock: time, *ohlc: str | Decimal) -> Timed:
 def _told(price: str, stops: Pending | None, was: Mind | None = None, **new: object) -> One:
     """One look at ten made-up shares bought at 100, with an agreed stop at 97."""
     held = Holding("X", "TST", D(10), D(100), date(2026, 12, 1), "GBP")
-    plan = Plan(held, Bar(TODAY, *(D(100),) * 4, 1), D(2), D(97), D(4), (D(104), D(108), D(112)),
-                0, D(0), D(0), D(97))  # fmt: skip
+    plan = Plan(held, Bar(TODAY, *(D(100),) * 4, 1), D(4), (D(104), D(108), D(112)),
+                0, D(97))  # fmt: skip
     seen = Seen(AT, TODAY, held, D(price), stops, plan)
     return decide(replace(seen, **new), was)  # type: ignore[arg-type]
 
