@@ -63,8 +63,6 @@ moves = daily_moves  #: the daily returns the correlation gate reads (orders_par
 GAP_LOSS = Decimal("0.05")
 #: RB-888: a buy's price older than this many bars of its line is refused, a sale's told
 STALE_BARS = 2
-
-
 #: His 22 Dec ruling (NORTH_STAR T8, root-blocker row 633): the five buy one share a line, on a
 #: buy decided on this session or later; an earlier buy keeps the size its room gave it.
 ONE_SHARE_FROM = date(2026, 12, 22)
@@ -100,6 +98,9 @@ class Settings:
     #: His 22 Dec (root-blocker row 633): the most shares of one line a buy holds it to, held
     #: shares counted; None sizes by the room alone.
     shares: int | None = None
+    #: The desk's one capital, all three sides' together (his 29 Dec, no borrowing), set by the
+    #: day's one send: book._within_pot holds a buy to it; None checks nothing.
+    pot: Decimal | None = None
 
     def __post_init__(self) -> None:
         if not self.capital.is_finite() or self.capital <= 0:
