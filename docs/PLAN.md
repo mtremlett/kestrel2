@@ -1653,7 +1653,7 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   Seen failing: 26 Dec 2026, the single-line search commands were found to know only the research list and to refuse most held lines.
   Done when: the test types a large British share that is not on the research list and sees the command get as far as asking for its hours and days, and sees a made-up name refused.
   {id: grid-hourly-pairs-find-any-held-line; outcome: ag; goal: AG; files: lab/grid_mtf_search.py, tests/unit/test_lab_grid_mtf_search_held.py; evidence: his-2026-12-25; check: tests/unit/test_lab_grid_mtf_search_held.py::test_the_hourly_pairs_are_asked_of_a_held_line_off_the_research_list}
-- [ ] **URGENT The filtered search says how its best setting did on later days it was not chosen on** root-blocker row 1207 (RB-1207).
+- [x] **URGENT The filtered search says how its best setting did on later days it was not chosen on** root-blocker row 1207 (RB-1207).
   Must be true: the first two thirds of a line's days choose the best setting, filter and stop by gain a year, and the command then tells what that one choice made over the last third. Nothing in the last third can change the choice. The sealed year stays unread. The file of every try is still kept.
   Seen failing: 26 Dec 2026, the filtered search told its results only over the days they would be chosen on.
   Done when: the test runs the command twice on made-up days that differ only in the last third, sees the same choice with the day it was chosen up to, and sees the later figure told from the next day.
