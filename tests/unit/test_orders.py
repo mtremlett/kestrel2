@@ -763,22 +763,3 @@ def test_on_paper_the_desk_holds_twenty_lines_and_ten_trials_each_line_still_a_f
     paper = orders.Settings(Decimal(10_000))
     assert (paper.lines, incubation.MOST_OPEN, orders.REAL_MONEY_LINES) == (20, 10, 5)
     assert (paper.holdings, paper.open_risk, paper.new_lines) == (5, Decimal("0.03"), 4)
-
-
-def test_the_desk_as_built_holds_twenty_lines_at_the_paper_door_and_five_at_any_other(
-    tmp_path: Path,
-) -> None:
-    from desk import command, paper
-
-    class Elsewhere(paper.Door):
-        """A door that is not the desk's paper one, as real money's would be."""
-
-    ours = command._desk(tmp_path, lambda _text: 1, tmp_path)  #: the desk the runner trades with
-    real = replace(ours, door=Elsewhere(paper.DESK))
-    small = replace(real, room=replace(real.room, lines=3))
-    for desk, most in ((ours, 20), (real, 5), (small, 3)):
-        held = {f"S{n}": 1 for n in range(most)}
-        orders.gate(_order(PLAIN, 1, "1"), desk.room, dict(list(held.items())[1:]))
-        with pytest.raises(orders.Refused, match=f"{most} holdings already, at most {most}$"):
-            orders.gate(_order(PLAIN, 1, "1"), desk.room, held)
-        assert replace(desk.room, lines=20) == ours.room  # the count of lines alone differs

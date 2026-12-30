@@ -65,10 +65,22 @@ from desk.book_parts2 import adopt as adopt
 from desk.book_parts2 import fills as fills
 from desk.book_parts2 import found as found
 from desk.book_parts2 import levels as levels
-from desk.broker import Broker, Crash, Disconnected, Fill, Report
+from desk.broker import Broker, Crash, Disconnected, Fill, Pretend, Report
 from desk.halt import Blocker, Stopped
 from desk.lines import TRADED, Line
-from desk.orders import Leg, Order, Refused, Sale, Settings, charges, cost, gapped, gate, stop_under
+from desk.orders import (
+    REAL_MONEY_LINES,
+    Leg,
+    Order,
+    Refused,
+    Sale,
+    Settings,
+    charges,
+    cost,
+    gapped,
+    gate,
+    stop_under,
+)
 from desk.risk import ORDERS_PER_MINUTE, Exposure, Standing, Unrated, next_send_moment
 from desk.rollup import Candle
 from desk.store import Bar
@@ -277,13 +289,21 @@ def _cleared(
             mine = held if isinstance(order, Sale) else side(root, held, order.order_id)
             risk = at_risk(root, mine, order, kind)
             bought = None if limits[0] is None else _days_fills(root, order)
-            gate(order, settings, {**mine, **below}, *limits, risk, bought)
+            gate(order, _lines_held(broker, settings), {**mine, **below}, *limits, risk, bought)
             if isinstance(order, Order) and not below:
                 _within_pot(root, broker, order, settings)
         except Refused as refused:
             raise Stopped(Blocker.GATE, str(refused)) from refused
         _unless_stopped(root, order)  #: read again, at the last moment before it goes
     return order, report
+
+
+def _lines_held(broker: Broker, settings: Settings) -> Settings:
+    """The settings a buy at this broker is gated by: twenty lines are paper's alone (his 27 Dec),
+    so any broker but the pretend one and the paper account's is real money, held to its five."""
+    if isinstance(broker, Pretend) or isinstance(broker, _placing().Paper):
+        return settings
+    return replace(settings, lines=min(settings.lines, REAL_MONEY_LINES))
 
 
 def _working(said: str) -> bool:
