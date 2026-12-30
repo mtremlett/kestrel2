@@ -216,6 +216,7 @@ def test_the_holding_takes_the_pots_free_cash_and_ten_one_share_trials_still_buy
     """The four cost the pot less other lines and 2 in 100 cash, and other buys still go."""
     from desk import balanced, day_zoo, orders
     from desk.command import CAPITAL
+    from desk.day_send import _send
 
     for module in (orders, balanced, day_zoo):  #: no zoo allowance, as the card's case has it
         for name in ("ZOO_ROOM", "ZOO_DAY"):
@@ -237,11 +238,13 @@ def test_the_holding_takes_the_pots_free_cash_and_ten_one_share_trials_still_buy
     book.record_rates(tmp_path, EVE, RATES)
     book.record_rates(tmp_path, OPEN, RATES)
 
-    def buy(strategy: str, line: Line, shares: int) -> int:
+    def made(strategy: str, line: Line, shares: int) -> Order:
         at = prices[line][-2].close
         name, stop = f"{EVE:%Y%m%d}-{strategy}-{line.symbol}", stop_under(line, at)
-        order = Order(name, line, shares, at, RATES[line.currency], stop, session=EVE)
-        return book.send(tmp_path, broker, order, room).filled
+        return Order(name, line, shares, at, RATES[line.currency], stop, session=EVE)
+
+    def buy(strategy: str, line: Line, shares: int) -> int:
+        return book.send(tmp_path, broker, made(strategy, line, shares), room).filled
 
     broker.open(EVE)
     assert buy("rsi2_pullback", LINE["ISF"], 100) == 100
@@ -255,6 +258,10 @@ def test_the_holding_takes_the_pots_free_cash_and_ten_one_share_trials_still_buy
     assert aim - sum(paid.get(s, 0) for s in FOUR) <= cost <= aim, (cost, aim)
     assert set(FOUR) <= set(broker.resting_stops()), "each of the four keeps its stop"
     assert [buy("inc_trial", x, 1) for x in spare[:10]] == [1] * 10, "ten trials still buy"
+    #: 20,000 pounds, inside the line's fifth and the open-risk room: only the pot can refuse it
+    big = _send(tmp_path, broker, made("rsi2_pullback", spare[10], 2000), room, None, None)
+    assert (big.filled, big.blocker) == (0, Blocker.GATE), big
+    assert "never borrows" in str(big.reason), big
     assert buy("rsi2_pullback", spare[10], 1) == 1, "the holding's risk is not counted"
 
 
