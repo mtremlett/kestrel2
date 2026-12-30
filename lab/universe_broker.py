@@ -20,6 +20,8 @@ from lab.universe_parts import BROAD
 
 Broker = Callable[[Sequence[Line], date], dict[Line, store.Answer]]  #: history.daily's shape
 Top = dict[Line, store.Answer]  #: the broker's answer for each line it was asked
+Ask = Callable[[Line, date], tuple[Bar, ...]]  #: the free archive's ask of one line
+COUNT_EVERY = 300  #: seconds between counts, so a line of under five minutes leaves no gap of ten
 SILENT_RUN = 3  #: conversations running that reach nothing, after which the pass stops asking
 ASK_SECONDS = (
     3600  #: the longest a night asks, both passes: of its six hours the archive needs five
@@ -34,6 +36,45 @@ TICKET_LINES = {(ln.symbol, ln.venue) for ln in (*LINES, *STUDIED)} | {
 def tickets(lines: Iterable[Line]) -> list[Line]:
     """Those of the night's lines the tickets and the desk's rules read."""
     return [ln for ln in lines if (ln.symbol, ln.venue) in TICKET_LINES]
+
+
+def say(words: str) -> None:
+    """One line of the night's log, out at once."""
+    sys.stdout.write(words + chr(10))
+    sys.stdout.flush()
+
+
+def stage(name: str) -> None:
+    """Name a stage of the night as it begins."""
+    say(f"night stage: {name}")
+
+
+def counted(lines: Iterable[Line], total: int, ask: Ask) -> tuple[Iterator[Line], Ask]:
+    """The lines and the ask to refresh them with: how many of total are done is said as they go,
+    and at the end the minutes they took and how many of those went on the ask."""
+    spent = [0.0]
+
+    def timed(line: Line, day: date) -> tuple[Bar, ...]:
+        began = time.monotonic()
+        try:
+            return ask(line, day)
+        finally:  # a refused ask took its time too
+            spent[0] += time.monotonic() - began
+
+    def each() -> Iterator[Line]:
+        stage(f"lines, {total} to refresh")
+        began = last = time.monotonic()
+        for done, line in enumerate(lines, 1):
+            yield line  # the caller has kept it when the next is asked for
+            now = time.monotonic()
+            if done < total and now - last >= COUNT_EVERY:
+                say(f"night: lines {done} of {total} after {round((now - began) / 60)} min")
+                last = now
+        took = round((time.monotonic() - began) / 60)
+        ending = f"{round(spent[0] / 60)} of them asking the archive"
+        say(f"night: lines {total} of {total} done in {took} min, {ending}")
+
+    return each(), timed
 
 
 def asked(
@@ -73,8 +114,7 @@ def asked(
             silent = 0
         got |= answers
         done += len(batch)
-        sys.stdout.write(f"broker: {done} of {len(want)} lines asked" + chr(10))
-        sys.stdout.flush()
+        say(f"broker: {done} of {len(want)} lines asked")
     return got
 
 
@@ -94,8 +134,7 @@ def tickets_first(
         late = [ln.symbol for ln in first if ln in parked or not _last_held(path, day, ln)]
         said = f"tickets' lines final: {len(first) - len(late)} of {len(lines)} lines of the night"
         said += f"; not final: {', '.join(late)}" if late else ""
-        sys.stdout.write(said + chr(10))
-        sys.stdout.flush()
+        say(said)
     rest = [ln for ln in lines if ln not in first]
     ask(rest)
     yield from rest
@@ -135,6 +174,7 @@ def retried(
     """The lines the pass did not reach, asked once more at the end of the night's work (the
     gateway's 03:00 restart falls inside it) in the seconds of asking the first pass left, those
     answered given to keep; then how many lines the broker did not answer, said."""
+    stage("the lines the broker missed")
     again = asked(day, away(top), broker, clock, left)
     for line, answer in again.items():
         if not isinstance(answer, Refused):
@@ -142,6 +182,7 @@ def retried(
     top = top | again
     lost = sum(isinstance(a, Refused) for a in top.values())
     gone = f", the gateway away for {len(away(top))}" if away(top) else ""
+    stage("the source audit")  # the night's next step
     return f"; {lost} lines the broker did not answer{gone}"
 
 
