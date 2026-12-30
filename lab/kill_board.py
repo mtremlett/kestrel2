@@ -192,6 +192,17 @@ class Record:
     yearly_turnover: float
     moves: Sequence[float]
     index_moves: Sequence[float]
+    ticket_closes: Sequence[float] = ()  #: a backtest's account of one share a line held
+
+
+def one_share_closes(prices: np.ndarray[Any, Any], held: np.ndarray[Any, Any]) -> list[float]:
+    """The account of one share of each line held over each night and nothing else, before costs:
+    days by lines; a day after holding none is flat."""
+    mine = held[:-1] > 0
+    before = np.where(mine, prices[:-1], 0.0).sum(axis=1)
+    worth = np.where(mine, prices[1:], 0.0).sum(axis=1)
+    gains = np.divide(worth, before, out=np.ones(len(before)), where=before > 0)
+    return [1.0, *np.cumprod(gains).tolist()]
 
 
 def death_file(strategy: str, backtest: Record, on: date) -> DeathFile:
@@ -234,18 +245,22 @@ DEATH_LINES_FILE = "death_lines.json"
 
 @dataclass(frozen=True)
 class Board:
-    """A strategy's four death lines, each carrying the day it was written."""
+    """A strategy's four death lines, each carrying the day it was written, and its tickets' fall
+    line, None until made."""
 
     fall: Deaths
     cost: CostLine
     turnover: TurnoverLine
     index: IndexLine
+    ticket: Deaths | None = None
 
 
 def _stored(board: Board) -> dict[str, dict[str, object]]:
     """The board as plain data, each day as text."""
     out: dict[str, dict[str, object]] = {}
     for name, line in asdict(board).items():
+        if line is None:
+            continue
         out[name] = {**line, "written": line["written"].isoformat()}
     return out
 
@@ -277,7 +292,18 @@ def kept(folder: Path, strategy: str) -> Board | None:
         _line(CostLine, data["cost"]),
         _line(TurnoverLine, data["turnover"]),
         _line(IndexLine, data["index"]),
+        _line(Deaths, data["ticket"]) if "ticket" in data else None,
     )
+
+
+def keep_ticket(folder: Path, strategy: str, line: Deaths) -> None:
+    """Keep the tickets' fall line beside the strategy's four, once: one kept is never
+    replaced."""
+    path = folder / DEATH_LINES_FILE
+    everything = _read(path)
+    if "ticket" not in everything[strategy]:
+        everything[strategy]["ticket"] = {**asdict(line), "written": line.written.isoformat()}
+        _keep(path, json.dumps(everything, indent=1, sort_keys=True))
 
 
 def unsized(folder: Path) -> list[str]:
