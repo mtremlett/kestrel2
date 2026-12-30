@@ -176,9 +176,10 @@ def join(
 KEPT_FILE = "pooled_kept.json"
 
 
-def _kept_key(listed: str, family: str) -> str:
-    """The three that name an asking: list, family, written set; never the first day."""
-    return f"{listed} | {family} | {pooled_sets.chosen(family)}"
+def _kept_key(listed: str, family: str, of: int) -> str:
+    """The asking's names: list, family, written set and the tries it was marked by (`of`), so a
+    line made under a smaller count is never read back as this one; never the first day."""
+    return f"{listed} | {family} | {pooled_sets.chosen(family)} | {of} tries"
 
 
 def over(
@@ -188,16 +189,19 @@ def over(
     first: date,
     joined: Callable[[str, pooled_search.Pooled], None] | None = None,
     keep: tuple[Path, str] | None = None,
+    of: int | None = None,
 ) -> str:
     """Read each line's bars, leave out one whose later days are unlike the rest's, say it all.
 
+    `of` is the tries the whole run marks every family by (none: this family's own).
     With `keep` (the file, the list's name) a family asked before says its kept line, marked
     "read before", and reads no price: the later years are read once."""
+    count = tries(family) if of is None else of
     store: dict[str, str] = {}
     if keep is not None:
         if keep[0].exists():
             store = json.loads(keep[0].read_text(encoding="utf-8"))  # bounded: one line a family
-        if (said := store.get(_kept_key(keep[1], family))) is not None:
+        if (said := store.get(_kept_key(keep[1], family, count))) is not None:
             return f"{said} (read before)"
     read = {line.symbol: bars_of(line) for line in lines}
     bare = [name for name, bars in read.items() if not bars]
@@ -205,7 +209,7 @@ def over(
     usual = Counter(later.values()).most_common(1)[0][0] if later else ()
     kept = {name: read[name] for name, when in later.items() if when == usual}
     left = [name for name in later if name not in kept]
-    got = run(family, kept, first)
+    got = run(family, kept, first, count)
     if joined is not None:
         joined(family, got)
     out = (
@@ -217,7 +221,7 @@ def over(
     if bare:
         out += f"; left out (no bars of that frame): {', '.join(bare)}"
     if keep is not None:
-        store[_kept_key(keep[1], family)] = out
+        store[_kept_key(keep[1], family, count)] = out
         keep[0].write_text(json.dumps(store, indent=1), encoding="utf-8")
     return out
 
@@ -233,24 +237,28 @@ def every(
     """Pool each written family the engine answers, name the rest, and total the tries."""
     for family in families:
         pooled_sets.chosen(family)
-    rows, done, total = [], 0, 0
+    answered = [family for family in families if family in cell.FAMILIES]
+    total = sum(tries(family) for family in answered)  #: every family of the run marked by all
+    rows = []
     for family in families:
         if family in cell.FAMILIES:
-            rows.append(over(family, lines, bars_of, first, joined, keep))
-            done, total = done + 1, total + tries(family)
+            rows.append(over(family, lines, bars_of, first, joined, keep, of=total))
         else:
             rows.append(f"{family}: not answered, the engine cannot yet run it, not run")
     rows.append(
-        f"pooled {done} of {len(families)} written families over {len(lines)} lines, "
+        f"pooled {len(answered)} of {len(families)} written families over {len(lines)} lines, "
         f"{total} tries in all"
     )
     return "\n".join(rows)
 
 
-def run(family: str, lines: Mapping[str, Sequence[Priced]], first: date) -> pooled_search.Pooled:
-    """Score every book against the luck mark the count of tries sets; the tries told are all."""
+def run(
+    family: str, lines: Mapping[str, Sequence[Priced]], first: date, of: int | None = None
+) -> pooled_search.Pooled:
+    """Score every book against the luck mark the count of tries sets (`of`, none: this family's
+    own); the tries told are all."""
     scored = books(family, lines, first)
-    count = tries(family)
+    count = tries(family) if of is None else of
     mark = judge_tries.mark(count)
     days = {k: rows.mean(axis=0) for k, rows in scored.items()}
     finds = tuple(k for k, d in days.items() if d.std() > 0 and judge_luck.stand(d) >= mark)
