@@ -824,7 +824,9 @@ def test_a_row_of_london_funds_is_answered_on_london_sessions(cards: Path, store
 
 
 @pytest.mark.parametrize("fund", ["SPY", "SHY"])
-@pytest.mark.parametrize(("lost", "said"), [(slice(-40, -39), "lacking"), (slice(-9, None), "ends")])
+@pytest.mark.parametrize(
+    ("lost", "said"), [(slice(-40, -39), "lacking"), (slice(-9, None), "ends")]
+)
 def test_a_london_row_waits_for_a_new_york_series_with_a_hole(
     cards: Path, store: Store, fund: str, lost: slice, said: str
 ) -> None:
@@ -843,7 +845,7 @@ def test_a_london_fund_whose_rule_reads_new_york_alone_is_answered(
 ) -> None:
     """A London fund bought on a New York fund's closes is judged on London's sessions, and that
     fund's own hole is refused too."""
-    _write(cards, "l2", fund="VUSA", fill="same_close", more='reads = ["GLD"]')
+    _write(cards, "l2", fund="VUSA", fill="same_close", more='signal = "GLD"')
     _london(store)
     fed = card_board.read("l2", store)
     assert fed.days == venues.sessions("LSE", fed.days[0], LAST)
