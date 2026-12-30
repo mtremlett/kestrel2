@@ -13,6 +13,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -331,10 +332,11 @@ def failed(folder: Path, why: str) -> None:
 
 def main(home: Path, env: Mapping[str, str], words: Sequence[str] = ()) -> int:
     """THE COMMAND, `python -m desk.t212_watch`; COMPARE only sets two stop ways side by side."""
-    lines, path = {ln.isin: ln for ln in POLLED_LINES if ln.isin}, home / bars.LIVE
+    lines = {ln.isin: ln for ln in POLLED_LINES if ln.isin}
+    daily = partial(bars.daily, home / bars.LIVE)
     if list(words) == ["COMPARE"]:
         held = [ln for ln in POLLED_LINES if ln.isin]  #: two lines may share one ISIN
-        sys.stdout.write(t212_ways.compared(held, lambda ln: bars.daily(path, ln)))
+        sys.stdout.write(t212_ways.compared(held, daily))
         return 0
     now, folder, post = datetime.now(UTC), home / WATCH_HOME, messenger.telegram(env)
     try:
@@ -343,15 +345,8 @@ def main(home: Path, env: Mapping[str, str], words: Sequence[str] = ()) -> int:
         sys.stdout.write(f"{LOOKS_FAILED}: {err}\n")
     try:
         client = t212.Client(t212.Side.LIVE, t212.keys(env, home / t212.KEY_FILE))
-        unplanned = watch(
-            folder,
-            client,
-            lines,
-            lambda ln, span: store_bars(home, ln, span, now),
-            lambda ln: bars.daily(path, ln),
-            post,
-            now,
-        )
+        read = partial(store_bars, home, now=now)
+        unplanned = watch(folder, client, lines, read, daily, post, now)
     except (t212.Refused, ValueError, *UNREAD) as err:
         failed(folder, str(err))
         raise
