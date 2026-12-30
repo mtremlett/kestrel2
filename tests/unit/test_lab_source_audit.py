@@ -78,4 +78,4 @@ def test_under_98_in_100_is_red_though_every_exception_is_refused(tmp_path: Path
         fallbacks.keep(path, line, SESSION, bars.Source.ARCHIVE, ["ibkr: no such line"])
     green, said = source_audit.audit(path, DAY, LINES)
     assert not green and "48 of 50 daily bars from IBKR, 96.0 in 100" in said
-    assert "no refusal on record" not in said, "red by the share alone"
+    assert ", no refusal on record:" not in said, "red by the share alone"

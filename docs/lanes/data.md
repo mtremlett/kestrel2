@@ -528,3 +528,9 @@ refused or not kept is named "not final". A ticket fund that is not a line of th
 copy in the later stage. Options: ask it early too (rejected: the final count is of night lines).
 The London funds' judging moved to lab/universe_london.py (lab/universe.py had its third fix in two
 days, so it had to get shorter); the archive is still asked only from lab/universe.py, the writer.
+
+## 30 Dec: the night counts what of the last thirty sessions is still to be asked (RB-1181)
+"The broker's" means `audit.BROKERS`, as `backfill AGAIN` reads it, so the count and the asking
+agree (the other option, live IBKR only, would count the old desk's broker bars as free). It only
+says: green and red are unchanged. The broker-silence ruling handed again, under his "always go
+with recommended": already on main (pattern 15's twin line, its test), so nothing was built.
