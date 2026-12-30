@@ -22,6 +22,7 @@ import hashlib
 import importlib
 import os
 import sys
+import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime
@@ -657,6 +658,26 @@ def _in_turn(
     return copies, others
 
 
+def _timed(stage: str, run: Callable[[], str]) -> str:
+    """Run one of the night's closing stages and say how many whole seconds it took."""
+    began = time.monotonic()
+    said = run()
+    universe_broker.say(f"night: {stage} took {round(time.monotonic() - began)} s")
+    return said
+
+
+def _noon_and_members(
+    live: Path,
+    day: date,
+    noon: Callable[[Path], str] | None,
+    listed: Callable[[date], str] | None,
+) -> str:
+    """The night's last stage: the pound's noon rates, then the members by date."""
+    universe_broker.stage("noon rates and members")
+    rates = f"; {noon(live)}{pound_gaps(live, day)}" if noon else ""
+    return rates + (f"; {listed(day)}" if listed else "")
+
+
 def nightly(
     data: Path,
     day: date,
@@ -695,7 +716,8 @@ def nightly(
         late = functools.partial(_late, data / bars.LIVE, day)
         said += universe_broker.retried(day, top, broker, late, left - spent[0])
         universe_broker.say(f"night: the broker's asks took {round(spent[0])} s")
-        said += f"; {source_audit.audit(data / bars.LIVE, day, lines)[1]}"
+        audit = functools.partial(source_audit.audit, data / bars.LIVE, day, lines)
+        said += "; " + _timed("the source audit", lambda: audit()[1])
     names = sorted(f"{line.venue}:{line.symbol}" for line in lines)
     finger = hashlib.sha256(" ".join(names).encode()).hexdigest()[:12]
     sizes = " ".join(f"{name}={len(found)}" for name, found in LISTS.items())
@@ -704,9 +726,8 @@ def nightly(
     _note_leavers(home, day, names)
     said += _leavers_told(home, day, names)
     (home / "REFLECTS.txt").write_text(chr(10).join((*held, "")), encoding="utf-8")
-    universe_broker.stage("noon rates and members")
-    said = f"{said}; {noon(data / bars.LIVE)}{pound_gaps(data / bars.LIVE, day)}" if noon else said
-    return f"{said}; {listed(day)}" if listed else said
+    last = functools.partial(_noon_and_members, data / bars.LIVE, day, noon, listed)
+    return said + _timed("noon rates and members", last)
 
 
 #: A page's note lacking only named funds' dividend-added series (RB-857), around their names.
