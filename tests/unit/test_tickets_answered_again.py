@@ -16,6 +16,7 @@ MADE: Mapping[str, object] = {
     "verdict": "paper trial",
     "rungs": RUNGS,
     "ladder": "e3ab",
+    "row": "1f0c",
     "told": {"gain": 0.0327},
     "judged": "2025-11-10",
 }
@@ -27,6 +28,7 @@ ALIKE = {
 CHANGED: tuple[Mapping[str, object], ...] = (
     {"verdict": "refused"},
     {"ladder": "ffd9"},
+    {"row": "9d2a"},
     {"rungs": RUNGS | {"luck": [True, 3.2, 3.16]}},
     {"rungs": {"costs": RUNGS["costs"]}},
     {"rungs": RUNGS | {"crash": [True, 0.03, 0.2]}},

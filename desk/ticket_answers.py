@@ -156,6 +156,10 @@ def unlike(root: Path, given: Handed, one: Ticket, day: date) -> tuple[str, Bloc
         return f"its own prices were late, its lines are those of {one.late}", Blocker.UNREAD
     new = given.newest.get(one.strategy, {})  #: judged again alike: no day or figure counts
     was, now = ({k: v[0] for k, v in a.get("rungs", {}).items()} for a in (one.answer, new))
-    if new and was == now and all(new.get(k) == one.answer.get(k) for k in ("verdict", "ladder")):
+    if (
+        new
+        and was == now
+        and all(new.get(k) == one.answer.get(k) for k in ("verdict", "ladder", "row"))
+    ):
         return None
     return "its newest answer is not the one its ticket was made on", Blocker.GATE
