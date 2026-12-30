@@ -38,6 +38,7 @@ from collections.abc import Iterable
 from fnmatch import fnmatch
 from pathlib import Path
 
+import pytest
 from test_guards import _budget, manifest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -47,9 +48,20 @@ MODULE = re.compile(r'"([^"]+)" = ".*"')
 LEDGERS = ("docs/PLAN.md", "docs/STATUS.md", "docs/SCOREBOARD.md")
 #: Whose a ledger is, is not the lane wall's question; every lane writes its decisions here.
 SHARED = (*LEDGERS, "docs/DECISIONS.md")
+#: the recorded halting days pass beside any lane's claim (RB-842, his yes 29 Dec, O904)
+HALTING_RECORD = "lab/halting_replays.json"
 MAX_NET_PRODUCT_LINES = 300
 NOTE = re.compile(r"\{((?:id|outcome|files|after|waits|check|evidence|goal):[^{}]*)\}")
 KEYS = ("id", "outcome", "files", "after", "waits", "check", "evidence", "goal")
+#: what a new card's note says of it too (O909, 29 Dec), each a value of its kind: the runner
+#: writes one its writer left out
+SAID = {
+    "row": re.compile(r"RB-\d+|none"),
+    "priority": re.compile(r"urgent|high|medium|low|normal"),
+    "risk": re.compile(r"money|guard|code|docs"),
+    "size": re.compile(r"[SML]"),
+    "model": re.compile(r"haiku|sonnet|opus"),
+}
 #: the goal a box serves, its value exactly one of these: a number's own work, or work enabling it
 GOALS = ("FL", "AG", "enabler")
 #: the two numbers a box may serve (his ruling, Thu 10 Dec): FIRST-LIGHT or the A-GATE
@@ -156,7 +168,7 @@ def test_a_lane_changes_only_its_own_files() -> None:
         path
         for path in _changes()
         if path not in SHARED
-        and path != fragment
+        and path not in (fragment, HALTING_RECORD)
         and not any(fnmatch(path, p) for p in (*owned, *was))
     )
     assert not foreign, (
@@ -166,6 +178,30 @@ def test_a_lane_changes_only_its_own_files() -> None:
     if fragment in _changes():
         wrong = _module_lines_only(fragment, base)
         assert not wrong, f"the {lane[1]} lane may only register or fold away modules: {wrong}"
+
+
+@pytest.mark.parametrize("lane", sorted(manifest()["lanes"]))
+def test_the_halting_record_passes_beside_any_lanes_claim(
+    lane: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(globals(), "_branch", lambda: f"lane/{lane}-x")
+    monkeypatch.setitem(globals(), "_changes", lambda: {"lab/halting_replays.json": (1, 1)})
+    test_a_lane_changes_only_its_own_files()
+
+
+@pytest.mark.parametrize("other", ["lab/halting_replay.py", "lab/halting_replays.json.bak"])
+def test_the_halting_record_lets_no_other_file_through(
+    other: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lanes = [n for n in manifest()["lanes"] if not any(fnmatch(other, p) for p in _owned(n))]
+    assert lanes
+    changed = {"lab/halting_replays.json": (1, 1), other: (1, 1)}
+    monkeypatch.setitem(globals(), "_changes", lambda: changed)
+    for lane in lanes:
+        monkeypatch.setitem(globals(), "_branch", lambda lane=lane: f"lane/{lane}-x")
+        with pytest.raises(AssertionError) as refused:
+            test_a_lane_changes_only_its_own_files()
+        assert f"may not change ['{other}']" in str(refused.value)
 
 
 def _settled(changed: Iterable[str], kept: dict[str, dict[str, str]]) -> list[str]:
@@ -249,7 +285,7 @@ def _notes(plan: str) -> list[dict[str, list[str]]]:
         fields: dict[str, list[str]] = {}
         for part in note.split(";"):
             key, sep, value = part.partition(":")
-            assert sep and key.strip() in KEYS, f"bad note {{{note}}}"
+            assert sep and key.strip() in (*KEYS, *SAID), f"bad note {{{note}}}"
             fields[key.strip()] = [v.strip() for v in value.split(",") if v.strip()]
         assert len(fields.get("id", [])) == 1 and ID.fullmatch(
             fields["id"][0]
@@ -259,10 +295,24 @@ def _notes(plan: str) -> list[dict[str, list[str]]]:
         assert not bad, f"a box waits on a request, a date or operator, not {bad}: {{{note}}}"
         odd = [c for c in fields.get("check", []) if not CHECK.fullmatch(c)]
         assert not odd, f"a check is a test id, tests/<file>.py::test_<name>, not {odd}: {{{note}}}"
+        told = {k: fields[k] for k in SAID if k in fields}
+        wrong = [k for k, v in told.items() if not v or not all(map(SAID[k].fullmatch, v))]
+        assert not wrong, f"not a value of {wrong}: {{{note}}}"
         goal = fields.get("goal")
         assert goal is None or goal in [[g] for g in GOALS], f"a goal is one of {GOALS}: {{{note}}}"
         notes.append(fields)
     return notes
+
+
+def test_a_cards_note_says_its_row_and_its_size_in_known_words_alone() -> None:
+    """O909, 30 Dec: the runner wrote five more fields into each new card's note, this test
+    knew none of them, and no card of any lane could land for four hours."""
+    note = "- [ ] A box {id: money-x; files: desk/x.py; row: RB-12; priority: urgent; risk: money"
+    said = _notes(f"{note};\n  size: S; model: haiku}}\n")
+    assert (said[0]["row"], said[0]["model"]) == (["RB-12"], ["haiku"])
+    for bad in ("size: huge", "model: gpt", "size:", "colour: red"):
+        with pytest.raises(AssertionError):
+            _notes(f"{note}; {bad}}}\n")
 
 
 def test_the_books_notes_can_be_handed_out() -> None:

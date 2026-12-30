@@ -20,7 +20,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import Context, Decimal
 from enum import Enum
 from typing import BinaryIO, Generic, TypeVar, cast
 
@@ -71,12 +71,8 @@ MAX_ORDERS = (STEP_SECONDS - STEP_MARGIN - OTHER_SECONDS) // (FILL_SECONDS + CLO
 ACCOUNTS, READY, NEWS, STATUS = "15", "9", "4", "3"
 HOLDING, HOLDINGS_END, ORDER, ORDERS_END = "61", "62", "5", "53"
 FILL, FEE = "11", "59"  #: a fill, and the broker's note of its fee (read in desk/reports.py)
-START, ASK_HOLDINGS, ASK_ORDERS, ASK_BARS = (
-    71,
-    61,
-    16,
-    20,
-)  #: what the desk sends: none places an order
+#: What the desk sends: none places an order.
+START, ASK_HOLDINGS, ASK_ORDERS, ASK_BARS = 71, 61, 16, 20
 ASK_TRADES, STOP_TRADES = 1, 2  #: the question of a line's every trade, and its end
 READ_ONLY = frozenset(
     {START, ASK_HOLDINGS, ASK_ORDERS, ASK_BARS, ASK_TRADES, STOP_TRADES}
@@ -120,6 +116,9 @@ CANCELLED = "202"  #: its notice that an order was cancelled
 #: The codes that are news of the link (read by the fault plays of SimCity, never a second list).
 LINK = frozenset(c for c, k in ANSWERS.items() if k in (Kind.LINK_DOWN, Kind.LINK_BACK))
 Send = Callable[[bytes], object]  #: what puts the desk's bytes on the connection
+#: A stop's level is read to twelve digits, finer than any price step: the gateway's own arithmetic
+#: leaves a stray tail beyond them (29 Dec, ISF: 957.9000000000001 for a stop placed at 957.9).
+LEVEL_DIGITS = Context(prec=12)
 PLAIN = re.compile("-?[0-9]+([.][0-9]+)?")  #: a number as the gateway writes one
 T = TypeVar("T")
 
@@ -323,7 +322,7 @@ def _order(fields: list[str], states: Mapping[str, tuple[str, Decimal]]) -> Rest
     head = (broker_id, its, client, only(account), symbol, action, number(shares, fields), kind)
     if broker_id not in states:
         raise ValueError(f"an order the broker told no state of, by its id for it: {broker_id}")
-    at = number(level, fields) if kind == "STP" else None
+    at = LEVEL_DIGITS.plus(number(level, fields)) if kind == "STP" else None
     return Resting(*head, contract, ref, *states[broker_id], at)
 
 

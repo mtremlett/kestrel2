@@ -1,5 +1,5 @@
-"""RB-1181 (O901, 29 December 2026): a US share the desk does not poll is priced by the broker
-and stored as the broker's, and a day the archive has to fill keeps the broker's words. The real
+"""RB-1181 (O901, 29 December 2026): the broker prices a share the desk does not poll (see
+test_history_unpolled.py), and a day the archive has to fill keeps the broker's words. The real
 history reader runs end to end; only the socket to the paper gateway is played."""
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from desk import backfill, bars, fallbacks, history, keeper, paper
-from desk.lines import POLLED_LINES, Line
+from desk.lines import Line
 from desk.store import Answer, Bar, Refused
 
 SHARE = Line("KO", "US", "USD", 1)  #: a research share: not one of the lines the desk polls
@@ -100,21 +100,6 @@ def _archived(_line: Line, day: date) -> tuple[Bar, ...]:
 
 def _asks(home: Path) -> backfill.Asks:
     return backfill.ordered(backfill._broker(home, NOW), _archived)
-
-
-def test_an_unpolled_us_share_is_priced_by_the_broker_and_stored_as_the_brokers(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    assert SHARE.symbol not in {line.symbol for line in POLLED_LINES}
-    _play(monkeypatch)
-    got = history.daily(NOW, tmp_path)([SHARE], DAY + timedelta(1))[SHARE]
-    assert not isinstance(got, Refused), got
-    assert [(b.day, b.close) for b in got] == [(DAY, Decimal("70.5"))]
-    path = tmp_path / "long.db"
-    wrote, named = backfill.fill(path, [(SHARE, DAY)], _asks(tmp_path), NOW.date())
-    assert (wrote, named) == ([f"KO {DAY}: {bars.Source.IBKR.value}"], [])
-    assert bars.by_day(path, SHARE) == {DAY: bars.Source.IBKR}
-    assert not fallbacks.read(path)
 
 
 def test_a_london_share_comes_in_pounds_and_one_unreadable_listing_stops_no_other(

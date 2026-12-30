@@ -2,14 +2,12 @@
 
 The rungs lane's own decisions, each a dated `###` entry saying what was decided, the options, why, and the evidence; newest last. Only this lane's scribe writes here, so no other lane's pull request touches these lines. Held to a size a session reads whole
 (`BUDGET.json`, `max_lines_per_lane_doc`): when it is full, the scribe folds the oldest settled entries into one short summary entry; git keeps every word. ## Decisions
-
 ### 2026-11-13 to 22 Nov — folded: the first rungs and the lane's early boxes (#65-#1587)
 Settled entries folded by the scribe (git keeps every word); each is one decision per box, all taken as the recommended option under his standing ruling of 13 November:
 - **Luck, trials, deflated Sharpe (#98, #91):** a chance multiplied by every trial, one 5% test across the set, bands 0.90 and 0.50, a yearly Sharpe above 2 flagged, one register of every trial ever tried (a dropped candidate stays counted); the test is fixed before any result.
 - **Folds, plateaus, regimes, failing fairly (#79, #107, #109, #112):** in- and out-of-sample side by side, the verdict on the worst fold, each fold a trial then; the centre of a plateau, never a lone peak; a one-regime specialist kept for its regime and tagged outside; too few trades is "not enough evidence", no trades a fault in the test.
 - **Costs, reproduction, promotion, market, bets (#115, #120, #127, #131, #136, #139, #141, #143, #149, #169, #186, #195):** each leg charged by the desk's one cost model at its own day's rate; a published rule run on its author's market and period; a replication stands in for the book's figure, labelled second hand; promotion only on a ladder pass with a kill condition; the edge judged against the market risk taken; clusters of lines as independent bets; the box handed out no more while blocked (build nothing while it waits).
 - **Cash hurdle, RSI blocks, rung costs (#3200-#3226):** bills simple annual/365 by month; RSI_MOMENTUM_EMA one class for its second exit; rung costs follow the desk's rates, the planted-edge test re-derived, never re-seeded.
-
 ### 2026-11-14 to 16 — folded: registries, shuffle, Monte Carlo, pooled folds, failed-cell retry, set EPON, rungs 1-11, clustered trials (#218-#384, R-RUNNER-126, -137, -165, -169)
 Settled entries folded by the scribe (git keeps every word): wiring tests for the ladder's registries each driven against a planted break; the shuffle rung and the verdict's one home; Monte Carlo and its command; folds pooled over lines with a rule's hash in a trial's name; the verdict refusing a step of units or a short history. Each taken as the recommended option.
 - Settled: a failed cell is retried when its key changes; EPON and its eponymous files; kept rates and the published book; measures that never gate; folds pooled with the author's figure handed in; the ladder on all cores; the stop's extra trade; the spec book's first blocks; the rung map and registry; rungs 1-5, 8, 9, 11 and the deflated Sharpe proven alone; the pool's unit and a clean stop. Git keeps every word.
@@ -780,6 +778,8 @@ Options: (a) sum each rule's percent of its own capital, (b) sum pounds a day ov
 - 29 Dec, g622 in two files (rungs-first-close-under-the-60-day-average-rows): its card's test name is the lane's only beside `lab/under_average.py`, and the one list takes parts only from a `block_own_` file. Options: (a) rule in the one, parts' table in the other; (b) widen the lane in `manifest.toml` (his alone). Took (a). Check: `test_a_lane_changes_only_its_own_files`.
 ### 2026-12-29 — the day a Turtle paper trade ends (rungs-turtles-first-system-rows, RB-1119)
 - Turtles' first system, 29 Dec (#8659): the box said the day a paper trade ends opens none and counts from the day after; the blind review blocked it. Options: (a) keep that and disclose it; (b) on that day open the other side's breakout and judge an upward buy by a downward trade's result. Took (b): the order the prices must have traded in; the same side again stays unopened.
+### 2026-12-29 — a gain before costs (rungs-every-answer-tells-its-gain-before-and-after-costs)
+- "The same holdings": (a) the same weights booked again at no cost, whole shares sized on the money then there; (b) the costed book's share counts repriced free, a second book. Took (a): one book code (canon B2); "costs took" holds a little sizing. Check: `test_every_answer_tells_its_gain_before_and_after_costs_and_that_they_are_assumed`.
 
 ### 2026-12-29 — the pot's list, frozen and judged once (rungs-pot-list-frozen-before-it-is-judged-once)
 - The command takes the data home from `KESTREL2_DATA`, so on the desk's PC it refuses until a list is
@@ -791,3 +791,10 @@ Options: (a) sum each rule's percent of its own capital, (b) sum pounds a day ov
 - A figure naming a signal line and a warm line: (a) refuse it; (b) ignore the warm bars. Took (a):
   his 13 Nov "please always go with recommended". Check:
   `test_signals_read_on_one_line_are_filled_on_the_market_the_author_held`.
+### 2026-12-29 — old answers from the mix (rungs-old-answers-from-the-mix-told-as-unproven, RB-1159)
+- Which kept answers are a catalogue rule's from the mix? His 13 Nov ruling: "please always go with recommended". Options: (a) every name the mix can be asked (`judge_catalogue.lacks` says none) but the four house ones and Grimes's ten, machinery tests under their own label; (b) only rules whose facts name another market. Took (a): no facts file is on main, so no rule is yet known to have the mix for its market. Only the telling changes; the kept rows and the paper desk's reading do not. Check: `test_a_rules_answer_from_the_ten_fund_mix_is_told_and_counted_as_unproven`.
+### 2026-12-29 — `freeze NAME...` on the command line (RB-1175)
+- (a) add it, keep main's forms (`times_true_costs`); (b) rebuild as `keep`. Took (a): 13 Nov
+  "always go with recommended". `test_criterion_three_reads_the_frozen_lists_kept_verdict`.
+### 2026-12-29 — a paper strategy past a death line (rungs-strategy-past-its-death-line-loses-its-ticket)
+- Judged: (a) every strategy with an answer, as the nightly note reads them; (b) tonight's tiers alone. Took (a), his 13 Nov "please always go with recommended". NOT DONE: a ticket's own buys (order ids front "inc_board ") are not read yet, only named; reading them needs London prices in tests/unit/test_card_ticket.py's planted store, a file no lane owns. Check: `test_a_dear_paper_account_is_stopped_for_good`.

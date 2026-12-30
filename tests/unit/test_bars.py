@@ -149,8 +149,8 @@ def test_a_short_call_never_loses_a_held_day_a_change_is_corrected_and_a_withdra
             ("0.1000", "archive", "IBKR paper")
         ]
     with bars.writing(store) as round_:
-        round_.daily(US, days[5:6])  # a bar for a withdrawn day brings it back
-    assert days[5] in bars.daily(store, US)
+        round_.daily(US, [other := replace(days[5], volume=7)])  # another answer: back
+    assert other in bars.daily(store, US)
 
 
 def test_a_store_made_before_withdrawals_is_read_and_gains_the_table(tmp_path: Path) -> None:
