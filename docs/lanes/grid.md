@@ -757,11 +757,6 @@ docs/PLAN.md, neither this lane's; not done, left to the runner.
 A family asked again is told the kept line with the most tries, if that is at least the count
 asked; a line kept without a count was marked by the family's own.
 
-Ruling taken for him, his words "always go with recommended": restart the grid week job on a
-clone at current main, then date grid-week's wait restart plus seven days. Not done here: no lane
-session may touch the runner's folder or a scheduled task, docs/PLAN.md is not a lane's to edit,
-and it holds no grid-week box or wait today. The restart stays runner ops'.
-
 ## London rows: what trades at what price (30 Dec 2026, card grid-row-may-hold-london-funds-recut)
 
 Decided by the GRID lane under his standing ruling, "always go with recommended". A London row's
@@ -798,3 +793,8 @@ grid-london-paying-funds-kept-from-own-prices: only the writers in `test_one_pri
 the archive, none GRID's; adding one loosens a guard. For DATA, built, not test-run, on
 `lane/grid-1230-165731-s7`; settle it against `keep_london_adjusted`, which writes the same names.
 grid-week, again ("always go with recommended"): not done, runner ops'.
+
+### 2026-12-30 — which London funds are answered (card grid-london-funds-answered-are-counted)
+
+A London fund is a London line of the desk's lists paying no purchase tax (a share is refused by
+name). With no history database the command says it could not tell, never "none".
