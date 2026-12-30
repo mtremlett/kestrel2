@@ -5,14 +5,12 @@ one line of answer and a code, 0 when all is well:
     python -m desk.running --preflight  the morning's pre-flight: READY, or what is not
     python -m desk.running --rehearse   a whole trading day lived again, the markets shut
 
-All is kept in `desk` under the folder KESTREL2_DATA names. The doors: the price store
-(`keeper.saved`), the pounds per dollar (`rates`), and the pre-flight (`preflight`), which
-sends no order and checks his phone, the Gateway, the kill switch, the account against the
-book, the bars, the pound and any halt (on paper a red warns and stops no buy, O848).
-THE REHEARSAL (`rehearse`) lives the last session again on a record of its own, at the paper
-Gateway, only on a day no market trades: nothing it sends can fill, and the account's own
-holdings and orders are never sold, cancelled or moved. GO only if every step and record
-was made and the account is as found."""
+All is kept in `desk` under KESTREL2_DATA. The doors: the price store (`keeper.saved`), the
+pounds per dollar (`rates`), and the pre-flight (`preflight`): no order, a check of his phone,
+the Gateway, the kill switch, the account against the book, the bars and the pound (on paper
+a red warns and stops no buy, O848). THE REHEARSAL (`rehearse`) lives the last session again
+on its own record, at the paper Gateway, only on a day no market trades: nothing it sends can
+fill, and the account's holdings and orders are never sold, cancelled or moved."""
 
 from __future__ import annotations
 
@@ -57,7 +55,9 @@ from desk import (
 from desk import conformance_tape as tape
 from desk import day as days
 from desk.bars_read import one_pass
-from desk.command_names import CAPITAL, PREFLIGHTS, ROOT
+from desk.command_names import CAPITAL as CAPITAL
+from desk.command_names import PREFLIGHTS as PREFLIGHTS
+from desk.command_names import ROOT as ROOT
 from desk.command_parts import POUND as POUND
 from desk.command_parts import POUND_LOG as POUND_LOG
 from desk.command_parts import Found as Found
