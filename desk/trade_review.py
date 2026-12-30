@@ -8,7 +8,7 @@ from decimal import Decimal
 from itertools import takewhile
 from pathlib import Path
 
-from desk import book, book_parts2, intraday, lines, orders
+from desk import book, book_fills, book_parts2, intraday, lines, orders
 from desk.book_fills import RoundTrip
 from desk.broker import Fill
 from desk.orders import Order, Sale
@@ -158,17 +158,14 @@ def _over_sized(row: list[str], parts: list[Fill]) -> tuple[Decimal, Decimal] | 
     return over, model.spread + model.slippage
 
 
-def _past_lines(fills: Iterable[Fill], buy: Fill) -> tuple[str, ...]:
-    """A desk buy opening a line past the most it may hold; test trades are not counted."""
-    shares, opener = Counter[str](), dict[str, str]()
-    for fill in takewhile(lambda f: f != buy, fills):
-        if shares[fill.symbol] <= 0:
-            opener[fill.symbol] = fill.order_id
-        shares[fill.symbol] += fill.quantity
-    held = +shares  #: the lines with shares still to sell
-    full = sum(not orders.is_zoo(opener[s]) for s in held) >= orders.HOLDINGS
-    new = buy.symbol not in held and not orders.is_zoo(buy.order_id)
-    return ("lines held",) if full and new else ()
+def _past_lines(ledger: Iterable[Fill], buy: Fill) -> tuple[str, ...]:
+    """A desk buy opening a line past the most it may hold, by the shares the gate counts: each
+    side's own (book_fills._hold), so a test trade's on the same line are never the desk's."""
+    desk, before = book_fills.Side.DESK, list(takewhile(lambda f: f != buy, ledger))
+    _, shares, _ = book_fills._hold(({}, Counter(), []), before)
+    held = {symbol for (symbol, side), n in shares.items() if side is desk and n > 0}
+    new = book_fills.side_of(buy.order_id) is desk and buy.symbol not in held
+    return ("lines held",) if new and len(held) >= orders.HOLDINGS else ()
 
 
 def judged(root: Path, sale: Fill, buy: Fill) -> ReviewLine | None:

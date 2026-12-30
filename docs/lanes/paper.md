@@ -795,6 +795,6 @@ Each fill keeps its rule and author credit (RB-489), not cut for length; New Yor
 fill. Named `fill <id> <id>`, so a line not taken goes again under its own name.
 ### 2026-12-29 — untried London kinds (RB-1115): a line is one: geared, dollars, else plain
 ### 2026-12-29: a buy that was one line too many (RB-795)
-Desk lines held before the buy, each by its opening order. Test trades' lines and buys are not
+Lines with desk shares before the buy, split from test trades' as the gate does: theirs are not
 counted (option: hold a test buy to its own twenty; the card asks for the desk number). The note
 says "other limits". Check: `tests/unit/test_trade_review_lines.py`.
