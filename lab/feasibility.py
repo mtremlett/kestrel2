@@ -31,7 +31,8 @@ NEEDED = 3  #: ladder-passed rules asked before A-GATE paper
 POUNDS_A_DAY = Decimal(100)  #: the A-GATE's average net pounds a day (AG-01)
 TARGET = POUNDS_A_DAY / CAPITAL * 100  #: the same as a percent a day of the desk's capital
 GATE_DRILL_DAYS = 30  #: a drill counts for this long (G2 (5))
-POT_RANGE = Path("judge", "pot_range.json")  #: the pounds a day expected, written once
+#: the lowest and highest gain expected over the sixty, per cent of `CAPITAL`, written once
+POT_RANGE = Path("judge", "pot_range.json")
 #: the cost of every paper fill but the zoo's beside the model's, as lab.slippage keeps it
 POT_COST = Path("desk", "fill_costs_pot.json")
 POT_COSTS = 2  #: the pot is judged paying at least this many times the true costs (G2 (3))
@@ -257,32 +258,36 @@ def _range(data: Path) -> tuple[Decimal, Decimal, date] | None:
     text = path.read_text(encoding="utf-8")  # bounded: one range, written once
     try:
         row = json.loads(text)
-        low, high = Decimal(row["low"]), Decimal(row["high"])
+        low, high = Decimal(row["low_percent"]), Decimal(row["high_percent"])
         return low, high, date.fromisoformat(row["written"])
     except (ValueError, KeyError, TypeError, InvalidOperation) as bad:
         raise ValueError(f"{path.name}: not a range: {bad!r}") from bad
 
 
 def _predicted(data: Path, run: streak.Streak, records: Sequence[day.Record]) -> Criterion:
-    """Criterion four: the sixty met, their mean pounds a day inside the range written before
-    them, and the fills' cost within the model's limit; all that is wanting is named."""
+    """Criterion four: the sixty done, the pot's gain over them inside the range written before
+    the first, and the fills' cost within the model's limit; all that is wanting is named."""
     wants: list[str] = []
     told = _range(data)
+    #: the sessions after FIRST-LIGHT, the latest sixty at most, end the records
+    sessions = records[len(records) - run.after :]
     if told is None:
         said = "no range is written"
         wants.append("a written range")
     else:
         low, high, written = told
-        said = f"range {low} to {high} pounds a day, written {written}"
+        said = f"range {low} to {high} per cent of the capital, written {written}"
+        if sessions and written >= sessions[0].day:
+            wants.append(f"a range written before the first session, {sessions[0].day}")
     if not run.sixty_met:
         wants.append("the sixty sessions")
     elif told is not None:
-        #: the sessions after FIRST-LIGHT end the records; met, each has its profit
-        gains = [r.profit for r in records[-run.after :] if r.profit is not None]
-        mean = sum(gains, Decimal(0)) / len(gains)
-        said += f", mean {mean:.2f}"
-        if not told[0] <= mean <= told[1]:
-            wants.append("a mean inside the range")
+        #: sixty met, each session has its profit
+        profits = (r.profit for r in sessions if r.profit is not None)
+        gain = sum(profits, Decimal(0)) / CAPITAL * 100
+        said += f", gain {gain:.4f}"
+        if not told[0] <= gain <= told[1]:
+            wants.append("a gain inside the range")
     path = data / POT_COST
     text = path.read_text(encoding="utf-8") if path.exists() else None  # bounded: one record
     verdict = None if text is None else json.loads(text)["verdict"]
@@ -293,19 +298,20 @@ def _predicted(data: Path, run: streak.Streak, records: Sequence[day.Record]) ->
     return Criterion("paper as predicted", not wants, why)
 
 
-def write_range(data: Path, low: str, high: str, today: date) -> None:
-    """Keep the pounds a day expected of the pot, once, before the sixty sessions begin."""
+def write_range(data: Path, low: str | Decimal, high: str | Decimal, today: date) -> None:
+    """Keep the gain expected of the pot over the sixty sessions, in per cent of `CAPITAL`,
+    once, before any of them has counted."""
     try:
         ends = Decimal(low), Decimal(high)
     except InvalidOperation as bad:
-        raise ValueError(f"not pounds: {low} {high}") from bad
-    if not all(end.is_finite() for end in ends) or ends[0] >= ends[1]:
-        raise ValueError(f"the low must be under the high, got {low} {high}")
-    if streak.count(day.records(data / "desk")).after:
-        raise ValueError("a session after FIRST-LIGHT is on record: too late to write a range")
+        raise ValueError(f"not per cent: {low} {high}") from bad
+    if not all(end.is_finite() for end in ends) or ends[0] > ends[1]:
+        raise ValueError(f"the low must not be over the high, got {low} {high}")
+    if streak.count(day.records(data / "desk")).after_counted:
+        raise ValueError("a session after FIRST-LIGHT has counted: too late to write a range")
     path = data / POT_RANGE
     path.parent.mkdir(parents=True, exist_ok=True)
-    row = {"low": str(ends[0]), "high": str(ends[1]), "written": today.isoformat()}
+    row = {"low_percent": str(ends[0]), "high_percent": str(ends[1]), "written": f"{today}"}
     try:
         with path.open("x", encoding="utf-8") as record:
             record.write(json.dumps(row) + NL)
@@ -363,8 +369,9 @@ def _say(head: str, passed: Sequence[str], cleared: frozenset[str], named: Seque
 
 
 def main(env: Mapping[str, str], argv: Sequence[str]) -> int:
-    """The count line, then the A-GATE line. `range LOW HIGH` writes the pounds a day expected
-    of the pot; 2 when that is refused, or given any other argument."""
+    """The count line, then the A-GATE line. `range LOW HIGH` writes the gain expected of the pot
+    over the sixty sessions, in per cent of the capital; 2 when that is refused, or given any
+    other argument."""
     if argv and (argv[0] != "range" or len(argv) != 3):
         sys.stderr.write(f"takes nothing or range LOW HIGH, got: {' '.join(argv)}" + NL)
         return 2

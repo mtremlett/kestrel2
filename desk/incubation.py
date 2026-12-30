@@ -173,9 +173,8 @@ def _bought(
     sent through the one gate at SMALL under its own standing (none of the desk's loss, only
     its new lines)."""
     (day, tell), name = told, order_id_of(replace(d, strategy=INC + d.strategy))
-    if no := refusal(root, name, line, book.positions(root), bars, by_symbol):
-        return book.Sent(name, 0, *no)
-    if no := sold_refusal(root, name, d.symbol, day, ("zoo", "inc", "desk")):
+    no = refusal(root, name, line, book.positions(root), bars, by_symbol)
+    if no := no or sold_refusal(root, name, d.symbol, day, ("zoo", "inc", "desk")):
         return book.Sent(name, 0, *no)
     try:
         order = buy(root, d, line, *price, None)

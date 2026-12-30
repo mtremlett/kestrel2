@@ -132,9 +132,10 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     """`python -m lab.grid_mtf_search VUSA`: the forty-two pairs under his three stops over the
     line's hours and its daily closes as traded, none after `SEALED_TO`, every try in one file."""
     (symbol,) = argv
-    named = [each for each in universe.UNIVERSE if each.symbol == symbol]
+    listed = (*universe.UNIVERSE, *universe.WATCHLIST)
+    named = [each for each in listed if each.symbol == symbol]
     if not named:
-        raise ValueError(f"{symbol}: not on the research list")
+        raise ValueError(f"{symbol}: not on the research list or among his held lines")
     home, line = Path(env["KESTREL2_DATA"]), named[0]
     path = history_bars.database(home)
     sealed = datetime.combine(history_bars.SEALED_TO + timedelta(1), time(), UTC)

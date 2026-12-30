@@ -148,11 +148,7 @@ READ = (
 
 
 def far_off(
-    held: sqlite3.Connection,
-    days: sqlite3.Connection,
-    source: Source,
-    line: Line,
-    bars: list[B],
+    held: sqlite3.Connection, days: sqlite3.Connection, source: Source, line: Line, bars: list[B]
 ) -> tuple[list[B], list[str]]:
     """The bars within three times of their day's reference, and the others named: not to be
     kept. The reference is the middle of the broker's closes held for the day, or with none the

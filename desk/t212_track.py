@@ -69,6 +69,11 @@ class Plan:
     #: for each take-profit the bars reached: the first high after the buy day at it, its day
     hits: tuple[tuple[Decimal, date], ...] = ()
 
+    def lift(self, reached: int) -> Decimal:
+        """THE ONE RULE of the level its stop is lifted to after `reached` take-profits."""
+        cost = self.holding.cost
+        return (cost - self.r, cost, self.tps[0], self.tps[1])[reached]
+
 
 def fills(lines: Iterator[str]) -> list[Fill]:
     """His export's buys and sales read a line at a time, oldest first, tab or comma apart; a
@@ -138,30 +143,18 @@ def plan(line: Line, held: Holding, seen: Sequence[Bar], risk: Decimal = MANUAL_
     if r <= 0:
         raise ValueError(f"bought at {held.cost}, at or under its first stop {first:.4f}")
     tps = (held.cost + r, held.cost + 2 * r, held.cost + 3 * r)
-    high = max((b.high for b in seen if b.day > held.since), default=Decimal(0))
-    reached = sum(high >= tp for tp in tps)
     after = [b for b in seen if b.day > held.since]
+    reached = sum(any(b.high >= tp for b in after) for tp in tps)
     hits = tuple(next((b.high, b.day) for b in after if b.high >= tp) for tp in tps[:reached])
-    floor = (first, held.cost, tps[0], tps[1])[reached]
     today, width = stop_for(line, seen)
-    swing = max(first, today)
-    stop = max(swing, floor)
+    swing, none = max(first, today), Decimal(0)
+    made = Plan(held, seen[-1], width, swing, r, tps, reached, none, none, swing, hits)
+    stop = max(swing, made.lift(reached)) if reached else swing  #: the first stop is in swing
     loss = held.cost - stop
     ended = reached == len(tps) or stop >= seen[-1].close  #: TP3 sells the rest, a stop hit all
     keep = Decimal(0) if ended else risk / loss if loss > 0 else held.shares
-    return Plan(
-        held,
-        seen[-1],
-        width,
-        stop,
-        r,
-        tps,
-        reached,
-        max(loss, Decimal(0)) * held.shares,
-        max(held.shares - keep, Decimal(0)),
-        swing,
-        hits,
-    )
+    risked, sell = max(loss, none) * held.shares, max(held.shares - keep, none)
+    return replace(made, stop=stop, risk=risked, sell=sell)
 
 
 def plans(
