@@ -576,7 +576,7 @@ def refresh(
     for line in lines:
         before = _held(path, line)
         more, note = _mended(path, day, line, ask, second, top)
-        parked |= more.keys()
+        parked.update(more)
         faults += note
         added += max(0, _held(path, line) - before)
         refreshed += 1
