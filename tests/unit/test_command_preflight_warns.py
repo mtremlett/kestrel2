@@ -40,7 +40,7 @@ from desk import (
     running_notes,
     running_say,
     strategy,
-    tickets,
+    ticket_answers,
 )
 from desk.broker import Pretend
 from desk.halt import Blocker, Stopped
@@ -104,7 +104,7 @@ def test_on_paper_a_red_check_is_told_by_name_and_halts_no_buying(
     home = replace(command._desk(desk, phone, tmp_path), mail=None)
     running_say._say(home, tc.MON + timedelta(hours=1), running.UNASKED)
     assert any(name in sent.args[0] for sent in phone.call_args_list), phone.call_args_list
-    assert tickets._unready(desk, tc.MON.date()) is None
+    assert ticket_answers._unready(desk, tc.MON.date()) is None
 
 
 @pytest.mark.parametrize("name", NAMES)

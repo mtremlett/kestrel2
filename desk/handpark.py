@@ -1,13 +1,8 @@
-"""handpark - A LINE PARKED BY HAND (R-RUNNER-397): a symbol named in `parked.csv` under the
-desk's data folder (symbol, who, why; one per row) is never bought by any rule while it is
-listed. It is sold and stopped as ever. Delete its row and the next round buys it again.
-THE ONE DOOR in: one row per symbol and parker (EMG-01). `park` adds a row unless that parker has
-one (a row already there stands, as written), `held` reads a caller's own rows, and `release`
-takes back the ones it names: a line two hands parked stays parked until each has released it.
-The file is written whole and swapped in by the desk's one writer of kept rows (desk/halt.py).
-
-WHAT IS NOT THE DESK'S OWN. A rehearsal's orders carry the rehearsal prefix, an id the desk
-never makes for itself, so a fill under one is found on the account, never traded."""
+"""handpark - A LINE PARKED BY HAND (R-RUNNER-397): a symbol in `parked.csv` under the desk's data
+folder (symbol, who, why) is never bought while listed; it is sold and stopped as ever. ONE DOOR in,
+one row per symbol and parker (EMG-01): `park` adds, `held` reads, `release` takes back its own, and
+desk/halt.py's writer swaps the file in whole. A rehearsal's orders carry a prefix the desk never
+makes for itself, so a fill under one is found on the account, never traded."""
 
 from __future__ import annotations
 
