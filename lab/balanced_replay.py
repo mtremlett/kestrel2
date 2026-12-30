@@ -8,6 +8,7 @@ from the first day held, is kept twice: of the money in the four lines (the figu
 paper, which holds less while other lines are held) and of the whole capital. It reads the
 history with its last year sealed; a line with no dividends-in history is named. The answer is
 kept once with the day it was made: a later run never writes over it, and says whether it agrees.
+The whole pot's gain of each session since the first held is kept beside it, once, by day.
 No rung, no mark, never an edge."""
 
 from __future__ import annotations
@@ -38,6 +39,7 @@ from lab.rung import Rates
 
 HOLDING_FOUR = ("VUAG", "SGLN", "CMOD", "IDTL")  #: the holding he said yes to on 27 Dec
 REPLAY_FILE = Path("judge") / "balanced_replay.json"  #: under the data folder, written once
+DAYS_FILE = Path("judge") / "balanced_replay_days.json"  #: the pot's gain by day, written once
 Door = Callable[[Line], Sequence[Bar]]
 Prices = dict[str, dict[date, Decimal]]
 
@@ -86,13 +88,25 @@ def _fee(line: Line, traded: Decimal) -> Decimal:
 class Run(NamedTuple):
     """The replay's daily returns of the money in the lines and of the whole capital, from the
     day after the first held; the pounds paid in costs; each line sold at its stop, by day; the
-    first day held and the last replayed."""
+    first day held and the last replayed; the whole capital's return of every session, by day."""
 
     invested: list[float]
     capital: list[float]
     costs: Decimal
     stopped: list[tuple[str, str]]
     span: tuple[date, date]
+    gains: dict[str, float]
+
+
+def _note(run: Run, since: date | None, invested: Decimal | None, gain: Decimal) -> None:
+    """One session's returns. `invested` is None when the lines held nothing into it, and the
+    swings leave it out; its gain is kept by day all the same from the day after the first held
+    (`since` None until then), one wholly in cash too."""
+    if invested is not None:
+        run.invested.append(float(invested))
+        run.capital.append(float(gain))
+    if since:
+        run.gains[since.isoformat()] = float(gain)
 
 
 def replay(lines: Mapping[str, Line], bars: Mapping[str, Sequence[Bar]], rates: Rates) -> Run:
@@ -108,7 +122,8 @@ def replay(lines: Mapping[str, Line], bars: Mapping[str, Sequence[Bar]], rates: 
     shares, buys, cash = dict.fromkeys(lines, 0), dict[str, Buy](), CAPITAL
     own = {s: sorted(bars[s], key=lambda b: b.day) for s in lines}
     on = {s: [b.day for b in own[s]] for s in lines}
-    run, first = Run([], [], Decimal(0), [], (days[0], days[-1])), None
+    run = Run([], [], Decimal(0), [], (days[0], days[-1]), {})
+    first: date | None = None
     for n, day in enumerate(days):
         before = sum((shares[s] * price[s][days[n - 1]] for s in lines), Decimal(0)) if n else 0
         equity, sold, paid = cash + before, Decimal(0), Decimal(0)
@@ -128,10 +143,9 @@ def replay(lines: Mapping[str, Line], bars: Mapping[str, Sequence[Bar]], rates: 
                 paid, shares[s] = paid + fee, held
         seen = {s: own[s][: bisect_right(on[s], day)] for s in lines if shares[s]}
         buys.update({s: _raised(lines[s], to, buys[s]) for s, to in seen.items()})
-        if before:
-            run.invested.append(float((worth + sold - paid) / before - 1))
-            after = cash + sum((shares[s] * price[s][day] for s in lines), Decimal(0))
-            run.capital.append(float(after / equity - 1))
+        after = cash + sum((shares[s] * price[s][day] for s in lines), Decimal(0))
+        lines_gain = (worth + sold - paid) / before - 1 if before else None
+        _note(run, day if first else None, lines_gain, after / equity - 1)
         first = first or (day if any(shares.values()) else None)
         run = run._replace(costs=run.costs + paid)
     if first is None:
@@ -141,6 +155,18 @@ def replay(lines: Mapping[str, Line], bars: Mapping[str, Sequence[Bar]], rates: 
 
 def _swing(returns: list[float]) -> float:
     return round(float(volatility(tuple(returns)) * Decimal(TRADING_DAYS_A_YEAR).sqrt()), 6)
+
+
+def _keep_days(path: Path, gains: dict[str, float]) -> int:
+    """Keeps the gains once; 1 when the kept ones differ from this run's, which is told."""
+    text = json.dumps(gains, indent=2) + "\n"
+    if not path.exists():
+        path.write_text(text, encoding="utf-8")
+        sys.stdout.write(f"{path}: kept\n")
+    elif path.read_text(encoding="utf-8") != text:  # bounded: one run's days, written once
+        sys.stdout.write(f"{path}: never written over; this run's days differ, and are not kept\n")
+        return 1
+    return 0
 
 
 def main(argv: Sequence[str], door: Door | None = None, rates: Rates | None = None) -> int:
@@ -176,11 +202,11 @@ def main(argv: Sequence[str], door: Door | None = None, rates: Rates | None = No
         }
         told = "agrees" if same else "differs, and is not kept"
         sys.stdout.write(f"{path}: kept on {was['made']}, never written over; this run {told}\n")
-        return 0 if same else 1
+        return _keep_days(home / DAYS_FILE, run.gains) if same else 1
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(answer, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     sys.stdout.write(f"{path}: kept\n")
-    return 0
+    return _keep_days(home / DAYS_FILE, run.gains)
 
 
 if __name__ == "__main__":
