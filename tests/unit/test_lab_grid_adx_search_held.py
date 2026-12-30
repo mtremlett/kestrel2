@@ -31,8 +31,9 @@ def _bars() -> list[Bar]:
 
 
 def test_a_held_line_off_the_research_list_is_searched_under_the_filter(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(grid_adx_search, "spaced", lambda *_: ((5, 20), (10, 50)))
     assert HELD not in universe.UNIVERSE
     with store.writing(history_bars.database(tmp_path), Source.ARCHIVE) as opened:
         opened.days(HELD, _bars())

@@ -27,8 +27,8 @@ from desk import (
 )
 from desk.broker import Pretend
 from desk.halt import Blocker
-from desk.lines import LINES, YARDSTICK
-from desk.orders import Order, Settings, order_id_of
+from desk.lines import LINES, TRADED, YARDSTICK
+from desk.orders import Order, Refused, Settings, gate, order_id_of
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
@@ -307,3 +307,71 @@ def test_a_five_times_buy_passes_only_on_a_clear_trend_of_its_200_closes_at_the_
         assert five.symbol in answer[0], f"the refusal on {why} does not name the line"
         assert answer[1] is Blocker.GATE
         assert day_send.rule_refusal(tmp_path, "buy-2", three, {}, bars(closes)) is None, why
+
+
+def test_while_the_holding_is_switched_on_no_rule_buys_a_twin_of_its_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With BALANCED there a rule's buy moving with VUAG is refused; without it, it is bought."""
+    import random
+
+    from desk import balanced, strategy
+
+    days = venues.sessions("LSE", date(2024, 1, 2), date(2025, 3, 31))[-262:]
+
+    def walk(seed: int) -> list[Bar]:
+        rng, at, made = random.Random(seed), 50.0, []  # noqa: S311 - made-up prices
+        for on in days:
+            at *= 1 + rng.uniform(-0.01, 0.01)
+            made.append(Bar(on, *(Decimal(f"{at:.4f}"),) * 4, 10**7))
+        return made
+
+    named = {x.symbol: x for x in TRADED}
+    seeds = {"VUAG": 1, "SGLN": 2, "CMOD": 3, "IDTL": 4, "VUSA": 1, "ISF": 5}
+    market = {named[s]: walk(seed) for s, seed in seeds.items()}
+    today, eve = days[-1], days[-2]
+    picks = tuple(Decision("flip", s, eve, Action.BUY) for s in ("VUSA", "ISF"))
+    monkeypatch.setattr(strategy, "today", lambda *_a, **_k: picks)
+
+    def bought(root: Path) -> dict[str, book.Sent]:
+        root.mkdir(exist_ok=True)
+        broker = Pretend(market, {})
+        broker.open(today)
+        before = {line: bars[:-1] for line, bars in market.items()}
+        rates = {"GBP": Decimal(1), "USD": Decimal("0.8")}
+        room = Settings(Decimal(100_000), open_risk=Decimal("0.5"))
+        sent = day.trade(root, before, broker, room, today, rates)
+        return {x.order_id.split("-")[2]: x for x in sent}
+
+    off = bought(tmp_path / "off")
+    assert off["VUSA"].filled and off["ISF"].filled, "with no file nothing changes"
+    (tmp_path / "on").mkdir()
+    (tmp_path / "on" / balanced.BALANCED_SWITCH).write_text("", encoding="utf-8")
+    on = bought(tmp_path / "on")
+    assert on["ISF"].filled, "an unrelated line is still bought"
+    assert not on["VUSA"].filled, "a twin of VUAG is refused while the holding is on"
+    assert "VUSA" in (on["VUSA"].reason or ""), "refused by name"
+
+
+def test_a_twin_check_says_could_not_tell_and_lets_an_opposite_line_through() -> None:
+    """The holding's lines, held or not: a return series not read is said, a line moving against
+    them passes, a twin is refused by name, one of the four is not judged against the others."""
+    up = (0.01, -0.02, 0.03, -0.01, 0.02)
+    four = ("VUAG", "SGLN", "CMOD", "IDTL")
+    room = Settings(Decimal(10_000), apart=four)
+
+    def said(symbol: str, moves: dict[str, tuple[float, ...]]) -> str:
+        line = next(x for x in TRADED if x.symbol == symbol)
+        buy = Order(f"20250328-flip-{symbol}", line, 1, Decimal(10), Decimal(1), Decimal(9))
+        try:
+            gate(buy, room, {}, moves=moves)
+        except Refused as refused:
+            return str(refused)
+        return ""
+
+    held: dict[str, tuple[float, ...]] = dict.fromkeys(four, up)
+    assert "could not" in said("VUSA", {}), "a missing return series was let through"
+    assert "could not" in said("VUSA", {"VUSA": up}), "the holding's missing series let through"
+    assert said("VUSA", {**held, "VUSA": tuple(-x for x in up)}) == ""
+    assert "correlated" in said("VUSA", {**held, "VUSA": up}), "a twin of VUAG passed"
+    assert said("VUAG", held) == "", "one of the four was refused against another"

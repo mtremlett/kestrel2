@@ -98,6 +98,7 @@ class Settings:
     #: His 22 Dec (root-blocker row 633): the most shares of one line a buy holds it to, held
     #: shares counted; None sizes by the room alone.
     shares: int | None = None
+    apart: tuple[str, ...] = ()  #: lines a buy stands apart from, held or not: the holding's
     #: The desk's one capital, all three sides' together (his 29 Dec, no borrowing), set by the
     #: day's one send: book._within_pot holds a buy to it; None checks nothing.
     pot: Decimal | None = None
@@ -146,13 +147,14 @@ class Order:
     limit: Decimal | None = field(default=None, kw_only=True)
     #: The limits size() cut its shares by; None on an order made any other way.
     sized: Sizing | None = field(default=None, kw_only=True, compare=False)
-    #: True fills a market order at the day's close, not its open (RB-1034).
-    at_close: bool = field(default=False, kw_only=True)
+    at_close: bool = field(default=False, kw_only=True)  #: fills at the close, not at once: RB-1034
 
     def __post_init__(self) -> None:
         _whole("order", self.order_id, self.quantity)
-        if self.limit is not None and self.limit <= 0:
-            raise ValueError(f"order {self.order_id} on {self.line.symbol}: limit {self.limit}")
+        if self.limit is not None and (self.limit <= 0 or self.at_close):
+            why = ", but an order for the close takes no limit" if self.at_close else ""
+            name = f"order {self.order_id} on {self.line.symbol}"
+            raise ValueError(f"{name}: limit {self.limit}{why}")
         if self.quantity <= 0 or not 0 < self.stop < self.price:
             raise ValueError(f"order {self.order_id}: needs shares, and a stop below its price")
         #: pounds per unit, so never over 1 (dollars per pound), and a pound is exactly 1

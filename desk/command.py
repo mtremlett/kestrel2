@@ -164,8 +164,7 @@ def _desk(root: Path, post: messenger.Post, home: Path) -> Desk:
 
 
 def _phone(root: Path, env: Mapping[str, str], now: datetime) -> str:
-    """His phone proved: the day's one named message through the one door, then read back from
-    the delivery record. A door that refuses it, or a record without it, is Undelivered: NO-GO."""
+    """His phone proved: today's message sent and read back from its record, else NO-GO."""
     name = f"pre-flight {now:%Y-%m-%d}"
     words = f"PREFLIGHT {now:%a %d %b}: the desk's morning check reaches his phone."
     messenger.send(root, now, name, words, messenger.telegram(env))
@@ -239,8 +238,7 @@ def _git(*words: str) -> tuple[int, str]:
 
 
 def _code(root: Path, now: datetime) -> str:
-    """The code is checked code: no file changed, and its commit on main; else ValueError naming
-    the files or the commit. The commit goes on the day's record."""
+    """Checked code: no file changed, its commit on main and the day's record; else ValueError."""
     _, changed = _git("status", "--porcelain", "--untracked-files=no")
     if changed:
         files = ", ".join(row[3:] for row in changed.splitlines())
@@ -372,8 +370,7 @@ def _fresh(root: Path, file: str, now: datetime) -> str:
 
 
 def _rungs(root: Path, now: datetime) -> str:
-    """The rungs' known answers, from the ladder's last kept run: `Stale` (not ready, never a
-    halt) if none, older than a day, or it found a planted answer wrong."""
+    """The rungs' known answers, last kept run: `Stale`, never a halt, if none, old or one wrong."""
     kept = _record(root.parent / ANSWERS_KEPT.parent, ANSWERS_KEPT.name)
     if kept == "not run":
         raise Stale("not run: no kept run of the known answers")
@@ -408,16 +405,21 @@ def _tested(root: Path, today: date) -> str:
     return said
 
 
-def _tickets(root: Path, today: date) -> str:
+def _tickets(root: Path, now: datetime) -> str:
     """Whether the judged strategies' tickets can buy today, by the tickets' own rule: a file of
-    the board's last close and no no-buys reason. Else Stale (never a halt) with both days."""
-    wanted = tickets._closes(today)[-1]
+    the board's last close and no no-buys reason; yesterday's missing before London opens is still
+    due. Else Stale (never a halt) with both days."""
+    today = now.date()
+    before, wanted = tickets._closes(today)[-2:]
     try:
         given = tickets.handed(root)
     except ValueError as why:
         raise Stale(f"the file cannot be read, the close wanted {wanted}: {why}") from why
     if given.day is None:
         return "none handed"
+    due = (given.day, wanted) == (before, today - DAY) and now < venues.hours("LSE", today).open
+    if due:
+        return f"still due: on file {given.day}, wanted {wanted}: none buys till it arrives"
     if given.day != wanted:
         raise Stale(f"decided on the close of {given.day}, the close wanted {wanted}: none buys")
     if given.no_buys:
@@ -433,8 +435,7 @@ def halts(name: str, why: Exception) -> bool:
 
 
 def _asked(name: str, probe: Callable[[], object], ready: list[str], wrong: list[str]) -> bool:
-    """Ask one probe, its answer to `ready` or its error to `wrong`, one that halts first: whether
-    it halts buying."""
+    """Ask one probe, answer to `ready` or error to `wrong`, a halting one first: does it halt?"""
     try:
         said = probe()
         if said == "not run" and name in dict(JOB_RECORDS):  # not on file is never ready
@@ -519,7 +520,7 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
         ("prices", lambda: _prices(desk, today)),
         ("the pound", lambda: _pound(desk, today)),
         (ORDER_TEST, lambda: _tested(root, today)),
-        ("the tickets", lambda: _tickets(root, today)),
+        ("the tickets", lambda: _tickets(root, now)),
         (HALTS_TOLD, lambda: HALTS_TOLD),  #: its place in the line, told once any lift is done
         (THE_CODE, lambda: _code(root, now)),
         *((name, partial(_fresh, root, file, now)) for name, file in JOB_RECORDS),
@@ -549,8 +550,7 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
 
 
 def _keep_verdict(root: Path, now: datetime, ready: list[str], wrong: list[str]) -> None:
-    """Keep the pre-flight's verdict whole beside its line: each check's name, ready or not, and
-    its reason in full, built whole before one write."""
+    """Keep the verdict whole beside its line: each check's name, ready or not, and full reason."""
     checks = [
         {"name": name, "ready": good, "reason": reason.strip()}
         for good, said in [(True, r) for r in ready] + [(False, w) for w in wrong]
