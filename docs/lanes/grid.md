@@ -774,3 +774,13 @@ A symbol is looked up in the research list, then his held lines; the first match
 name on neither is refused. grid-week's held restart, his words "always go with recommended":
 restart the grid week job from current main, re-date its wait to restart + 7 days. Runner ops and
 docs/PLAN.md, neither this lane's; not done, left to the runner.
+
+### 2026-12-30 — a kept pooled line is read back only if marked by as many tries; grid-week restart
+
+A family asked again is told the kept line with the most tries, if that is at least the count
+asked; a line kept without a count was marked by the family's own.
+
+Ruling taken for him, his words "always go with recommended": restart the grid week job on a
+clone at current main, then date grid-week's wait restart plus seven days. Not done here: no lane
+session may touch the runner's folder or a scheduled task, docs/PLAN.md is not a lane's to edit,
+and it holds no grid-week box or wait today. The restart stays runner ops'.
