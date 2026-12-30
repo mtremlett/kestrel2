@@ -15,8 +15,9 @@ A faithful card's row is handed over by its own funds and prices (`judge_ticket.
 refused is named and stops no other; one whose own prices are late keeps the lines it was last
 handed, dated as they were, so nothing is sold for want of a price and nothing bought. So does one
 whose paper account cannot be set beside its death lines; one past a line is stopped for good
-(`death_watch.stopped`, RB-788);
-a ticket's own buys stop nothing yet, and are only named (`death_watch.unjudged`)."""
+(`death_watch.stopped`, RB-788).
+A ticket's own buys are stopped by a fall line of their own, made at one share a line; where they
+cannot be read nothing is bought for the strategy, and what it no longer wants is still sold."""
 
 from __future__ import annotations
 
@@ -26,6 +27,7 @@ import sys
 from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -117,6 +119,7 @@ def _record(name: str, door: Door, judged: date) -> kill_board.Record:
         yearly_turnover=sum(pence) / float(np.mean(book.equity)) / (len(own.days) / YEAR),
         moves=book.returns[1:].tolist(),  #: the first day has no close before it
         index_moves=(fund[1:] / fund[:-1] - 1).tolist(),
+        ticket_closes=kill_board.one_share_closes(own.closes, np.array(book.held)),
     )
 
 
@@ -128,8 +131,12 @@ def _written(root: Path, name: str, door: Door, judged: date, day: date) -> str:
     def write() -> str:
         if kill_board.kept(root, name) is not None:
             return ""
-        file = kill_board.death_file(name, _record(name, door, judged), day)
-        lines = kill_board.Board(file.fall, file.cost, file.turnover, file.index)
+        backtest = _record(name, door, judged)
+        file = kill_board.death_file(name, backtest, day)
+        #: one that never fell at one share gets none here, and is asked for it again (`_tickets`)
+        one = batch.attempt(partial(kill_board.written, backtest.ticket_closes, day))
+        ticket = None if isinstance(one, Exception) else one
+        lines = kill_board.Board(file.fall, file.cost, file.turnover, file.index, ticket)
         replaced = kill_board.keep(root, name, lines)
         if replaced:
             return replaced
@@ -141,6 +148,23 @@ def _written(root: Path, name: str, door: Door, judged: date, day: date) -> str:
     return said
 
 
+def _tickets(
+    root: Path, names: Collection[str], door: Door, judged: date, day: date
+) -> dict[str, str]:
+    """Each strategy that bought on its ticket, has its four lines and no fall line for its
+    tickets gets it, once; or why it could not be made: one strategy's fault ends only its own."""
+
+    def write(name: str) -> None:
+        board = kill_board.kept(root, name)
+        if board is not None and board.ticket is None:
+            line = kill_board.written(_record(name, door, judged).ticket_closes, day)
+            kill_board.keep_ticket(root, name, line)
+
+    buyers = death_watch.ticket_buyers(root, names)
+    got = {name: batch.attempt(partial(write, name)) for name in buyers}
+    return {n: f"{type(e).__name__}: {e}" for n, e in got.items() if isinstance(e, Exception)}
+
+
 def _chosen(
     data: Path,
     name: str,
@@ -150,6 +174,7 @@ def _chosen(
     day: date,
     out: dict[str, str],
     unread: dict[str, str],
+    doubted: Collection[str],
 ) -> tuple[list[str], dict[str, str]] | None:
     """The lines a strategy's ticket names and its late mark, or None for no ticket, the reason
     put into `out` or `unread`."""
@@ -161,9 +186,10 @@ def _chosen(
                 return None
             return list(held[1]), {"late": held[0].isoformat()}
         jumped, kept = judge_ticket.doubt(name, door)  #: its lines then for the sales alone
-        lines = [*_lines(data, name, door, now, None if jumped else fx), *kept]
+        held_back = bool(jumped) or name in doubted  #: then for the sales alone
+        lines = [*_lines(data, name, door, now, None if held_back else fx), *kept]
         out |= {name: jumped} if jumped else {}
-        return lines, {"late": day.isoformat()} if jumped else {}
+        return lines, {"late": day.isoformat()} if held_back else {}
     except (ValueError, Refused) as why:
         if name not in card_board.names():
             raise
@@ -173,7 +199,7 @@ def _chosen(
 
 
 def made(
-    data: Path, door: Door, now: datetime
+    data: Path, door: Door, now: datetime, doubts: dict[str, str] | None = None
 ) -> tuple[dict[str, object], dict[str, str], dict[str, str]]:
     """The file's words: the last finished session, and a row for each strategy in standing at it,
     a pass first, then a trial, then the weather's best, each once and each its own ticket's lines
@@ -181,15 +207,19 @@ def made(
     DELAYS A SALE (RB-387): under a halt or a NO-GO, or on a fund whose jump waits to be checked, no
     ticket is made and the file says why, its lines there only so the desk sells what is left. With
     it, each strategy its death lines do not clear or have stopped, each card's row refused, and
-    why, then each whose paper account could not be judged. ValueError,
-    by name, on prices not fresh or not whole, or a store that is locked."""
+    why, then each whose paper account could not be judged; into `doubts`, each whose tickets' buys
+    could not. ValueError, by name, on prices not fresh or not whole, or a store that is locked."""
     if found := judge_fresh.faults(door, now):
         raise ValueError("; ".join(found))
     root, sound = data / ROOT, judge_trial.sound(data)
     day = judge_ticket._last(door, judge_board.funds())[0].day
     #: first: a line kept with no size is worked out again, and keeps its day if the same
     sized = {n: _written(root, n, door, now.date(), day) for n in kill_board.unsized(root)}
-    stops, unread = death_watch.stopped(root, judge_results.newest(data), door, day)
+    answered = judge_results.newest(data)
+    unmade = _tickets(root, answered, door, now.date(), day)
+    stops, unread, doubted = death_watch.stopped(root, answered, door, day)
+    if doubts is not None:
+        doubts |= {n: "; ".join(filter(None, (why, unmade.get(n)))) for n, why in doubted.items()}
     if not (ladder := judge_counted.standing(data)).proven:
         return _carried(root, day, ladder, stops), stops, unread
     tiers = (judge_trial.passed(data), judge_trial.on_trial(data), judge_top.on_trial(data, day))
@@ -205,7 +235,7 @@ def made(
     fx = rate(root, "USD", day) if tier_of and not no_buys else None
     rows, whole = [], judge_trial.seen_whole(data, judge_trial.last_years(data))
     for name, tier in tier_of.items():
-        if (chosen := _chosen(data, name, door, now, fx, day, out, unread)) is None:
+        if (chosen := _chosen(data, name, door, now, fx, day, out, unread, doubted)) is None:
             continue
         lines, late = chosen
         row = {"strategy": name, "tier": tier, "symbols": lines, "answer": sound[name]}
@@ -294,13 +324,13 @@ def ask_again(data: Path, now: datetime) -> list[str]:
     return failed + [f"{name}: asked again, no new answer kept: {said[name]}" for name in still]
 
 
-def hand(data: Path, door: Door, now: datetime) -> list[str]:
+def hand(data: Path, door: Door, now: datetime, doubts: dict[str, str] | None = None) -> list[str]:
     """Ask again the strategies of an older ladder, then write the file into the desk's root, whole
     and swapped in, so the desk never reads half; then the death lines of each strategy that has
     none, which a halt does not stop and the file does not wait for. What could not be asked again
     is returned, and each strategy with no ticket, and why."""
     failed = ask_again(data, now)
-    file, left_out, unread = made(data, door, now)
+    file, left_out, unread = made(data, door, now, doubts)
     _keep(data / ROOT / tickets.TICKETS_ON, json.dumps(file))
     root, day = data / ROOT, date.fromisoformat(str(file["day"]))
     for name, why in left_out.items():
@@ -312,8 +342,9 @@ def hand(data: Path, door: Door, now: datetime) -> list[str]:
 
 def main(data: Path, door: Door, now: datetime) -> int:
     """Hand the tickets over and say what was handed; 1, the file left as it was, when it cannot."""
+    doubts = dict[str, str]()
     try:
-        failed = hand(data, door, now)
+        failed = hand(data, door, now, doubts)
     except (ValueError, Refused) as why:
         sys.stdout.write(f"refused: no tickets handed over: {why}\n")
         return 1
@@ -323,7 +354,8 @@ def main(data: Path, door: Door, now: datetime) -> int:
         for t in given.tickets
     ]
     head = f"TICKETS handed to the desk on the close of {given.day}: {len(told)} strategies"
-    told += failed + death_watch.unjudged(data / ROOT, judge_results.newest(data))
+    told += failed + [f"{name}: {why}" for name, why in doubts.items()]
+    told += death_watch.unjudged(data / ROOT, judge_results.newest(data))
     told += [f"no buy of these goes: {given.no_buys}"] * bool(given.no_buys)
     sys.stdout.write("\n".join((head, *told)) + "\n")
     return 0
