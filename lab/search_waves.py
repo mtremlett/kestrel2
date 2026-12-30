@@ -87,7 +87,7 @@ def _holdings(home: Path, span: str, names: Sequence[str]) -> dict[str, float]:
     if not bars.files(path)[bars.FIVE if span == bars.FIVE else bars.DAILY].is_file():
         return {}
     read = history_bars.reader(home, span, sealed=span == bars.DAILY)
-    listed = {f"{line.venue}-{line.symbol}": line for line in universe.UNIVERSE}
+    listed = {f"{ln.venue}-{ln.symbol}": ln for ln in (*universe.WATCHLIST, *universe.UNIVERSE)}
     got = {}
     for name in listed.keys() & set(names):
         try:
