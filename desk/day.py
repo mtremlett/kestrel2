@@ -3,6 +3,7 @@ and publish one record. The same days run again from the same saved data give th
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -283,44 +284,38 @@ def _priced(
     line the ledger has sold short (short)."""
     shorts = short(root)
     rest = {symbol: line for symbol, line in due.items() if symbol not in shorts}
-    faults = tuple(Fault(symbol, shorts[symbol]) for symbol in sorted(due.keys() & shorts.keys()))
-    faults += tuple(
-        Fault(symbol, f"no rate in pounds for {line.currency} on {day}, so nothing sent for it")
-        for symbol, line in rest.items()
-        if line.currency not in rates
-    ) + tuple(
-        Fault(
-            symbol,
-            f"its price is not tradeable (close {archive[line][-1].close}, live {live.get(symbol)})"
-            ", so nothing sent for it",
-        )
-        for symbol, line in rest.items()
-        if line.currency in rates and not _sane(archive[line][-1].close, live.get(symbol))
-    )
+    faults = [Fault(symbol, shorts[symbol]) for symbol in sorted(due.keys() & shorts.keys())]
+    for symbol, line in rest.items():
+        close, now = archive[line][-1].close, live.get(symbol)
+        if line.currency not in rates:
+            why = f"no rate in pounds for {line.currency} on {day}"
+        elif not _sane(close, now):
+            why = f"its price is not tradeable (close {close}, live {now})"
+        else:
+            continue
+        faults.append(Fault(symbol, f"{why}, so nothing sent for it"))
     bad = {f.symbol for f in faults}
     priced = {s: ln for s, ln in due.items() if s not in bad}
     _unread(root, lines, priced, day)
     listed = (halt.Blocked(f.symbol, Blocker.UNREAD, 0, f"{f.symbol}: {f.why}") for f in faults)
     halt.note(root, day, listed)  #: after _unread, which clears each line
-    return priced, faults
+    return priced, tuple(faults)
 
 
 def _oversold(ledger: Sequence[Fill], symbol: str) -> str:
     """Each stop of the line whose fills sold more than its buy's shares, 'id sold 2 for a buy of
     1; ', so the fault points at its cause, not at every old sale. Only a stop names its buy (its id
     less '-stop'); a take-profit, exit or go-flat sale has no buy to judge it by: none is named."""
-    bought = dict[str, int]()
+    bought, sold = Counter[str](), Counter[str]()
     for f in ledger:
         if f.symbol == symbol and f.quantity > 0:
-            bought[f.order_id] = bought.get(f.order_id, 0) + f.quantity
-    sold = dict[str, int]()
-    for f in ledger:
-        if f.symbol == symbol and f.quantity < 0 and f.order_id.endswith("-stop"):
-            sold[f.order_id] = sold.get(f.order_id, 0) - f.quantity
+            bought[f.order_id] += f.quantity
+        elif f.symbol == symbol and f.order_id.endswith("-stop"):
+            sold[f.order_id] -= f.quantity
     return "".join(
-        f"{order} sold {n} for a buy of {bought.get(order.removesuffix('-stop'), 0)}; "
+        f"{order} sold {n} for a buy of {bought[order.removesuffix('-stop')]}; "
         for order, n in sold.items()
-        if n > bought.get(order.removesuffix("-stop"), 0)
+        if n > bought[order.removesuffix("-stop")]
     )
 
 
@@ -467,9 +462,8 @@ def _lost_round(
     """THE LINK LOST READING THE FILLS AT THE ROUND'S START, nothing sent: a gap unjudged lets no
     buy go, the stops at the broker guard each holding. Each signal goes on the morning's list
     under BROKER with the gateway's words, decided again next round; the day goes on."""
-    holders = _holders(root, book.Side.DESK)
     due = {line.symbol: line for line, bars in archive.items() if _due(line, bars, day)}
-    decided = _decide(archive, due, holders, day)
+    decided = _decide(archive, due, _holders(root, book.Side.DESK), day)
     _unreached(root, day, decided, (), lost)
     return ()
 
@@ -509,13 +503,11 @@ def _orders(
     thins = list[str]()  #: the buys flagged THIN, told together once the buys are done
     try:  #: a round that dies part way still tells those already at the broker
         for d in (d for d in decided if d.action is Action.BUY):
-            line = due[d.symbol]
-            price = archive[line][-1].close, rates[line.currency]
+            bar = archive[line := due[d.symbol]][-1]
+            price = bar.close, rates[line.currency]
             args = (root, broker, d, line, price, settings, day, tell, watch, archive[line])
             now = (live or {}).get(d.symbol)
-            made = book.intend(
-                root, order_id_of(d), (d.strategy, d.symbol, d.day), archive[line][-1]
-            )
+            made = book.intend(root, order_id_of(d), (d.strategy, d.symbol, d.day), bar)
             buy = _barred(d) if d.strategy in killed else _buy(*args, sent, now, waiting, thins)
             answer = _answer(root, day, buy)
             book.chain(root, made, answer)
@@ -615,8 +607,7 @@ def _buy(
         return book.Sent(name, 0, str(lost), Blocker.BROKER)
     if thins is not None and thin(order, expected_gain(bars, order)):  #: TRD-10: never skipped
         thins.append(name)
-    looked = watch and watch(d.symbol)
-    pounds, moves = looked or (None, None)
+    pounds, moves = watch(d.symbol) if watch else (None, None)
     stands = standing(root, day)
     return _send(root, broker, order, settings, tell, stands, pounds, moves, round_, traded)
 
