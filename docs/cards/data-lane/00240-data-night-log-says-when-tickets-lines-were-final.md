@@ -1,4 +1,4 @@
-- [ ] **The night's log says how long after its start the tickets' own lines were final**
+- [x] **The night's log says how long after its start the tickets' own lines were final**
       Part of RB-1215. The night now asks the tickets' lines first and says when they are final, but not how long that took, so no night's log can show whether they were ready within the first hour.
       Must be true: when the night calls the tickets' lines final, its log also says how many whole minutes after the start of the night that was.
       Seen failing: on 30 Dec 2026 the night had asked 3,597 lines for over five hours, and for an hour nobody could tell slow from stuck; the line that calls the tickets final still carries no time.
