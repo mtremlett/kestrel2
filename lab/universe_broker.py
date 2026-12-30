@@ -16,6 +16,7 @@ from pathlib import Path
 from desk import bars, fallbacks, history, store, venues
 from desk.bars import Source
 from desk.lines import LINES, STUDIED, Line
+from desk.lines import held as master_line
 from desk.store import Bar, Parked, Refused
 from lab.universe_parts import BROAD
 
@@ -160,7 +161,7 @@ def tickets_first(
     """The night's lines, the tickets' own first: they are asked of the broker alone, and once the
     caller has kept each (filling parked) their copies with dividends in are refreshed (`copies`,
     giving the lines whose copy was not kept) and how many are final is said, before any other is
-    asked."""
+    asked. A line the tickets read that the night does not list is looked at too, never asked."""
     first = tickets(lines)
     if first:
         ask(first)
@@ -174,6 +175,10 @@ def tickets_first(
         ]
         said = f"tickets' lines final: {len(first) - len(late)} of {len(lines)} lines of the night"
         said += f"; not final: {', '.join(late)}" if late else ""
+        listed = {(ln.symbol, ln.venue) for ln in first}
+        others = [master_line(venue, symbol) for symbol, venue in sorted(TICKET_LINES - listed)]
+        if gone := [ln.symbol for ln in others if not _last_held(path, day, ln)]:
+            said += f"; not on the night's list and not final: {', '.join(gone)}"
         say(said)
     rest = [ln for ln in lines if ln not in first]
     ask(rest)

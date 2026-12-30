@@ -169,7 +169,8 @@ def test_the_night_asks_the_tickets_own_lines_first_and_says_they_are_final(
     universe.nightly(tmp_path, DAY, (other, mine), archive, broker=broker)
     said, kept = before_other[0]
     assert kept, "the desk's own line is kept before any other line is asked"
-    assert "tickets' lines final: 1 of 2 lines of the night\n" in said
+    assert "tickets' lines final: 1 of 2 lines of the night" in said
+    assert "AAPL" not in said.split("tickets' lines final")[1]
     unfinished = "tickets' lines final: 0 of 2 lines of the night; not final: AAPL"
     whole = answers[mine]
     for lost, cut in (("last", whole[:-1]), ("earlier", whole[:-4] + whole[-3:])):

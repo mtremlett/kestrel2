@@ -516,6 +516,11 @@ kept as settled; a gateway away or silent, pacing, an unreadable answer, or a br
 refuses is named and asked again next run (the other option, settling those too, would lose days
 for a passing fault). The broker-silence ruling handed to this run: already on main, nothing built.
 
+**30 Dec, data-night-final-words-cover-the-desks-own-lines:** the final words also look at
+each line the tickets read that the night does not list, and name those without their last
+trading day in a clause of their own; the count stays of the night's lines. No price is asked.
+Options: fold them into the count (rejected: it says "lines of the night").
+
 **30 Dec, the held data-quality-broker-silence box:** decided on his standing ruling ("always go
 with recommended"). Options: (a) a lane reopens the fix now, though its claim gap lists
 docs/FAILURE_PATTERNS.md; (b) runner ops: the coordinator writes the pattern-15 twin line naming
