@@ -821,3 +821,33 @@ def test_a_row_of_london_funds_is_answered_on_london_sessions(cards: Path, store
     with pytest.raises(card_board.Waits, match="two markets"):
         _write(cards, "mixed", fund='SPY", "VUSA', fill="same_close")
         card_board.read("mixed", store)
+
+
+@pytest.mark.parametrize("fund", ["SPY", "SHY"])
+@pytest.mark.parametrize(("lost", "said"), [(slice(-40, -39), "lacking"), (slice(-9, None), "ends")])
+def test_a_london_row_waits_for_a_new_york_series_with_a_hole(
+    cards: Path, store: Store, fund: str, lost: slice, said: str
+) -> None:
+    """A New York close missing inside the years, or a series that ends early, is refused by name,
+    never filled with the close before it."""
+    _write(cards, "l1", fund="VUSA", fill="same_close")
+    _london(store)
+    card_board.read("l1", store)
+    del store.held[fund + TAG][lost]
+    with pytest.raises(card_board.Waits, match=f"{fund}.*{said}"):
+        card_board.read("l1", store)
+
+
+def test_a_london_fund_whose_rule_reads_new_york_alone_is_answered(
+    cards: Path, store: Store
+) -> None:
+    """A London fund bought on a New York fund's closes is judged on London's sessions, and that
+    fund's own hole is refused too."""
+    _write(cards, "l2", fund="VUSA", fill="same_close", more='reads = ["GLD"]')
+    _london(store)
+    fed = card_board.read("l2", store)
+    assert fed.days == venues.sessions("LSE", fed.days[0], LAST)
+    assert set(np.unique(fed.decided[:, 1])) == {0, FULL}
+    del store.held["GLD"][-40]
+    with pytest.raises(card_board.Waits, match="GLD"):
+        card_board.read("l2", store)

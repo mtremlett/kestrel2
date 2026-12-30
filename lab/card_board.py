@@ -109,8 +109,15 @@ def read(name: str, door: Door) -> Fed:
     own = {f: held[f] for f in (MARKET, *row.lines, *row.reads)}
     first = max(_start(f, bars, market) for f, bars in [*own.items(), *signals.items()])
     _enough(row, signals, first)
+    end = max(own[f][-1].day for f in row.lines)
+    if market == "LSE":
+        _new_york({**own, CASH: held[CASH]}, signals, first, end)
     kept = {f: b for f, b in signals.items() if not _aligned(f, market)}
-    history = _sessions(kept, venue=market)
+    history = (
+        _sessions(kept, venue=market)
+        if kept
+        else venues.sessions(market, min(_start(f, b, market) for f, b in signals.items()), end)
+    )
     signals = {f: _grid(f, bars, history, market) for f, bars in signals.items()}
     days = _sessions({f: b for f, b in own.items() if not _aligned(f, market)}, first, market)
     if days != history[bisect_left(history, first) :]:
@@ -252,6 +259,21 @@ def _start(fund: str, bars: Sequence[Bar], market: str) -> date:
     if not _aligned(fund, market):
         return bars[0].day
     return venues.sessions(market, bars[0].day + timedelta(1), bars[0].day + timedelta(14))[0]
+
+
+def _new_york(own: Series, signals: Series, first: date, end: date) -> None:
+    """The New York series beside a London row, each on New York's own sessions before it is laid on
+    London's: one with a gap, or that ends before the last New York session before `end`, waits by
+    name, its older close never shown in the place of one it lacks."""
+    until = venues.sessions("US", end - timedelta(14), end - timedelta(1))[-1]
+    since = venues.sessions("US", first - timedelta(14), first - timedelta(1))[-1]
+    for series, begun in ((own, since), (signals, date.min)):
+        for fund, bars in series.items():
+            if _home(fund) != "US":
+                continue
+            if bars[-1].day < until:
+                raise Waits(f"{WAITS}{fund} ends {bars[-1].day}, New York's last is {until}")
+            _sessions({fund: bars}, max(begun, bars[0].day))
 
 
 def _grid(fund: str, bars: Sequence[Bar], days: Sequence[date], market: str) -> Sequence[Bar]:
