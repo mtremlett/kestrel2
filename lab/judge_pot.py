@@ -5,13 +5,20 @@ The books are the ones given, by name, never chosen here. They are weighed from 
 figure against the ladder's mark, the yearly gain over the market scaled to the pot's own swing,
 and the share of a year's days drawn again in runs in which the pot falls no more than 20 per cent,
 against 95 in 100. It passes only when all three stand. No rung, mark or ticket reads it. Beside it
-the command tells how many different bets the books hold (`real_bets`), which moves no answer."""
+the command tells how many different bets the books hold (`real_bets`), which moves no answer.
+
+With the data home given, only the list of names frozen there first (`freeze`) is judged, once at
+each level of costs, and its verdict is kept beside the list. The command freezes it too:
+`freeze NAME...`; otherwise it takes the file of books."""
 
 from __future__ import annotations
 
 import json
+import os
 import sys
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict, dataclass
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import numpy as np
@@ -23,6 +30,8 @@ from lab.real_bets import real_bets
 POT_FALL = 0.20  #: the worst fall the pot may have
 POT_INSIDE = 0.95  #: of the years drawn again, the share that must stay inside it
 POT_DRAW = 1
+FROZEN_LIST = Path("judge", "pot_list.json")  #: the list judged as the pot, under the data home
+POT_VERDICTS = Path("judge", "pot_verdicts.jsonl")  #: a row each time it was judged
 
 
 @dataclass(frozen=True)
@@ -60,12 +69,51 @@ def judge(
     )
 
 
-def main(file: Path) -> int:
-    """Judge the books of a JSON file (insample, market, books by name) and say it; 0 if passed."""
+def freeze(data: Path, names: list[str], day: date) -> None:
+    """Write the pot's list down with its day; the first stands, and another list is refused."""
+    books = sorted(names)
+    if not books or len(set(books)) != len(books):
+        raise ValueError(f"a pot's list names one or more books, each once: {books}")
+    file = data / FROZEN_LIST
+    if file.exists():
+        first = json.loads(file.read_text(encoding="utf-8"))  # bounded: one frozen list
+        if first["books"] != books:
+            raise ValueError(f"another list was frozen on {first['frozen']}: {first['books']}")
+        return
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(json.dumps({"frozen": str(day), "books": books}), encoding="utf-8")
+
+
+def _unjudged(data: Path, books: list[str], costs: float) -> None:
+    """Refuse books that are not the frozen list, or that list already judged at these costs."""
+    file, kept = data / FROZEN_LIST, data / POT_VERDICTS
+    if not file.exists():
+        raise ValueError(f"no list is frozen in {file}: freeze it before judging")
+    listed = json.loads(file.read_text(encoding="utf-8"))  # bounded: one frozen list
+    if books != listed["books"]:
+        raise ValueError(f"not the list frozen on {listed['frozen']}: {listed['books']}")
+    rows = kept.read_text(encoding="utf-8") if kept.exists() else ""  # bounded: a row a cost level
+    for row in map(json.loads, rows.splitlines()):
+        if row["books"] == books and row["times_true_costs"] == costs:
+            raise ValueError(f"the list is judged once: it was on {row['day']}, in {kept}")
+
+
+def main(file: Path, data: Path | None = None) -> int:
+    """Judge the books of a JSON file (insample, market, books by name) and say it; 0 if passed.
+
+    With `data`, the file also says `times_true_costs`, and the verdict is kept there."""
     said = json.loads(file.read_text(encoding="utf-8"))  # bounded: one named file of books
-    books = [judge_book.Book((), np.array(days)) for _, days in sorted(said["books"].items())]
+    names = sorted(said["books"])
+    if data is not None:
+        _unjudged(data, names, said["times_true_costs"])
+    books = [judge_book.Book((), np.array(said["books"][name])) for name in names]
     today, crash = real_bets({name: np.array(days) for name, days in said["books"].items()})
     got = judge(books, np.array(said["market"]), int(said["insample"]))
+    if data is not None:
+        row = {"day": str(datetime.now(UTC).date()), "books": names}
+        row |= {"times_true_costs": said["times_true_costs"]} | asdict(got)
+        with (data / POT_VERDICTS).open("a", encoding="utf-8") as kept:
+            kept.write(json.dumps(row) + "\n")
     sys.stdout.write(
         f"luck {got.luck:.2f}, yearly gain over the market {got.over_market:.4f}, "
         f"years inside {POT_FALL:.0%} fall {got.inside:.1%} (need {POT_INSIDE:.0%}): "
@@ -75,5 +123,24 @@ def main(file: Path) -> int:
     return 0 if got.passed else 1
 
 
+def command(argv: Sequence[str], env: Mapping[str, str]) -> int:
+    """`freeze NAME...` keeps the pot's list with today's day; a file of books is judged by `main`.
+
+    A refused freeze is 2, and so is one with no data home to keep it in."""
+    home = env.get("KESTREL2_DATA")
+    if argv[0] != "freeze":
+        return main(Path(argv[0]), Path(home) if home else None)
+    if not home:
+        sys.stderr.write("freeze refused: KESTREL2_DATA names no data home\n")
+        return 2
+    try:
+        freeze(Path(home), list(argv[1:]), datetime.now(UTC).date())
+    except ValueError as refused:
+        sys.stderr.write(f"freeze refused: {refused}\n")
+        return 2
+    sys.stdout.write(f"the pot's list is frozen: {', '.join(sorted(argv[1:]))}\n")
+    return 0
+
+
 if __name__ == "__main__":
-    sys.exit(main(Path(sys.argv[1])))
+    sys.exit(command(sys.argv[1:], os.environ))

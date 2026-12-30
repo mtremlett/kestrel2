@@ -18,11 +18,13 @@ from pathlib import Path
 from typing import Any, BinaryIO, TypeVar, cast
 
 from desk import conformance_tape, listing, paper
-from desk.lines import POLLED_LINES, POUND, Line
+from desk.lines import POUND, Line
 from desk.rollup import Candle
 from desk.spans import FIVE, SPANS, Five, Timed
 from desk.store import Answer, Bar, Refused
 
+GATEWAY_AWAY = "the broker was not asked"  #: its refusal while it cannot be asked at all
+HISTORY_SILENCE = "no 1d bars heard in"  #: its refusal of a line the gateway never answered
 CLIENT = 225  #: the history reader's own client id at the gateway (never 222 or 223)
 #: Seconds an ask waits for the broker's bars: VUAG's came whole after 30.1 s (12 Dec, paper
 #: gateway), the 30.3 s measured and half again; no socket step of a history talk is shorter.
@@ -288,6 +290,21 @@ def quiet(now: datetime) -> bool:
     return not conformance_tape.round_at(now, 0)
 
 
+def _read(line: Line, fields: list[str], day: date, since: date) -> Answer:
+    """A line's bars of an answer; one the desk cannot read refuses that line alone."""
+    try:
+        return _bars(fields, day, since)
+    except ValueError as fault:
+        return Refused(f"{line.symbol}: the broker's answer cannot be read: {fault}")
+
+
+def unreached(answer: Answer) -> bool:
+    """Whether an answer says nothing of the line: the broker not asked, or not heard."""
+    if not isinstance(answer, Refused):
+        return False
+    return answer.reason.startswith(GATEWAY_AWAY) or HISTORY_SILENCE in answer.reason
+
+
 def gather(
     lines: Sequence[Line],
     day: date,
@@ -317,7 +334,8 @@ def gather(
             except TimeoutError:  # reason: a silent gateway leaves the rest unheard, named below
                 break
             if fields[0] == BARS and fields[1] in asked:
-                line, got = asked[fields[1]], cast(Answer, _bars(fields, day, since))
+                line = asked[fields[1]]
+                got = _read(line, fields, day, since)
             elif fields[0] == NEWS and fields[2] in asked:
                 line, got = asked[fields[2]], Refused(f"the broker's {fields[3]}: {fields[4]}")
             else:
@@ -325,7 +343,7 @@ def gather(
                 continue
             slowed(got, wait)
             answers[line] = got
-        silent = f"no 1d bars heard in {ANSWER_SECONDS} s of asking"
+        silent = f"{HISTORY_SILENCE} {ANSWER_SECONDS} s of asking"
         return {line: answers.get(line, Refused(f"{line.symbol}: {silent}")) for line in lines}
 
     return paper.dial(paper.Slow(talk, ANSWER_SECONDS))
@@ -355,17 +373,44 @@ def in_currency(answer: Answer, magnifier: int) -> Answer:
     return [scaled(b, magnifier) for b in answer]
 
 
+def _listed(
+    home: Path, now: datetime, lines: tuple[Line, ...], door: paper.Door
+) -> dict[Line, listing.Listing | listing.Unlisted]:
+    """The lines as the broker lists them, asked a venue at a time (the two share symbols). A
+    listing the desk cannot read is that line's own fault, named: its venue's others are asked
+    again one at a time (pattern 20: one line stops no other)."""
+    out: dict[Line, listing.Listing | listing.Unlisted] = {}
+    for venue in sorted({x.venue for x in lines}):
+        ours = tuple(x for x in lines if x.venue == venue)
+        try:
+            got = listing.kept(home, now, ours, door)
+        except ValueError as fault:
+            if len(ours) > 1:
+                for one in ours:
+                    out |= _listed(home, now, (one,), door)
+                continue
+            why = f"{ours[0].symbol}: the broker's listing cannot be read: {fault}"
+            got = {ours[0].symbol: listing.Unlisted(ours[0], why)}
+        out |= {x: got[x.symbol] for x in ours if x.symbol in got}
+    return out
+
+
 def priced(
     home: Path, now: datetime, answers: Mapping[Line, Answer], door: paper.Door
 ) -> dict[Line, Answer]:
-    """Each line's answer in the line's currency, by the unit the broker lists the line in today;
-    a line the broker does not list is Refused, in its words."""
-    listed = listing.kept(home, now, POLLED_LINES, door)
+    """Each line's answer in the line's currency, by the unit the broker lists the line in today,
+    every line asked looked up, polled or not (RB-1181). A refusal stays in the broker's words; a
+    line the broker does not list is Refused, in its words."""
+    heard = tuple(line for line, answer in answers.items() if not isinstance(answer, Refused))
+    listed = _listed(home, now, heard, door)
     out: dict[Line, Answer] = {}
     for line, answer in answers.items():
-        one = listed.get(line.symbol)
+        if isinstance(answer, Refused):
+            out[line] = answer
+            continue
+        one = listed.get(line)
         if one is None:
-            out[line] = Refused(f"{line.symbol}: not a line of the desk, its unit is unknown")
+            out[line] = Refused(f"{line.symbol}: its unit is unknown")
             continue
         out[line] = (
             Refused(one.reason)
@@ -376,19 +421,25 @@ def priced(
 
 
 def daily(
-    now: datetime, home: Path, wait: Wait = time.sleep
+    now: datetime, home: Path, wait: Wait = time.sleep, clock: Clock = time.monotonic
 ) -> Callable[[Sequence[Line], date], dict[Line, Answer]]:
     """THE KEEPER'S BROKER: the daily bars before a day of the lines (at most MOST) the archive
     lacks, over one conversation, in each line's currency (the desk's root: home, always given).
     A broker that cannot be asked (a desk round, no gateway) gives each line a Refused, so the
-    line is judged on the archive alone and, if that too lacks it, is parked and named."""
+    line is judged on the archive alone and, if that too lacks it, is parked and named. The
+    desk's rounds are judged at each call, by the clock since this was made: a night's job asks
+    for hours."""
+    began = clock()
 
     def ask_all(lines: Sequence[Line], day: date) -> dict[Line, Answer]:
+        at = now + timedelta(seconds=clock() - began)
         try:
-            got = gather(lines[:MOST], day, day - RECENT, now, wait)
-            return priced(home, now, got, paper.Door(CLIENT))
+            got = gather(lines[:MOST], day, day - RECENT, at, wait)
+            return priced(home, at, got, paper.Door(CLIENT))
+        except ValueError as err:  # reason: an unreadable conversation costs its own lines only
+            return {line: Refused(f"the broker's answer cannot be read: {err}") for line in lines}
         except (Busy, OSError) as err:
-            return {line: Refused(f"the broker was not asked: {err}") for line in lines}
+            return {line: Refused(f"{GATEWAY_AWAY}: {err}") for line in lines}
 
     return ask_all
 
@@ -517,7 +568,7 @@ def recent(
             if not quiet(now + timedelta(seconds=clock() - began)):
                 raise Busy(_busy())
             got = paper.dial(paper.Slow(talk, ANSWER_SECONDS))
-            one = listing.kept(home, now, POLLED_LINES, door).get(line.symbol)
+            one = listing.kept(home, now, (line,), door).get(line.symbol)
         except (Busy, OSError) as err:
             return Refused(f"the broker was not asked: {err}")
         if isinstance(got, Refused):

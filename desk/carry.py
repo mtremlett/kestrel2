@@ -12,9 +12,7 @@ from decimal import Decimal
 from desk.venues import sessions
 
 CARRIED = 3  #: the most US sessions one London close is carried over
-SHARED_MISSING = (
-    1  #: the most shared London-New York sessions that may lie between a close and the day
-)
+SHARED_MISSING = 1  #: the most shared London-New York sessions between a close and the day
 
 
 def carried(known: Mapping[date, Decimal], day: date) -> Decimal | None:
