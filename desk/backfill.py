@@ -5,7 +5,8 @@ and written through its one writer, only on a day it holds none. A second run wr
 day neither source gives is named, never filled, and one every source answered empty is kept
 beside the database with the sources and the day asked (O231 (4)). The quality monitor calls `fill`
 for every hole.
-`python -m desk.backfill SYMBOL DAY...` asks the paper gateway (client 225) and the archive."""
+`python -m desk.backfill SYMBOL DAY...` asks the paper gateway (client 225) and the archive;
+`AGAIN` asks the broker again for the last month's days from a free source (RB-1181)."""
 
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ from typing import Any
 from urllib.request import urlopen
 
 from desk import archive, backfill_dollars, bars, fallbacks, history, keeper, paper, store, venues
+from desk.audit import BROKERS
 from desk.bars import Source
 from desk.lines import POLLED_LINES, POUND, Line
 from desk.store import ASTRAY, Bar, Refused
@@ -33,6 +35,9 @@ EMPTY_SETTLED = timedelta(5)  #: a session this old every source has published: 
 SHOWN = 3  #: holes the red line names with their sources' words; the rest are counted
 EMPTY_KEPT = timedelta(28)  #: a hole kept empty is asked again after this, a transient empty undone
 PULL_SOURCES = (Source.IBKR, Source.BACKFILL)  #: the intraday pulls, in rank
+ASKED_AGAIN = (
+    "asked again: "  #: starts the kept reason of a day the broker was asked for, not given
+)
 
 
 def _held(path: Path, line: Line, what: str = bars.READ) -> tuple[Bar, ...]:
@@ -43,7 +48,7 @@ def _held(path: Path, line: Line, what: str = bars.READ) -> tuple[Bar, ...]:
 
 
 def _accepted(path: Path, line: Line, day: date, answer: store.Answer, today: date) -> Bar | str:
-    """The day's bar if the one store lets it in beside the bars held on both sides of it, judged
+    """The day's bar if the one store lets it in beside the bars held on other days, judged
     as of today (the keeper's clock), else why not."""
     if isinstance(answer, Refused):
         return answer.reason
@@ -51,7 +56,8 @@ def _accepted(path: Path, line: Line, day: date, answer: store.Answer, today: da
     if not given:
         return EMPTY
     rates = keeper.pound_closes(path)
-    kept, faults, _ = store.judge(line, [*_held(path, line), *given], today, rates)
+    others = [bar for bar in _held(path, line) if bar.day != day]
+    kept, faults, _ = store.judge(line, [*others, *given], today, rates)
     return next((bar for bar in kept if bar.day == day), "; ".join(f.what for f in faults))
 
 
@@ -414,9 +420,72 @@ def archive_whole(line: Line, today: date) -> store.Answer:
     return archive.gather([line], today + timedelta(1), archive.fetch)[line]
 
 
+def _free_days(path: Path, since: date, today: date) -> dict[Line, dict[date, Source]]:
+    """Each polled line's days from since to before today held from a source that is not the
+    broker's, but for those it was already asked again for and did not give."""
+    done = {
+        (row["symbol"], row["venue"], row["day"])
+        for row in fallbacks.read(path)
+        if any(why.startswith(ASKED_AGAIN) for why in row["why"])
+    }
+    out: dict[Line, dict[date, Source]] = {}
+    for line in POLLED_LINES:
+        try:
+            held = bars.by_day(path, line)
+        except (LookupError, FileNotFoundError):  # a line never written holds nothing
+            continue
+        free = {
+            day: source
+            for day, source in sorted(held.items())
+            if since <= day < today
+            and source not in BROKERS
+            and (line.symbol, line.venue, str(day)) not in done
+        }
+        if free:
+            out[line] = free
+    return out
+
+
+def _settles(answer: store.Answer) -> bool:
+    """Whether an answer is the broker's last word: not one of a gateway away or silent, of
+    pacing, or that the desk could not read."""
+    if not isinstance(answer, Refused):
+        return True
+    passing = any(word in answer.reason.lower() for word in ("pacing", "cannot be read"))
+    return not (history.unreached(answer) or passing)
+
+
+def again(home: Path, now: datetime) -> tuple[list[str], list[str]]:
+    """Every line with a free-source day in the last `history.RECENT` asked of the broker once
+    for that stretch: a day it gives takes the free one's place (old row kept in `correction`);
+    a day it does not keeps its row, named and its reason kept. Says days replaced, and named."""
+    path, today = home / keeper.HOT, now.date()
+    free = _free_days(path, today - history.RECENT, today)
+    lines, broker = list(free), history.daily(now, home)
+    replaced, named = [], []
+    for at in range(0, len(lines), history.MOST):
+        for line, answer in broker(lines[at : at + history.MOST], today).items():
+            for day, source in free[line].items():
+                got = _accepted(path, line, day, answer, today)
+                if isinstance(got, Bar):
+                    with bars.writing(path, Source.IBKR) as opened:
+                        opened.daily(line, [got])
+                    if bars.by_day(path, line)[day] == Source.IBKR:
+                        replaced.append(f"{line.symbol} {day}: {Source.IBKR.value}")
+                    else:
+                        named.append(f"{line.symbol} {day}: the store would not take the broker's")
+                    continue
+                named.append(f"{line.symbol} {day}: {got}")
+                not_given = isinstance(answer, Refused) or got == EMPTY
+                if not_given and _settles(answer):  # a bar the store refused is asked again
+                    fallbacks.keep(path, line, day, source, [ASKED_AGAIN + got])
+    return replaced, named
+
+
 def main(home: Path, now: datetime, wanted: Iterable[str]) -> int:
     """THE COMMAND: `POUND` fills the pound (the Fed), `SYMBOL DAY...` any line the keeper polls (an
-    unknown symbol is refused by name, exit 1); written, then what no source gave (exit 1)."""
+    unknown symbol is refused by name, exit 1); written, then what no source gave (exit 1).
+    `AGAIN` is `again`."""
     lines = {line.symbol: line for line in POLLED_LINES}
     names = list(wanted)
     if names == ["POUND"]:
@@ -438,6 +507,11 @@ def main(home: Path, now: datetime, wanted: Iterable[str]) -> int:
         sys.stdout.write(told + "\n")
         sys.stderr.write("".join(f"NOT FILLED: {line}\n" for line in [*unfilled, *lasting]))
         return int(bool(unfilled))
+    if names == ["AGAIN"]:
+        replaced, named = again(home, now)
+        sys.stdout.write("".join(f"{line}\n" for line in replaced))
+        sys.stderr.write("".join(f"NOT REPLACED: {line}\n" for line in named))
+        return int(bool(named))
     if len(names) % 2:
         raise ValueError(f"SYMBOL DAY pairs are asked for, not {names}")
     pairs = list(zip(names[::2], names[1::2], strict=True))
