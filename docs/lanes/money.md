@@ -797,3 +797,4 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
   has sold already (options: ask again; forget the sale).
 - RB-1148 `t212_watch COMPARE`: take-profits at their level; each mean beside the middle holding.
   Options: the mean alone (a few holdings of a tiny R move it). Neither way is shown better yet.
+- 30 Dec, RB-1208: SimCity's two fresh-seed runs (`--soak`, `--more`) are deleted with their tests; the two ticked cards those tests proved (money-simcity-more-worlds, money-simcity-soak-ten-times-recut) keep their notes without a `check:`, as RB-621 did. Options: that (chosen), or keep a test under a gone name (no: it would prove nothing). Check: `tests/unit/test_simcitycmd_two_nights.py`.

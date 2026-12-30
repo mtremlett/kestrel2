@@ -1,8 +1,7 @@
-"""simcitycmd: the command lives the saved store in a night, or in the next block of fresh seeds."""
+"""simcitycmd: the command lives the saved store in a short night or a full one."""
 
 from __future__ import annotations
 
-import json
 import sys
 import threading
 import time
@@ -134,19 +133,6 @@ def test_a_weekend_plants_one_break_in_the_gap_through_a_stop_promise_and_the_de
     )
 
 
-def test_a_soak_lives_the_next_unused_block_of_fresh_seeds_and_logs_each_block(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Blocks of two, for speed: the first soak starts at FIRST, the next after the highest."""
-    monkeypatch.setattr(simcitycmd, "BLOCK", 2)
-    for first in (100, 102):
-        simcitycmd.main(["--soak"], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW)
-        printed = capsys.readouterr().out
-        assert "lived 2 seeded worlds" in printed and f"Soak: seeds {first}-{first + 1}." in printed
-    logged = (tmp_path / simcitycmd.SOAKED).read_text(encoding="utf-8").splitlines()
-    assert [json.loads(line)["first"] for line in logged] == [100, 102]
-
-
 def test_the_worlds_are_built_from_the_keepers_store_and_not_the_old_desk_store(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -237,8 +223,8 @@ def test_a_red_full_night_writes_red_on_the_deep_record_and_a_green_one_its_word
     """Each deep night appends its words as exactly one dated line, `RED: ` first and code 1
     whichever part made it red (a broken promise, an order stuck working, the stress pass), and
     a night that dies keeps a red line naming why: the pre-flight reads the last line, and a
-    red one is its NO-GO. A line break in the words never splits the record; a soak is a deep
-    night too, and the weekday night keeps nothing there to lift a deep one's NO-GO."""
+    red one is its NO-GO. A line break in the words never splits the record, and the weekday
+    night keeps nothing there to lift a deep one's NO-GO."""
     lived, record = simcity.run, tmp_path / command.ROOT / simcitycmd.DEEP_RECORD
     env = {"KESTREL2_DATA": str(tmp_path)}
     monkeypatch.setattr(simcity, "WORLDS", range(1))
@@ -256,10 +242,8 @@ def test_a_red_full_night_writes_red_on_the_deep_record_and_a_green_one_its_word
         assert (code, lines[-1], len(lines)) == (red, "RED: " * red + said, turn), turn
         assert said.startswith("SIMCITY") and "2025-11-17 22:00 UTC" in lines[-1]
     monkeypatch.setattr(simcitycmd, "QUICK", range(1))
-    monkeypatch.setattr(simcitycmd, "BLOCK", 1)
-    for argv, kept_lines in (([], 4), (["--soak"], 5)):  #: the weekday night keeps none
-        simcitycmd.main(argv, env, lambda: NOW)
-        assert len(record.read_text("utf-8").splitlines()) == kept_lines, argv
+    simcitycmd.main([], env, lambda: NOW)  #: the weekday night keeps none
+    assert len(record.read_text("utf-8").splitlines()) == 4
 
     def dies(*_: object) -> NoReturn:
         raise RuntimeError("planted\nfault")
@@ -269,8 +253,7 @@ def test_a_red_full_night_writes_red_on_the_deep_record_and_a_green_one_its_word
         monkeypatch.setattr(home, part, dies)  #: the store's read: before the folder is made
         with pytest.raises(RuntimeError, match="planted"):
             simcitycmd.main(["--full"], {"KESTREL2_DATA": str(data)}, lambda: NOW)
-    soaked, last = record.read_text("utf-8").splitlines()[4:]
-    assert soaked.startswith("RED: SIMCITY") and "Soak: seeds 100-100." in soaked and last == died
+    assert record.read_text("utf-8").splitlines()[4:] == [died]
     assert (tmp_path / "new" / command.ROOT / simcitycmd.DEEP_RECORD).read_text(
         "utf-8"
     ) == died + "\n"
@@ -318,18 +301,6 @@ def test_every_order_type_makes_its_round_trip_through_the_pretend_broker(
     monkeypatch.setattr(simcitycmd, "stress", lambda *_: kept)
     assert simcitycmd.main(["--full"], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW) == 1
     assert "BROKEN: a cancel" in capsys.readouterr().out
-
-
-def test_a_soak_lives_a_thousand_fresh_worlds_ten_times_the_hundred_of_before_recut(
-    tmp_path: Path,
-) -> None:
-    now = datetime(2025, 11, 17, 22, 0, tzinfo=UTC)
-    first = simcitycmd.soak(tmp_path, now)
-    assert (first.start, len(first)) == (100, 1000)
-    second = simcitycmd.soak(tmp_path, now)
-    assert second.start == first.stop and len(second) == 1000
-    logged = (tmp_path / simcitycmd.SOAKED).read_text(encoding="utf-8").splitlines()
-    assert [json.loads(line)["count"] for line in logged] == [1000, 1000]
 
 
 def test_a_full_night_lives_one_block_of_the_worlds_and_three_nights_in_a_row_live_them_all(
