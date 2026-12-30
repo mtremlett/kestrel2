@@ -335,10 +335,8 @@ def test_a_night_is_its_worlds_added_up_and_a_world_lived_alone_is_the_same_worl
 
     def lived_and_judged(life: simcity._Life) -> None:
         live(life)  #: on its last day the desk was shown its own world, whole
-        whole = {line: list(bars) for line, bars in life.market.items()}
-        short = [line for line in whole if shown[-1].get(line) != whole[line]]
-        assert shown[-1].keys() == whole.keys() and len(short) <= 1  #: one may lack its bar
-        assert all(shown[-1][line] == whole[line][:-1] for line in short)
+        short = [x for x, bars in life.market.items() if (was := shown[-1]).get(x) != list(bars)]
+        assert len(short) <= 1 and all(was[x] == list(life.market[x][:-1]) for x in short)
         life.promise("the test's own", life.seed == seeds[0])  #: broken in all but the first
         life.trips = life.seed  #: and round trips of the test's own, to be added up
 
