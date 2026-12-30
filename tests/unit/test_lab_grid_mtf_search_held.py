@@ -9,6 +9,7 @@ import pytest
 from desk import bars as store
 from desk import venues
 from desk.bars import Source
+from desk.lines import Line
 from desk.spans import Timed
 from desk.store import Bar
 from lab import grid_mtf_search, history_bars, universe
@@ -35,9 +36,25 @@ def test_the_pairs_command_answers_for_a_held_line_off_the_research_list(
         opened.days(held, daily)
         opened.timed(held, "1h", hours)
 
-    assert grid_mtf_search.main(["3LGO"], {"KESTREL2_DATA": str(tmp_path)}) == 0
+    assert grid_mtf_search.main(["3lgo.L"], {"KESTREL2_DATA": str(tmp_path)}) == 0
 
     assert (tmp_path / "grid_search" / "hourly-pairs-LSE-3LGO.jsonl").exists()
     assert "126 tries (42 pairs under 3 stops)" in capsys.readouterr().out
     with pytest.raises(ValueError, match="NOPE"):
         grid_mtf_search.main(["NOPE"], {"KESTREL2_DATA": str(tmp_path)})
+
+
+def test_the_hourly_pairs_are_asked_of_a_held_line_off_the_research_list(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Found, it is refused only for want of bars; a listed bare name stays on its own market."""
+    asked: list[Line] = []
+    monkeypatch.setattr(grid_mtf_search.store, "timed", lambda _, line, *__: asked.append(line))
+    monkeypatch.setattr(history_bars.Daily, "traded", lambda *_: [])
+    env = {"KESTREL2_DATA": str(tmp_path)}
+    for typed in ("SMGB", "iii.L", "III"):  # SMGB: held, off the list; III: New York's too
+        with pytest.raises(ValueError, match="before the sealed year"):
+            grid_mtf_search.main([typed], env)
+    assert [f"{ln.venue}:{ln.symbol}" for ln in asked] == ["LSE:SMGB", "LSE:III", "LSE:III"]
+    with pytest.raises(ValueError, match="NOSUCHNAME"):
+        grid_mtf_search.main(["NOSUCHNAME"], env)
