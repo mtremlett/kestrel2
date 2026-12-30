@@ -795,3 +795,6 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 - A cause that cannot be read refuses the buys in words, never stops the day: sales and stops go on.
 - Not done here: the second fall's signature and the half size after a restart are not handed over.
 - Found, in other lanes' files: the backup (records_kept.py) and the rehearsal copy (lab/rehearse_buys.py) list `fall_release.txt` but not `fall_cause.txt`.
+
+### 2026-12-30 - one message for a look's RSI and CCI (RB-1146)
+- Over Telegram's length, whole holding lines go on to a second message (options: one message, cut: readings lost yet counted as told). An unread span stays its own message. Check: tests/unit/test_t212_watch_one_message.py.
