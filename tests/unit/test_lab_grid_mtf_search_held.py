@@ -1,0 +1,43 @@
+"""The hourly pairs command answers for a held line off the research list."""
+
+from datetime import UTC, datetime, time, timedelta
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from desk import bars as store
+from desk import venues
+from desk.bars import Source
+from desk.spans import Timed
+from desk.store import Bar
+from lab import grid_mtf_search, history_bars, universe
+
+
+def test_the_pairs_command_answers_for_a_held_line_off_the_research_list(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """3LGO's made-up hours and days: every pair is tried and kept under that line."""
+    held = next(ln for ln in universe.WATCHLIST if ln.symbol == "3LGO")
+    assert held not in universe.UNIVERSE
+    end = history_bars.SEALED_TO
+    days = venues.sessions(held.venue, end - timedelta(150), end)
+    closes = [
+        Decimal(100 + (n % 30 if n % 30 < 20 else 60 - 2 * (n % 30))) for n in range(len(days))
+    ]
+    daily = [Bar(d, c, c, c, c, 1000) for d, c in zip(days, closes, strict=True)]
+    hours = [
+        Timed("1h", datetime.combine(d, time(h), UTC), c, c, c, c, 10)
+        for d, c in zip(days, closes, strict=True)
+        for h in (10, 11, 12, 13)
+    ]
+    with store.writing(history_bars.database(tmp_path), Source.ARCHIVE) as opened:
+        opened.days(held, daily)
+        opened.timed(held, "1h", hours)
+
+    assert grid_mtf_search.main(["3LGO"], {"KESTREL2_DATA": str(tmp_path)}) == 0
+
+    assert (tmp_path / "grid_search" / "hourly-pairs-LSE-3LGO.jsonl").exists()
+    assert "126 tries (42 pairs under 3 stops)" in capsys.readouterr().out
+    with pytest.raises(ValueError, match="NOPE"):
+        grid_mtf_search.main(["NOPE"], {"KESTREL2_DATA": str(tmp_path)})
