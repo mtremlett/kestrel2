@@ -448,11 +448,8 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   {id: data-four-funds-the-kaufman-sheets-read-are-polled; outcome: ag; goal: AG; files: desk/lines.py, tests/unit/test_lines.py, tests/unit/test_lines_kaufman_four.py; evidence: his-2026-12-29; check: tests/unit/test_lines_kaufman_four.py::test_the_four_funds_the_kaufman_sheets_read_are_polled_and_never_traded}
 - [x] **The broker is asked how it prices every share the desk asks it about, not only the watched ones**
       {id: data-broker-unit-looked-up-for-every-line-asked; outcome: ag; goal: AG; files: desk/history.py, tests/unit/test_history_unpolled.py; evidence: records-2026-12-29; check: tests/unit/test_history_unpolled.py::test_an_unwatched_us_share_the_broker_answers_is_priced_never_refused}
-- [x] **A day filled from the free archive keeps the broker's reason for not giving it** Part of RB-1181. Today, when the broker refuses a day and the free archive then gives it, the broker's words are thrown away, so nobody can tell a fair use of the archive from a broker that was never properly asked.
-  Must be true: every day the missing-day fill takes from another source after the broker refused it has a lasting record of the share, the day and the broker's words.
-  Seen failing: since 14 Dec 2026 free-archive days have far outnumbered broker days and, on 29 Dec, no record said why the broker gave none.
-  Done when: the test fills a day the broker refuses, and finds the share, the day and the broker's words kept together on the desk's own disk.
-  {id: data-archive-fill-keeps-the-brokers-reason; outcome: ag; goal: AG; files: desk/backfill.py, tests/unit/test_backfill_fallback.py; evidence: records-2026-12-29; check: tests/unit/test_backfill_fallback.py::test_a_day_the_archive_gives_after_a_broker_refusal_keeps_the_brokers_words}
+- [x] **A day filled from the free archive keeps the broker's reason for not giving it**
+      {id: data-archive-fill-keeps-the-brokers-reason; outcome: ag; goal: AG; files: desk/backfill.py, tests/unit/test_backfill_fallback.py; evidence: records-2026-12-29; check: tests/unit/test_backfill_fallback.py::test_a_day_the_archive_gives_after_a_broker_refusal_keeps_the_brokers_words}
 - [x] **URGENT A store batch whose search for missing days runs out of time still finishes and says so** (root-blocker row 1196)
       {id: data-store-batch-goes-on-when-its-hole-search-runs-out; outcome: fl; goal: FL; files: desk/store_fill.py, tests/unit/test_store_fill_hole_limit.py; evidence: job-greenkeeper; check: tests/unit/test_store_fill_hole_limit.py::test_a_hole_search_out_of_time_leaves_the_batch_to_go_on}
 - [ ] **The repair command's withdrawal of bad days lives in a part of its own, doing exactly what it does today** Part of RB-854. The set-aside box data-repair-withdraws-a-day-about-double-both-sides was built and could not land: its change would have been one more mend piled onto the repair command, which only grows. Moving the withdrawal out first, with no change in what it does, makes the command shorter and gives the next step a small part of its own.
@@ -1201,11 +1198,8 @@ check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1,
       {id: paper-review-says-what-it-did-not-check; outcome: fl; goal: enabler; files: desk/running_reviews.py, tests/unit/test_running_reviews_unchecked.py; evidence: his-2026-12-25; check: tests/unit/test_running_reviews_unchecked.py::test_a_kept_trades_review_says_cost_and_limits_were_not_checked}
 - [x] **A stop the London order test left behind never stops the whole New York order test** (root-blocker row 1191)
       {id: paper-london-leftover-stop-leaves-new-york-test-running; outcome: fl; goal: FL; files: desk/clearance.py, tests/unit/test_clearance_order_test_stop.py; evidence: job-conformance-us-step-2115441249; check: tests/unit/test_clearance_order_test_stop.py::test_the_other_markets_order_test_stop_does_not_stop_every_order}
-- [x] **The order test starts under its own name, and the old start still runs it** Part of RB-1078. The first part of the set-aside paper-order-test-starts-under-its-own-name, which could not be built whole because the small file of the desk's shared names is not there yet; this part needs no such file. What the order test and the messages load stays for later.
-  Must be true: the order test runs when its own file is started, and its words of use name that start; the old start by the broker door's name still runs the same test, so the hourly runs miss none. No figure, order or message moves.
-  Seen failing: 28 Dec 2026, on main the order test's own file started as a program does nothing and says nothing.
-  Done when: the test starts the order test by its own file and by the door's, with no market named, and each answers with its words of use naming the new start.
-  {id: paper-order-test-runs-from-its-own-file; outcome: fl; goal: enabler; files: desk/conformance.py, tests/unit/test_conformance_own_name.py; evidence: his-2026-12-20; check: tests/unit/test_conformance_own_name.py::test_the_order_test_starts_by_its_own_file_and_by_the_doors_name}
+- [x] **The order test starts under its own name, and the old start still runs it**
+      {id: paper-order-test-runs-from-its-own-file; outcome: fl; goal: enabler; files: desk/conformance.py, tests/unit/test_conformance_own_name.py; evidence: his-2026-12-20; check: tests/unit/test_conformance_own_name.py::test_the_order_test_starts_by_its_own_file_and_by_the_doors_name}
 - [x] **The order test's closing sale that the broker leaves unfilled is tried once more at a price under the market**
       {id: paper-order-test-closing-sale-tried-once-more; outcome: fl; goal: FL; files: desk/conformance_parts.py, tests/unit/test_conformance_closing_sale.py; evidence: job-conformance-london-step-3223624621; check: tests/unit/test_conformance_closing_sale.py::test_a_closing_sale_left_unfilled_is_tried_once_more_as_a_limit_sale}
 - [x] **URGENT An evening with today not on record names what stopped the desk**
@@ -1670,6 +1664,11 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   Seen failing: 26 Dec 2026, the single-line search commands were found to know only the research list; on 30 Dec 2026 the sweep on main still refuses a held line off that list.
   Done when: the test plants days for a held line off the research list, sweeps two settings of one family and finds them kept in that line's own file, and sees a made-up name refused.
   {id: grid-sweep-finds-any-held-line; outcome: ag; goal: AG; files: lab/grid_search.py, tests/unit/test_lab_grid_search_held.py; evidence: his-2026-12-25; check: tests/unit/test_lab_grid_search_held.py::test_the_sweep_answers_for_a_held_line_off_the_research_list}
+- [ ] **URGENT A wave's report says what holding made for his held lines that are off the research list** Part of RB-1206. URGENT: his held lines are the ones to search first, and a find on one cannot be told from simply holding it.
+  Must be true: the wave report says what holding made for a held line off the research list, and counts that line when it says on how many lines holding was beaten. A line whose prices are not held is still said as not known.
+  Seen failing: 30 Dec 2026, read on main: the report looks only along the research list, so such a held line reads as holding not known although its prices are held. Done when: the named test plants results and made-up prices for one such held line and finds its holding figure worked out by hand, and the line counted.
+  goal: AG
+  {id: grid-wave-report-knows-holding-on-held-lines; outcome: ag; goal: AG; files: lab/search_waves.py, tests/unit/test_lab_search_waves_held.py; evidence: his-2026-12-28; check: tests/unit/test_lab_search_waves_held.py::test_a_waves_report_says_what_holding_made_on_a_held_line_off_the_research_list}
 
 ### The rungs lane's book
 
