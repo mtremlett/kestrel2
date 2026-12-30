@@ -789,5 +789,12 @@ Options for `lab/grid_mtf_search.py`: (a) keep its own lookup first, `grid_searc
 `find` alone, as the settings sweep and the ticker page do. Chose (b), one home for the rule. The
 one name it moves is EDV: bare, it is now New York's fund; London's is asked as `EDV.L`.
 
-The grid-week restart was handed out again ("please always go with recommended"): the answer is
+The grid-week restart was handed out twice more ("always go with recommended"): the answer is
 the entry above, unchanged, and still runner ops'.
+
+## A London fund that pays nothing (30 Dec 2026, card grid-london-fund-paying-nothing-is-answered)
+
+`lab/card_london.py` answers it; VUAG and SGLN words read 30 Dec 2026. Vanguard's sites refuse
+(403); its KID: bm.pkobp.pl/media_files/kid_pdfs/IE00BFMXXD54_202506240803.pdf. The card asked the
+list in `lab/card_london.toml`: no lane may own that file without widening `manifest.toml`, a
+guard, so (chosen) the list is `PAYS_NOTHING` in the module, under "always go with recommended".
