@@ -8,7 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from test_conformance import FRI, FX, ISF, MON, SPY, STAMP, VUAG, _fetch, _run, _today, _world
+from test_conformance import EQQQ, FRI, FX, ISF, MON, SPY, STAMP, _fetch, _run, _today, _world
 
 from desk import archive, conformance, conformance_parts, keeper
 from desk import bars as hot_bars
@@ -21,38 +21,38 @@ from desk.store import Bar
 def test_a_run_is_sized_from_the_stores_bar_and_never_asks_the_archive(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    held: dict[Line, tuple[Bar, ...]] = {VUAG: (Bar(FRI, *(Decimal(110),) * 4, 400_000),)}
+    held: dict[Line, tuple[Bar, ...]] = {EQQQ: (Bar(FRI, *(Decimal(110),) * 4, 400_000),)}
     monkeypatch.setattr(archive, "fetch", lambda *_: pytest.fail("the archive was asked"))
     monkeypatch.setattr(keeper, "saved", lambda _home, _day, _lines: (held, frozenset()))
     monkeypatch.setattr(hot_bars, "five", lambda *_: (Five(MON, *(Decimal(110),) * 4, 1),))
-    run = conformance.plan([VUAG], SPY, MON.date(), FX, STAMP, tmp_path)
+    run = conformance.plan([EQQQ], SPY, MON.date(), FX, STAMP, tmp_path)
     assert run.first.price == Decimal(110)
-    held[VUAG] = ()  # the store lacks it too: refused, named
-    with pytest.raises(ValueError, match="VUAG: the store has no bar of 2026-11-13"):
-        conformance.plan([VUAG], SPY, MON.date(), FX, STAMP, tmp_path)
+    held[EQQQ] = ()  # the store lacks it too: refused, named
+    with pytest.raises(ValueError, match="EQQQ: the store has no bar of 2026-11-13"):
+        conformance.plan([EQQQ], SPY, MON.date(), FX, STAMP, tmp_path)
 
     def stale(_home: Path, _day: date, _lines: object) -> None:
-        raise keeper.Stale("VUAG: no LSE bars")
+        raise keeper.Stale("EQQQ: no LSE bars")
 
     monkeypatch.setattr(keeper, "saved", stale)
-    with pytest.raises(ValueError, match="VUAG: the store has no bar"):
-        conformance.plan([VUAG], SPY, MON.date(), FX, STAMP, tmp_path)
+    with pytest.raises(ValueError, match="EQQQ: the store has no bar"):
+        conformance.plan([EQQQ], SPY, MON.date(), FX, STAMP, tmp_path)
 
 
 def test_a_run_with_no_live_store_names_the_missing_store_never_a_price_outage(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    held: dict[Line, tuple[Bar, ...]] = {VUAG: (Bar(FRI, *(Decimal(110),) * 4, 400_000),)}
+    held: dict[Line, tuple[Bar, ...]] = {EQQQ: (Bar(FRI, *(Decimal(110),) * 4, 400_000),)}
     monkeypatch.setattr(keeper, "saved", lambda _home, _day, _lines: (held, frozenset()))
     with pytest.raises(FileNotFoundError, match="no store has been written there") as e:
-        conformance.plan([VUAG], SPY, MON.date(), FX, STAMP, tmp_path)
+        conformance.plan([EQQQ], SPY, MON.date(), FX, STAMP, tmp_path)
     assert keeper.HOT in str(e.value)
 
 
 def test_a_gap_under_the_last_close_puts_the_stop_under_the_market_not_the_close(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    held: dict[Line, tuple[Bar, ...]] = {VUAG: (Bar(FRI, *(Decimal("707.70"),) * 4, 400_000),)}
+    held: dict[Line, tuple[Bar, ...]] = {EQQQ: (Bar(FRI, *(Decimal("707.70"),) * 4, 400_000),)}
     monkeypatch.setattr(keeper, "saved", lambda _home, _day, _lines: (held, frozenset()))
     at = MON.replace(hour=9)
 
@@ -60,13 +60,13 @@ def test_a_gap_under_the_last_close_puts_the_stop_under_the_market_not_the_close
         return lambda *_: (Five(at, *(Decimal(price),) * 4, 1),)
 
     monkeypatch.setattr(hot_bars, "five", five("640"))
-    gapped = conformance.plan([VUAG], SPY, MON.date(), FX, STAMP, tmp_path)
+    gapped = conformance.plan([EQQQ], SPY, MON.date(), FX, STAMP, tmp_path)
     assert gapped.first.stop < 640 and gapped.second.stop < 640
     monkeypatch.setattr(hot_bars, "five", five("625"))  #: through the stop
     with pytest.raises(Refused, match="emergency rule"):
-        conformance.plan([VUAG], SPY, MON.date(), FX, STAMP, tmp_path)
+        conformance.plan([EQQQ], SPY, MON.date(), FX, STAMP, tmp_path)
     monkeypatch.setattr(hot_bars, "five", five("710"))  #: a gap up keeps the stop under the close
-    flat = conformance.plan([VUAG], SPY, MON.date(), FX, STAMP, tmp_path)
+    flat = conformance.plan([EQQQ], SPY, MON.date(), FX, STAMP, tmp_path)
     assert flat.first.stop == Decimal("707.70") * Decimal("0.9")
 
 
@@ -90,7 +90,7 @@ def test_the_command_sizes_its_round_from_the_desks_store_never_the_archive(
     monkeypatch.setattr(keeper, "saved", saved)
     assert _run(tmp_path, MON, "london") == 0
     assert set(asked) == {tmp_path}
-    assert "VUAG" in capsys.readouterr().out
+    assert "EQQQ" in capsys.readouterr().out
 
 
 def test_a_run_with_no_line_priced_today_does_nothing_and_names_each_line(
@@ -98,10 +98,10 @@ def test_a_run_with_no_line_priced_today_does_nothing_and_names_each_line(
 ) -> None:
     """O380: one line priced today still trades; a mixed pair is a store fault."""
     _world(monkeypatch)
-    monkeypatch.setattr(hot_bars, "five", lambda _p, line, *_: _today(line) if line == VUAG else ())
+    monkeypatch.setattr(hot_bars, "five", lambda _p, line, *_: _today(line) if line == EQQQ else ())
     assert _run(tmp_path, MON, "london") == 0  #: one line priced still trades
-    assert "VUAG" in capsys.readouterr().out and list(tmp_path.rglob("trades-*"))
-    for unpriced, barless in ((ISF, VUAG), (VUAG, ISF)):  #: mixed, in either order: a store fault
+    assert "EQQQ" in capsys.readouterr().out and list(tmp_path.rglob("trades-*"))
+    for unpriced, barless in ((ISF, EQQQ), (EQQQ, ISF)):  #: mixed, in either order: a store fault
         five = {unpriced: (), barless: _today(barless)}
         held = {unpriced: _fetch(unpriced, MON.date()), barless: ()}
         monkeypatch.setattr(hot_bars, "five", lambda _p, line, *_, f=five: f[line])

@@ -61,7 +61,7 @@ def test_a_run_plans_a_zoo_buy_and_the_pretend_says_its_stop_moved_and_sold(
     said = conformance.pretend(run)
     bought = next(v for k, v in said.items() if k.startswith("a zoo buy"))
     moved = next(v for k, v in said.items() if k.startswith("its stop moved"))
-    assert f"{run.zoo.order_id} +1" in bought and "held: VUAG 1; stops: VUAG 1" in bought
+    assert f"{run.zoo.order_id} +1" in bought and "held: EQQQ 1; stops: EQQQ 1" in bought
     assert "stop moved to 98.01; " in moved and moved.endswith("held: none; stops: none")
 
 
@@ -73,7 +73,7 @@ class _Stops:
         self.moved: tuple[Decimal, bool] | None = None
 
     def sides(self) -> tuple[tuple[tuple[str, int], ...], ...]:
-        return tuple((("VUAG", 1),) if n in self.rests else () for n in (0, 1))
+        return tuple((("EQQQ", 1),) if n in self.rests else () for n in (0, 1))
 
     def restop(self, _symbol: str, level: Decimal, zoo: bool = False) -> None:
         self.moved = (level, zoo)

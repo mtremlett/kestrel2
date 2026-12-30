@@ -7,7 +7,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from test_conformance import FRI, FX, HOME, ID, ISF, MON, SPY, STAMP, VUAG, _fetch, _plan, _store
+from test_conformance import EQQQ, FRI, FX, HOME, ID, ISF, MON, SPY, STAMP, _fetch, _plan, _store
 
 from desk import conformance
 from desk import conformance_parts as parts
@@ -21,21 +21,21 @@ def test_the_runs_orders_are_on_the_line_that_traded_most_sized_by_the_desk_date
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     run = _plan(monkeypatch)
-    assert run.first == Order(ID.format(1), VUAG, 1, Decimal(110), Decimal(1), Decimal(99))
-    assert run.sale == Sale(ID.format(2), VUAG, 1)
+    assert run.first == Order(ID.format(1), EQQQ, 1, Decimal(110), Decimal(1), Decimal(99))
+    assert run.sale == Sale(ID.format(2), EQQQ, 1)
     # one share, though the desk's size at 110 is hundreds: its stop and price are the desk's own
-    assert run.second == Order(ID.format(3), VUAG, 1, Decimal(110), Decimal(1), Decimal(99))
+    assert run.second == Order(ID.format(3), EQQQ, 1, Decimal(110), Decimal(1), Decimal(99))
     assert run.refusal == Decision("conf0lse1005", "SPY", FRI, Action.BUY)
     with pytest.raises(ValueError, match="no plain line"):
         conformance.plan([], SPY, MON.date(), FX, STAMP, HOME)
-    with pytest.raises(ValueError, match="VUAG: the store has no bar of 2026-11-16"):
-        conformance.plan([VUAG], SPY, MON.date() + timedelta(days=1), FX, STAMP, HOME)
+    with pytest.raises(ValueError, match="EQQQ: the store has no bar of 2026-11-16"):
+        conformance.plan([EQQQ], SPY, MON.date() + timedelta(days=1), FX, STAMP, HOME)
 
 
 def test_one_line_without_a_bar_is_left_out_of_the_plan(monkeypatch: pytest.MonkeyPatch) -> None:
     run = _plan(monkeypatch)
     _store(monkeypatch, lambda line, day: () if line is ISF else _fetch(line, day))
-    assert conformance.plan([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME).first == run.first
+    assert conformance.plan([ISF, EQQQ], SPY, MON.date(), FX, STAMP, HOME).first == run.first
 
 
 def test_a_limit_cancelled_between_a_buy_and_its_sale_leaves_the_buys_stop_resting(
@@ -45,9 +45,9 @@ def test_a_limit_cancelled_between_a_buy_and_its_sale_leaves_the_buys_stop_resti
     run = next(
         r
         for s in range(40)
-        if (r := conformance.plan([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME, s)).rest
+        if (r := conformance.plan([ISF, EQQQ], SPY, MON.date(), FX, STAMP, HOME, s)).rest
     )
-    at = Decimal(110 if run.first.line is VUAG else 10)
+    at = Decimal(110 if run.first.line is EQQQ else 10)
     broker = Pretend({run.first.line: (Bar(run.today, *(at,) * 4, 0),) * 2}, {})
     broker.open(run.today)
     side = conformance.Side(tmp_path, broker, lambda: (), lambda _: None)
@@ -63,9 +63,9 @@ def test_a_limit_the_real_door_withdrew_itself_is_seen_gone_and_any_other_cancel
     run = next(
         r
         for s in range(40)
-        if (r := conformance.plan([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME, s)).rest
+        if (r := conformance.plan([ISF, EQQQ], SPY, MON.date(), FX, STAMP, HOME, s)).rest
     )
-    at = Decimal(110 if run.first.line is VUAG else 10)
+    at = Decimal(110 if run.first.line is EQQQ else 10)
     broker = Pretend({run.first.line: (Bar(run.today, *(at,) * 4, 0),) * 2}, {})
     broker.open(run.today)
     side = conformance.Side(tmp_path, broker, lambda: (), lambda _: None)

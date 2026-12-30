@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from test_conformance import FX, HOME, ISF, MON, SPY, STAMP, VUAG, _fetch, _store
+from test_conformance import EQQQ, FX, HOME, ISF, MON, SPY, STAMP, _fetch, _store
 
 from desk import conformance
 from desk import conformance_parts as parts
@@ -15,7 +15,7 @@ def test_a_stop_cancelled_under_a_held_share_is_put_back_by_the_desks_own_recove
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _store(monkeypatch, _fetch)
-    lines = ([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME)
+    lines = ([ISF, EQQQ], SPY, MON.date(), FX, STAMP, HOME)
     for seed in range(12):
         run = conformance.plan(*lines, seed=seed)
         steps = [name for name, _ in parts._steps(run)]

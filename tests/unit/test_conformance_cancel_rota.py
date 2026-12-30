@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
-from test_conformance import FX, HOME, ISF, SPY, STAMP, VUAG, _store
+from test_conformance import EQQQ, FX, HOME, ISF, SPY, STAMP, _store
 
 from desk import conformance_parts as parts
 from desk import venues
@@ -24,7 +24,7 @@ def test_within_five_sessions_the_unseeded_order_test_sends_a_limit_it_then_canc
 ) -> None:
     _store(monkeypatch, _fetch)
     days = venues.sessions(ISF.venue, date(2027, 1, 11), date(2027, 1, 15))
-    runs = [parts.plan([ISF, VUAG], SPY, day, FX, STAMP, HOME) for day in days]
+    runs = [parts.plan([ISF, EQQQ], SPY, day, FX, STAMP, HOME) for day in days]
 
     assert len(runs) == 5
     assert any(run.rest is not None and 4 in run.draw for run in runs)
