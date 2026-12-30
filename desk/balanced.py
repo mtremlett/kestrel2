@@ -44,6 +44,11 @@ class Sized:
     short: tuple[str, ...] = ()
 
 
+def switched_on(root: Path) -> tuple[str, ...]:
+    """The holding's four while its switch file is in the desk's folder, else none."""
+    return tuple(ln.symbol for ln in BALANCED_LINES) if (root / BALANCED_SWITCH).exists() else ()
+
+
 def _month_end(on: date) -> date:
     return on.replace(day=1) - timedelta(days=1)
 
