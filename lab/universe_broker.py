@@ -5,6 +5,7 @@ silent gateway never uses up the night, and what it did not reach is asked once 
 
 from __future__ import annotations
 
+import contextlib
 import itertools
 import sys
 import time
@@ -20,6 +21,8 @@ from lab.universe_parts import BROAD
 
 Broker = Callable[[Sequence[Line], date], dict[Line, store.Answer]]  #: history.daily's shape
 Top = dict[Line, store.Answer]  #: the broker's answer for each line it was asked
+Ask = Callable[[Line, date], tuple[Bar, ...]]  #: the free archive's ask of one line
+COUNT_EVERY = 300  #: seconds between counts, so a line of under five minutes leaves no gap of ten
 SILENT_RUN = 3  #: conversations running that reach nothing, after which the pass stops asking
 ASK_SECONDS = (
     3600  #: the longest a night asks, both passes: of its six hours the archive needs five
@@ -34,6 +37,75 @@ TICKET_LINES = {(ln.symbol, ln.venue) for ln in (*LINES, *STUDIED)} | {
 def tickets(lines: Iterable[Line]) -> list[Line]:
     """Those of the night's lines the tickets and the desk's rules read."""
     return [ln for ln in lines if (ln.symbol, ln.venue) in TICKET_LINES]
+
+
+def say(words: str) -> None:
+    """One line of the night's log, out at once."""
+    sys.stdout.write(words + chr(10))
+    sys.stdout.flush()
+
+
+def stage(name: str) -> None:
+    """Name a stage of the night as it begins."""
+    say(f"night stage: {name}")
+
+
+@contextlib.contextmanager
+def staged(name: str, total: int) -> Iterator[Callable[[], None]]:
+    """A counted stage of the night: named as it begins, its seconds said at its end. It yields
+    what to call as each line finishes: the count is said at its last line and in between."""
+    say(f"night: {name} begins")
+    began = last = time.monotonic()
+    done = 0
+
+    def one() -> None:
+        nonlocal done, last
+        done += 1
+        now = time.monotonic()
+        if done == total or now - last >= COUNT_EVERY:
+            say(f"night: {name}: {done} of {total} lines done")
+            last = now
+
+    yield one
+    say(f"night: {name} took {round(time.monotonic() - began)} s")
+
+
+@contextlib.contextmanager
+def asking(
+    name: str, total: int, ask: Callable[..., tuple[Bar, ...]]
+) -> Iterator[Callable[..., tuple[Bar, ...]]]:
+    """A counted stage in which a line is done once its ask ends, answered or refused."""
+    with staged(name, total) as one:
+
+        def counting(*args: object, **more: object) -> tuple[Bar, ...]:
+            try:
+                return ask(*args, **more)
+            finally:
+                one()
+
+        yield counting
+
+
+def counted(lines: Iterable[Line], total: int, ask: Ask) -> tuple[Iterator[Line], Ask]:
+    """The lines and the ask to refresh them with: a counted stage, and at its end the minutes
+    that went on the ask."""
+    spent = [0.0]
+
+    def timed(line: Line, day: date) -> tuple[Bar, ...]:
+        began = time.monotonic()
+        try:
+            return ask(line, day)
+        finally:  # a refused ask took its time too
+            spent[0] += time.monotonic() - began
+
+    def each() -> Iterator[Line]:
+        with staged("refresh", total) as one:
+            for line in lines:
+                yield line  # the caller has kept it when the next is asked for
+                one()
+        say(f"night: refresh asked the archive for {round(spent[0] / 60)} min")
+
+    return each(), timed
 
 
 def asked(
@@ -73,8 +145,7 @@ def asked(
             silent = 0
         got |= answers
         done += len(batch)
-        sys.stdout.write(f"broker: {done} of {len(want)} lines asked" + chr(10))
-        sys.stdout.flush()
+        say(f"broker: {done} of {len(want)} lines asked")
     return got
 
 
@@ -94,8 +165,7 @@ def tickets_first(
         late = [ln.symbol for ln in first if ln in parked or not _last_held(path, day, ln)]
         said = f"tickets' lines final: {len(first) - len(late)} of {len(lines)} lines of the night"
         said += f"; not final: {', '.join(late)}" if late else ""
-        sys.stdout.write(said + chr(10))
-        sys.stdout.flush()
+        say(said)
     rest = [ln for ln in lines if ln not in first]
     ask(rest)
     yield from rest
@@ -135,6 +205,7 @@ def retried(
     """The lines the pass did not reach, asked once more at the end of the night's work (the
     gateway's 03:00 restart falls inside it) in the seconds of asking the first pass left, those
     answered given to keep; then how many lines the broker did not answer, said."""
+    stage("the lines the broker missed")
     again = asked(day, away(top), broker, clock, left)
     for line, answer in again.items():
         if not isinstance(answer, Refused):
@@ -142,6 +213,7 @@ def retried(
     top = top | again
     lost = sum(isinstance(a, Refused) for a in top.values())
     gone = f", the gateway away for {len(away(top))}" if away(top) else ""
+    stage("the source audit")  # the night's next step
     return f"; {lost} lines the broker did not answer{gone}"
 
 
