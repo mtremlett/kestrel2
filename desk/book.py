@@ -301,7 +301,7 @@ def _cleared(
 def _lines_held(broker: Broker, settings: Settings) -> Settings:
     """The settings a buy at this broker is gated by: twenty lines are paper's alone (his 27 Dec),
     so any broker but the pretend one and the paper account's is real money, held to its five."""
-    if isinstance(broker, (Pretend, _placing().Paper)):
+    if isinstance(broker, Pretend | _placing().Paper):
         return settings
     return replace(settings, lines=min(settings.lines, REAL_MONEY_LINES))
 
