@@ -11,7 +11,7 @@ import pytest
 from desk import bars, fallbacks, history, venues
 from desk.lines import Line
 from desk.store import Answer, Bar, Refused
-from lab import universe, universe_broker
+from lab import night_final, universe, universe_broker
 
 DAY = date(2026, 11, 13)
 HELD, UNHEARD = universe.SP500[:2]
@@ -138,12 +138,13 @@ def test_the_retry_asks_only_in_what_the_first_pass_left_and_reaches_the_unheard
 
 
 def test_the_night_asks_the_tickets_own_lines_first_and_says_they_are_final(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """A desk line listed last is asked, kept and said final before any other line is asked;
     one with no bar for the last session, or parked for an earlier one, is said not to be."""
     listed = {line.symbol: line for line in universe.SP500}
     other, mine = universe.SP500[0], listed["AAPL"]
+    monkeypatch.setattr(night_final, "TICKET_LINES", {("AAPL", "US"): mine})  # no other
     printed: list[str] = []
     before_other: list[tuple[str, bool]] = []
     answers = {line: _bars(line, DAY, 100) for line in (other, mine)}
