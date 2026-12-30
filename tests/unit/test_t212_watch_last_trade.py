@@ -10,7 +10,7 @@ import test_t212_watch as life
 
 from desk.lines import Line
 from desk.spans import Timed
-from desk.t212_watch import Priced, Reader
+from desk.t212_readings import Priced, Reader
 
 
 def _read(at: datetime, traded: int) -> Reader:
