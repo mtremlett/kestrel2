@@ -1,4 +1,4 @@
-"""His lines walked through the hourly pairs and the combinations, a count a call (RB-830)."""
+"""His lines walked through the hourly pairs, the combinations and the opening range (RB-830)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,14 @@ import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from lab import grid_combo_search, grid_mtf_search, grind, history_bars, universe
+from lab import (
+    grid_combo_search,
+    grid_mtf_search,
+    grid_orb_search,
+    grind,
+    history_bars,
+    universe,
+)
 
 
 def told(folder: Path) -> str:
@@ -42,7 +49,7 @@ def told(folder: Path) -> str:
 
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
-    """`python -m lab.grid_walk 5`: the next 5 lines undone, each through both searches once.
+    """`python -m lab.grid_walk 5`: the next 5 lines undone, each through all three searches once.
     `python -m lab.grid_walk told`: what the combinations searched so far kept."""
     (given,) = argv
     if given == "told":
@@ -58,7 +65,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
         done = json.loads(file.read_text("utf-8"))  # bounded: 3,614 symbols
     lines = [line.symbol for line in grind.order(universe.UNIVERSE)]
     for symbol in [each for each in lines if each not in done][:count]:
-        for search in (grid_mtf_search, grid_combo_search):
+        for search in (grid_mtf_search, grid_combo_search, grid_orb_search):
             try:
                 search.main([symbol], env)
             except ValueError as refused:
