@@ -767,3 +767,10 @@ restart + 7 days; runner ops and docs/PLAN.md, neither this lane's; left to the 
 a wave removed and with a range starting at the book's own number. grid-week's held restart, his
 words "always go with recommended": restart the grid week job from current main, re-date its wait
 to restart + 7 days. Runner ops and docs/PLAN.md, neither this lane's; not done, left to the runner.
+
+### 2026-12-29 — the hourly pairs command takes any held line (RB-1206)
+
+A symbol is looked up in the research list, then his held lines; the first match is the line. A
+name on neither is refused. grid-week's held restart, his words "always go with recommended":
+restart the grid week job from current main, re-date its wait to restart + 7 days. Runner ops and
+docs/PLAN.md, neither this lane's; not done, left to the runner.
