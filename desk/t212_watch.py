@@ -17,7 +17,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from desk import bars, messenger, t212, t212_readings, t212_ways
+from desk import bars, messenger, t212, t212_readings
 from desk.book_parts import keep
 from desk.lines import POLLED_LINES, Line
 from desk.paper import Live
@@ -330,14 +330,10 @@ def failed(folder: Path, why: str) -> None:
     _keep(folder / LOOKS_FAILED, {**_kept(folder / LOOKS_FAILED), "why": why})
 
 
-def main(home: Path, env: Mapping[str, str], words: Sequence[str] = ()) -> int:
-    """THE COMMAND, `python -m desk.t212_watch`; COMPARE only sets two stop ways side by side."""
+def main(home: Path, env: Mapping[str, str]) -> int:
+    """THE COMMAND, `python -m desk.t212_watch`: one look at his account."""
     lines = {ln.isin: ln for ln in POLLED_LINES if ln.isin}
     daily = partial(bars.daily, home / bars.LIVE)
-    if list(words) == ["COMPARE"]:
-        held = [ln for ln in POLLED_LINES if ln.isin]  #: two lines may share one ISIN
-        sys.stdout.write(t212_ways.compared(held, daily))
-        return 0
     now, folder, post = datetime.now(UTC), home / WATCH_HOME, messenger.telegram(env)
     try:
         begun(folder, post, now)
@@ -355,4 +351,4 @@ def main(home: Path, env: Mapping[str, str], words: Sequence[str] = ()) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(Path(os.environ["KESTREL2_DATA"]), os.environ, sys.argv[1:]))
+    sys.exit(main(Path(os.environ["KESTREL2_DATA"]), os.environ))
