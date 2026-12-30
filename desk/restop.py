@@ -14,7 +14,7 @@ from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import TypeVar
 
-from desk import book, day_send, halt, placing
+from desk import balanced, book, day_send, halt, placing
 from desk.bars_form import PLACES
 from desk.book_parts import keep
 from desk.broker import Broker, Restopping
@@ -42,7 +42,6 @@ DESK_SIDE = 0  #: Broker.sides lists the desk's stops first, the zoo's second
 LOCKS = ((Decimal("1.05"), Decimal("0.5")), (Decimal("1.10"), Decimal("0.75")))
 #: money-take-profit-thirds: a third of a desk buy sells at each of these many R over its buy price
 THIRDS = (("tp1", 1), ("tp2", 2))
-HOLDING_PART = "BAL"  #: the strategy part of the four-line holding's buys: kept whole as they rise
 #: how moving one line's stop can fail: the link lost or the broker silent (OSError), no one stop
 #: there to move (ValueError), the new stop refused, the old one's cancel refused (desk/placing.py)
 STOP_FAULTS = (OSError, ValueError, placing.Unprotected, placing.NotCancelled)
@@ -393,7 +392,7 @@ def _profits(
         closed = [bar for bar in bars.get(named[symbol], ()) if bar.day <= day]
         if book.kind(order_id) != "desk" or not closed or closed[-1].day < entered:
             continue
-        if order_id.split("-")[1:2] == [HOLDING_PART]:
+        if order_id.split("-")[1:2] == [balanced.BALANCED_WORD]:  #: kept whole
             continue
         if (risk := kept.get(f"{order_id}-risk")) is None:
             words = f"{order_id}-tp1: no first stop to measure R by: no profit taken"
