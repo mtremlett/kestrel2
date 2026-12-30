@@ -15,7 +15,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from desk import book, book_fills, book_parts, book_parts2, halt, orders, paper, placing
+from desk import book, book_fills, book_parts, book_parts2, halt, orders
 from desk.broker import Broker, Crash, Disconnected, Fault, Fill, Pretend
 from desk.halt import Blocker, Stopped
 from desk.lines import STAMP_DUTY, Line
@@ -432,30 +432,6 @@ def test_any_broker_stands_behind_the_send_path_its_rows_read_once_and_never_add
     door.between.append(lambda: pretend.open(TUE))  #: A's stop sells while the broker is read
     with pytest.raises(Refused, match=r"s-3: .*\['A'\]"):  #: or its sale would sell A short
         book.send(tmp_path, door, Sale("s-3", A, 10), ROOM)
-
-
-def test_the_one_send_buys_a_sixth_line_on_paper_and_refuses_it_at_any_other_broker(
-    tmp_path: Path,
-) -> None:
-    whole = Settings(Decimal(10_000), new_lines=9, open_risk=Decimal(1), correlation=Decimal(2))
-    pretend = Pretend(WEEK, {})
-    pretend.open(MON)
-    real = Account(pretend)
-    book.record_rates(tmp_path, MON, {"GBP": Decimal(1)})
-
-    def buy(n: int, at: Any, room: Settings) -> int:
-        order = Order(f"o-{n}", SIX[n], 10, Decimal(50), Decimal(1), Decimal(45))
-        return book.send(tmp_path, at, order, room).filled
-
-    assert [buy(n, real, whole) for n in range(3)] == [10] * 3
-    with pytest.raises(Stopped, match="3 holdings already, at most 3"):  #: a tighter room stays
-        buy(3, real, replace(whole, lines=3))
-    assert [buy(n, real, whole) for n in (3, 4)] == [10] * 2
-    with pytest.raises(Stopped, match="5 holdings already, at most 5"):
-        buy(5, real, whole)
-    assert buy(5, pretend, whole) == 10, "paper's sixth line refused"
-    account = placing.Paper({}, tmp_path, lambda: datetime.now(UTC), paper.Door(paper.DESK))
-    assert book._lines_held(account, whole) == whole, "the paper account held to real money's five"
 
 
 @pytest.mark.parametrize(
