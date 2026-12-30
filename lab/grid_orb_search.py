@@ -37,11 +37,12 @@ class Row(NamedTuple):
 
 
 def _held(venue: str, bars: Sequence[Timed]) -> tuple[list[Timed], NDArray[np.bool_]]:
-    """The bars inside their day's session and, a column a range, in or out after each. The rule
-    is out from the bar before the day's last stored one, so the sale fills at that day's last
-    open even where prices stop early. A day with no bar inside a range buys nothing on it."""
+    """The bars inside their day's session and, a column a range, in or out after each. The sale
+    is timed by the clock, for the open of the quarter hour before the scheduled close, and fills
+    at the next stored open: the next morning's where that day's prices stop early. A day with no
+    bar inside a range buys nothing on it."""
     inside: list[Timed] = []
-    day_of, minute = [], []
+    day_of, minute, sell_at = [], [], []
     for bar in bars:
         day = bar.start.date()
         if venues.sessions(venue, day, day) != (day,):
@@ -51,18 +52,21 @@ def _held(venue: str, bars: Sequence[Timed]) -> tuple[list[Timed], NDArray[np.bo
             inside.append(bar)
             day_of.append(day.toordinal())
             minute.append((bar.start - hours.open) // timedelta(minutes=1))
+            last = hours.close - timedelta(minutes=QUARTER_MINUTES)
+            sell_at.append((last - hours.open) // timedelta(minutes=1))
     highs, lows, closes = (
         np.array([float(getattr(b, k)) for b in inside]) for k in ("high", "low", "close")
     )
     days, minutes = (np.array(x, dtype=np.int64) for x in (day_of, minute))
     ranges = np.array(OPENINGS, dtype=np.int64)
-    whole_day = 24 * 60  # the engine's own exit is by the clock; the one below is by the bars
+    whole_day = 24 * 60  # no exit in the engine: a half-day ends sooner, timed below
     held = grid_orb.opening_range_in(
         highs, lows, closes, days, minutes, QUARTER_MINUTES, whole_day, ranges
     )
     firsts = np.unique(days, return_index=True)[1].tolist()
     for first, end in zip(firsts, [*firsts, len(inside)][1:], strict=True):
-        held[max(first, end - 2) : end] = False
+        before = int(np.searchsorted(minutes[first:end], sell_at[first]))  # bars before the sale
+        held[first + max(before - 1, 0) : end] = False
         held[first:end, ranges <= minutes[first]] = False
     return inside, held
 

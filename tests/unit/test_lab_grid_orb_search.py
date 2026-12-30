@@ -66,16 +66,19 @@ def test_a_half_days_buy_is_sold_at_its_last_bars_open_and_no_prices_is_told(
         grid_orb_search.search("LSE", [later])
 
 
-def test_missing_bars_never_hold_overnight_nor_break_out_of_an_unseen_range() -> None:
-    """Prices stop at 10:00: sold at that day's last open, not the next morning's 90. A day first
-    seen at 09:00 has no opening range, so nothing is bought."""
+def test_the_sale_is_timed_by_the_scheduled_close_and_no_range_means_no_buy() -> None:
+    """Prices that stop at 10:00 cannot be foreseen: sold at the next stored open, 90. With only
+    the bar before 16:15 missing, sold at 16:15's open. A day first seen at 09:00 buys nothing."""
     bars = [_bar(2, at, "100", "101", "99") for at in range(8)]
     bars[4] = _bar(2, 4, "102", "102", "100")
     bars[5] = _bar(2, 5, "100.5", "102", "100")
-    bars[7] = _bar(2, 7, "101", "102", "100")
-    bars += [_bar(3, at, "90", "91", "89") for at in range(8)]
-    found = grid_orb_search.search("LSE", bars)[0]
+    next_day = [_bar(3, at, "90", "91", "89") for at in range(8)]
+    found = grid_orb_search.search("LSE", bars + next_day)[0]
     assert found.trades == 1
+    assert found.gain == pytest.approx((1 - LEG) ** 2 * 90 / 100.5 - 1)
+    whole = bars + [_bar(2, at, "100", "101", "99") for at in range(8, 32)]
+    whole.append(_bar(2, 33, "101", "102", "100"))
+    found = grid_orb_search.search("LSE", whole + next_day)[0]
     assert found.gain == pytest.approx((1 - LEG) ** 2 * 101 / 100.5 - 1)
     late = [_bar(2, at, "100", "101", "99") for at in range(4, 10)]
     assert {row.trades for row in grid_orb_search.search("LSE", late)} == {0}
