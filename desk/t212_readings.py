@@ -25,6 +25,8 @@ RSI_LOW, RSI_HIGH = Decimal(30), Decimal(70)  #: oversold under, overbought over
 CCI_LIMIT = Decimal(100)  #: CCI oversold under -100, overbought over +100
 LAMBERT = Decimal("0.015")  #: Lambert's constant, so most CCI readings fall within 100
 SPAN_STALE = timedelta(days=4)  #: a span whose newest bar is older is stale: a long weekend passes
+LONGEST = 3900  #: one message of readings: Telegram cuts at 4096, its own opening words too
+Send = dict[str, tuple[str, tuple[str, ...]]]  #: by message: its words and the keys they tell
 
 
 def rsi_of(closes: Sequence[Decimal]) -> Decimal | None:
@@ -71,7 +73,7 @@ def _old(line: Line, newest: date, at: datetime) -> bool:
     return len(ended) >= 2
 
 
-def crossings(h: Holding, price: Decimal, line: Line, read: Reader, at: datetime) -> dict[str, str]:
+def crossings(h: Holding, line: Line, read: Reader, at: datetime) -> dict[str, str]:
     """RSI and CCI past their lines on each span; one unread or stale is told, never calm."""
     out = {}
     for name, stored in TIMEFRAMES:
@@ -89,11 +91,19 @@ def crossings(h: Holding, price: Decimal, line: Line, read: Reader, at: datetime
             out[f"{h.isin} {name} unread"] = f"T212 DATA: {h.ticker} {name} RSI/CCI not read: {why}"
             continue
         for ind, (zone, value) in zones(seen).items():
-            out[f"{h.isin} {name} {ind} {zone}"] = (
-                f"T212 {ind} {zone.upper()}: {h.ticker} {name} {ind} {value:.1f},"
-                f" price {shown(price, h.unit)}"
-            )
+            out[f"{h.isin} {name} {ind} {zone}"] = f"{name} {ind} {value:.1f} {zone}"
     return out
+
+
+def _together(lines: Iterable[tuple[str, tuple[str, ...]]]) -> Send:
+    """The holdings' (line, keys) as one message; whole lines go on to another past LONGEST."""
+    parts: list[tuple[str, tuple[str, ...]]] = []
+    for line, keys in lines:
+        if parts and len(parts[-1][0]) + 1 + len(line) <= LONGEST:
+            parts[-1] = (f"{parts[-1][0]}\n{line}", parts[-1][1] + keys)
+        else:
+            parts.append((f"T212 RSI/CCI\n{line}", keys))
+    return {f"readings {n}": part for n, part in enumerate(parts, 1)}
 
 
 def at_look(
@@ -101,14 +111,20 @@ def at_look(
     read: Reader,
     told: Mapping[str, str],
     at: datetime,
-) -> tuple[dict[str, str], dict[str, str]]:
-    """What to remember and what to send of each (holding, price, line, age of price), by key."""
-    kept, send = dict[str, str](), dict[str, str]()
+) -> tuple[dict[str, str], Send]:
+    """What to remember, by key, of each (holding, price, line, age of price), and what to send:
+    each span unread by itself, then the new readings together, a line for each holding."""
+    send: Send = {}
+    kept, lines = dict[str, str](), list[tuple[str, tuple[str, ...]]]()
     for h, price, line, age in held:
-        found = crossings(h, price, line, read, at) if line else {}
+        found = crossings(h, line, read, at) if line else {}
         if age[0] == OLD_PRICE:  #: no reading of an old price: those he was told stand as told
             found = {k: w for k, w in found.items() if k.endswith(" unread")}
             found |= {k: w for k, w in told.items() if k.startswith(h.isin) and k[-7:] != " unread"}
         kept |= found
-        send |= {k: f"{w}\n{age[1]}" for k, w in found.items() if k not in told}
-    return kept, send
+        new = {k: w for k, w in found.items() if k not in told}
+        send |= {k: (f"{w}\n{age[1]}", (k,)) for k, w in new.items() if k.endswith(" unread")}
+        if past := {k: w for k, w in new.items() if not k.endswith(" unread")}:
+            head = f"{h.ticker}, price {shown(price, h.unit)}"
+            lines.append((f"{head}: {'; '.join(past.values())}. {age[1]}", tuple(past)))
+    return kept, send | _together(lines)

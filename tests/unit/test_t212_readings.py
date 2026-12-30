@@ -15,7 +15,10 @@ def test_a_look_sends_and_remembers_the_readings_its_one_home_gives(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The home's at_look gives what to remember and what to send, each by its key."""
-    kept, told = {f"{ISIN} 1h CCI oversold": "remembered"}, {f"{ISIN} 1h RSI oversold": "planted"}
+    kept, told = (
+        {f"{ISIN} 1h CCI oversold": "remembered"},
+        {"readings 1": ("planted", (f"{ISIN} 1h RSI oversold",))},
+    )
     monkeypatch.setattr(t212_readings, "at_look", lambda *_a: (kept, told))
     phone = Phone(tmp_path)
     assert phone.look(_client(100, 100), time(10)).count("planted") == 1
