@@ -22,7 +22,7 @@ def _plan(swing: str = "97", reached: int = 0) -> Plan:
     """His agreed plan on ten shares at 100: a stop at 97, take-profits at 104, 108 and 112."""
     bar = Bar(AT.date(), *(D(100),) * 4, 1)
     tps = (D(104), D(108), D(112))
-    return Plan(HELD, bar, D(2), D(swing), D(4), tps, reached, D(0), D(0), D(swing))
+    return Plan(HELD, bar, D(4), tps, reached, D(swing))
 
 
 class Told:
@@ -212,7 +212,7 @@ def test_a_split_carries_a_standing_sale_into_the_new_unit() -> None:
     day = AT.date()
     new = replace(HELD, shares=D(100), cost=D(10))
     tps = (D("10.4"), D("10.8"), D("11.2"))
-    plan = Plan(new, _plan().last, D(2), D("9.7"), D("0.4"), tps, 1, D(0), D(0), D("9.7"))
+    plan = Plan(new, _plan().last, D("0.4"), tps, 1, D("9.7"))
     one = t.look("10.4", held=new, split=day, plan=plan, stops=())
     assert one.news and (one.order.kind, round(one.order.shares, 6)) == (Kind.THIRD, D("33.333333"))
 
@@ -241,7 +241,7 @@ def test_buying_more_on_a_dip_is_never_answered_by_a_call_to_sell_at_a_level_not
     more = replace(HELD, shares=D(20), cost=D(94))
     bar = Bar(AT.date(), *(D(88),) * 4, 1)  #: the plan counts a high of 112 from before the buy
     tps = (D(103), D(112), D(121))
-    anew = Plan(more, bar, D(2), D(103), D(9), tps, 2, D(0), D(0), D(85))
+    anew = Plan(more, bar, D(9), tps, 2, D(85))
     one = t.look("88", held=more, plan=anew)
     assert one.order.kind is Kind.SET and one.order.level == D(85)
     low = (AT, D("84.90"))  #: a touch of the stop he had before a buy under it

@@ -1,5 +1,5 @@
 """Contract tests for desk.t212_track: his Trading 212 export read into holdings, each holding's
-agreed stop, R and take-profit ladder, and the shares to sell to hold a set risk (his 20 Dec)."""
+agreed stop, R and take-profit ladder (his 20 Dec)."""
 
 from __future__ import annotations
 
@@ -79,7 +79,7 @@ def test_his_stop_is_the_nearer_of_two_ranges_under_the_high_close_and_the_five_
         under_high = max(b.close for b in seen[-5:]) - 2 * atr(fund, seen, 14)
         five_day_low = min(b.low for b in seen[-5:])
         assert (five_day_low > under_high) == (nearer == "low"), tail
-        stop, _ = stop_for(fund, seen)
+        stop = stop_for(fund, seen)
         assert stop == max(under_high, five_day_low), (tail, stop, under_high, five_day_low)
 
 
@@ -92,16 +92,15 @@ def test_each_take_profit_reached_lifts_the_stop_a_rung_and_the_sale_holds_the_r
         (Decimal(108), Decimal(116), Decimal(124)),
         0,
     )
-    assert first.risk == Decimal(1600)
-    assert first.sell == Decimal(200) - Decimal(1000) / 8
+    assert first.swing == Decimal(92)
     after = [
         Bar(seen[-1].day + timedelta(d), Decimal(100), Decimal(h), Decimal(99), Decimal(102), 1)
         for d, h in ((1, "111"), (2, "101"))
     ]
     tp1 = plan(LINE, held, [*seen, *after])
-    assert (tp1.reached, tp1.stop, tp1.risk, tp1.sell) == (1, Decimal(100), Decimal(0), Decimal(0))
+    assert (tp1.reached, tp1.lift(1)) == (1, Decimal(100)) and tp1.swing < tp1.lift(1)
     tp2 = plan(LINE, held, [*seen, after[0], replace_high(after[1], "121")])
-    assert (tp2.reached, tp2.stop) == (2, Decimal(108))
+    assert (tp2.reached, tp2.lift(2)) == (2, Decimal(108)) and tp2.swing < tp2.lift(2)
 
 
 def replace_high(bar: Bar, high: str) -> Bar:
@@ -120,7 +119,7 @@ def test_a_holding_with_no_line_or_a_buy_in_another_unit_is_named_and_the_rest_a
     assert made[0] != made[1] and not isinstance(made[0], str)
     assert made[1] == f"PN: bought at 10000, no bar near it on {day}"
     assert made[2] == "BA (GB0002634946): not a line the desk keeps prices for"
-    assert not isinstance(made[0], str) and made[0].stop == 96
+    assert not isinstance(made[0], str) and made[0].swing == 96
 
 
 def test_a_dollar_holding_is_refused_since_the_risk_is_in_pounds_and_nothing_converts() -> None:
@@ -139,13 +138,13 @@ def test_tp3_reached_or_a_stop_above_the_close_sells_every_share_and_says_so() -
     held = Holding(ISIN, "TST", Decimal(10), Decimal(100), date(2026, 10, 30), "GBP")
     rally = _bars(highs={35: "130"})
     p = plan(LINE, held, rally)
-    assert not isinstance(p, str) and p.reached == 3 and p.sell == 10
+    assert not isinstance(p, str) and p.reached == 3
     fallen = _bars(highs={35: "105"}) + [
         Bar(date(2026, 11, 10), Decimal(99), Decimal(99), Decimal(97), Decimal(97), 1000)
     ]
     q = plan(LINE, held, fallen)
-    assert not isinstance(q, str) and q.reached == 1 and q.stop >= q.last.close
-    assert q.sell == 10
+    assert not isinstance(q, str) and q.reached == 1
+    assert max(q.swing, q.lift(1)) >= q.last.close
 
 
 LIVE = {

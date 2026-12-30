@@ -26,7 +26,7 @@ def test_a_last_trade_six_minutes_old_is_stale_with_no_order_and_one_of_five_is_
     held = Holding("X", "TST", D(10), D(100), date(2026, 12, 1), "GBP")
     last = Bar(AT.date(), *(D(100),) * 4, 1)
     tps = (D(104), D(108), D(112))
-    plan = Plan(held, last, D(2), D(97), D(4), tps, 0, D(0), D(0), D(97))
+    plan = Plan(held, last, D(4), tps, 0, D(97))
     one = decide(Seen(AT, AT.date(), held, D(96), ((D(97), D(10)),), plan), None)
 
     fresh = aged(LINE, [_bar(5, 100), _bar(1, 0)], AT)
