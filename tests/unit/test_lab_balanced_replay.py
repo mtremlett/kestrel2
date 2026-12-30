@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from desk.lines import TAG, Line
+from desk.lines import TAG, TRADED, Line
 from desk.store import Bar
 
 SWINGS = {"VUAG": 0.1, "SGLN": 0.2, "CMOD": 0.2, "IDTL": 0.4}
@@ -95,3 +95,25 @@ def test_a_line_falling_through_its_stop_is_sold_there_and_out_till_the_month_en
     moved = {d: Decimal("0.752") if d >= DAYS[k] else r for d, r in RATES.items()}
     assert balanced_replay.main([str(tmp_path / "fx")], door=_door(held), rates=moved) == 0
     assert json.loads((tmp_path / "fx/judge/balanced_replay.json").read_bytes())["stopped"] == []
+
+
+def test_the_replay_invests_the_whole_pot_as_paper_does() -> None:
+    """Each day's gain is counted twice over the same pounds, of the money in the four lines and
+    of the whole pot, so one over the other is the share of the pot that was invested that day."""
+    from lab import balanced_replay
+
+    days = [d for n in range(760) if (d := date(2024, 1, 1) + timedelta(n)).weekday() < 5]
+    swings = {"VUAG": 0.1, "SGLN": 0.2, "CMOD": 0.2, "IDTL": 0.4}
+    bars: dict[str, list[Bar]] = {}
+    for symbol, yearly in swings.items():
+        price, bars[symbol] = 100.0, []
+        for n, on in enumerate(days):
+            p = Decimal(str(round(price, 4)))
+            bars[symbol].append(Bar(on, p, p, p, p, 10**7))
+            price *= 1 + yearly / 252**0.5 * (1 if n % 2 == 0 else -1)
+    lines = {line.symbol: line for line in TRADED if line.symbol in swings}
+    run = balanced_replay.replay(lines, bars, dict.fromkeys(days, Decimal("0.8")))
+    assert run.stopped == [] and len(run.capital) > 200
+    held = [pot / four for four, pot in zip(run.invested, run.capital, strict=True)]
+    assert min(held) >= 0.95, f"only {min(held):.0%} of the pot was invested"
+    assert max(held) <= 1, f"{max(held):.0%} of the pot was invested: more than it holds"
