@@ -53,6 +53,15 @@ HALTING_RECORD = "lab/halting_replays.json"
 MAX_NET_PRODUCT_LINES = 300
 NOTE = re.compile(r"\{((?:id|outcome|files|after|waits|check|evidence|goal):[^{}]*)\}")
 KEYS = ("id", "outcome", "files", "after", "waits", "check", "evidence", "goal")
+#: what a new card's note says of it too (O909, 29 Dec), each a value of its kind: the runner
+#: writes one its writer left out
+SAID = {
+    "row": re.compile(r"RB-\d+|none"),
+    "priority": re.compile(r"urgent|high|medium|low|normal"),
+    "risk": re.compile(r"money|guard|code|docs"),
+    "size": re.compile(r"[SML]"),
+    "model": re.compile(r"haiku|sonnet|opus"),
+}
 #: the goal a box serves, its value exactly one of these: a number's own work, or work enabling it
 GOALS = ("FL", "AG", "enabler")
 #: the two numbers a box may serve (his ruling, Thu 10 Dec): FIRST-LIGHT or the A-GATE
@@ -276,7 +285,7 @@ def _notes(plan: str) -> list[dict[str, list[str]]]:
         fields: dict[str, list[str]] = {}
         for part in note.split(";"):
             key, sep, value = part.partition(":")
-            assert sep and key.strip() in KEYS, f"bad note {{{note}}}"
+            assert sep and key.strip() in (*KEYS, *SAID), f"bad note {{{note}}}"
             fields[key.strip()] = [v.strip() for v in value.split(",") if v.strip()]
         assert len(fields.get("id", [])) == 1 and ID.fullmatch(
             fields["id"][0]
@@ -286,10 +295,24 @@ def _notes(plan: str) -> list[dict[str, list[str]]]:
         assert not bad, f"a box waits on a request, a date or operator, not {bad}: {{{note}}}"
         odd = [c for c in fields.get("check", []) if not CHECK.fullmatch(c)]
         assert not odd, f"a check is a test id, tests/<file>.py::test_<name>, not {odd}: {{{note}}}"
+        told = {k: fields[k] for k in SAID if k in fields}
+        wrong = [k for k, v in told.items() if not v or not all(map(SAID[k].fullmatch, v))]
+        assert not wrong, f"not a value of {wrong}: {{{note}}}"
         goal = fields.get("goal")
         assert goal is None or goal in [[g] for g in GOALS], f"a goal is one of {GOALS}: {{{note}}}"
         notes.append(fields)
     return notes
+
+
+def test_a_cards_note_says_its_row_and_its_size_in_known_words_alone() -> None:
+    """O909, 30 Dec: the runner wrote five more fields into each new card's note, this test
+    knew none of them, and no card of any lane could land for four hours."""
+    note = "- [ ] A box {id: money-x; files: desk/x.py; row: RB-12; priority: urgent; risk: money"
+    said = _notes(f"{note};\n  size: S; model: haiku}}\n")
+    assert (said[0]["row"], said[0]["model"]) == (["RB-12"], ["haiku"])
+    for bad in ("size: huge", "model: gpt", "size:", "colour: red"):
+        with pytest.raises(AssertionError):
+            _notes(f"{note}; {bad}}}\n")
 
 
 def test_the_books_notes_can_be_handed_out() -> None:
