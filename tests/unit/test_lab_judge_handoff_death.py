@@ -147,3 +147,12 @@ def test_a_tickets_own_buy_is_told_by_its_fall_alone_never_its_costs_or_a_doubte
     assert judge_handoff.main(home, at("0.7"), AFTER) == 0
     assert named in capsys.readouterr().out
     assert _handed(root) == [DUAL], "stopped, while its words say that nothing stops it yet"
+
+    #: its own order beside the ticket's keeps all its lines, and the ticket's fall is still told
+    own = f"{DAY:%Y%m%d}-{tickets.said(DUAL)}-ISF"
+    book._record(root, [Fill("ISF1.01", own, "ISF", 1, Decimal(100), DAY)])
+    both = death_watch.told(root, [DUAL], at("0.7"))
+    assert any(said.startswith(f"cost line, {DUAL}: broken: paper paid") for said in both), both
+    assert fell in both
+    (root / kill_board.DEATH_LINES_FILE).unlink()
+    assert len(death_watch.told(root, [DUAL], _door)) == 2, "one reason told once an account"

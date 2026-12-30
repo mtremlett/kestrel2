@@ -740,6 +740,13 @@ the walk had finished is searched by `python -m lab.grid_orb_search SYMBOL`. gri
 restart, his words "always go with recommended": restart the grid week job from current main,
 re-date its wait to restart + 7 days. Runner ops and docs/PLAN.md, neither this lane's; not done.
 
+### 2026-12-30 — the three line searches take a held line (RB-1206); grid-week restart
+
+Met on main already (#9041, #9044, #9092); only the box's named check was missing, and it is
+added. Ruling taken for him, his words "always go with recommended": restart the grid week
+job from current main, re-date grid-week's wait to restart + 7 days. Not done: runner ops and
+docs/PLAN.md, neither this lane's; left to the runner.
+
 ### 2026-12-30 — finds on his held lines are judged, researched or not (RB-828)
 
 The judging takes `universe.WATCHLIST` beside `UNIVERSE`; a line of neither is still refused.
@@ -765,3 +772,12 @@ Ruling taken for him, his words "always go with recommended": restart the grid w
 clone at current main, then date grid-week's wait restart plus seven days. Not done here: no lane
 session may touch the runner's folder or a scheduled task, docs/PLAN.md is not a lane's to edit,
 and it holds no grid-week box or wait today. The restart stays runner ops'.
+
+### 2026-12-30 — the hourly pairs read a typed name by the one finder; grid-week restart
+
+Options for `lab/grid_mtf_search.py`: (a) keep its own lookup first, `grid_search.find` after; (b)
+`find` alone, as the settings sweep and the ticker page do. Chose (b), one home for the rule. The
+one name it moves is EDV: bare, it is now New York's fund; London's is asked as `EDV.L`.
+
+The grid-week restart was handed out again ("please always go with recommended"): the answer is
+the entry above, unchanged, and still runner ops'.

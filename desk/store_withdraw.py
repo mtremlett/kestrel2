@@ -14,51 +14,59 @@ from desk.lines import Line
 from desk.store import Bar
 
 UNIT_GAP = Decimal(3)  #: a close over this many times, or under its Nth part, is in another unit
+NEAR_GAP = Decimal("1.8")  #: about double, or half, both its neighbours
+NEAR_SIDES = Decimal("1.25")  #: the neighbours of such a day agree within a quarter
+SHORT_RUN = 5  #: the longest run of such days
 
 
-def off(close: Decimal, near: Iterable[Decimal]) -> bool:
-    """Whether a close is over UNIT_GAP times, or under its Nth part, of all `near`."""
+def off(close: Decimal, near: Iterable[Decimal], gap: Decimal = UNIT_GAP) -> bool:
+    """Whether a close is `gap` times or more, or at most its Nth part, of all `near`."""
     near = list(near)
-    high = bool(near) and all(close > UNIT_GAP * n for n in near)
-    return high or (bool(near) and all(close * UNIT_GAP < n for n in near))
+    return bool(near) and (close >= gap * max(near) or close * gap <= min(near))
 
 
-def levels_of(bars_read: Sequence[Bar]) -> list[Sequence[Bar]]:
-    """The days cut wherever a close is in another unit than the day before it."""
-    cuts = [
-        at for at in range(1, len(bars_read)) if off(bars_read[at].close, [bars_read[at - 1].close])
-    ]
+def levels_of(bars_read: Sequence[Bar], gap: Decimal) -> list[Sequence[Bar]]:
+    """The days cut wherever a close is `gap` off the day before it."""
+    at_ = range(1, len(bars_read))
+    cuts = [at for at in at_ if off(bars_read[at].close, [bars_read[at - 1].close], gap)]
     return [bars_read[a:b] for a, b in zip([0, *cuts], [*cuts, len(bars_read)], strict=True)]
 
 
-def returns(levels: Sequence[Sequence[Bar]], at: int) -> bool:
+def returns(levels: Sequence[Sequence[Bar]], at: int, gap: Decimal) -> bool:
     """Whether a level stands off days either side of it that are in one unit."""
     if not 0 < at < len(levels) - 1:
         return False
     before, after = levels[at - 1][-1].close, levels[at + 1][0].close
-    return not off(after, [before]) and all(off(b.close, [before, after]) for b in levels[at])
+    return not off(after, [before], gap) and all(
+        off(b.close, [before, after], gap) for b in levels[at]
+    )
 
 
 def strays(
-    bars_read: Sequence[Bar], first: date, last: date
+    bars_read: Sequence[Bar], first: date, last: date, known: set[date] | None = None
 ) -> list[tuple[Decimal, Sequence[Bar]]]:
-    """Each run of days from first to last in another unit, with its factor to the days around."""
-    levels = levels_of(bars_read)
+    """Each run of days from first to last in another unit, with its factor to the days around.
+    Given the days `known` to have moved or split, each short unrecorded run about double."""
+    gap, agree, short = (UNIT_GAP,) * 2 + (len(bars_read),)
+    if known is not None:
+        gap, agree, short = NEAR_GAP, NEAR_SIDES, SHORT_RUN
+    levels = levels_of(bars_read, gap)
     found: list[tuple[Decimal, Sequence[Bar]]] = []
     start = 1
     while start < len(levels):
         end = start
-        while returns(levels, end):
+        while returns(levels, end, gap):
             end += 1
         if end > start:
             sides = [levels[start - 1][-1].close, levels[end][0].close]
-            runs = [r for r in levels[start:end] if all(off(b.close, sides) for b in r)]
+            runs = [r for r in levels[start:end] if all(off(b.close, sides, gap) for b in r)]
             sound = len(levels[start - 1]) + len(levels[end])
-            if not off(sides[1], sides[:1]) and sum(map(len, runs)) < sound:
+            if max(sides) <= agree * min(sides) and sum(map(len, runs)) < sound:
                 found += [
                     (median(b.close for b in run) / median(sides), run)
                     for run in runs
-                    if first <= run[0].day and run[-1].day <= last
+                    if first <= run[0].day and run[-1].day <= last and len(run) <= short
+                    if not (known or set()) & {*(b.day for b in run), levels[end][0].day}
                 ]
         start = end + 1
     return found
@@ -67,11 +75,13 @@ def strays(
 def withdraw(store: Path, line: Line, first: date, last: date, write: bool) -> int:
     """Tell each stretch in another unit with its factor and days; written, its rows are kept."""
     try:
-        found = strays(bars.daily(store, line), first, last)
+        days = bars.daily(store, line)
+        known = {d for d, _ in [*line.splits, *line.real_moves]} | line.requoted
+        found = strays(days, first, last) or strays(days, first, last, known)
         if not found:
             sys.stderr.write(
                 f"NOT REPAIRED: {line.symbol}: no stretch from {first} to {last} stands in another"
-                " unit from a day before it and a day after it: nothing withdrawn\n"
+                " unit, or about double, from the days either side: nothing withdrawn\n"
             )
             return 1
         if write:
