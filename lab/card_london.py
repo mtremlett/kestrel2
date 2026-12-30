@@ -2,17 +2,21 @@
 
 A fund whose issuer says it pays nothing (PAYS_NOTHING, the issuer's own words and the day they
 were read) has them already: its traded prices. Any other is answered only on prices kept
-with dividends in, and one with neither is refused by name, never guessed."""
+with dividends in, and one with neither is refused by name, never guessed.
+`python -m lab.card_london [FUND ...]` counts those answered, every London fund when none is
+named, names each other with its reason, and writes nothing."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import os
+import sys
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
 from desk import bars as store
-from desk.lines import POLLED_LINES, TAG
+from desk.lines import NO_TAX, POLLED_LINES, TAG, Line
 from desk.store import Bar
 from lab import history_bars, universe
 from lab.card_board import Door
@@ -47,9 +51,14 @@ def keep(home: Path) -> None:
             opened.daily(full, traded, withdrawn=set(kept) - {bar.day for bar in traded})
 
 
+def _listed() -> dict[str, Line]:
+    """Every London line of the desk's lists, by its ticker."""
+    return {x.symbol: x for x in (*POLLED_LINES, *universe.UNIVERSE) if x.venue == "LSE"}
+
+
 def bars(fund: str, door: Door) -> Sequence[Bar]:
     """The London fund's daily bars with its dividends in, else ValueError saying why not."""
-    listed = {x.symbol: x for x in (*POLLED_LINES, *universe.UNIVERSE) if x.venue == "LSE"}
+    listed = _listed()
     if fund not in listed:
         raise ValueError(f"{fund} is no London fund of the desk's lists")
     if fund in PAYS_NOTHING:
@@ -66,3 +75,34 @@ def bars(fund: str, door: Door) -> Sequence[Bar]:
     if not kept:
         raise ValueError(missing)
     return list(kept)
+
+
+def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
+    """Say how many of the funds named, or of every London fund, have prices with dividends in,
+    and why each other has not. With no history database it could not tell, and says so."""
+    home = Path(env["KESTREL2_DATA"])
+    held = store.files(history_bars.database(home))[store.DAILY]
+    if not held.is_file():
+        sys.stdout.write(f"could not tell: there is no history database at {held}\n")
+        return 1
+    #: a fund pays no purchase tax here; a London share does
+    funds = [x.symbol for x in _listed().values() if x.uk_tax == NO_TAX and not x.adjusted]
+    asked = tuple(dict.fromkeys(argv or funds))
+    door = history_bars.Daily(history_bars.database(home))
+    refused = []
+    for name in asked:
+        try:
+            if name in _listed() and name not in funds:
+                raise ValueError(f"{name} is no London fund of the desk's lists")
+            bars(name, door)
+        except ValueError as why:
+            refused.append(str(why))
+    sys.stdout.write(
+        f"{len(asked) - len(refused)} of {len(asked)} London funds have prices with dividends in\n"
+    )
+    sys.stdout.writelines(f"{why}\n" for why in refused)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:], os.environ))
