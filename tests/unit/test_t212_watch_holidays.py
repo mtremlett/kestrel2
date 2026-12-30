@@ -8,7 +8,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
 
-from desk import t212_watch
+from desk import t212_readings
 from desk.lines import Line
 from desk.store import Bar
 
@@ -25,7 +25,7 @@ def _unread(newest: date, at: datetime) -> bool:
     """Whether the look at `at` says the line's figures are not read for their age."""
     days = [date.fromordinal(newest.toordinal() - n) for n in range(59, -1, -1)]
     bars: Sequence[Bar] = [_flat(d, Decimal(100 + n % 2)) for n, d in enumerate(days)]
-    said = t212_watch.crossings(HELD, Decimal(100), LINE, lambda _line, _span: bars, at)
+    said = t212_readings.crossings(HELD, Decimal(100), LINE, lambda _line, _span: bars, at)
     return any("the newest bar is of" in words for words in said.values())
 
 
