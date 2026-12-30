@@ -46,10 +46,9 @@ from desk.strategy import (
     Declared,
     Rule,
     Timeframe,
-    _Wilder,
+    _Rsi2,
     _Window,
     lower_band,
-    rsi,
 )
 
 NAME = "connors_rsi2"
@@ -57,30 +56,11 @@ NAME = "connors_rsi2"
 TREND, EXIT, ENTRY = 200, 5, 10
 
 
-class ConnorsRsi2:
+class ConnorsRsi2(_Rsi2):
     """The book's rule: in above the 200-day average at a 2-day RSI under 10; out over the 5-day."""
 
-    declared: ClassVar[Declared] = Declared(Timeframe.DAILY, None, LINES, CLOSES)
-
     def __init__(self) -> None:
-        self._long, self._short = _Window(TREND), _Window(EXIT)
-        self._gain, self._loss = _Wilder(2), _Wilder(2)
-        self._last: Decimal | None = None
-
-    def step(self, bar: Bar, holding: bool) -> bool:
-        """Shown the next bar after its close: whether to be in the market from here."""
-        close, last, index = bar.close, self._last, None
-        self._long.add(close)
-        self._short.add(close)
-        self._last = close
-        if last is not None:
-            gain = self._gain.add(max(close - last, ZERO))
-            loss = self._loss.add(max(last - close, ZERO))
-            if gain is not None and loss is not None:
-                index = rsi(gain, loss)
-        if holding:
-            return close <= self._short.mean()
-        return index is not None and self._long.full and close > self._long.mean() and index < ENTRY
+        super().__init__(trend=TREND, exit_length=EXIT, below=Decimal(ENTRY))
 
 
 #: the book's Bollinger window, run of low days, the %b to buy under and the %b to sell over
