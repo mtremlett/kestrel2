@@ -22,9 +22,7 @@ from desk.book_parts2 import swap
 from desk.broker import Broker, Crash, Disconnected, Fill, Pretend, Restopping
 from desk.command import CAPITAL
 from desk.command import ROOT as DESK
-from desk.conformance_tape import RESTORED as RESTORED
 from desk.conformance_tape import ROTA_FROM
-from desk.conformance_tape import UNFILLED_LIMIT as UNFILLED_LIMIT
 from desk.halt import Blocker, Stopped
 from desk.lines import LINES, REFERENCE, Line
 from desk.orders import Order, Refused, Sale, Settings, order_id_of, size
@@ -46,6 +44,8 @@ SKIPPED = "SKIPPED, the link dropped: "  #: a step cut short by link news
 NO_FILL, NO_FILL_UNTRIED = "no fill", "not tried: no fill"  #: a buy left unfilled, its sale
 FIRST, SALE = "a market buy at the open, its stop resting", "a sale, the stop cancelled first"
 ZOO, MOVED = "a zoo buy under its stop", "its stop moved, then the share sold"
+UNFILLED_LIMIT = "a limit that cannot fill, cancelled and seen gone"  #: slot 4
+RESTORED = "a stop gone missing, put back by the desk's own recovery"
 NEEDS = {
     RESTORED: FIRST,
     SALE: FIRST,

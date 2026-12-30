@@ -12,9 +12,6 @@ from desk import lines, messenger, venues
 CITIES = {"london": "London", "us": "New York"}  #: each market, as this message names it
 
 
-ORDER_KINDS = {tape.UNFILLED_LIMIT: "a cancelled order", tape.RESTORED: "a stop put back"}
-
-
 def tell(root: Path, now: datetime, post: messenger.Post) -> None:
     """Once a day after the shut: what clean order tests proved, and not; silent with none kept."""
     today = venues.uk_time(now).date()
@@ -42,11 +39,16 @@ def tell(root: Path, now: datetime, post: messenger.Post) -> None:
 
 
 def _unproven_kinds(runs: Path, now: datetime) -> str:
-    """The order kinds no clean run of the last week tried: its tape is `trades-`."""
+    """The order kinds no clean run (its tape `trades-`) of the last week ran and passed."""
+    from desk import conformance_parts as parts  # imports the command, which imports this
+
+    kinds = {parts.UNFILLED_LIMIT: "a cancelled order", parts.RESTORED: "a stop put back"}
+    not_passed = (parts.FAILED, parts.UNTRIED, parts.SKIPPED, parts.NO_FILL, parts.NO_FILL_UNTRIED)
     tapes = (t.read_text("utf-8").splitlines() for t in runs.glob("trades-*.csv"))  # bounded: a run
     rows = (row for text in tapes for row in csv.DictReader(text))
-    done = {r["step"] for r in rows if now - datetime.fromisoformat(r["at"]) < tape.PROVEN_FOR}
-    return ", ".join(said for step, said in ORDER_KINDS.items() if step not in done)
+    week = (r for r in rows if now - datetime.fromisoformat(r["at"]) < tape.PROVEN_FOR)
+    done = {r["step"] for r in week if not r["real"].startswith(not_passed)}
+    return ", ".join(said for step, said in kinds.items() if step not in done)
 
 
 def _kind(line: lines.Line) -> str:
