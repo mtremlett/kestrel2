@@ -212,9 +212,6 @@ def slow_reason(life: _Life, on: date) -> bool:
         life.live(on)  #: the plan refused the line in its own words: still owed
         return False
 
-    def slow(_door: object) -> dict[str, str]:
-        raise TimeoutError("timed out")
-
     rows, _, note = conformance._noted(  # noqa: SLF001  #: the round's own note, as it writes a step
         home,
         home / "trades.csv",
@@ -223,15 +220,12 @@ def slow_reason(life: _Life, on: date) -> bool:
         lambda: datetime.combine(on, time(), UTC),
         paper.Door(conformance.CLIENT),
     )
-    real = vars(conformance)["reasons"]
-    vars(conformance)["reasons"] = slow  # the read times out
-    try:
-        note("a step", "cancelled")
-        told = rows[-1][4] == "reason not read: timed out"
-    except TimeoutError:  #: the round is ended by a slow reason: the promise fails
-        told = False
-    finally:
-        vars(conformance)["reasons"] = real
+    with patch.object(conformance, "reasons", side_effect=TimeoutError("timed out")):
+        try:
+            note("a step", "cancelled")
+            told = rows[-1][4] == "reason not read: timed out"
+        except TimeoutError:  #: the round is ended by a slow reason: the promise fails
+            told = False
     life.promise(SLOW_REASON, told)
     life.live(on)
     return True
@@ -377,18 +371,15 @@ def slow_step(life: _Life, on: date) -> None:
             raise TimeoutError("timed out")
 
     first = _quiet(on)
-    real = vars(running)["step"]
-    vars(running)["step"] = step  # the first step's read times out
-    try:
-        failed, stopped, unrun = command._live(  # noqa: SLF001  #: the rehearsal's own loop of steps
-            None,  # type: ignore[arg-type]  # the stub step reads no desk
-            [first, first + timedelta(minutes=5)],
-            lambda: first,
-        )
-    except TimeoutError:  #: the step's timeout ended the rehearsal: the promise fails
-        failed, stopped, unrun = [], "ended", 1
-    finally:
-        vars(running)["step"] = real
+    with patch.object(running, "step", step):  # the first step's read times out
+        try:
+            failed, stopped, unrun = command._live(  # noqa: SLF001  #: the rehearsal's own loop
+                None,  # type: ignore[arg-type]  # the stub step reads no desk
+                [first, first + timedelta(minutes=5)],
+                lambda: first,
+            )
+        except TimeoutError:  #: the step's timeout ended the rehearsal: the promise fails
+            failed, stopped, unrun = [], "ended", 1
     named = len(failed) == 1 and "TimeoutError" in failed[0]
     life.promise(SLOW_STEP, named and len(stepped) == 2 and not stopped and not unrun)
     life.live(on)
@@ -402,23 +393,17 @@ def one_read(life: _Life, on: date) -> None:
     """22 November, deep SimCity: no end in 7200 s, in the currency gain's loop over the trips,
     each reading the rates file whole. The file unchanged, any number of asks must read it once."""
     foreign = next(x for x in LINES if x.currency != "GBP")
-    home, parsed = life.desk / "one-read", list[Path]()
+    home = life.desk / "one-read"
     home.mkdir(exist_ok=True)
-    real, name = vars(book_parts)["_BY_CURRENCY"], vars(book_parts)["RATES"]
-
-    def counted(path: Path) -> object:
-        parsed.append(path)
-        return real(path)
-
-    vars(book_parts)["RATES"] = "one-read-rates.csv"  # the world's own rates file is left alone
-    vars(book_parts)["_BY_CURRENCY"] = counted  # each reading of the file is counted
-    try:
+    real = vars(book_parts)["_BY_CURRENCY"]
+    with (
+        patch.object(book_parts, "RATES", "one-read-rates.csv"),  # the world's own is left
+        patch.object(book_parts, "_BY_CURRENCY", wraps=real) as parsed,  # each reading counted
+    ):
         book.record_rates(home, on, {foreign.currency: Decimal(1)})
         for _ in range(ASKS):
             book.rate(home, foreign.currency, on)
-    finally:
-        vars(book_parts)["_BY_CURRENCY"], vars(book_parts)["RATES"] = real, name
-    life.promise(ONE_READ, len(parsed) <= 1)
+    life.promise(ONE_READ, parsed.call_count <= 1)
     life.live(on)
 
 
@@ -502,16 +487,14 @@ def client_id_kept(life: _Life, on: date) -> None:
     """1 December, desk-day: the gateway said 326, the client id already in use, at an order. Two
     conversations back to back under the desk's one client id must both be answered."""
     _Gateway.taken = False
-    real = vars(paper)["socket"]
-    vars(paper)["socket"] = SimpleNamespace(
+    gateway = SimpleNamespace(
         create_connection=lambda *_a, **_k: _Gateway(), SHUT_WR=socket.SHUT_WR
     )  # the paper port is a gateway of this world's
-    try:
-        answered = [paper.dial(lambda _wire, _send: "answered") for _ in range(2)]
-    except ConnectionError:  #: the refusal of 1 December: the promise fails, the night goes on
-        answered = []
-    finally:
-        vars(paper)["socket"] = real
+    with patch.object(paper, "socket", gateway):
+        try:
+            answered = [paper.dial(lambda _wire, _send: "answered") for _ in range(2)]
+        except ConnectionError:  #: the refusal of 1 December: the promise fails, the night goes on
+            answered = []
     life.promise(ID_FREED, answered == ["answered"] * 2)
     life.live(on)
 
@@ -608,17 +591,18 @@ def refused_cancel(life: _Life, on: date) -> None:
             if door.client == paper.ZOO_CLIENT
         } | {n: "Cancelled" for n in numbers if door.client == paper.DESK}
 
-    real = vars(paper)["read"], vars(paper)["dial"], vars(placing_parts)["cancel"]
-    vars(paper)["read"] = lambda _door: paper.Account((), book_)
-    vars(paper)["dial"] = lambda talk, *_a: talk(None, None)
-    vars(placing_parts)["cancel"] = cancel
-    try:
-        placing.Paper(listed, life.desk, lambda: datetime.now(UTC), paper.Door(paper.DESK)).cancel()
-        named = False
-    except placing.NotCancelled as err:  #: the refusal of 5 December, named with its order
-        named = stuck in str(err) and "10148" in str(err)
-    finally:
-        vars(paper)["read"], vars(paper)["dial"], vars(placing_parts)["cancel"] = real
+    wire = patch.multiple(
+        paper,
+        read=lambda _door: paper.Account((), book_),
+        dial=lambda talk, *_a: talk(None, None),
+    )
+    with wire, patch.object(placing_parts, "cancel", cancel):
+        desk = placing.Paper(listed, life.desk, lambda: datetime.now(UTC), paper.Door(paper.DESK))
+        try:
+            desk.cancel()
+            named = False
+        except placing.NotCancelled as err:  #: the refusal of 5 December, named with its order
+            named = stuck in str(err) and "10148" in str(err)
     life.promise(
         REFUSED_CANCEL,
         named
@@ -652,16 +636,17 @@ def sized_stop(life: _Life, on: date) -> None:
     holding = paper.Holding("DU1", line.symbol, "STK", line.currency, Decimal(24))
     orders = (resting("7", "SELL", 25, "STP"), resting("8", "BUY", 1, "MKT"))  #: its stop, its buy
     account = paper.Account((holding,), orders)
-    real = vars(listing)["read"], vars(paper)["read"], vars(book)["positions"]
-    vars(listing)["read"] = lambda *_a: listed  # the broker lists the line
-    vars(paper)["read"] = lambda _door: account  # the account of that morning
-    vars(book)["positions"] = lambda path, *_a, **_k: {line.symbol: 24} if path == root else {}
-    try:
+
+    with (
+        patch.object(listing, "read", return_value=listed),  # the broker lists the line
+        patch.object(paper, "read", return_value=account),  # the account of that morning
+        patch.object(
+            book, "positions", lambda p, *_a, **_k: {line.symbol: 24} if p == root else {}
+        ),
+    ):
         found = clearance.check(
             root, datetime.combine(on, time(7, 15), UTC), paper.Door(paper.DESK)
         )
-    finally:
-        vars(listing)["read"], vars(paper)["read"], vars(book)["positions"] = real
     life.promise(SIZED_STOP, found.found == ())  #: the preflight's check names nothing
     life.live(on)
 
