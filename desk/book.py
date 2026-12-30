@@ -18,121 +18,65 @@ from pathlib import Path
 from types import MappingProxyType, ModuleType
 
 from desk import doubt, halt, venues
-from desk.book_fills import (
-    _NONE,
-    INC,
-    Rate,
-    RoundTrip,
-    Side,
-    _rate_owed,
-    _unrated,
-    attributed,
-    conformance_cost,
-    currency_gain,
-    dealt,
-    holders,
-    interest,
-    kind,
-    open_currency_gain,
-    own,
-    owners,
-    positions,
-    round_trips,
-    side,
-    side_of,
-    summed,
-    told,
-)
-from desk.book_parts import (
-    CANCELS,
-    RATES,
-    SWITCH,
-    TURNS,
-    Switch,
-    entry,
-    keep,
-    keep_cancelled,
-    killed,
-    pounds_per,
-    rate,
-    record_rates,
-    retry_id,
-    switch,
-)
+from desk.book_fills import _NONE as _NONE
+from desk.book_fills import INC as INC
+from desk.book_fills import Rate as Rate
+from desk.book_fills import RoundTrip as RoundTrip
+from desk.book_fills import Side as Side
+from desk.book_fills import _rate_owed as _rate_owed
+from desk.book_fills import _unrated as _unrated
+from desk.book_fills import attributed as attributed
+from desk.book_fills import conformance_cost as conformance_cost
+from desk.book_fills import currency_gain as currency_gain
+from desk.book_fills import dealt as dealt
+from desk.book_fills import holders as holders
+from desk.book_fills import interest as interest
+from desk.book_fills import kind as kind
+from desk.book_fills import open_currency_gain as open_currency_gain
+from desk.book_fills import own as own
+from desk.book_fills import owners as owners
+from desk.book_fills import positions as positions
+from desk.book_fills import round_trips as round_trips
+from desk.book_fills import side as side
+from desk.book_fills import side_of as side_of
+from desk.book_fills import summed as summed
+from desk.book_fills import told as told
+from desk.book_parts import CANCELS as CANCELS
+from desk.book_parts import RATES as RATES
+from desk.book_parts import SWITCH as SWITCH
+from desk.book_parts import TURNS, entry, keep_cancelled, retry_id
+from desk.book_parts import Switch as Switch
+from desk.book_parts import keep as keep
+from desk.book_parts import killed as killed
+from desk.book_parts import pounds_per as pounds_per
+from desk.book_parts import rate as rate
 from desk.book_parts import rates_kept as rates_kept
+from desk.book_parts import record_rates as record_rates
+from desk.book_parts import switch as switch
 from desk.book_parts import unless_killed as _unless_killed
-from desk.book_parts2 import (
-    COLUMNS,
-    LEDGER,
-    LEVELS,
-    STOPS,
-    _record,
-    _revision,
-    adopt,
-    at_risk,
-    fills,
-    found,
-    keep_size,
-    levels,
-    rest,
-)
+from desk.book_parts2 import COLUMNS as COLUMNS
+from desk.book_parts2 import LEDGER as LEDGER
+from desk.book_parts2 import LEVELS as LEVELS
+from desk.book_parts2 import STOPS as STOPS
+from desk.book_parts2 import _fx, _sizes, at_risk, keep_size, rest
+from desk.book_parts2 import _record as _record
+from desk.book_parts2 import _revision as _revision
+from desk.book_parts2 import adopt as adopt
+from desk.book_parts2 import fills as fills
+from desk.book_parts2 import found as found
+from desk.book_parts2 import levels as levels
 from desk.broker import Broker, Crash, Disconnected, Fill, Report
 from desk.halt import Blocker, Stopped
 from desk.lines import TRADED, Line
-from desk.orders import Order, Refused, Sale, Settings, gapped, gate, stop_under
-from desk.risk import ORDERS_PER_MINUTE, Exposure, Standing, next_send_moment
+from desk.orders import Leg, Order, Refused, Sale, Settings, charges, cost, gapped, gate, stop_under
+from desk.risk import ORDERS_PER_MINUTE, Exposure, Standing, Unrated, next_send_moment
 from desk.rollup import Candle
 from desk.store import Bar
 
-#: given on from desk.book_parts, desk.book_parts2 and desk.book_fills, for the callers
-__all__ = (
-    "_NONE",
-    "INC",
-    "Rate",
-    "RoundTrip",
-    "Side",
-    "_rate_owed",
-    "_unrated",
-    "attributed",
-    "conformance_cost",
-    "currency_gain",
-    "dealt",
-    "holders",
-    "interest",
-    "kind",
-    "open_currency_gain",
-    "own",
-    "owners",
-    "positions",
-    "round_trips",
-    "side",
-    "side_of",
-    "summed",
-    "told",
-    "COLUMNS",
-    "LEDGER",
-    "LEVELS",
-    "RATES",
-    "STOPS",
-    "SWITCH",
-    "Switch",
-    "CANCELS",
-    "cancel_all",
-    "_record",
-    "_revision",
-    "adopt",
-    "fills",
-    "found",
-    "keep",
-    "killed",
-    "levels",
-    "pounds_per",
-    "rate",
-    "record_rates",
-    "switch",
-)
 LAST_TWO_WITHIN = 10  #: calendar days: a venue's last two sessions are always in them
 GOING = "going.csv"  #: the order at the broker's door, until the desk has its answer
+RESTS = timedelta(days=14)  #: how far back an unfilled buy is asked after
+STILL_WORKING = ("working", "still to be done")  #: the pretend's and the paper door's words
 
 
 def turn(root: Path, to: Switch, at: datetime, why: str) -> None:
@@ -237,13 +181,10 @@ def send(
     """Ask the broker what it did with the order's id, so a desk that restarts never sends it
     twice; if it never received it, gate it and send it. Fills are recorded, a buy's stop rests
     at the broker. A line the book is not the broker's on is not bought, and sells only if its
-    shares agree; every other line trades. Kill switch on: nothing is sent; a halt: no buy.
-    Every refusal names its blocker (Stopped). A place that fails unknown pulls the kill switch;
-    one that disagrees halts buying and is told (tell). Given the book's standing, exposure,
-    moves and the pounds traded, the gate also refuses a buy past a limit (orders.gate; None
-    checks nothing), and with the standing is given the fills of the day it trades (RB-1142); a
-    desk buy past its share of the capital is refused (O236 (d)).
-    Ten orders in the last minute, the moments given or those the send kept, hold the next."""
+    shares agree; every other line trades. Kill switch on: nothing is sent; a halt: no buy. Every
+    refusal names its blocker (Stopped). A place that fails unknown pulls the kill switch; one that
+    disagrees halts buying and is told (tell). The gate refuses a buy past a limit given (None
+    checks nothing). Ten orders in the last minute, given or kept by the send, hold the next."""
     path = root / "sent_moments.csv"
     held = _held(order, _moments(path) if sent is None and now else sent, now)
     judged = partial(collect, lines=(*TRADED, order.line), settings=settings, tell=tell)
@@ -337,10 +278,93 @@ def _cleared(
             risk = at_risk(root, mine, order, kind)
             bought = None if limits[0] is None else _days_fills(root, order)
             gate(order, settings, {**mine, **below}, *limits, risk, bought)
+            if isinstance(order, Order) and not below:
+                _within_pot(root, broker, order, settings)
         except Refused as refused:
             raise Stopped(Blocker.GATE, str(refused)) from refused
         _unless_stopped(root, order)  #: read again, at the last moment before it goes
     return order, report
+
+
+def _working(said: str) -> bool:
+    """Whether the broker's words say an order still works there."""
+    return any(word in said for word in STILL_WORKING)
+
+
+def working(root: Path, broker: Broker, day: date) -> dict[str, Decimal]:
+    """THE BUYS AT WORK, every side's: each buy placed in the RESTS to the day whose shares the
+    ledger lacks and the broker works, or filled since, at their part of the cost kept as sized."""
+    had, since, at_work = Counter[str](), f"{day - RESTS:%Y%m%d}", dict[str, Decimal]()
+    for f in fills(root):
+        had[f.order_id] += f.quantity
+    for name, row in _sizes(root).items():
+        asked, at_cost = int(row[1]), Decimal(row[5])
+        if name[:8] < since or had[name] >= asked or (word := broker.report(name)) is None:
+            continue
+        ended = word.reason is not None and not _working(word.reason)
+        whole = sum(f.quantity for f in word.fills) if ended else asked
+        if (left := whole - had[name]) > 0:
+            at_work[name] = at_cost * left / asked
+    return at_work
+
+
+def _fee(line: Line | None, buy: Fill, fx: Decimal, row: list[str] | None) -> Decimal:
+    """The commission, conversion and tax a buy paid, a share: by the cost model, or for a line
+    that has left the master by the cost kept as it was sized (row), if it was kept."""
+    if line is not None:
+        paid = charges(line, Leg.BUY, buy.quantity, buy.price, fx)
+        return (paid.commission + paid.currency + paid.uk_taxes) / buy.quantity
+    return Decimal(row[5]) / int(row[1]) - Decimal(row[2]) * Decimal(row[3]) if row else Decimal(0)
+
+
+def _booked(root: Path, lines: tuple[Line, ...], pounds: Callable[[Fill], Decimal]) -> Decimal:
+    """The realised profit or loss, less the price and costs paid for the shares held on all sides
+    (the newest buys': sales close the oldest). A sold line that has left the master stops no
+    other: its loss, costs apart, counts and its gain never. A sale owed its rate is refused."""
+    ledger, listed, held = fills(root), {x.symbol: x for x in lines}, positions(root)
+    sold, owed = {f.symbol for f in ledger if f.quantity < 0}, set(_rate_owed(root, lines))
+    if late := [f.order_id for f in ledger if f.symbol in sold and f.execution_id in owed]:
+        raise ValueError(f"no rate in pounds for {late[0]}")
+    paid, fees, sizes = dict.fromkeys(held, Decimal(0)), Decimal(0), _sizes(root)
+    for buy in (f for f in reversed(ledger) if f.quantity > 0 and held.get(f.symbol)):
+        shares, fx = min(held[buy.symbol], buy.quantity), pounds(buy)
+        held[buy.symbol] -= shares
+        paid[buy.symbol] += shares * buy.price * fx
+        fees += shares * _fee(listed.get(buy.symbol), buy, fx, sizes.get(buy.order_id))
+    made = sum((x.profit for x in round_trips(root, lines, strict=False)), Decimal(0))
+    for symbol in sold - listed.keys():
+        out = fx = Decimal(0)
+        for f in (f for f in ledger if f.symbol == symbol):
+            fx = pounds(f) if f.quantity > 0 else fx
+            out += f.quantity * f.price * fx
+        made -= max(out - paid.get(symbol, Decimal(0)), Decimal(0))
+    return made - fees - sum(paid.values(), Decimal(0))
+
+
+def _within_pot(root: Path, broker: Broker, order: Order, settings: Settings) -> None:
+    """NO BORROWING (his 29 Dec): refuses a buy whose cost, at the dearer of its close and live
+    price, with the cost of all held and working on the three sides, passes the pot: the desk's one
+    capital and its realised profit or loss. A figure that cannot be told refuses it, saying so."""
+    if settings.pot is None:
+        return
+    lines, day = tuple(dict.fromkeys((*TRADED, order.line))), order.session
+    kept, per, money = levels(root), pounds_per(root), {x.symbol: x.currency for x in lines}
+
+    def pounds(buy: Fill) -> Decimal:  #: one not known at its most: no unit is over a pound (Order)
+        fx = _fx(buy, money.get(buy.symbol, "a currency not listed"), kept, per)
+        return Decimal(1) if isinstance(fx, Unrated) else fx
+
+    try:
+        free = settings.pot + _booked(root, lines, pounds)
+    except ValueError as unknown:  #: a rate not kept: never guessed
+        raise Refused(f"{order.order_id}: the pot cannot be counted: {unknown}") from unknown
+    free -= sum(working(root, broker, day or datetime.now(UTC).date()).values())
+    dearer = replace(order, price=max(order.price, order.market or order.price))
+    if (asks := cost(dearer, settings.fees)) > free:
+        raise Refused(
+            f"{order.order_id}: it costs {asks:.2f} pounds and {free:.2f} of the desk's pot is "
+            "free of what every side holds or has working: the desk never borrows"
+        )
 
 
 def _asked(root: Path, broker: Broker, order: Order | Sale) -> tuple[Order | Sale, Report | None]:
@@ -386,12 +410,11 @@ def _disagreed(
     tell: Tell | None,
     judged: Callable[[Path, Broker], None] | None = None,
 ) -> Report:
-    """THE BROKER'S WORD, FILLS AND ACCOUNT DO NOT AGREE after the order has gone (R-PAPER-11,
-    Unprotected): buying is halted until he lifts it, he is told (tell), and the broker's report
-    is given, so the order is never sent again. With no one to tell, the line is read once more:
-    the book the broker's on it, every share under its stop, the disagreement is the caller's
-    finding, raised, the switch left off (one line never stops the rest). Else, or a place failed
-    unknown (an order the broker may hold), the kill switch is pulled, Alarm raised."""
+    """THE BROKER'S WORD, FILLS AND ACCOUNT DO NOT AGREE after the order has gone (Unprotected):
+    buying is halted until he lifts it, he is told (tell), the broker's report given, so it is never
+    sent again. With no one to tell, the line is read once more: if found as the book has it, the
+    disagreement is raised for the caller, the switch left off (one line never stops the rest).
+    Else, or a place failed unknown, the kill switch is pulled, Alarm raised."""
     disagrees = reach(error, sent=True) is Reach.LINE
     buy_silence = isinstance(error, TimeoutError) and isinstance(order, Order)  #: not a sale
     held = _looked_for(broker, order) if buy_silence else None
@@ -477,11 +500,11 @@ def collect(
     """Write in the ledger every fill the broker gives that it lacks. Given the lines and the
     settings, a stop's sale newly read that lost past the gap limit (STP-10, orders.gapped) halts
     buying, once for each, until he lifts it: a gap is held against the limit as it is collected."""
-    held, told = fills(root), broker.fills()
+    held, heard = fills(root), broker.fills()
     known = {line.symbol: line for line in lines}
-    buys = {f.order_id: f for f in (*held, *told) if f.quantity > 0}
+    buys = {f.order_id: f for f in (*held, *heard) if f.quantity > 0}
     seen, gaps = {f.execution_id for f in held}, []
-    for sale in (f for f in told if f.execution_id not in seen and f.quantity < 0):
+    for sale in (f for f in heard if f.execution_id not in seen and f.quantity < 0):
         buy, line = buys.get(sale.order_id.removesuffix("-stop")), known.get(sale.symbol)
         if settings is None or buy is None or line is None:
             continue
@@ -495,7 +518,7 @@ def collect(
         )
         if gapped(priced, sale.price, settings):
             gaps.append(sale)
-    _record(root, told)
+    _record(root, heard)
     for sale in gaps:
         why = halt.gap_why(sale.order_id, sale.price)
         halt.stop(root, broker, datetime.now(UTC), why, by=halt.GAP_CALLER)
@@ -514,12 +537,10 @@ def _compare(
     beside: Mapping[str, int] = MappingProxyType({}),
     collecting: Callable[[Path, Broker], None] | None = None,
 ) -> Reckoning:
-    """One reading: the book, the names it is not the broker's on, those whose shares differ,
-    the stops that are not the book's. beside is another book's share at the same broker
-    (conformance's): the holdings must be the two added, the stops the desk's alone.
-    The broker is asked fills, stops, holdings in that order,
-    so a stop that sells between the last two shows as shares gone, never still there.
-    collecting reads the fills: the send's judges a gap on every traded line (STP-10)."""
+    """One reading: the book, the names it is not the broker's on, those whose shares differ, the
+    stops that are not the book's. beside is another book's share at the same broker: the holdings
+    must be the two added, the stops the desk's alone. Asked fills, stops, holdings in that order,
+    so a stop that sells between shows as shares gone. collecting reads the fills (STP-10)."""
     (collecting or collect)(root, broker)
     ours = positions(root)
     stops = differences(ours, broker.stops())
@@ -550,10 +571,9 @@ def adopted(root: Path, on: date | None) -> set[str]:
 def differences(
     held: Mapping[str, int], entries: Iterable[tuple[str, Decimal | int]]
 ) -> tuple[Difference, ...]:
-    """THE BOOK AGAINST A BROKER: the one comparison of its holdings or resting stops. held is
-    the book; entries are the broker's (name, shares), which must be the book's own: shares in
-    two entries are never one line. A name the book holds and the broker omits has no shares;
-    one listed at none is not held. None named: they agree."""
+    """THE BOOK AGAINST A BROKER: the one comparison of its holdings or resting stops (entries:
+    name, shares) with the book (held). Shares in two entries are never one line; a name the
+    broker omits has no shares, one listed at none is not held. None named: they agree."""
     rows = list(entries)
     places = Counter(name for name, shares in rows if shares)
     rows += [(name, 0) for name in held.keys() - {name for name, _ in rows}]
@@ -593,9 +613,8 @@ def _keep(root: Path, made: Link) -> Link:
 
 
 def intend(root: Path, order_id: str, signal: tuple[str, str, date], bar: Bar | Candle) -> Link:
-    """Keep a decision's chain BEFORE its order is sent (B5), still unanswered (SENDING), so a
-    send that raises leaves the order traceable. The signal: strategy, symbol, session; a
-    stranger's sale has the strategy "stranger". A five-minute candle reads as its start's day."""
+    """Keep a decision's chain BEFORE its order is sent (B5), unanswered (SENDING), so a send that
+    raises leaves it traceable. The signal: strategy ("stranger" for its sale), symbol, session."""
     day = bar.start.date() if isinstance(bar, Candle) else bar.day
     return _keep(root, Link(order_id, *signal, day, bar.close, 0, 0, SENDING))
 
