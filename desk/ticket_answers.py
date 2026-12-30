@@ -149,9 +149,6 @@ def unlike(root: Path, given: Handed, one: Ticket, day: date) -> tuple[str, Bloc
             name = order_id_of(Decision(FRONT + one.strategy, symbol, day, Action.BUY))
             words = f"{name}: not sent, {symbol} is not a line the desk trades"
             note(root, day, [Blocked(name, Blocker.GATE, 0, words)])
-    if one.fills_at != FILL_MOMENTS[0]:
-        words = f"it buys at the {one.fills_at}, and the desk cannot yet buy at the close"
-        return words, Blocker.GATE
     if one.late is not None:
         return f"its own prices were late, its lines are those of {one.late}", Blocker.UNREAD
     new = given.newest.get(one.strategy, {})  #: judged again alike: no day or figure counts
