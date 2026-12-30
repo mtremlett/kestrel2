@@ -739,7 +739,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
   Seen failing: 29 Dec 2026, on main the gate has no check of cash, and it sees only the order's own side.
   Done when: the test holds lines on all three sides up to the capital and sees the next share's buy refused by name, a working buy counted, and a sale still sent.
   {id: money-no-buy-takes-the-cost-held-past-the-pot; outcome: fl; goal: FL; files: desk/orders.py, desk/book.py, desk/day_send.py, tests/unit/test_orders.py, tests/unit/test_book.py; evidence: his-2026-12-29; check: tests/unit/test_orders.py::test_a_buy_that_takes_the_cost_of_everything_held_past_the_capital_is_refused}
-- [ ] **URGENT No other rule shuts a line out of the plain holding** root-blocker row 1041 (RB-1041). His words of 29 Dec: sell the paper IITU so the holding can buy VUAG.
+- [x] **URGENT No other rule shuts a line out of the plain holding** root-blocker row 1041 (RB-1041). His words of 29 Dec: sell the paper IITU so the holding can buy VUAG.
   Must be true: while the BALANCED switch file is in the desk's folder, a desk buy by any rule but the holding's of a line whose daily returns move over the desk's correlation limit with VUAG, SGLN, CMOD or IDTL is refused by name; the four themselves are left to the holding; with no file nothing changes; sales always go.
   Seen failing: 29 Dec 2026, on main a rule may buy VUSA or EQQQ before the holding buys, and VUAG is then refused for moving with it.
   Done when: with the file there the test sees a rule's buy of a twin of VUAG refused by name and an unrelated line bought, and with no file both bought.
