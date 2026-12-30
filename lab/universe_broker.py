@@ -155,14 +155,23 @@ def tickets_first(
     lines: Sequence[Line],
     ask: Callable[[Sequence[Line]], object],
     parked: set[Line],
+    copies: Callable[[Sequence[Line]], set[tuple[str, str]]],
 ) -> Iterator[Line]:
     """The night's lines, the tickets' own first: they are asked of the broker alone, and once the
-    caller has kept each (filling parked) how many are final is said, before any other is asked."""
+    caller has kept each (filling parked) their copies with dividends in are refreshed (`copies`,
+    giving the lines whose copy was not kept) and how many are final is said, before any other is
+    asked."""
     first = tickets(lines)
     if first:
         ask(first)
         yield from first
+        bad = copies(first)
         late = [ln.symbol for ln in first if ln in parked or not _last_held(path, day, ln)]
+        late += [
+            f"{ln.symbol} (its copy with dividends)"
+            for ln in first
+            if (ln.symbol, ln.venue) in bad and ln.symbol not in late
+        ]
         said = f"tickets' lines final: {len(first) - len(late)} of {len(lines)} lines of the night"
         said += f"; not final: {', '.join(late)}" if late else ""
         say(said)

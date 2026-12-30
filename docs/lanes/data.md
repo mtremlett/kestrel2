@@ -515,3 +515,16 @@ Free means any source not in `audit.BROKERS`. A day the broker refuses or answer
 kept as settled; a gateway away or silent, pacing, an unreadable answer, or a broker bar the store
 refuses is named and asked again next run (the other option, settling those too, would lose days
 for a passing fault). The broker-silence ruling handed to this run: already on main, nothing built.
+
+**30 Dec, the held data-quality-broker-silence box:** decided on his standing ruling ("always go
+with recommended"). Options: (a) a lane reopens the fix now, though its claim gap lists
+docs/FAILURE_PATTERNS.md; (b) runner ops: the coordinator writes the pattern-15 twin line naming
+`desk/backfill.py` on main, then the box's files become desk/backfill.py and
+tests/unit/test_backfill.py and the fix is reopened from 1b68873b. Took (b): nothing reopened here.
+
+**30 Dec, data-night-tickets-copies-with-dividends-first:** the copies of the night's ticket lines
+are asked after those lines are kept and before they are called final; a line whose copy was
+refused or not kept is named "not final". A ticket fund that is not a line of the night keeps its
+copy in the later stage. Options: ask it early too (rejected: the final count is of night lines).
+The London funds' judging moved to lab/universe_london.py (lab/universe.py had its third fix in two
+days, so it had to get shorter); the archive is still asked only from lab/universe.py, the writer.
