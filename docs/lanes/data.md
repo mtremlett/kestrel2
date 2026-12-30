@@ -508,3 +508,10 @@ Handed: "held back: data-quality-broker-silence waits on operator. Do: runner op
 On "always go with recommended". Options: (a) skip on any full answer, so a bad broker bar is never
 filled; (b) skip only when the closes agree on scale and, judged with the kept bars, no session of
 the last 100 days is missing and nothing parks. Took (b).
+
+## 30 Dec: the last month's free days, asked of the broker again (RB-1181)
+`python -m desk.backfill AGAIN`, decided on his standing ruling ("always go with recommended").
+Free means any source not in `audit.BROKERS`. A day the broker refuses or answers with no bar is
+kept as settled; a gateway away or silent, pacing, an unreadable answer, or a broker bar the store
+refuses is named and asked again next run (the other option, settling those too, would lose days
+for a passing fault). The broker-silence ruling handed to this run: already on main, nothing built.
