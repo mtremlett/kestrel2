@@ -1,12 +1,12 @@
 """t212_track - HIS OWN TRADING 212 HOLDINGS, TRACKED (his 20 Dec 2026): each one in his live
 account, with the agreed stop, R, TP1/2/3 (TP1 lifts the stop to the buy, TP2 to TP1,
-TP3 sells the rest) and the shares to sell to hold a set risk. Plain code, no model, no broker."""
+TP3 sells the rest). Plain code, no model, no broker."""
 
 from __future__ import annotations
 
 import csv
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from itertools import chain
@@ -19,8 +19,7 @@ from desk.store import Bar
 #: The agreed stop (his 23 Dec): FLOOR ATR(WINDOW) under the highest close of the last RECENT
 #: bars, or their lowest low, whichever is nearer the price.
 WINDOW, FLOOR, RECENT = 14, Decimal(2), 5
-MANUAL_RISK = Decimal(1000)  #: the pounds a holding may lose at its stop (his 20 Dec)
-PER_UNIT = {"GBX": Decimal("0.01"), "GBP": Decimal(1)}  #: to pounds: MANUAL_RISK is pounds, no FX
+PER_UNIT = {"GBX": Decimal("0.01"), "GBP": Decimal(1)}  #: to pounds: no FX
 APART = 3  #: a buy price this many times off its day's close is in another unit: refused
 
 
@@ -54,13 +53,9 @@ class Plan:
 
     holding: Holding
     last: Bar
-    width: Decimal  #: ATR(WINDOW) today
-    stop: Decimal
     r: Decimal  #: the buy price less the first stop
     tps: tuple[Decimal, Decimal, Decimal]
     reached: int
-    risk: Decimal  #: pounds (or dollars) lost if the stop is hit now; none once it is above cost
-    sell: Decimal  #: shares to sell to lose MANUAL_RISK at the stop; all once its plan ends
     swing: Decimal  #: the agreed stop with no lift of a take-profit
     #: for each take-profit the bars reached: the first high after the buy day at it, its day
     hits: tuple[tuple[Decimal, date], ...] = ()
@@ -95,23 +90,23 @@ def fills(lines: Iterator[str]) -> list[Fill]:
     return sorted(got, key=lambda f: f.at)
 
 
-def stop_for(line: Line, seen: Sequence[Bar]) -> tuple[Decimal, Decimal]:
-    """THE AGREED STOP and the ATR it was read with: the nearer the price of FLOOR ATR under the
+def stop_for(line: Line, seen: Sequence[Bar]) -> Decimal:
+    """THE AGREED STOP: the nearer the price of FLOOR ATR under the
     highest close of the last RECENT bars and their lowest low; at or under nothing is refused."""
     recent, width = seen[-RECENT:], atr(line, seen, WINDOW)
     stop = max(max(b.close for b in recent) - FLOOR * width, min(b.low for b in recent))
     if stop <= 0:
         raise ValueError(f"{line.symbol}: its stop {stop:.4f} is at or under nothing")
-    return stop, width
+    return stop
 
 
-def plan(line: Line, held: Holding, seen: Sequence[Bar], risk: Decimal = MANUAL_RISK) -> Plan:
+def plan(line: Line, held: Holding, seen: Sequence[Bar]) -> Plan:
     """A holding's plan from its daily bars: R from the stop as it stood on the buy day; the
-    stop today the highest of that, the agreed stop read today and the ladder's floor."""
+    agreed stop today the higher of that and the one read today."""
     upto = [b for b in seen if b.day <= held.since]
     if not upto or not upto[-1].close / APART < held.cost < upto[-1].close * APART:
         raise ValueError(f"bought at {held.cost}, no bar near it on {held.since}")
-    first, _ = stop_for(line, upto)
+    first = stop_for(line, upto)
     r = held.cost - first
     if r <= 0:
         raise ValueError(f"bought at {held.cost}, at or under its first stop {first:.4f}")
@@ -119,15 +114,8 @@ def plan(line: Line, held: Holding, seen: Sequence[Bar], risk: Decimal = MANUAL_
     after = [b for b in seen if b.day > held.since]
     reached = sum(any(b.high >= tp for b in after) for tp in tps)
     hits = tuple(next((b.high, b.day) for b in after if b.high >= tp) for tp in tps[:reached])
-    today, width = stop_for(line, seen)
-    swing, none = max(first, today), Decimal(0)
-    made = Plan(held, seen[-1], width, swing, r, tps, reached, none, none, swing, hits)
-    stop = max(swing, made.lift(reached)) if reached else swing  #: the first stop is in swing
-    loss = held.cost - stop
-    ended = reached == len(tps) or stop >= seen[-1].close  #: TP3 sells the rest, a stop hit all
-    keep = Decimal(0) if ended else risk / loss if loss > 0 else held.shares
-    risked, sell = max(loss, none) * held.shares, max(held.shares - keep, none)
-    return replace(made, stop=stop, risk=risked, sell=sell)
+    swing = max(first, stop_for(line, seen))
+    return Plan(held, seen[-1], r, tps, reached, swing, hits)
 
 
 def plans(
