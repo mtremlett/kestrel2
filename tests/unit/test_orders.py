@@ -699,3 +699,28 @@ def test_the_pot_counts_what_is_held_and_booked_and_never_guesses(
         ask(fits)
     with pytest.raises(orders.Refused, match="20251114-more-P: .* pot"):
         ask(refused)
+
+
+@pytest.mark.parametrize(
+    ("word", "told", "left"),
+    [("3 shares still to be done", 5, 3), ("Cancelled", 5, 0), ("Cancelled", 6, 1), (None, 8, 3)],
+)
+def test_a_part_filled_buy_counts_only_the_shares_the_ledger_lacks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, word: str | None, told: int, left: int
+) -> None:
+    """A buy of 8 with 5 in the ledger: those still to come, or filled since it was read."""
+    from desk import book, book_parts2
+    from desk.broker import Pretend, Report
+
+    order = orders.Order("20251114-inc_x-P", PLAIN, 8, Decimal(100), Decimal(1), Decimal(90))
+    book_parts2.keep_size(tmp_path, order)
+    fill = Fill("1", order.order_id, "P", 5, Decimal(100), ON)
+    book._record(tmp_path, [fill])
+    broker = Pretend({PLAIN: ()}, {})
+    said = Report(order.order_id, (replace(fill, quantity=told),), word)
+    monkeypatch.setattr(broker, "report", lambda _: said)
+    whole = orders.pennies(orders.cost(order))
+    assert book.working(tmp_path, broker, ON) == (
+        {order.order_id: whole * left / 8} if left else {}
+    )
+    assert book.working(tmp_path, broker, ON + timedelta(days=15)) == {}, "too old to ask after"
