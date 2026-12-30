@@ -157,9 +157,10 @@ def _send(
     if _asked(round_) >= paper.MAX_ORDERS:
         words = f"{order.order_id}: not sent today, the round's {paper.MAX_ORDERS} orders spent"
         return book.Sent(order.order_id, 0, f"{words} (the step's time)", Blocker.CARRIED)
+    from desk.balanced import switched_on  #: balanced imports this module
     from desk.command import CAPITAL  #: command imports this
 
-    settings = replace(settings, pot=CAPITAL)  #: never the capital of the side's own settings
+    settings = replace(settings, pot=CAPITAL, apart=switched_on(root))  #: never the side's own pot
     try:
         sent = book.send(root, broker, order, settings, tell, held, pounds, moves, traded)
     except Stopped as stopped:
