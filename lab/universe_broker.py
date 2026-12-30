@@ -6,15 +6,17 @@ silent gateway never uses up the night, and what it did not reach is asked once 
 from __future__ import annotations
 
 import itertools
+import sys
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from datetime import date, timedelta
 from pathlib import Path
 
 from desk import bars, fallbacks, history, store, venues
 from desk.bars import Source
-from desk.lines import Line
+from desk.lines import LINES, STUDIED, Line
 from desk.store import Bar, Parked, Refused
+from lab.universe_parts import BROAD
 
 Broker = Callable[[Sequence[Line], date], dict[Line, store.Answer]]  #: history.daily's shape
 Top = dict[Line, store.Answer]  #: the broker's answer for each line it was asked
@@ -22,6 +24,16 @@ SILENT_RUN = 3  #: conversations running that reach nothing, after which the pas
 ASK_SECONDS = (
     3600  #: the longest a night asks, both passes: of its six hours the archive needs five
 )
+#: The lines the tickets and the desk's rules read: its own, those it studies for him, and the
+#: ten broad funds with their London twins.
+TICKET_LINES = {(ln.symbol, ln.venue) for ln in (*LINES, *STUDIED)} | {
+    key for us, london in BROAD.values() for key in ((us, "US"), (london, "LSE"))
+}
+
+
+def tickets(lines: Iterable[Line]) -> list[Line]:
+    """Those of the night's lines the tickets and the desk's rules read."""
+    return [ln for ln in lines if (ln.symbol, ln.venue) in TICKET_LINES]
 
 
 def asked(
@@ -60,6 +72,41 @@ def asked(
             silent = 0
         got |= answers
     return got
+
+
+def tickets_first(
+    path: Path,
+    day: date,
+    lines: Sequence[Line],
+    ask: Callable[[Sequence[Line]], object],
+    parked: set[Line],
+) -> Iterator[Line]:
+    """The night's lines, the tickets' own first: they are asked of the broker alone, and once the
+    caller has kept each (filling parked) how many are final is said, before any other is asked."""
+    first = tickets(lines)
+    if first:
+        ask(first)
+        yield from first
+        late = [ln.symbol for ln in first if ln in parked or not _last_held(path, day, ln)]
+        said = f"tickets' lines final: {len(first) - len(late)} of {len(lines)} lines of the night"
+        said += f"; not final: {', '.join(late)}" if late else ""
+        sys.stdout.write(said + chr(10))
+        sys.stdout.flush()
+    rest = [ln for ln in lines if ln not in first]
+    ask(rest)
+    yield from rest
+
+
+def _last_session(line: Line, day: date) -> date:
+    return venues.sessions(line.venue, day - timedelta(14), day - timedelta(1))[-1]
+
+
+def _last_held(path: Path, day: date, line: Line) -> bool:
+    try:
+        held = bars.daily(path, line)
+    except (LookupError, FileNotFoundError):  # a line never written holds nothing
+        return False
+    return any(bar.day == _last_session(line, day) for bar in held)
 
 
 def _why(answer: store.Answer) -> str:
@@ -135,7 +182,7 @@ def unfilled(
     whether the archive filled the day or no source did."""
     if broker is None:
         return
-    session = venues.sessions(line.venue, day - timedelta(14), day - timedelta(1))[-1]
+    session = _last_session(line, day)
     if session not in theirs:
         said = broker.reason if isinstance(broker, Refused) else "no bar of its stood"
         fallbacks.keep(path, line, session, Source.ARCHIVE, [f"ibkr: {said}"])
