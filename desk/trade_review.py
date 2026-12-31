@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import book, book_parts2, intraday, lines, orders
+from desk import book, book_fills, book_parts2, intraday, lines, orders
 from desk.book_fills import RoundTrip
 from desk.broker import Fill
 from desk.orders import Order, Sale
@@ -127,16 +127,10 @@ def of_trip(
 
 
 def closed(fills: Iterable[Fill]) -> Iterator[tuple[Fill, Fill, date]]:
-    """Each closed trade on the ledger, a line from held to none: its sale, its opening buy and
-    the day it was opened."""
-    shares, opened = dict[str, int](), dict[str, Fill]()
-    for fill in fills:
-        before = shares.get(fill.symbol, 0)
-        if before <= 0:
-            opened[fill.symbol] = fill
-        shares[fill.symbol] = before + fill.quantity
-        if before > 0 >= shares[fill.symbol]:
-            yield fill, opened[fill.symbol], opened[fill.symbol].day
+    """Each closed trade on the ledger, one side's own shares of a line from held to none
+    (book_fills.closings): its sale, its opening buy and the day it was opened."""
+    for sale, buy in book_fills.closings(fills):
+        yield sale, buy, buy.day
 
 
 def _ruled_day(order_id: str) -> date | None:
