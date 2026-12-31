@@ -23,6 +23,7 @@ from desk import day, rehearse, streak
 from desk.command import CAPITAL
 from desk.drills import DRILLS, DRILLS_KEPT
 from lab import judge_catalogue, judge_trial
+from lab.feasibility_fills import fill_cost
 from lab.judge_final import VERDICTS, passed_strategies
 from lab.judge_pot import FROZEN_LIST, POT_VERDICTS
 from lab.ladder_table import NL
@@ -273,7 +274,8 @@ def _range(data: Path) -> tuple[Decimal, Decimal, date, tuple[str, ...]] | None:
 
 def _predicted(data: Path, run: streak.Streak, records: Sequence[day.Record]) -> Criterion:
     """Criterion four: the sixty done, the pot's gain over them inside the range written before
-    the first, and the fills' cost within the model's limit; all that is wanting is named."""
+    the first, and the fills' cost, measured by fills that reach into them, within the model's
+    limit; all that is wanting is named."""
     wants: list[str] = []
     told = _range(data)
     #: the sessions after FIRST-LIGHT, the latest sixty at most, end the records
@@ -298,12 +300,9 @@ def _predicted(data: Path, run: streak.Streak, records: Sequence[day.Record]) ->
         said += f", gain {gain:.4f}"
         if not told[0] <= gain <= told[1]:
             wants.append("a gain inside the range")
-    path = data / POT_COST
-    text = path.read_text(encoding="utf-8") if path.exists() else None  # bounded: one record
-    verdict = None if text is None else json.loads(text)["verdict"]
-    said += f", fill cost {verdict or 'has no verdict'}"
-    if verdict != "within":
-        wants.append("a measured cost within 1.25 times the model's")
+    cost_said, cost_wants = fill_cost(data / POT_COST, sessions[0].day if sessions else None)
+    said += cost_said
+    wants += cost_wants
     why = said + (f"; wanting {', '.join(wants)}" if wants else "")
     return Criterion("paper as predicted", not wants, why)
 
