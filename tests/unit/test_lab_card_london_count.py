@@ -29,7 +29,7 @@ def test_the_command_counts_the_london_funds_that_answer_and_names_the_rest(
     bars = [Bar(day, one, one, one, one, 1000) for day in days]
     full = replace(london["EQQQ"], symbol="EQQQ" + TAG, adjusted=True)
     with store.writing(history_bars.database(tmp_path), store.Source.ARCHIVE) as opened:
-        for line in (london["VUAG"], full, london["VUSA"]):
+        for line in (london["VUAG"], full, london["EQQQ"], london["VUSA"]):
             opened.days(line, bars)
     before = history_bars.lines(tmp_path, (*london.values(), full))
 
