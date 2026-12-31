@@ -81,14 +81,14 @@ def _named(base: Cell, name: str) -> Cell:
 def _rows(file: Path, key: str) -> list[tuple[Setting, str, list[Made]]]:
     """The kept rows of a file written for these bars, each trade still open dropped; a file
     written for any other bars is refused."""
-    with file.open(encoding="utf-8") as lines:
-        if (head := json.loads(next(lines))) != key:
-            raise ValueError(f"{file}: written for {head}, not {key}: not judged")
-        return [
-            (tuple(setting), stop, [_made(*trade) for trade in trades if trade[1] is not None])
-            for line in lines
-            for setting, stop, trades, *_ in json.loads(line)
-        ]
+    lines = grid_search.whole_lines(file)
+    if (head := next(lines, None)) is None or json.loads(head) != key:
+        raise ValueError(f"{file}: not written for {key}: not judged")
+    return [
+        (tuple(setting), stop, [_made(*trade) for trade in trades if trade[1] is not None])
+        for line in lines
+        for setting, stop, trades, *_ in json.loads(line)
+    ]
 
 
 def _made(bought: int, sold: int, paid: str, got: str) -> Made:
