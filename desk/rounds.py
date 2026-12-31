@@ -32,7 +32,7 @@ from desk import (
 )
 from desk.bar_rounds import _fit as _fit
 from desk.lines import TRADED, YARDSTICK, Line
-from desk.orders import is_zoo
+from desk.orders import Aged, is_zoo
 from desk.running_notes import (
     HEAD,
     MACHINERY,
@@ -121,11 +121,14 @@ def _again(root: Path, now: datetime, seen: watch.Look | None) -> dict[str, set[
     return out
 
 
-def _live(hot: Path, lines: Collection[Line], now: datetime) -> dict[str, Decimal]:
+def _live(
+    hot: Path, lines: Collection[Line], now: datetime
+) -> tuple[dict[str, Decimal], dict[str, Aged]]:
     """Each line's live price (R-MONEY-74): the close of its latest five-minute bar of today's
-    session in the fast store, so a gap-down open is sized and stopped by it. A line the store
-    never held, or with no bar yet today, has none."""
-    out = dict[str, Decimal]()
+    session in the fast store, so a gap-down open is sized and stopped by it; and how old
+    each is at now, from the end of its bar (RB-789). A line the store never held, or with no
+    bar yet today, has neither."""
+    out, aged = dict[str, Decimal](), dict[str, Aged]()
     for line in lines:
         try:
             held = bars.five(hot, line, venues.hours(line.venue, now.date()).open, now)
@@ -133,7 +136,8 @@ def _live(hot: Path, lines: Collection[Line], now: datetime) -> dict[str, Decima
             continue
         if ended := [b for b in held if b.start + watch.BAR <= now]:  #: never one still forming
             out[line.symbol] = ended[-1].close
-    return out
+            aged[line.symbol] = now - (ended[-1].start + watch.BAR), watch.BAR
+    return out, aged
 
 
 def _trade(
@@ -146,10 +150,10 @@ def _trade(
     market: Mapping[str, Sequence[Bar]] | None = None,
     judged: list[day.Judged] | None = None,
 ) -> Sequence[book.Sent]:
-    """The money path's day on the saved bars, each line's live price handed to it (R-MONEY-74),
+    """The money path's day on the saved bars, each line's live price and its age handed to it,
     the rules the INCUBATE file names (incubation.handed; no file: none, the switch off) and the
     strategies the KILLED file names (_killed: none buys; a name no rule bears is told)."""
-    today, live, root = now.date(), _live(desk.hot, saved, now), desk.root
+    today, root, (live, aged) = now.date(), desk.root, _live(desk.hot, saved, now)
     rates, held_back = desk.rates(today), "no strategy is held back as killed this round"
     on, after = incubation.INCUBATE_ON, "nothing incubates today"
     incubating = _read(root, tell, on, incubation.handed, tuple[incubation.Incubated, ...](), after)
@@ -175,6 +179,7 @@ def _trade(
         market=market,
         judged=judged,
         handed=handed,
+        aged=aged,
     )
 
 

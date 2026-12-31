@@ -291,7 +291,8 @@ def _cleared(
             at_work = partial(working, root, broker, order.session or datetime.now(UTC).date())
             five = None if limits[0] is None or below else _five_times(root, order, at_work)
             at_broker, shares = _lines_held(broker, settings), {**mine, **below}
-            gate(order, at_broker, shares, *limits, risk, bought, five_times=five)
+            old, bar = (isinstance(order, Order) and order.aged) or (None, None)  #: not told
+            gate(order, at_broker, shares, *limits, risk, bought, old, bar, five)
             if isinstance(order, Order) and not below:
                 _within_pot(root, broker, order, settings)
         except Refused as refused:
