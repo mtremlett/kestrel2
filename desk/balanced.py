@@ -214,11 +214,7 @@ def _reset(
     new = {f.symbol for f in book.fills(root) if f.quantity > 0 and f.day == day}  #: sized today
     mine = {s: own[s] for s in aims if own.get(s, 0) > 0 and s not in late and s not in new}
     lines = {ln.symbol: ln for ln in BALANCED_LINES}
-    price = {
-        s: [b.close for b in saved[lines[s]] if b.day <= _month_end(day)][-1]
-        * rates[lines[s].currency]
-        for s in mine
-    }
+    price = {s: _close(saved[lines[s]], day) * rates[lines[s].currency] for s in aims}
     aim = {s: aims[s][0] for s in mine}
     for symbol, n in month_end_reset(aim, mine, price, settings.capital * RESET_BAND):
         line, bars = lines[symbol], saved[lines[symbol]]
@@ -228,7 +224,13 @@ def _reset(
         answer: Order | Sale | book.Sent = (
             Sale(name, line, -n, session=eve)
             if n < 0
-            else _sized(root, (line, bars, fx, aims[symbol]), (eve, day), held, settings)
+            else _sized(
+                root,
+                (line, bars, fx, _affordable(root, broker, day, symbol, aims, price)),
+                (eve, day),
+                held,
+                settings,
+            )
         )
         if not isinstance(answer, book.Sent):
             pounds, moves = _watch(root, saved, rates, symbol)
@@ -236,6 +238,30 @@ def _reset(
             answer = _send(root, broker, answer, settings, tell, *limits)
         sent.append(_answer(root, day, answer))
         book.chain(root, made, answer)
+
+
+def _close(bars: Sequence[Bar], day: date) -> Decimal:
+    """The line's close at the month end before `day`."""
+    return [b.close for b in bars if b.day <= _month_end(day)][-1]
+
+
+def _affordable(
+    root: Path,
+    broker: Broker,
+    day: date,
+    symbol: str,
+    aims: Mapping[str, tuple[int, Decimal]],
+    price: Mapping[str, Decimal],
+) -> tuple[int, Decimal]:
+    """A top-up's aim held to the cash left: the four's aims in pounds less their shares held, at
+    the month-end price, and their buys still working. So a line left over its aim inside the band,
+    or a sale not filled, is never bought again elsewhere."""
+    own = book.own(root, book.positions(root), book.Side.DESK)
+    working = book.working(root, broker, day).items()
+    left = sum((p - own.get(s, 0) * price[s] for s, (_, p) in aims.items()), Decimal(0))
+    left -= sum(v for i, v in working if i.split("-")[2] in aims)
+    shares, pounds = aims[symbol]
+    return min(shares, own.get(symbol, 0) + int(max(left, Decimal(0)) / price[symbol])), pounds
 
 
 def _none(root: Path, days: tuple[date, date], sent: list[book.Sent], why: Sequence[_Why]) -> None:

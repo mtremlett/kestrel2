@@ -393,5 +393,37 @@ def test_month_end_reset_trims_a_drifted_line_once_sales_first_and_leaves_a_line
     went = round_(later)
     assert [s for s, _ in went] == ["VUAG", "SGLN", "CMOD"], went
     assert went[0][1] < 0 < min(went[1][1], went[2][1])
-    assert abs(book.positions(tmp_path)["VUAG"] - start["VUAG"]) <= start["VUAG"] // 20
+    for s in ("VUAG", "SGLN"):  #: each ends near its aim: a top-up buys the shortfall only
+        assert abs(book.positions(tmp_path)[s] - start[s]) <= start[s] // 20, s
     assert dict(broker.stops()) == book.positions(tmp_path)
+
+
+def test_a_reset_top_up_takes_only_the_cash_the_lines_inside_the_band_left(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Three lines 1 in 100 of the capital over, not sold; one 4 under, bought 1 in 100 only."""
+    from desk import balanced
+
+    for symbol, swing in zip(FOUR, (0.15, 0.2, 0.2, 0.25), strict=True):
+        monkeypatch.setitem(SWINGS, symbol, swing)  #: no line past the one-market cap
+    world = _World(tmp_path / "g", "", OPEN, {})
+    world.broker = Pretend(_planted(), {})  #: not yet opened: the buys below are the eve's
+    aims = balanced._aims(world.root, world.saved, RATES, (OPEN, EVE), ROOM, {}, every=True)
+    assert isinstance(aims, dict)
+    price = {s: world.saved[LINE[s]][-1].close * RATES[LINE[s].currency] for s in FOUR}
+    world.broker.open(EVE)
+    book.record_rates(world.root, EVE, RATES)
+    for s, off in zip(FOUR, ("-0.04", "0.01", "0.01", "0.01"), strict=True):
+        line, at = LINE[s], world.saved[LINE[s]][-1].close
+        n = aims[s][0] + int(ROOM.capital * Decimal(off) / price[s])
+        name, fx = f"{EVE:%Y%m%d}-rsi2_pullback-{s}", RATES[line.currency]
+        order = Order(name, line, n, at, fx, stop_under(line, at), session=EVE)
+        big = Settings(ROOM.capital * 20, new_lines=20, lines=20)
+        assert book.send(world.root, world.broker, order, big).filled == n
+    world.broker.open(OPEN)
+    before = book.positions(world.root)
+    world.round(balanced.trade)
+    after = book.positions(world.root)
+    assert after["VUAG"] > before["VUAG"], "topped up"
+    pool = sum(pounds for _, pounds in aims.values())
+    assert sum(after[s] * price[s] for s in FOUR) <= pool, "never past the pot"
