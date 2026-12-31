@@ -206,7 +206,7 @@ def _kept(
     sums). A dead line is never kept. Where the day is told to decide or not, that alone settles
     a line whose market sat."""
     if decides is not None:
-        return [k > 0 or not decides for k in day.keeps]
+        return [k > 0 or (p > 0 and not decides) for k, p in zip(day.keeps, day.pence, strict=True)]
     if fixed:
         rows = zip(day.keeps, day.pence, day.ask, asked, strict=True)
         return [k > 0 or (p > 0 and a == was) for k, p, a, was in rows]
