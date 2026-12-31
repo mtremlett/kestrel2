@@ -538,3 +538,9 @@ with recommended": already on main (pattern 15's twin line, its test), so nothin
 ## 30 Dec: data-quality-broker-silence needs no rebuild; the night's final words
 His standing ruling: "please always go with recommended to avoid waiting for me to attend". Options: (a) rebuild from 1b68873b in desk/backfill.py; (b) record it met: #3053 built it and pattern 15's twin line naming desk/backfill.py is on main. Took (b); no code changed for it.
 Final words (data-night-final-words-have-their-own-home): a desk line the night does not list is judged from the live store alone, named after the night's own, and left out of the count "X of N lines of the night". No price is asked for it.
+
+## 31 Dec: the research list's free days are asked again (RB-1181)
+`python -m lab.source_audit AGAIN` is `backfill.again` over the research list; the copies with
+dividends in are left to the archive (the other option, asking them too, would ask for a price the
+broker does not give in that form). The broker-silence ruling handed again, under his "always go
+with recommended": already on main, so nothing was built.
