@@ -338,7 +338,7 @@ class Paper:
             why = f"{unsettled}; the stop for the shares filled is not settled: {failed}"
             if isinstance(unsettled, NotCancelled):
                 raise NotCancelled(why, unsettled.cancelled, unsettled.refused) from failed
-            kind = type(unsettled) if isinstance(unsettled, OSError) else Unprotected
+            kind = ValueError if isinstance(unsettled, ValueError) else type(unsettled)
             raise kind(why) from failed
 
     def _settled_by_account(self, order: Order | Sale, silence: TimeoutError) -> str:
