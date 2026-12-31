@@ -795,6 +795,6 @@ Each fill keeps its rule and author credit (RB-489), not cut for length; New Yor
 fill. Named `fill <id> <id>`, so a line not taken goes again under its own name.
 ### 2026-12-29 — untried London kinds (RB-1115): a line is one: geared, dollars, else plain
 ### 2026-12-31 — old test share sold at the open, under an id apart from the close sale's
-### 2026-12-31 (answers start): real desk only; a failed start is retried next round (option:
-next evening, leaving the morning no run). Check: `tests/unit/test_answers_start.py`.
+### 2026-12-31 (answers start, RB-1241): 06:00-08:00 UK, not 21:05 (a session short). Once a day;
+a failed start is retried before 08:00. Check: `tests/unit/test_answers_start_morning.py`.
 ### 2026-12-31 — no buy on a second login: kept per process, not on file (no stale halt)

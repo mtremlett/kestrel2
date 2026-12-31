@@ -624,3 +624,7 @@ counted stage "dollar days" inside the mend; #9313's named stage and test stay (
 The ruling handed again, under his standing ruling "always go with recommended" ("held back:
 data-quality-broker-silence waits on operator"): met on main already (pattern 15 names
 `desk/backfill.py`); nothing reopened.
+
+## 31 Dec: a batch sized at 400 pages a minute (data-store-fill-batch-sized-at-the-pace)
+Options: keep 60, or 400, below every full batch of 30-31 Dec (chosen). No guard moves. The
+broker-silence ruling handed again, his "always go with recommended": already met on main.
