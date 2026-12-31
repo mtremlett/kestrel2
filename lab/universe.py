@@ -45,7 +45,14 @@ from desk.lines import (
 )
 from desk.lines import REFERENCE as _KEPT_ELSEWHERE
 from desk.store import Bar, Parked
-from lab import source_audit, universe_broker, universe_dollars, universe_history, universe_london
+from lab import (
+    source_audit,
+    universe_broker,
+    universe_dollars,
+    universe_history,
+    universe_london,
+    universe_payers,
+)
 from lab.universe_parts import BROAD as BROAD
 from lab.universe_parts import HEAVY as HEAVY
 from lab.universe_parts import USUAL as USUAL
@@ -630,7 +637,11 @@ def _with_dividends(
     with universe_broker.asking(stage, len(us) + len(london), whole) as one:
         said = keep_scored_adjusted(data, day, one, us, bad)
         asked = functools.partial(one, since=archive.REFERENCE_SINCE)
-        return said + universe_london.kept(data, archive.gather(london, day, asked), bad), bad
+        answers = archive.gather(london, day, asked)
+        raw = functools.partial(whole, since=archive.REFERENCE_SINCE)  # no line of the count
+        plainly = functools.partial(archive.gather, when=day, ask=raw)
+        own, refused = universe_payers.at_own_price(data, answers, plainly)
+        return said + refused + universe_london.kept(data, own, bad), bad
 
 
 def _in_turn(

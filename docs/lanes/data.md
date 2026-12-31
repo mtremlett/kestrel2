@@ -586,3 +586,11 @@ Each day named for a copy not kept carries its move less the broker's, in parts 
 places, signed. The limit and which copies are kept are unchanged. The ruling handed again, under his
 standing ruling "always go with recommended" ("held back: data-quality-broker-silence waits on
 operator"): already met on main (pattern 15's line names `desk/backfill.py`); nothing reopened.
+
+## 31 Dec: a paying London fund's copy is the desk's own price (data-paying-london-fund-kept-at-own-price-with-dividends)
+`lab/universe_payers.py`: each day's four figures of the desk's own price, times the archive's close
+with dividends in over its plain close. The desk's price is every kept bar, not the broker's alone
+(the card: "the desk's own price of each day"); the check still compares with the broker's only. The
+plain ask is outside the night's count. The ruling handed again, under his standing ruling "always
+go with recommended" ("held back: data-quality-broker-silence waits on operator"): already met on
+main (pattern 15's line names `desk/backfill.py`); nothing reopened.
