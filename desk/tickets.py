@@ -22,7 +22,17 @@ from desk.day_hold import overheld
 from desk.day_send import _answer, _holders, _send, refusal, sold_refusal
 from desk.halt import Blocker
 from desk.lines import Line
-from desk.orders import Leg, Refused, Sale, Settings, charges, order_id_of, pennies, traded_value
+from desk.orders import (
+    Aged,
+    Leg,
+    Refused,
+    Sale,
+    Settings,
+    charges,
+    order_id_of,
+    pennies,
+    traded_value,
+)
 from desk.risk import Restart
 from desk.store import Bar
 from desk.strategy import Action, Decision
@@ -72,9 +82,11 @@ def trade(
     sent: list[book.Sent],
     board: tuple[Handed | None, Settings, Mapping[str, Decimal] | None],
     market: Mapping[str, Sequence[Bar]] | None = None,
+    aged: Mapping[str, Aged] | None = None,
 ) -> None:
     """THE JUDGED STRATEGIES' ROUND, PAPER ONLY, after every other: sales, then each line wanted
-    and not held that is due. board: what was handed (None: unreadable), the room, live prices."""
+    and not held that is due. board: what was handed (None: unreadable), the room, live prices.
+    aged: how old each live price is, for the gate; a line with none is not asked."""
     given, room, live = board
     if given is None:
         return
@@ -101,7 +113,8 @@ def trade(
             no = no or refusal(root, name, line, book.positions(root), archive[line], by_symbol)
             no = no or sold_refusal(root, name, symbol, told[0], ("zoo", "inc", "desk"))
             args = root, broker, told, own, line, price, sent, archive[line], one, back
-            answer = book.Sent(name, 0, *no) if no else _buy(*args)
+            old = (aged or {}).get(symbol)
+            answer = book.Sent(name, 0, *no) if no else _buy(*args, old)
             book.chain(root, made, answer)
             sent.append(_answer(root, told[0], answer))
 
@@ -117,10 +130,12 @@ def _buy(
     bars: Sequence[Bar],
     one: Ticket,
     back: Callable[[], Restart | str | None],
+    aged: Aged | None,
 ) -> book.Sent:
     """One share, sized and refused as an incubating rule's buy, through the one send and its gate
     (a line of unknown trade is refused). Kept first, once an order, with its cost (SENT_ON).
-    After a big fall it waits for his restart rule, as the desk's own buys do."""
+    After a big fall it waits for his restart rule, as the desk's own buys do,
+    and its live price's age (aged) goes to the gate as theirs does."""
     plain = replace(own, strategy=own.strategy.removeprefix(book.INC))  #: buy puts INC before it
     try:
         close = one.fills_at == answers.FILL_MOMENTS[1]
@@ -129,7 +144,7 @@ def _buy(
             why = f"{name}: not sent, this account cannot yet send an order for the close"
             return book.Sent(name, 0, why, Blocker.GATE)
         order = incubation.buy(root, plain, line, *price)
-        order = replace(order, quantity=TICKET_SHARES, at_close=close)
+        order = replace(order, quantity=TICKET_SHARES, at_close=close, aged=aged)
     except Refused as refused:
         return book.Sent(order_id_of(own), 0, str(refused), Blocker.GATE)
     if isinstance(again := back(), str):

@@ -1,15 +1,17 @@
-"""The store fill's batches: a venue's twin symbols apart, and a batch's size by its time."""
+"""The store fill's batches: a venue's twin symbols apart, and a batch's size and order."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 from test_store_fill import DAY_TIME, NIGHT, OLD, Rig, line
 
-from desk import bars, store_fill
+from desk import backfill, bars, store_fill
+from desk.store import Refused
 
 
 def test_the_same_symbol_on_both_venues_is_never_in_one_batch_and_each_line_has_its_own_unit(
@@ -52,3 +54,25 @@ def test_a_batch_is_as_many_pages_as_its_time_holds_and_a_small_one_far_fewer(
     rig.pages = 5
     rig.run(DAY_TIME)
     assert len(rig.asked) == 30 and rig.opens[-1] == 5  # 33 pages fit six lines of five, not seven
+
+
+def test_every_newest_bar_ask_goes_out_before_any_older_history_ask(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gives_none = lambda _line, _day: Refused("not reached")  # noqa: E731
+    monkeypatch.setattr(backfill, "_broker", lambda _home, _now: gives_none)
+    monkeypatch.setattr(backfill, "_archive", gives_none)
+    held_from: dict[tuple[str, str], dict[str, date]] = {("LSE", "IITU"): {"15m": OLD.date()}}
+    monkeypatch.setattr(store_fill, "firsts", lambda _home: held_from)
+    rig = Rig(tmp_path)
+    rig.plant()
+    older: list[bool] = []
+
+    def noted(ask: Any) -> Any:
+        older.append(ask.since < OLD.date())  # only older history is asked from before the store
+        return rig.broker(ask)
+
+    rig.answer = noted
+    rig.run()
+    assert True in older and False in older, rig.asked
+    assert older == sorted(older), list(zip(rig.asked, older, strict=True))
