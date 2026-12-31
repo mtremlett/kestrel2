@@ -8,6 +8,7 @@ from __future__ import annotations
 import csv
 import re
 from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import replace
 from datetime import date, datetime
 from decimal import Decimal
 from functools import partial
@@ -152,12 +153,14 @@ def _trade(
 ) -> Sequence[book.Sent]:
     """The money path's day on the saved bars, each line's live price and its age handed to it,
     the rules the INCUBATE file names (incubation.handed; no file: none, the switch off) and the
-    strategies the KILLED file names (_killed: none buys; a name no rule bears is told)."""
+    strategies the KILLED file names (_killed: none buys, incubating or not; a name no
+    rule bears is told)."""
     today, root, (live, aged) = now.date(), desk.root, _live(desk.hot, saved, now)
     rates, held_back = desk.rates(today), "no strategy is held back as killed this round"
     on, after = incubation.INCUBATE_ON, "nothing incubates today"
     incubating = _read(root, tell, on, incubation.handed, tuple[incubation.Incubated, ...](), after)
     killed = _read(root, tell, KILLED_ON, _killed, frozenset[str](), held_back)
+    incubating = tuple(replace(one, killed=one.name in killed) for one in incubating)
     on, after = tickets.TICKETS_ON, "no judged strategy trades this round"
     handed = _read(root, tell, on, tickets.handed, None, after)
     if stray := sorted(killed - incubation.rules().keys()):  #: misnamed: told, the rest held back
