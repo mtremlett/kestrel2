@@ -141,6 +141,13 @@ def asked(
     return got
 
 
+def heard(day: date, part: Sequence[Line], broker: Broker, left: Callable[[], float]) -> Top:
+    """The broker's bars of this part of the night, in the seconds left to ask; a line of the
+    tickets or the desk's rules it did not reach is asked once more straight away."""
+    got = asked(day, part, broker, seconds=left())
+    return got | asked(day, tickets(away(got)), broker, seconds=left())
+
+
 def tickets_first(
     path: Path,
     day: date,
