@@ -11,7 +11,7 @@ from decimal import Decimal
 from itertools import pairwise
 from pathlib import Path
 
-from desk import book, halt, handpark, order_times, paper, placing, risk, trend
+from desk import book, halt, handpark, notices, order_times, paper, placing, risk, trend
 from desk.book import _working as _working
 from desk.book_parts import retry_id
 from desk.broker import Broker, Report
@@ -85,9 +85,10 @@ def rule_refusal(
     """A buy's refusals with no trend or market filter, as the five daily strategies are run (his
     18 Dec: "The index filter is the desk's own addition too"; a rule whose published text names
     a 200-day filter, Connors' RSI-2, applies it in its own signal): a line no ISA can hold
-    (line.isa no) or no retail customer may buy (line.retail no), one parked by hand, one held
-    already, or one whose newest close is WRONG_UNIT_TIMES times or more from the one before
-    (pence read as pounds); each said with its blocker. None: the buy may be sized."""
+    (line.isa no) or no retail customer may buy (line.retail no), one with a published notice
+    (notices.refusal), one parked by hand, one held already, or one whose newest close is
+    WRONG_UNIT_TIMES times or more from the one before (pence read as pounds); each said with its
+    blocker. None: the buy may be sized."""
     if line.isa is False or line.retail is False:
         why = (
             "is recorded as a line no stocks and shares ISA can hold"
@@ -95,8 +96,8 @@ def rule_refusal(
             else "is recorded as a line no UK retail customer may buy"
         )
         return f"{name}: not sent, {line.symbol} {why}", Blocker.GATE
-    if hand := handpark.parked(root).get(line.symbol):
-        return f"{name}: not sent, parked by hand: {line.symbol} ({hand})", Blocker.GATE
+    if named := notices.refusal(root, line.symbol) or _by_hand(root, line.symbol):
+        return f"{name}: not sent, {named}", Blocker.GATE
     if held.get(line.symbol):
         return f"{name}: not sent, {line.symbol} is held already", Blocker.HELD
     last = [bar.close for bar in bars[-2:]]
@@ -110,6 +111,12 @@ def rule_refusal(
             said = f"{name}: not sent, {line.symbol} five times needs a clear trend: {murk}"
             return said, Blocker.GATE
     return None
+
+
+def _by_hand(root: Path, symbol: str) -> str | None:
+    """Why a line parked by hand is not bought (handpark), or None when it is not parked."""
+    hand = handpark.parked(root).get(symbol)
+    return f"parked by hand: {symbol} ({hand})" if hand else None
 
 
 def _wild_market(line: Line, bars: Sequence[Bar]) -> str | None:
