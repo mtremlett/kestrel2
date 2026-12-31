@@ -210,7 +210,6 @@ def retried(
     top = top | again
     lost = sum(isinstance(a, Refused) for a in top.values())
     gone = f", the gateway away for {len(away(top))}" if away(top) else ""
-    stage("the source audit")  # the night's next step
     return f"; {lost} lines the broker did not answer{gone}"
 
 
