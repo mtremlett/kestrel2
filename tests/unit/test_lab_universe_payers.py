@@ -69,3 +69,4 @@ def test_a_paying_funds_copy_is_the_brokers_price_with_the_archives_dividend_in(
     assert [b.day for b in _night(tmp_path / "day", (one,) * 5, "day")[1]] == list(DAYS[1:])
     said, kept = _night(tmp_path / "refused", (one,) * 5, "refused")
     assert not kept and f"{TWIN.symbol} not kept: moves" in said, said
+    assert f"{FUND.symbol}: plain prices refused (TimeoutError: no plain prices)" in said, said

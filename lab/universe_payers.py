@@ -31,10 +31,11 @@ def _raised(own: Bar, full: Bar, plain: Bar) -> Bar:
 
 def at_own_price(
     root: Path, answers: Answers, plainly: Callable[[Sequence[Line]], Answers]
-) -> Answers:
+) -> tuple[Answers, str]:
     """Each answer with dividends in, restated on the desk's own price of each day that the desk
     and both of the archive's answers hold. Where the desk has no price the archive is not asked
-    again, and there or where it refuses its plain prices the answer stands as it came."""
+    again, and there or where it refuses its plain prices the answer stands as it came. Beside them,
+    what to say: each line whose plain prices were refused, and why."""
     held: dict[Line, tuple[Line, tuple[Bar, ...]]] = {}
     for twin, answer in answers.items():
         symbol, _ = universe_london.plain_of(twin)
@@ -42,9 +43,11 @@ def at_own_price(
         if not isinstance(answer, store.Refused) and (own := _own(root, line)):
             held[twin] = line, own
     plains = plainly([line for line, _ in held.values()])
-    made = dict(answers)
+    made, said = dict(answers), ""
     for twin, (line, own) in held.items():
         full, plain = answers[twin], plains[line]
+        if isinstance(plain, store.Refused):
+            said += f"; {line.symbol}: plain prices refused ({plain.reason})"
         if isinstance(full, store.Refused) or isinstance(plain, store.Refused):
             continue
         fulls, closes = {b.day: b for b in full}, {b.day: b for b in plain}
@@ -53,4 +56,4 @@ def at_own_price(
             for bar in own
             if bar.day in fulls and bar.day in closes
         )
-    return made
+    return made, said

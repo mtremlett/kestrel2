@@ -640,8 +640,8 @@ def _with_dividends(
         answers = archive.gather(london, day, asked)
         raw = functools.partial(whole, since=archive.REFERENCE_SINCE)  # no line of the count
         plainly = functools.partial(archive.gather, when=day, ask=raw)
-        own = universe_payers.at_own_price(data, answers, plainly)
-        return said + universe_london.kept(data, own, bad), bad
+        own, refused = universe_payers.at_own_price(data, answers, plainly)
+        return said + refused + universe_london.kept(data, own, bad), bad
 
 
 def _in_turn(
