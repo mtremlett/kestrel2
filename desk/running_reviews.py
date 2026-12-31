@@ -9,7 +9,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from desk import book, intraday, keeper, messenger, trade_review, venues
+from desk import book, book_fills, intraday, keeper, messenger, trade_review, venues
 from desk.book_fills import _priced
 from desk.broker import Fill
 from desk.orders import pennies
@@ -157,4 +157,6 @@ def closed_review(desk: Desk, now: datetime, post: messenger.Post) -> None:
         words += f"; {rule}"
         text = f"🔎 {fill.symbol} closed, bought {start:%d %b}, sold {today:%d %b}: {words}"
         name = f"review {fill.symbol} {book._revision(fill.execution_id)[0]}"
+        if (side := book_fills.side_of(buy.order_id)) is not book_fills.side_of(fill.order_id):
+            name += f" {side.value}"  #: one sale closed two sides' trades: each is told
         messenger.send(desk.root, now, name, text, post)
