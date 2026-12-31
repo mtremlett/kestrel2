@@ -1,4 +1,4 @@
-- [ ] **The cards the engine cannot yet run are counted by the part it lacks, the commonest first** Part of RB-628. He asked that each read card become its own test, and that the part most often missing be built next.
+- [x] **The cards the engine cannot yet run are counted by the part it lacks, the commonest first** Part of RB-628. He asked that each read card become its own test, and that the part most often missing be built next.
   Called by: lab.card_missing, its own command.
   Must be true: given a folder of drafted rows, one command says how many the engine can run and, for the rest, each missing part with how many rows need it, the commonest first. It writes nothing and passes no row the engine refuses.
   Seen failing: 31 Dec 2026, read on main: a drafted row is refused one at a time by name, and nothing counts which missing part holds back the most cards.
