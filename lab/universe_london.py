@@ -25,15 +25,17 @@ def plain_of(twin: Line) -> tuple[str, str]:
 AGREE, DIVIDEND = Decimal("0.001"), Decimal("1.1")
 
 
-def _false_falls(answer: Sequence[Bar], broker: Sequence[Bar]) -> list[date]:
+def _false_falls(answer: Sequence[Bar], broker: Sequence[Bar]) -> list[tuple[date, Decimal]]:
     """The days the answer moves otherwise than the broker's price: a fall the broker never had,
-    or a rise more than a dividend explains, between two days both hold."""
+    or a rise more than a dividend explains, between two days both hold.
+    Beside each, how far its move stood from the broker's, in parts of a hundred."""
     mine = {bar.day: bar.close for bar in broker}
     both = [(bar.day, bar.close, mine[bar.day]) for bar in answer if bar.day in mine]
     fault = []
     for (_, was, base), (day, now, price) in itertools.pairwise(both):
-        if not 1 - AGREE <= (now / was) / (price / base) <= DIVIDEND:
-            fault.append(day)
+        moved = (now / was) / (price / base)
+        if not 1 - AGREE <= moved <= DIVIDEND:
+            fault.append((day, (moved - 1) * 100))
     return fault
 
 
@@ -44,8 +46,8 @@ def kept(
 ) -> str:
     """Keep each London answer under its twin's name only when, on the days the desk holds the
     broker's own price, its moves match the broker's but for a rise a dividend explains. A false
-    move is named by its day, and no broker price to check on is said: in either, nothing of the
-    answer is kept. `bad`: filled with the plain line of each not kept."""
+    move is named by day and size, and no broker price to check on is said: in either, nothing of
+    the answer is kept. `bad`: filled with the plain line of each not kept."""
     said = ""
     for line, answer in answers.items():
         unkept = True
@@ -63,7 +65,7 @@ def kept(
             said += f"; {line.symbol} not kept: no broker price of {plain.symbol} to check it on"
         elif false:
             said += f"; {line.symbol} not kept: moves the broker's price never had on "
-            said += ", ".join(map(str, false))
+            said += ", ".join(f"{day} ({size:+.2f} in 100)" for day, size in false)
         else:
             archive.keep_reference(root / bars.LIVE, line, answer)
             unkept = False
