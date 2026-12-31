@@ -23,6 +23,11 @@ def test_an_order_test_killed_part_way_is_not_counted_as_done(
     check finds no order test there, the run still seen going; ended clean, the run counts."""
     conf._world(monkeypatch)
     world, killed = tmp_path / "world", tmp_path / "killed"
+    ny = (
+        world / tape.RUNS_HOME / "trades-us-20261116-0000.csv"
+    )  #: New York's own, so London's is the one asked
+    ny.parent.mkdir(parents=True)
+    ny.write_text("at,step\n", encoding="utf-8")
     real = conformance.live
 
     def copied(*args: Any) -> list[str]:
@@ -35,6 +40,6 @@ def test_an_order_test_killed_part_way_is_not_counted_as_done(
     later = conf.MON + timedelta(minutes=5)
     assert tape.running(killed / tape.RUNS_HOME, later) == "london"
     assert running_parts._going(killed / tape.RUNS_HOME, later)
-    with pytest.raises(ValueError, match="no conformance run on record"):
+    with pytest.raises(ValueError, match="^there is no conformance run on record in London$"):
         command._tested(killed / command.ROOT, TUE)
     assert "newest conformance run" in command._tested(world / command.ROOT, TUE)
