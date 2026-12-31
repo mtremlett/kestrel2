@@ -618,6 +618,17 @@ count it beside the row as "not known" (chosen: a short database must not read a
 The ruling handed again under his standing ruling "always go with recommended" (the broker-silence
 gap): already met on main, pattern 15 names `desk/backfill.py`; nothing reopened.
 
+## 31 Dec: the dollar days' repair counts its lines (data-night-names-the-dollar-day-repair-as-its-own-stage)
+#9313 had already named and timed the repair; the count of lines was still missing. It is now a
+counted stage "dollar days" inside the mend; #9313's named stage and test stay (its box names it).
+The ruling handed again, under his standing ruling "always go with recommended" ("held back:
+data-quality-broker-silence waits on operator"): met on main already (pattern 15 names
+`desk/backfill.py`); nothing reopened.
+
+## 31 Dec: a batch sized at 400 pages a minute (data-store-fill-batch-sized-at-the-pace)
+Options: keep 60, or 400, below every full batch of 30-31 Dec (chosen). No guard moves. The
+broker-silence ruling handed again, his "always go with recommended": already met on main.
+
 ## 31 Dec: an archive day about double or half (data-archive-double-day-judged-in-its-own-home)
 Judged in `desk/bars_double.py`: at least 1.8 times, or under, both held days, which agree within a
 quarter; an archive day, a line not geared, no split or move on record, no day given beside it near
