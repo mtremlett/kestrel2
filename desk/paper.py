@@ -91,6 +91,30 @@ class SecondLogin(ConnectionError):
     """Another login has taken the broker session: the link itself has not dropped."""
 
 
+#: the words of the refusal (code 162) a price question meets while another login holds the session
+OTHER_ADDRESS = "connected from a different IP address"
+#: the second-login refusal the last price question met, none once one is answered. It is the
+#: whole process's: the session is the account's, whichever door asked.
+_PRICES_REFUSED: list[str] = []
+
+
+def prices_refused() -> str | None:
+    """The broker's words if it is refusing prices because another login holds the session."""
+    return _PRICES_REFUSED[0] if _PRICES_REFUSED else None
+
+
+def _asked_price(talk: Slow[T]) -> T:
+    """Ask a price question, keeping whether it was refused for a second login. Any other
+    failure says nothing of the login, and leaves what was known."""
+    try:
+        answer = dial(talk)
+    except SecondLogin as refused:
+        _PRICES_REFUSED[:] = [str(refused)]
+        raise
+    _PRICES_REFUSED.clear()
+    return answer
+
+
 class Kind(Enum):
     """What a gateway code means to the door, and so what the door does with it."""
 
@@ -268,6 +292,8 @@ def _news(fields: list[str], sent: bool) -> None:
     meant = ANSWERS.get(code)
     if meant is None and code == "399" and words.lower().startswith("warning"):
         meant = Kind.FEED  # IBKR's own order warning, told by its words
+    if code == "162" and OTHER_ADDRESS in words:
+        meant = Kind.SECOND_LOGIN  # no data only because another login holds the session
     if meant is Kind.FEED and code not in FEED_UNTOLD:
         sys.stderr.write(f"the gateway warns {code}: {words}; read past\n")
     if meant in (Kind.FEED, Kind.CANCELLED):
@@ -581,7 +607,7 @@ def bars(
         return tuple(read(fields[n : n + 6]) for n in range(5, len(fields), 8))
 
     try:
-        return dial(Slow(talk, HISTORY_SECONDS if within is None else within))
+        return _asked_price(Slow(talk, HISTORY_SECONDS if within is None else within))
     except TimeoutError as silent:
         ended = Spent if isinstance(silent, Spent) else TimeoutError
         raise ended(f"{line.symbol}: no bars answer: {silent}") from silent
@@ -640,7 +666,7 @@ def quote(
                 other(fields)
         return got
 
-    if not (got := dial(Slow(talk, SECONDS))):
+    if not (got := _asked_price(Slow(talk, SECONDS))):
         raise ValueError(f"{line.symbol}: the paper broker gave no live price")
     return Live(got.get("bid"), got.get("ask"), got.get("last"), clock(), "IBKR paper broker")
 
