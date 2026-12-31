@@ -617,3 +617,11 @@ A recorded move whose day holds no bar cannot be compared. Options: leave it out
 count it beside the row as "not known" (chosen: a short database must not read as agreeing).
 The ruling handed again under his standing ruling "always go with recommended" (the broker-silence
 gap): already met on main, pattern 15 names `desk/backfill.py`; nothing reopened.
+
+## 31 Dec: an archive day about double or half (data-archive-double-day-judged-in-its-own-home)
+Judged in `desk/bars_double.py`: at least 1.8 times, or under, both held days, which agree within a
+quarter; an archive day, a line not geared, no split or move on record, no day given beside it near
+it. A day held soundly and answered so again is a note, not a fault (chosen over a fault each
+round). The old test's 3x fund's worst day now uses a geared line: on a plain one it is refused.
+The ruling handed again under his standing ruling "always go with recommended" (the broker-silence
+gap): already met on main, pattern 15 names `desk/backfill.py`; nothing reopened.
