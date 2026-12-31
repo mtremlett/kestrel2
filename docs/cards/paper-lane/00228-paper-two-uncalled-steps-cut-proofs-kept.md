@@ -1,4 +1,4 @@
-- [ ] **URGENT Two paper-desk steps that nothing runs are cut, and the older proofs that leaned on them now prove what the desk does run** Part of RB-1209. Replaces paper-two-uncalled-steps-are-cut. Re-cuts that set-aside box: it deleted two tests that finished cards still name, so here both tests keep their names and are rewritten.
+- [x] **URGENT Two paper-desk steps that nothing runs are cut, and the older proofs that leaned on them now prove what the desk does run** Part of RB-1209. Replaces paper-two-uncalled-steps-are-cut. Re-cuts that set-aside box: it deleted two tests that finished cards still name, so here both tests keep their names and are rewritten.
   Deletes: no test
   Must be true: the unused email door rule and the unused list of one side's resting stops are gone, the email and stop behaviour the desk does run is unchanged, and no ceiling is raised.
   Seen failing: 30 December 2026, a scan of names found both called by tests only, while the desk has too little room under its line ceiling.
