@@ -571,3 +571,12 @@ before it and lacks it. The ruling handed with this card, under his "always go w
 coordinator's to close (a `docs/FAILURE_PATTERNS.md` twin line naming `desk/backfill.py`, then
 `desk/backfill.py` and `tests/unit/test_backfill.py`, the fix reopened from 1b68873b); nothing of
 it is in this change.
+
+## 31 Dec: the daily price check stops at its own time (data-daily-price-check-stops-at-its-time)
+It asks for 600 s (`quality.RECORD_SECONDS`), then names every line not asked and reads red. Options:
+the monitor's whole 1500 s (leaves the hourly job too little beside the monitor); 600 s (27 s a line
+for 22 lines). Took 600 s, on his standing ruling "always go with recommended". An ask already begun
+is not cut short.
+The ruling handed again on data-quality-broker-silence ("held back: data-quality-broker-silence waits
+on operator"; "always go with recommended"): already on main (pattern 15's twin line names
+`desk/backfill.py`), so nothing is reopened.
