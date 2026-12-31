@@ -601,3 +601,6 @@ newest first, so a batch also takes them first) or only the chosen batch's asks 
 newest asks would still miss the batch). The data-quality-broker-silence line handed to this run:
 "claim gap ... the coordinator writes the pattern-15 twin line naming `desk/backfill.py` on
 main": already on main (pattern 15 names it, test_backfill.py pins it); nothing built.
+The card's test file name held `_new`, which the sprawl guard refuses, so the train went red. Options:
+the test under the same name in `tests/unit/test_store_fill_batches.py` (chosen) or loosen the guard
+(refused: his alone). The box's `check:` needs repointing there by a seat.
