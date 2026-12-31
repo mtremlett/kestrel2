@@ -1,6 +1,6 @@
 """The hourly table's rows for a price change one database took and another never did: a
-recorded split still standing in the daily bars, and the short database's five-minute prices
-far off the long one's daily price, recorded or not."""
+recorded split still standing in the daily bars, a recorded move not held at its price, and
+the short database's five-minute prices far off the long one's daily price, recorded or not."""
 
 from __future__ import annotations
 
@@ -29,6 +29,22 @@ def untaken(db: str, path: Path, lines: list[Line]) -> str:
                 odd.append((line.symbol, day))
     first = f", the first {odd[0][0]} {odd[0][1]}" if odd else ""
     return f"{db} recorded splits not taken: {len(odd)}{first}"
+
+
+def unheld(db: str, path: Path, lines: list[Line]) -> str:
+    """One table row: recorded moves whose held close that day is not the recorded one; goal
+    none. A move whose day holds no bar could not be compared, and the row says how many."""
+    odd, unseen = [], 0
+    for line in lines:
+        closes = {b.day: b.close for b in backfill._held(path, line)}
+        for day, close in sorted(line.real_moves):
+            if day not in closes:
+                unseen += 1
+            elif closes[day] != close:
+                odd.append((line.symbol, day))
+    first = f", the first {odd[0][0]} {odd[0][1]}" if odd else ""
+    blind = f", not known for {unseen} with no bar" if unseen else ""
+    return f"{db} recorded moves not held: {len(odd)}{first}{blind}"
 
 
 def _last_closes(path: Path, line: Line, now: datetime) -> dict[date, Decimal]:
