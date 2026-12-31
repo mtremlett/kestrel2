@@ -538,3 +538,12 @@ with recommended": already on main (pattern 15's twin line, its test), so nothin
 ## 30 Dec: data-quality-broker-silence needs no rebuild; the night's final words
 His standing ruling: "please always go with recommended to avoid waiting for me to attend". Options: (a) rebuild from 1b68873b in desk/backfill.py; (b) record it met: #3053 built it and pattern 15's twin line naming desk/backfill.py is on main. Took (b); no code changed for it.
 Final words (data-night-final-words-have-their-own-home): a desk line the night does not list is judged from the live store alone, named after the night's own, and left out of the count "X of N lines of the night". No price is asked for it.
+
+## 31 Dec: the tickets' lines carry their source check when they are said final (RB-1215)
+It counts the night's own tickets' lines, the ones the night asks for, with the whole night's
+check unchanged at the end. A desk line the night does not list is named in the final words but
+not counted here: the night never asks for it (the other option, counting it, would read red for
+a line nobody asked). The check is said before the broker's late re-ask, so it can read red and
+the night's end green. It is said even on a night with no broker, where it reads red.
+The held data-quality-broker-silence ruling was handed again, under his "always go with
+recommended": already recorded on 30 Dec as needing no rebuild, so nothing was built.
