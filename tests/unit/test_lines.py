@@ -106,15 +106,24 @@ def test_every_london_line_has_its_confirmed_stamp_duty() -> None:
     assert len(london) == 40 and sum(k == "fund" for k in kinds.values()) == 21
 
 
+def _made_up(body: str) -> str:
+    """A made-up ISIN under a real country's prefix, assembled here so no file holds one."""
+    return next(body + str(d) for d in range(10) if valid_isin(body + str(d)))
+
+
 def test_every_london_share_and_irish_line_has_its_duty_by_name() -> None:
     #: a fund or a note named nil; a share by its ISIN's country: the UK's 0.5%, Ireland's 1%
     assert all(named_duty(ln) == ln.uk_tax for ln in POLLED_LINES)
     assert SHARE_DUTY == {"GB": STAMP_DUTY, "IE": IRISH_DUTY} and Decimal("0.01") == IRISH_DUTY
-    shares = {"GB0031348658": STAMP_DUTY, "IE0003864109": IRISH_DUTY, "IE0005042456": IRISH_DUTY}
+    shares = {
+        _made_up("GB00FAKE001"): STAMP_DUTY,
+        _made_up("IE00FAKE002"): IRISH_DUTY,
+        "IE0005042456": IRISH_DUTY,
+    }
     for isin, duty in shares.items():  #: an Irish fund not named a fund is charged as a share
         assert named_duty(Line("GNC", "LSE", "GBP", 1, NO_TAX, isin=isin)) == duty
     assert Line("GNC", "LSE", "GBP", 1, IRISH_DUTY).uk_tax == IRISH_DUTY
-    for odd in ("JE00B4T3BW64", None):  #: registered in Jersey; no ISIN at all
+    for odd in (_made_up("JE00FAKE003"), None):  #: registered in Jersey; no ISIN at all
         with pytest.raises(ValueError, match=f"GLEN: a London share of ISIN {odd} has no named"):
             named_duty(Line("GLEN", "LSE", "GBP", 1, STAMP_DUTY, isin=odd))
 

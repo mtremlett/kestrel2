@@ -107,13 +107,14 @@ def test_a_cancel_the_broker_is_silent_on_is_settled_by_the_account_and_the_kill
     # gone: among the day's ended ones, the send goes on as for any cancelled buy
     _gateway(monkeypatch, *start, idle, ended, idle, ended, [END], idle, [tp.ENDED_42], silent=True)
     assert "withdrawn by the desk" in str(paper_.place(tp.BUY_IT).reason)
+    # unsettled, the account is read once more for a part filled: none was, so no stop is sent
     # still working: Disconnected, which the send path keeps its note for, never the switch
     working = _account([tp.HELD], *_order("41", "BUY MKT", tp.ID, "Submitted"))
-    _gateway(monkeypatch, *start, working, silent=True)
+    _gateway(monkeypatch, *start, working, working, silent=True)
     with pytest.raises(Disconnected, match=r"still lists it working; it is cancelled at the next"):
         paper_.place(tp.BUY_IT)
     # known nowhere: the silence itself, an unknown the switch is pulled for
-    _gateway(monkeypatch, *start, idle, [("102",)], silent=True)
+    _gateway(monkeypatch, *start, idle, [("102",)], idle, silent=True)
     with pytest.raises(TimeoutError):
         paper_.place(tp.BUY_IT)
 
