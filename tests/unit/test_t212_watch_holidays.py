@@ -12,7 +12,7 @@ from desk import t212_readings
 from desk.lines import Line
 from desk.store import Bar
 
-LINE = Line("TST", "LSE", "GBP", 1, isin="GB00BH4HKS39")
+LINE = Line("TST", "LSE", "GBP", 1, isin="ZZ00FAKE0017")
 HELD: Any = SimpleNamespace(isin=LINE.isin, ticker="TST", unit="GBP")
 
 

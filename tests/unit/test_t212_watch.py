@@ -33,7 +33,7 @@ from desk.t212_watch import (
 )
 from desk.t212_words import HIS_CHOICE
 
-ISIN = "GB00BH4HKS39"
+ISIN = "ZZ00FAKE0017"
 LINE = Line("TST", "LSE", "GBP", 1, isin=ISIN)
 AT = datetime(2026, 12, 21, 10, 0, tzinfo=UTC)
 TODAY = AT.date()
