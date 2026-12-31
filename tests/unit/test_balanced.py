@@ -17,7 +17,7 @@ from desk import book, halt, venues
 from desk.broker import Fault, Pretend
 from desk.halt import Blocker
 from desk.lines import TRADED, Line
-from desk.orders import REAL_MONEY_LINES, ZOO_ROOM, Order, Settings, stop_under
+from desk.orders import REAL_MONEY_LINES, ZOO_ROOM, Order, Sale, Settings, stop_under
 from desk.store import Bar
 
 OPEN, EVE = date(2027, 1, 4), date(2026, 12, 31)  #: the first session of the year, the one before
@@ -388,8 +388,10 @@ def test_month_end_reset_trims_a_drifted_line_once_sales_first_and_leaves_a_line
     name = f"{sixth:%Y%m%d}-rsi2_pullback-VUAG"
     order = Order(name, line, extra, at, Decimal(1), stop_under(line, at), session=sixth)
     assert book.send(tmp_path, broker, order, Settings(ROOM.capital * 10)).filled == extra
+    cut = Sale(f"{sixth:%Y%m%d}-rsi2_pullback-SGLN", LINE["SGLN"], start["SGLN"] // 4, sixth)
+    assert book.send(tmp_path, broker, cut, room).filled == cut.quantity
     went = round_(later)
-    assert [s for s, _ in went] == ["VUAG", "CMOD"], went
-    assert went[0][1] < 0 < went[1][1]
+    assert [s for s, _ in went] == ["VUAG", "SGLN", "CMOD"], went
+    assert went[0][1] < 0 < min(went[1][1], went[2][1])
     assert abs(book.positions(tmp_path)["VUAG"] - start["VUAG"]) <= start["VUAG"] // 20
     assert dict(broker.stops()) == book.positions(tmp_path)
