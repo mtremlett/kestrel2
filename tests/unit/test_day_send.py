@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
+from test_day_send_untold import GIVEN
 from test_running import FLAT_, MON, _desk
 
 from desk import (
@@ -54,9 +55,8 @@ def test_one_order_answered_twice_in_a_round_spends_one_slot_of_the_cap(
         broker = Pretend({line: (bar,)}, {})
         broker.open(mon)
         order = Order(f"20251110-desk_in-{line.symbol}", line, 1, *map(Decimal, (5, 1, 4)))
-        sent = day_send._send(
-            tmp_path / str(n), broker, order, Settings(Decimal(10_000)), None, None, round_=round_
-        )
+        room = Settings(Decimal(10_000))
+        sent = day_send._send(tmp_path / str(n), broker, order, room, None, **GIVEN, round_=round_)
         assert sent.blocker is blocker and len(broker.submitted()) == (blocker is None)
 
 
@@ -204,7 +204,7 @@ def test_every_refusal_of_a_buy_is_said_alike_by_the_daily_the_zoo_and_the_five_
     d = Decision("flip", "VUAG", today, Action.BUY)
     price, name = (Decimal(40), Decimal(1)), order_id_of(d)
     daily = day._buy(tmp_path, Pretend({}, {}), d, line, price, desk.room, today, None,
-                     bars=by_symbol["VUAG"])  # fmt: skip
+                     lambda _: ({}, {}), bars=by_symbol["VUAG"])  # fmt: skip
     zd = Decision("zoo_flip", "VUAG", today, Action.BUY)
     zoo = day_zoo._zoo_buy(tmp_path, Pretend({}, {}), zd, line, price, by_symbol["VUAG"], today,
                            None, [], {"GBP": Decimal(1)}, by_symbol)  # fmt: skip

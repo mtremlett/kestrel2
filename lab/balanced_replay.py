@@ -11,6 +11,8 @@ kept once with the day it was made: a later run never writes over it, and says w
 The whole pot's gain of each session since the first held is kept beside it, once, by day.
 Asked for twice the costs (`<data folder> 2`), every trade is charged the table doubled and only
 those days are kept, in a file of their own that says so (RB-1156).
+Asked for `<data folder> paper`, it replays nothing and keeps nothing: each line's shares paper
+first bought are told beside this replay's own aim for the month end before (RB-1234).
 No rung, no mark, never an edge."""
 
 from __future__ import annotations
@@ -26,11 +28,12 @@ from decimal import Decimal
 from pathlib import Path
 from typing import NamedTuple
 
-from desk.balanced import KEPT_CASH, weighed
+from desk import book, keeper
+from desk.balanced import BALANCED_LINES, BALANCED_WORD, KEPT_CASH, RESET_BAND, _month_end, weighed
 from desk.balanced import _swing as line_swing
-from desk.command import CAPITAL
+from desk.command import CAPITAL, ROOT
 from desk.lines import TAG, TRADED, Line
-from desk.orders import ZOO_ROOM
+from desk.orders import ZOO_ROOM, strategy_of
 from desk.orders_stop import stop_under
 from desk.restop import chandelier, locked
 from desk.risk import TRADING_DAYS_A_YEAR, volatility
@@ -188,11 +191,47 @@ def _keep_twice(home: Path, run: Run) -> int:
     return _keep_days(home / TWICE_FILE, kept)
 
 
+def _beside_paper(home: Path) -> int:
+    """Each line's shares bought on the first day paper bought it, told beside the replay's aim for
+    the month end before, on the desk's kept bars and that day's kept rate; 1 when a line is
+    further off than the re-set's band. A line not bought while others were is none held since the
+    holding's first buy. No desk's folder, or a line short of closes, is refused, never passed."""
+    root = home / ROOT
+    if not root.is_dir():
+        raise ValueError(f"{root}: no desk's folder, so paper's buys cannot be read")
+    ours = (f for f in book.fills(root) if strategy_of(f.order_id) == BALANCED_WORD)
+    buys = [f for f in ours if f.quantity > 0]
+    if not buys:
+        sys.stdout.write("no buy of the holding is on the desk's ledger: nothing to compare\n")
+        return 0
+    start, off, all_ = min(f.day for f in buys), list[str](), len(BALANCED_LINES)
+    saved, _ = keeper.saved(home, max(f.day for f in buys), BALANCED_LINES)
+    for s in (line.symbol for line in BALANCED_LINES):
+        day = min((f.day for f in buys if f.symbol == s), default=start)
+        paper = sum(f.quantity for f in buys if f.symbol == s and f.day == day)
+        end, price = _month_end(day), Prices()
+        for line in BALANCED_LINES:
+            rate = book.rate(root, line.currency, day)
+            price[line.symbol] = {b.day: b.close * rate for b in saved[line] if b.day <= end}
+        aim = _aim(price, end, CAPITAL)
+        if not aim:
+            raise ValueError(f"{s} {day}: a line has under a year of closes to {end}, so no aim")
+        gap = abs(paper - aim[s]) * price[s][max(price[s])]
+        off += [s] if gap > RESET_BAND * CAPITAL else []
+        told = f"paper {paper}, replay {aim[s]} for {end}, {gap:.0f} pounds apart"
+        sys.stdout.write(f"{s} {day}: {told}\n")
+    named = f"; off: {', '.join(off)}" if off else ""
+    sys.stdout.write(f"{all_ - len(off)} of {all_} lines agree{named}\n")
+    return 1 if off else 0
+
+
 def main(argv: Sequence[str], door: Door | None = None, rates: Rates | None = None) -> int:
     """Replays the four on the sealed history and keeps the answer once; 1 when a kept answer
     differs from this run's, which is told and never written over. A second word of 2 keeps the
-    days at twice the costs instead."""
+    days at twice the costs instead; paper sets the aims beside paper's buys (_beside_paper)."""
     asked = list(argv[1:]) or ["1"]
+    if asked == ["paper"]:
+        return _beside_paper(Path(argv[0]))
     if asked not in (["1"], ["2"]):
         raise ValueError(f"costs are charged once (1) or twice (2), not {' '.join(asked)}")
     times = int(asked[0])

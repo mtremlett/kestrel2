@@ -288,7 +288,8 @@ def test_criterion_four_refuses_a_range_written_after_the_sessions_began(
     def cost(data: Path, verdict: str) -> None:
         path = data / feasibility.POT_COST
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"verdict": verdict}), encoding="utf-8")
+        kept = {"verdict": verdict, "through": str(first + timedelta(69))}
+        path.write_text(json.dumps(kept), encoding="utf-8")
 
     def short(data: Path, why: str) -> bool:
         told = feasibility.gate_now(data, today).criteria[3]

@@ -55,6 +55,6 @@ def test_a_zoo_buy_filled_off_its_signal_replays_at_the_stop_moved_under_its_fil
     monkeypatch.setattr("desk.keeper.saved", lambda *_: ({}, ()))
     monkeypatch.setattr("desk.command.rates", lambda *_: rates)
     assert simcity_fills.main({"KESTREL2_DATA": str(tmp_path)}) == 1
-    first, last = capsys.readouterr().out.splitlines()
+    first, _judged, last = capsys.readouterr().out.splitlines()
     assert first.startswith("fill e2: not judged")
     assert last.startswith("fill e1: stop recorded 9")
