@@ -58,6 +58,7 @@ def test_the_range_is_written_before_the_sixty_days_and_never_after(
             for n, p in enumerate((before, first, second))
         ]
         monkeypatch.setattr(day, "records", lambda _root, days=days: days)
-        costs.write_text(json.dumps({"verdict": verdict}), encoding="utf-8")
+        fills = {"verdict": verdict, "through": str(today + timedelta(2))}
+        costs.write_text(json.dumps(fills), encoding="utf-8")
         told = feasibility.gate_now(tmp_path, today).criteria[3]
         assert told.met is met, told.why

@@ -186,7 +186,7 @@ def owed(
     first: Mapping[Key, Mapping[str, date]] | None = None,
     gaps: Mapping[Key, Mapping[str, date]] | None = None,
 ) -> list[Want]:
-    """What the store owes, by tier, each timeframe's turn, _owes' kind, then the least behind."""
+    """What the store owes: newest before older, each by tier, turn, kind, then least behind."""
     out, quiet, cut = [], notes["quiet"], (today - timedelta(QUIET_DAYS)).isoformat()
     for key, got in seen.items():
         tier = next((n for n, t in enumerate(given.tiers) if key in t), len(given.tiers))
@@ -202,7 +202,7 @@ def owed(
             if not (rest or turns.taken(notes, ask, of, last)) and (frame == "roll" or day < last):
                 want = Want(given.known[key], frame, since, ask)
                 out.append(((tier, kind, -day.toordinal(), key[1]), want))
-    return _in_turns(out)
+    return sorted(_in_turns(out), key=lambda want: want.kind == turns.OLDER)
 
 
 def _in_turns(out: list[tuple[tuple[int, int, int, str], Want]]) -> list[Want]:
