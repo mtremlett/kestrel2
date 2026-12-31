@@ -4,11 +4,14 @@ orders.gate), and must come out the same: the signal, the size, the stop, and no
 correlation cap among them (MSTR and IB1T move together). A difference names the fill and the
 field. A zoo rule's intraday buy is decided again by `intraday.today` from its line's own bars of
 its span, the session's up to the bar its id names, read from the one store (money-replay-intraday-
-fills). The four-line holding's buy is decided again by its own rule (_held_rule). `python -m
+fills). The four-line holding's buy is decided again by its own rule (_held_rule). A judged
+strategy's buy is held to the ticket and the board's answers kept (_Board). `python -m
 desk.simcity_fills` replays the desk's own ledger; the code is 1 on one."""
 
 from __future__ import annotations
 
+import csv
+import json
 import os
 import re
 import sys
@@ -109,14 +112,17 @@ def replay(
     fees: Mapping[date, Schedule] | None = None,
     rules: Rules = UNDATED,
     counted: Mapping[str, Decimal] | None = None,
+    data: Path | None = None,
 ) -> tuple[Mismatch, ...]:
     """Every rule buy in fills (stops are its levels, "<buy>-stop"), decided again from the bars
     before its day with the book before it; a zoo intraday buy from `sessions`; a buy-back must
     leave its line flat. `read`: each zoo order's decision bar close as kept; a buy with none
-    kept goes to `unjudged`. Sized with its day's capital, fees, pound; a desk buy at `counted`."""
+    kept goes to `unjudged`. Sized with its day's capital, fees, pound; a desk buy at `counted`.
+    A judged strategy's buy is held to the board's part as kept in `data`, when it is given."""
     if counted is not None and unjudged is None:
         raise ValueError("`counted` needs `unjudged` to name the buys it leaves unsized")
     found, counts = list[Mismatch](), _Counts()
+    board = None if data is None else _Board(data)
     for f in fills:
         name, wrong = orders.strategy_of(f.order_id), list[Mismatch]()
         sized, fx = _of_day(_decided(f)[0], room, rates, capitals, kept, fees, rules)
@@ -131,7 +137,7 @@ def replay(
                 mine = counts.rules(_Owner.ZOO)
                 wrong = _intraday(f, name, sessions, stops, mine, read or {}, rules)
         elif name.startswith(tickets.FRONT):
-            wrong = _ticket(f, archive, stops, rules)
+            wrong = _ticket(f, archive, stops, rules) or (board.unbacked(f) if board else [])
         else:
             wrong = _desk_buy(
                 f, name, fills, archive, stops, counts, sized, fx, counted, unjudged, rules
@@ -265,6 +271,45 @@ def _ticket(
     if level is not None and f"{f.order_id}-trail" in stops:
         return _moved(f, archive, stops, rules)
     return [] if level == due else _differs(f, "stop", "none kept" if level is None else level, due)
+
+
+class _Board:
+    """The board's part of a judged strategy's buy, from what is kept: the ticket the desk sent and
+    the board's answers up to the fill. It is read once, and never written."""
+
+    def __init__(self, data: Path) -> None:
+        self._tiers = dict[str, str]()  #: each order sent on a ticket, and the tier written there
+        self._answers = dict[str, list[tuple[date, str]]]()  #: by name as an order's id carries it
+        if (sent := data / command.ROOT / tickets.SENT_ON).exists():
+            with sent.open(newline="", encoding="utf-8") as kept:
+                self._tiers = {row["order"]: row["tier"] for row in csv.DictReader(kept)}
+        if (board := data / tickets.BOARD_KEPT).exists():
+            with board.open(encoding="utf-8") as rows:
+                for row in map(json.loads, rows):
+                    answer = date.fromisoformat(row["judged"]), str(row["verdict"])
+                    self._answers.setdefault(tickets.said(row["strategy"]), []).append(answer)
+
+    def unbacked(self, f: Fill) -> list[Mismatch]:
+        """The buy named when no ticket is kept for its order, or no answer that counts allows the
+        ticket's tier: the last judged by the day in the order's id, and each after it up to the
+        fill's day, so one changed later that day blames no right buy."""
+        name = orders.strategy_of(f.order_id).removeprefix(tickets.FRONT)
+        tier = self._tiers.get(_RESENT.sub("", f.order_id))
+        if tier is None:
+            return _differs(f, "rule", name, "no ticket kept for its order")
+        passed, trial, top = tickets.TIERS
+        allowing = {passed: {passed}, trial: {trial, passed}}  #: a pass, its last year unseen
+        if tier not in (*allowing, top):
+            return _differs(f, "rule", f"{name} on {tier}", "no tier the desk knows")
+        eve = datetime.strptime(f.order_id[:8], "%Y%m%d").replace(tzinfo=UTC).date()
+        kept = self._answers.get(name, [])
+        counting = [v for on, v in kept if on <= eve][-1:]
+        counting += [v for on, v in kept if eve < on <= f.day]
+        if not counting:
+            return _differs(f, "rule", f"{name} on {tier}", f"no answer of the board by {f.day}")
+        if tier == top or allowing[tier] & set(counting):  #: a top five place is no verdict
+            return []
+        return _differs(f, "rule", f"{name} on {tier}", f"the board said {', '.join(counting)}")
 
 
 def _desk_buy(
@@ -609,6 +654,7 @@ def main(env: Mapping[str, str] = os.environ) -> int:
         kept=book.rates_kept(root),
         fees=SCHEDULES,
         rules=STOP_RULES,
+        data=data,
     )
     buys = sum(map(_ruled, fills))
     #: a differing fill last: the job's record keeps the last line as the fault

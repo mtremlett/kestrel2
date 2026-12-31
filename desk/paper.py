@@ -87,6 +87,10 @@ BARS = "17"  #: the answer to a question of bars: one message, the bars all in i
 UNASKED = "-1"  #: the number a fill carries when no question of the desk's asked for it
 
 
+class SecondLogin(ConnectionError):
+    """Another login has taken the broker session: the link itself has not dropped."""
+
+
 class Kind(Enum):
     """What a gateway code means to the door, and so what the door does with it."""
 
@@ -96,6 +100,7 @@ class Kind(Enum):
     CANCELLED = "an order was cancelled: news of an order, and no fault"
     NO_LISTING = "the gateway lists nothing under a name: the listing's own answer"
     NO_DATA = "the gateway has no data for the question: a refusal, named"
+    SECOND_LOGIN = "another login has taken the broker session: close the other login"
     REFUSED = "the gateway refused an order or its cancel: a refusal, named"
 
 
@@ -108,7 +113,8 @@ ANSWERS = {
     **dict.fromkeys(("1101", "1102", "2157"), Kind.LINK_BACK),
     "202": Kind.CANCELLED,
     "200": Kind.NO_LISTING,
-    **dict.fromkeys(("162", "10197"), Kind.NO_DATA),
+    "162": Kind.NO_DATA,
+    "10197": Kind.SECOND_LOGIN,
     **dict.fromkeys(("201", "10147"), Kind.REFUSED),
 }
 FEED_UNTOLD = frozenset(("2103", "2104", "2105", "2106", "2107", "2108", "2119", "2158"))
@@ -272,7 +278,8 @@ def _news(fields: list[str], sent: bool) -> None:
         raise Disconnected(f"the gateway says {code}: {words}")
     else:
         what = "a code the desk's table lacks" if meant is None else meant.value
-        raise ConnectionError(f"the gateway says {code}: {words} ({what})")
+        fault = SecondLogin if meant is Kind.SECOND_LOGIN else ConnectionError
+        raise fault(f"the gateway says {code}: {words} ({what})")
 
 
 def other(fields: list[str], sent: bool = True) -> str:
