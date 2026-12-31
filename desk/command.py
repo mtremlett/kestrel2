@@ -386,24 +386,26 @@ def _rungs(root: Path, now: datetime) -> str:
 
 def _last(today: date) -> date:
     """The last session any venue traded before today."""
-    before = today - timedelta(days=1)
-    return max(venues.sessions(v, today - timedelta(days=14), before)[-1] for v in VENUES)
+    return max(venues.sessions(v, today - 14 * DAY, today - DAY)[-1] for v in VENUES)
 
 
 def _tested(root: Path, today: date) -> str:
-    """The daily order test (conformance) was run on the last day a venue traded before today,
-    or since, read from its tapes' names (trades-<market>-<day>-<hhmm>.csv). Else ValueError
-    saying how old the newest is, or that there is none."""
-    since = _last(today)
-    tapes = (root.parent / RECORD_HOMES["trades"]).glob("trades-*-*-*.csv")
-    newest = max((p.stem.split("-")[2] for p in tapes), default="")
-    if not newest:
-        raise ValueError("there is no conformance run on record")
-    day = datetime.strptime(newest, "%Y%m%d").date()
-    said = f"the newest conformance run is {(today - day).days} days old, of {day:%a %d %b}"
-    if day < since:
-        raise ValueError(f"{said}, none since {since:%a %d %b}")
-    return said
+    """Each market's newest clean order test, by tape name (trades-<market>-<day>-<hhmm>.csv).
+    ValueError names each market with none on or since its own last session before today."""
+    runs, taken, missed = root.parent / RECORD_HOMES["trades"], list[str](), list[str]()
+    for market, venue in tape.MARKETS.items():
+        since = venues.sessions(venue, today - 14 * DAY, today - DAY)[-1]
+        made = [p.stem.split("-")[2] for p in runs.glob(f"trades-{market}-*-*.csv")]
+        if not made:
+            missed.append(f"there is no conformance run on record in {VENUES[venue]}")
+            continue
+        day = datetime.strptime(max(made), "%Y%m%d").date()
+        said = f"the newest conformance run is {(today - day).days} days old, of {day:%a %d %b}"
+        late = f", none since {since:%a %d %b}" * (day < since)
+        (missed if late else taken).append(f"{said}{late} in {VENUES[venue]}")
+    if missed:
+        raise ValueError(" and ".join(missed))
+    return " and ".join(taken)
 
 
 def _tickets(root: Path, now: datetime) -> str:
@@ -418,8 +420,7 @@ def _tickets(root: Path, now: datetime) -> str:
         raise Stale(f"the file cannot be read, the close wanted {wanted}: {why}") from why
     if given.day is None:
         return "none handed"
-    due = (given.day, wanted) == (before, today - DAY) and now < venues.hours("LSE", today).open
-    if due:
+    if (given.day, wanted) == (before, today - DAY) and now < venues.hours("LSE", today).open:
         return f"still due: on file {given.day}, wanted {wanted}: none buys till it arrives"
     if given.day != wanted:
         raise Stale(f"decided on the close of {given.day}, the close wanted {wanted}: none buys")
@@ -659,7 +660,7 @@ def rehearse(
     )
     if any(barred):
         return False, OPEN.format("; ".join(filter(None, barred)))
-    on = max(venues.sessions(venue, today - 9 * DAY, today - DAY)[-1] for venue in VENUES)
+    on = _last(today)
     said: list[str] = []
 
     def post(text: str) -> int:
@@ -699,9 +700,7 @@ def hourly(desk: Desk, now: datetime) -> None:
         daily = desk.held(today)[0]
         told = pnl.told(desk.root, desk.hot, daily, desk.rates(today), desk.room.capital, now)
         told += pnl.spans_told(desk.hot, list(daily), now)
-        told += tape.told(
-            desk.root.parent / tape.RUNS_HOME, now
-        )  #: conformance's streak (his 3 Dec)
+        told += tape.told(desk.root.parent / tape.RUNS_HOME, now)  #: its streak (his 3 Dec)
         return told + bar_rounds.zoo_hour(desk.root, now)  #: the zoo's hour, in this message alone
 
     messenger.hourly(desk.root, now, words, desk.post)
