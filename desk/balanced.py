@@ -2,7 +2,9 @@
 full, on paper, no borrowing). The pot's free cash is shared between the four, each line weighed
 one over its yearly swing over the last 252 trading days, read only from the closes up to the last
 month end (_aims). Each line not held is then bought once, through the desk's one send (trade,
-RB-1008). equal_risk_shares is the older risk-capped sizing, kept for the replay (lab)."""
+RB-1008). On the month's first session the lines held are first re-set to their aims, sales
+before buys (_reset, RB-1011); a line sold since the month end waits for the next one.
+equal_risk_shares is the older risk-capped sizing, kept for the replay (lab)."""
 
 from __future__ import annotations
 
@@ -25,8 +27,10 @@ from desk.orders import (
     ZOO_ROOM,
     Order,
     Refused,
+    Sale,
     Settings,
     size,
+    strategy_of,
     traded_value,
 )
 from desk.risk import TRADING_DAYS_A_YEAR, shares_for_risk, volatility
@@ -40,6 +44,7 @@ BALANCED_LINES = tuple(
 #: the switch: a file of this name in the desk's folder (RB-1009 reads it)
 BALANCED_SWITCH = "BALANCED"
 KEPT_CASH = Decimal("0.02")  #: his 29 Dec: 2 in 100 of the pot kept as cash, never bought
+RESET_BAND = Decimal("0.02")  #: a line this share of the capital or less from its aim is not traded
 
 Closes = Sequence[tuple[date, Decimal]]
 
@@ -130,12 +135,14 @@ def trade(
     list under UNREAD, a link lost reading the buys still working under BROKER, and then none of
     the four is bought."""
     day, tell = told
+    stopped = _sold_since(root, _month_end(day))
     eve = [
         d
         for d in venues.sessions(BALANCED_LINES[0].venue, day - timedelta(days=14), day)
         if d < day
     ][-1]
     try:  #: a buy still working at the broker is held: never sent twice, nor past the lines cap
+        _reset(root, broker, (day, eve), tell, saved, rates, sent, settings)
         earlier = resting(root, broker, day)  #: the earlier days', read once
         at_work = book.working(root, broker, day)  #: the pounds of every buy still working
         aims = _aims(root, saved, rates, (day, eve), settings, at_work)
@@ -148,7 +155,7 @@ def trade(
     for line in BALANCED_LINES:  #: read again at each buy: this pass's own working buys are held
         late = {**earlier, **resting_since(sent)}
         held = {**late, **book.own(root, book.positions(root), book.Side.DESK)}
-        if line.symbol in late or held.get(line.symbol):
+        if line.symbol in late or line.symbol in stopped or held.get(line.symbol):
             continue
         bars, fx = saved[line], rates[line.currency]
         made = book.intend(root, _name(eve, line), (BALANCED_WORD, line.symbol, eve), bars[-1])
@@ -159,6 +166,102 @@ def trade(
             answer = _send(root, broker, answer, settings, tell, *limits)
         sent.append(_answer(root, day, answer))
         book.chain(root, made, answer)  #: signal, intent, answer: traced end to end (canon B5)
+
+
+def _sold_since(root: Path, since: date) -> set[str]:
+    """The lines the holding sold after `since`: bought back at the next re-set, not before."""
+    return {
+        f.symbol
+        for f in book.fills(root)
+        if f.quantity < 0 and f.day > since and strategy_of(f.order_id) == BALANCED_WORD
+    }
+
+
+def month_end_reset(
+    aim: Mapping[str, int],
+    held: Mapping[str, int],
+    price: Mapping[str, Decimal],
+    band: Decimal,
+) -> list[tuple[str, int]]:
+    """The shares to sell (under 0) or buy of each line more than `band` pounds from its aim,
+    every sale before any buy (RB-1011)."""
+    gaps = ((s, n - held.get(s, 0)) for s, n in aim.items())
+    return sorted(((s, n) for s, n in gaps if abs(n) * price[s] > band), key=lambda o: o[1] > 0)
+
+
+def _reset(
+    root: Path,
+    broker: Broker,
+    days: tuple[date, date],
+    tell: book.Tell | None,
+    saved: Mapping[Line, Sequence[Bar]],
+    rates: Mapping[str, Decimal],
+    sent: list[book.Sent],
+    settings: Settings,
+) -> None:
+    """THE MONTH-END RE-SET of the lines held (month_end_reset), priced at the month-end close,
+    each through the one send; a line not held is the daily buy's. A line bought today, or with a
+    buy still working, is left alone. Aims that cannot be had are named by
+    the daily buy, which reads them next; a link lost here is its caller's."""
+    day, eve = days
+    if eve.month == day.month:  #: not the month's first session
+        return
+    late = resting(root, broker, day)
+    aims = _aims(root, saved, rates, days, settings, book.working(root, broker, day), every=True)
+    if not isinstance(aims, dict):
+        return
+    own = book.own(root, book.positions(root), book.Side.DESK)
+    new = {f.symbol for f in book.fills(root) if f.quantity > 0 and f.day == day}  #: sized today
+    mine = {s: own[s] for s in aims if own.get(s, 0) > 0 and s not in late and s not in new}
+    lines = {ln.symbol: ln for ln in BALANCED_LINES}
+    price = {s: _close(saved[lines[s]], day) * rates[lines[s].currency] for s in aims}
+    aim = {s: aims[s][0] for s in mine}
+    for symbol, n in month_end_reset(aim, mine, price, settings.capital * RESET_BAND):
+        line, bars = lines[symbol], saved[lines[symbol]]
+        fx, name = rates[line.currency], _name(eve, line)
+        made = book.intend(root, name, (BALANCED_WORD, symbol, eve), bars[-1])
+        held = book.own(root, book.positions(root), book.Side.DESK)
+        answer: Order | Sale | book.Sent = (
+            Sale(name, line, -n, session=eve)
+            if n < 0
+            else _sized(
+                root,
+                (line, bars, fx, _affordable(root, broker, day, symbol, aims, price)),
+                (eve, day),
+                held,
+                settings,
+            )
+        )
+        if not isinstance(answer, book.Sent):
+            pounds, moves = _watch(root, saved, rates, symbol)
+            limits = (standing(root, day), pounds, moves, sent, traded_value(bars, fx))
+            answer = _send(root, broker, answer, settings, tell, *limits)
+        sent.append(_answer(root, day, answer))
+        book.chain(root, made, answer)
+
+
+def _close(bars: Sequence[Bar], day: date) -> Decimal:
+    """The line's close at the month end before `day`."""
+    return [b.close for b in bars if b.day <= _month_end(day)][-1]
+
+
+def _affordable(
+    root: Path,
+    broker: Broker,
+    day: date,
+    symbol: str,
+    aims: Mapping[str, tuple[int, Decimal]],
+    price: Mapping[str, Decimal],
+) -> tuple[int, Decimal]:
+    """A top-up's aim held to the cash left: the four's aims in pounds less their shares held, at
+    the month-end price, and their buys still working. So a line left over its aim inside the band,
+    or a sale not filled, is never bought again elsewhere."""
+    own = book.own(root, book.positions(root), book.Side.DESK)
+    working = book.working(root, broker, day).items()
+    left = sum((p - own.get(s, 0) * price[s] for s, (_, p) in aims.items()), Decimal(0))
+    left -= sum(v for i, v in working if i.split("-")[2] in aims)
+    shares, pounds = aims[symbol]
+    return min(shares, own.get(symbol, 0) + int(max(left, Decimal(0)) / price[symbol])), pounds
 
 
 def _none(root: Path, days: tuple[date, date], sent: list[book.Sent], why: Sequence[_Why]) -> None:
@@ -232,6 +335,7 @@ def _aims(
     days: tuple[date, date],
     settings: Settings,
     at_work: Mapping[str, Decimal],
+    every: bool = False,
 ) -> Aims:
     """The shares and pounds aimed at of each of the four (his 29 Dec): the pot's cash, the capital
     less KEPT_CASH, less what the other lines cost held or working, less the zoo's unused allowance
@@ -240,7 +344,7 @@ def _aims(
     (weighed); each line's shares are the whole ones its pounds buy at its month-end close. So the
     four together never pass the pot, however the buys fall across rounds. Else each line that
     cannot be sized, and why: one not due on the day, one without a rate, one short of bars, or a
-    cost of another line that is not known."""
+    cost of another line that is not known. every: each of the four's whole aim, held or not."""
     (day, eve), none = days, "so none of the four is bought"
     if unfit := _unfit(saved, rates, days):
         return unfit
@@ -265,9 +369,9 @@ def _aims(
     busy = {s for s in four if held.get(s, 0) > 0}
     busy |= {i.split("-")[2] for i in at_work if i.split("-")[2] in four}
     aim = weighed(pool, {s: _swing(s, closes[s], upto) for s in month})
-    missing = {s: aim[s] for s in month if s not in busy}
+    missing = {s: aim[s] for s in month if every or s not in busy}
     total = sum(missing.values(), Decimal(0))  #: the missing lines' aims together, scaled to left
-    scale = min(Decimal(1), left / total) if total else Decimal(1)
+    scale = min(Decimal(1), left / total) if total and not every else Decimal(1)
     pounds = {s: v * scale for s, v in missing.items()}
     return {
         s: (int(pounds[s] / month[s][-1]), pounds[s]) if s in pounds else (0, Decimal(0))
@@ -290,7 +394,8 @@ def _sized(
     name = _name(eve, line)
     if aim < 1:
         return book.Sent(name, 0, f"{name}: no cash left for it, so it is not bought", Blocker.GATE)
-    refused = rule_refusal(root, name, line, held, bars)
+    others = {s: n for s, n in held.items() if s != line.symbol}  #: a top-up is of a held line
+    refused = rule_refusal(root, name, line, others, bars)
     if no := refused or sold_refusal(root, name, line.symbol, day, ("desk",)):
         return book.Sent(name, 0, *no)
     decision, aimed = (
