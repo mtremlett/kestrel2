@@ -791,9 +791,9 @@ the archive, none GRID's; adding one loosens a guard. For DATA, built, not test-
 A London fund is a London line of the desk's lists paying no purchase tax (a share is refused by
 name). With no history database the command says it could not tell, never "none".
 
-### 2026-12-31 — a wave's report knows holding on his held lines (RB-1206); grid-week restart
-
+### 2026-12-31 — held lines' holding (RB-1206); a file cut mid-line (RB-1239); grid-week
 The report looks each kept line up on the research list and his held list, the two the grind walks.
+A line with no newline is not read; only the next writer cuts it off (rewriting could lose all).
 grid-week's restart, under his words "always go with recommended": not done (asked 29 to 31 Dec).
 Its wait of 2026-12-06 is to become the restart date plus seven days; the job's clone is the
 runner's and docs/PLAN.md is closed to a lane, so (chosen, over passing the claim) runner ops.
