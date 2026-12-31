@@ -16,7 +16,7 @@ from desk.store import Bar
 from desk.t212 import Client, Side
 from desk.t212_track import Holding, fills, live, plan, plans, stop_for
 
-ISIN, OTHER = "GB00BH4HKS39", "US0378331005"
+ISIN, OTHER = "ZZ00FAKE0017", "US0378331005"
 LINE = Line("TST", "LSE", "GBP", 1, isin=ISIN)
 HEAD = (
     "Action\tTime (UTC)\tISIN\tTicker\tName\tID\tNo. of shares\tPrice / share\t"
@@ -65,7 +65,7 @@ def test_his_export_is_read_as_buys_and_sales_at_their_pounds_price() -> None:
 
 
 def test_his_stop_is_the_nearer_of_two_ranges_under_the_high_close_and_the_five_day_low() -> None:
-    fund = Line("5SPY", "LSE", "GBP", 1, isin="IE00BYZTVT56")
+    fund = Line("5SPY", "LSE", "GBP", 1, isin="ZZ00FAKE0033")
     start = date(2026, 11, 2)
     for tail, nearer in (
         ([266, 270, 268, 265, 264], "low"),
@@ -114,11 +114,11 @@ def test_a_holding_with_no_line_or_a_buy_in_another_unit_is_named_and_the_rest_a
     day = seen[-1].day
     good = Holding(ISIN, "TK", Decimal(1), Decimal(100), day, "GBP")
     pence = Holding(ISIN, "PN", Decimal(1), Decimal(10000), day, "GBP")  # 100x off its close
-    stray = Holding("GB0002634946", "BA", Decimal(1), Decimal(5), day, "GBX")
+    stray = Holding("ZZ00FAKE0025", "BA", Decimal(1), Decimal(5), day, "GBX")
     made = plans([good, pence, stray], {ISIN: LINE}, lambda _: seen)
     assert made[0] != made[1] and not isinstance(made[0], str)
     assert made[1] == f"PN: bought at 10000, no bar near it on {day}"
-    assert made[2] == "BA (GB0002634946): not a line the desk keeps prices for"
+    assert made[2] == "BA (ZZ00FAKE0025): not a line the desk keeps prices for"
     assert not isinstance(made[0], str) and made[0].swing == 96
 
 

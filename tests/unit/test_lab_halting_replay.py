@@ -50,7 +50,7 @@ def _before_6484(data: Path, day: date) -> str:
 @pytest.fixture
 def data(tmp_path: Path) -> Path:
     """Two lines held on every session, a second source, a kept listing, the jobs' records and
-    an order test after every session but one."""
+    an order test in each market after every session but one."""
     with bars.writing(tmp_path / bars.LIVE, bars.Source.IBKR) as held:
         for symbol, close in (("SGLN", "55.39"), ("VUAG", "110.64")):
             line = next(x for x in LINES if x.symbol == symbol)
@@ -75,6 +75,7 @@ def data(tmp_path: Path) -> Path:
     for day in DAYS:
         if day != DAYS[10]:
             (tapes / f"trades-london-{day:%Y%m%d}-1005.csv").touch()
+            (tapes / f"trades-us-{day:%Y%m%d}-1505.csv").touch()
     said = dict.fromkeys(DAYS[3:], "green") | {WRONG: "RED: a close is wrong", MUTE: SILENT}
     nights = "".join(f"{words} at {day}T23:45Z\n" for day, words in said.items())
     (tmp_path / "quality.record").write_text(f"green\n{nights}", encoding="utf-8")

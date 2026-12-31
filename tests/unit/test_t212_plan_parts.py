@@ -10,7 +10,7 @@ from desk.lines import Line
 from desk.store import Bar
 
 D = Decimal
-LINE = Line("TST", "LSE", "GBP", 1, isin="GB00BH4HKS39")
+LINE = Line("TST", "LSE", "GBP", 1, isin="ZZ00FAKE0017")
 
 
 def _bar(day: date, high: str, low: str) -> Bar:
@@ -21,7 +21,7 @@ def test_a_holdings_plan_carries_only_what_the_watch_reads() -> None:
     first = date(2026, 10, 1)
     seen = [_bar(first + timedelta(i), "100", "92" if i == 39 else "96") for i in range(40)]
     bought = seen[-1].day
-    held = t212_track.Holding("GB00BH4HKS39", "TST", D(200), D(100), bought, "GBP")
+    held = t212_track.Holding("ZZ00FAKE0017", "TST", D(200), D(100), bought, "GBP")
     #: R is 8, so the take-profits stand at 108, 116 and 124.
     for high, reached, lift in (("101", 0, 92), ("111", 1, 100), ("121", 2, 108), ("125", 3, 116)):
         made = t212_track.plan(LINE, held, [*seen, _bar(bought + timedelta(1), high, "99")])

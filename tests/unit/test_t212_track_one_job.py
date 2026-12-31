@@ -16,7 +16,7 @@ BOUGHT = datetime(2026, 11, 9, 16, tzinfo=UTC)
 def _account(unit: str, price: str) -> Any:
     """A pretend live account holding ten shares of one line quoted in that unit."""
     held = t212.Holding("TSTl_EQ", Decimal(10), Decimal(price), Decimal(price), BOUGHT)
-    names = {"TSTl_EQ": ("GB00BH4HKS39", unit)}
+    names = {"TSTl_EQ": ("ZZ00FAKE0017", unit)}
     return SimpleNamespace(instruments=lambda: names, holdings=lambda: (held,))
 
 
