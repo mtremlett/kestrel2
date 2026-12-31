@@ -12,7 +12,7 @@ import pytest
 
 from desk import day, streak
 from desk.command import CAPITAL
-from lab import feasibility
+from lab import feasibility, judge_pot
 
 
 def test_the_range_is_written_before_the_sixty_days_and_never_after(
@@ -25,6 +25,9 @@ def test_the_range_is_written_before_the_sixty_days_and_never_after(
     def write(data: Path, low: str, high: str) -> int:
         return feasibility.main({"KESTREL2_DATA": str(data)}, ["range", low, high])
 
+    late = tmp_path / "late"
+    for data in (tmp_path, late):
+        judge_pot.freeze(data, ["one"], today)
     kept = tmp_path / "judge" / "pot_range.json"
     assert write(tmp_path, "180", "-20") != 0 and not kept.exists(), "the ends are swapped"
     assert write(tmp_path, "-20", "NaN") != 0 and not kept.exists(), "not a number"
@@ -37,7 +40,6 @@ def test_the_range_is_written_before_the_sixty_days_and_never_after(
     assert not fourth.met and "cost" in fourth.why
     assert "-20" in fourth.why and "180" in fourth.why and str(today) in fourth.why
     run[0] = streak.Streak(11, None, 1, 1)
-    late = tmp_path / "late"
     assert write(late, "-20", "180") != 0, "the sixty days have begun"
     assert not (late / "judge" / "pot_range.json").exists()
 

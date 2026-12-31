@@ -295,6 +295,7 @@ def test_criterion_four_refuses_a_range_written_after_the_sessions_began(
         return not told.met and why in told.why.partition("; wanting ")[2]
 
     low, high, begun = Decimal(0), Decimal("0.6"), first + timedelta(10)
+    judge_pot.freeze(tmp_path, ["one"], first)
     kept(11)
     with pytest.raises(ValueError, match="session"):
         feasibility.write_range(tmp_path, low, high, begun)
@@ -317,6 +318,7 @@ def test_criterion_four_refuses_a_range_written_after_the_sessions_began(
         kept(70, wrong)
         assert short(tmp_path, "a gain inside the range")
     late = tmp_path / "late"
+    judge_pot.freeze(late, ["one"], first)
     cost(late, "within")
     kept(10)
     feasibility.write_range(late, low, high, begun)
