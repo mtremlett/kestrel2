@@ -538,3 +538,11 @@ with recommended": already on main (pattern 15's twin line, its test), so nothin
 ## 30 Dec: data-quality-broker-silence needs no rebuild; the night's final words
 His standing ruling: "please always go with recommended to avoid waiting for me to attend". Options: (a) rebuild from 1b68873b in desk/backfill.py; (b) record it met: #3053 built it and pattern 15's twin line naming desk/backfill.py is on main. Took (b); no code changed for it.
 Final words (data-night-final-words-have-their-own-home): a desk line the night does not list is judged from the live store alone, named after the night's own, and left out of the count "X of N lines of the night". No price is asked for it.
+
+## 31 Dec: tickets' lines the broker missed (data-night-tickets-lines-missed-are-asked-again-before-final)
+Decided on his standing ruling ("always go with recommended"). Options: (a) wait for the end-of-night
+retry alone; (b) ask the tickets' and desk rules' missed lines once more straight after the first pass
+over them, inside the night's asking seconds, the end-of-night retry unchanged. Took (b).
+data-quality-broker-silence (the runner's ruling line, "held back ... waits on operator"): nothing to
+build. The pattern-15 twin naming `desk/backfill.py` is on main, and so is the fix (#3053, 0aa80ac5f),
+so 1b68873b (a doc-line branch commit) is not reopened.

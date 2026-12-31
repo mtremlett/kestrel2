@@ -702,7 +702,7 @@ def nightly(
 
     def heard(part: Sequence[Line]) -> None:
         if broker:
-            top.update(universe_broker.asked(day, part, broker, seconds=left - spent[0]))
+            top.update(universe_broker.heard(day, part, broker, lambda: left - spent[0]))
 
     copies, dividends = _in_turn(data, day, whole)
     ordered = universe_broker.tickets_first(data / bars.LIVE, day, lines, heard, parked, copies)
