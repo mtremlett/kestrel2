@@ -14,6 +14,7 @@ from functools import partial
 from pathlib import Path
 
 from desk import (
+    answers_start,
     day,
     gateway,
     messenger,
@@ -154,6 +155,7 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
         _note(root, now, f"{TROUBLE} rsi alarm", f"the RSI alarms were not told: {refused}")
     if desk.mail:
         _mail_summary(root, now, desk.mail, faults)
+    answers_start.evening(desk, now)
     _raise_or_note(root, now, faults)
 
 
