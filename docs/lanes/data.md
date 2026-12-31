@@ -636,3 +636,11 @@ it. A day held soundly and answered so again is a note, not a fault (chosen over
 round). The old test's 3x fund's worst day now uses a geared line: on a plain one it is refused.
 The ruling handed again under his standing ruling "always go with recommended" (the broker-silence
 gap): already met on main, pattern 15 names `desk/backfill.py`; nothing reopened.
+
+## 31 Dec: a tickets' copy a session short is asked again (data-night-asks-again-for-a-short-dividend-price)
+The archive's first answer is kept on disk and read back, so a plain second ask would return the
+same short copy. Options: delete the kept answer (refused: raw data stays), or keep the second in a
+folder of its own, `archive/again/<moment>` (chosen). A copy refused at the first ask and holding
+no last session is asked once more too. The ruling handed again under his standing ruling "always
+go with recommended" ("held back: data-quality-broker-silence waits on operator"): already met on
+main (pattern 15 names `desk/backfill.py`); nothing reopened.
