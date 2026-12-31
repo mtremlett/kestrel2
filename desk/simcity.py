@@ -22,7 +22,18 @@ from shutil import rmtree
 from types import ModuleType
 from typing import Any
 
-from desk import book, book_fills, broker, day, incidents, kill, orders, simcity_incidents, strategy
+from desk import (
+    book,
+    book_fills,
+    broker,
+    day,
+    day_parts,
+    incidents,
+    kill,
+    orders,
+    simcity_incidents,
+    strategy,
+)
 from desk.broker import RANDOM_FAULTS, Fault
 from desk.lines import Line
 from desk.orders import Settings
@@ -362,10 +373,35 @@ def _live(life: _Life) -> None:
     life.promise("the round trips close every share the fills sold", shut)
     life.trips = len(trips)
     life.promise("each trade is told, its profit by line and days adding up", _told(life, trips))
+    _cost_and_limits(life, theirs)
+    life.held = {orders.strategy_of(fill.order_id) for fill in fills if fill.quantity > 0}
+
+
+def _cost_and_limits(life: _Life, theirs: Sequence[broker.Fill]) -> None:
+    """The reckoning's promises of the conformance cost and of the loss limits."""
     cash, costs = book.dealt(life.desk, life.market, date.max, date.min, 0)
     kind = book.conformance_cost(life.desk, life.market)
     life.promise("the conformance cost is cash less costs", kind == cash - costs.total)
-    life.held = {orders.strategy_of(fill.order_id) for fill in fills if fill.quantity > 0}
+    life.promise("no buy fills on a day past a loss limit", not _past_loss(life, theirs))
+
+
+def _past_loss(life: _Life, fills: Sequence[broker.Fill]) -> list[date]:
+    """The days a desk buy, sent that day, filled past a loss limit, by the desk's side of the
+    records before it, judged apart from the gate that refuses the buy."""
+    past = list[date]()
+    for fill in fills:
+        on, sent = fill.day, fill.order_id.startswith(f"{fill.day:%Y%m%d}-")
+        if fill.quantity <= 0 or not sent or book.kind(fill.order_id) != "desk":
+            continue
+        week = on.isocalendar()[:2]
+        this = [r for r in life.records if r.day < on and r.day.isocalendar()[:2] == week]
+        lost = {r.day: -day_parts._part(r, False, {}) for r in this}
+        last = lost.get(day_parts._guarded_session(on, this), Decimal(0))
+        room = life.room
+        day_limit, week_limit = room.capital * room.day_loss, room.capital * room.week_loss
+        if last >= day_limit or sum(lost.values()) >= week_limit:
+            past.append(on)
+    return past
 
 
 def _long_only(life: _Life) -> None:
