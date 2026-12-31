@@ -9,6 +9,8 @@ paper, which holds less while other lines are held) and of the whole capital. It
 history with its last year sealed; a line with no dividends-in history is named. The answer is
 kept once with the day it was made: a later run never writes over it, and says whether it agrees.
 The whole pot's gain of each session since the first held is kept beside it, once, by day.
+Asked for twice the costs (`<data folder> 2`), every trade is charged the table doubled and only
+those days are kept, in a file of their own that says so (RB-1156).
 No rung, no mark, never an edge."""
 
 from __future__ import annotations
@@ -40,6 +42,7 @@ from lab.rung import Rates
 HOLDING_FOUR = ("VUAG", "SGLN", "CMOD", "IDTL")  #: the holding he said yes to on 27 Dec
 REPLAY_FILE = Path("judge") / "balanced_replay.json"  #: under the data folder, written once
 DAYS_FILE = Path("judge") / "balanced_replay_days.json"  #: the pot's gain by day, written once
+TWICE_FILE = Path("judge") / "balanced_replay_days_twice.json"  #: the same at twice the costs
 Door = Callable[[Line], Sequence[Bar]]
 Prices = dict[str, dict[date, Decimal]]
 
@@ -80,9 +83,12 @@ def _raised(line: Line, seen: Sequence[Bar], buy: Buy) -> Buy:
     return buy._replace(stop=max([buy.stop, *(x for x in ups if x is not None)]))
 
 
-def _fee(line: Line, traded: Decimal) -> Decimal:
-    """The judge's one cost table for the line, in pounds, on a trade of `traded` pounds."""
-    return Decimal(Costs(*table(line)).of(round(traded * 100))) / 100 if traded else Decimal(0)
+def _fee(line: Line, traded: Decimal, times: int) -> Decimal:
+    """The judge's one cost table for the line, doubled when `times` is 2, in pounds, on a trade
+    of `traded` pounds."""
+    costs = Costs(*table(line))
+    costs = costs.twice() if times == 2 else costs
+    return Decimal(costs.of(round(traded * 100))) / 100 if traded else Decimal(0)
 
 
 class Run(NamedTuple):
@@ -109,7 +115,9 @@ def _note(run: Run, since: date | None, invested: Decimal | None, gain: Decimal)
         run.gains[since.isoformat()] = float(gain)
 
 
-def replay(lines: Mapping[str, Line], bars: Mapping[str, Sequence[Bar]], rates: Rates) -> Run:
+def replay(
+    lines: Mapping[str, Line], bars: Mapping[str, Sequence[Bar]], rates: Rates, times: int = 1
+) -> Run:
     """The holding over the days every line traded, re-set at each month-end close, each buy
     carrying the desk's stop under that close, on its own price as the desk's order rests,
     moved up as paper moves it: a day whose low reaches it sells there, at the open when it
@@ -129,7 +137,7 @@ def replay(lines: Mapping[str, Line], bars: Mapping[str, Sequence[Bar]], rates: 
         equity, sold, paid = cash + before, Decimal(0), Decimal(0)
         for s in [s for s in lines if shares[s] and bar[s][day].low <= buys[s].stop]:
             out = shares[s] * min(buys[s].stop, bar[s][day].open) * rate[s][day]
-            sold, paid, shares[s] = sold + out, paid + _fee(lines[s], out), 0
+            sold, paid, shares[s] = sold + out, paid + _fee(lines[s], out, times), 0
             run.stopped.append((s, day.isoformat()))
         cash += sold - paid
         worth = sum((shares[s] * price[s][day] for s in lines), Decimal(0))
@@ -138,7 +146,7 @@ def replay(lines: Mapping[str, Line], bars: Mapping[str, Sequence[Bar]], rates: 
                 if held > shares[s]:  #: a new buy: paper's stop rests afresh under it
                     close = bar[s][day].close
                     buys[s] = Buy(close, day, stop_under(lines[s], close))
-                fee = _fee(lines[s], abs(held - shares[s]) * price[s][day])
+                fee = _fee(lines[s], abs(held - shares[s]) * price[s][day], times)
                 cash -= (held - shares[s]) * price[s][day] + fee
                 paid, shares[s] = paid + fee, held
         seen = {s: own[s][: bisect_right(on[s], day)] for s in lines if shares[s]}
@@ -157,9 +165,9 @@ def _swing(returns: list[float]) -> float:
     return round(float(volatility(tuple(returns)) * Decimal(TRADING_DAYS_A_YEAR).sqrt()), 6)
 
 
-def _keep_days(path: Path, gains: dict[str, float]) -> int:
-    """Keeps the gains once; 1 when the kept ones differ from this run's, which is told."""
-    text = json.dumps(gains, indent=2) + "\n"
+def _keep_days(path: Path, days: Mapping[str, object]) -> int:
+    """Keeps the days once; 1 when the kept ones differ from this run's, which is told."""
+    text = json.dumps(days, indent=2) + "\n"
     if not path.exists():
         path.write_text(text, encoding="utf-8")
         sys.stdout.write(f"{path}: kept\n")
@@ -169,9 +177,25 @@ def _keep_days(path: Path, gains: dict[str, float]) -> int:
     return 0
 
 
+def _keep_twice(home: Path, run: Run) -> int:
+    """Keeps the days at twice the costs, only over the same days as those kept at true costs."""
+    true = home / DAYS_FILE
+    was = true.read_text(encoding="utf-8") if true.exists() else "{}"  # bounded: one run's days
+    if list(json.loads(was)) != list(run.gains):
+        sys.stdout.write(f"{true}: not these days at true costs; none kept at twice\n")
+        return 1
+    kept = {"times_true_costs": 2, "costs_pounds": float(round(run.costs, 2)), "gains": run.gains}
+    return _keep_days(home / TWICE_FILE, kept)
+
+
 def main(argv: Sequence[str], door: Door | None = None, rates: Rates | None = None) -> int:
     """Replays the four on the sealed history and keeps the answer once; 1 when a kept answer
-    differs from this run's, which is told and never written over."""
+    differs from this run's, which is told and never written over. A second word of 2 keeps the
+    days at twice the costs instead."""
+    asked = list(argv[1:]) or ["1"]
+    if asked not in (["1"], ["2"]):
+        raise ValueError(f"costs are charged once (1) or twice (2), not {' '.join(asked)}")
+    times = int(asked[0])
     home = Path(argv[0])
     door = door or history_bars.Daily(history_bars.database(home), sealed=True).traded
     rates = history_bars.pounds(home) if rates is None else rates
@@ -181,7 +205,9 @@ def main(argv: Sequence[str], door: Door | None = None, rates: Rates | None = No
     for s in missing:
         sys.stdout.write(f"{s}: no history with its dividends in; replayed on its traded prices\n")
     bars = {s: r[0] for s, r in read.items()}
-    run = replay(lines, bars, rates)
+    run = replay(lines, bars, rates, times)
+    if times == 2:
+        return _keep_twice(home, run)
     (first, last), costs = run.span, run.costs
     answer = {
         "yearly_swing_of_invested": _swing(run.invested),
