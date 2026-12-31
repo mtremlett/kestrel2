@@ -233,13 +233,20 @@ def _weight(row: PotVerdict) -> tuple[bool, bool]:
     return row.times_true_costs >= POT_COSTS, not row.passed
 
 
-def pot_judged(data: Path) -> Criterion:
-    """Criterion three from the kept records; a file that cannot be read is a fault, never met."""
+def _listed(data: Path) -> PotList | None:
+    """The frozen list and its day; None when none is frozen, and a bad file is a fault."""
     path = data / FROZEN_LIST
     if not path.exists():
-        return _pot(None, None)
+        return None
     text = path.read_text(encoding="utf-8")  # bounded: one list, frozen once
     frozen, books, _ = _record(text, "frozen", path.name)
+    return PotList(frozen, books)
+
+
+def pot_judged(data: Path) -> Criterion:
+    """Criterion three from the kept records; a file that cannot be read is a fault, never met."""
+    if (listed := _listed(data)) is None:
+        return _pot(None, None)
     spoken: PotVerdict | None = None  #: judged once (G2 (3)): a dear failure stands
     if (kept := data / POT_VERDICTS).exists():
         with kept.open(encoding="utf-8") as record:  #: it only grows: a line at a time
@@ -247,19 +254,19 @@ def pot_judged(data: Path) -> Criterion:
                 row = _verdict(line, f"{kept.name}:{number}")
                 if spoken is None or _weight(row) > _weight(spoken):
                     spoken = row
-    return _pot(PotList(frozen, books), spoken)
+    return _pot(listed, spoken)
 
 
-def _range(data: Path) -> tuple[Decimal, Decimal, date] | None:
-    """The written range and its day; None when none is written, and a bad file is a fault."""
+def _range(data: Path) -> tuple[Decimal, Decimal, date, tuple[str, ...]] | None:
+    """The written range, its day and its list's names; None when unwritten, a bad file a fault."""
     path = data / POT_RANGE
     if not path.exists():
         return None
     text = path.read_text(encoding="utf-8")  # bounded: one range, written once
     try:
-        row = json.loads(text)
-        low, high = Decimal(row["low_percent"]), Decimal(row["high_percent"])
-        return low, high, date.fromisoformat(row["written"])
+        written, books, row = _record(text, "written", path.name)
+        low, high = Decimal(str(row["low_percent"])), Decimal(str(row["high_percent"]))
+        return low, high, written, books
     except (ValueError, KeyError, TypeError, InvalidOperation) as bad:
         raise ValueError(f"{path.name}: not a range: {bad!r}") from bad
 
@@ -275,7 +282,10 @@ def _predicted(data: Path, run: streak.Streak, records: Sequence[day.Record]) ->
         said = "no range is written"
         wants.append("a written range")
     else:
-        low, high, written = told
+        low, high, written, books = told
+        listed = _listed(data)
+        if listed is None or sorted(listed.books) != sorted(books):
+            wants.append("a range for the frozen list")
         said = f"range {low} to {high} per cent of the capital, written {written}"
         if sessions and written >= sessions[0].day:
             wants.append(f"a range written before the first session, {sessions[0].day}")
@@ -299,8 +309,8 @@ def _predicted(data: Path, run: streak.Streak, records: Sequence[day.Record]) ->
 
 
 def write_range(data: Path, low: str | Decimal, high: str | Decimal, today: date) -> None:
-    """Keep the gain expected of the pot over the sixty sessions, in per cent of `CAPITAL`,
-    once, before any of them has counted."""
+    """Keep the gain expected of the frozen list's pot over the sixty sessions, in per cent of
+    `CAPITAL`, with the list's names, once, before any of them has counted."""
     try:
         ends = Decimal(low), Decimal(high)
     except InvalidOperation as bad:
@@ -309,9 +319,12 @@ def write_range(data: Path, low: str | Decimal, high: str | Decimal, today: date
         raise ValueError(f"the low must not be over the high, got {low} {high}")
     if streak.count(day.records(data / "desk")).after_counted:
         raise ValueError("a session after FIRST-LIGHT has counted: too late to write a range")
+    if (listed := _listed(data)) is None:
+        raise ValueError("no list is frozen: freeze the pot's list before its range")
     path = data / POT_RANGE
     path.parent.mkdir(parents=True, exist_ok=True)
-    row = {"low_percent": str(ends[0]), "high_percent": str(ends[1]), "written": f"{today}"}
+    row: dict[str, object] = {"low_percent": str(ends[0]), "high_percent": str(ends[1])}
+    row |= {"written": f"{today}", "books": list(listed.books)}
     try:
         with path.open("x", encoding="utf-8") as record:
             record.write(json.dumps(row) + NL)
@@ -369,9 +382,9 @@ def _say(head: str, passed: Sequence[str], cleared: frozenset[str], named: Seque
 
 
 def main(env: Mapping[str, str], argv: Sequence[str]) -> int:
-    """The count line, then the A-GATE line. `range LOW HIGH` writes the gain expected of the pot
-    over the sixty sessions, in per cent of the capital; 2 when that is refused, or given any
-    other argument."""
+    """The count line, then the A-GATE line. `range LOW HIGH` writes the gain expected of the
+    frozen list's pot over the sixty sessions, in per cent of the capital; 2 when that is refused,
+    or given any other argument."""
     if argv and (argv[0] != "range" or len(argv) != 3):
         sys.stderr.write(f"takes nothing or range LOW HIGH, got: {' '.join(argv)}" + NL)
         return 2
