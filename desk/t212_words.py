@@ -12,7 +12,7 @@ from decimal import Decimal
 from desk import venues
 from desk.lines import Line
 from desk.spans import Timed
-from desk.t212_one import PER_CENT, One, clock, count, reached, utter
+from desk.t212_one import PER_CENT, One, Seen, clock, count, reached, utter
 from desk.t212_track import shown
 
 TABLE_HOURS = (("morning", time(7, 40), time(10)), ("afternoon", time(14, 15), time(16, 30)))
@@ -62,9 +62,8 @@ def message(one: One, age: tuple[str, str]) -> str:
 def _short(one: One, stop: Decimal, facts: list[str]) -> str:
     """The stop that counts and his own, in one short line."""
     own = facts[1].removeprefix("Your own stop: ").removesuffix(".")
-    lose = (one.seen.price - stop) * one.seen.held.shares  #: store prices are pounds, any unit
-    cost = f", losing £{lose:,.2f} from the price" if lose > 0 else ""
-    return f"Stop {shown(stop, one.seen.held.unit)}{cost}; yours {own}."
+    said = _cost_words(one.seen, stop, sold="")
+    return f"Stop {shown(stop, one.seen.held.unit)}{said}; yours {own}."
 
 
 def _happened(events: Sequence[tuple[datetime, str]], at: datetime) -> list[str]:
@@ -101,9 +100,8 @@ def _facts(one: One) -> list[str]:
     out = []
     if now.stop is not None:
         kind = "trailing the price since its gap up" if now.trails else "the agreed one"
-        lose = (s.price - now.stop) * s.held.shares  #: store prices are pounds in every unit
-        cost = f", losing £{lose:,.2f} from the price if it sold all held" if lose > 0 else ""
-        out.append(f"Its stop: {shown(now.stop, unit)}, {kind}{cost}.")
+        said = _cost_words(s, now.stop, sold=" if it sold all held")
+        out.append(f"Its stop: {shown(now.stop, unit)}, {kind}{said}.")
     if s.stops is None:
         own = "cannot be read from here"
     else:
@@ -115,6 +113,21 @@ def _facts(one: One) -> list[str]:
         own = "; ".join(levels) or "none pending"
         own += "".join(f"; a sale at {shown(at, unit)} on {count(n)}" for at, n in s.limits)
     return [*out, f"Your own stop: {own}.", *_near(one), *troubles]
+
+
+def _cost_words(s: Seen, stop: Decimal, sold: str) -> str:
+    """What a stop would lose from today's price and what it makes on what he paid, in pounds (the
+    prices are pounds in every unit). Where the two losses are one figure, it is said once."""
+    lose = (s.price - stop) * s.held.shares
+    over = (stop - s.held.cost) * s.held.shares  #: negative: under cost
+    if lose > 0 and lose == -over:
+        return f", losing £{lose:,.2f} from the price and cost{sold}"
+    from_price = f", losing £{lose:,.2f} from the price{sold}" if lose > 0 else ""
+    if over == 0:
+        return f"{from_price}, at cost"
+    if over > 0:
+        return f"{from_price}, £{over:,.2f} over cost"
+    return f"{from_price}, £{-over:,.2f} under cost"
 
 
 def _near(one: One) -> list[str]:

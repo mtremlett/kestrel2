@@ -46,7 +46,8 @@ def test_a_message_and_the_table_begin_with_the_same_instruction_and_hold_no_oth
         "T212 TST £100.00: SET STOP TO £97.00 on all 10 shares",
         "Price 3 min old.",
         "Held: 10 shares at £100.00.",
-        "Its stop: £97.00, the agreed one, losing £30.00 from the price if it sold all held.",
+        "Its stop: £97.00, the agreed one, "
+        "losing £30.00 from the price and cost if it sold all held.",
         "Your own stop: none pending.",
     ]
     table = row(one, ("", "Price 3 min old.")).split("\n  ")
