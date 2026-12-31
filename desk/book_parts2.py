@@ -16,6 +16,7 @@ from desk.broker import Fill
 from desk.handpark import is_foreign
 from desk.lines import TRADED, Line
 from desk.orders import BALANCED_WORD, Order, Sale, cost, pennies
+from desk.orders_size import FIVE_TIMES
 from desk.risk import AtRisk, Unrated
 
 LEDGER = "ledger.csv"
@@ -159,11 +160,15 @@ def _sizes(root: Path) -> dict[str, list[str]]:
 
 def rest(root: Path, order: Order) -> None:
     """A buy's stop level and the rate it was sized at ("<buy>-fx"), kept once as it goes: the
-    broker may lose the stop, and the rate prices the line's open risk (at_risk)."""
+    broker may lose the stop, and the rate prices the line's open risk (at_risk). A five-times
+    buy's leverage is kept too ("<buy>-five"): the broker's word of one working names no line."""
     name, kept = f"{order.order_id}-stop", levels(root)
     if name not in kept:
         fx = (f"{order.order_id}-fx", order.fx)
-        keep(root / STOPS, [LEVELS, *kept.items(), (name, order.stop), fx])
+        rows = [*kept.items(), (name, order.stop), fx]
+        if order.line.leverage >= FIVE_TIMES:
+            rows.append((f"{order.order_id}-five", Decimal(order.line.leverage)))
+        keep(root / STOPS, [LEVELS, *rows])
 
 
 def at_risk(

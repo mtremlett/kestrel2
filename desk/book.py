@@ -41,6 +41,7 @@ from desk.book_fills import side as side
 from desk.book_fills import side_of as side_of
 from desk.book_fills import summed as summed
 from desk.book_fills import told as told
+from desk.book_held import _booked, _five_times, _pounds
 from desk.book_parts import CANCELS as CANCELS
 from desk.book_parts import RATES as RATES
 from desk.book_parts import SWITCH as SWITCH
@@ -58,9 +59,9 @@ from desk.book_parts2 import COLUMNS as COLUMNS
 from desk.book_parts2 import LEDGER as LEDGER
 from desk.book_parts2 import LEVELS as LEVELS
 from desk.book_parts2 import STOPS as STOPS
-from desk.book_parts2 import _fx, _sizes, at_risk, keep_size, rest
 from desk.book_parts2 import _record as _record
 from desk.book_parts2 import _revision as _revision
+from desk.book_parts2 import _sizes, at_risk, keep_size, rest
 from desk.book_parts2 import adopt as adopt
 from desk.book_parts2 import fills as fills
 from desk.book_parts2 import found as found
@@ -70,18 +71,16 @@ from desk.halt import Blocker, Stopped
 from desk.lines import TRADED, Line
 from desk.orders import (
     REAL_MONEY_LINES,
-    Leg,
     Order,
     Refused,
     Sale,
     Settings,
-    charges,
     cost,
     gapped,
     gate,
     stop_under,
 )
-from desk.risk import ORDERS_PER_MINUTE, Exposure, Standing, Unrated, next_send_moment
+from desk.risk import ORDERS_PER_MINUTE, Exposure, Standing, next_send_moment
 from desk.rollup import Candle
 from desk.store import Bar
 
@@ -289,7 +288,10 @@ def _cleared(
             mine = held if isinstance(order, Sale) else side(root, held, order.order_id)
             risk = at_risk(root, mine, order, kind)
             bought = None if limits[0] is None else _days_fills(root, order)
-            gate(order, _lines_held(broker, settings), {**mine, **below}, *limits, risk, bought)
+            at_work = partial(working, root, broker, order.session or datetime.now(UTC).date())
+            five = None if limits[0] is None or below else _five_times(root, order, at_work)
+            at_broker, shares = _lines_held(broker, settings), {**mine, **below}
+            gate(order, at_broker, shares, *limits, risk, bought, five_times=five)
             if isinstance(order, Order) and not below:
                 _within_pot(root, broker, order, settings)
         except Refused as refused:
@@ -329,39 +331,6 @@ def working(root: Path, broker: Broker, day: date) -> dict[str, Decimal]:
     return at_work
 
 
-def _fee(line: Line | None, buy: Fill, fx: Decimal, row: list[str] | None) -> Decimal:
-    """The commission, conversion and tax a buy paid, a share: by the cost model, or for a line
-    that has left the master by the cost kept as it was sized (row), if it was kept."""
-    if line is not None:
-        paid = charges(line, Leg.BUY, buy.quantity, buy.price, fx)
-        return (paid.commission + paid.currency + paid.uk_taxes) / buy.quantity
-    return Decimal(row[5]) / int(row[1]) - Decimal(row[2]) * Decimal(row[3]) if row else Decimal(0)
-
-
-def _booked(root: Path, lines: tuple[Line, ...], pounds: Callable[[Fill], Decimal]) -> Decimal:
-    """The realised profit or loss, less the price and costs paid for the shares held on all sides
-    (the newest buys': sales close the oldest). A sold line that has left the master stops no
-    other: its loss, costs apart, counts and its gain never. A sale owed its rate is refused."""
-    ledger, listed, held = fills(root), {x.symbol: x for x in lines}, positions(root)
-    sold, owed = {f.symbol for f in ledger if f.quantity < 0}, set(_rate_owed(root, lines))
-    if late := [f.order_id for f in ledger if f.symbol in sold and f.execution_id in owed]:
-        raise ValueError(f"no rate in pounds for {late[0]}")
-    paid, fees, sizes = dict.fromkeys(held, Decimal(0)), Decimal(0), _sizes(root)
-    for buy in (f for f in reversed(ledger) if f.quantity > 0 and held.get(f.symbol)):
-        shares, fx = min(held[buy.symbol], buy.quantity), pounds(buy)
-        held[buy.symbol] -= shares
-        paid[buy.symbol] += shares * buy.price * fx
-        fees += shares * _fee(listed.get(buy.symbol), buy, fx, sizes.get(buy.order_id))
-    made = sum((x.profit for x in round_trips(root, lines, strict=False)), Decimal(0))
-    for symbol in sold - listed.keys():
-        out = fx = Decimal(0)
-        for f in (f for f in ledger if f.symbol == symbol):
-            fx = pounds(f) if f.quantity > 0 else fx
-            out += f.quantity * f.price * fx
-        made -= max(out - paid.get(symbol, Decimal(0)), Decimal(0))
-    return made - fees - sum(paid.values(), Decimal(0))
-
-
 def _within_pot(root: Path, broker: Broker, order: Order, settings: Settings) -> None:
     """NO BORROWING (his 29 Dec): refuses a buy whose cost, at the dearer of its close and live
     price, with the cost of all held and working on the three sides, passes the pot: the desk's one
@@ -369,14 +338,8 @@ def _within_pot(root: Path, broker: Broker, order: Order, settings: Settings) ->
     if settings.pot is None:
         return
     lines, day = tuple(dict.fromkeys((*TRADED, order.line))), order.session
-    kept, per, money = levels(root), pounds_per(root), {x.symbol: x.currency for x in lines}
-
-    def pounds(buy: Fill) -> Decimal:  #: one not known at its most: no unit is over a pound (Order)
-        fx = _fx(buy, money.get(buy.symbol, "a currency not listed"), kept, per)
-        return Decimal(1) if isinstance(fx, Unrated) else fx
-
     try:
-        free = settings.pot + _booked(root, lines, pounds)
+        free = settings.pot + _booked(root, lines, _pounds(root, lines))
     except ValueError as unknown:  #: a rate not kept: never guessed
         raise Refused(f"{order.order_id}: the pot cannot be counted: {unknown}") from unknown
     free -= sum(working(root, broker, day or datetime.now(UTC).date()).values())
