@@ -1,0 +1,11 @@
+- [ ] **The whole-pot test gets its file of books: the four-line holding's kept days beside the market's same days**
+  Part of RB-1156, second step. The pot's judge reads one file holding the books' days, the market's days, where the early days end and the costs paid. Nothing makes that file. This makes it from the days the replay keeps. Called by: lab.pot_books, its own command.
+  Must be true: asked with the data folder and 1 or 2, the command writes the file at true costs or at twice, each in the judge's folder under its own name (the test spells the names and the call). The one book is named by the desk's own word for the holding, "balanced", its gains the kept ones in order of day. The market is the desk's one yardstick (VUAG, the north star's market for the London book), its dividends in, by the replay's own sealed door, with no costs taken from it, which is the harder test. Each day's move runs from the day kept before, the first from the first day held, so a session the holding missed is in the next move. The early days are the first half, rounded down, fixed here before any answer is seen. A file is kept once: the same again changes nothing and answers 0; one that differs is told, not kept, and answers 1. Refused with a ValueError, and nothing kept: no list frozen yet, a listed strategy with no book (by name), the holding's days not kept, a day the market lacks (by date), costs neither 1 nor 2. It freezes no list and judges nothing; no demand of the judge moves.
+  Seen failing: 31 December 2026, on main at 6b9e8de91: no module makes the file, and the test stops at its import.
+  Done when: the named test freezes a list, replays made-up lines at both costs, finds the days, the market's moves and the first half right in each file, and the pot's own judge takes the dear one as it is and keeps one verdict.
+  {id: rungs-pot-file-of-books-from-the-holdings-days; outcome: ag; goal: AG; files: lab/pot_books.py, manifest/rungs.toml, tests/unit/test_lab_pot_books.py; evidence: his-2026-12-31; check: tests/unit/test_lab_pot_books.py::test_the_pots_file_joins_the_holdings_days_to_the_markets_same_days_and_is_judged;
+      row: RB-1156;
+      priority: high;
+      risk: money;
+      size: S;
+      model: opus}
