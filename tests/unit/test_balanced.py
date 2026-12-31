@@ -338,3 +338,58 @@ def test_two_lines_missing_after_a_third_party_buy_never_pass_the_pot(
     total = sum(n * paid[s] for s, n in book.positions(lost.root).items() if n > 0)
     cap = ROOM.capital * (1 - Decimal("0.02")) - ZOO_ROOM.capital
     assert total <= cap, (total, cap)  #: the pot, less cash kept and the zoo's allowance
+
+
+def test_month_end_reset_trims_a_drifted_line_once_sales_first_and_leaves_a_line_inside_its_band(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Four aims of a quarter each; then the round itself, on the first session of February."""
+    from desk import balanced
+
+    aim = dict.fromkeys(("SPY", "TLT", "GLD", "DBC"), 100)
+    held = {"SPY": 120, "TLT": 105, "GLD": 0, "DBC": 100}
+    price, band = dict.fromkeys(aim, Decimal(10)), Decimal(4000) * Decimal("0.02")
+    assert balanced.month_end_reset(aim, held, price, band) == [("SPY", -20), ("GLD", 100)]
+    back = {**held, "SPY": 80}  #: a top-up is a buy like any other: the sales still go first
+    assert balanced.month_end_reset(aim, {**back, "DBC": 130}, price, band)[0] == ("DBC", -30)
+
+    for symbol, swing in zip(FOUR, (0.15, 0.2, 0.2, 0.25), strict=True):
+        monkeypatch.setitem(SWINGS, symbol, swing)
+    sixth, later = date(2027, 1, 6), date(2027, 2, 1)
+    prices = _planted()
+    for ln, bars in prices.items():
+        last = bars[-1].close
+        days = venues.sessions("LSE", date(2027, 1, 5), later)
+        bars += [_bar(d, last) for d in days]
+        if ln.symbol == "CMOD":  #: its stop sells it on 5 January
+            at = len(bars) - len(days)
+            bars[at] = Bar(days[0], last, last, last / 2, last, 10**7)  #: its low only
+    broker = Pretend(prices, {})
+    room = Settings(ROOM.capital, new_lines=20, lines=20)
+
+    def round_(on: date) -> list[tuple[str, int]]:
+        """The day's round: each line's shares gained or lost by it, in the order traded."""
+        broker.open(on)
+        book.record_rates(tmp_path, on, RATES)
+        saved = {ln: [b for b in bars if b.day < on] for ln, bars in prices.items()}
+        seen = len(book.fills(tmp_path))
+        balanced.trade(tmp_path, broker, (on, None), saved, RATES, [], room)
+        return [(f.symbol, f.quantity) for f in book.fills(tmp_path)[seen:]]
+
+    assert len(round_(OPEN)) == 4
+    broker.open(date(2027, 1, 5))
+    book.record_rates(tmp_path, date(2027, 1, 5), RATES)
+    book.collect(tmp_path, broker)
+    assert "CMOD" not in book.positions(tmp_path), "the stop sold it"
+    assert round_(sixth) == [], "the daily buy never buys back a line sold this month"
+    start = book.positions(tmp_path)
+    extra = start["VUAG"] // 3
+    line, at = LINE["VUAG"], prices[LINE["VUAG"]][-1].close
+    name = f"{sixth:%Y%m%d}-rsi2_pullback-VUAG"
+    order = Order(name, line, extra, at, Decimal(1), stop_under(line, at), session=sixth)
+    assert book.send(tmp_path, broker, order, Settings(ROOM.capital * 10)).filled == extra
+    went = round_(later)
+    assert [s for s, _ in went] == ["VUAG", "CMOD"], went
+    assert went[0][1] < 0 < went[1][1]
+    assert abs(book.positions(tmp_path)["VUAG"] - start["VUAG"]) <= start["VUAG"] // 20
+    assert dict(broker.stops()) == book.positions(tmp_path)
