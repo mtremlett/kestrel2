@@ -1,0 +1,11 @@
+- [ ] **URGENT Every message that gives him a stop says in pounds what that stop would lose or gain against what he paid, not only against today's price**
+  root-blocker row 1231 (RB-1231). His 31 December: "i think your stops values are wrong". The level was worked out as the rule says; the message hid that it sat under his cost.
+  Must be true: every message and every row of his table that names the stop that counts also says how many pounds it would lose under what he paid for the shares he holds, or gain over it, or that it stands at cost. It does so for an agreed stop and for one trailing after a gap up, for a line priced in pence as in pounds, and in the short message as in the long one, all from one reckoning. The words are "under cost", "over cost" and "at cost"; where the loss from today's price and the loss on cost are the same figure it is said once, as "from the price and cost", and the two older tests that hold that whole line take the new words. The figure from today's price stays, and the short message keeps its two lines of ninety letters. No level moves: whether a stop after a gap up may ever sit under what he paid is his to decide, and this card does not decide it. No price or share count of his own is written in the repository.
+  Seen failing: on 31 December a fund of his opened well over what he paid, and he was told a trailing stop nearly a tenth under what he paid, with only the loss from today's price beside it. Nothing said that a sale there loses money.
+  Done when: the test shows a made-up case of the same shape, bought at 1,000p with a trailing stop of 904.70p, saying £95.30 under cost on a hundred shares in the message, in the next look's message and in the table; a trailing stop above cost saying what it gains; and a stop level with cost saying so.
+  {id: money-stop-message-says-what-it-loses-on-cost; outcome: fl; goal: enabler; files: desk/t212_words.py, tests/unit/test_t212_words_on_cost.py, tests/unit/test_t212_words.py, tests/unit/test_t212_watch.py; evidence: his-2026-12-31; check: tests/unit/test_t212_words_on_cost.py::test_each_stop_he_is_told_says_what_it_loses_or_gains_on_what_he_paid;
+      row: RB-1231;
+      priority: urgent;
+      risk: money;
+      size: S;
+      model: haiku}
