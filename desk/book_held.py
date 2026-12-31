@@ -4,6 +4,7 @@ for the pot (no borrowing) and for the five-times funds' share of it. desk.book'
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator, Mapping
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -12,7 +13,7 @@ from desk.book_parts import pounds_per
 from desk.book_parts2 import _fx, _sizes, fills, levels
 from desk.broker import Fill
 from desk.lines import TRADED, Line
-from desk.orders import Leg, Order, Refused, Sale, charges
+from desk.orders import Leg, Order, Refused, Sale, Settings, charges, cost
 from desk.orders_size import FIVE_TIMES
 from desk.risk import Unrated
 
@@ -93,3 +94,26 @@ def _booked(root: Path, lines: tuple[Line, ...], pounds: Callable[[Fill], Decima
             out += f.quantity * f.price * fx
         made -= max(out - paid.get(symbol, Decimal(0)), Decimal(0))
     return made - fees - sum(paid.values(), Decimal(0))
+
+
+def _within_pot(
+    root: Path, order: Order, settings: Settings, at_work: Callable[[], Mapping[str, Decimal]]
+) -> None:
+    """NO BORROWING (his 29 Dec): refuses a buy whose cost, at the dearer of its close and live
+    price, with the cost of all held and working (at_work: book.working) on the three sides, passes
+    the pot: the desk's one capital and its realised profit or loss. A figure that cannot be told
+    refuses it, saying so."""
+    if settings.pot is None:
+        return
+    lines = tuple(dict.fromkeys((*TRADED, order.line)))
+    try:
+        free = settings.pot + _booked(root, lines, _pounds(root, lines))
+    except ValueError as unknown:  #: a rate not kept: never guessed
+        raise Refused(f"{order.order_id}: the pot cannot be counted: {unknown}") from unknown
+    free -= sum(at_work().values())
+    dearer = replace(order, price=max(order.price, order.market or order.price))
+    if (asks := cost(dearer, settings.fees)) > free:
+        raise Refused(
+            f"{order.order_id}: it costs {asks:.2f} pounds and {free:.2f} of the desk's pot is "
+            "free of what every side holds or has working: the desk never borrows"
+        )
