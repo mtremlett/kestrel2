@@ -330,8 +330,7 @@ def run(
     account a line, `closes` its prices) in whole shares, drift inside the band left alone;
     `rates` (PPM, pence a unit), `open_` (the market sat), `splits` (shares gained a share held) and
     `how` it trades default to pounds, always open, none, at the close; refused when a day holds
-    over the whole account or the money to buy it is not there; a day with no rate for a line held
-    or asked for, or a share under a penny, is refused by line."""
+    over the account or short of money, and, by line, on no rate or a share under a penny."""
     ones, how = np.ones(closes.shape, dtype=np.int64), how or AT_CLOSE
     rates, splits = (ones * PPM if rates is None else rates), (ones if splits is None else splits)
     sat = np.ones(closes.shape, dtype=np.bool_) if open_ is None else open_
@@ -340,8 +339,7 @@ def run(
     norate, bad = rates < 1, (weights < 0).any(axis=1) | (weights.sum(axis=1) > FULL)
     odd = (bad | (norate | thin).any(axis=1) | (splits != 1).any(axis=1)).tolist()
     told = [None] * len(closes) if how.decides is None else how.decides.tolist()
-    rows = _days(weights, pences, sat)
-    days = zip(rows, splits.tolist(), odd, marks.tolist(), told, strict=True)
+    days = zip(_days(weights, pences, sat), splits.tolist(), odd, marks.tolist(), told, strict=True)
     shares, cash, equity, held = [0] * closes.shape[1], capital, [], []
     asked = [0] * closes.shape[1]  #: of each line, when its market last sat
     for day, (row, split, rare, mark, decides) in enumerate(days):
