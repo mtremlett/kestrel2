@@ -741,16 +741,11 @@ docs/PLAN.md, neither this lane's; left to the runner.
 The judging takes `universe.WATCHLIST` beside `UNIVERSE`; a line of neither is still refused.
 Found, not fixed (RUNGS owns it): `lab/find_board.py` knows only `UNIVERSE`, so it will call a held
 line's find "pooled over a list" and not judge it; it needs `WATCHLIST` too.
-grid-week's held restart, his words "always go with recommended": restart the grid week job from
-current main, wait = restart + 7 days; runner ops and docs/PLAN.md, neither this lane's; left to
-the runner.
 
 ### 2026-12-29 — the hourly pairs command takes any held line (RB-1206)
 
 A symbol is looked up in the research list, then his held lines; the first match is the line. A
-name on neither is refused. grid-week's held restart, his words "always go with recommended":
-restart the grid week job from current main, re-date its wait to restart + 7 days. Runner ops and
-docs/PLAN.md, neither this lane's; not done, left to the runner.
+name on neither is refused.
 
 ### 2026-12-30 — a kept pooled line is read back only if marked by as many tries; grid-week restart
 
@@ -790,9 +785,16 @@ walks every London line of the desk's lists, the held VUAG included, not the res
 grid-london-paying-funds-kept-from-own-prices: only the writers in `test_one_price_door.py` may ask
 the archive, none GRID's; adding one loosens a guard. For DATA, built, not test-run, on
 `lane/grid-1230-165731-s7`; settle it against `keep_london_adjusted`, which writes the same names.
-grid-week, handed out again since ("always go with recommended"): not done, runner ops'.
 
 ### 2026-12-30 — which London funds are answered (card grid-london-funds-answered-are-counted)
 
 A London fund is a London line of the desk's lists paying no purchase tax (a share is refused by
 name). With no history database the command says it could not tell, never "none".
+
+### 2026-12-31 — a wave's report knows holding on his held lines (RB-1206); grid-week restart
+
+The report looks each kept line up on the research list and his held list, the two the grind walks.
+grid-week's restart, under his words "always go with recommended": not done here. Its wait of
+2026-12-06 is past, to become the restart date plus seven days (asked on 29 and 30 Dec too, those
+notes folded here); the job's clone is the runner's and docs/PLAN.md is closed to a lane. Options:
+reach past the claim, or leave both to runner ops (chosen).
