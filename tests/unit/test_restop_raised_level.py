@@ -23,8 +23,8 @@ RAISED, AGAIN = Decimal("43.75"), Decimal("44.5")
 TUE, WED = MON + timedelta(days=1), MON + timedelta(days=2)
 
 
-def _bar(on: Bar, *prices: str) -> Bar:
-    return Bar(on.day, *map(Decimal, prices), VOLUME)
+def _bar(on: Bar, opened: str, high: str, low: str, close: str) -> Bar:
+    return Bar(on.day, Decimal(opened), Decimal(high), Decimal(low), Decimal(close), VOLUME)
 
 
 @pytest.mark.parametrize(
