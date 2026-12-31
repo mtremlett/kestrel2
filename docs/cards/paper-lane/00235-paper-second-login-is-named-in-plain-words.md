@@ -1,4 +1,4 @@
-- [ ] **A second login at the broker is named to him as that, not as a dropped link** Part of RB-1236.
+- [x] **A second login at the broker is named to him as that, not as a dropped link** Part of RB-1236.
   Must be true: when the broker says another login has taken the session, the desk sends nothing on that answer, as now, and an evening with no record of the day says another login took the broker session.
   Seen failing: 31 Dec 2026, on main that answer from the broker is told to him as a dropped or silent link, so he is not told to close the other login.
   Done when: the test gives the desk the broker's second-login answer and finds the evening's words naming another login, and no word of a dropped link.
