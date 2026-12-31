@@ -347,11 +347,10 @@ def test_two_stops_on_one_ticker_rest_apart_by_side() -> None:
         _order("8", "SELL STP", "zoo-stop", "PreSubmitted", 10, str(paper.ZOO_CLIENT)),
     )
     both, _ = _read(ACCOUNTS, READY, *_account([FLAT], desk[0], desk[1], zoo[0], zoo[1]))
-    assert [o.ref for o in paper.stops_of(both, "AAPL", paper.DESK)] == ["desk-stop"]
-    assert [o.ref for o in paper.stops_of(both, "AAPL", paper.ZOO_CLIENT)] == ["zoo-stop"]
+    kept = [(o.ref, o.client) for o in both.orders]
+    assert kept == [("desk-stop", str(paper.DESK)), ("zoo-stop", str(paper.ZOO_CLIENT))]
     after, _ = _read(ACCOUNTS, READY, *_account([FLAT], desk[0], desk[1]))
-    assert [o.ref for o in paper.stops_of(after, "AAPL", paper.DESK)] == ["desk-stop"]
-    assert paper.stops_of(both, "SMGB", paper.DESK) == ()
+    assert [(o.ref, o.client) for o in after.orders] == kept[:1]
 
 
 def test_the_shares_a_sides_stop_is_for_have_one_home_used_by_the_restop_and_the_restart() -> None:
