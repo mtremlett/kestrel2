@@ -794,7 +794,7 @@ name). With no history database the command says it could not tell, never "none"
 
 The report looks each kept line up on the research list and his held list, the two the grind walks.
 The opening-range search reads a typed name by `grid_search.find`, so takes a held line too.
-grid-week's restart, under his words "always go with recommended": not done here. Its wait of
-2026-12-06 is past, to become the restart date plus seven days (asked on 29 and 30 Dec too, those
-notes folded here); the job's clone is the runner's and docs/PLAN.md is closed to a lane. Options:
-reach past the claim, or leave both to runner ops (chosen).
+grid-week's restart, under his words "always go with recommended": not done (asked 29 to 31 Dec).
+Its wait of 2026-12-06 is to become the restart date plus seven days; the job's clone is the
+runner's and docs/PLAN.md is closed to a lane, so (chosen, over passing the claim) runner ops.
+A kept London copy with no traded prices to hold it against is refused: "could not tell" (RB-1219).
