@@ -179,10 +179,10 @@ def _run(root: Path, now: datetime, *argv: str, **env: str) -> int:
 
 
 def _bare(root: Path, now: datetime, *argv: str, **env: str) -> int:
-    runs = root / "conformance"  #: today's order test made, unless a test keeps London's own
-    if argv == ("--preflight",) and not [*runs.glob("trades-london-*")]:
-        runs.mkdir(exist_ok=True)
-        (runs / f"trades-us-{now:%Y%m%d}-0000.csv").write_text("at,step\n", encoding="utf-8")
+    for market in conformance_tape.MARKETS if argv == ("--preflight",) else ():
+        (runs := root / "conformance").mkdir(exist_ok=True)
+        if not [*runs.glob(f"trades-{market}-*-1*")]:  #: today's made, unless a test keeps its own
+            (runs / f"trades-{market}-{now:%Y%m%d}-0000.csv").write_text("at,step\n", "utf-8")
     return command.main(argv, {"KESTREL2_DATA": str(root)} | env, lambda: now)
 
 
@@ -254,9 +254,9 @@ def test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_chec
         "email: no SMTP_ setting, his phone alone; the Gateway: it answered; the kill switch: off, "
         "and drilled today; the paper account: it is the desk's book; prices: 26 lines to trade on;"
         " the pound: a dollar is £0.800000, kept for the day from the price store; the order test: "
-        "the newest conformance run is 0 days old, of Mon 16 Nov; the tickets: none handed; "
-        "halts: none in force; the code: "
-        "commit abcdef0123 is on main, no file changed; "
+        "the newest conformance run is 0 days old, of Mon 16 Nov in London and the newest "
+        "conformance run is 0 days old, of Mon 16 Nov in New York; the tickets: none handed; "
+        "halts: none in force; the code: commit abcdef0123 is on main, no file changed; "
         "the last deep run: SIMCITY GREEN, 2026-11-16 07:15 UTC; "
         "the quality record: ok at 2026-11-16T07:15Z; "
         "the lines' checksums: 2 price databases whole; a canary bar across two sources: "

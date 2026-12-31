@@ -37,6 +37,14 @@ _NO_BAR = f"{_FIVE}a_line_with_no_bar_is_named_and_a_read_that_times_out_costs_o
 _UNBOOKED = f"{_FIVE}an_order_tests_unbooked_shares_are_booked_once_over_three_mornings"
 _ZOO = f"{_FIVE}a_zoo_rule_with_no_fresh_bar_says_it_judged_none"
 _INDEX = f"{_FIVE}an_index_far_under_its_average_refuses_no_daily_buy_of_the_desks"
+_PENCE = (
+    "tests/unit/test_rehearse_december_prices.py::test_a_close_told_in_pence_is_no_false_red_"
+    "and_a_store_a_hundred_times_out_still_is_red"
+)
+_SESSION = (
+    "tests/unit/test_rehearse_december_prices.py::test_prices_are_collected_for_the_session_"
+    "just_ended_and_the_monday_check_reads_them"
+)
 
 
 @dataclass(frozen=True)
@@ -69,7 +77,7 @@ DECEMBER = (
     ),
     Fault(9, "16 to 18 Dec: unbooked order-test shares left three mornings not clean", _UNBOOKED),
     Fault(10, "18 to 21 Dec: the loss limit could not be judged after a withheld day", _LEDGER),
-    Fault(11, "21 Dec: a price check went falsely red, pence set against pounds"),
+    Fault(11, "21 Dec: a price check went falsely red, pence set against pounds", _PENCE),
     Fault(
         12,
         "21 Dec: a sale was accepted and never filled, and London's order tests stopped",
@@ -83,7 +91,7 @@ DECEMBER = (
         "tests/unit/test_rehearse.py::test_a_rehearsal_counts_the_rounds_lost_while_the_"
         "price_store_is_locked_and_the_market_open",
     ),
-    Fault(15, "22 Dec: prices were collected for the wrong session"),
+    Fault(15, "22 Dec: prices were collected for the wrong session", _SESSION),
     Fault(
         16,
         "22 Dec: one undelivered phone message failed a round",
