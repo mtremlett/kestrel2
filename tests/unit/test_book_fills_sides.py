@@ -89,7 +89,8 @@ def test_one_sale_of_two_sides_shares_is_each_sides_own_part(tmp_path: Path) -> 
     book.send(tmp_path, broker, buy, room)
     broker.inject("A", 4)
     book_parts2.adopt(tmp_path, LINE, 4, Decimal(50), MON)
-    assert book_fills.shares_of(tmp_path, book.Side.ZOO) == {"A": 5}, "the stranger's left the zoo"
+    apart = [book_fills.shares_of(tmp_path, side)["A"] for side in book.Side]
+    assert apart == [10, 5, 0], "the sides do not add up to the fifteen, each its own"
     book.send(tmp_path, broker, orders.Sale("20251110-goflat-A", LINE, 15), room)
     sold = [side for f, side in book.holders(tmp_path) if f.quantity < 0]
     assert sold == [book.Side.DESK, book.Side.ZOO]
