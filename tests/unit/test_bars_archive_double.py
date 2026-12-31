@@ -14,6 +14,7 @@ from desk.lines import LINES
 from desk.store import Bar
 
 DAY = date(2026, 12, 8)
+ON_DAY = frozenset({(DAY, Decimal(2))})
 SPY = next(line for line in LINES if line.symbol == "SPY")
 
 
@@ -44,13 +45,15 @@ def test_an_archive_day_about_double_both_its_neighbours_is_not_kept(
 def test_a_day_not_yet_held_is_a_fault_and_the_rule_leaves_other_days_as_before(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The broker's price, a geared line, a restated stretch and a move that stays are kept."""
+    """The broker's price, a geared line, a stretch, a move that stays or is recorded: kept."""
     cases = [
         (SPY, bars.Source.ARCHIVE, ["25.92"], "12.02", 0),
         (SPY, bars.Source.IBKR, ["25.92"], "12.02", 1),
         (replace(SPY, leverage=3), bars.Source.ARCHIVE, ["25.92"], "12.02", 1),
         (SPY, bars.Source.ARCHIVE, ["6", "6.01"], "12.02", 2),
         (SPY, bars.Source.ARCHIVE, ["25.92"], "25.9", 1),
+        (replace(SPY, splits=ON_DAY), bars.Source.ARCHIVE, ["25.92"], "12.02", 1),
+        (replace(SPY, real_moves=ON_DAY), bars.Source.ARCHIVE, ["25.92"], "12.02", 1),
     ]
     for case, (line, source, closes, after, landed) in enumerate(cases):
         store = tmp_path / str(case) / bars.LIVE
