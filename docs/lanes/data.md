@@ -561,3 +561,13 @@ recommended": already recorded on 30 Dec as needing no rebuild, so nothing was b
 dividends in are left to the archive (the other option, asking them too, would ask for a price the
 broker does not give in that form). The broker-silence ruling handed again, under his "always go
 with recommended": already on main, so nothing was built.
+
+## 31 Dec: the night asks again about a traded line's dollar day nobody traded (RB-1108)
+"In dollars" is: not traded, not the broker's, and over the traded days either side by more than
+half the pound's rate (the other option, the audit's whole-rate test, leaves out leveraged lines,
+the five times Nasdaq fund among them). A day is stopped only when the broker's answer starts
+before it and lacks it. The ruling handed with this card, under his "always go with recommended"
+("held back: data-quality-broker-silence waits on operator"): its claim gap is the runner's and
+coordinator's to close (a `docs/FAILURE_PATTERNS.md` twin line naming `desk/backfill.py`, then
+`desk/backfill.py` and `tests/unit/test_backfill.py`, the fix reopened from 1b68873b); nothing of
+it is in this change.
