@@ -81,13 +81,14 @@ def holding(held: Sequence[Priced]) -> float:
 
 
 def _holdings(home: Path, span: str, names: Sequence[str]) -> dict[str, float]:
-    """Each VENUE-SYMBOL's holding figure over its sealed bars of the span; one whose prices
-    are not held has none."""
+    """Each VENUE-SYMBOL's holding figure over its sealed bars of the span, on the research list
+    or one of his lines; one whose prices are not held has none."""
     path = history_bars.database(home)
     if not bars.files(path)[bars.FIVE if span == bars.FIVE else bars.DAILY].is_file():
         return {}
     read = history_bars.reader(home, span, sealed=span == bars.DAILY)
-    listed = {f"{line.venue}-{line.symbol}": line for line in universe.UNIVERSE}
+    walked = (*universe.UNIVERSE, *universe.WATCHLIST)
+    listed = {f"{line.venue}-{line.symbol}": line for line in walked}
     got = {}
     for name in listed.keys() & set(names):
         try:
