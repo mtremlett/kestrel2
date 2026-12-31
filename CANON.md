@@ -94,7 +94,7 @@ a new rule replaces or merges one, or becomes a check. The first desk forgot 56 
 5. **Verify.** The inner loop is the fast check plus the card's tests; then push and read GitHub's whole check. Run the whole check on the PC only to chase a red.
 6. **Review.** An independent reviewer that never saw the reasoning, for every money-path and ladder change. Fix every blocking finding.
 7. **Commit** one logical change, prefixed `feat`, `fix`, `refactor`, `test`, `docs` or `chore`, saying what and why; **record** STATUS, PLAN, DECISIONS or FAILURE_PATTERNS.
-**Done** means: the whole check green on GitHub and its output read, tests seen failing first, the outcome seen where it lands (a job's real result, never its exit code), the box ticked, and a plain-English report. Never declare done without both.
+**Done** means: the whole check green on GitHub and its output read, tests seen failing first, the outcome seen where it lands (a job's real result, never its exit code) and read again on its date (pattern 42), the box ticked, and a plain-English report. Never declare done without both.
 
 ## A7. Prove the guard, never trust it
 A guard nobody has seen fail is a guard nobody has tested. **Every guard is driven
@@ -184,13 +184,13 @@ Every rule names its check. A lesson is done only when its gate exists and was s
   PR is its lane's next session, before any new box, after a pause or a restart too (10 Dec 13:08: eight new boxes
   began beside six blocked PRs); every landed desk/ or lab/ change gets a blind review. Check: `test_lanes.py` (the
   wait's words), `drive_reviewcarry`.
-- **Subtract first; a card names why it exists** (his 10 Dec). The runner, notes, drives and seats only shrink, with
-  no exception file; the runner restarts only onto new code swept green, never on a clock (his 11 Dec, `drive_restart`); a limit rises only beside his quoted words (`test_a_budget_limit_rises_only_beside_his_quoted_words`). A card's `evidence:` is a requirement the next outcome
-  step needs, his words, or a red record (a day that did not count, a failed job, a blocked ladder run, red main); the runner's code writes none, the card-writer session it starts under two READY does, bound by the same guard (`drive_cardsupply`); a finding is
-  one line under found, not fixed; a review lands as one PR of deletions and checks seen failing, never a notes file (pattern 9). Check: `test_every_rule_names_a_check_that_exists`.
-- **Measure the cause, then fix; ask how to do better unasked** (his 20 Dec, O574, standing): every stall, red or slow step a seat
-  or lane meets is timed and written as one row of the notes' speed ledger (cost, measured cause, root fix, status) before its fix is filed; a fix
-  naming no measured cause is a patch (pattern 33). Until every rung stands the runner changes only to remove a ledger row's stall. Check: `drive_cardsupply`, the stop hook (`hooks/stop_gate.py`).
-- **Every mistake becomes a check** (Cherny): the session that errs builds the check, and writes a line here only
-  when no line covers it. Short leash (Karpathy): small steps, each verified; at its hand-over line (`relay.py`) a seat writes, starts its own
-  successor session (never a scheduled task), then ends. An alarm starts a session, never only tells a seat (9 Dec; a paper day that did not count told an absent seat 14-16 Dec, so it starts its FIRST-LIGHT lane under any hold; a halt alike: the audit's RUNGS halt of 24 Dec stood six hours with no session): Check: `drive_cardsupply`, `drive_ladderrestart`, `drive_goalstarts`.
+- **Subtract first; a card names why it exists** (his 10 Dec). The runner, notes, drives and seats only shrink, with no exception file; the runner restarts only onto new code swept green, never on a clock (his 11 Dec,
+  `drive_restart`); a limit rises only beside his quoted words (`test_a_budget_limit_rises_only_beside_his_quoted_words`). A card's `evidence:` is a requirement the next outcome step needs, his words, or a red record (a day that did
+  not count, a failed job, a blocked ladder run, red main); the runner's code writes none and starts no card writer; a seat writes a card only for a piece in work (`drive_cardsupply`); a finding is one line under found, not fixed; a
+  review lands as one PR of deletions and checks seen failing, never a notes file (pattern 9); no desk-wide review starts before the last one's numbers are read (`hooks/guard.py`). Check: `test_every_rule_names_a_check_that_exists`.
+- **Measure the cause, then fix; ask how to do better unasked** (his 20 Dec, O574, standing): every stall, red or slow step a seat or lane meets is timed and its
+  cause shown before its fix is filed; the fix carries one number, its target, a reading date and the rule that takes it out if the number has not moved (pattern
+  33). The runner changes only to delete, or to mend a stopped trading day or red main. Check: `drive_cardsupply`, the stop hook (`hooks/stop_gate.py`).
+- **Every mistake becomes a check** (Cherny): the session that errs builds the check, and writes a line here only when no line covers it. Short leash (Karpathy): small steps, each verified; at its hand-over line (`relay.py`)
+  a seat writes, starts its own successor session (never a scheduled task), then ends. Only a real event starts a session: a paper day that did not count, or a halt, starts its builder under any hold (14-16 Dec, 24 Dec); a
+  count, a clock or a quiet hour starts none (pattern 43: 795 diagnosis sessions in the week to 31 Dec, 474 of 575 verdicts a false alarm): Check: `drive_cardsupply`, `drive_ladderrestart`, `drive_goalstarts`.
