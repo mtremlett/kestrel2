@@ -3,6 +3,7 @@
 [modules]
 "lab/real_bets.py" = "how many different bets a pot of books holds from their pairwise correlation, today and in a crash, told and never a vote"
 "lab/judge_pot.py" = "a named set of books judged as one pot on its later days: its luck against the ladder's mark, its yearly gain over the market at equal swing, and the share of drawn years inside a 20 per cent fall against 95 in 100"
+"lab/pot_books.py" = "the file of books the whole-pot test judges: the four-line holding's kept days beside the yardstick's moves over the same days, dividends in, the first half to weigh by, at true costs or twice, kept once"
 "lab/ablation.py" = "the ladder's ablation: each condition of a passing rule dropped in turn on the same days, and one whose days kept in earn no more than those it turned away, by two errors, named idle"
 "lab/share_holes.py" = "an answer judged on shares that still trade today: the companies of its list the store lacks, named and counted, its gain bounded by a full stop lost on each of their trades, and no paper trial while any is missing"
 "lab/share_universe.py" = "a published single-share list as it stood on a past day: the members that traded that day in name order, the members with no price that day named apart, no later price read"
