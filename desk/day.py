@@ -52,6 +52,7 @@ from desk.halt import Blocker
 from desk.lines import LINES, TRADED, Line
 from desk.orders import (
     BUYBACK,
+    Aged,
     Order,
     Refused,
     Sale,
@@ -188,13 +189,15 @@ def trade(
     market: Mapping[str, Sequence[Bar]] | None = None,
     judged: list[Judged] | None = None,
     handed: tickets.Handed | None = None,
+    aged: Mapping[str, Aged] | None = None,
 ) -> tuple[book.Sent, ...]:
     """The day's orders, after the market opens: each rule's decision on the session before; the
     sales first, then each buy sized from the book after the send before it. A line sold this
     morning is not bought again. A line the book is not the broker's on is refused its buy, and its
     sale where shares differ. Every signal has its answer, any not filled whole on the morning's
     list (halt.morning). Strangers go first, if set; killed buy nothing; the zoo, INCUBATE, handed
-    last. rates: pounds per unit. step: the round's. market: index bars. judged: gets the Judged."""
+    last. rates: pounds per unit. step: the round's. market: index bars. judged: gets the Judged.
+    aged: how old each live price is, for the gate; a line with none is not asked."""
     if lost := _stand_down(root, archive, broker, settings, tell):
         return _lost_round(root, archive, day, lost)
     _not_over(root, day)
@@ -209,7 +212,7 @@ def trade(
     _hand_back(judged, len(every), decided, dropped, killed)
     try:
         _buy_back(root, broker, settings, (day, tell), every, archive, rates, sent)
-        shown = (decided, due, archive, rates, sent, live, market)
+        shown = (decided, due, archive, rates, sent, live, market, aged)
         _orders(root, broker, settings, day, tell, killed, *shown)
         apart = (root, broker, (day, tell), due, archive, rates, sent)
         _apart(zoo, incubating, *apart, market, (handed, settings, live))
@@ -474,6 +477,7 @@ def _orders(
     sent: list[book.Sent],
     live: Mapping[str, Decimal] | None,
     market: Mapping[str, Sequence[Bar]] | None = None,
+    aged: Mapping[str, Aged] | None = None,
 ) -> None:
     """The sales, the zoo's yields (_yields), then the buys, each added to sent, live sizing it."""
     desks = book.own(root, book.positions(root), book.Side.DESK)  #: its shares alone, not the zoo's
@@ -499,9 +503,11 @@ def _orders(
             bar = archive[line := due[d.symbol]][-1]
             price = bar.close, rates[line.currency]
             args = (root, broker, d, line, price, settings, day, tell, watch, archive[line], sent)
-            now = (live or {}).get(d.symbol)
+            now, old = (live or {}).get(d.symbol), (aged or {}).get(d.symbol)
             made = book.intend(root, order_id_of(d), (d.strategy, d.symbol, d.day), bar)
-            buy = _barred(d) if d.strategy in killed else _buy(*args, now, waiting, thins, back)
+            buy = (
+                _barred(d) if d.strategy in killed else _buy(*args, now, waiting, thins, back, old)
+            )
             answer = _answer(root, day, buy)
             book.chain(root, made, answer)
             sent.append(answer)
@@ -580,12 +586,14 @@ def _buy(
     waiting: Callable[[], Mapping[str, int]] | None = None,
     thins: list[str] | None = None,
     back: Callable[[], Restart | str | None] | None = None,
+    aged: Aged | None = None,
 ) -> book.Sent:
     """One rule's buy, sized on its own side's holdings (book.side, as the send gates it) at the
-    line's last close and the day's rate, and its live price (market). Not bought, and said so: a
-    line held or sold this morning, or one no ISA can hold or no retail customer may buy
-    (rule_refusal): no trend or index filter the five's published rules do not name (his 18 Dec).
-    After a big fall the gate asks the restart rule (back); one that cannot be read buys nothing."""
+    line's last close and the day's rate, and its live price (market), whose age (aged) goes to
+    the gate. Not bought, and said so: a line held or sold this morning, or one no ISA can
+    hold or no retail customer may buy (rule_refusal): no trend or index filter the
+    five's published rules do not name (his 18 Dec). After a big fall the gate asks the restart rule
+    (back); one that cannot be read buys nothing."""
     now, name = book.positions(root), order_id_of(d)
     if no := rule_refusal(root, name, line, now, bars):
         return book.Sent(name, 0, *no)
@@ -598,6 +606,7 @@ def _buy(
         part = _part_of_room(standing(root, day))  #: half after his release of a big fall
         room_of = five_room(settings, d.day)
         order = size(d, line, *price, room_of, mine, market, traded, part=part)
+        order = replace(order, aged=aged)
     except Refused as refused:  #: the gate's answer, kept with the day's others
         return book.Sent(name, 0, str(refused), Blocker.GATE)
     except Disconnected as lost:  #: a resting buy not read: nothing is bought past it

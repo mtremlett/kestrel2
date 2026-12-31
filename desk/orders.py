@@ -133,6 +133,10 @@ def _whole(kind: str, order_id: str, shares: int) -> None:
         raise ValueError(f"{kind} {order_id}: {shares} is not a number of whole shares")
 
 
+#: how old a live price was when it was read, from the end of its bar, and that bar's width
+Aged = tuple[timedelta, timedelta]
+
+
 @dataclass(frozen=True)
 class Order:
     """An order to buy, at the price and rate it was sized at. Its stop is set before it
@@ -148,6 +152,8 @@ class Order:
     session: date | None = field(default=None, kw_only=True, compare=False)
     #: The live price when the order is sent (R-RUNNER-407); None where none was read.
     market: Decimal | None = field(default=None, kw_only=True, compare=False)
+    #: How old that live price was (RB-789), for the gate; None where its reader told no age.
+    aged: Aged | None = field(default=None, kw_only=True, compare=False)
     #: A limit order's price; None is a market order, as every order is today.
     limit: Decimal | None = field(default=None, kw_only=True)
     #: The limits size() cut its shares by; None on an order made any other way.
