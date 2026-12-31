@@ -19,6 +19,10 @@ from desk.running_notes import VENUES, Desk
 
 GATE_FAULTS = 15  #: the faults of December's eighteen the A-GATE asks the rehearsals to live
 _STEP = "tests/unit/test_running"  #: where the scenes of the desk's own step stand
+_DARK = (  #: the zoo's order with no gateway to take it, lived both ways the link is lost
+    "tests/unit/test_rehearse_december_zoo.py::test_a_zoo_order_the_gateway_cannot_take_is_"
+    "told_and_goes_at_the_next_round"
+)
 _LEDGER = (  #: one scene lives both ledger faults, 7 and 10
     "tests/unit/test_rehearse_december_ledger.py::test_a_ledger_sold_short_and_a_day_with_no_"
     "profit_are_told_and_the_other_line_still_trades"
@@ -45,7 +49,7 @@ class Fault:
 
 
 DECEMBER = (
-    Fault(1, "1 Dec: a zoo order failed, the gateway unable to connect"),
+    Fault(1, "1 Dec: a zoo order failed, the gateway unable to connect", _DARK),
     Fault(2, "4 Dec: two stops on one line stopped the rounds", _STOPS),
     Fault(
         3,
