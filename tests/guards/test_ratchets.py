@@ -325,6 +325,94 @@ def test_unused_definitions_never_rise() -> None:
     )
 
 
+#: the module families a folder walk imports by the start of their names: no line names them
+FOUND_BY_NAME = (
+    "desk/eponymous_",
+    "lab/block_",
+    "lab/judge_rung_",
+    "lab/rung_",
+    "lab/search_rule_",
+)
+#: what imports a module named in a string
+LOADERS = frozenset({"__import__", "import_module", "run_module"})
+
+
+def _module(path: str) -> str:
+    """The name a file is imported by: `lab/a.py` is lab.a, a package's `__init__.py` it."""
+    return path.removesuffix(".py").removesuffix("/__init__").replace("/", ".")
+
+
+@functools.cache
+def _wiring(path: str, source: str) -> tuple[frozenset[str], bool]:
+    """Every name one file imports, with the packages above it (an import statement, or a
+    loader called with a literal name; its import of itself is no use of it), and whether it
+    has an `if __name__ == "__main__"` block. Parsed once: main's files are mostly the tree's."""
+    tree = ast.parse(source)
+    names: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names += [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            up = path.split("/")[: -node.level] if node.level else []
+            home = ".".join([*up, *([node.module] if node.module else [])])
+            names += [home, *(f"{home}.{a.name}" for a in node.names)]
+        elif isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant):
+            called = getattr(node.func, "attr", getattr(node.func, "id", ""))
+            names += [str(node.args[0].value)] if called in LOADERS else []
+    found = {".".join(n.split(".")[:i]) for n in names for i in range(1, n.count(".") + 2)}
+    command = any(
+        isinstance(node, ast.If)
+        and {"__name__", "__main__"}
+        <= {str(getattr(n, "id", getattr(n, "value", ""))) for n in ast.walk(node.test)}
+        for node in tree.body
+    )
+    return frozenset(found - {_module(path)}), command
+
+
+def _unwired(files: dict[str, str]) -> list[str]:
+    """Each module of desk/ and lab/ that no module there imports, that is no command and no
+    folder walk finds, and that only tests import, or nothing does. A command (a `__main__`
+    block) may be started by something this cannot see, so it stays out of this guard."""
+    product = {p: s for p, s in files.items() if p.split("/")[0] in ROOT_DIRS}
+    wired = set().union(*(_wiring(p, s)[0] for p, s in product.items()))
+    alone = [
+        p
+        for p, s in sorted(product.items())
+        if _module(p) not in wired and not p.startswith(FOUND_BY_NAME) and not _wiring(p, s)[1]
+    ]
+    other = set().union(*(_wiring(p, s)[0] for p, s in files.items() if p == "check.py"))
+    if other & {_module(p) for p in alone}:
+        tests = (_wiring(p, s)[0] for p, s in files.items() if p.startswith("tests/"))
+        other -= set().union(*tests)
+    return [p for p in alone if _module(p) not in other]
+
+
+def test_modules_only_tests_use_never_rise() -> None:
+    """DONE DECLARED, NEVER READ (failure pattern 42): a module built, proven by its own test
+    and run by nothing (desk/lifecycle.py: a closure on a held line was never told). The
+    ratchet above counts any second mention of a name as use; this one asks for an import.
+    Not seen: a `__main__` module that nothing starts, or one imported and never called."""
+    planted = {
+        "desk/__init__.py": "",
+        "desk/only_tested.py": "X = 1\n",
+        "desk/nobody.py": "X = 1\n",
+        "desk/day.py": "from desk import a\nimport desk.b\nfrom . import c\n"
+        'import lab\n__import__("desk.d")\nif __name__ == "__main__":\n    a.run()\n',
+        **{f"desk/{n}.py": "X = 1\n" for n in ("a", "b", "c", "d")},
+        "lab/__init__.py": "",
+        "lab/block_x.py": "X = 1\n",
+        "tests/unit/test_a.py": "from desk import only_tested\n",
+    }
+    assert _unwired(planted) == ["desk/nobody.py", "desk/only_tested.py"]
+    _never_rise(
+        "modules of desk/ and lab/ that only tests use",
+        _unwired(_sources(_base(), USED_IN)),
+        _unwired(_sources(None, USED_IN)),
+        "A new module that only its tests use: wire it into the step that should call it, "
+        "or do not build it yet.",
+    )
+
+
 def test_constants_with_two_homes_never_rise() -> None:
     """SPRAWL, the second home (failure pattern 8): the same constant name assigned in two
     modules, which then disagree. A change may merge homes; it may not add one."""
