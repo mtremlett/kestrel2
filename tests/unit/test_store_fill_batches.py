@@ -39,21 +39,19 @@ def test_a_batch_is_as_many_pages_as_its_time_holds_and_a_small_one_far_fewer(
     tmp_path: Path,
 ) -> None:
     rig = Rig(tmp_path)
-    many = [line(f"T{n:03}") for n in range(70)]
-    rig.lines, rig.tiers, rig.pages = {(x.venue, x.symbol): x for x in many}, [set()], 20
+    many = [line(f"T{n:03}") for n in range(100)]
+    rig.lines, rig.tiers, rig.pages = {(x.venue, x.symbol): x for x in many}, [set()], 200
     for ln in many:
         rig.put(rig.long, "30m", ln, OLD)
         rig.put(rig.long, "daily", ln, NIGHT.date())
     rig.answer = lambda _: ()
     rig.run()
-    assert len(rig.asked) == 1200 and len({s for s, _ in rig.asked}) == 60 and rig.opens == [45]
+    assert len(rig.asked) == 8000 and len({s for s, _ in rig.asked}) == 40 and rig.opens == [45]
     rig.run(DAY_TIME)
-    assert (
-        len({s for s, _ in rig.asked}) == 1 and rig.opens[-1] == 5
-    )  # a first line over the size goes alone
+    assert len(rig.asked) == 200 and rig.opens[-1] == 5  # one line of 200 pages fits 222, not two
     rig.pages = 5
     rig.run(DAY_TIME)
-    assert len(rig.asked) == 30 and rig.opens[-1] == 5  # 33 pages fit six lines of five, not seven
+    assert len(rig.asked) == 220 and rig.opens[-1] == 5  # 222 pages fit 44 lines of five, not 45
 
 
 def test_every_newest_bar_ask_goes_out_before_any_older_history_ask(
