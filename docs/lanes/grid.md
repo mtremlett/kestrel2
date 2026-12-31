@@ -761,7 +761,6 @@ buy at a price the rule had already seen move. Options: (a) answer it and say so
 (b) refuse it (chosen: a verdict is not bent for scope); (c) a sterling cash fund and a rate at
 London's close, which needs data not held (RB-1219). Next-open and next-close rows are answered.
 
-
 ### 2026-12-30 — the hourly pairs read a typed name by the one finder; grid-week restart
 
 Options for `lab/grid_mtf_search.py`: (a) keep its own lookup first, `grid_search.find` after; (b)
@@ -794,6 +793,7 @@ name). With no history database the command says it could not tell, never "none"
 ### 2026-12-31 — a wave's report knows holding on his held lines (RB-1206); grid-week restart
 
 The report looks each kept line up on the research list and his held list, the two the grind walks.
+The opening-range search reads a typed name by `grid_search.find`, so takes a held line too.
 grid-week's restart, under his words "always go with recommended": not done here. Its wait of
 2026-12-06 is past, to become the restart date plus seven days (asked on 29 and 30 Dec too, those
 notes folded here); the job's clone is the runner's and docs/PLAN.md is closed to a lane. Options:
