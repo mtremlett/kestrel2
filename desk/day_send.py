@@ -11,7 +11,7 @@ from decimal import Decimal
 from itertools import pairwise
 from pathlib import Path
 
-from desk import book, halt, handpark, paper, placing, risk, trend
+from desk import book, halt, handpark, order_times, paper, placing, risk, trend
 from desk.book import _working as _working
 from desk.book_parts import retry_id
 from desk.broker import Broker, Report
@@ -136,6 +136,18 @@ def _unclear_trend(bars: Sequence[Bar]) -> str | None:
     return None
 
 
+def _minute(root: Path, order_id: str) -> tuple[tuple[datetime, ...] | None, datetime | None]:
+    """The moments the desk's own record gives for its orders sent, and now, for the send's order
+    rate; neither where no record is kept (a rehearsal). One not readable holds the order."""
+    try:
+        kept = (root / order_times.TIMES).exists()
+        went = tuple(order_times._firsts(root, "sent")["sent"].values()) if kept else None
+    except (OSError, ValueError) as unread:
+        words = f"{order_id}: not sent, the orders sent this minute cannot be counted: {unread}"
+        raise Stopped(Blocker.CARRIED, words) from unread
+    return went, None if went is None else datetime.now(UTC)
+
+
 def _send(
     root: Path,
     broker: Broker,
@@ -153,7 +165,8 @@ def _send(
     not agree on a line then read again as the book has it (book._disagreed, no one to tell): its
     fills are the answer's, under the id it went by (book_parts.retry_id, which says an -r1 for
     one the desk cancelled today), and the round's other lines go on. THE ROUND'S ONE CAP: once its
-    answers asked the broker MAX_ORDERS times (_asked), the order is CARRIED."""
+    answers asked the broker MAX_ORDERS times (_asked), the order is CARRIED; so is one the
+    minute's order rate holds (_minute)."""
     if _asked(round_) >= paper.MAX_ORDERS:
         words = f"{order.order_id}: not sent today, the round's {paper.MAX_ORDERS} orders spent"
         return book.Sent(order.order_id, 0, f"{words} (the step's time)", Blocker.CARRIED)
@@ -162,7 +175,10 @@ def _send(
 
     settings = replace(settings, pot=CAPITAL, apart=switched_on(root))  #: never the side's own pot
     try:
-        sent = book.send(root, broker, order, settings, tell, held, pounds, moves, traded)
+        rate = _minute(root, order.order_id)
+        sent = book.send(root, broker, order, settings, tell, held, pounds, moves, traded, *rate)
+        if sent.blocker is Blocker.GATE:  #: answered, not raised: the minute's rate alone
+            sent = replace(sent, blocker=Blocker.CARRIED)
     except Stopped as stopped:
         sent = book.Sent(order.order_id, 0, str(stopped), stopped.blocker)
     except Refused as refused:
