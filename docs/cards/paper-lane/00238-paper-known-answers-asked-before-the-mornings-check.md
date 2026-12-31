@@ -10,4 +10,4 @@
       risk: money;
       size: S;
       model: sonnet}
-  Called by: desk/running_say.py, which this card does not touch, so the function the rounds call keeps its name. The settled test in tests/unit/test_answers_start.py says evening and moves with this card to the morning's hours, keeping each thing it asks: one start a day, a failed start tried again, none in a daytime round, none in a rehearsal. The manifest's line says evening too.
+  Called by: the step that says the round's news, which this card does not touch, so the function the rounds call keeps its name. The settled test of that start says evening and moves with this card to the morning's hours, keeping each thing it asks: one start a day, a failed start tried again, none in a daytime round, none in a rehearsal. The manifest's line says evening too.
