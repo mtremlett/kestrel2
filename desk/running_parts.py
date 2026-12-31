@@ -45,8 +45,8 @@ FLAT_BY = timedelta(minutes=10)  #: before the close, an intraday test's share i
 
 def soak_held(root: Path, now: datetime) -> list[Sale]:
     """The sale owed of each share an intraday machinery test still holds on an open market: one
-    bought an earlier day at once, today's within FLAT_BY of the close; one id a day, so it is
-    never sent twice."""
+    bought an earlier day at once, today's within FLAT_BY of the close. One id a day for each
+    of the two, so neither is sent twice and the morning's never stands for the close's."""
     held = book.own(root, book.positions(root), book.Side.ZOO)
     names = day_send._holders(root, book.Side.ZOO)
     owed = list[Sale]()
@@ -55,8 +55,10 @@ def soak_held(root: Path, now: datetime) -> list[Sale]:
         hours = venues.open_at(line.venue, now)
         if name not in intraday.ZOO_RULES or held[line.symbol] <= 0 or hours is None:
             continue
-        if now < hours.close and (bought < now.date() or hours.close - FLAT_BY <= now):
-            oid = f"{now:%Y%m%d}-{name}-{line.symbol}-{hours.close:%H%M}S"
+        late = hours.close - FLAT_BY <= now
+        if now < hours.close and (late or bought < now.date()):
+            at = hours.close if late else hours.open
+            oid = f"{now:%Y%m%d}-{name}-{line.symbol}-{at:%H%M}S"
             owed.append(Sale(oid, line, held[line.symbol], session=now.date()))
     return owed
 

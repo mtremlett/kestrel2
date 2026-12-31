@@ -26,3 +26,6 @@ def test_a_test_share_held_from_an_earlier_day_is_owed_its_sale_once_the_market_
         oid = f"{bought:%Y%m%d}-zoo_stay-IITU-0805"
         book._record(root, [Fill("b.01", oid, "IITU", 1, Decimal(37), bought)])
         assert len(running_parts.soak_held(root, morning)) == owed, name
+    last = venues.hours("LSE", today).close - timedelta(minutes=3)
+    ids = [running_parts.soak_held(tmp_path / "old", at)[0].order_id for at in (morning, last)]
+    assert ids[0] != ids[1], "the morning's sale would stand for the close's after a new buy"

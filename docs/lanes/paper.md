@@ -795,6 +795,6 @@ no stop is sent. Check: `tests/unit/test_placing_part_fill.py`.
 Each fill keeps its rule and author credit (RB-489), not cut for length; New York stays one a
 fill. Named `fill <id> <id>`, so a line not taken goes again under its own name.
 ### 2026-12-29 — untried London kinds (RB-1115): a line is one: geared, dollars, else plain
-### 2026-12-31 — old test share: sold at the open, one id a day (option: retry at close)
+### 2026-12-31 — old test share sold at the open, under an id apart from the close sale's
 ### 2026-12-31 (answers start): real desk only; a failed start is retried next round (option:
 next evening, leaving the morning no run). Check: `tests/unit/test_answers_start.py`.
