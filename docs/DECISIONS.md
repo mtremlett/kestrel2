@@ -588,32 +588,6 @@ severity and lane. The report is kept in the runner's logs and summarised after 
 line as "audit: N findings (B blocking)". A blocking finding halts the lane it names until
 a session he starts looks at it. It counts against the 80% cap, and is skipped and logged at it.
 
-## 2026-11-13 — five lanes, and phase 3 begins alongside phase 2
-
-**His ruling**, chosen from options in chat at about 17:15 UK on 13 November: "Five lanes,
-phase 3 now (Recommended)". He decides the phase, so phase 3's work starts now, alongside
-phase 2. `BUDGET.json` keeps its phase; only the lab's ceiling moves (below).
-
-- **MONEY** finishes scenes 5 to 7.
-- **PAPER** (new) builds phase 3: the real paper-broker adapter behind the same interface
-  as `broker.Pretend`, stops resting at the broker, recovery from a restart, then the
-  morning and evening messages. Paper port 4002 only. The guard on 4001 stays, and
-  sessions are now also refused any shell command that names 4001.
-- **DATA** widens to the research universe (below), besides its book.
-- **GRID** (from the ladder) builds the fast grid engine. Its parity test against the
-  desk's engine on the golden data comes first (canon B2): it matches, or it is removed.
-- **RUNGS** (from the ladder) builds the rungs: a planted edge caught and a non-edge
-  rejected, luck correction counting every trial, in-sample and out-of-sample folds with
-  the worst fold reported, and plateaus over peaks (canon B6).
-
-No two lanes share a file. `manifest.toml` gives each lane its own heading over its
-modules, and `tests/guards/test_lanes.py` refuses a lane's branch that changes another's. A branch naming a lane the manifest does not know fails the check.
-
-**Driven.** Fifteen cases, in a copy whose main held the change. These were refused: rungs
-editing grid's module and its test, grid registering under rungs' heading, paper editing
-money's broker, money editing the lab, and the old ladder's branch. Rungs and paper each
-registering and writing their own module passed.
-
 ## 2026-11-13 — numpy, for the lab only
 
 **His ruling**, from options: "Allow numpy, research only (Recommended)". `numpy==2.1.3` is
@@ -3593,3 +3567,11 @@ Room: the 28 Nov tick note on rungs-rows-as-rules is removed; git keeps it.
 Check: gate: money-four-line-holding-is-bought-in-full
 
 His words, 30 Dec: "increase to 45,000": product_lines 40000 -> 45000 (3-money-paper). Room: the 8 Dec drive note on the measured ramp is removed; git keeps it.
+
+## 2026-12-31 - No session started by a count or a clock; done is read where it lands
+Review of 31 Dec (orders O919, O920). His words, 31 Dec 13:55: "when the review is complete, please start building the desk". No session is started by a count or a clock; a fix carries a number, a target, a reading date and an undo rule; done is read where it lands; no desk-wide review before 14 Jan.
+Options: change nothing; keep the lanes and add seven rules; stop building for ten days; two builders, a frozen machine and one page (chosen). Reason: registers/fable-review-2026-12-31.md in the notes, step 5.
+Also checked by the runner's `state/card-writers.hold`, read by cardsagent, and the notes' `hooks/guard.py`.
+Room: the 13 Nov entry "five lanes, and phase 3 begins" is removed, superseded by the later lane rulings; git keeps it.
+Check: tests/guards/test_guards.py::test_every_rule_names_a_check_that_exists
+Check: drive: drive_cardsupply
