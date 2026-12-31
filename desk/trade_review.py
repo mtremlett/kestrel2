@@ -1,13 +1,14 @@
 """One line of review for a closed paper trade, judged by code against its own rule."""
 
+from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import book, book_fills, book_parts2, intraday, lines, orders
-from desk.book_fills import RoundTrip
+from desk import book, book_parts2, intraday, lines, orders
+from desk.book_fills import RoundTrip, Side, _Held, _hold
 from desk.broker import Fill
 from desk.orders import Order, Sale
 
@@ -127,10 +128,19 @@ def of_trip(
 
 
 def closed(fills: Iterable[Fill]) -> Iterator[tuple[Fill, Fill, date]]:
-    """Each closed trade on the ledger, one side's own shares of a line from held to none
-    (book_fills.closings): its sale, its opening buy and the day it was opened."""
-    for sale, buy in book_fills.closings(fills):
-        yield sale, buy, buy.day
+    """Each closed trade on the ledger, one side's own shares of a line from held to none, told
+    apart as the book tells them (_hold): its sale, its opening buy and the day it was opened."""
+    state: _Held = ({}, Counter(), [])
+    opened = dict[tuple[str, Side], Fill]()
+    for fill in fills:
+        before = {side: state[1][fill.symbol, side] for side in Side}
+        _hold(state, [fill])
+        for side, was in before.items():
+            key = (fill.symbol, side)
+            if was <= 0:
+                opened[key] = fill
+            if was > 0 >= state[1][key]:
+                yield fill, opened[key], opened[key].day
 
 
 def _ruled_day(order_id: str) -> date | None:

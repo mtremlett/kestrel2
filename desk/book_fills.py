@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import operator
 from collections import Counter, deque
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -92,22 +92,6 @@ def _hold(state: _Held, new: Sequence[Fill]) -> _Held:
         shares[f.symbol, own] -= left  #: a buy's shares, or a sale past every side's on its own
         out.append((f, held.setdefault(f.symbol, Side.DESK)))
     return state
-
-
-def closings(ledger: Iterable[Fill]) -> Iterator[tuple[Fill, Fill]]:
-    """Each side's own trade on a line, from held to none: its sale and the buy that opened it,
-    each side's shares told apart as _hold tells them."""
-    state: _Held = ({}, Counter(), [])
-    opened: dict[tuple[str, Side], Fill] = {}
-    for fill in ledger:
-        keys = [(fill.symbol, s) for s in Side]
-        before = [state[1][key] for key in keys]
-        _hold(state, [fill])
-        for key, was in zip(keys, before, strict=True):
-            if was <= 0:
-                opened[key] = fill
-            if was > 0 >= state[1][key]:
-                yield fill, opened[key]
 
 
 def holders(root: Path) -> Sequence[tuple[Fill, Side]]:

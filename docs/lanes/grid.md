@@ -761,7 +761,6 @@ buy at a price the rule had already seen move. Options: (a) answer it and say so
 (b) refuse it (chosen: a verdict is not bent for scope); (c) a sterling cash fund and a rate at
 London's close, which needs data not held (RB-1219). Next-open and next-close rows are answered.
 
-
 ### 2026-12-30 — the hourly pairs read a typed name by the one finder; grid-week restart
 
 Options for `lab/grid_mtf_search.py`: (a) keep its own lookup first, `grid_search.find` after; (b)
@@ -791,10 +790,11 @@ the archive, none GRID's; adding one loosens a guard. For DATA, built, not test-
 A London fund is a London line of the desk's lists paying no purchase tax (a share is refused by
 name). With no history database the command says it could not tell, never "none".
 
-### 2026-12-31 — a wave's report knows holding on his held lines (RB-1206); grid-week restart
-
+### 2026-12-31 — held lines' holding (RB-1206); a file cut mid-line (RB-1239); grid-week
 The report looks each kept line up on the research list and his held list, the two the grind walks.
-grid-week's restart, under his words "always go with recommended": not done here. Its wait of
-2026-12-06 is past, to become the restart date plus seven days (asked on 29 and 30 Dec too, those
-notes folded here); the job's clone is the runner's and docs/PLAN.md is closed to a lane. Options:
-reach past the claim, or leave both to runner ops (chosen).
+The opening-range search reads a typed name by `grid_search.find`, so takes a held line too.
+A line with no newline is not read; only the next writer cuts it off (rewriting could lose all).
+grid-week's restart, under his words "always go with recommended": not done (asked 29 to 31 Dec).
+Its wait of 2026-12-06 is to become the restart date plus seven days; the job's clone is the
+runner's and docs/PLAN.md is closed to a lane, so (chosen, over passing the claim) runner ops.
+A kept London copy with no traded prices to hold it against is refused: "could not tell" (RB-1219).
