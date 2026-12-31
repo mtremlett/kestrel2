@@ -36,6 +36,8 @@ GATE_DRILL_DAYS = 30  #: a drill counts for this long (G2 (5))
 POT_RANGE = Path("judge", "pot_range.json")
 #: the cost of every paper fill but the zoo's beside the model's, as lab.slippage keeps it
 POT_COST = Path("desk", "fill_costs_pot.json")
+#: his signature of the six, one line of a day and his words, in his hand alone
+SIGNATURE = Path("a_gate_signature.txt")
 POT_COSTS = 2  #: the pot is judged paying at least this many times the true costs (G2 (3))
 #: the drills the A-GATE asks: those the full night rehearses, and the backup's restore
 GATE_DRILLS = (*(name for name, _ in DRILLS), "restore a backup")
@@ -160,10 +162,11 @@ def gate(
     today: date,
     pot: Criterion,
     predicted: Criterion | None = None,
+    signed: Criterion | None = None,
 ) -> Gate:
     """The six criteria (NORTH_STAR G2), each from its own record: the run of counted days, the
     day each drill was last kept and December's faults the rehearsals live. One with no record to
-    read is never met, and his signature never is."""
+    read is never met."""
     once = first_light.reached or first_light.after > 0  #: ten in a row, now or before
     one = Criterion("FIRST-LIGHT", once, first_light.says())
     sixty = Criterion(
@@ -173,9 +176,40 @@ def gate(
         f"{streak.SIXTY_COUNTED} of {streak.SIXTY} asked, the last {streak.SIXTY_LAST} all",
     )
     predicted = predicted or Criterion("paper as predicted", False, "its records were not read")
-    sign = Criterion("his signature", False, "his alone, no input meets it")
-    criteria = (one, sixty, pot, predicted, _drills(kept, lived, today), sign)
+    signed = signed or Criterion("his signature", False, "its record was not read")
+    criteria = (one, sixty, pot, predicted, _drills(kept, lived, today), signed)
     return Gate(criteria, sum(c.met for c in criteria))
+
+
+def _signature(lines: Sequence[str], today: date) -> tuple[bool, str]:
+    """Whether the record's lines are his signature by `today`, and why or why not."""
+    if len(lines) != 1:
+        return False, f"the record has {len(lines)} lines, one asked"
+    told, _, words = lines[0].partition(" ")
+    try:
+        on = date.fromisoformat(told)
+    except ValueError:
+        return False, f"not a day and his words: {lines[0]!r}"
+    if not words.strip():
+        return False, f"a day ({on}) and no words"
+    if on > today:
+        return False, f"its day ({on}) is still to come"
+    return True, f"signed {on}: {words.strip()}"
+
+
+def _signed(data: Path, today: date) -> Criterion:
+    """Criterion six, only ever read: one line, a day not after today and his words."""
+    met, path = False, data / SIGNATURE
+    try:
+        #: a mark some editors put first is not part of the line
+        text = path.read_text(encoding="utf-8-sig")  # bounded: one line, by hand
+    except FileNotFoundError:
+        why = "no record"
+    except UnicodeDecodeError:
+        why = "the record is not UTF-8 text"
+    else:
+        met, why = _signature(text.splitlines(), today) if text else (met, "the record is empty")
+    return Criterion("his signature", met, f"{why}; only he may write {path.name}")
 
 
 def _pot(listed: PotList | None, spoken: PotVerdict | None) -> Criterion:
@@ -368,7 +402,8 @@ def gate_now(data: Path, today: date) -> Gate:
     records = day.records(data / "desk")
     run = streak.count(records)
     fourth = _predicted(data, run, records)
-    return gate(run, drills_kept(data), lived, today, pot_judged(data), fourth)
+    kept, sixth = drills_kept(data), _signed(data, today)
+    return gate(run, kept, lived, today, pot_judged(data), fourth, sixth)
 
 
 def _say(head: str, passed: Sequence[str], cleared: frozenset[str], named: Sequence[str]) -> str:
