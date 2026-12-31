@@ -1,4 +1,4 @@
-- [ ] **The century study of the ten-month average that no program calls is deleted**
+- [x] **The century study of the ten-month average that no program calls is deleted**
   Root-blocker row RB-1238. Plan of 31 December, piece 8. The review of 31 December found the module of that study (97 lines) used by its own test alone, and says drop it. It is a command run by hand; no program of the desk or the runner runs it.
   Must be true: the module, its own test and its manifest line are gone, no file imports it, and nothing else changes. No money or truth test of another module is removed.
   Seen failing: on main at 47d007dcc the module is there.

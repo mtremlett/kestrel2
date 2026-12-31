@@ -713,10 +713,7 @@ restart + 7 days; runner ops and docs/PLAN.md, neither this lane's; left to the 
 
 ### 2026-12-29 — both dips already walk as waves; the named check now holds it
 
-`grid_connors.CONNORS_WAVES` (#8927) met this box on main, so only the check lands; seen red with
-a wave removed and with a range starting at the book's own number. grid-week's held restart, his
-words "always go with recommended": restart the grid week job from current main, re-date its wait
-to restart + 7 days. Runner ops and docs/PLAN.md, neither this lane's; not done, left to the runner.
+`grid_connors.CONNORS_WAVES` (#8927) met it on main: only the check lands, seen red both ways.
 
 ### 2026-12-29 — the opening-range search is out the same day
 
@@ -725,16 +722,12 @@ does not have), or decide out one bar early so the sale fills at the last bar's 
 second, timed by the scheduled close. Where a day's prices stop early it fills at the next
 stored open, overnight loss included, as a live desk could not have known to sell sooner. A day with no bar inside a range buys nothing on it. A half-day
 ends at its own close; quarter hours outside the session are left out. A line
-the walk had finished is searched by `python -m lab.grid_orb_search SYMBOL`. grid-week's held
-restart, his words "always go with recommended": restart the grid week job from current main,
-re-date its wait to restart + 7 days. Runner ops and docs/PLAN.md, neither this lane's; not done.
+the walk had finished is searched by `python -m lab.grid_orb_search SYMBOL`.
 
 ### 2026-12-30 — the three line searches take a held line (RB-1206); grid-week restart
 
 Met on main already (#9041, #9044, #9092); only the box's named check was missing, and it is
-added. Ruling taken for him, his words "always go with recommended": restart the grid week
-job from current main, re-date grid-week's wait to restart + 7 days. Not done: runner ops and
-docs/PLAN.md, neither this lane's; left to the runner.
+added.
 
 ### 2026-12-30 — finds on his held lines are judged, researched or not (RB-828)
 
@@ -744,8 +737,7 @@ line's find "pooled over a list" and not judge it; it needs `WATCHLIST` too.
 
 ### 2026-12-29 — the hourly pairs command takes any held line (RB-1206)
 
-A symbol is looked up in the research list, then his held lines; the first match is the line. A
-name on neither is refused.
+The research list first, then his held lines; a name on neither is refused.
 
 ### 2026-12-30 — a kept pooled line is read back only if marked by as many tries; grid-week restart
 
@@ -790,11 +782,19 @@ the archive, none GRID's; adding one loosens a guard. For DATA, built, not test-
 A London fund is a London line of the desk's lists paying no purchase tax (a share is refused by
 name). With no history database the command says it could not tell, never "none".
 
-### 2026-12-31 — a wave's report knows holding on his held lines (RB-1206); grid-week restart
-
+### 2026-12-31 — held lines' holding (RB-1206); a file cut mid-line (RB-1239); grid-week
 The report looks each kept line up on the research list and his held list, the two the grind walks.
 The opening-range search reads a typed name by `grid_search.find`, so takes a held line too.
+A line with no newline is not read; only the next writer cuts it off (rewriting could lose all).
 grid-week's restart, under his words "always go with recommended": not done (asked 29 to 31 Dec).
 Its wait of 2026-12-06 is to become the restart date plus seven days; the job's clone is the
 runner's and docs/PLAN.md is closed to a lane, so (chosen, over passing the claim) runner ops.
 A kept London copy with no traded prices to hold it against is refused: "could not tell" (RB-1219).
+
+### 2026-12-31 — the one book takes decision days (RB-657); grid-week restart
+
+Told `How.decides`, a day each, the book sets every line to its stated share on a decision day and
+trades nothing on the others. Chosen: a line whose market is shut on a decision day waits for the
+next one (over carrying the order to its next open day); with fixed sums, a decision day brings each
+line back to its part of the starting capital. No card says decision days yet: before one does,
+`judge_traded._in_dollars` must slice them and `judge_parity` follow them.

@@ -6,6 +6,7 @@ three stops (`presets.STOP_BLOCKS`): bought at the open of the bar after the one
 sold alike, each leg paying the desk's cost table for a pound line (`judge_book.Costs`) on the paper
 desk's capital. A setting's rows are one line of the file, written as it ends, so a stopped search
 called again carries on from the first setting the file lacks and ends with an unbroken one's rows.
+A last line cut short (RB-1239) is not read, and is cut off before the next is written.
 A bar of the sealed last year (`history_bars.SEALED_TO`) is refused, and no bar of it is read.
 Hourly bars are searched alike (RB-995), an hour by the day it starts; a year is counted in the
 days the bars cover, its Sharpe in the bars those days make."""
@@ -17,7 +18,7 @@ import json
 import os
 import sys
 import time as timer
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -249,18 +250,28 @@ def _rows(family: str, bars: Sequence[Priced], settings: Sequence[tuple[int, ...
     ]
 
 
+def whole_lines(file: Path) -> Iterator[str]:
+    """A kept file's lines that were written to their end: one cut short is not given."""
+    with file.open(encoding="utf-8", newline="\n") as lines:
+        yield from (line for line in lines if line.endswith("\n"))
+
+
 def _read(file: Path, key: str) -> list[Row]:
     """The rows the file holds; one written for other bars or another family is refused."""
-    if not file.is_file():
-        file.write_text(json.dumps(key) + "\n", encoding="utf-8")
-    with file.open(encoding="utf-8") as lines:
-        if (head := json.loads(next(lines))) != key:
-            raise ValueError(f"{file}: written for {head}, not {key}: carry on refused")
-        return [
-            Row(tuple(s), stop, tuple((b, d, Decimal(p), _price(g)) for b, d, p, g in t), *rest)
-            for line in lines
-            for s, stop, t, *rest in json.loads(line)
-        ]
+    first = json.dumps(key) + "\n"
+    if not file.is_file() or (
+        file.stat().st_size < len(first)
+        and first.startswith(file.read_text(encoding="utf-8"))  # bounded: under a line
+    ):
+        file.write_text(first, encoding="utf-8")
+    lines = whole_lines(file)
+    if (head := next(lines, None)) is None or json.loads(head) != key:
+        raise ValueError(f"{file}: not written for {key}: carry on refused")
+    return [
+        Row(tuple(s), stop, tuple((b, d, Decimal(p), _price(g)) for b, d, p, g in t), *rest)
+        for line in lines
+        for s, stop, t, *rest in json.loads(line)
+    ]
 
 
 def _price(text: str | None) -> Decimal | None:
@@ -303,6 +314,10 @@ def search(
     key = f"{family} {hashlib.sha256(repr(tuple(bars)).encode()).hexdigest()}"
     done = {row.setting for row in _read(file, key)}
     left = [s for s in settings if tuple(s) not in done][:most]
+    if left:  # only a writer cuts: another's line may still be being written
+        with file.open("rb") as kept:
+            end = sum(len(line) for line in kept if line.endswith(b"\n"))
+        os.truncate(file, end)
     started = timer.monotonic()
     for at in range(0, len(left), TOGETHER):
         made = _rows(family, bars, left[at : at + TOGETHER])
