@@ -1,5 +1,4 @@
 # The paper lane
-
 The paper lane's own decisions, each a dated `###` entry saying what was decided, the
 options, why, and the evidence; newest last. Only this lane's scribe writes here, so no
 other lane's pull request touches these lines. Held to a size a session reads whole
@@ -8,7 +7,6 @@ settled entries into one short summary entry; git keeps every word.
 
 ## Decisions
 ### 2026-11-13 — the paper account is read, never written, and only if it is a paper one
-
 **Decided**, by the lane as the desk's mentor (no one watching), for the first box of its
 book: the desk's one door to the paper broker (`desk/paper.py`) reads the account's
 holdings and resting orders and names every difference from the desk's book. It sends the
@@ -68,7 +66,6 @@ break written less than a second after the last, to a file of the same size, can
 old code from Python's cache and report the wrong result; the breaks were run again with
 the cache off before these numbers were written.
 ### 2026-11-13 — each line as the broker lists it: asked each time, pence and pounds, and a line it does not list
-
 **Decided**, by the lane as the desk's mentor (no one watching), for the next box of its
 book: the desk asks the paper broker how it lists each of the twenty lines
 (`desk/listing.py`) and gets back, for each, the broker's own number for the line, the
@@ -798,3 +795,6 @@ fill. Named `fill <id> <id>`, so a line not taken goes again under its own name.
 
 ### 2026-12-31 (answers start): real desk only; a failed start is retried next round (option:
 next evening, leaving the morning no run). Check: `tests/unit/test_answers_start.py`.
+
+### 2026-12-31: a late closing price still gets its review (RB-795). Chosen: every closed
+trade not yet told, older ones once too (option: a few days back, losing longer waits).
