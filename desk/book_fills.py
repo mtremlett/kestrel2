@@ -72,47 +72,84 @@ def _side(order_id: str) -> Side:
     return Side(kind(order_id))
 
 
-_Held = tuple[dict[str, Side], Counter[tuple[str, Side]], list[tuple[Fill, Side]]]
+Parts = tuple[tuple[Side, int], ...]  #: whose shares one fill moves: each side's, signed
+_Held = tuple[
+    dict[str, Side],
+    Counter[tuple[str, Side]],
+    list[tuple[Fill, Side]],
+    Counter[tuple[str, Side]],
+    list[tuple[Fill, Parts]],
+]
+
+
+def _take(shares: Counter[tuple[str, Side]], f: Fill, own: Side) -> Parts:
+    """One fill on the shares held, its own side's first: a sale takes shares held (past its
+    side's it takes the others', as go flat's), a buy first repays a side held below none (a
+    short's buy-back). Each side's part of it, the rest on its own."""
+    way, left = 1 if f.quantity < 0 else -1, -f.quantity
+    moved = Counter[Side]()
+    for s in sorted(Side, key=lambda s: s is not own):
+        took = way * min(abs(left), max(way * shares[f.symbol, s], 0))
+        shares[f.symbol, s], left = shares[f.symbol, s] - took, left - took
+        moved[s] -= took
+    shares[f.symbol, own] -= left  #: a buy's shares, or a sale past every side's on its own
+    moved[own] -= left
+    return tuple((s, n) for s, n in moved.items() if n)
 
 
 def _hold(state: _Held, new: Sequence[Fill]) -> _Held:
     """The holders' state carried on over fills: each line's side, each side's own shares of it (a
-    fill's by its id, a stop's sale by its buy's; a sale past its side's shares takes the others',
-    as go flat's; a buy first repays a side held below none, as a short's buy-back), and each fill's
-    side."""
-    held, shares, out = state
+    fill's by its id, a stop's sale by its buy's; _take), each fill's line's side, and the same
+    for the day's money and worth, where a stranger's shares adopted onto a held line are the
+    holder's: whose part of each fill that is."""
+    held, shares, out, days, parts = state
     for f in new:
         if f.quantity > 0 and sum(shares[f.symbol, s] for s in Side) <= 0:
             held[f.symbol] = side_of(f.order_id)
-        own, left = side_of(f.order_id), -f.quantity
-        way = 1 if left > 0 else -1  #: a sale takes shares held, a buy repays shares owed
-        for s in sorted(Side, key=lambda s: s is not own):
-            took = min(abs(left), max(way * shares[f.symbol, s], 0))
-            shares[f.symbol, s], left = shares[f.symbol, s] - way * took, left - way * took
-        shares[f.symbol, own] -= left  #: a buy's shares, or a sale past every side's on its own
+        own = side_of(f.order_id)
+        _take(shares, f, own)
+        if f.order_id.split("-")[1:2] == ["stranger"]:  #: book_parts2.adopt's
+            first = held.get(f.symbol, own)
+            owning = (s for s in (first, *Side) if days[f.symbol, s] > 0)
+            own = next(owning, own)
+        parts.append((f, _take(days, f, own)))
         out.append((f, held.setdefault(f.symbol, Side.DESK)))
     return state
 
 
 def holders(root: Path) -> Sequence[tuple[Fill, Side]]:
-    """Each fill of the ledger with the side that held its line: a buy's own, and a sale's (the
-    zoo's yield, go flat, a stop) that of the line's last buy before it, so a side's cash and
-    its holdings' worth always split by one key. Only a buy that opens a line sets its side: shares
-    adopted onto a held line (a stranger's) stay its holder's; a line with no buy is the desk's.
-    Carried on over the fills new since the last asking, never read again from the first."""
-    return _holding(root)[2]
+    """Each fill of the ledger with the side its shares are: a buy's sender's, and a sale's (the
+    zoo's yield, go flat, a stop) the side whose shares it sells, so a side's cash and its
+    holdings' worth always split by one key. One sale of two sides' shares comes once for each.
+    Shares a stranger's buy adds to a held line are its holder's."""
+    return [(f, s) for f, parts in _holding(root)[4] for s, _ in parts]
 
 
 def _holding(root: Path) -> _Held:
     """The holders' state over the whole ledger (_hold), carried on from its last asking."""
-    return _summed(("holders", root), fills(root), lambda f: _hold(({}, Counter(), []), f), _hold)
+
+    def fresh(ledger: tuple[Fill, ...]) -> _Held:
+        return _hold(({}, Counter(), [], Counter(), []), ledger)
+
+    return _summed(("holders", root), fills(root), fresh, _hold)
 
 
 def owners(root: Path, upto: date = date.max, counted: int | None = None) -> dict[str, Side]:
-    """The side of each line, by the last buy's among the fills dated by upto (the first counted
-    of them, if given)."""
-    seen = [(f, s) for f, s in holders(root) if f.day <= upto][:counted]
+    """The side of each line, by the last buy's that opened it, among the fills dated by upto (the
+    first counted of them, if given): the one owner a holding gap is named by."""
+    seen = [(f, s) for f, s in _holding(root)[2] if f.day <= upto][:counted]
     return {f.symbol: s for f, s in seen}
+
+
+def shares_of(
+    root: Path, one: Side, upto: date = date.max, counted: int | None = None
+) -> Counter[str]:
+    """One side's own shares of each line at a day's end (of counted, the first fills), by the
+    same parts its money is made of, so the sides add up to the whole."""
+    held = Counter[str]()
+    for f, parts in [p for p in _holding(root)[4] if p[0].day <= upto][:counted]:
+        held[f.symbol] += dict(parts).get(one, 0)
+    return held
 
 
 def side(root: Path, held: Mapping[str, int], order_id: str) -> dict[str, int]:
@@ -172,27 +209,37 @@ def dealt(
     if len(old) < counted:
         raise ValueError(f"the ledger holds {len(old)} fills by {last}, fewer than the {counted}")
     fresh = old[counted:] + [fill for fill in ledger if last < fill.day <= day]
-    held = {f.execution_id: s for f, s in holders(root)}
+    sided = {f.execution_id: dict(parts) for f, parts in _holding(root)[4]}
     mine = [
-        f for f in fresh if (only is None or held[f.execution_id] is only) and f.symbol not in gone
+        (f, f.quantity if only is None else sided[f.execution_id].get(only, 0))
+        for f in fresh
+        if f.symbol not in gone
     ]
-    return _moved(_priced(root, lines, mine), mine, Decimal(0), Charges(*(Decimal(0),) * 5))
+    mine = [(f, shares) for f, shares in mine if shares]
+    priced = _priced(root, lines, [f for f, _ in mine])
+    return _moved(priced, mine, Decimal(0), Charges(*(Decimal(0),) * 5))
 
 
 def _moved(
     pounds: Callable[[Fill, int], tuple[Decimal, Charges] | None],
-    ledger: Iterable[Fill],
+    moved: Iterable[tuple[Fill, int]],
     cash: Decimal,
     costs: Charges,
 ) -> tuple[Decimal, Charges]:
-    """The fills' sales less buys and every cost, in pounds, added to cash and costs so far; a
-    fill owed its rate is left out (_rate_owed names it), never priced at a guess."""
-    for fill in ledger:
-        if (priced := pounds(fill, abs(fill.quantity))) is None:
+    """The sales less buys and every cost, in pounds, of the shares of each fill given (signed,
+    with the fill's share of its costs), added to cash and costs so far; a fill owed its rate is
+    left out (_rate_owed names it), never priced at a guess."""
+    for fill, shares in moved:
+        if (priced := pounds(fill, abs(shares))) is None:
             continue
         value, fee = priced
-        cash, costs = cash + (value if fill.quantity < 0 else -value), costs + fee
+        cash, costs = cash + (value if shares < 0 else -value), costs + fee
     return cash, costs
+
+
+def _whole(ledger: Iterable[Fill]) -> Iterable[tuple[Fill, int]]:
+    """Each fill with all its shares (_moved)."""
+    return ((f, f.quantity) for f in ledger)
 
 
 def _priced(
@@ -387,7 +434,7 @@ def interest(
         cash, costs, total = was.cash, was.costs, was.total
         turns = [start, *sorted(d for d in due if start < d <= last), end] if start < end else []
         for day, until in pairwise(turns):
-            cash, costs = _moved(pounds, due.pop(day, ()), cash, costs)
+            cash, costs = _moved(pounds, _whole(due.pop(day, ())), cash, costs)
             earned = max(capital + cash - costs.total, Decimal(0)) * annual / 365
             for _ in range((until - day).days):
                 total += earned
@@ -397,7 +444,7 @@ def interest(
     def fresh(ledger: tuple[Fill, ...]) -> _Earned:
         """From the day before first, with the cash the fills before it left, by their days."""
         before = sorted((f for f in ledger if f.day < first), key=lambda f: f.day)
-        cash, costs = _moved(_priced(root, known, before), before, Decimal(0), _NONE)
+        cash, costs = _moved(_priced(root, known, before), _whole(before), Decimal(0), _NONE)
         begun = _Earned(first - timedelta(days=1), cash, costs, Decimal(0), {})
         due = [f for f in ledger if f.day >= first]
         if (summed := more(begun, due)) is not None:
