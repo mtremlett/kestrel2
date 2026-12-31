@@ -1162,7 +1162,7 @@ check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1,
       {id: paper-review-adds-up-a-buys-part-fills; outcome: fl; goal: FL; files: desk/trade_review.py, tests/unit/test_trade_review_parts.py; evidence: his-2026-12-25; check: tests/unit/test_trade_review_parts.py::test_a_buy_filled_in_two_parts_is_judged_at_its_whole_size}
 - [x] **An order test killed part-way is never counted as that day's order test done, because its record earns the counted name only when the run ends clean** (root-blocker row 811)
       {id: paper-order-test-record-counts-only-once-ended; outcome: fl; goal: FL; files: desk/conformance.py, desk/conformance_tape.py, desk/running_parts.py, tests/unit/test_command_order_test_died.py; evidence: his-2026-12-19; check: tests/unit/test_command_order_test_died.py::test_an_order_test_killed_part_way_is_not_counted_as_done}
-- [ ] **A rehearsal never counts a fill the paper account already had when it began as its own** Part of RB-1165.
+- [x] **A rehearsal never counts a fill the paper account already had when it began as its own** Part of RB-1165.
   Must be true: the rehearsal notes every fill the account already reports at its start, and nothing it does afterwards counts one of them as its own; a fill made after the start still counts.
   Seen failing: on 29 December 2026 the weekday rehearsal could not start Tuesday to Friday, because the desk would take the day's earlier fills for the rehearsal's own.
   Done when: the test named in check: begins a rehearsal with one old fill on the account, adds a new one during its first step, and the rehearsal's broker reports the new one alone.
