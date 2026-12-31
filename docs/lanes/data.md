@@ -617,3 +617,7 @@ A recorded move whose day holds no bar cannot be compared. Options: leave it out
 count it beside the row as "not known" (chosen: a short database must not read as agreeing).
 The ruling handed again under his standing ruling "always go with recommended" (the broker-silence
 gap): already met on main, pattern 15 names `desk/backfill.py`; nothing reopened.
+
+## 31 Dec: a batch sized at 400 pages a minute (data-store-fill-batch-sized-at-the-pace)
+Options: keep 60, or 400, below every full batch of 30-31 Dec (chosen). No guard moves. The
+broker-silence ruling handed again, his "always go with recommended": already met on main.
