@@ -2,7 +2,7 @@
 
 A fund whose issuer says it pays nothing (PAYS_NOTHING, the issuer's own words and the day they
 were read) has them already: its traded prices. Any other is answered only on prices kept
-with dividends in, and one with neither is refused by name, never guessed.
+with dividends in and in step with its traded ones, else refused by name, never guessed.
 `python -m lab.card_london [FUND ...]` counts those answered, every London fund when none is
 named, names each other with its reason, and writes nothing."""
 
@@ -34,6 +34,9 @@ PAYS_NOTHING: dict[str, tuple[str, date]] = {
     # sgln-ishares-physical-gold-etc-fund-fact-sheet-en-gb.pdf
     "SGLN": ("Use of Income : No Income", date(2026, 12, 30)),
 }
+#: a kept copy may lack this many traded days, and sit this many times from the traded price
+#: (further is pence read as pounds)
+DAYS_MAY_LACK, TIMES_APART = 5, 10
 
 
 def keep(home: Path) -> None:
@@ -74,7 +77,32 @@ def bars(fund: str, door: Door) -> Sequence[Bar]:
         raise ValueError(f"{missing}: {why}") from why
     if not kept:
         raise ValueError(missing)
+    _in_step(fund, kept, listed[fund], door)
     return list(kept)
+
+
+def _in_step(fund: str, kept: Sequence[Bar], line: Line, door: Door) -> None:
+    """ValueError unless the kept copy keeps step with the fund's traded prices (RB-1219)."""
+    unknown = f"{fund}: could not tell its kept copy is in step, its traded prices are not held"
+    traded = getattr(door, "traded", None)
+    if not traded:
+        raise ValueError(unknown)
+    try:
+        plain = traded(line)
+    except ValueError as why:
+        raise ValueError(f"{unknown}: {why}") from why
+    last = kept[-1]
+    then = [bar.close for bar in plain if bar.day <= last.day]
+    if not then:
+        raise ValueError(unknown)
+    held = {bar.day for bar in kept}
+    lacks = sum(bar.day >= kept[0].day and bar.day not in held for bar in plain)
+    if lacks > DAYS_MAY_LACK:
+        raise ValueError(f"{fund}: its kept copy lacks {lacks} days its traded prices hold")
+    if last.close > then[-1] * TIMES_APART or then[-1] > last.close * TIMES_APART:
+        raise ValueError(
+            f"{fund}: its kept price {last.close} is over ten times from the traded {then[-1]}"
+        )
 
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
