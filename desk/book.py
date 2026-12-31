@@ -202,7 +202,8 @@ def send(
     shares agree; every other line trades. Kill switch on: nothing is sent; a halt: no buy. Every
     refusal names its blocker (Stopped). A place that fails unknown pulls the kill switch; one that
     disagrees halts buying and is told (tell). The gate refuses a buy past a limit given (None
-    checks nothing, save on a buy of the desk's own by the day's send: _all_given). Ten orders in the last minute, given or kept by the send, hold the next."""
+    checks nothing, save on the desk's own buy by the day's send: _all_given). Ten orders in the
+    last minute, given or kept by the send, hold the next."""
     path = root / "sent_moments.csv"
     held = _held(order, _moments(path) if sent is None and now else sent, now)
     judged = partial(collect, lines=(*TRADED, order.line), settings=settings, tell=tell)
