@@ -3,7 +3,7 @@ for the pot (no borrowing) and for the five-times funds' share of it. desk.book'
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from decimal import Decimal
 from pathlib import Path
 
@@ -47,10 +47,13 @@ def _pounds(root: Path, lines: tuple[Line, ...]) -> Callable[[Fill], Decimal]:
     return pounds
 
 
-def _five_times(root: Path, order: Order | Sale) -> Decimal | None:
-    """The pounds paid for the five-times funds held on every side (his 22 Dec), for a five-times
-    buy alone (else None). A held line the master does not list refuses the buy: whether it is
-    five-times cannot be told."""
+def _five_times(
+    root: Path, order: Order | Sale, at_work: Callable[[], Mapping[str, Decimal]]
+) -> Decimal | None:
+    """The pounds paid for the five-times funds held on every side (his 22 Dec), and those of the
+    five-times buys still at work (at_work: book.working), for a five-times buy alone (else None).
+    A held line the master does not list refuses the buy: whether it is five-times cannot be
+    told."""
     if isinstance(order, Sale) or order.line.leverage < FIVE_TIMES:
         return None
     lines = tuple(dict.fromkeys((*TRADED, order.line)))
@@ -64,7 +67,9 @@ def _five_times(root: Path, order: Order | Sale) -> Decimal | None:
         for buy, shares in _held_buys(root)
         if leverage[buy.symbol] >= FIVE_TIMES
     )
-    return sum(held, Decimal(0))
+    kept = levels(root)
+    working = (pounds for name, pounds in at_work().items() if f"{name}-five" in kept)
+    return sum((*held, *working), Decimal(0))
 
 
 def _booked(root: Path, lines: tuple[Line, ...], pounds: Callable[[Fill], Decimal]) -> Decimal:

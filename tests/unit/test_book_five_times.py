@@ -46,3 +46,15 @@ def test_the_one_send_refuses_a_five_times_buy_that_takes_them_all_past_five_per
     assert book.send(tmp_path, broker, sale, ROOM, standing=CALM).filled == 1
     with pytest.raises(Stopped, match="F5 is not listed"):  #: its leverage cannot be told
         book.send(tmp_path, broker, _order("h-0", HELD, 1), ROOM, standing=CALM)
+
+
+def test_a_five_times_buy_still_working_counts_towards_the_five_per_cent(tmp_path: Path) -> None:
+    broker = Pretend({line: (BAR,) for line in (HELD, NEW, PLAIN)}, {})
+    broker.open(MON)
+    broker.halt(NEW.symbol)
+    broker.halt(PLAIN.symbol)
+    assert book.send(tmp_path, broker, _order("n-0", NEW, 8), WIDE).filled == 0  #: 400 pounds
+    assert book.send(tmp_path, broker, _order("p-0", PLAIN, 10), ROOM).filled == 0  #: 500, plain
+    with pytest.raises(Stopped, match="5%"):
+        book.send(tmp_path, broker, _order("h-0", HELD, 3), ROOM, standing=CALM)
+    assert book.send(tmp_path, broker, _order("h-1", HELD, 1), ROOM, standing=CALM).filled == 1

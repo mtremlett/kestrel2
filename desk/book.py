@@ -288,7 +288,8 @@ def _cleared(
             mine = held if isinstance(order, Sale) else side(root, held, order.order_id)
             risk = at_risk(root, mine, order, kind)
             bought = None if limits[0] is None else _days_fills(root, order)
-            five = None if limits[0] is None or below else _five_times(root, order)
+            at_work = partial(working, root, broker, order.session or datetime.now(UTC).date())
+            five = None if limits[0] is None or below else _five_times(root, order, at_work)
             at_broker, shares = _lines_held(broker, settings), {**mine, **below}
             gate(order, at_broker, shares, *limits, risk, bought, five_times=five)
             if isinstance(order, Order) and not below:
