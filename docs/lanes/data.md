@@ -628,3 +628,11 @@ data-quality-broker-silence waits on operator"): met on main already (pattern 15
 ## 31 Dec: a batch sized at 400 pages a minute (data-store-fill-batch-sized-at-the-pace)
 Options: keep 60, or 400, below every full batch of 30-31 Dec (chosen). No guard moves. The
 broker-silence ruling handed again, his "always go with recommended": already met on main.
+
+## 31 Dec: a tickets' copy a session short is asked again (data-night-asks-again-for-a-short-dividend-price)
+The archive's first answer is kept on disk and read back, so a plain second ask would return the
+same short copy. Options: delete the kept answer (refused: raw data stays), or keep the second in a
+folder of its own, `archive/again/<moment>` (chosen). A copy refused at the first ask and holding
+no last session is asked once more too. The ruling handed again under his standing ruling "always
+go with recommended" ("held back: data-quality-broker-silence waits on operator"): already met on
+main (pattern 15 names `desk/backfill.py`); nothing reopened.

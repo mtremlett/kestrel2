@@ -53,6 +53,7 @@ from lab import (
     universe_london,
     universe_payers,
 )
+from lab.night_final import last_session
 from lab.universe_parts import BROAD as BROAD
 from lab.universe_parts import HEAVY as HEAVY
 from lab.universe_parts import USUAL as USUAL
@@ -644,12 +645,25 @@ def _with_dividends(
         return said + refused + universe_london.kept(data, own, bad), bad
 
 
+def _short(data: Path, day: date, of: set[tuple[str, str]]) -> dict[tuple[str, str], str]:
+    """The copies with dividends in of these lines whose newest bar held is not their last
+    session's, or that hold none: each line, and its copy's name."""
+    short = {}
+    for twin in (*FUNDS_ADJUSTED, *SHARES_ADJUSTED, *LONDON_ADJUSTED):
+        if (plain := universe_london.plain_of(twin)) in of:
+            held = _older(data / bars.LIVE, twin)
+            if not held or held[-1].day != last_session(twin, day):
+                short[plain] = twin.symbol
+    return short
+
+
 def _in_turn(
     data: Path, day: date, whole: Callable[..., tuple[Bar, ...]] | None
 ) -> tuple[Callable[[Sequence[Line]], set[tuple[str, str]]], Callable[[], str]]:
-    """The night's copies with dividends in, in two turns, none asked twice: the first call takes
-    the tickets' lines' own (giving the lines whose copy was not kept), the second all the others
-    and gives what both turns have to say."""
+    """The night's copies with dividends in, in two turns, no whole one asked twice: the first call
+    takes the tickets' lines' own (giving the lines whose copy was not kept or is a session short),
+    the second all the others, then the short ones once more, and gives what every turn has to say,
+    last the copies still short."""
     early, told = set[tuple[str, str]](), list[str]()
 
     def copies(first: Sequence[Line]) -> set[tuple[str, str]]:
@@ -659,11 +673,19 @@ def _in_turn(
         stage = "tickets' copies with dividends"
         words, bad = _with_dividends(data, day, whole, early.__contains__, stage)
         told.append(words)
-        return bad
+        return bad | _short(data, day, early).keys()
 
     def others() -> str:
         if whole:
             told.append(_with_dividends(data, day, whole, lambda x: x not in early)[0])
+            if short := _short(data, day, early):
+                # a home of its own: from the day's folder the first, short answer is read back
+                home = data / archive.STORE / "again" / datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
+                again = functools.partial(whole, home=home)
+                stage = "tickets' short copies asked again"
+                told.append(_with_dividends(data, day, again, short.__contains__, stage)[0])
+                still = ", ".join(_short(data, day, early).values())
+                told.append(f"; with dividends still a session short: {still}" if still else "")
         return "".join(told)
 
     return copies, others
