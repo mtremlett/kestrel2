@@ -617,3 +617,10 @@ A recorded move whose day holds no bar cannot be compared. Options: leave it out
 count it beside the row as "not known" (chosen: a short database must not read as agreeing).
 The ruling handed again under his standing ruling "always go with recommended" (the broker-silence
 gap): already met on main, pattern 15 names `desk/backfill.py`; nothing reopened.
+
+## 31 Dec: the dollar days' repair counts its lines (data-night-names-the-dollar-day-repair-as-its-own-stage)
+#9313 had already named and timed the repair; the count of lines was still missing. It is now a
+counted stage "dollar days" inside the mend; #9313's named stage and test stay (its box names it).
+The ruling handed again, under his standing ruling "always go with recommended" ("held back:
+data-quality-broker-silence waits on operator"): met on main already (pattern 15 names
+`desk/backfill.py`); nothing reopened.
