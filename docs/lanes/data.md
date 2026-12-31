@@ -580,3 +580,9 @@ is not cut short.
 The ruling handed again on data-quality-broker-silence ("held back: data-quality-broker-silence waits
 on operator"; "always go with recommended"): already on main (pattern 15's twin line names
 `desk/backfill.py`), so nothing is reopened.
+
+## 31 Dec: the night says how far a London copy's day moved (data-night-says-how-far-a-london-dividend-price-moved)
+Each day named for a copy not kept carries its move less the broker's, in parts of a hundred, two
+places, signed. The limit and which copies are kept are unchanged. The ruling handed again, under his
+standing ruling "always go with recommended" ("held back: data-quality-broker-silence waits on
+operator"): already met on main (pattern 15's line names `desk/backfill.py`); nothing reopened.
