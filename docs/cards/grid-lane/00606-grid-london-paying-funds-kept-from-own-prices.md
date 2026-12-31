@@ -8,5 +8,5 @@
       priority: urgent;
       risk: code;
       size: M;
-      model: haiku}
+      model: haiku; waits: 2027-01-14}
   The builder's note: the list of funds is a constant of the new module (ISF, VUSA, EQQQ, IDTL on LSE). Ask the archive through desk.archive.fetch, looked up at call time, once for the plain line and once for its adjusted twin; keep with desk.archive.keep_reference under the symbol ending desk.lines.TAG. Ask at most once a day for each fund. Existing search-job tests stay off the network because their stores hold none of these funds.

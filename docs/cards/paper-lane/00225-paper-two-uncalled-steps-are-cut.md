@@ -9,4 +9,4 @@
       priority: urgent;
       risk: money;
       size: M;
-      model: haiku}
+      model: haiku; waits: 2027-01-14}
