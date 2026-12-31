@@ -3,7 +3,8 @@ and funds, how many of the last ended session's bars are the broker's. Green is 
 more with every other bar explained by the broker's own refusal (desk/fallbacks.py). The copies
 with dividends in are the archive's by rule and are not counted.
 It also says, and does not judge, how many bars of the last 30 sessions are still to be asked for.
-`python -m lab.source_audit` counts the research list and exits 1 when red."""
+`python -m lab.source_audit` counts the research list and exits 1 when red; `AGAIN` asks the
+broker again for the research list's last month of free days (`desk.backfill.again`)."""
 
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from desk import audit as checks
-from desk import bars, fallbacks, history, venues
+from desk import backfill, bars, fallbacks, history, venues
 from desk.lines import Line
 
 BROKER_SHARE = (
@@ -99,10 +100,20 @@ def audit(path: Path, day: date, lines: Sequence[Line]) -> tuple[bool, str]:
     return green, f"FRESH-DATA {'green' if green else 'RED'}: {said}"
 
 
-if __name__ == "__main__":
+def main(home: Path, now: datetime, wanted: Sequence[str]) -> int:
+    """THE COMMAND over the research list: nothing wanted counts it (exit 1 when red); `AGAIN`
+    asks the broker again for its free days, the copies with dividends in left to the archive."""
     from lab.universe import UNIVERSE  # here: universe says this audit in its night's line
 
+    if list(wanted) == ["AGAIN"]:
+        return backfill.again(home, now, [x for x in UNIVERSE if not x.adjusted])
+    if wanted:
+        raise ValueError(f"AGAIN or nothing is asked for, not {list(wanted)}")
+    green, said = audit(home / bars.LIVE, now.date(), UNIVERSE)
+    sys.stdout.write(said + "\n")
+    return 0 if green else 1
+
+
+if __name__ == "__main__":
     DATA = Path(os.environ.get("KESTREL2_DATA") or sys.exit("source_audit: no KESTREL2_DATA"))
-    GREEN, SAID = audit(DATA / bars.LIVE, datetime.now(UTC).date(), UNIVERSE)
-    sys.stdout.write(SAID + "\n")
-    sys.exit(0 if GREEN else 1)
+    sys.exit(main(DATA, datetime.now(UTC), sys.argv[1:]))

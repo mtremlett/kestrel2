@@ -555,3 +555,9 @@ a line nobody asked). The check is said before the broker's late re-ask, so it c
 the night's end green. It is said even on a night with no broker, where it reads red.
 The held data-quality-broker-silence ruling was handed again, under his "always go with
 recommended": already recorded on 30 Dec as needing no rebuild, so nothing was built.
+
+## 31 Dec: the research list's free days are asked again (RB-1181)
+`python -m lab.source_audit AGAIN` is `backfill.again` over the research list; the copies with
+dividends in are left to the archive (the other option, asking them too, would ask for a price the
+broker does not give in that form). The broker-silence ruling handed again, under his "always go
+with recommended": already on main, so nothing was built.

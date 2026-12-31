@@ -420,8 +420,10 @@ def archive_whole(line: Line, today: date) -> store.Answer:
     return archive.gather([line], today + timedelta(1), archive.fetch)[line]
 
 
-def _free_days(path: Path, since: date, today: date) -> dict[Line, dict[date, Source]]:
-    """Each polled line's days from since to before today held from a source that is not the
+def _free_days(
+    path: Path, lines: Iterable[Line], since: date, today: date
+) -> dict[Line, dict[date, Source]]:
+    """Each line's days from since to before today held from a source that is not the
     broker's, but for those it was already asked again for and did not give."""
     done = {
         (row["symbol"], row["venue"], row["day"])
@@ -429,7 +431,7 @@ def _free_days(path: Path, since: date, today: date) -> dict[Line, dict[date, So
         if any(why.startswith(ASKED_AGAIN) for why in row["why"])
     }
     out: dict[Line, dict[date, Source]] = {}
-    for line in POLLED_LINES:
+    for line in lines:
         try:
             held = bars.by_day(path, line)
         except (LookupError, FileNotFoundError):  # a line never written holds nothing
@@ -455,12 +457,13 @@ def _settles(answer: store.Answer) -> bool:
     return not (history.unreached(answer) or passing)
 
 
-def again(home: Path, now: datetime) -> tuple[list[str], list[str]]:
-    """Every line with a free-source day in the last `history.RECENT` asked of the broker once
-    for that stretch: a day it gives takes the free one's place (old row kept in `correction`);
-    a day it does not keeps its row, named and its reason kept. Says days replaced, and named."""
+def again(home: Path, now: datetime, asked: Iterable[Line]) -> int:
+    """Every line asked for with a free-source day in the last `history.RECENT` asked of the
+    broker once for that stretch: a day it gives takes the free one's place (old row kept in
+    `correction`); a day it does not keeps its row, named and its reason kept. Writes the days
+    replaced, then those named (exit 1)."""
     path, today = home / keeper.HOT, now.date()
-    free = _free_days(path, today - history.RECENT, today)
+    free = _free_days(path, asked, today - history.RECENT, today)
     lines, broker = list(free), history.daily(now, home)
     replaced, named = [], []
     for at in range(0, len(lines), history.MOST):
@@ -479,13 +482,15 @@ def again(home: Path, now: datetime) -> tuple[list[str], list[str]]:
                 not_given = isinstance(answer, Refused) or got == EMPTY
                 if not_given and _settles(answer):  # a bar the store refused is asked again
                     fallbacks.keep(path, line, day, source, [ASKED_AGAIN + got])
-    return replaced, named
+    sys.stdout.write("".join(f"{line}\n" for line in replaced))
+    sys.stderr.write("".join(f"NOT REPLACED: {line}\n" for line in named))
+    return int(bool(named))
 
 
 def main(home: Path, now: datetime, wanted: Iterable[str]) -> int:
     """THE COMMAND: `POUND` fills the pound (the Fed), `SYMBOL DAY...` any line the keeper polls (an
     unknown symbol is refused by name, exit 1); written, then what no source gave (exit 1).
-    `AGAIN` is `again`."""
+    `AGAIN` is `again` for those lines."""
     lines = {line.symbol: line for line in POLLED_LINES}
     names = list(wanted)
     if names == ["POUND"]:
@@ -508,10 +513,7 @@ def main(home: Path, now: datetime, wanted: Iterable[str]) -> int:
         sys.stderr.write("".join(f"NOT FILLED: {line}\n" for line in [*unfilled, *lasting]))
         return int(bool(unfilled))
     if names == ["AGAIN"]:
-        replaced, named = again(home, now)
-        sys.stdout.write("".join(f"{line}\n" for line in replaced))
-        sys.stderr.write("".join(f"NOT REPLACED: {line}\n" for line in named))
-        return int(bool(named))
+        return again(home, now, POLLED_LINES)
     if len(names) % 2:
         raise ValueError(f"SYMBOL DAY pairs are asked for, not {names}")
     pairs = list(zip(names[::2], names[1::2], strict=True))
