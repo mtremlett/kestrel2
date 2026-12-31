@@ -19,7 +19,7 @@ and of a line's stop before a sale; by `settle`, of a stop only once its replace
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -28,6 +28,7 @@ from typing import BinaryIO
 
 from desk import clearance, day_parts, gateway, kill, order_times, paper, reports, venues
 from desk import placing_parts as parts
+from desk.book_parts2 import _revision
 from desk.broker import Disconnected, Fill, Report
 from desk.listing import Listing, Unlisted
 from desk.orders import Order, Refused, Sale, is_zoo
@@ -45,6 +46,13 @@ SHUT_SECONDS = 3  #: the fill wait of a rehearsal's account: the market is shut,
 class Shut(paper.Door):
     """The door of a rehearsal, the markets shut: an order sent through it is given SHUT_SECONDS
     to fill, not paper.FILL_SECONDS (the one wait for each door, here)."""
+
+    old: frozenset[str] = frozenset()  #: the fills on the account as it began, by execution id
+
+    def since(self, made: Iterable[reports.Execution]) -> tuple[reports.Execution, ...]:
+        """The fills made since it began: not one it found, nor the broker's correction of one."""
+        found = {_revision(name)[0] for name in self.old}
+        return tuple(e for e in made if _revision(e.execution_id)[0] not in found)
 
 
 class Unprotected(Exception):
@@ -556,8 +564,11 @@ class Paper:
         return listed
 
     def fills(self, seconds: float | None = None) -> tuple[Fill, ...]:
-        """The desk's own fills of today and the zoo's, as its ledger keeps them (reports.fills)."""
+        """The desk's own fills of today and the zoo's, as its ledger keeps them (reports.fills);
+        in a rehearsal, those made since it began alone (Shut.since)."""
         executions = reports.read(self._door, seconds)
+        if isinstance(self._door, Shut):
+            executions = self._door.since(executions)
         return reports.fills(executions, self._listings, self._door, True).ours
 
     def holdings(self) -> tuple[tuple[str, Decimal], ...]:
