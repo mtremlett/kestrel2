@@ -604,3 +604,10 @@ main": already on main (pattern 15 names it, test_backfill.py pins it); nothing 
 The card's test file name held `_new`, which the sprawl guard refuses, so the train went red. Options:
 the test under the same name in `tests/unit/test_store_fill_batches.py` (chosen) or loosen the guard
 (refused: his alone). The box's `check:` needs repointing there by a seat.
+
+## 31 Dec: the night names and times its dollar days' mend (data-night-names-and-times-its-dollar-days-mend)
+`lab/universe.py`'s `_timed` now names each closing stage as well as timing it, so the source audit
+is named when it starts and not after the lines the broker missed.
+The ruling handed again, under his standing ruling "always go with recommended" ("held back:
+data-quality-broker-silence waits on operator"): already met on main (pattern 15's line names
+`desk/backfill.py`); nothing reopened.
