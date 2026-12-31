@@ -10,6 +10,7 @@ from pathlib import Path
 
 from desk import bars, venues
 from desk.lines import LINES, STUDIED, Line
+from lab import source_audit
 from lab.universe_parts import BROAD
 
 _OWN = {(ln.symbol, ln.venue): ln for ln in (*LINES, *STUDIED)}
@@ -49,8 +50,9 @@ def judged(
     bad: set[tuple[str, str]],
     night: int,
 ) -> tuple[str, int]:
-    """The night's final words and how many lines they name. `asked`: the tickets' lines the night
-    lists, of its `night` lines; `bad`: those whose copy with dividends was not kept."""
+    """The night's final words, with the source check of `asked` alone, and how many lines they
+    name. `asked`: the tickets' lines the night lists, of its `night` lines; `bad`: those whose
+    copy with dividends was not kept."""
     late = [ln.symbol for ln in asked if ln in parked or not _last_held(path, day, ln)]
     late += [
         f"{ln.symbol} (its copy with dividends)"
@@ -65,4 +67,6 @@ def judged(
         if key not in listed and not _last_held(path, day, ln)
     ]
     said = f"tickets' lines final: {final} of {night} lines of the night"
-    return said + (f"; not final: {', '.join(late)}" if late else ""), len(late)
+    said += f"; not final: {', '.join(late)}" if late else ""
+    checked = source_audit.audit(path, day, asked)[1]
+    return f"{said}\nnight: the tickets' lines' source check: {checked}", len(late)
