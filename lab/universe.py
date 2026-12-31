@@ -670,7 +670,8 @@ def _in_turn(
 
 
 def _timed(stage: str, run: Callable[[], str]) -> str:
-    """Run one of the night's closing stages and say how many whole seconds it took."""
+    """Name one of the night's closing stages, run it and say its whole seconds."""
+    universe_broker.stage(stage)
     began = time.monotonic()
     said = run()
     universe_broker.say(f"night: {stage} took {round(time.monotonic() - began)} s")
@@ -684,9 +685,23 @@ def _noon_and_members(
     listed: Callable[[date], str] | None,
 ) -> str:
     """The night's last stage: the pound's noon rates, then the members by date."""
-    universe_broker.stage("noon rates and members")
     rates = f"; {noon(live)}{pound_gaps(live, day)}" if noon else ""
     return rates + (f"; {listed(day)}" if listed else "")
+
+
+def _closing(
+    live: Path,
+    day: date,
+    lines: Sequence[Line],
+    broker: universe_broker.Broker,
+    spent: list[float],
+) -> str:
+    """After the lines the broker missed: the dollar days' mend, then the source audit."""
+    mend = functools.partial(universe_dollars.mend, live, broker)
+    mended = _timed("the dollar days' mend", mend)
+    universe_broker.say(f"night: the broker's asks took {round(spent[0])} s")
+    audit = functools.partial(source_audit.audit, live, day, lines)
+    return mended + "; " + _timed("the source audit", lambda: audit()[1])
 
 
 def nightly(
@@ -725,10 +740,7 @@ def nightly(
     if broker:
         late = functools.partial(_late, data / bars.LIVE, day)
         said += universe_broker.retried(day, top, broker, late, left - spent[0])
-        said += universe_dollars.mend(data / bars.LIVE, broker)
-        universe_broker.say(f"night: the broker's asks took {round(spent[0])} s")
-        audit = functools.partial(source_audit.audit, data / bars.LIVE, day, lines)
-        said += "; " + _timed("the source audit", lambda: audit()[1])
+        said += _closing(data / bars.LIVE, day, lines, broker, spent)
     names = sorted(f"{line.venue}:{line.symbol}" for line in lines)
     finger = hashlib.sha256(" ".join(names).encode()).hexdigest()[:12]
     sizes = " ".join(f"{name}={len(found)}" for name, found in LISTS.items())

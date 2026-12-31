@@ -594,3 +594,10 @@ with dividends in over its plain close. The desk's price is every kept bar, not 
 plain ask is outside the night's count. The ruling handed again, under his standing ruling "always
 go with recommended" ("held back: data-quality-broker-silence waits on operator"): already met on
 main (pattern 15's line names `desk/backfill.py`); nothing reopened.
+
+## 31 Dec: the night names and times its dollar days' mend (data-night-names-and-times-its-dollar-days-mend)
+`lab/universe.py`'s `_timed` now names each closing stage as well as timing it, so the source audit
+is named when it starts and not after the lines the broker missed.
+The ruling handed again, under his standing ruling "always go with recommended" ("held back:
+data-quality-broker-silence waits on operator"): already met on main (pattern 15's line names
+`desk/backfill.py`); nothing reopened.
