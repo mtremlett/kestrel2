@@ -362,8 +362,8 @@ def test_month_end_reset_trims_a_drifted_line_once_sales_first_and_leaves_a_line
         days = venues.sessions("LSE", date(2027, 1, 5), later)
         bars += [_bar(d, last) for d in days]
         if ln.symbol == "CMOD":  #: its stop sells it on 5 January
-            at = len(bars) - len(days)
-            bars[at] = Bar(days[0], last, last, last / 2, last, 10**7)  #: its low only
+            first = len(bars) - len(days)
+            bars[first] = Bar(days[0], last, last, last / 2, last, 10**7)  #: its low only
     broker = Pretend(prices, {})
     room = Settings(ROOM.capital, new_lines=20, lines=20)
 

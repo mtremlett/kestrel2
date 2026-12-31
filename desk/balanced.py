@@ -198,8 +198,8 @@ def _reset(
 ) -> None:
     """THE MONTH-END RE-SET of the lines held (month_end_reset), priced at the month-end close,
     each through the one send; a line not held is the daily buy's. A line bought today, or with a
-    buy still working, is left alone. Aims that cannot be had are named by the daily buy, which reads them
-    next; a link lost here is its caller's."""
+    buy still working, is left alone. Aims that cannot be had are named by
+    the daily buy, which reads them next; a link lost here is its caller's."""
     day, eve = days
     late = resting(root, broker, day)
     aims = _aims(root, saved, rates, days, settings, book.working(root, broker, day), every=True)
