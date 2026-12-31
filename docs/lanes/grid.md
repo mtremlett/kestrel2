@@ -798,3 +798,13 @@ grid-week's restart, under his words "always go with recommended": not done (ask
 Its wait of 2026-12-06 is to become the restart date plus seven days; the job's clone is the
 runner's and docs/PLAN.md is closed to a lane, so (chosen, over passing the claim) runner ops.
 A kept London copy with no traded prices to hold it against is refused: "could not tell" (RB-1219).
+
+### 2026-12-31 — the one book takes decision days (RB-657); grid-week restart
+
+Told `How.decides`, a day each, the book sets every line to its stated share on a decision day and
+trades nothing on the others. Chosen: a line whose market is shut on a decision day waits for the
+next one (over carrying the order to its next open day); with fixed sums, a decision day brings each
+line back to its part of the starting capital. No card says decision days yet: before one does,
+`judge_traded._in_dollars` must slice them and `judge_parity` follow them.
+grid-week's restart, under his words "always go with recommended": not done. It is runner ops and
+its wait sits in docs/PLAN.md, both closed to a lane.

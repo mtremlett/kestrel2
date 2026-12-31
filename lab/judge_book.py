@@ -9,7 +9,8 @@ Every rung of the new ladder reads this book alone (DECISIONS, 13 Dec: one daily
 A line's price is in its own currency's small unit and each day's rate turns it into pence; a
 shut market keeps its last close and is not traded; a split multiplies the shares held; a close
 of 0 is a total loss, booked. A day with no rate for a line held or asked for is refused by name.
-A strategy may name `How` it trades: at the open, in fixed sums; unsaid, all is as above."""
+A strategy may name `How` it trades: at the open, in fixed sums, on decision days only; unsaid, all
+is as above."""
 
 from __future__ import annotations
 
@@ -122,14 +123,20 @@ class Book:
 class How:
     """How a strategy trades where its card says other than the close: `fills`, the price each day's
     trades are done at, in the closes' own unit, 0 for none that day (then the close); `fixed`, a
-    weight is a part of the starting capital and what it bought is never topped up or trimmed."""
+    weight is a part of the starting capital and what it bought is never topped up or trimmed;
+    `decides`, a day each: True brings every line that can trade to what is asked of it, however
+    small the drift, and False trades nothing, in place of the band and of `fixed`'s holding."""
 
     fills: NDArray[np.int64] | None = None
     fixed: bool = False
+    decides: NDArray[np.bool_] | None = None
 
     def days(self, part: slice) -> How:
         """The same on some of the days."""
-        return replace(self, fills=None if self.fills is None else self.fills[part])
+        fills = None if self.fills is None else self.fills[part]
+        return replace(
+            self, fills=fills, decides=None if self.decides is None else self.decides[part]
+        )
 
 
 AT_CLOSE = How()  #: every strategy that says nothing
@@ -187,11 +194,19 @@ class _Day(NamedTuple):
 
 
 def _kept(
-    worth: int, day: _Day, shares: list[int], asked: list[int], fixed: bool = False
+    worth: int,
+    day: _Day,
+    shares: list[int],
+    asked: list[int],
+    fixed: bool = False,
+    decides: bool | None = None,
 ) -> list[bool]:
     """Whether each line is left as it is: its market is shut, or its rule asks what it `asked` when
     the line could last trade and its drift is inside the band (any drift, when it holds `fixed`
-    sums). A dead line is never kept."""
+    sums). A dead line is never kept. Where the day is told to decide or not, that alone settles
+    a line whose market sat."""
+    if decides is not None:
+        return [k > 0 or not decides for k in day.keeps]
     if fixed:
         rows = zip(day.keeps, day.pence, day.ask, asked, strict=True)
         return [k > 0 or (p > 0 and a == was) for k, p, a, was in rows]
@@ -324,14 +339,16 @@ def run(
     marks, pences, thin = _days_pence(closes, rates, sat, how)
     norate, bad = rates < 1, (weights < 0).any(axis=1) | (weights.sum(axis=1) > FULL)
     odd = (bad | (norate | thin).any(axis=1) | (splits != 1).any(axis=1)).tolist()
-    days = zip(_days(weights, pences, sat), splits.tolist(), odd, marks.tolist(), strict=True)
+    told = [None] * len(closes) if how.decides is None else how.decides.tolist()
+    rows = _days(weights, pences, sat)
+    days = zip(rows, splits.tolist(), odd, marks.tolist(), told, strict=True)
     shares, cash, equity, held = [0] * closes.shape[1], capital, [], []
     asked = [0] * closes.shape[1]  #: of each line, when its market last sat
-    for day, (row, split, rare, mark) in enumerate(days):
+    for day, (row, split, rare, mark, decides) in enumerate(days):
         if rare:
             shares = _check(day, weights[day], shares, split, norate[day], thin[day])
         worth = cash + sum(map(mul, shares, row.pence))
-        kept = _kept(worth, row, shares, asked, how.fixed)
+        kept = _kept(worth, row, shares, asked, how.fixed, decides)
         for target in (
             _fixed(worth, capital, row, shares, kept, costs)
             if how.fixed
