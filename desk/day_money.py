@@ -42,18 +42,15 @@ def worth(
     close and that day's rate. A held line owed its close (NO_CLOSE_OWED) or rate (NO_RATE_OWED, 5
     Dec, pattern 20) is named and left out, never priced by an older bar or a guess: the profit is
     withheld and the next record opens from the last that carried one. One gone from LINES is named
-    (LEFT_LINES). Of one side alone if only names it, and of the fills a record counted."""
-    (held, gone), owner = (
-        book_fills.given(root, archive, upto, counted),
-        book.owners(root, upto, counted),
-    )
-    mine = {
-        s
-        for s in (*gone, *(x.symbol for x in held))
-        if only in (None, owner.get(s, book.Side.DESK))
-    }
-    priced, refused = [], [s + LEFT_LINES for s in gone if s in mine]
-    for line, shares in ((x, n) for x, n in held.items() if x.symbol in mine):
+    (LEFT_LINES). Of one side's own shares alone if only names it (book_fills.shares_of), and of
+    the fills a record counted."""
+    held, gone = book_fills.given(root, archive, upto, counted)
+    if only is not None:
+        own = book_fills.shares_of(root, only, upto, counted)
+        held = {x: own[x.symbol] for x in held if own[x.symbol]}
+        gone = tuple(s for s in gone if own[s])
+    priced, refused = [], [s + LEFT_LINES for s in gone]
+    for line, shares in held.items():
         try:
             pounds = rate(line.currency, upto)
         except ValueError:  #: the rate's own word: none for that day, carried or not

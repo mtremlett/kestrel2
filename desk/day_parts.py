@@ -454,14 +454,16 @@ def rate_owed(
     record is withheld, and the first made once the rate is kept counts it."""
     if not book._unrated(root, archive):  #: none owed: no fill priced again each day (pattern 26)
         return {}
-    held = book.holders(root)
-    settled = [f.execution_id for f, _ in held if f.day <= since][:counted]  #: a record counted
+    settled = [f.execution_id for f in book.fills(root) if f.day <= since][:counted]  #: counted
     owed = set(book._rate_owed(root, archive)).difference(settled)
-    return {
-        f"{f.symbol} {f.execution_id}{day_money.NO_RATE_OWED}": side
-        for f, side in held
-        if f.execution_id in owed and f.day <= day
-    }
+    named = dict[str, book.Side]()
+    for f, side in book.holders(root):
+        if f.execution_id in owed and f.day <= day:
+            fill = f"{f.symbol} {f.execution_id}"
+            if f"{fill}{day_money.NO_RATE_OWED}" in named:  #: a sale of two sides' shares
+                fill = f"{fill} {side.value}"
+            named[f"{fill}{day_money.NO_RATE_OWED}"] = side
+    return named
 
 
 def sides(
