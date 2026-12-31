@@ -172,6 +172,13 @@ class Difference:
 Limits = tuple[
     Standing | None, Exposure | None, Mapping[str, tuple[float, ...]] | None, Decimal | None
 ]
+#: each of the Limits, in their order, in the words a buy left without it is refused by
+LIMITS_SAID = (
+    "where the book stands",
+    "the pounds each market controls",
+    "the daily moves",
+    "the pounds the line traded",
+)
 Tell = Callable[[str, str], None]  #: the door to his phone: a message's name, then its words
 Reckoning = tuple[dict[str, int], tuple[str, ...], set[str], tuple[Difference, ...]]
 
@@ -195,7 +202,7 @@ def send(
     shares agree; every other line trades. Kill switch on: nothing is sent; a halt: no buy. Every
     refusal names its blocker (Stopped). A place that fails unknown pulls the kill switch; one that
     disagrees halts buying and is told (tell). The gate refuses a buy past a limit given (None
-    checks nothing). Ten orders in the last minute, given or kept by the send, hold the next."""
+    checks nothing, save on a buy of the desk's own by the day's send: _all_given). Ten orders in the last minute, given or kept by the send, hold the next."""
     path = root / "sent_moments.csv"
     held = _held(order, _moments(path) if sent is None and now else sent, now)
     judged = partial(collect, lines=(*TRADED, order.line), settings=settings, tell=tell)
@@ -285,6 +292,8 @@ def _cleared(
         if isinstance(order, Order) and not below:  #: a buy-back to flat is asked nothing
             doubt.ask(root, order, tell or (lambda *_: None))
         try:
+            if isinstance(order, Order) and not below:
+                _all_given(order, settings, limits)
             mine = held if isinstance(order, Sale) else side(root, held, order.order_id)
             risk = at_risk(root, mine, order, kind)
             bought = None if limits[0] is None else _days_fills(root, order)
@@ -330,6 +339,16 @@ def working(root: Path, broker: Broker, day: date) -> dict[str, Decimal]:
         if (left := whole - had[name]) > 0:
             at_work[name] = at_cost * left / asked
     return at_work
+
+
+def _all_given(order: Order, settings: Settings, limits: Limits) -> None:
+    """Refuses a buy of the desk's own book, marked with its one pot by the day's send, that comes
+    without an input a limit needs (RB-789), naming each: the gate skips a limit it is not given.
+    One given but empty is given; the zoo's and the incubation's leave two out on purpose."""
+    if settings.pot is None or side_of(order.order_id) is not Side.DESK:
+        return
+    if left := [said for said, x in zip(LIMITS_SAID, limits, strict=True) if x is None]:
+        raise Refused(f"{order.order_id}: not sent, the gate was not given {', '.join(left)}")
 
 
 def _within_pot(root: Path, broker: Broker, order: Order, settings: Settings) -> None:

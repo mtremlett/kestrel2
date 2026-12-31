@@ -8,12 +8,13 @@ from decimal import Decimal
 from functools import partial
 from pathlib import Path
 
+from test_day_send_untold import GIVEN
+
 from desk import book, day_send, order_times
 from desk.broker import Pretend
 from desk.halt import Blocker
 from desk.lines import Line
 from desk.orders import Order, Settings
-from desk.risk import Standing
 from desk.store import Bar
 
 
@@ -35,7 +36,7 @@ def test_the_eleventh_order_inside_a_minute_waits_for_a_later_step_by_the_days_o
 ) -> None:
     line, mon = Line("A", "LSE", "GBP", 1), date(2025, 11, 10)
     fifty, top, low = map(Decimal, (50, 51, 49))
-    room, calm = Settings(Decimal(10_000)), Standing(Decimal(0), Decimal(0), 0)
+    room = Settings(Decimal(10_000))
     buy = Order("20251107-rsi2-A", line, 10, *map(Decimal, (50, 1, 45)), session=mon)
 
     def sent(case: str, seconds: int, orders: int) -> tuple[book.Sent, tuple[str, ...]]:
@@ -44,7 +45,7 @@ def test_the_eleventh_order_inside_a_minute_waits_for_a_later_step_by_the_days_o
         _went(root, seconds, orders)
         broker = Pretend({line: (Bar(mon, fifty, top, low, top, 10**7),)}, {})
         broker.open(mon)
-        answer = day_send._send(root, broker, buy, room, None, calm, None, {}, (), Decimal(10**9))
+        answer = day_send._send(root, broker, buy, room, None, **GIVEN)
         return answer, broker.submitted()
 
     held, reached = sent("ten in the minute", 1, 10)
@@ -59,5 +60,5 @@ def test_the_eleventh_order_inside_a_minute_waits_for_a_later_step_by_the_days_o
         assert sent(case, seconds, orders)[0].filled == 10, case
     (torn := tmp_path / "torn").mkdir()
     (torn / order_times.TIMES).write_text("order_id,event,at,shares\no-1,sent,no,\n", "utf-8")
-    answer = day_send._send(torn, Pretend({}, {}), buy, room, None, calm)
+    answer = day_send._send(torn, Pretend({}, {}), buy, room, None, **GIVEN)
     assert answer.blocker is Blocker.CARRIED and "cannot be counted" in (answer.reason or "")

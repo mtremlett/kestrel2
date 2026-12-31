@@ -622,6 +622,8 @@ def test_a_buy_that_takes_the_cost_of_everything_held_past_the_capital_is_refuse
     tmp_path: Path,
 ) -> None:
     """Cost held or working on all three sides counts to the desk's one pot; sales still go."""
+    from test_day_send_untold import GIVEN
+
     from desk import book, day_send
     from desk.broker import Pretend
     from desk.command import CAPITAL
@@ -636,7 +638,7 @@ def test_a_buy_that_takes_the_cost_of_everything_held_past_the_capital_is_refuse
 
     def go(made: orders.Order | orders.Sale) -> book.Sent:
         kept = book.intend(tmp_path, made.order_id, ("rule", made.line.symbol, ON), bar)
-        sent = day_send._send(tmp_path, broker, made, roomy, None, None)
+        sent = day_send._send(tmp_path, broker, made, roomy, None, **GIVEN)
         book.chain(tmp_path, kept, day_send._answer(tmp_path, ON, sent))
         return sent
 
