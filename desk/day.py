@@ -215,7 +215,7 @@ def trade(
         shown = (decided, due, archive, rates, sent, live, market, aged)
         _orders(root, broker, settings, day, tell, killed, *shown)
         apart = (root, broker, (day, tell), due, archive, rates, sent)
-        _apart(zoo, incubating, *apart, market, (handed, settings, live))
+        _apart(zoo, incubating, *apart, market, (handed, settings, live), aged)
     except (Crash, book.Alarm) as dead:
         _unreached(root, day, decided, sent, dead)
         raise
@@ -389,17 +389,18 @@ def _apart(
     sent: list[book.Sent],
     market: Mapping[str, Sequence[Bar]] | None = None,
     board: tuple[tickets.Handed | None, Settings, Mapping[str, Decimal] | None] | None = None,
+    aged: Mapping[str, Aged] | None = None,
 ) -> None:
     """The rounds that stand apart from the desk's, after its own orders: the zoo's if its switch
     is on (_zoo), then each INCUBATE rule handed, on its own book line (incubation.trade), then the
-    judged strategies' tickets handed (tickets.trade)."""
+    judged strategies' tickets handed, with their live prices' ages (tickets.trade)."""
     if zoo:
         _zoo(root, broker, *told, due, archive, rates, sent, market)
     else:
         _stand_down_zoo(root, broker, told, archive, sent)
     incubation.trade(root, broker, told, due, archive, rates, sent, incubating, market)
     if board is not None:
-        tickets.trade(root, broker, told, due, archive, rates, sent, board, market)
+        tickets.trade(root, broker, told, due, archive, rates, sent, board, market, aged)
 
 
 def _stand_down(
