@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import csv
 from collections import Counter
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import astuple, dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -59,15 +59,16 @@ from desk.book_parts2 import COLUMNS as COLUMNS
 from desk.book_parts2 import LEDGER as LEDGER
 from desk.book_parts2 import LEVELS as LEVELS
 from desk.book_parts2 import STOPS as STOPS
+from desk.book_parts2 import _ledger, _sizes, at_risk, keep_size, rest
 from desk.book_parts2 import _record as _record
 from desk.book_parts2 import _revision as _revision
-from desk.book_parts2 import _sizes, at_risk, keep_size, rest
 from desk.book_parts2 import adopt as adopt
 from desk.book_parts2 import fills as fills
 from desk.book_parts2 import found as found
 from desk.book_parts2 import levels as levels
 from desk.broker import Broker, Crash, Disconnected, Fill, Pretend, Report
 from desk.halt import Blocker, Stopped
+from desk.handpark import is_foreign
 from desk.lines import TRADED, Line
 from desk.orders import (
     REAL_MONEY_LINES,
@@ -82,6 +83,7 @@ from desk.orders import (
 from desk.risk import ORDERS_PER_MINUTE, Exposure, Standing, next_send_moment
 from desk.rollup import Candle
 from desk.store import Bar
+from desk.store_parts import _hundredfold
 
 LAST_TWO_WITHIN = 10  #: calendar days: a venue's last two sessions are always in them
 GOING = "going.csv"  #: the order at the broker's door, until the desk has its answer
@@ -474,23 +476,49 @@ def strangers(root: Path, broker: Broker) -> tuple[tuple[str, int], ...]:
     return tuple((name, shares) for name, shares in left if shares > 0)
 
 
-def collect(
-    root: Path,
-    broker: Broker,
-    lines: Iterable[Line] = (),
-    settings: Settings | None = None,
-    tell: Tell | None = None,
-) -> None:
-    """Write in the ledger every fill the broker gives that it lacks. Given the lines and the
-    settings, a stop's sale newly read that lost past the gap limit (STP-10, orders.gapped) halts
-    buying, once for each, until he lifts it: a gap is held against the limit as it is collected."""
-    held, heard = fills(root), broker.fills()
+def _level_of(kept: Mapping[str, Decimal], known: Sequence[Fill], fill: Fill) -> Decimal | None:
+    """The stop level kept as a fill's buy went: a buy's own, a stop's sale its buy's, any other
+    sale the line's newest buy's with one kept; None where none is."""
+    level = kept.get(f"{fill.order_id.removesuffix('-stop')}-stop")
+    if level is not None or fill.quantity > 0:
+        return level
+    buys = (f for f in reversed(known) if f.quantity > 0 and f.symbol == fill.symbol)
+    return next((kept[n] for f in buys if (n := f"{f.order_id}-stop") in kept), None)
+
+
+def _in_another_unit(root: Path, held: Sequence[Fill], heard: Sequence[Fill]) -> dict[str, str]:
+    """Named by order, in his words: the fills new to the ledger whose price is in another unit
+    than the stop level kept as the buy went (_level_of), by the store's one rule. Not judged: a
+    fill with no level kept, one that is not the desk's own, a version the broker has corrected
+    since, a correction that leaves the price as it was. Only the new fills are worked on."""
+    seen, had, latest = {f.execution_id for f in held}, _ledger(root), dict[str, Fill]()
+    for f in [f for f in heard if f.execution_id not in seen and not is_foreign(f.order_id)]:
+        name, version = _revision(f.execution_id)
+        before = latest.get(name, had.get(name))
+        if before is None or version > _revision(before.execution_id)[1]:
+            latest[name] = f
+    new = [f for name, f in latest.items() if name not in had or had[name].price != f.price]
+    kept, astray = levels(root) if new else {}, dict[str, str]()
+    for f in new:
+        level = _level_of(kept, (*held, *heard), f)
+        if level and _hundredfold(f.price, level):  #: a level of nought tells no unit
+            astray[f.order_id] = (
+                f"{f.order_id}: the broker told its fill at {f.price}, in another unit than its "
+                "order's price (pence for pounds, or pounds for pence); it is booked as told"
+            )
+    return astray
+
+
+def _gaps(
+    root: Path, held: Iterable[Fill], heard: Iterable[Fill], lines: Iterable[Line], room: Settings
+) -> list[Fill]:
+    """The stops' sales new to the ledger that lost past the gap limit (orders.gapped)."""
     known = {line.symbol: line for line in lines}
     buys = {f.order_id: f for f in (*held, *heard) if f.quantity > 0}
     seen, gaps = {f.execution_id for f in held}, []
     for sale in (f for f in heard if f.execution_id not in seen and f.quantity < 0):
         buy, line = buys.get(sale.order_id.removesuffix("-stop")), known.get(sale.symbol)
-        if settings is None or buy is None or line is None:
+        if buy is None or line is None:
             continue
         priced = Order(
             buy.order_id,
@@ -500,14 +528,37 @@ def collect(
             rate(root, line.currency, buy.day),  #: read before the ledger is written
             stop_under(line, buy.price),
         )
-        if gapped(priced, sale.price, settings):
+        if gapped(priced, sale.price, room):
             gaps.append(sale)
+    return gaps
+
+
+def collect(
+    root: Path,
+    broker: Broker,
+    lines: Iterable[Line] = (),
+    settings: Settings | None = None,
+    tell: Tell | None = None,
+) -> None:
+    """Write in the ledger every fill the broker gives that it lacks. Given the lines and the
+    settings, a stop's sale newly read that lost past the gap limit (STP-10, orders.gapped) halts
+    buying, once for each, until he lifts it: a gap is held against the limit as it is collected.
+    Whoever asks, a fill told in another unit than its order's halts buying too, and is booked as
+    told: halted before it is written, so a desk that dies between names it again, never not."""
+    held, heard, say = fills(root), tuple(broker.fills()), tell or (lambda *_: None)
+    gaps = [] if settings is None else _gaps(root, held, heard, lines, settings)
+    astray = _in_another_unit(root, held, heard)
+    for why in astray.values():
+        halt.call(root, datetime.now(UTC), why, by="send path")
     _record(root, heard)
+    for order_id, why in astray.items():
+        say(f"unit {order_id}", f"{why}. Buying is halted until he lifts it.")
     for sale in gaps:
         why = halt.gap_why(sale.order_id, sale.price)
         halt.stop(root, broker, datetime.now(UTC), why, by=halt.GAP_CALLER)
-        if tell:
-            tell(f"gap {sale.order_id}", f"{why}. Buying is halted until he lifts it.")
+        say(f"gap {sale.order_id}", f"{why}. Buying is halted until he lifts it.")
+    if astray:  #: last: a broker that cannot be reached leaves every halt called and told
+        broker.cancel()
 
 
 def reconcile(root: Path, broker: Broker) -> tuple[str, ...]:
