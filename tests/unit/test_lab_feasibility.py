@@ -190,7 +190,7 @@ DRILLED = dict.fromkeys(("go flat", "restart", "lost broker link", "restore a ba
 
 def test_the_a_gate_is_told_as_criteria_met_of_six_and_first_light_meets_only_its_own() -> None:
     """The A-GATE's six criteria (G2): each measured one is met by its own record and by no other,
-    an unmeasured one never is, and his signature never is."""
+    and one whose record was not read never is."""
     none = feasibility.gate(Streak(3, date(2026, 12, 23)), {}, 15, TODAY, UNJUDGED)
     lit = feasibility.gate(Streak(10, None), {}, 15, TODAY, UNJUDGED)
     sixty = feasibility.gate(Streak(10, None, 60, 60, True), {}, 15, TODAY, UNJUDGED)
