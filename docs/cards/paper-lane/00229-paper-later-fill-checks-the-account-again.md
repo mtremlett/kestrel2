@@ -1,4 +1,4 @@
-- [ ] **A buy that fills further after the day's clean check has the account checked again at once, so its stop can grow to every share** Part of RB-249.
+- [x] **A buy that fills further after the day's clean check has the account checked again at once, so its stop can grow to every share** Part of RB-249.
   Must be true: when a step of the desk first learns of a fill the ledger did not hold, it sets the paper account against the book again in that same step, though that morning's check was clean and no round is due, so a stop short of the shares held is put right; a step that learns of nothing new does not check again.
   Seen failing: 31 Dec 2026, on main a step that takes in a later fill of a buy after a clean check trusts that check and goes on, leaving the new shares without a stop until the next round.
   Done when: the test runs one step with nothing new and sees no new check, then one in which a further fill of a held buy arrives and sees the account checked.

@@ -5,6 +5,7 @@ records, what is not is done by the next, so a desk that died restarts by a step
 
 What a step owes, in this order, and only of a gateway that says it is ready:
 - THE LEDGER takes the broker's fills; THE KILL SWITCH'S DRILL (`_drill`) runs once a day.
+  A new fill it takes has the account checked in that step, or at the next until one is made.
 - THE DAY'S CHECK (clearance.check) before each round, put right by `recover`: unclean, no order.
 - THE DAY'S ORDERS (desk/rounds.py), a round for each venue while it trades; the send path asks
   the broker of every order first, so a round begun twice sends nothing twice. THE INTRADAY
@@ -79,6 +80,7 @@ UNDRILLED = (
 )
 ZOO_ON = "zoo-on-paper"  #: the one paper switch: this file in the desk's root turns the zoo on
 DOWN_MARK = "gateway_down"  #: the file at root holding when the Gateway was first found down
+FRESH_FILL = "unchecked_fill"  #: the file at root while a new fill awaits its check
 NOT_READIED = (
     "today's record waits: the price store has not readied the day yet, so the rounds run and "
     "the record is made at the first step after it does: {}"
@@ -211,19 +213,27 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
         again = rounds._again(root, now, seen)
         awake = venues.uk_time(now).time() >= gateway.WAKES
         flat = bool(soak_held(root, now))
+        fresh = root / FRESH_FILL
         check = bool(due or owed or live or again or flat) or (awake and not checked)
-        if not (check or owed or any(venues.open_at(venue, now) for venue in VENUES)):
+        if not (check or fresh.exists() or any(venues.open_at(venue, now) for venue in VENUES)):
             return
         listings = _listed(desk, now)
     broker = _paper(desk, listings, now)
     bar = placing.Paper(listings, root, lambda: now, desk.door, within=True)  #: R-RUNNER-468
     sound = False  #: a step whose record or drill failed halts buying but sells nothing
     try:
-        _collect(desk, broker, now)
+        had = len(book.fills(root))
+        try:
+            _collect(desk, broker, now)
+        finally:  #: a fill kept by a collect that then failed is still to be checked
+            if len(book.fills(root)) > had:
+                fresh.touch()
         _stand(root, broker, now)
         sound = True
-        if check and not _clean(desk, broker, listings, now):
-            due, live, again, flat = [], [], {}, False
+        if check or fresh.exists():
+            if not _clean(desk, broker, listings, now):
+                due, live, again, flat = [], [], {}, False
+            fresh.unlink(missing_ok=True)
     finally:  #: a check that raises never holds back go flat's halt; its sales are refused
         if sold := goflat.step(root, broker, desk.room, now, sell=sound):
             _note(root, now, "go flat", f"{goflat.state(root)}: {'; '.join(sold)}")
