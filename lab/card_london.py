@@ -91,18 +91,22 @@ def _in_step(fund: str, kept: Sequence[Bar], line: Line, door: Door) -> None:
         plain = traded(line)
     except ValueError as why:
         raise ValueError(f"{unknown}: {why}") from why
-    last = kept[-1]
-    then = [bar.close for bar in plain if bar.day <= last.day]
-    if not then:
+    at = {bar.day: bar.close for bar in plain}
+    before = [bar.close for bar in plain if bar.day <= kept[-1].day]
+    if not before:
         raise ValueError(unknown)
     held = {bar.day for bar in kept}
     lacks = sum(bar.day >= kept[0].day and bar.day not in held for bar in plain)
     if lacks > DAYS_MAY_LACK:
         raise ValueError(f"{fund}: its kept copy lacks {lacks} days its traded prices hold")
-    if last.close > then[-1] * TIMES_APART or then[-1] > last.close * TIMES_APART:
-        raise ValueError(
-            f"{fund}: its kept price {last.close} is over ten times from the traded {then[-1]}"
-        )
+    #: every day both hold, and the copy's latest against the last traded by then
+    pairs = [(bar.day, bar.close, at[bar.day]) for bar in kept if bar.day in at]
+    pairs.append((kept[-1].day, kept[-1].close, before[-1]))
+    for day, price, sold in pairs:
+        if price > sold * TIMES_APART or sold > price * TIMES_APART:
+            raise ValueError(
+                f"{fund}: its kept price {price} is over ten times from the traded {sold} on {day}"
+            )
 
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:

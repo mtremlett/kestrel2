@@ -43,3 +43,8 @@ def test_a_copy_short_of_days_or_a_hundred_times_out_is_refused_by_name() -> Non
     for plain in ([], _bars(30, 80, first=29)):  # nothing to hold the copy against
         with pytest.raises(ValueError, match="VUSA.*could not tell"):
             card_london.bars("VUSA", _Door(_bars(29, 79), plain))
+    # pence for a stretch, then right again: the first day out is named, either way round
+    for wrong in (8000, 0):
+        copy = _bars(10, 79) + _bars(20, wrong, first=10) + _bars(30, 79, first=20)
+        with pytest.raises(ValueError, match="VUSA.*ten times.*2024-01-11"):
+            card_london.bars("VUSA", _Door(copy, traded))
