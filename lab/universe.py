@@ -45,7 +45,7 @@ from desk.lines import (
 )
 from desk.lines import REFERENCE as _KEPT_ELSEWHERE
 from desk.store import Bar, Parked
-from lab import source_audit, universe_broker, universe_history, universe_london
+from lab import source_audit, universe_broker, universe_dollars, universe_history, universe_london
 from lab.universe_parts import BROAD as BROAD
 from lab.universe_parts import HEAVY as HEAVY
 from lab.universe_parts import USUAL as USUAL
@@ -696,8 +696,7 @@ def nightly(
     `noon`: the pound's noon rates; `listed`: the members by date; `whole`: dividends in."""
     home = data / "grid" / "store"
     top: universe_broker.Top = {}
-    left, parked = float(universe_broker.ASK_SECONDS), set[Line]()
-    spent = [0.0]  # the seconds inside the broker's asks, both passes
+    left, parked, spent = float(universe_broker.ASK_SECONDS), set[Line](), [0.0]  # spent asking
     broker = universe_broker.timed(broker, spent) if broker else None
 
     def heard(part: Sequence[Line]) -> None:
@@ -715,6 +714,7 @@ def nightly(
     if broker:
         late = functools.partial(_late, data / bars.LIVE, day)
         said += universe_broker.retried(day, top, broker, late, left - spent[0])
+        said += universe_dollars.mend(data / bars.LIVE, broker)
         universe_broker.say(f"night: the broker's asks took {round(spent[0])} s")
         audit = functools.partial(source_audit.audit, data / bars.LIVE, day, lines)
         said += "; " + _timed("the source audit", lambda: audit()[1])

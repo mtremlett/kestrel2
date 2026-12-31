@@ -1,0 +1,64 @@
+"""universe_dollars - A TRADED LINE'S DOLLAR DAY NOBODY TRADED (RB-1108): each night the broker is
+asked about it; its price takes the day, or the day is no longer read."""
+
+from __future__ import annotations
+
+from datetime import date, timedelta
+from pathlib import Path
+
+from desk import audit, bars, history, store_parts
+from desk.bars import Source
+from desk.lines import POLLED_LINES, POUND, Line
+from desk.store import Refused
+from lab.universe_broker import Broker
+
+
+def _in_dollars(path: Path, line: Line) -> list[date]:
+    """A pound line's days nobody traded, not the broker's, whose close stands over the traded
+    days either side by more than half the pound's rate (a ratio over its square root)."""
+    try:
+        held, source = bars.daily(path, line), bars.by_day(path, line)
+        rates = {bar.day: bar.close for bar in bars.daily(path, POUND)}
+    except (LookupError, FileNotFoundError):  # reason: no price or no rate held: none to judge
+        return []
+    recorded = {day for day, _ in line.real_moves} | line.requoted
+    found = []
+    for at, bar in enumerate(held):
+        if bar.volume or source[bar.day] in audit.BROKERS or bar.day in recorded:
+            continue
+        rate = store_parts.pound_on(rates, bar.day)
+        sides = (reversed(held[:at]), iter(held[at + 1 :]))
+        near = [b for b in (next((x for x in side if x.volume), None) for side in sides) if b]
+        if rate and near and all((bar.close / b.close) ** 2 > rate for b in near):
+            found.append(bar.day)
+    return found
+
+
+def mend(path: Path, broker: Broker) -> str:
+    """Ask the broker about each day of the desk's pound lines that nobody traded and stands in
+    dollars. Its price takes the day; where it answers from before the day and has none for it,
+    the day is marked unread (the row kept); refused or not heard, it stays and is named."""
+    stayed, gone = list[str](), ""
+    for line in (x for x in POLLED_LINES if x.currency == "GBP"):
+        left = _in_dollars(path, line)
+        while left:
+            upto = max(left)
+            asked_for = [day for day in left if day > upto - history.RECENT]
+            left = [day for day in left if day not in asked_for]
+            answer = Refused(gone) if gone else broker([line], upto + timedelta(1))[line]
+            if isinstance(answer, Refused) and history.unreached(answer):
+                gone = answer.reason
+            heard = () if isinstance(answer, Refused) else answer
+            given = [bar for bar in heard if bar.day in asked_for]
+            theirs = {bar.day for bar in given}
+            none = [d for d in asked_for if d not in theirs and any(b.day < d for b in heard)]
+            if given:
+                with bars.writing(path, Source.IBKR) as opened:
+                    opened.daily(line, given)
+            if none:
+                with bars.writing(path, Source.ARCHIVE) as opened:
+                    opened.daily(line, [], withdrawn=none)
+            why = answer.reason if isinstance(answer, Refused) else "it gave too little"
+            still = set(_in_dollars(path, line))  # a bar the store turned away stands yet
+            stayed += [f"{line.symbol} {day} ({why})" for day in asked_for if day in still]
+    return f"; days in dollars the broker did not settle: {', '.join(stayed)}" if stayed else ""
