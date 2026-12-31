@@ -594,3 +594,13 @@ with dividends in over its plain close. The desk's price is every kept bar, not 
 plain ask is outside the night's count. The ruling handed again, under his standing ruling "always
 go with recommended" ("held back: data-quality-broker-silence waits on operator"): already met on
 main (pattern 15's line names `desk/backfill.py`); nothing reopened.
+
+## 31 Dec: newest bars before older history (data-store-fill-newest-bars-before-older-history)
+Ruled on his standing words, "always go with recommended". Options: sort what is owed (chosen:
+newest first, so a batch also takes them first) or only the chosen batch's asks (refused: the
+newest asks would still miss the batch). The data-quality-broker-silence line handed to this run:
+"claim gap ... the coordinator writes the pattern-15 twin line naming `desk/backfill.py` on
+main": already on main (pattern 15 names it, test_backfill.py pins it); nothing built.
+The card's test file name held `_new`, which the sprawl guard refuses, so the train went red. Options:
+the test under the same name in `tests/unit/test_store_fill_batches.py` (chosen) or loosen the guard
+(refused: his alone). The box's `check:` needs repointing there by a seat.
