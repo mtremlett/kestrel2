@@ -5,6 +5,7 @@ the day's pounds per dollar, with the archive and the Gateway played at their ow
 from __future__ import annotations
 
 import inspect
+import subprocess
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import replace
@@ -12,7 +13,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from itertools import count
 from pathlib import Path
-from typing import BinaryIO
+from typing import Any, BinaryIO
 from unittest.mock import Mock, call
 
 import pytest
@@ -113,6 +114,12 @@ def _world(
 
     patch.setattr(messenger, "telegram", phone)
     patch.setattr(command, "_git", _git_says())
+    real_start = subprocess.Popen  #: the evening's known answers played, never run
+
+    def popen(args: Sequence[str], *rest: Any, **kw: Any) -> Any:
+        return Mock() if "lab.known_answers" in args else real_start(args, *rest, **kw)
+
+    patch.setattr(subprocess, "Popen", popen)
     patch.setattr(command, "_rungs", lambda _root, _now: "run, every planted answer right")
     return answers
 
