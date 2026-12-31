@@ -7,4 +7,4 @@
       priority: normal;
       risk: code;
       size: M;
-      model: sonnet}
+      model: sonnet; waits: 2027-01-14}
