@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -680,7 +681,7 @@ def test_the_pot_counts_what_is_held_and_booked_and_never_guesses(
     refused: int,
 ) -> None:
     """One buy of 5 at 100 pounds behind a pot of 1,000: held, or sold at a loss or a gain."""
-    from desk import book, book_parts2
+    from desk import book, book_held, book_parts2
     from desk.broker import Pretend
 
     line = PLAIN if rated is not None else Line("GONE", "LSE", "GBP", 1)
@@ -698,7 +699,8 @@ def test_the_pot_counts_what_is_held_and_booked_and_never_guesses(
         order = orders.Order(
             "20251114-more-P", PLAIN, shares, Decimal(100), Decimal(1), Decimal(90), market=market
         )
-        book._within_pot(tmp_path, Pretend({PLAIN: ()}, {}), order, room)
+        at_work = partial(book.working, tmp_path, Pretend({PLAIN: ()}, {}), ON)
+        book_held._within_pot(tmp_path, order, room, at_work)
 
     if fits:
         ask(fits)
@@ -735,7 +737,7 @@ def test_a_part_filled_buy_counts_only_the_shares_the_ledger_lacks(
 def test_the_pot_counts_the_costs_paid_on_a_buy_still_held(tmp_path: Path, line: Line) -> None:
     """The commission a held buy paid is spent: a pot that holds the next buy only by leaving it
     out refuses it, and one with room for both buys' whole costs lets it go."""
-    from desk import book, book_parts2
+    from desk import book, book_held, book_parts2
     from desk.broker import Pretend
 
     first = orders.Order("20251114-rule-X", line, 5, Decimal(100), Decimal(1), Decimal(90))
@@ -744,10 +746,10 @@ def test_the_pot_counts_the_costs_paid_on_a_buy_still_held(tmp_path: Path, line:
     book_parts2.keep_size(tmp_path, first)
     book._record(tmp_path, [Fill("1", first.order_id, line.symbol, 5, Decimal(100), ON)])
     broker, both = Pretend({PLAIN: ()}, {}), orders.cost(first) + orders.cost(after)
-    penny = Decimal("0.01")
-    book._within_pot(tmp_path, broker, after, replace(TEN_K, pot=both + penny))
+    penny, at_work = Decimal("0.01"), partial(book.working, tmp_path, broker, ON)
+    book_held._within_pot(tmp_path, after, replace(TEN_K, pot=both + penny), at_work)
     with pytest.raises(orders.Refused, match="20251114-more-P: .* pot"):
-        book._within_pot(tmp_path, broker, after, replace(TEN_K, pot=both - penny))
+        book_held._within_pot(tmp_path, after, replace(TEN_K, pot=both - penny), at_work)
 
 
 def test_an_order_can_be_marked_to_fill_at_the_close_and_never_with_a_limit() -> None:
