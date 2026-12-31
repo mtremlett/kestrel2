@@ -201,11 +201,11 @@ def retried(
 ) -> str:
     """The lines the pass did not reach, asked once more at the end of the night's work (the
     gateway's 03:00 restart falls inside it) in the seconds of asking the first pass left, those
-    answered given to keep; then how many lines the broker did not answer, said."""
+    heard, answered or refused, given to keep; then how many lines were not answered, said."""
     stage("the lines the broker missed")
     again = asked(day, away(top), broker, clock, left)
     for line, answer in again.items():
-        if not isinstance(answer, Refused):
+        if not history.unreached(answer):  # a refusal heard is kept too: its words explain
             keep(line, answer)
     top = top | again
     lost = sum(isinstance(a, Refused) for a in top.values())
