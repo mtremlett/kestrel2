@@ -307,6 +307,7 @@ def size(
     bars: Sequence[Bar] | None = None,
     risk: Decimal = RISK,
     full_pounds: Decimal | None = None,
+    part: Decimal = Decimal(1),  #: the share of the room the buy may fill
 ) -> Order:
     """The most whole shares whose cost, with the shares already held, fits the line's room (fx:
     pounds per unit of the line's currency; held: book.positions), and the stop, for a buy. A live
@@ -321,15 +322,14 @@ def size(
 
     base = Order(order_id, line, 1, price, fx, stop, session=decision.day, market=market)
     base = replace(base, full_pounds=full_pounds)
-
     if market is not None:
         _above_stop(replace(base, stop=stop_of(line, price, None, level, order_id, bars)))
 
     #: R-RUNNER-535: shares are counted at the dearer of the signal's price and the live one, so a
     #: gap up never makes a holding cost more than its room.
     counted = max(price, market or price)
-
     space, fees = (room(line, settings) if full_pounds is None else full_pounds), settings.fees
+    space *= part
     fits = most(space, counted * fx, lambda n: cost(replace(base, quantity=n, price=counted), fees))
     if fits == 0:
         raise Refused(f"{order_id}: one share costs more than the room of {space} pounds")

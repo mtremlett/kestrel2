@@ -97,7 +97,7 @@ def test_after_a_big_fall_a_days_buy_in_either_market_waits_for_the_restart_rule
     shares, words = _bought(tmp_path / "bad", LATER, fall_cause="last week, bad luck\n")
     assert shares == 0 and "fall_cause.txt must hold" in words, f"bought {shares}, {words}"
     freed, why = _bought(tmp_path / "freed", SOON, index=None, fall_release=str(SOON))
-    assert freed == never, why
+    assert 0 < freed <= never // 2, f"his release buys at half size: {freed}, {why}"
     home, sent = _fallen(tmp_path / "both", 40_000), list[book.Sent]()
     (ticket,) = (s for s in home.round(DAYS[1]) if "-inc_" in s.order_id)
     known = {x: [b for b in bars if b.day < DAYS[1]] for x, bars in home.prices.items()}

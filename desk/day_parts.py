@@ -6,7 +6,7 @@ stands, the lines due, what the gate reads before a buy). desk.day gives them to
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from enum import Enum
@@ -19,7 +19,7 @@ from desk.book_parts import Rows, read_once
 from desk.halt import Blocker
 from desk.lines import TRADED, YARDSTICK, Line
 from desk.orders import Charges, Settings, is_zoo, moves, order_id_of, pennies, strategy_of
-from desk.risk import RESTART_WAIT_DAYS, Restart, Standing, Unrated, fall_limit
+from desk.risk import RESTART_WAIT_DAYS, Restart, Resumed, Standing, Unrated, fall_limit
 from desk.store import Bar
 from desk.store_parts import upto
 from desk.strategy import STRATEGIES, Action, Decision
@@ -300,7 +300,8 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
         if f.day == day and f.quantity > 0 and book.kind(f.order_id) == ("zoo" if zoo else "desk")
     }
     lost, week = max(lost, Decimal(0)), max(week, Decimal(0))
-    return Standing(lost, week, len(bought), _fall(root, day, kept, zoo, made))
+    stands = Standing(lost, week, len(bought), _fall(root, day, kept, zoo, made))
+    return stands if zoo else replace(stands, resumed=_resumed(root, day, kept, made))
 
 
 def _since(root: Path, day: date) -> date:
@@ -313,6 +314,19 @@ def _since(root: Path, day: date) -> date:
     except ValueError as e:
         raise ValueError(f"{FALL_RELEASE} must hold one ISO date, found {text!r}") from e
     return since if since <= day else date.min  # a release not yet given lifts nothing
+
+
+def _resumed(
+    root: Path, day: date, kept: Sequence[Record], made: Mapping[date, Decimal]
+) -> Resumed | None:
+    """SINCE WHEN THE DESK BUYS AGAIN (risk.restart_size), from his release's day; None without
+    one due. The pot is the desk's own records summed (never the zoo's): the pounds it stands
+    over the capital, as it was when that day opened and as it is now."""
+    if (since := _since(root, day)) == date.min:
+        return None
+    began = sum((_part(r, False, made) for r in kept if r.day < since), Decimal(0))
+    now = sum((_part(r, False, made) for r in kept), Decimal(0))
+    return Resumed(_waited(since, day), now, began)
 
 
 def _waited(last: date, day: date) -> int:
