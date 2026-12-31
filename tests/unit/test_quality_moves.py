@@ -30,6 +30,6 @@ def test_the_hourly_table_names_a_recorded_move_a_database_does_not_hold(tmp_pat
     odd = shown("250")
     assert "recorded moves not held: 1, the first SPY 2026-11-12" in odd, odd
     held = shown("300")
-    assert "recorded moves not held: 0" in held, held
+    assert "market_live.db recorded moves not held: 0" in held, held
     unseen = shown("250", date(2026, 11, 6))
     assert "market_live.db recorded moves not held: 0, not known for 1 with no bar" in unseen
