@@ -611,3 +611,9 @@ is named when it starts and not after the lines the broker missed.
 The ruling handed again, under his standing ruling "always go with recommended" ("held back:
 data-quality-broker-silence waits on operator"): already met on main (pattern 15's line names
 `desk/backfill.py`); nothing reopened.
+
+## 31 Dec: the hourly table names a recorded move not held (data-hourly-table-names-a-recorded-move-not-held)
+A recorded move whose day holds no bar cannot be compared. Options: leave it out of the row, or
+count it beside the row as "not known" (chosen: a short database must not read as agreeing).
+The ruling handed again under his standing ruling "always go with recommended" (the broker-silence
+gap): already met on main, pattern 15 names `desk/backfill.py`; nothing reopened.
