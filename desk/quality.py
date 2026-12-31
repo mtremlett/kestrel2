@@ -49,6 +49,7 @@ from desk.store import _clean as cleaned
 
 _T = TypeVar("_T")
 MONITOR_SECONDS = 1500.0  #: the quality run's whole length: inside the greenkeeper's pass limit
+RECORD_SECONDS = 600.0  #: the record run's asking: it leaves the hourly job room for the monitor
 #: the only modules that read the score (DQ-07): per line, never a size, a gate or a halt
 READERS = ("desk/store_fill.py", "desk/store_scope.py", "lab/headstart_days.py", "lab/store_hot.py")
 
@@ -407,16 +408,20 @@ def against_record(path: Path, line: Line, record: Bar) -> list[str]:
 
 def check_records(path: Path, lines: Iterable[Line], ask: backfill.Ask, now: datetime) -> list[str]:
     """The daily check: each line's last ended session asked of the broker and judged by
-    `against_record`; a refusal is said, never skipped. Empty when every line agrees."""
+    `against_record`; a refusal is said, never skipped. Past RECORD_SECONDS no further line is
+    asked and those left are named red. Empty when every line agrees."""
     red: list[str] = []
-    for line in lines:
+    cut: list[str] = []
+    ends = clocks.monotonic() + RECORD_SECONDS
+    step = f"past its {RECORD_SECONDS:.0f} s limit, lines not asked"
+    for line in _before(ends, clocks.monotonic, cut, step, lines, lambda each: each.symbol):
         day = _last_session(line, now)
         got = ask(line, day)
         if isinstance(got, Sequence) and got:
             red += against_record(path, line, got[-1])
         else:
             red.append(f"{line.symbol} {day}: the broker gave no bar to check against: {got}")
-    return red
+    return red + cut
 
 
 BROKER_DOWN_HEAD = "data quality "  #: a broker finding opens so; hover and alarm share it
