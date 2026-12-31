@@ -16,8 +16,8 @@ from numpy.typing import NDArray
 from desk import bars as store
 from desk import venues
 from desk.spans import EPOCH, SPANS, Timed
-from lab import cell, grid_orb, history_bars, universe
-from lab.grid_search import LEG, trades_of
+from lab import cell, grid_orb, history_bars
+from lab.grid_search import LEG, find, trades_of
 from lab.presets import STOP_BLOCKS
 
 OPENINGS = (15, 30, 60)  #: the opening ranges tried, in minutes
@@ -99,16 +99,13 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     """`python -m lab.grid_orb_search VUSA`: the three ranges under his three stops over the
     line's quarter hours, none after `SEALED_TO`, every try in one file."""
     (symbol,) = argv
-    named = [each for each in universe.UNIVERSE if each.symbol == symbol]
-    if not named:
-        raise ValueError(f"{symbol}: not on the research list")
-    home, line = Path(env["KESTREL2_DATA"]), named[0]
+    home, line = Path(env["KESTREL2_DATA"]), find(symbol)
     sealed = datetime.combine(history_bars.SEALED_TO + timedelta(1), time(), UTC)
     bars = store.timed(history_bars.database(home), line, "15m", EPOCH, sealed)
     if not bars:
         raise ValueError(f"{symbol}: no quarter-hour prices before the sealed year")
     rows = search(line.venue, bars)
-    file = home / "grid_search" / f"opening-range-{line.venue}-{symbol}.jsonl"
+    file = home / "grid_search" / f"opening-range-{line.venue}-{line.symbol}.jsonl"
     file.parent.mkdir(exist_ok=True)
     file.write_text("".join(json.dumps(row._asdict()) + "\n" for row in rows), encoding="utf-8")
     refused = [row.refused for row in rows if row.refused]
