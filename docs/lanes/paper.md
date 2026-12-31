@@ -7,7 +7,6 @@ other lane's pull request touches these lines. Held to a size a session reads wh
 settled entries into one short summary entry; git keeps every word.
 
 ## Decisions
-
 ### 2026-11-13 — the paper account is read, never written, and only if it is a paper one
 
 **Decided**, by the lane as the desk's mentor (no one watching), for the first box of its
@@ -68,7 +67,6 @@ other order, and reading the connection as text). One lesson for every lane's br
 break written less than a second after the last, to a file of the same size, can run the
 old code from Python's cache and report the wrong result; the breaks were run again with
 the cache off before these numbers were written.
-
 ### 2026-11-13 — each line as the broker lists it: asked each time, pence and pounds, and a line it does not list
 
 **Decided**, by the lane as the desk's mentor (no one watching), for the next box of its
@@ -166,7 +164,6 @@ band taken to begin just above its edge, which differs only on a rule whose edge
 step below it, and none of the twelve real rules is; a pairing check behind a length check
 that already forces it; and two that pick the last of exactly one. The fifth adds New York
 to the US exchanges, which no test forbids: adding an exchange is a deliberate edit.
-
 ### 2026-11-13 — the paper lane's book ordered: read-only first, placing last, one new module per box
 
 Options and choices (from #68):
@@ -798,3 +795,6 @@ no stop is sent. Check: `tests/unit/test_placing_part_fill.py`.
 Each fill keeps its rule and author credit (RB-489), not cut for length; New York stays one a
 fill. Named `fill <id> <id>`, so a line not taken goes again under its own name.
 ### 2026-12-29 — untried London kinds (RB-1115): a line is one: geared, dollars, else plain
+
+### 2026-12-31 (answers start): real desk only; a failed start is retried next round (option:
+next evening, leaving the morning no run). Check: `tests/unit/test_answers_start.py`.
