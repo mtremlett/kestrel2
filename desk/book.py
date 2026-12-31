@@ -41,7 +41,7 @@ from desk.book_fills import side as side
 from desk.book_fills import side_of as side_of
 from desk.book_fills import summed as summed
 from desk.book_fills import told as told
-from desk.book_held import _booked, _five_times, _pounds
+from desk.book_held import _five_times, _within_pot
 from desk.book_parts import CANCELS as CANCELS
 from desk.book_parts import RATES as RATES
 from desk.book_parts import SWITCH as SWITCH
@@ -75,7 +75,6 @@ from desk.orders import (
     Refused,
     Sale,
     Settings,
-    cost,
     gapped,
     gate,
     stop_under,
@@ -172,6 +171,13 @@ class Difference:
 Limits = tuple[
     Standing | None, Exposure | None, Mapping[str, tuple[float, ...]] | None, Decimal | None
 ]
+#: each of the Limits, in their order, in the words a buy left without it is refused by
+LIMITS_SAID = (
+    "where the book stands",
+    "the pounds each market controls",
+    "the daily moves",
+    "the pounds the line traded",
+)
 Tell = Callable[[str, str], None]  #: the door to his phone: a message's name, then its words
 Reckoning = tuple[dict[str, int], tuple[str, ...], set[str], tuple[Difference, ...]]
 
@@ -195,7 +201,8 @@ def send(
     shares agree; every other line trades. Kill switch on: nothing is sent; a halt: no buy. Every
     refusal names its blocker (Stopped). A place that fails unknown pulls the kill switch; one that
     disagrees halts buying and is told (tell). The gate refuses a buy past a limit given (None
-    checks nothing). Ten orders in the last minute, given or kept by the send, hold the next."""
+    checks nothing, save on the desk's own buy by the day's send: _all_given). Ten orders in the
+    last minute, given or kept by the send, hold the next."""
     path = root / "sent_moments.csv"
     held = _held(order, _moments(path) if sent is None and now else sent, now)
     judged = partial(collect, lines=(*TRADED, order.line), settings=settings, tell=tell)
@@ -283,6 +290,7 @@ def _cleared(
             words = f"{order.order_id}: not sent, the book is not the broker's on {list(differ)}"
             raise Stopped(Blocker.BOOK, words)
         if isinstance(order, Order) and not below:  #: a buy-back to flat is asked nothing
+            _all_given(order, settings, limits)
             doubt.ask(root, order, tell or (lambda *_: None))
         try:
             mine = held if isinstance(order, Sale) else side(root, held, order.order_id)
@@ -294,7 +302,7 @@ def _cleared(
             old, bar = (isinstance(order, Order) and order.aged) or (None, None)  #: not told
             gate(order, at_broker, shares, *limits, risk, bought, old, bar, five)
             if isinstance(order, Order) and not below:
-                _within_pot(root, broker, order, settings)
+                _within_pot(root, order, settings, at_work)
         except Refused as refused:
             raise Stopped(Blocker.GATE, str(refused)) from refused
         _unless_stopped(root, order)  #: read again, at the last moment before it goes
@@ -332,24 +340,15 @@ def working(root: Path, broker: Broker, day: date) -> dict[str, Decimal]:
     return at_work
 
 
-def _within_pot(root: Path, broker: Broker, order: Order, settings: Settings) -> None:
-    """NO BORROWING (his 29 Dec): refuses a buy whose cost, at the dearer of its close and live
-    price, with the cost of all held and working on the three sides, passes the pot: the desk's one
-    capital and its realised profit or loss. A figure that cannot be told refuses it, saying so."""
-    if settings.pot is None:
+def _all_given(order: Order, settings: Settings, limits: Limits) -> None:
+    """Refuses a buy of the desk's own book, marked with its one pot by the day's send, that comes
+    without an input a limit needs (RB-789), naming each: the gate skips a limit it is not given.
+    One given but empty is given; the zoo's and the incubation's leave two out on purpose."""
+    if settings.pot is None or side_of(order.order_id) is not Side.DESK:
         return
-    lines, day = tuple(dict.fromkeys((*TRADED, order.line))), order.session
-    try:
-        free = settings.pot + _booked(root, lines, _pounds(root, lines))
-    except ValueError as unknown:  #: a rate not kept: never guessed
-        raise Refused(f"{order.order_id}: the pot cannot be counted: {unknown}") from unknown
-    free -= sum(working(root, broker, day or datetime.now(UTC).date()).values())
-    dearer = replace(order, price=max(order.price, order.market or order.price))
-    if (asks := cost(dearer, settings.fees)) > free:
-        raise Refused(
-            f"{order.order_id}: it costs {asks:.2f} pounds and {free:.2f} of the desk's pot is "
-            "free of what every side holds or has working: the desk never borrows"
-        )
+    if left := [said for said, x in zip(LIMITS_SAID, limits, strict=True) if x is None]:
+        words = f"{order.order_id}: not sent, the gate was not given {', '.join(left)}"
+        raise Stopped(Blocker.GATE, words)
 
 
 def _asked(root: Path, broker: Broker, order: Order | Sale) -> tuple[Order | Sale, Report | None]:

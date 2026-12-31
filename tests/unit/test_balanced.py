@@ -214,6 +214,8 @@ def test_the_holding_takes_the_pots_free_cash_and_ten_one_share_trials_still_buy
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The four cost the pot less other lines and 2 in 100 cash, and other buys still go."""
+    from test_day_send_untold import GIVEN
+
     from desk import balanced, day_zoo, orders
     from desk.command import CAPITAL
     from desk.day_send import _send
@@ -259,7 +261,7 @@ def test_the_holding_takes_the_pots_free_cash_and_ten_one_share_trials_still_buy
     assert set(FOUR) <= set(broker.resting_stops()), "each of the four keeps its stop"
     assert [buy("inc_trial", x, 1) for x in spare[:10]] == [1] * 10, "ten trials still buy"
     #: 20,000 pounds, inside the line's fifth and the open-risk room: only the pot can refuse it
-    big = _send(tmp_path, broker, made("rsi2_pullback", spare[10], 2000), room, None, None)
+    big = _send(tmp_path, broker, made("rsi2_pullback", spare[10], 2000), room, None, **GIVEN)
     assert (big.filled, big.blocker) == (0, Blocker.GATE), big
     assert "never borrows" in str(big.reason), big
     assert buy("rsi2_pullback", spare[10], 1) == 1, "the holding's risk is not counted"
