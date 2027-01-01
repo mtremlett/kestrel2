@@ -543,6 +543,8 @@ def evening(
     venues_ = {line.venue for line in LINES}
     if not any(venues.sessions(v, today + timedelta(days=1), sunday) for v in venues_):
         words = trade_review.week_told(trade_review.week(root, today, opening))
+        told_him = {d.name: d.text for d in deliveries(root)}
+        words += trade_review.put_right(root, told_him, opening)
         send(root, now, f"week {today}", f"📋 {words}", post)
     return sent
 
