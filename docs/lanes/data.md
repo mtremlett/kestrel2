@@ -747,7 +747,7 @@ Options: keep it 30 days (a gateway down one night would mark pages short for a 
 again; took the second, by his words "please always go with recommended to avoid waiting for me
 to attend". The gap of data-quality-broker-silence is already recorded closed above.
 
-The night runs `python -m lab.depth` as its own process, from `lab/depth_due.py`: an import of
-`lab.depth` put the ladder's folds under the research list and lost every rung (unit red on
-#9490). Options: move the folds' YEARS (another lane's file) or run the command apart; took the
-second, same standing words.
+The night calls `lab.depth`'s command through `lab/depth_due.py`, loaded by name as `stand` does:
+an import line put the ladder's folds under the research list and lost every rung (unit red on
+#9490). Options: move the folds' YEARS (another lane's file) or load by name; took the second,
+same standing words.

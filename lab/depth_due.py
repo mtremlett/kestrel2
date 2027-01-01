@@ -3,12 +3,10 @@ reads the ladder's folds: the research list imports this one, and must not reach
 
 from __future__ import annotations
 
+import importlib
 import json
-import os
-import subprocess
-import sys
 from collections.abc import Callable
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from http.client import HTTPException
 from pathlib import Path
 
@@ -30,18 +28,10 @@ def _fresh(kept: Path, day: date) -> bool:
 
 
 def command(home: Path) -> int:
-    """`python -m lab.depth` run by itself, so this import graph never reaches it; what it said
-    when it did not exit 0 is the fault."""
-    run = subprocess.run(
-        [sys.executable, "-m", "lab.depth"],
-        env={**os.environ, "KESTREL2_DATA": str(home)},
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if run.returncode:
-        raise RuntimeError((run.stderr.strip().splitlines() or [f"exit {run.returncode}"])[-1])
-    return 0
+    """`lab.depth`'s own command, loaded by name: an import line would make the ladder reach the
+    research list through the folds that module reads (lab.cell)."""
+    main = importlib.import_module("lab.depth").main
+    return int(main(home, datetime.now(UTC), lambda: datetime.now(UTC)))
 
 
 def nightly(home: Path, day: date, ask: Callable[[Path], int] | None) -> str:

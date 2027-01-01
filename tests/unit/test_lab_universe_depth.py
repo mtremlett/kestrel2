@@ -1,7 +1,6 @@
 """The night asks how far back prices go when no fresh answer is kept (RB-1035)."""
 
 import json
-import subprocess
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -11,7 +10,7 @@ import pytest
 from desk import venues
 from desk.lines import Line
 from desk.store import Bar
-from lab import depth_due, universe
+from lab import depth, depth_due, universe
 
 DAY = date(2026, 11, 13)
 
@@ -33,13 +32,13 @@ def test_the_night_asks_how_far_back_prices_go_when_no_fresh_answer_is_kept(
 ) -> None:
     asked: list[Path] = []
 
-    def depth(home: Path) -> int:
+    def asks(home: Path) -> int:
         asked.append(home)
         _keep(home, DAY, "2000-01-03")
         return 0
 
     def night() -> str:
-        return universe.nightly(tmp_path, DAY, universe.SP500[:1], _bars, depth=depth)
+        return universe.nightly(tmp_path, DAY, universe.SP500[:1], _bars, depth=asks)
 
     assert "how far back" not in night()
     assert asked == [tmp_path]
@@ -59,8 +58,8 @@ def test_the_night_asks_how_far_back_prices_go_when_no_fresh_answer_is_kept(
 def test_a_depth_question_that_cannot_be_asked_is_said_and_the_refresh_stands(
     tmp_path: Path,
 ) -> None:
-    def night(depth: universe.Depth) -> str:
-        said = universe.nightly(tmp_path, DAY, universe.SP500[:1], _bars, depth=depth)
+    def night(ask: universe.Depth) -> str:
+        said = universe.nightly(tmp_path, DAY, universe.SP500[:1], _bars, depth=ask)
         assert "1 lines refreshed" in said
         return said
 
@@ -77,12 +76,10 @@ def test_a_depth_question_that_cannot_be_asked_is_said_and_the_refresh_stands(
     assert "the broker told no first day" in night(silent), "and it is asked again"
 
 
-def test_the_depth_command_that_fails_says_its_last_words(
+def test_the_nights_command_is_the_depth_commands_own(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    ended = subprocess.CompletedProcess([], 1, "", "Traceback\na desk round runs\n")
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: ended)
-    with pytest.raises(RuntimeError, match="^a desk round runs$"):
-        depth_due.command(tmp_path)
-    ended.returncode = 0
-    assert depth_due.command(tmp_path) == 0
+    got: list[Path] = []
+    monkeypatch.setattr(depth, "main", lambda home, *_: got.append(home) or 1)
+    assert depth_due.command(tmp_path) == 1
+    assert got == [tmp_path]
