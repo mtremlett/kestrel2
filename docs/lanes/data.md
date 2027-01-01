@@ -24,9 +24,6 @@ Settled: SGLN's 15 April 2013 close is a recorded real move, so SGLN clears; `de
 ### 2026-11-23 to 29 — withdraw rule, unmeasured members, keeper checks, folded (#2088-#2587)
 Settled: a refused day is withdrawn only when the stored bar is the refused bar (#2088); unmeasured member sources are named UNMEASURED, never bought (#2098); only held-but-behind spans are stale, a missing old bar is named, the live-day copy silent (#2201-#2208); the keeper receipt is append-only, a torn line skipped and said again, never lost (#2587). Git keeps every word.
 
-## LADDER (until 13 November; since then GRID and RUNGS)
-Its 13 Nov entries are settled and built, GRID's and RUNGS' since; git keeps every word.
-
 ## 11 to 12 Dec: silent lines, clocked reads, the keeper's miss, folded (git keeps every word)
 Settled on his standing ruling ("always go with recommended"): a silent line asks IBKR's history once (a down farm is a named `live.Gap`, no bar written); a store read runs on its own thread and ends by the wall clock with `StoreWait` (`test_a_read_blocked_before_its_first_step_ends_within_its_limit_and_names_its_line`); the keeper's miss names both sources.
 
@@ -798,3 +795,6 @@ last two mends missed a step each); taken: one place. `test_store_fill_cut_reads
 `test_store_fill_every_cut.py`, its checks kept. A cut page still counts as `silent`, as before.
 The broker-silence ruling above was checked again today: nothing further to change.
 His words: "always go with recommended". RB-854: a sound bar given later for a moment marked in pence does not lift the mark.
+
+## 1 Jan 27: the four funds the Kaufman sheets read (data-four-funds-the-kaufman-sheets-read-are-polled)
+DIA, GLD, HYG and JNK join `WATCHED`, never a traded list; ISA and retail stay unknown, as for the five watched. HYG's issuer page shows only the CUSIP, so its ISIN is that number under US. The draft #8152 (conflicting, no session on it) also edits `desk/lines.py`: it is brought up to main, not waited for. data-quality-broker-silence, handed again under "always go with recommended": already closed above, nothing built.
