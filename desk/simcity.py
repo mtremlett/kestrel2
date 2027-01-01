@@ -10,17 +10,20 @@ import csv
 import logging
 import random
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import Future, ProcessPoolExecutor
+from contextlib import contextmanager
 from copy import copy
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from inspect import signature
 from multiprocessing import get_context
 from pathlib import Path
 from shutil import rmtree
 from types import ModuleType
 from typing import Any
+from unittest.mock import patch
 
 from desk import (
     book,
@@ -39,6 +42,7 @@ from desk import (
 from desk.broker import RANDOM_FAULTS, Fault
 from desk.lines import Line
 from desk.orders import Settings
+from desk.risk import AtRisk, Unrated
 from desk.simcity_census import Census
 from desk.simcity_checks import THROUGH as THROUGH
 from desk.simcity_checks import _stops, _told
@@ -88,6 +92,8 @@ UNSTOPPED = "a stop is cancelled by hand"
 GAPPED = "every line opens at its low"
 STOPS = "a stop is moved and a sale is weighed against the gap limit"
 KILLED = "the kill switch is pulled, released and drilled"
+#: each buy as it met the gate: past its room, past the risk cap, a held line not counted
+Met = dict[str, tuple[bool, bool, bool]]
 NO_FAULT = "book not the broker's on a day with no fault planted"
 RECKONING, TRIPS = "the night's reckoning", "the round trips are told"
 
@@ -329,8 +335,8 @@ def _sessions(life: _Life) -> Iterable[tuple[int, date, random.Random]]:
         yield left, on, turn
 
 
-def _live(life: _Life) -> None:
-    """The life, day by day, and its reckoning; on one in EVENTFUL mornings, a thing is done."""
+def _days(life: _Life) -> None:
+    """The life, day by day; on one in EVENTFUL mornings, a thing is done."""
     census, pretend, todo = life.census, life.pretend, list[Event]()
     pretend.quiet = life.planted == NO_FAULT  #: no random fault from the first morning
     for left, on, turn in _sessions(life):
@@ -355,6 +361,13 @@ def _live(life: _Life) -> None:
             life.done |= {owed[0][0]} if ran else set()
         else:
             life.live(on)  #: a day with no scenario
+
+
+def _live(life: _Life) -> None:
+    """The days lived, each buy judged as it meets the gate, and the life's reckoning."""
+    with _watched(life) as met:
+        _days(life)
+    census, pretend = life.census, life.pretend
     census.now(RECKONING)
     records, fills, reached = life.records, book.fills(life.desk), pretend.submitted()
     plain = [record for record in records if record.profit is not None]
@@ -375,62 +388,100 @@ def _live(life: _Life) -> None:
     life.promise("the round trips close every share the fills sold", shut)
     life.trips = len(trips)
     life.promise("each trade is told, its profit by line and days adding up", _told(life, trips))
-    _cost_and_limits(life, theirs)
+    _cost_and_limits(life, theirs, met)
     life.held = {orders.strategy_of(fill.order_id) for fill in fills if fill.quantity > 0}
 
 
-def _cost_and_limits(life: _Life, theirs: Sequence[broker.Fill]) -> None:
+def _cost_and_limits(life: _Life, theirs: Sequence[broker.Fill], met: Met) -> None:
     """The reckoning's promises of the conformance cost and of the limits on a buy."""
     cash, costs = book.dealt(life.desk, life.market, date.max, date.min, 0)
     kind = book.conformance_cost(life.desk, life.market)
     life.promise("the conformance cost is cash less costs", kind == cash - costs.total)
     life.promise("no buy fills on a day past a loss limit", not _past_loss(life, theirs))
-    roomy, capped, unknown = _past_limits(life, theirs)
+    roomy, capped, unknown = _past_limits(met, theirs)
     life.promise("no holding costs more than its line's room", not roomy)
     life.promise("no buy takes the book past the open risk cap", not capped)
     life.promise("every buy judged has its size, stop and rate kept", not unknown)
 
 
-def _past_limits(
-    life: _Life, fills: Sequence[broker.Fill]
-) -> tuple[list[str], list[str], list[str]]:
-    """The desk's buys that took a holding past its line's room, those that took the book past
-    the open risk cap, and those that could not be judged, each by what the desk kept, never the
-    gate. A buy in parts is judged once, the holding's and a stranger's never; a sale takes the
-    shares of its id's side (a stranger's, or the desk's) first."""
-    sizes, stops = book_parts2._sizes(life.desk), book_parts2.levels(life.desk)
-    todo = Counter[str]()  #: each buy's shares, all its parts, until it is judged
-    unsized = (orders.BALANCED_WORD, orders.BUYBACK, "stranger")
-    for fill in (f for f in fills if f.quantity > 0 and book.kind(f.order_id) == "desk"):
-        todo[fill.order_id] += fill.quantity * (orders.strategy_of(fill.order_id) not in unsized)
-    roomy, capped, unknown = list[str](), list[str](), list[str]()
-    held, newest = Counter[tuple[str, bool]](), dict[str, tuple[broker.Fill, ...]]()
-    ours = [f for f in book.fills(life.desk) if book.kind(f.order_id) == "desk"]
-    for fill in sorted(ours, key=lambda f: f.day):
-        name, symbol, rule = fill.order_id, fill.symbol, orders.strategy_of(fill.order_id)
-        mine, other = (symbol, rule == "stranger"), (symbol, rule != "stranger")  #: whose shares
-        if fill.quantity <= 0:
-            left = held[mine] + fill.quantity
-            held[mine], held[other] = max(left, 0), max(held[other] + min(left, 0), 0)
+@contextmanager
+def _watched(life: _Life) -> Iterator[Met]:
+    """A WATCHER ROUND THE SEND PATH'S GATE: each buy of the desk's own is judged as it comes, and
+    the order then passed on. An order that comes again, after a restart, is judged again."""
+    gate: Callable[..., str | None] = vars(book)["gate"]
+    met, asks = Met(), signature(orders.gate)
+
+    def judges(*given: Any, **named: Any) -> str | None:
+        ask = asks.bind(*given, **named).arguments
+        order = ask["order"]
+        if isinstance(order, orders.Order) and _judged(order.order_id):
+            met[order.order_id] = _stands(life, order, ask.get("at_risk"))
+        return gate(*given, **named)
+
+    with patch.object(book, "gate", judges):
+        yield met
+
+
+def _judged(name: str) -> bool:
+    """Whether the order is a buy of the desk's own, held to both limits: not the drill's (its name
+    holds no strategy), the holding's, a buy-back's or a stranger's."""
+    apart = (orders.BALANCED_WORD, orders.BUYBACK, "stranger")
+    ours = not name.startswith("drill-") and book.kind(name) == "desk"
+    return ours and orders.strategy_of(name) not in apart
+
+
+def _stands(life: _Life, order: orders.Order, counted: AtRisk | None) -> tuple[bool, bool, bool]:
+    """Whether the buy takes its line past its room, and the book past the open risk cap, by the
+    shares, stops and rates of this moment; and whether a held line's pounds cannot be counted.
+    counted: the pounds the gate was handed, of which each line counts the more."""
+    shares = book_fills.side(life.desk, book.positions(life.desk), order.order_id)
+    whole = replace(order, quantity=order.quantity + shares.get(order.line.symbol, 0))
+    roomy = orders.cost(whole, life.room.fees) > orders_size.room(order.line, life.room)
+    risk, unsure, handed = (
+        order.quantity * (order.price - order.stop) * order.fx,
+        False,
+        counted or {},
+    )
+    own = _own_risk(life.desk, shares)
+    for symbol in {*own, *handed}:
+        sums = [x for x in (own.get(symbol), handed.get(symbol)) if x is not None]
+        unsure |= not sums or any(isinstance(x, Unrated) for x in sums)
+        risk += max((x for x in sums if isinstance(x, Decimal)), default=Decimal(0))
+    return roomy, risk > life.room.capital * life.room.open_risk, unsure
+
+
+def _own_risk(root: Path, held: Mapping[str, int]) -> dict[str, Decimal | Unrated | None]:
+    """The night's own sum for each held line, never below nothing: its shares from the price the
+    desk itself last paid down to the stop kept under the line's latest buy, a stranger's too.
+    Unrated: no stop or rate is kept. None: the desk bought none. The holding's is left out."""
+    stops, risk = book_parts2.levels(root), dict[str, Decimal | Unrated | None]()
+    bought = [f for f in book.fills(root) if f.quantity > 0 and book.kind(f.order_id) == "desk"]
+    for symbol, shares in held.items():
+        line = [f for f in bought if f.symbol == symbol]
+        own = [n for n, f in enumerate(line) if orders.strategy_of(f.order_id) != "stranger"]
+        if not own:
+            risk[symbol] = None
             continue
-        if todo[name]:
-            shares, row = todo.pop(name), sizes.get(name)
-            if row is None:
-                unknown.append(name)
-            else:
-                line = next(x for x in life.market if x.symbol == symbol)
-                price, fx, stop = (Decimal(x) for x in row[2:5])  #: as sized, never trailed
-                whole = orders.Order(name, line, held[mine] + shares, price, fx, stop)
-                if orders.cost(whole, life.room.fees) > orders_size.room(line, life.room):
-                    roomy.append(name)
-                others = {x: n for (x, his), n in held.items() if n and not his and x != symbol}
-                risk, lost = _kept_risk(others, newest, stops)
-                unknown += lost
-                if shares * (price - stop) * fx + risk > life.room.capital * life.room.open_risk:
-                    capped.append(name)
-        held[mine] += fill.quantity
-        newest[symbol] = (*newest.get(symbol, ()), fill) if rule == "stranger" else (fill,)
-    return roomy, capped, unknown + list(+todo)  #: a buy the ledger lacks is not judged
+        buy = line[own[-1]]
+        if orders.strategy_of(buy.order_id) == orders.BALANCED_WORD:
+            continue
+        kept = [stops[i] for f in line[own[-1] :] if (i := f"{f.order_id}-stop") in stops]
+        rate = stops.get(f"{buy.order_id}-fx")
+        if not kept or rate is None:
+            risk[symbol] = Unrated(f"{buy.order_id}: no stop or rate kept")
+        else:
+            risk[symbol] = max(shares * (buy.price - kept[-1]) * rate, Decimal(0))
+    return risk
+
+
+def _past_limits(met: Met, fills: Sequence[broker.Fill]) -> tuple[list[str], list[str], list[str]]:
+    """The desk's buys that filled and, as each met the gate (_watched), took a holding past its
+    line's room, took the book past the open risk cap, or could not be judged: one that never met
+    the gate is not judged."""
+    bought = dict.fromkeys(f.order_id for f in fills if f.quantity > 0 and _judged(f.order_id))
+    said = {name: met.get(name, (False, False, True)) for name in bought}
+    roomy, capped, unknown = ([name for name, at in said.items() if at[n]] for n in range(3))
+    return roomy, capped, unknown
 
 
 def _past_loss(life: _Life, fills: Sequence[broker.Fill]) -> list[date]:
@@ -450,25 +501,6 @@ def _past_loss(life: _Life, fills: Sequence[broker.Fill]) -> list[date]:
         if last >= day_limit or sum(lost.values()) >= week_limit:
             past.append(on)
     return past
-
-
-def _kept_risk(
-    held: Mapping[str, int], buys: Mapping[str, Sequence[broker.Fill]], stops: Mapping[str, Decimal]
-) -> tuple[Decimal, list[str]]:
-    """The pounds the held lines would lose from the desk's newest buy, first of each line's buys,
-    down to the stop kept under the last of them, a stranger's too; the holding's left out; and
-    the buys with no stop or rate kept."""
-    risk, lost = Decimal(0), list[str]()
-    for symbol, shares in held.items():
-        buy, rate = buys[symbol][0], stops.get(f"{buys[symbol][0].order_id}-fx")
-        if orders.strategy_of(buy.order_id) == orders.BALANCED_WORD:
-            continue
-        kept = [stops[i] for f in buys[symbol] if (i := f"{f.order_id}-stop") in stops]
-        if not kept or rate is None:
-            lost.append(buy.order_id)
-        else:
-            risk += max(shares * (buy.price - kept[-1]) * rate, Decimal(0))
-    return risk, lost
 
 
 def _long_only(life: _Life) -> None:
