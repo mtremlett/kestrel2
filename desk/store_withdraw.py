@@ -2,21 +2,26 @@
 
 from __future__ import annotations
 
+import os
 import sys
-from collections.abc import Iterable, Sequence
-from datetime import date
+from collections.abc import Iterable, Mapping, Sequence
+from contextlib import closing
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from statistics import median
 
 from desk import bars, history
-from desk.lines import Line
+from desk.lines import CURRENCY, Line, held
+from desk.spans import SPANS, Five, Timed
 from desk.store import Bar
 
 UNIT_GAP = Decimal(3)  #: a close over this many times, or under its Nth part, is in another unit
 NEAR_GAP = Decimal("1.8")  #: about double, or half, both its neighbours
 NEAR_SIDES = Decimal("1.25")  #: the neighbours of such a day agree within a quarter
 SHORT_RUN = 5  #: the longest run of such days
+PENCE_LOW, PENCE_HIGH = Decimal(80), Decimal(125)  #: a hundredfold, 80 to 125 times, either way
+WITHIN_HALF_HOUR = tuple(n for n, span in SPANS.items() if span.seconds <= 1800)  #: 30 minutes
 
 
 def off(close: Decimal, near: Iterable[Decimal], gap: Decimal = UNIT_GAP) -> bool:
@@ -93,11 +98,16 @@ def lone_opening(
     return [(opening.close / after.close, levels[0])]
 
 
+def _known(line: Line) -> set[date]:
+    """The days a split, a real move or a change of quote is recorded on: never judged a unit."""
+    return {d for d, _ in [*line.splits, *line.real_moves]} | line.requoted
+
+
 def withdraw(store: Path, line: Line, first: date, last: date, write: bool) -> int:
     """Tell each stretch in another unit with its factor and days; written, its rows are kept."""
     try:
         days = bars.daily(store, line)
-        known = {d for d, _ in [*line.splits, *line.real_moves]} | line.requoted
+        known = _known(line)
         found = [*lone_opening(days, first, last, known), *strays(days, first, last)]
         found = found or strays(days, first, last, known, NEAR_GAP, NEAR_SIDES, SHORT_RUN)
         if not found:
@@ -118,3 +128,143 @@ def withdraw(store: Path, line: Line, first: date, last: date, write: bool) -> i
         for bar in run:
             sys.stdout.write(f"{verb} {line.symbol} {bar.day}: {bar.close}\n")
     return 0
+
+
+def _hundredfold(price: Decimal, close: Decimal) -> bool:
+    """Whether a price stands a hundredfold off a close, 80 to 125 times either way (both > 0)."""
+    return (PENCE_LOW * close <= price <= PENCE_HIGH * close) or (
+        PENCE_LOW * price <= close <= PENCE_HIGH * price
+    )
+
+
+def _within(price: Decimal, close: Decimal) -> bool:
+    """Whether a price stands within three times of a close, either way (both > 0)."""
+    return price <= UNIT_GAP * close and close <= UNIT_GAP * price
+
+
+def pence_stretches(
+    closes: Mapping[date, Decimal],
+    spans: Mapping[str, Sequence[Five | Timed]],
+    known: set[date],
+) -> tuple[list[tuple[str, date, Decimal, Sequence[Five | Timed]]], list[tuple[date, str]]]:
+    """The span-days in pence: all their bars a hundredfold off that day's daily close, and
+    another span of the day within three times of it, with the day's close and bars. Also each
+    (day, span) not judged: no daily close held or a recorded split, move or change of quote, or
+    a hundredfold bar the rule does not name (a mixed span, or no sound span beside it)."""
+    by_day: dict[date, dict[str, list[Five | Timed]]] = {}
+    for span, got in spans.items():
+        for bar in got:
+            by_day.setdefault(bar.start.date(), {}).setdefault(span, []).append(bar)
+    found: list[tuple[str, date, Decimal, Sequence[Five | Timed]]] = []
+    undecided: list[tuple[date, str]] = []
+    for day, per_span in sorted(by_day.items()):
+        close = closes.get(day)
+        if close is None or day in known:
+            undecided += [(day, span) for span in per_span]
+            continue
+        prices = {span: [bar.close for bar in got] for span, got in per_span.items()}
+        for span, got in per_span.items():
+            hit = [p for p in prices[span] if _hundredfold(p, close)]
+            if not hit:  # the span reads as the close does, or as a real move
+                continue
+            others = [other for other in prices if other != span]
+            if len(hit) == len(prices[span]) and any(
+                all(_within(p, close) for p in prices[other]) for other in others
+            ):
+                found.append((span, day, close, got))
+            else:  # a hundredfold bar the rule does not name: said, never left silent
+                undecided.append((day, span))
+    return found, undecided
+
+
+def _held_bars(store: Path, line: Line) -> dict[str, list[Five | Timed]]:
+    """A line's bars of each span up to 30 minutes, as read (a withdrawn moment is not read)."""
+    since, until = bars.EPOCH, datetime(9999, 1, 1, tzinfo=UTC)
+    out: dict[str, list[Five | Timed]] = {}
+    for span in WITHIN_HALF_HOUR:
+        try:
+            got = (
+                bars.five(store, line, since, until)
+                if span == bars.FIVE
+                else bars.timed(store, line, span, since, until)
+            )
+        except LookupError:  # the store holds nothing of this span for the line
+            continue
+        if got:
+            out[span] = list(got)
+    return out
+
+
+def _pound_lines(store: Path) -> list[Line]:
+    """Every ungeared pound line holding daily bars."""
+    query = "SELECT DISTINCT venue, symbol FROM bar WHERE span = ? ORDER BY venue, symbol"
+    with closing(bars.opened(bars.files(store)[bars.DAILY], reader=True)) as one:
+        names = [(row[0], row[1]) for row in one.execute(query, (bars.DAILY,))]
+    lines = [held(venue, symbol) for venue, symbol in names if venue in CURRENCY]
+    return [line for line in lines if line.currency == "GBP" and line.leverage == 1]
+
+
+Found = dict[Line, list[tuple[str, date, Decimal, Sequence[Five | Timed]]]]
+
+
+def _in_pence(store: Path) -> Found:
+    """Each pound line's span-days held in pence; each span-day not judged is said."""
+    found: Found = {}
+    for line in _pound_lines(store):
+        closes = {b.day: b.close for b in bars.daily(store, line) if b.close > 0}
+        stretches, undecided = pence_stretches(closes, _held_bars(store, line), _known(line))
+        for day, span in undecided:
+            sys.stdout.write(
+                f"NOT JUDGED {line.symbol} {day} {span}: left as read; a hundredfold off the"
+                " close, or no close held, and not named\n"
+            )
+        if stretches:
+            found[line] = stretches
+    return found
+
+
+def _mark(store: Path, found: Found) -> None:
+    """Each judged span's moments marked withdrawn, in one round: all of them or none."""
+    with bars.writing(store, bars.Source.IBKR) as round_:
+        for line, stretches in found.items():
+            for span, _, _, got in stretches:
+                round_.unread(line, span, [bar.start for bar in got])
+
+
+def _tell_pence(found: Found, write: bool) -> None:
+    """Each line, day, span and count in pence, and the total, said."""
+    verb = "WITHDRAWN" if write else "WOULD WITHDRAW"
+    for line, stretches in found.items():
+        for span, day, close, got in stretches:
+            factor = median(bar.close for bar in got) / close
+            sys.stdout.write(
+                f"{verb} {line.symbol} {day} {span}: {len(got)} bars, x{factor:.1f} the close\n"
+            )
+    total = sum(len(got) for stretches in found.values() for _, _, _, got in stretches)
+    sys.stdout.write(f"PENCE: {total} bars on {len(found)} lines, {verb.lower()}\n")
+
+
+def pence(store: Path, write: bool) -> int:
+    """Tell every pound line's span-days held in pence; written, their moments are marked
+    withdrawn in both databases, all or none, and no row is kept from being read again."""
+    try:
+        found = _in_pence(store)
+        if write:
+            _mark(store, found)
+    except (ValueError, OSError, history.Busy) as err:
+        sys.stderr.write(f"NOT REPAIRED: {err}\n")
+        return 1
+    _tell_pence(found, write)
+    return 0
+
+
+def main(store: Path, argv: Sequence[str]) -> int:
+    """`PENCE [WRITE]`: the pence days told; written only when told WRITE. 1 on any other words."""
+    if list(argv) not in (["PENCE"], ["PENCE", "WRITE"]):
+        sys.stderr.write("USAGE: PENCE [WRITE]\n")
+        return 1
+    return pence(store, len(argv) == 2)
+
+
+if __name__ == "__main__":
+    sys.exit(main(Path(os.environ["KESTREL2_DATA"]) / bars.LIVE, sys.argv[1:]))
