@@ -42,7 +42,7 @@ class _Counted(Pretend):
     def __init__(self, archive: Archive, seed: int) -> None:
         super().__init__(archive, {})
         self._seed, self.met, self.buys = seed, Counter[Fault | None](), 0  #: buys reached the door
-        self.quiet = False  #: True: no random fault, only the ones a scenario sets
+        self.quiet, self.hit = False, Counter[tuple[str, Fault | None]]()  #: quiet: none random
         self._nth, self.bought = Counter[tuple[str, date | None]](), Counter[str]()  #: by day, line
 
     def place(self, order: Order | Sale) -> Report:
@@ -55,14 +55,13 @@ class _Counted(Pretend):
         waiting = self._faults.get(order.line.symbol)
         try:
             return super().place(order)
-        finally:  #: counted however the order ended, an error raised to the desk too
-            self.met[None if order.line.symbol in self._faults else waiting] += 1
+        finally:  #: counted, in all and by line, however the order ended, an error raised too
+            self.met[met := None if order.line.symbol in self._faults else waiting] += 1
+            self.hit[order.line.symbol, met] += 1
 
     def plant(self, symbols: Collection[str], fault: Fault | None) -> None:
         """Each line's next order meets the fault; None leaves no fault waiting on any line."""
-        self._faults.clear() if fault is None else self._faults.update(
-            dict.fromkeys(symbols, fault)
-        )
+        self._faults = {**self._faults, **dict.fromkeys(symbols, fault)} if fault else {}
 
     def reopen(self, on: date, market: Archive) -> None:
         """The market's bars for the day as the world has made them again."""
@@ -93,7 +92,7 @@ class _Life:
         self.began = self.market[YARDSTICK][0].day if YARDSTICK in self.market else date.min
         self.left = {x.symbol for x, bars in self.market.items() if bars[0].day > self.began}
         self.records, self.deaths, self.trips = list[day.Record](), 0, 0
-        self.caused = list[str]()  #: each day's record: the faults met that day, else its scenario
+        self.caused = list[str]()  #: each day's: the faults its lines apart met, else its scenario
         self.open = tuple[Planted, ...]()  #: each planted fault's record, open until it is mended
         self.kept, self.done, self.held = dict[str, bool](), set[str](), set[str]()
         self.owing = set[str]()  #: scenarios drawn, not lived yet: owed until lived
@@ -121,31 +120,29 @@ class _Life:
 
     def live(self, on: date) -> day.Record:
         """One day whole, and its record."""
-        scenario, buys = self.census.scenario, self.pretend.bought.copy()
-        met = self.pretend.met.copy()
+        scenario, door = self.census.scenario, self.pretend
+        buys, hit = door.bought.copy(), door.hit.copy()
         record = self.attempt(on)
         end = datetime.combine(on, time.max, UTC)  #: the day lived, its operator lifts a gap halt
         called = [h for h in halt.in_force(self.desk) if h.by == halt.GAP_CALLER]
-        gaps = [h.why.partition(":")[0] + "-" for h in called]  #: each halted sale's order id
+        gaps = " ".join(h.why.partition(":")[0] + "-" for h in called)  #: the halted sales' ids
         for h in called:
             halt.lift(self.desk, h, max(h.at, end), "the gap is lived through", halt.OPERATOR)
         self.census.now(scenario)
         adopted = book.adopted(self.desk, on)  #: lines where it took in a stranger's position
         odd = {m for m in record.mismatches if not day_money.is_owed(m)} - adopted
-        quiet = not any(self.pretend.bought[name] > buys[name] for name in odd)
+        quiet = not any(door.bought[name] > buys[name] for name in odd)
         self.promise("nothing is bought on a line the book is not the broker's on", quiet)
-        held, stopped = book.positions(self.desk), dict(self.pretend.stops())
-        net = Counter[str]()  #: shares of a stranger's not sold: none of the desk's lines
-        for f in book.fills(self.desk):
-            net[f.symbol] += f.quantity * (orders.strategy_of(f.order_id) == "stranger")
-        own = len(held.keys() - {s for s, n in net.items() if n > 0})
+        held, mine, stopped = book.positions(self.desk), dict(door.holdings()), dict(door.stops())
+        alien = [f for f in book.fills(self.desk) if orders.strategy_of(f.order_id) == "stranger"]
+        #: a line with a stranger's shares not sold is none of the desk's
+        own = sum(sum(f.quantity for f in alien if f.symbol == s) <= 0 for s in held)
         self.promise(f"never more than {PAPER_LINES} lines are held", own <= PAPER_LINES)
         new, most = entered(book.fills(self.desk), on), self.room.new_lines
         self.promise(f"never more than {most} new lines are entered in a day", len(new) <= most)
         self.promise("no order is left working at a day's end", not self.pretend.working())
         bare = {*held} - {*stopped} - {*record.mismatches}
         self.promise("a line held with no stop at the broker is named that day", not bare)
-        mine = dict(self.pretend.holdings())  #: a line whose shares are not the book's is not
         told = {b.reason.partition(":")[0] for b in halt.morning(self.desk, on)[halt.Blocker.BOOK]}
         untold = {s for s, n in held.items() if s not in stopped and mine.get(s) == n} - told
         self.promise("a line held with no stop is on that day's list, with its stop", not untold)
@@ -153,15 +150,18 @@ class _Life:
         self.promise("no line is named on a day the book is the broker's", not named)
         apart = {m.partition(":")[0] for m in record.mismatches}
         ours = not (apart and apart <= adopted and excused("x", apart, held, mine))  #: no stranger
-        faults = sorted(f.name for f, n in self.pretend.met.items() if f and n > met[f] and ours)
         from desk.simcity import DAY
 
-        itself = ", ".join(faults) or ("" if (scenario or DAY) == DAY else scenario or "")
-        self.open += tuple(Planted(itself, s, on) for s in sorted(apart) if itself)
-        shut = {p.line for p in self.open if (p.line, on) not in self.pretend._bars}
-        blocked = shut | {p.line for p in self.open if any(f"-{p.line}-" in g for g in gaps)}
+        drawn = "" if (scenario or DAY) == DAY else scenario or ""
+        met = {(s, f.name) for s, f in door.hit - hit if f and ours and s in (apart or {s})}
+        itself = ", ".join(sorted({f for _, f in met})) or drawn
+        own_cause = {s: ", ".join(sorted(f for x, f in met if x == s)) or drawn for s in apart}
+        self.open += tuple(Planted(k, s, on) for s, k in sorted(own_cause.items()) if k)
+        blocked = {s for _, s, _ in self.open if (s, on) not in door._bars or f"-{s}-" in gaps}
         self.open, kept = carried(self.open, on, apart, blocked)
-        self.caused.append(itself or excused(kept, apart, held, mine) or scenario or "")
+        kept = excused(kept, {s for s in apart if not own_cause[s]}, held, mine)
+        cause = (itself or kept) if kept or all(own_cause.values()) else ""  #: none left out
+        self.caused.append(cause or scenario or "")
         self.records.append(record)
         return record
 
