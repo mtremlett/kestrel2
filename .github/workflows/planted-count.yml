@@ -1,0 +1,31 @@
+name: planted-count
+# On a count/ branch alone, never main: the ladder of the commit under it, asked on every fresh seed of every planted kind.
+on:
+  push:
+    branches: ["count/**"]
+permissions:
+  contents: read
+jobs:
+  shard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        first: [200, 210, 220, 230, 240, 250, 260, 270, 280, 290, 300, 310, 320, 330, 340, 350, 360, 370, 380, 390]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - env:
+          KESTREL2_DATA: ${{ runner.temp }}
+          PYTHONPATH: ${{ github.workspace }}
+        run: python count_deep.py ${{ matrix.first }} $(( ${{ matrix.first }} + 10 )) count-${{ matrix.first }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: count-${{ matrix.first }}
+          path: count-${{ matrix.first }}.json
+          if-no-files-found: error
