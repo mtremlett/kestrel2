@@ -81,7 +81,7 @@ def _agree(line: Line, before: Bar, onward: Sequence[Bar], rates: Rates) -> bool
 
     confirmed = dict(line.real_moves).get(after.day)
     if confirmed is not None:
-        return after.close == confirmed and near(after, after.close)
+        return round(after.close, 4) == round(confirmed, 4) and near(after, after.close)
     if after.day in line.requoted:
         return True  # a dated change of quote currency: the unit changed, the market did not
     pound = pound_on(rates, after.day)
