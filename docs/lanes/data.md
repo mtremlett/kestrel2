@@ -665,3 +665,8 @@ pacing or unreadable answer: no words, or its own words (chosen: it was heard, t
 already has them, and `desk.backfill.again` still asks those days again). The ruling handed again
 under his standing ruling "always go with recommended" ("held back: data-quality-broker-silence
 waits on operator"): already met on main (pattern 15 names `desk/backfill.py`); nothing reopened.
+
+## 1 Jan: the London gilt fund is kept with its dividends in (data-london-gilt-fund-dividends-kept)
+IGLT joins `LONDON_ADJUSTED`, through the same checks. The ruling handed again under his standing
+ruling "always go with recommended" ("held back: data-quality-broker-silence waits on operator"):
+already met on main (pattern 15 names `desk/backfill.py`); nothing reopened.
