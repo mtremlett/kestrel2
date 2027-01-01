@@ -1,7 +1,8 @@
 """The night asks how far back prices go when no fresh answer is kept (RB-1035)."""
 
 import json
-from datetime import date, timedelta
+from collections.abc import Callable
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -80,6 +81,13 @@ def test_the_nights_command_is_the_depth_commands_own(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     got: list[Path] = []
-    monkeypatch.setattr(depth, "main", lambda home, *_: got.append(home) or 1)
+
+    def main(home: Path, now: datetime, clock: Callable[[], datetime]) -> int:
+        assert now.tzinfo is UTC
+        assert clock() >= now
+        got.append(home)
+        return 1
+
+    monkeypatch.setattr(depth, "main", main)
     assert depth_due.command(tmp_path) == 1
     assert got == [tmp_path]
