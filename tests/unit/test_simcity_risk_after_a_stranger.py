@@ -57,7 +57,7 @@ def _lived(root: Path) -> _World:
 
 def _judged(world: _World) -> tuple[list[str], list[str], list[str]]:
     """The night's own judgement of the world's buys: over the room, over the cap, not judged."""
-    return simcity._past_limits(world.met, world.life.pretend.fills())
+    return simcity._past_limits(world.life, world.met, world.life.pretend.fills())
 
 
 def test_a_buy_is_judged_by_the_stop_and_shares_held_after_a_stranger_came(
@@ -114,7 +114,7 @@ def test_a_buy_is_judged_on_the_shares_held_as_it_meets_the_gate(
         life.room = replace(ROOM, capital=Decimal(capital), open_risk=Decimal(cap) / capital)
         with simcity._watched(life) as met:
             vars(book)["gate"](order, life.room, {}, None, None, None, None, counted)
-        roomy, capped, unknown = simcity._past_limits(met, filled)
+        roomy, capped, unknown = simcity._past_limits(life, met, filled)
         return roomy == [buy], capped == [buy], unknown == [buy]
 
     small, more = {"L01": Decimal(1)}, {"L01": Decimal(50)}
@@ -129,5 +129,43 @@ def test_a_buy_is_judged_on_the_shares_held_as_it_meets_the_gate(
     rules = ("breakout_55_20", "balanced", "buyback", "stranger")
     lost = [f"20210820-{rule}-L01" for rule in rules]
     fills = [Fill(f"Y{i}", i, "L01", 9, Decimal(10), days[4]) for i in lost]
-    unmet = simcity._past_limits({}, fills)[2]
+    unmet = simcity._past_limits(life, {}, fills)[2]
     assert unmet == lost[:1], "a filled buy that never met the gate is not named, or another is"
+
+
+def test_a_buy_still_working_counts_against_the_next_once_it_fills(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two buys pass the gate before either is booked, the first on a line whose trading is
+    halted: the second is judged with it, on its own line's room too, by the shares it then got."""
+    life = simcity._Life(tmp_path, SHORT, ROOM, RATES, 0, Census(simcity.PATH))
+    life.pretend.quiet = True  #: no random fault
+    on = next(iter(life.market.values()))[30].day
+    life.pretend.open(on)
+    monkeypatch.setattr(book, "gate", lambda *_: None)  #: a gate that forgets what is working
+    lines = {x.symbol: x for x in life.market}
+
+    def order(rule: str, symbol: str) -> orders.Order:
+        name, ten = f"{on:%Y%m%d}-{rule}-{symbol}", Decimal(10)
+        return orders.Order(name, lines[symbol], 150, ten, Decimal(1), Decimal(9))
+
+    def said(second: orders.Order, got: int) -> tuple[list[str], list[str], list[str]]:
+        """What is told of both, the first of which got so many shares after the second went."""
+        life.pretend.cancel()
+        with simcity._watched(life) as met:
+            vars(book)["gate"](first, life.room, {})
+            life.pretend.place(first)
+            assert life.pretend.working() == (first.order_id,), "the first buy is not at work"
+            vars(book)["gate"](second, life.room, {})
+        sold = ((first, got), (second, 150))
+        fills = [Fill(x.order_id, x.order_id, x.line.symbol, n, x.price, on) for x, n in sold if n]
+        return simcity._past_limits(life, met, fills)
+
+    first, other = order("breakout_20_10", "L01"), order("breakout_20_10", "L02")
+    same = order("breakout_55_20", "L01")
+    life.pretend.halt("L01")
+    life.room = replace(ROOM, capital=Decimal(10_450), open_risk=Decimal(200) / 10_450)
+    assert said(other, 150) == ([], [other.order_id], []), "a buy still working is not counted"
+    assert said(other, 0) == ([], [], []), "a buy that never filled is counted"
+    assert said(other, 49) == ([], [], []), "more is counted than the shares it got"
+    assert said(same, 150)[0] == [same.order_id], "a buy working on the line takes no room"

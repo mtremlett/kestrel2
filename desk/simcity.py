@@ -92,8 +92,6 @@ UNSTOPPED = "a stop is cancelled by hand"
 GAPPED = "every line opens at its low"
 STOPS = "a stop is moved and a sale is weighed against the gap limit"
 KILLED = "the kill switch is pulled, released and drilled"
-#: each buy as it met the gate: past its room, past the risk cap, a held line not counted
-Met = dict[str, tuple[bool, bool, bool]]
 NO_FAULT = "book not the broker's on a day with no fault planted"
 RECKONING, TRIPS = "the night's reckoning", "the round trips are told"
 
@@ -398,10 +396,24 @@ def _cost_and_limits(life: _Life, theirs: Sequence[broker.Fill], met: Met) -> No
     kind = book.conformance_cost(life.desk, life.market)
     life.promise("the conformance cost is cash less costs", kind == cash - costs.total)
     life.promise("no buy fills on a day past a loss limit", not _past_loss(life, theirs))
-    roomy, capped, unknown = _past_limits(met, theirs)
+    roomy, capped, unknown = _past_limits(life, met, theirs)
     life.promise("no holding costs more than its line's room", not roomy)
     life.promise("no buy takes the book past the open risk cap", not capped)
     life.promise("every buy judged has its size, stop and rate kept", not unknown)
+
+
+@dataclass(frozen=True)
+class _Stood:
+    """A BUY AS IT MET THE GATE: what was held and what was at work at that moment."""
+
+    order: orders.Order
+    shares: int  #: held of its own line
+    own: Mapping[str, Decimal | Unrated | None]  #: each held line's pounds at risk (_own_risk)
+    handed: AtRisk  #: the same, as the gate was handed them
+    working: tuple[orders.Order, ...]  #: the desk's buys past the gate and not yet filled
+
+
+Met = dict[str, _Stood]  #: each buy judged, by its order id
 
 
 @contextmanager
@@ -430,24 +442,39 @@ def _judged(name: str) -> bool:
     return ours and orders.strategy_of(name) not in apart
 
 
-def _stands(life: _Life, order: orders.Order, counted: AtRisk | None) -> tuple[bool, bool, bool]:
-    """Whether the buy takes its line past its room, and the book past the open risk cap, by the
-    shares, stops and rates of this moment; and whether a held line's pounds cannot be counted.
-    counted: the pounds the gate was handed, of which each line counts the more."""
+def _stands(life: _Life, order: orders.Order, counted: AtRisk | None) -> _Stood:
+    """The shares, stops and rates of this moment, and the pounds the gate was handed."""
     shares = book_fills.side(life.desk, book.positions(life.desk), order.order_id)
-    whole = replace(order, quantity=order.quantity + shares.get(order.line.symbol, 0))
+    buys = [x for x in life.pretend._working.values() if isinstance(x, orders.Order)]
+    working = tuple(x for x in buys if _judged(x.order_id))
+    held = shares.get(order.line.symbol, 0)
+    return _Stood(order, held, _own_risk(life.desk, shares), counted or {}, working)
+
+
+def _told_of(life: _Life, at: _Stood, got: Mapping[str, int]) -> tuple[bool, bool, bool]:
+    """Whether the buy took its line past its room, and the book past the open risk cap, and
+    whether a held line's pounds could not be counted. Each line counts at the more of the night's
+    own sum and the gate's. got: the shares each buy got, so one at work counts as it filled."""
+    order, shares, due = at.order, at.order.quantity + at.shares, dict[str, Decimal]()
+    for x in at.working:
+        n, symbol = got.get(x.order_id, 0), x.line.symbol
+        shares += n * (symbol == order.line.symbol)
+        due[symbol] = due.get(symbol, Decimal(0)) + _risked(x, n)
+    whole = replace(order, quantity=shares)
     roomy = orders.cost(whole, life.room.fees) > orders_size.room(order.line, life.room)
-    risk, unsure, handed = (
-        order.quantity * (order.price - order.stop) * order.fx,
-        False,
-        counted or {},
-    )
-    own = _own_risk(life.desk, shares)
-    for symbol in {*own, *handed}:
-        sums = [x for x in (own.get(symbol), handed.get(symbol)) if x is not None]
-        unsure |= not sums or any(isinstance(x, Unrated) for x in sums)
-        risk += max((x for x in sums if isinstance(x, Decimal)), default=Decimal(0))
+    risk, unsure = _risked(order, order.quantity), False
+    for symbol in {*at.own, *at.handed, *due}:
+        own, handed = at.own.get(symbol), at.handed.get(symbol)
+        unsure |= isinstance(own, Unrated) or isinstance(handed, Unrated)
+        unsure |= symbol in at.own and own is None and handed is None
+        mine = (own if isinstance(own, Decimal) else Decimal(0)) + due.get(symbol, Decimal(0))
+        risk += max(mine, handed if isinstance(handed, Decimal) else Decimal(0))
     return roomy, risk > life.room.capital * life.room.open_risk, unsure
+
+
+def _risked(order: orders.Order, shares: int) -> Decimal:
+    """The pounds so many shares of the buy lose from its price down to its stop."""
+    return shares * (order.price - order.stop) * order.fx
 
 
 def _own_risk(root: Path, held: Mapping[str, int]) -> dict[str, Decimal | Unrated | None]:
@@ -474,12 +501,17 @@ def _own_risk(root: Path, held: Mapping[str, int]) -> dict[str, Decimal | Unrate
     return risk
 
 
-def _past_limits(met: Met, fills: Sequence[broker.Fill]) -> tuple[list[str], list[str], list[str]]:
+def _past_limits(
+    life: _Life, met: Met, fills: Sequence[broker.Fill]
+) -> tuple[list[str], list[str], list[str]]:
     """The desk's buys that filled and, as each met the gate (_watched), took a holding past its
     line's room, took the book past the open risk cap, or could not be judged: one that never met
     the gate is not judged."""
-    bought = dict.fromkeys(f.order_id for f in fills if f.quantity > 0 and _judged(f.order_id))
-    said = {name: met.get(name, (False, False, True)) for name in bought}
+    got = Counter[str]()
+    for fill in (f for f in fills if f.quantity > 0 and _judged(f.order_id)):
+        got[fill.order_id] += fill.quantity
+    unmet = (False, False, True)
+    said = {n: _told_of(life, met[n], got) if n in met else unmet for n in got}
     roomy, capped, unknown = ([name for name, at in said.items() if at[n]] for n in range(3))
     return roomy, capped, unknown
 
