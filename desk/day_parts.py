@@ -330,15 +330,17 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
     return stands if zoo else replace(stands, resumed=_resumed(root, day, kept, made))
 
 
-def _since(root: Path, day: date) -> date:
-    """The day the fall is counted from: his release's (FALL_RELEASE), once given; else any. A
-    bad date is named, never guessed."""
+def _since(root: Path, day: date) -> date | str:
+    """The day the fall is counted from: his release's (FALL_RELEASE), once given; else any. One
+    that cannot be read is named, in words, never guessed."""
     file = root / FALL_RELEASE
-    text = file.read_text("utf-8").strip() if file.exists() else ""  # bounded: one date, his hand
+    if not file.exists():
+        return date.min
     try:
+        text = file.read_text("utf-8-sig").strip()  # bounded: one date, his hand
         since = date.fromisoformat(text) if text else date.min
-    except ValueError as e:
-        raise ValueError(f"{FALL_RELEASE} must hold one ISO date, found {text!r}") from e
+    except (OSError, ValueError) as e:  #: said in the answer of every buy it refuses
+        return f"{FALL_RELEASE} must hold one ISO date: {e}"
     return since if since <= day else date.min  # a release not yet given lifts nothing
 
 
@@ -348,7 +350,8 @@ def _resumed(
     """SINCE WHEN THE DESK BUYS AGAIN (risk.restart_size), from his release's day; None without
     one due. The pot is the desk's own records summed (never the zoo's): the pounds it stands
     over the capital, as it was when that day opened and as it is now."""
-    if (since := _since(root, day)) == date.min:
+    since = _since(root, day)
+    if isinstance(since, str) or since == date.min:  #: unread: as no release (restart)
         return None
     began = sum((_part(r, False, made) for r in kept if r.day < since), Decimal(0))
     now = sum((_part(r, False, made) for r in kept), Decimal(0))
@@ -379,7 +382,8 @@ def _ran(
     limit the whole wait, or he released it: his release begins the sum afresh and wipes no fall.
     Carried on from yesterday's records (_summed); old ones are split by the trips (made), so
     summed afresh."""
-    none, since = Decimal(0), _since(root, day)
+    none, released = Decimal(0), _since(root, day)
+    since = date.min if isinstance(released, str) else released  #: unread lifts nothing
     limit = (room.capital, room.peak_fall) if room else None
 
     def more(run: Fell, new: Sequence[Record]) -> Fell:
@@ -451,7 +455,7 @@ def restart(
     round: None if the book never fell to the limit, or not since his release, or one of the five
     has bought since the wait was served (this rule let it, so buying has begun again: it is no
     standing filter), and the reason in words when the S&P 500, the cause or his signature cannot
-    be read, or first, WHILE A PAST SESSION'S
+    be read, or his release (whether or not the book fell), or first, WHILE A PAST SESSION'S
     RECORD IS OWED (RB-1014): a fall could be hidden in it, and his release does not lift that, the
     record does. The days counted are London's whole sessions since the last day of the fall,
     today's own not among them. THE FALLS ARE DATED THE NEARER WAY, each earlier one by its last
@@ -460,8 +464,10 @@ def restart(
     kept = records(root)
     if owed := _unrecorded(root, kept, day):
         return owed
+    if isinstance(since := _since(root, day), str):
+        return since
     falls = _ran(root, day, kept, _zoo_made(root, kept), settings)[2]
-    if not falls or falls[-1][1] < _since(root, day):
+    if not falls or falls[-1][1] < since:
         return None
     *earlier, fall = falls
     bought = (

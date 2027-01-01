@@ -317,6 +317,18 @@ WATCHED = tuple(
         ("AVGO", "Broadcom Inc.", "US11135F1012"),
     )
 )
+#: The four funds the Kaufman sheets read beside SPY and QQQ (RB-1171), watched the same way. Facts
+#: from each issuer's page; HYG's shows the CUSIP 464288513 alone, its ISIN is that under US.
+WATCHED += tuple(
+    Line(symbol, "US", "USD", 1, NO_TAX, None, None, moves_of(symbol), underlying=what,
+         source=f"{page} page, read 1 Jan 2027", isin=isin)
+    for symbol, what, page, isin in (
+        ("DIA", "DOW JONES INDUSTRIAL AVERAGE", "State Street DIA", "US78467X1090"),
+        ("GLD", "GOLD", "State Street GLD", "US78463V1070"),
+        ("HYG", "IBOXX USD LIQUID HIGH YIELD", "iShares US 239565", "US4642885135"),
+        ("JNK", "BLOOMBERG HIGH YIELD VERY LIQUID", "State Street JNK", "US78468R6229"),
+    )
+)  # fmt: skip
 #: Ten London lines he named (his 12:4x, 29 Nov) and 3ANT (his 3 Dec),
 #: studied and never traded (not in LINES): each
 #: in pounds, ISIN from the broker's contract details (29 Nov, client 241), leverage and underlying

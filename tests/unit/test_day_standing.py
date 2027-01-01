@@ -168,8 +168,7 @@ def test_the_zoos_standing_has_a_fall_of_zero_beside_a_desk_book_past_its_limit(
     again = day.standing(tmp_path, wed)
     assert again.fall == 100 and risk.fall_limit(again, Decimal(100), Decimal(1)) is not None
     release.write_text("soon", "utf-8")
-    with pytest.raises(ValueError, match="fall_release.txt"):
-        day.standing(tmp_path, wed)
+    assert day.standing(tmp_path, wed).fall == 1_700, "unread: counted as if he gave none"
 
 
 def test_a_buy_that_moves_with_a_held_line_is_refused_and_one_that_does_not_goes(
