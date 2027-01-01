@@ -10,7 +10,7 @@ from pathlib import Path
 
 from test_running import MON, _desk
 
-from desk import book, command, gateway, running
+from desk import book, command_parts, gateway, running
 from desk.broker import Fill
 from desk.running_notes import Saved, notes
 
@@ -26,7 +26,7 @@ def test_running_reviews_ask_for_the_next_days_bars_only_after_the_lines_market_
 
     def door(day: date) -> Saved:
         asked.append(day)
-        return command._venues_apart(root, tmp_path, day)
+        return command_parts.venues_apart(root, tmp_path, lambda: MON, day)
 
     desk, friday = replace(desk, held=door), today - timedelta(days=3)
     for day in (friday, today):
