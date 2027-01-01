@@ -465,9 +465,8 @@ def command(
             raise Refused(f"{symbol}: lacks {len(lacks)} sessions, the first {lacks[0]}")
     month_end = only is not None and only.endswith(AT_MONTH_ENDS_TAIL)
     try:
-        board = rows(
-            lambda x: whole[x.symbol], lines, judged, tries, store, only=only, keep=keep, take=take
-        )
+        served = RUNG_FILES["command"].Whole(whole, door)
+        board = rows(served, lines, judged, tries, store, only=only, keep=keep, take=take)
         return (*board, f"{only}: {KEPT_APART}") if month_end else board
     except ValueError as why:  #: a fund the readers leave out, or too short a history
         raise Refused(str(why)) from why
@@ -583,7 +582,7 @@ NOT_YET, EVERY = "; no verdict yet", "; passes every rung"  #: the cells' own cl
 FINAL = "; final: "  #: taken by the final judge's one answer, said last before the day
 #: a row's final words: one of these, or "refused by" and each refusing rung named
 PASSED, TRIAL, NONE_YET = "passed", "paper trial", "no answer yet, still to come: "
-UNPROVEN = "UNPROVEN"  #: said for any answer of a ladder whose rates are not counted as it is now
+UNPROVEN = "UNPROVEN"  #: said when rates are uncounted, or prices refused
 
 
 class Answered(NamedTuple):
@@ -630,7 +629,7 @@ def answered(
     said = {r.name: _said(name, r, cells[r.name].answer, closes, days) for r in up}
     owed = (set(judge.OWNER.values()) | {r.name for r in judge.WRITTEN}) - set(said)
     got = judge_final.final(said, said)
-    if owed and got.verdict is not judge_final.Verdict.REFUSED:
+    if owed and got.verdict in judge_final.OPENS:  #: any other answer is kept at once
         return Answered(None, said, tuple(sorted(owed)))
     return Answered(got, said, tuple(sorted(owed)))
 

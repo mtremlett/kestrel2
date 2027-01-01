@@ -1,7 +1,8 @@
 """pot_books - THE FILE OF BOOKS THE WHOLE-POT TEST JUDGES (RB-1156), a command run by hand:
 `python -m lab.pot_books <data folder> 1` at true costs, or `2` at twice. The books are the frozen
 list's, today the plain four-line holding alone, its gain of each day as its replay kept it. Beside
-them stands the market, the desk's yardstick with its dividends in, by the same sealed door: each
+them stand the market, the desk's yardstick, and cash, the board's sterling cash fund, both with
+their dividends in, by the same sealed door: each
 move runs from the day kept before, the first from the first day held, so a session the holding
 missed is in the next move, and no cost is taken from it, the harder test. The early days, which
 weigh the books, are the first half, fixed here before any answer is seen. A file is kept once: one
@@ -18,16 +19,21 @@ from dataclasses import replace
 from itertools import pairwise
 from pathlib import Path
 
-from desk.lines import TAG, YARDSTICK
+from desk.lines import BOARD, TAG, YARDSTICK, Line
 from desk.orders import BALANCED_WORD
 from lab import history_bars
 from lab.balanced_replay import DAYS_FILE, REPLAY_FILE, TWICE_FILE, Door, _keep_days
 from lab.judge_pot import FROZEN_LIST
+from lab.universe_parts import BROAD
 
 POT_FILES = {  #: what the pot's judge reads, under the data folder, by times the true costs
     1: Path("judge") / "pot_books.json",
     2: Path("judge") / "pot_books_twice.json",
 }
+
+
+#: the London fund of the board's cash kind: what cash paid
+STERLING_CASH = next(line for line in BOARD if line.symbol == BROAD["cash"][1])
 
 
 def _listed(home: Path) -> None:
@@ -51,10 +57,10 @@ def _held(home: Path, times: int) -> tuple[str, dict[str, float]]:
     return first, dict(sorted((kept if times == 1 else kept["gains"]).items()))
 
 
-def _market(door: Door, days: Sequence[str]) -> list[float]:
-    """The yardstick's move, dividends in, from each of `days` to the next; a day it lacks is
+def _moves(door: Door, fund: Line, days: Sequence[str]) -> list[float]:
+    """The fund's move, dividends in, from each of `days` to the next; a day it lacks is
     refused by date, and so is a store with no dividends-in history of it."""
-    line = replace(YARDSTICK, symbol=YARDSTICK.symbol + TAG, adjusted=True)
+    line = replace(fund, symbol=fund.symbol + TAG, adjusted=True)
     close = {bar.day.isoformat(): bar.close for bar in door(line)}
     if lacking := [day for day in days if day not in close]:
         raise ValueError(f"{line.symbol} has no price on {', '.join(lacking)}")
@@ -70,9 +76,10 @@ def main(argv: Sequence[str], door: Door | None = None) -> int:
     _listed(home)
     first, gains = _held(home, times)
     door = door or history_bars.Daily(history_bars.database(home), sealed=True).traded
-    market = _market(door, [first, *gains])
+    market = _moves(door, YARDSTICK, [first, *gains])
+    cash = _moves(door, STERLING_CASH, [first, *gains])
     books = {BALANCED_WORD: list(gains.values())}
-    said = {"insample": len(market) // 2, "market": market, "books": books}
+    said = {"insample": len(market) // 2, "market": market, "cash": cash, "books": books}
     return _keep_days(home / POT_FILES[times], said | {"times_true_costs": times})
 
 
