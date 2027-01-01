@@ -18,7 +18,7 @@ from desk.book_fills import _summed
 from desk.book_parts import Rows, read_once
 from desk.halt import Blocker
 from desk.lines import TRADED, YARDSTICK, Line
-from desk.orders import Charges, Settings, is_zoo, moves, order_id_of, pennies, strategy_of
+from desk.orders import Aged, Charges, Settings, is_zoo, moves, order_id_of, pennies, strategy_of
 from desk.risk import RESTART_WAIT_DAYS, Restart, Resumed, Standing, Unrated, fall_limit
 from desk.store import Bar
 from desk.store_parts import upto
@@ -571,6 +571,13 @@ def _due(line: Line, bars: Sequence[Bar], day: date) -> bool:
     """The line's venue trades on day and its last bar is the session before: decisions
     dated any other day are not acted on."""
     return bool(bars) and venues.sessions(line.venue, bars[-1].day, day) == (bars[-1].day, day)
+
+
+def closed_age(line: Line, closed: date, today: date) -> Aged:
+    """How old a close is, for the gate (Order.aged): the whole sessions of the line's own venue
+    missed since its day, today's own not among them, with one day as its bar."""
+    one = timedelta(days=1)
+    return one * len(venues.sessions(line.venue, closed + one, today - one)), one
 
 
 def _watch(

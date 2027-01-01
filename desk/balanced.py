@@ -8,15 +8,16 @@ equal_risk_shares is the older risk-capped sizing, kept for the replay (lab)."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
+from functools import cache, partial
 from pathlib import Path
 
 from desk import book, venues
 from desk.broker import Broker, Disconnected
-from desk.day_parts import _due, _watch, standing
+from desk.day_parts import _due, _watch, closed_age, restart, standing
 from desk.day_send import _answer, _send, resting, resting_since, rule_refusal, sold_refusal
 from desk.halt import Blocker
 from desk.lines import TRADED, Line
@@ -33,9 +34,10 @@ from desk.orders import (
     strategy_of,
     traded_value,
 )
-from desk.risk import TRADING_DAYS_A_YEAR, shares_for_risk, volatility
+from desk.risk import TRADING_DAYS_A_YEAR, Restart, shares_for_risk, volatility
 from desk.store import Bar
 from desk.strategy import Action, Decision
+from desk.trend import by_symbol
 
 #: his yes of 27 Dec: the four lines, bought in this order
 BALANCED_LINES = tuple(
@@ -114,6 +116,7 @@ def weighed(free: Decimal, swings: Mapping[str, Decimal]) -> dict[str, Decimal]:
 
 #: the shares and pounds aimed at, or each line not sized and why
 Aims = dict[str, tuple[int, Decimal]] | list[tuple[Line, str]]
+_Back = Callable[[], Restart | str | None]  #: what the restart rule reads, once a round
 _Why = tuple[Line, str, Blocker]  #: a line not bought, why, and what stood in its way
 
 
@@ -130,19 +133,20 @@ def trade(
     still working at the broker (resting: the line is held, never bought twice), is sized at its
     equal-risk shares (_aims) and refused by every rule's refusals (_sized), then sent once through
     the one send under every check of its gate: the book's standing, the pounds each market
-    controls, the daily moves and the pounds the line traded. Each answer goes on the morning's
-    list and into sent. A line short of bars, not due on the day or without a rate is named on the
-    list under UNREAD, a link lost reading the buys still working under BROKER, and then none of
-    the four is bought."""
+    controls, the daily moves, the pounds the line traded and, after a big fall, the restart rule
+    (_asked). Each answer goes on the morning's list and into sent. A line short of bars, not due
+    on the day or without a rate is named on the list under UNREAD, a link lost reading the buys
+    still working under BROKER, and then none of the four is bought."""
     day, tell = told
     stopped = _sold_since(root, _month_end(day))
+    back = cache(partial(restart, root, settings, day, by_symbol(saved)))
     eve = [
         d
         for d in venues.sessions(BALANCED_LINES[0].venue, day - timedelta(days=14), day)
         if d < day
     ][-1]
     try:  #: a buy still working at the broker is held: never sent twice, nor past the lines cap
-        _reset(root, broker, (day, eve), tell, saved, rates, sent, settings)
+        _reset(root, broker, (day, eve), tell, saved, rates, sent, settings, back)
         earlier = resting(root, broker, day)  #: the earlier days', read once
         at_work = book.working(root, broker, day)  #: the pounds of every buy still working
         aims = _aims(root, saved, rates, (day, eve), settings, at_work)
@@ -161,11 +165,31 @@ def trade(
         made = book.intend(root, _name(eve, line), (BALANCED_WORD, line.symbol, eve), bars[-1])
         answer = _sized(root, (line, bars, fx, aims[line.symbol]), (eve, day), held, settings)
         if isinstance(answer, Order):
-            pounds, moves = _watch(root, saved, rates, line.symbol)
-            limits = (standing(root, day), pounds, moves, sent, traded_value(bars, fx))
-            answer = _send(root, broker, answer, settings, tell, *limits)
+            answer = _asked(root, broker, told, answer, (saved, rates), sent, settings, back)
         sent.append(_answer(root, day, answer))
         book.chain(root, made, answer)  #: signal, intent, answer: traced end to end (canon B5)
+
+
+def _asked(
+    root: Path,
+    broker: Broker,
+    told: tuple[date, book.Tell | None],
+    order: Order | Sale,
+    read: tuple[Mapping[Line, Sequence[Bar]], Mapping[str, Decimal]],
+    sent: Sequence[book.Sent],
+    settings: Settings,
+    back: _Back,
+) -> book.Sent:
+    """One order through the one send, under every check of its gate. After a big fall a buy, never
+    a sale, asks the restart rule (back) as the desk's own do; one that cannot be read refuses."""
+    (day, tell), (saved, rates), line = told, read, order.line
+    if isinstance(again := back() if isinstance(order, Order) else None, str):
+        why = f"{order.order_id}: no buy after a big fall, {again}"
+        return book.Sent(order.order_id, 0, why, Blocker.GATE)
+    pounds, moves = _watch(root, saved, rates, line.symbol)
+    stands = replace(standing(root, day), restart=again)
+    traded = traded_value(saved[line], rates[line.currency])
+    return _send(root, broker, order, settings, tell, stands, pounds, moves, sent, traded)
 
 
 def _sold_since(root: Path, since: date) -> set[str]:
@@ -198,6 +222,7 @@ def _reset(
     rates: Mapping[str, Decimal],
     sent: list[book.Sent],
     settings: Settings,
+    back: _Back,
 ) -> None:
     """THE MONTH-END RE-SET of the lines held (month_end_reset), priced at the month-end close,
     each through the one send; a line not held is the daily buy's. A line bought today, or with a
@@ -233,9 +258,8 @@ def _reset(
             )
         )
         if not isinstance(answer, book.Sent):
-            pounds, moves = _watch(root, saved, rates, symbol)
-            limits = (standing(root, day), pounds, moves, sent, traded_value(bars, fx))
-            answer = _send(root, broker, answer, settings, tell, *limits)
+            told = day, tell
+            answer = _asked(root, broker, told, answer, (saved, rates), sent, settings, back)
         sent.append(_answer(root, day, answer))
         book.chain(root, made, answer)
 
@@ -388,8 +412,8 @@ def _sized(
 ) -> Order | book.Sent:
     """The line's buy at its last close and the day's rate, by the desk's one sizer held to its aim
     (Settings.shares) and to its pounds (full_pounds: the line's fifth and the open-risk cap never
-    size or refuse it), or its refusal: no cash left for it, every rule's (rule_refusal), the line
-    sold by the desk this morning, or the sizer's."""
+    size or refuse it), its close's age told (closed_age). Or its refusal: no cash left for it,
+    every rule's (rule_refusal), the line sold by the desk this morning, or the sizer's."""
     (line, bars, fx, (aim, pounds)), (eve, day) = priced, days
     name = _name(eve, line)
     if aim < 1:
@@ -403,7 +427,7 @@ def _sized(
         replace(settings, shares=aim),
     )
     try:
-        return size(
+        order = size(
             decision,
             line,
             bars[-1].close,
@@ -414,5 +438,6 @@ def _sized(
             traded_value(bars, fx),
             full_pounds=pounds,
         )
+        return replace(order, aged=closed_age(line, bars[-1].day, day))
     except Refused as gated:
         return book.Sent(name, 0, str(gated), Blocker.GATE)
