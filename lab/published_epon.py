@@ -410,7 +410,6 @@ class Printed:
         return f"{self.found.value}: {self.market}, {self.period}: {self.numbers} ({self.page})"
 
 
-_QS = "https://quantifiedstrategies.substack.com/p/"
 _OXFORD = "https://oxfordstrat.com/"
 _EMPIRICA = "https://empiricalab.substack.com/p/connors-rsi2-spy"
 _NOWHERE = "web search: no rules-based test of this rule published"
@@ -420,12 +419,14 @@ _HILL = (  #: Arthur Hill, StockCharts, June 2016, "Testing the Golden Cross"; f
 )
 TESTED: Mapping[str, Printed] = {
     "donchian_channel_breakout": Printed(
-        Search.OTHER,
-        _QS + "donchian-breakout-strategy",
-        "SPY, EFA, EEM, GLD, TLT, DBC on monthly bars (rules paywalled, not Faith's)",
-        "from 2004 (QuantifiedStrategies, 10 August 2026)",
-        "No. of trades: 78; Average gain per trade: 4.9%; Win ratio: 51%; CAGR: 7.5%; "
-        "Max drawdown: -18%",
+        Search.SECOND,
+        "https://tradermarkus.com/setup-lab/donchian-channel-gold/",
+        "gold's continuous future, long only (Markus, TraderMarkus, The Setup Lab, test 15, 9 "
+        "December 2026), no costs, cash earning nothing; its channel is on closes alone",
+        "28 September 2000 to 8 December 2026 (each trade at the next day's close; read 1 "
+        "January 2027)",
+        "105 closed trades, 50 winners (47.6%); 5.34% a year; worst fall 31.0% from August "
+        "2011 to December 2018; in the market 55% of the time",
     ),
     "donchian_fade_chop": Printed(Search.NONE, _NOWHERE + " (searches find breakouts only)"),
     "bollinger_squeeze": Printed(
@@ -563,7 +564,7 @@ TESTED: Mapping[str, Printed] = {
 }
 """Each rule's published test as found on 22 November 2026 (RSI-2's on 27 November, and the golden
 cross's, a rule of `published.PUBLISHED`, on 31 December, and Supertrend's and the Bollinger
-pullback's on 1 January);
+pullback's and Donchian's on 1 January);
 reproduction may be held only to a
 `candidate`."""
 
@@ -615,6 +616,24 @@ SECONDARY: Mapping[str, tuple[Replication, ...]] = {
                 "CAGR": _D("4.24"),
                 "DRAWDOWN": _D("15.6"),
                 "INVESTED": _D(21),
+            },
+        ),
+    ),
+    "donchian_channel_breakout": (
+        Replication(
+            TESTED["donchian_channel_breakout"].page,
+            "Markus, TraderMarkus, The Setup Lab, test 15, 9 December 2026; read 1 January 2027",
+            "bought on a close above the highest close of the 20 days before, sold on a close "
+            "below the lowest close of the 20 days before, long only: closes alone",
+            "gold's continuous future, no costs, cash earning nothing",
+            "28 September 2000 to 8 December 2026, the whole run; signals read on the daily "
+            "close, each trade at the next day's close",
+            {
+                "TRADES": _D(105),
+                "WINNERS": _D("47.6"),
+                "CAGR": _D("5.34"),
+                "DRAWDOWN": _D("31.0"),
+                "INVESTED": _D(55),
             },
         ),
     ),
