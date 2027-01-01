@@ -15,15 +15,15 @@ MON, TUE, WED = date(2026, 11, 16), date(2026, 11, 17), date(2026, 11, 18)
 
 
 def _trade(root: Path, name: str, bought: date, sized: bool = True) -> None:
-    """One IITU trade ruled in on Monday, bought on the day given and sold on Wednesday."""
+    """One IITU trade decided on Friday, bought on the day given and sold on Wednesday."""
     line = next(x for x in LINES if x.symbol == "IITU")
-    ref, price = f"20261116-{name}-IITU", Decimal("37.55")
+    ref, price = f"20261113-{name}-IITU", Decimal("37.55")
     if sized:
         book_parts2.keep_size(root, Order(ref, line, 10, price, Decimal(1), Decimal(36)))
     for day in (bought, WED):
         book.record_rates(root, day, {"GBP": Decimal(1)})
     buy = Fill(f"{name}b.01", ref, "IITU", 10, price, bought)
-    sale = Fill(f"{name}s.01", f"20261118-{name}-IITU-sale", "IITU", -10, price, WED)
+    sale = Fill(f"{name}s.01", f"20261117-{name}-IITU-sale", "IITU", -10, price, WED)
     book._record(root, [buy, sale])
 
 

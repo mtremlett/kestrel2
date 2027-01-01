@@ -17,13 +17,13 @@ MON, WED = date(2026, 11, 16), date(2026, 11, 18)
 def _told(root: Path, parts: tuple[int, ...]) -> str:
     """Friday's words for a buy of ten filled in the parts given, all sold on Wednesday."""
     line = next(x for x in LINES if x.symbol == "IITU")
-    ref, price = "20261116-rsi2-IITU", Decimal("37.55")
+    ref, price = "20261113-rsi2-IITU", Decimal("37.55")
     root.mkdir()
     book_parts2.keep_size(root, Order(ref, line, 10, price, Decimal(1), Decimal(36)))
     for day in (MON, WED):
         book.record_rates(root, day, {"GBP": Decimal(1)})
     buys = [Fill(f"b{n}.01", ref, "IITU", q, price, MON) for n, q in enumerate(parts)]
-    sale = Fill("s.01", "20261118-rsi2-IITU-sale", "IITU", -sum(parts), price, WED)
+    sale = Fill("s.01", "20261117-rsi2-IITU-sale", "IITU", -sum(parts), price, WED)
     book._record(root, [*buys, sale])
     post = Mock(return_value=1)
     messenger.evening(root, datetime(2026, 11, 20, 21, 30, tzinfo=UTC), READY, post)

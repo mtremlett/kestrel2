@@ -1,20 +1,26 @@
 """One line of review for a closed paper trade, judged by code against its own rule."""
 
 from collections import Counter
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from itertools import takewhile
 from pathlib import Path
 
-from desk import book, book_parts2, intraday, lines, orders
+from desk import book, book_parts2, intraday, lines, orders, venues
 from desk.book_fills import Side, _Held, _hold, side_of
 from desk.broker import Fill
 
 #: His 27 Dec ruling (RB-1043, orders.PAPER_LINES): from this day the desk may hold twenty lines on
 #: paper. A buy before it is held to the five it was made under.
 TWENTY_FROM = date(2026, 12, 27)
+
+#: Limits no review judges: the record keeps a day's totals alone.
+LIMITS_NOT_JUDGED = "room, open risk, one-market cap, loss limits, risk a trade"
+SAME_DAY = ("stranger", orders.BUYBACK)  #: daily orders named for the day they are sent
+CLOSURE = timedelta(days=14)  #: longer than any market has shut for
+MISTOLD = date(2026, 12, 31)  #: its weekly count took an order's own day for its due day
 
 #: A line's opening price on a day, off the saved bars; None when that day's bar is not held.
 Opening = Callable[[str, date], Decimal | None]
@@ -51,8 +57,9 @@ class ReviewLine:
     symbol: str
     broken: bool
     causes: tuple[str, ...]
-    buy_cost_checked: bool = True  #: False: the price the buy was sized at is not known
+    buy_cost_checked: bool = True  #: False: the price the buy was due at is not known
     sale_cost_checked: bool = True  #: False: the price the sale was due at is not known
+    nights: tuple[str, ...] = ()  #: each next-open leg's night, told and never judged
 
 
 @dataclass(frozen=True)
@@ -63,6 +70,7 @@ class WeekCounts:
     broken: int
     first_cause: str | None
     unjudged: int = 0  #: closed, its days or size not kept
+    uncosted: int = 0  #: counted, the cost of its buy or its sale not known
 
 
 def week_counts(lines: tuple[ReviewLine, ...]) -> WeekCounts:
@@ -70,7 +78,8 @@ def week_counts(lines: tuple[ReviewLine, ...]) -> WeekCounts:
     firsts = [line.causes[0] for line in lines if line.broken and line.causes]
     top = max(firsts, key=firsts.count) if firsts else None
     broken = sum(1 for line in lines if line.broken)
-    return WeekCounts(len(lines) - broken, broken, top)
+    bare = sum(1 for line in lines if not (line.buy_cost_checked and line.sale_cost_checked))
+    return WeekCounts(len(lines) - broken, broken, top, uncosted=bare)
 
 
 def _day_cause(verb: str, ruled: date, actual: date) -> tuple[str, ...]:
@@ -100,35 +109,54 @@ def told(line: ReviewLine) -> str:
 
 
 def said(line: ReviewLine | None) -> str:
-    """The review without its symbol, then what it did not judge: the trade's risk always, and
+    """The review without its symbol, then what it did not judge: the limits always, and
     each leg's cost where its price is not kept."""
     if line is None:
         return "its rule's days and size are not known"
     owed = {
-        (True, True): "the risk of the trade is not checked",
-        (True, False): "the sale's cost and limits not checked",
-        (False, True): "the buy's cost and limits not checked",
-        (False, False): "cost and limits not checked",
+        (True, True): "",
+        (True, False): "the sale's cost, ",
+        (False, True): "the buy's cost, ",
+        (False, False): "cost, ",
     }[line.buy_cost_checked, line.sale_cost_checked]
-    return f"{told(line).split(': ', 1)[1]}; {owed}"
+    words = f"{told(line).split(': ', 1)[1]}; not checked: {owed}{LIMITS_NOT_JUDGED}"
+    return "; ".join((words, *line.nights))
 
 
-def week_told(counts: WeekCounts) -> str:
-    """The week in plain words: kept, broken and the first cause, any it could not judge, or
-    that none closed."""
+def _tally(week: str, counts: WeekCounts) -> str:
+    """The week named, in plain words: kept, broken, the first cause and any it could not judge;
+    "" when none closed."""
     owed = ""
     if counts.unjudged:
         trades = "trade" if counts.unjudged == 1 else "trades"
         owed = f"{counts.unjudged} closed {trades} could not be judged: days and size not known."
     if counts.kept + counts.broken == 0:
-        return owed or "No closed trade this week."
-    cause = (
-        f"; the cause that most often came first: {counts.first_cause}"
-        if counts.first_cause
-        else ""
-    )
-    told = f"This week {counts.kept} kept their rules and {counts.broken} broke them{cause}."
+        return owed
+    first, bare = counts.first_cause, counts.uncosted
+    cause = f"; the cause that most often came first: {first}" if first else ""
+    cost = f"; the cost of {bare} not fully checked" if bare else ""
+    told = f"{week} {counts.kept} kept their rules and {counts.broken} broke them{cause}{cost}."
     return f"{told} {owed}".rstrip()
+
+
+def week_told(counts: WeekCounts) -> str:
+    """This week's count and the limits it did not judge, or that none closed."""
+    told = _tally("This week", counts) or "No closed trade this week."
+    return f"{told} Not checked: {LIMITS_NOT_JUDGED}." if counts.kept + counts.broken else told
+
+
+def put_right(root: Path, sent: Mapping[str, str], opening: Opening = unread) -> str:
+    """The false count of MISTOLD put right, to follow a week's words: only when he was sent it
+    (sent: each delivered message's words by its name), a recount differs, and no week's message
+    has said so since; else ""."""
+    was, wrong = sent.get(f"week {MISTOLD}"), f"The count told on {MISTOLD:%d %b} was wrong."
+    if was is None or any(wrong in x for name, x in sent.items() if name.startswith("week ")):
+        return ""
+    now = week(root, MISTOLD, opening)
+    same = f"This week {now.kept} kept their rules and {now.broken} broke them" in was
+    if same or now.kept + now.broken == 0:  #: nothing judged proves no count wrong
+        return ""
+    return f" {wrong} {_tally('That week', now)}"
 
 
 def closed(fills: Iterable[Fill]) -> Iterator[tuple[Fill, Fill, date]]:
@@ -147,11 +175,25 @@ def closed(fills: Iterable[Fill]) -> Iterator[tuple[Fill, Fill, date]]:
                 yield fill, opened[key], opened[key].day
 
 
-def _ruled_day(order_id: str) -> date | None:
-    """The day an order's own name carries (YYYYMMDD first), or None when it holds none."""
+def _line(symbol: str) -> lines.Line | None:
+    """The line the desk knows by a symbol, or None."""
+    known = {line.symbol: line for line in (*intraday.zoo_lines(), *lines.POLLED_LINES)}
+    return known.get(symbol)
+
+
+def _due_day(order: Fill) -> date | None:
+    """The day an order was due to fill: its line's market's next session after the day in its
+    name (YYYYMMDD first), the day it was decided; the day in its name itself for an intraday
+    order and those of SAME_DAY. None for a name with no day, or a line not known."""
+    name, line = order.order_id, _line(order.symbol)
+    if line is None:
+        return None
     try:
-        return datetime.strptime(order_id[:8], "%Y%m%d").date()
-    except ValueError:
+        named = datetime.strptime(name[:8], "%Y%m%d").date()
+        if orders.is_intraday(name) or orders.strategy_of(name) in SAME_DAY:
+            return named
+        return venues.sessions(line.venue, named + timedelta(days=1), named + CLOSURE)[0]
+    except ValueError:  #: no day, no strategy, or a year the calendar does not hold
         return None
 
 
@@ -159,8 +201,7 @@ def _over(parts: list[Fill], due: list[Decimal | None]) -> tuple[Decimal, Decima
     """What an order's fills lost against the price each was due at, beside the spread and the
     slippage the cost model assumes for its leg and line, in the line's money; None when a price
     or the line is not known."""
-    known = {line.symbol: line for line in (*intraday.zoo_lines(), *lines.POLLED_LINES)}
-    line = known.get(parts[0].symbol)
+    line = _line(parts[0].symbol)
     prices = [price for price in due if price is not None]
     if line is None or len(prices) < len(parts):
         return None
@@ -175,9 +216,10 @@ def _over(parts: list[Fill], due: list[Decimal | None]) -> tuple[Decimal, Decima
 
 
 def _sale_due(root: Path, sale: Fill, buy: Fill, opening: Opening) -> Decimal | None:
-    """The price a closing fill was due at: a stop's the level kept for it, a rule's the close it
-    was decided on (the desk's story). One that stood overnight is due the lower of that and the
-    day's opening price, so a gap is no cost. None when a price it needs is not kept."""
+    """The price a closing fill was due at. A stop's: the level kept for it, or the day's opening
+    price if lower and it stood overnight. A rule's: the close it was decided on (the desk's
+    story) when it filled that day, else the opening price of the day it filled. None when a
+    price it needs is not kept."""
     if sale.order_id.endswith("-stop"):
         price, since = book_parts2.levels(root).get(sale.order_id), buy.day
     else:
@@ -185,12 +227,43 @@ def _sale_due(root: Path, sale: Fill, buy: Fill, opening: Opening) -> Decimal | 
         if made is None:
             return None
         price, since = made.bar_close, made.bar_day
-        if orders.is_intraday(sale.order_id):
-            return price  #: its own bar's close alone
+        if orders.is_intraday(sale.order_id) or since >= sale.day:
+            return price
+        return opening(sale.symbol, sale.day)  #: filled at a later open
     if price is None or since >= sale.day:
         return price
     first = opening(sale.symbol, sale.day)
     return None if first is None else min(price, first)
+
+
+def _next_open(buy: Fill) -> bool:
+    """A daily buy that filled after the day in its name: its rule buys at the next open."""
+    name = buy.order_id
+    if orders.is_intraday(name) or orders.strategy_of(name) in SAME_DAY:
+        return False
+    return buy.day > datetime.strptime(name[:8], "%Y%m%d").date()
+
+
+def _night(root: Path, parts: list[Fill], opening: Opening, sent: Decimal | None = None) -> str:
+    """A next-open leg's night (decision close to the open) and what its fills lost against the
+    price at sending: a buy's the price its size was counted at (sent), a sale's the decision
+    close. Each is said to be not known where its price is not kept."""
+    first = parts[0]
+    leg, sign = ("buy", 1) if first.quantity > 0 else ("sale", -1)
+    made = next((x for x in book.chains(root) if x.order_id == first.order_id), None)
+    shut, opened = made.bar_close if made else None, opening(first.symbol, first.day)
+    night = "not known"
+    if shut and opened is not None:
+        night = f"{shut} to the open {opened}, {(opened / shut - 1) * 100:+.2f}%"
+    sent = sent if leg == "buy" else shut
+    lost = "the loss on the price at sending not known"
+    if sent:
+        got = sum((f.quantity * f.price for f in parts), Decimal(0)) / sum(
+            f.quantity for f in parts
+        )
+        move = sign * (got / sent - 1) * 100
+        lost = f"{'gained' if move < 0 else 'lost'} {abs(move):.2f}% on {sent} at sending"
+    return f"{leg}'s night: {night}; {lost}"
 
 
 def _past_lines(before: Iterable[Fill], buy: Fill) -> tuple[str, ...]:
@@ -209,10 +282,10 @@ def _past_lines(before: Iterable[Fill], buy: Fill) -> tuple[str, ...]:
 
 def judged(root: Path, sale: Fill, buy: Fill, opening: Opening = unread) -> ReviewLine | None:
     """The closed trade's days, size, both prices and lines held at the buy, against what was left
-    on the ledger; None when a day or the size was not kept, never taken as kept. A stop's sale is
+    on the ledger; None when a day, the line or the size is not known. A stop's sale is
     named after the buy, so its rule's day to leave is the day the stop sold."""
-    entry = _ruled_day(buy.order_id)
-    exit_ = sale.day if sale.order_id.endswith("-stop") else _ruled_day(sale.order_id)
+    entry = _due_day(buy)
+    exit_ = sale.day if sale.order_id.endswith("-stop") else _due_day(sale)
     row = book_parts2._sizes(root).get(buy.order_id)
     if entry is None or exit_ is None or row is None or not row[1].isdigit():
         return None
@@ -222,7 +295,8 @@ def judged(root: Path, sale: Fill, buy: Fill, opening: Opening = unread) -> Revi
     )
     shares = sum(f.quantity for f in parts)
     sized = Decimal(row[-1]) if len(row) == len(book_parts2.SIZE_COLUMNS) else None
-    bought = _over(parts, [sized] * len(parts))
+    late = _next_open(buy)
+    bought = _over(parts, [opening(f.symbol, f.day) if late else sized for f in parts])
     left = _over(sold, [_sale_due(root, f, buy, opening) for f in sold])
     zero = Decimal(0)  #: the risk is not judged here
     #: the leg further over its model: a cheap buy never excuses a dear sale
@@ -232,8 +306,15 @@ def judged(root: Path, sale: Fill, buy: Fill, opening: Opening = unread) -> Revi
         *worst, zero, zero, zero,
         _past_lines(takewhile(lambda f: f != buy, fills), buy),
     )  # fmt: skip
+    nights = [_night(root, parts, opening, sized)] if late else []
+    made = next((x for x in book.chains(root) if x.order_id == sale.order_id), None)
+    if made and not orders.is_intraday(sale.order_id) and sale.day > made.bar_day:
+        nights.append(_night(root, sold, opening))
     return replace(
-        review(trade), buy_cost_checked=bought is not None, sale_cost_checked=left is not None
+        review(trade),
+        buy_cost_checked=bought is not None,
+        sale_cost_checked=left is not None,
+        nights=tuple(nights),
     )
 
 
