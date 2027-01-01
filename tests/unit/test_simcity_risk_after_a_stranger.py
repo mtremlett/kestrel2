@@ -60,6 +60,9 @@ def test_a_buy_is_judged_by_the_stop_and_shares_held_after_a_stranger_came(
     five = strategy.STRATEGIES  #: under other names their stops trail, as test_simcity's do
     monkeypatch.setattr(strategy, "STRATEGIES", {f"twin_{n}": rule for n, rule in five.items()})
     life = _lived(tmp_path / "sound")
+    paid = [f.price for f in life.pretend.fills() if f.quantity > 0 and f.symbol == HELD][-1]
+    rests = [x for n, x in book.levels(life.desk).items() if n.endswith(f"-stranger-{HELD}-stop")]
+    assert rests and rests[-1] > paid, "no stop under the stranger's id trailed past the price paid"
     bought = [f for f in life.pretend.fills() if f.quantity > 0 and f.symbol != HELD]
     assert bought, "nothing was bought after the stranger came: no buy is judged"
     assert _judged(life) == ([], [], []), "a buy inside both limits is called past one"
@@ -87,3 +90,7 @@ def test_a_buy_is_judged_by_the_stop_and_shares_held_after_a_stranger_came(
     monkeypatch.setattr(book_parts2, "levels", lambda _: stops)
     life.room = replace(ROOM, capital=Decimal(10_200))  #: a line's room holds 200 shares, not 207
     assert simcity._past_limits(life, fills)[0] == [], "shares sold are still counted as held"
+    lost = [f"20210820-{rule}-L01" for rule in ("breakout_55_20", "balanced", "buyback")]
+    unbooked = (*fills, *(Fill(f"Y{i}", i, "L01", 9, Decimal(10), days[4]) for i in lost))
+    said = simcity._past_limits(life, unbooked)[2]
+    assert said == lost[:1], "a filled buy the ledger lacks is not named, or one never judged is"

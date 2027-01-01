@@ -400,8 +400,9 @@ def _past_limits(
     shares of its id's side (a stranger's, or the desk's) first."""
     sizes, stops = book_parts2._sizes(life.desk), book_parts2.levels(life.desk)
     todo = Counter[str]()  #: each buy's shares, all its parts, until it is judged
-    for fill in fills:
-        todo[fill.order_id] += max(fill.quantity, 0)
+    unsized = (orders.BALANCED_WORD, orders.BUYBACK, "stranger")
+    for fill in (f for f in fills if f.quantity > 0 and book.kind(f.order_id) == "desk"):
+        todo[fill.order_id] += fill.quantity * (orders.strategy_of(fill.order_id) not in unsized)
     roomy, capped, unknown = list[str](), list[str](), list[str]()
     held, newest = Counter[tuple[str, bool]](), dict[str, tuple[broker.Fill, ...]]()
     ours = [f for f in book.fills(life.desk) if book.kind(f.order_id) == "desk"]
@@ -412,7 +413,7 @@ def _past_limits(
             left = held[mine] + fill.quantity
             held[mine], held[other] = max(left, 0), max(held[other] + min(left, 0), 0)
             continue
-        if rule not in (orders.BALANCED_WORD, orders.BUYBACK, "stranger") and name in todo:
+        if todo[name]:
             shares, row = todo.pop(name), sizes.get(name)
             if row is None:
                 unknown.append(name)
@@ -429,7 +430,7 @@ def _past_limits(
                     capped.append(name)
         held[mine] += fill.quantity
         newest[symbol] = (*newest.get(symbol, ()), fill) if rule == "stranger" else (fill,)
-    return roomy, capped, unknown
+    return roomy, capped, unknown + list(+todo)  #: a buy the ledger lacks is not judged
 
 
 def _past_loss(life: _Life, fills: Sequence[broker.Fill]) -> list[date]:
