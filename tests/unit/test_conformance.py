@@ -104,14 +104,16 @@ def _fetch(line: Line, before: date) -> tuple[Bar, ...]:
     return (Bar(FRI, *(Decimal(close),) * 4, traded),) if before > FRI else ()
 
 
-def _today(line: Line) -> tuple[Five, ...]:
-    """The line's price of today in the store's five-minute bars: Friday's close, unmoved."""
-    return (Five(MON, *(Decimal(LAST.get(line.symbol, (50, 1))[0]),) * 4, 1),)
+def _today(line: Line, read: datetime = MON) -> tuple[Five, ...]:
+    """The line's price of today in the store's five-minute bars: Friday's close, unmoved, its
+    bar ended on the last five-minute mark as the store is read."""
+    start = read - timedelta(minutes=5 + read.minute % 5, seconds=read.second)
+    return (Five(start, *(Decimal(LAST.get(line.symbol, (50, 1))[0]),) * 4, 1),)
 
 
 def _store(patch: pytest.MonkeyPatch, fetch: Callable[[Line, date], tuple[Bar, ...]]) -> None:
     """The desk's store holds what fetch says, and a price of today; the archive is never asked."""
-    patch.setattr(bars, "five", lambda _path, line, *_: _today(line))
+    patch.setattr(bars, "five", lambda _path, line, _since, until: _today(line, until))
     patch.setattr(archive, "fetch", lambda *_: pytest.fail("the archive was asked"))
     patch.setattr(
         keeper, "saved", lambda _h, day, lines: ({x: fetch(x, day) for x in lines}, set())
