@@ -174,6 +174,9 @@ def test_what_was_stated_is_green_and_each_fault_is_red_by_name() -> None:
         bad = good | {"no-skill": (coin[0]._replace(verdict=verdict), *coin[1:])}
         assert known_answers.faults(bad) == ("1 of 20 books of no skill were let through",)
         assert list(known_answers.tell(bad))[-1].startswith("RED: 1 of 20")
+    doubt = good | {"no-skill": (coin[0]._replace(verdict=Verdict.UNPROVEN), *coin[1:])}
+    assert known_answers.faults(doubt) == (), "no verdict opens no door"
+    assert list(known_answers.tell(doubt))[-2].endswith("refused 19, unproven 1")
     strong = good["edge-1.3"]
     none = tuple(a._replace(verdict=Verdict.REFUSED) for a in strong)
     assert "only 0 of 20" in known_answers.faults(good | {"edge-1.3": none})[0]
