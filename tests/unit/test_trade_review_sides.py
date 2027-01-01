@@ -12,7 +12,7 @@ from desk.broker import Fill
 from desk.lines import LINES
 from desk.store_parts import Bar
 
-BOUGHT, SOLD = date(2026, 12, 7), date(2026, 12, 8)
+DECIDED, BOUGHT, SOLD = date(2026, 12, 4), date(2026, 12, 7), date(2026, 12, 8)
 
 
 @pytest.mark.parametrize(
@@ -23,11 +23,11 @@ BOUGHT, SOLD = date(2026, 12, 7), date(2026, 12, 8)
 def test_a_desk_trade_sold_while_a_test_share_is_held_is_still_reviewed(
     tmp_path: Path, rule: str, sold: int, counts: tuple[int, int, int]
 ) -> None:
-    bought = f"{BOUGHT:%Y%m%d}-rsi2-IITU"
+    bought = f"{DECIDED:%Y%m%d}-rsi2-IITU"
     row = f"{bought},26,37,1,33,962,104,37"
     (tmp_path / "sizes.csv").write_text(f"header\n{row}\n", encoding="utf-8")
-    test_buy = f"{BOUGHT:%Y%m%d}-zoo_rsi-IITU"
-    sale = f"{SOLD:%Y%m%d}-{rule}-IITU-sale"
+    test_buy = f"{DECIDED:%Y%m%d}-zoo_rsi-IITU"
+    sale = f"{BOUGHT:%Y%m%d}-{rule}-IITU-sale"
     book._record(
         tmp_path,
         [
