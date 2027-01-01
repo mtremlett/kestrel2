@@ -7,13 +7,14 @@ from pathlib import Path
 from desk import book, orders, trade_review
 from desk.broker import Fill
 
-BOUGHT, SOLD = date(2026, 12, 4), date(2026, 12, 7)
+BOUGHT, SOLD = date(2026, 12, 3), date(2026, 12, 4)
 
 
 def _closed(root: Path, others: int, bought: date = BOUGHT) -> trade_review.ReviewLine | None:
     """IITU bought on top of others held lines (one more already sold, and one a test trade's),
     sold at a profit."""
-    name, before = f"{bought:%Y%m%d}-rsi2-IITU", bought - timedelta(days=1)
+    before = bought - timedelta(days=1)
+    name = f"{before:%Y%m%d}-rsi2-IITU"
     root.mkdir()
     row = f"{name},26,37,1,33,962,104,37"
     (root / "sizes.csv").write_text(f"header\n{row}\n", encoding="utf-8")
@@ -28,7 +29,7 @@ def _closed(root: Path, others: int, bought: date = BOUGHT) -> trade_review.Revi
     ]
     sold = bought + (SOLD - BOUGHT)
     buy = Fill("b.01", name, "IITU", 26, Decimal(37), bought)
-    sale = Fill("s.01", f"{sold:%Y%m%d}-rsi2-IITU-sale", "IITU", -26, Decimal(40), sold)
+    sale = Fill("s.01", f"{bought:%Y%m%d}-rsi2-IITU-sale", "IITU", -26, Decimal(40), sold)
     book._record(root, [*held, *apart, buy, sale])
     return trade_review.judged(root, sale, buy)
 
@@ -44,7 +45,7 @@ def test_a_winner_bought_as_a_line_too_many_is_broken_and_one_with_room_is_kept(
     assert (week.kept, week.broken) == (0, 1), week
     room = _closed(tmp_path / "room", full - 1)
     assert room is not None and not room.broken, room
-    #: from his 27 Dec ruling the desk may hold twenty on paper: the twentieth kept, one more not
+    #: from his 27 Dec ruling (next London day the 29th) twenty may be held: one more is broken
     for others, broken in ((19, False), (20, True)):
-        late = _closed(tmp_path / str(others), others, trade_review.TWENTY_FROM)
+        late = _closed(tmp_path / str(others), others, date(2026, 12, 29))
         assert late is not None and late.broken is broken, late
