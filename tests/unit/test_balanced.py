@@ -6,6 +6,7 @@ from __future__ import annotations
 import inspect
 import random
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -13,11 +14,12 @@ from typing import Any
 
 import pytest
 
-from desk import book, halt, venues
+from desk import book, day_parts, halt, venues
+from desk.book_parts import add
 from desk.broker import Fault, Pretend
 from desk.halt import Blocker
 from desk.lines import TRADED, Line
-from desk.orders import REAL_MONEY_LINES, ZOO_ROOM, Order, Sale, Settings, stop_under
+from desk.orders import REAL_MONEY_LINES, ZOO_ROOM, Charges, Order, Sale, Settings, stop_under
 from desk.store import Bar
 
 OPEN, EVE = date(2027, 1, 4), date(2026, 12, 31)  #: the first session of the year, the one before
@@ -93,6 +95,18 @@ def _planted() -> dict[Line, list[Bar]]:
     return out
 
 
+def quiet(root: Path, day: date) -> None:
+    """A quiet record, nothing made or lost, for each session before day still owed its own."""
+    none, one = Decimal(0), timedelta(days=1)
+    since = day_parts.recorded_to(root, day_parts.records(root), day) + one
+    owed = {on for v in {x.venue for x in TRADED} for on in venues.sessions(v, since, day - one)}
+    for on in sorted(owed):
+        counted = sum(f.day <= on for f in book.fills(root))
+        flat = day_parts.Record(on, none, Charges(*[none] * 5), none, (), none, counted)
+        row = day_parts._row(replace(flat, own=none, zoo=none, inc=none))
+        assert add(root / day_parts.RECORDS, day_parts.HEADER, [row])
+
+
 class _World:
     """The desk's folder, a pretend broker open on the day, and one line the desk holds."""
 
@@ -113,6 +127,7 @@ class _World:
             assert book.send(root, self.broker, order, ROOM).filled == 100
         if on < OPEN:
             self.broker.open(OPEN)
+        quiet(root, OPEN)
 
     def round(self, trade: Callable[..., None]) -> list[book.Sent]:
         sent = list[book.Sent]()
@@ -252,6 +267,7 @@ def test_the_holding_takes_the_pots_free_cash_and_ten_one_share_trials_still_buy
     assert buy("rsi2_pullback", LINE["ISF"], 100) == 100
     broker.open(OPEN)
     saved = {ln: [b for b in bars if b.day < OPEN] for ln, bars in prices.items()}
+    quiet(tmp_path, OPEN)
     balanced.trade(tmp_path, broker, (OPEN, None), saved, RATES, [], room)
     paid = {f.symbol: f.price * RATES[LINE[f.symbol].currency] for f in book.fills(tmp_path)}
     held = book.positions(tmp_path)
@@ -373,6 +389,7 @@ def test_month_end_reset_trims_a_drifted_line_once_sales_first_and_leaves_a_line
         """The day's round: each line's shares gained or lost by it, in the order traded."""
         broker.open(on)
         book.record_rates(tmp_path, on, RATES)
+        quiet(tmp_path, on)
         saved = {ln: [b for b in bars if b.day < on] for ln, bars in prices.items()}
         seen = len(book.fills(tmp_path))
         balanced.trade(tmp_path, broker, (on, None), saved, RATES, [], room)
@@ -423,6 +440,7 @@ def test_a_reset_top_up_takes_only_the_cash_the_lines_inside_the_band_left(
         big = Settings(ROOM.capital * 20, new_lines=20, lines=20)
         assert book.send(world.root, world.broker, order, big).filled == n
     world.broker.open(OPEN)
+    quiet(world.root, OPEN)
     before = book.positions(world.root)
     world.round(balanced.trade)
     after = book.positions(world.root)

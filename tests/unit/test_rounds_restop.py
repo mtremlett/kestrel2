@@ -13,6 +13,7 @@ from unittest.mock import Mock
 
 import pytest
 import test_placing as tp
+from test_balanced import quiet
 from test_paper import AAPL_STOP
 from test_reports import AAPL, CENT, IITU
 from test_running import DAY, DIP, FLAT_, MON, RATES, VOLUME, WEEK, _desk
@@ -273,6 +274,7 @@ def _world(
         order = Order(name, line, 3, Decimal(44), fx, Decimal(35), session=bought)
         assert book.send(root, broker, order, desk.room).filled == 3
     broker.open(today)
+    quiet(root, today)
     _fail(monkeypatch, broker, fault, {**ORDERS, **STOPS}.get(fault))
     traded = tuple(x for x in saved if not (x is AAA and fault == "left LINES"))
     for module in (rounds, bar_rounds, book, day):
