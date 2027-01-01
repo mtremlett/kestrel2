@@ -5,7 +5,7 @@
   Seen failing: 1 January 2027, on main at 219a82f06, with a compulsory redemption listed for a studied line, London's round named the held line with a notice and said nothing of the studied one.
   Done when: the named test lives that round and finds the researched line told once, the held line told once as held, and an unknown symbol not told.
   For the builder: the title starts with feat. The lane's notes are at their line limit: fold an old entry when adding one. Small, about a quarter of an hour.
-  {id: money-notices-name-a-researched-line-being-closed; outcome: fl; goal: enabler; files: desk/notices.py, tests/unit/test_notices_researched.py, tests/unit/test_day_send_closing_line.py; evidence: BIC-11; check: tests/unit/test_notices_researched.py::test_notices_name_a_researched_line_being_closed_once_a_day_as_researched;
+  {id: money-notices-name-a-researched-line-being-closed; outcome: fl; goal: FL; files: desk/notices.py, tests/unit/test_notices_researched.py, tests/unit/test_day_send_closing_line.py; evidence: BIC-11; check: tests/unit/test_notices_researched.py::test_notices_name_a_researched_line_being_closed_once_a_day_as_researched;
       row: RB-753;
       priority: urgent;
       risk: code;

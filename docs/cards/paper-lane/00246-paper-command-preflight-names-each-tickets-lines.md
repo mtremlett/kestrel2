@@ -4,7 +4,7 @@
   Seen failing: 1 January 2027, on main at 219a82f06, the line read "of the close of 2026-11-13: trend a, swing b, quiet c": no line named, and nothing to say that the second strategy, its prices late, can buy nothing.
   Done when: the named test, through the morning check's own command, reads each strategy's lines, and the late one's lines with their older close and "none bought", with the check ready and no halt called.
   For the builder: the module had repeated fixes, so the title starts with feat, and it is near its line limit: keep the change inside the one function that reads the tickets. The lane's notes are at their line limit: fold an old entry when adding one. Small, about ten of the builder's minutes.
-  {id: paper-command-preflight-names-each-tickets-lines; outcome: fl; goal: enabler; files: desk/command.py, tests/unit/test_command_ticket_lines.py; evidence: records-2027-01-01; check: tests/unit/test_command_ticket_lines.py::test_command_preflight_names_each_tickets_lines_and_those_late_for_their_prices;
+  {id: paper-command-preflight-names-each-tickets-lines; outcome: fl; goal: FL; files: desk/command.py, tests/unit/test_command_ticket_lines.py; evidence: records-2027-01-01; check: tests/unit/test_command_ticket_lines.py::test_command_preflight_names_each_tickets_lines_and_those_late_for_their_prices;
       row: RB-1000;
       priority: urgent;
       risk: code;
