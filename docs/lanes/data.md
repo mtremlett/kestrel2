@@ -684,6 +684,13 @@ a failure to reach it, is withdrawn (row kept); an unreached refusal leaves it a
 Seen failing: the named test red on main at 5995f245e (ICDU 20 and 23 Nov 2015 still read) and red
 again with the withdrawal rule switched off; green with it. Sibling night-stage tests still green.
 
+## 1 Jan: the desk's two London funds on the research list; data-quality-broker-silence closed
+Ruling on his words "please always go with recommended to avoid waiting for me to attend". The
+held claim gap of data-quality-broker-silence needs nothing more: on main the pattern-15 twin line
+already names `desk/backfill.py`, its test stands in `tests/unit/test_backfill.py` and PLAN has the
+box ticked, so no code is reopened from 1b68873b. VUAG and EQQQ join `BROADS` as the master's own
+lines (RB-1219). Options: a list of their own, or beside the other London funds; took the latter.
+
 ## RB-854: a stretch given whole that leaves and comes back over three times (data-stretch-given-whole-that-comes-back-is-refused)
 Ruling taken under his standing ruling "always go with recommended". Options: refuse every
 day of such a stretch (chosen), or keep the stretch and name it as a fault. Refused, because the
