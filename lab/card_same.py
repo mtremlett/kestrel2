@@ -1,9 +1,10 @@
 """card_same - THE FROZEN ROWS' HOLDINGS KEPT AND COMPARED, BEFORE AND AFTER A CHANGE.
 
 `kept` takes each row's holdings, a day by line, and keeps one digest per session before the
-sealed last year, named with the digest of the bars they were made on. `compare` says for each
-row the same, moved from its first differing session (a new try), or in one record alone. Two
-records made on different bars are refused. No return, rung or verdict is worked out.
+sealed last year, each digest naming the row's funds with their weights, and the record is named
+with the digest of the bars they were made on. `compare` says for each row the same, moved from
+its first differing session (a new try), or in one record alone. Two records made on different bars
+are refused. No return, rung or verdict is worked out.
 `python -m lab.card_same keep FILE` writes the record of the frozen batch, read through the
 judge's door on the sealed prices; `compare BEFORE AFTER` says each row the same, moved or alone."""
 
@@ -24,9 +25,9 @@ from numpy.typing import NDArray
 from desk import bars as store
 from desk.lines import Line
 from desk.store import Bar
-from lab import card_board, card_freeze, history_bars, judge_london
+from lab import card_board, card_freeze, card_rows, history_bars, judge_london
 
-Holdings = dict[str, tuple[tuple[date, ...], NDArray[np.int64]]]
+Holdings = dict[str, tuple[tuple[date, ...], tuple[str, ...], NDArray[np.int64]]]
 
 
 @dataclass(frozen=True)
@@ -58,15 +59,32 @@ class Kept:
 def kept(holdings: Holdings, bars: str, sealed: date) -> Kept:
     """Keep a digest of each session of each row, never the sealed day or after."""
     rows = {}
-    for name, (days, decided) in holdings.items():
+    for name, (days, funds, decided) in holdings.items():
         if len(days) != len(decided):
             raise ValueError(f"row {name}: {len(days)} days but {len(decided)} lines of holdings")
+        if len(funds) != decided.shape[1]:
+            raise ValueError(
+                f"row {name}: {len(funds)} fund names for {decided.shape[1]} columns of holdings"
+            )
         rows[name] = tuple(
-            (d, hashlib.sha256(np.ascontiguousarray(decided[i]).tobytes()).hexdigest()[:16])
-            for i, d in enumerate(days)
-            if d < sealed
+            (d, _digest(funds, decided[i])) for i, d in enumerate(days) if d < sealed
         )
     return Kept(bars, rows)
+
+
+def _digest(funds: tuple[str, ...], weights: NDArray[np.int64]) -> str:
+    """One session's digest: the columns' funds and their weights, so a switch of fund is a move."""
+    named = "\0".join(funds).encode() + b"\0"
+    return hashlib.sha256(named + np.ascontiguousarray(weights).tobytes()).hexdigest()[:16]
+
+
+def _funds(name: str) -> tuple[str, ...]:
+    """The funds a row's holdings are the columns of, in the board's own order: the market first,
+    the row's other funds, cash last, as `card_board.read` lays them out. Copied, not shared:
+    `card_board.py` is in every row's frozen mark, so an edit there would stop them all."""
+    row = card_rows.one(name, card_rows.CARDS)
+    others = (f for f in row.lines if f not in (card_board.MARKET, card_board.CASH))
+    return (card_board.MARKET, *others, card_board.CASH)
 
 
 def compare(before: Kept, after: Kept) -> dict[str, str]:
@@ -119,13 +137,17 @@ def _keep(out: Path, door: card_board.Door) -> int:
             sys.stdout.write(f"{name}: {lacks}\n")
             continue
         whole = fed if fed.whole is None else fed.whole
-        holdings[name] = (whole.days, whole.decided)
+        holdings[name] = (whole.days, _funds(name), whole.decided)
     if not holdings:
         sys.stdout.write("could not tell: no row was read, so no record is written\n")
         return 1
     #: each answer once: a change that asks for a line more often has not changed the bars
     digest = hashlib.sha256("\n".join(sorted(set(sent))).encode()).hexdigest()[:16]
-    record = kept(holdings, bars=digest, sealed=history_bars.SEALED_TO + timedelta(1))
+    try:
+        record = kept(holdings, bars=digest, sealed=history_bars.SEALED_TO + timedelta(1))
+    except ValueError as refused:  #: a row's days, holdings and fund names do not fit
+        sys.stdout.write(f"{refused}; no record is written\n")
+        return 1
     out.write_text(record.text(), encoding="utf-8")
     sys.stdout.write(f"{out}: {len(holdings)} rows kept, bars {digest}\n")
     return 0

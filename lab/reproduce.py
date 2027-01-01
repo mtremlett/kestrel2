@@ -40,6 +40,9 @@ comes from that market's own prices. Both lines hold the period's every session.
 A FIGURE MAY NAME THE FIRST DAY ITS MARKET IS READ FROM (`opens`), where the store's older bars
 have holes: none before it is read, and every session after it is asked for as of any figure.
 
+AN AUTHOR WHO READ CLOSING PRICES ALONE (`closes`), as one who draws a channel on closes: the
+rule is shown each day's close as that day's high and low. No such figure is filled at an open.
+
 AN EPONYMOUS RULE IS COUNTED AS ITS AUTHOR COUNTED TOO (`published_epon`). Its author prints
 what one pound put in did, not trade by trade: compounded a year, the deepest fall from a high
 and the time in the market, each on the counted trades' pound marked at every close of the
@@ -161,6 +164,7 @@ class Figure:
     held: bool = False
     signal: Line | None = None  #: the line he read his signals on, where not the one he held
     opens: date | None = None  #: the first day his market is read from, none before it
+    closes: bool = False  #: he read closes alone: each day's close is its high and low
 
     def __post_init__(self) -> None:
         if self.strategy not in {*published.PUBLISHED, *published_epon.EPONYMOUS_PUBLISHED}:
@@ -171,6 +175,8 @@ class Figure:
             raise ValueError(f"{self.source}: a signal line has its own history: it takes no warm")
         if self.opens is not None and self.opens > self.start:
             raise ValueError(f"{self.source}: read from a day after its years begin")
+        if self.closes and self.fill is Fill.NEXT_OPEN:
+            raise ValueError(f"{self.source}: read on closes alone: it names no open to fill at")
         measures = [stated.measure for stated in self.stated]
         if not measures:
             raise ValueError(f"{self.source}: a figure that states no number")
@@ -336,6 +342,24 @@ FIGURES: tuple[Figure, ...] = (
         Hand.SECOND,
         opens=date(2009, 11, 24),  #: after the archive's last hole before 2010
     ),
+    Figure(
+        "donchian_channel_breakout",
+        "Markus, TraderMarkus, The Setup Lab, test 15, 9 December 2026, counted from its list "
+        "of every trade, 2010 to September 2016, "
+        + published_epon.TESTED["donchian_channel_breakout"].page,
+        _GOLD,
+        date(2010, 1, 1),  #: the gold years already on file; no listed trade straddles an end
+        date(2016, 9, 30),
+        Fill.NEXT_CLOSE,  #: the page: "each trade happens at the next day's close"
+        (  #: fixed on 1 January 2027, before any run, each the nearness on file for its measure
+            Stated(Measure.TRADES, Decimal(27), Decimal(5)),
+            Stated(Measure.WINNERS, Decimal("40.7"), Decimal("1.5")),
+            Stated(Measure.MEAN_GAIN, Decimal("0.37"), Decimal("0.05")),
+        ),
+        Hand.SECOND,
+        opens=date(2009, 11, 24),  #: after the archive's last hole before 2010
+        closes=True,  #: the page draws its channel on closes
+    ),
 )
 
 
@@ -365,7 +389,7 @@ def reproduce(
     if (figure.signal is None) != (not signal):
         named = "no signal line" if figure.signal is None else f"signal line {figure.signal.symbol}"
         raise ValueError(f"{figure.source}: {named}, and {len(signal)} signal bars handed")
-    shown = whole if figure.signal is None else signal  #: what the rule is shown
+    shown = _shown(figure, whole, signal)
     told = replace(c, line=figure.signal or figure.line)
     #: a trade held as the years begin was bought before them: the record is asked from earlier
     since = min(shown[0].day, c.start) if figure.held else c.start
@@ -469,6 +493,15 @@ def _warmed(figure: Figure, bars: Sequence[Bar], warm: Sequence[Bar]) -> Sequenc
             if bar.day < join.day
         ]
     return (*scaled, *bars)
+
+
+def _shown(figure: Figure, whole: Sequence[Bar], signal: Sequence[Bar]) -> Sequence[Bar]:
+    """What the rule is shown: the market's bars, or the signal line's; each day's close as its
+    high and low where the author read closes alone."""
+    read = whole if figure.signal is None else signal
+    if not figure.closes:
+        return read
+    return [replace(bar, high=bar.close, low=bar.close) for bar in read]
 
 
 def _fills(trades: Sequence[Trade], read: Sequence[Bar], figure: Figure) -> list[_Legs]:
