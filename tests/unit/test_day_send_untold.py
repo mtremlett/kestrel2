@@ -3,7 +3,7 @@ limit of the gate needs (root-blocker row 789; canon B1)."""
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -32,6 +32,7 @@ GIVEN: dict[str, Any] = {
     "moves": {},
     "traded": Decimal(10**9),
 }  #: every one given, and no limit near
+AGE = (timedelta(0), timedelta(days=1))  #: how old its price is, given on the order itself
 
 
 def _sent(root: Path, name: str, *without: str) -> tuple[book.Sent, tuple[str, ...]]:
@@ -41,7 +42,7 @@ def _sent(root: Path, name: str, *without: str) -> tuple[book.Sent, tuple[str, .
     fifty, top, low = map(Decimal, (50, 51, 49))
     broker = Pretend({A: (Bar(MON, fifty, top, low, top, 10**7),)}, {})
     broker.open(MON)
-    buy = Order(f"20251107-{name}-A", A, 10, fifty, Decimal(1), Decimal(45), session=MON)
+    buy = Order(f"20251107-{name}-A", A, 10, fifty, Decimal(1), Decimal(45), session=MON, aged=AGE)
     told = GIVEN | dict.fromkeys(without)
     answer = day_send._send(root, broker, buy, Settings(Decimal(10_000)), None, **told)
     return answer, broker.submitted()

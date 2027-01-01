@@ -8,7 +8,7 @@ from decimal import Decimal
 from functools import partial
 from pathlib import Path
 
-from test_day_send_untold import GIVEN
+from test_day_send_untold import AGE, GIVEN
 
 from desk import book, day_send, order_times
 from desk.broker import Pretend
@@ -37,7 +37,7 @@ def test_the_eleventh_order_inside_a_minute_waits_for_a_later_step_by_the_days_o
     line, mon = Line("A", "LSE", "GBP", 1), date(2025, 11, 10)
     fifty, top, low = map(Decimal, (50, 51, 49))
     room = Settings(Decimal(10_000))
-    buy = Order("20251107-rsi2-A", line, 10, *map(Decimal, (50, 1, 45)), session=mon)
+    buy = Order("20251107-rsi2-A", line, 10, *map(Decimal, (50, 1, 45)), session=mon, aged=AGE)
 
     def sent(case: str, seconds: int, orders: int) -> tuple[book.Sent, tuple[str, ...]]:
         """What became of the buy, and what reached the broker."""
