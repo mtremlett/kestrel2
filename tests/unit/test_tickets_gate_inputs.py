@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
+from test_balanced import quiet
 from test_day_send_untold import AGE, GIVEN, NAMED
 from test_running import _desk
 
@@ -80,6 +81,7 @@ def _lived(
 
     broker.place = kept  # type: ignore[assignment, method-assign]
     broker.open(TODAY)
+    quiet(root, TODAY)
     _hand(root)
     rounds._round(desk, broker, "LSE", now)  # type: ignore[arg-type]
     listed = halt.morning(root, TODAY).get(Blocker.GATE, ())

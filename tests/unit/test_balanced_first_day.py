@@ -11,7 +11,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from test_balanced import FOUR, RATES, ROOM
+from test_balanced import FOUR, RATES, ROOM, quiet
 from test_running import _desk
 
 from desk import balanced, book, halt, rounds, venues
@@ -76,6 +76,7 @@ def _begun(root: Path, share: bool) -> tuple[Desk, Pretend]:
 
 def _round(desk: Desk, broker: Pretend, on: date) -> tuple[str, ...]:
     """London's first round of the day: the orders it gave the broker."""
+    quiet(desk.root, on)
     before = len(broker.submitted())
     now = datetime(on.year, on.month, on.day, 8, 5, tzinfo=UTC)
     rounds._round(desk, broker, "LSE", now)  # type: ignore[arg-type] # the pretend broker
