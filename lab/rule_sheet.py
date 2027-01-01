@@ -7,7 +7,11 @@ row's freeze. It names its `source` and the five `SHEET_POINTS`. Each says whose
 dotted key, and the value each must hold. An author's point printed as "none" names instead the
 parts the row must not have, `absent`, by dotted key (`no_stop` counts as not having one). An
 author's point the row does not keep to makes the row LOOSE; ours never does. It is told and never a
-vote."""
+vote.
+
+A sheet may also say two `FACT_POINTS` (RB-1159): the `fill` time, held to the row as a point is,
+and
+the author's printed results, `figures`, which name no part of a row and may be "none printed"."""
 
 from __future__ import annotations
 
@@ -20,6 +24,7 @@ from lab.card_rows import CARDS
 
 SHEETS = CARDS / "sheets"  #: a file a row, named as the row is
 SHEET_POINTS = ("entry", "exit", "stop", "universe", "size")
+FACT_POINTS = ("fill", "figures")  #: a sheet may leave these out, and its line says so
 WHOSE = ("author", "ours")
 
 
@@ -36,26 +41,28 @@ def _point(name: str, point: str, said: Any) -> None:
     if said["whose"] == "author" and not said.get("page"):
         raise ValueError(f"{name}: its rule sheet gives no page for {point}")
     named = "absent" if said["prints"] == "none" else "row"
-    if said["whose"] == "author" and not said.get(named):
+    parts = {"whose", "page", "prints"} | (set() if point == "figures" else {"row", "absent"})
+    if said["whose"] == "author" and point != "figures" and not said.get(named):
         raise ValueError(f"{name}: its rule sheet names no part of the row for {point} ({named})")
-    if unknown := sorted(set(said) - {"whose", "page", "prints", "row", "absent"}):
+    if unknown := sorted(set(said) - parts):
         raise ValueError(f"{name}: its rule sheet's {point} has unknown parts {unknown}")
 
 
 def _sheet(path: Path) -> Mapping[str, Mapping[str, Any]]:
-    """The five points of one sheet, refused by the row's name when any is unfinished."""
+    """The points one sheet says, refused by the row's name when any is unfinished."""
     name = path.stem
     try:
         raw = _toml(path)
     except tomllib.TOMLDecodeError as why:
         raise ValueError(f"{name}: its rule sheet cannot be read: {why}") from why
-    if unknown := sorted(set(raw) - {"source", *SHEET_POINTS}):
+    if unknown := sorted(set(raw) - {"source", *SHEET_POINTS, *FACT_POINTS}):
         raise ValueError(f"{name}: its rule sheet has unknown parts {unknown}")
     if not raw.get("source"):
         raise ValueError(f"{name}: its rule sheet names no source")
-    for point in SHEET_POINTS:
+    points = (*SHEET_POINTS, *(point for point in FACT_POINTS if point in raw))
+    for point in points:
         _point(name, point, raw.get(point))
-    return {point: raw[point] for point in SHEET_POINTS}
+    return {point: raw[point] for point in points}
 
 
 def _at(row: Any, key: str) -> object:
@@ -74,8 +81,9 @@ def _keeps(row: Any, said: Mapping[str, Any]) -> bool:
     )
 
 
-def _missed(path: Path) -> tuple[list[str], list[str]]:
-    """The author's points the row does not keep to, and the points that are ours."""
+def _missed(path: Path) -> tuple[list[str], list[str], list[str], str]:
+    """The author's points the row does not keep to, the points that are ours, the facts the sheet
+    lacks, and the printed results it tells."""
     sheet, written = _sheet(path), CARDS / path.name
     if not written.is_file():
         raise ValueError(f"{path.stem}: a rule sheet with no row of that name")
@@ -85,7 +93,12 @@ def _missed(path: Path) -> tuple[list[str], list[str]]:
         for point, said in sheet.items()
         if said["whose"] == "author" and not _keeps(row, said)
     ]
-    return loose, [point for point, said in sheet.items() if said["whose"] == "ours"]
+    ours = [point for point, said in sheet.items() if said["whose"] == "ours"]
+    results = ""
+    if said := sheet.get("figures"):
+        page = f", {said['page']}" if said["whose"] == "author" else ""
+        results = f"; printed results ({said['whose']}{page}): {said['prints']}"
+    return loose, ours, [point for point in FACT_POINTS if point not in sheet], results
 
 
 def told(judged: Iterable[str]) -> tuple[str, ...]:
@@ -95,12 +108,17 @@ def told(judged: Iterable[str]) -> tuple[str, ...]:
     loose = sum(bool(sheets[name][0]) for name in names & set(sheets))
     head = f"RULE SHEETS: {len(names & set(sheets)) - loose} true, {loose} loose, "
     head += f"{len(names - set(sheets))} with no sheet, of {len(names)} card rows judged"
+    whole = sum(not sheets[name][2] for name in names & set(sheets))
+    head += f"; {whole} of {len(names)} say the fill time and the printed results"
     lines = []
-    for name, (missed, ours) in sheets.items():
+    for name, (missed, ours, lacks, results) in sheets.items():
         said = "TRUE to its author's sheet"
         if missed:
             said = f"LOOSE, not its author's {', '.join(missed)}; not counted against the author"
         if ours:
             said += f"; ours where the author prints nothing: {', '.join(ours)}"
+        said += results
+        if lacks:
+            said += f"; lacks {', '.join(lacks)}"
         lines.append(f"  {name}: {said}{'' if name in names else ' (row not judged)'}")
     return head, *lines
