@@ -1,0 +1,10 @@
+- [ ] **A strategy's answer older than three months is asked again before its next ticket, and the night says whether its standing was kept or lost** root-blocker row 1110 (RB-1110). Today a strategy in standing is judged again only when the ladder or its own row changes, never because time has passed. Called by: the nightly hand-off, whose command asks old answers again already.
+  Must be true: at the hand-off, a paper trial or a pass whose newest answer was given more than three calendar months before that day is asked again through the board's one door, with the last year sealed as every judging run is, and the new answer alone decides its ticket. One given three months ago to the day, or later, is not asked. The night's words name each strategy asked for its age, the day of its old answer, and that its standing was kept or lost; that is news and no failure. The one writer of answers passes over an answer that says nothing new, so today the new day would never be kept and the strategy would be asked every night for ever: an answer given again more than three months after the one kept is written with its new day though it says the same, and one given sooner still is not. An answer asked for its age whose asking fails is named as such askings are today. No mark, rung or seed moves, and no name is counted as a new try for being asked again.
+  Seen failing: 29 Dec 2026, read on main: the hand-off compares an answer's ladder and row and never its day, so an answer of any age gives a ticket.
+  Done when: the test keeps two trials of 21 December and one of 10 January. On 20 March nothing is asked. On 23 March the two old ones alone are, one is told kept and one lost, each with its old day; the night after, nothing is asked.
+  {id: rungs-answer-over-three-months-old-asked-again; outcome: ag; goal: AG; files: lab/judge_handoff.py, lab/judge_results.py, tests/unit/test_lab_judge_handoff_age.py; evidence: his-2026-12-28; check: tests/unit/test_lab_judge_handoff_age.py::test_an_answer_over_three_months_old_is_asked_again_and_told_kept_or_lost;
+      row: RB-1110;
+      priority: normal;
+      risk: money;
+      size: M;
+      model: sonnet}
