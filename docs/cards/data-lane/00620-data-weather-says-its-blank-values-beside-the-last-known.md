@@ -1,4 +1,4 @@
-- [ ] **URGENT The day's weather says which values are blank and keeps the last known beside them**
+- [x] **URGENT The day's weather says which values are blank and keeps the last known beside them**
   Row RB-753.
   Must be true: each market day's weather row keeps, for each of the four macro series, the day's own value as known by its close (blank when not known, never filled from another day) and, in fields of its own, the newest value known by that close with the day it is of. The nightly roll's words say how many of the four the newest day lacks, and name them.
   Seen failing: 1 January 2027, every VIX and credit spread cell is blank while the roll's words say the weather was recorded. The cause is timing, not a key: the collector fetches these series each night, but a day's VIX, credit spread and three-month VIX are published the next day, so nothing dated that day is known by its close, and a row once written is never read again.
