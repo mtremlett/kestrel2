@@ -1,4 +1,4 @@
-- [ ] **The cause he writes after a big fall, and his signature after a second, are in both copies of the records backup** Part of RB-1255, its second part. The plan page's PAPER piece 7, risk and broker faults. The first part is on main and is not written again.
+- [x] **The cause he writes after a big fall, and his signature after a second, are in both copies of the records backup** Part of RB-1255, its second part. The plan page's PAPER piece 7, risk and broker faults. The first part is on main and is not written again.
   Why: after a big fall the desk's buys wait for a file holding its cause, and after a second fall inside twelve months for a file holding his signature. The backup carries his older release file but neither of these, so a restored desk forgets what he wrote and refuses every buy.
   Must be true: both copies of the records backup hold each of the two files when the desk has it, hashed like any record. A file the desk does not have is not in a copy, and is no fault.
   Left alone: the restart rule, what either file must say, who writes it, the files copied today and how many copies are kept.
