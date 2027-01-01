@@ -14,7 +14,7 @@ from pathlib import Path
 from statistics import median
 from typing import Any
 
-from desk import bars, history, paper, store_withdraw
+from desk import backfill, bars, history, paper, store_withdraw
 from desk.bars_form import HOLDING, same
 from desk.lines import CURRENCY, POUND, Line, held
 from desk.store import Bar, Refused
@@ -253,6 +253,8 @@ def repair(
         if len(gone) > MOST_SILENT:
             raise _refuse(line, gone, "unanswered")
         over = [bar.day for bar in given] if over_broker else []
+        if over:  # marked first in this round, so each is judged by the days beside it that stand
+            round_.daily(line, [], withdrawn=over)
         round_.daily(line, given + fixed, withdrawn=gone, over_broker=over)
         after = round_.held(line, first, last)
         refused = sorted(d for d in days if d not in after or after[d][5] != source.value)
@@ -305,15 +307,26 @@ def in_archive_unit(store: Path, line: Line, answers: Sequence[Bar]) -> list[Bar
 def _put_back(
     store: Path, line: Line, span: tuple[date, date], answers: list[Bar], archive: bool, write: bool
 ) -> Repaired:
-    """The repair of a stretch; told ARCHIVE, only the broker's days in another unit, each day
-    alone so that no other day of the stretch is withdrawn."""
+    """The repair of a stretch; told ARCHIVE, only the broker's days in another unit, all of them
+    in one round so that each is judged against the sound days, and no other day withdrawn."""
     if not archive:
         return repair(store, line, *span, answers, dry=not write)
     ours = in_archive_unit(store, line, answers)
-    ones = [
-        repair(store, line, b.day, b.day, [b], bars.Source.ARCHIVE, not write, True) for b in ours
-    ]
-    return Repaired(tuple(c for one in ones for c in one.changed), ())
+    if not ours:
+        return Repaired((), ())
+    return repair(store, line, *span, ours, bars.Source.ARCHIVE, not write, True, keep=True)
+
+
+def _free(line: Line, first: date, last: date) -> list[Bar]:
+    """The free archive's bars of the stretch, first to last only; the broker is never asked. An
+    empty answer is an error, never a stretch of no days."""
+    answer = backfill.archive_whole(line, last)
+    if isinstance(answer, Refused):
+        raise ValueError(f"{line.symbol}: the archive refused: {answer.reason}")
+    answers = [b for b in answer if first <= b.day <= last]
+    if not answers:
+        raise ValueError(f"{line.symbol}: the archive answered no day from {first} to {last}")
+    return answers
 
 
 def _asked(ask: Ask, line: Line, first: date, last: date) -> list[Bar]:
@@ -490,9 +503,7 @@ def _stretch(store: Path, argv: Sequence[str], ask: Ask) -> int:
         return 1
     line, first, last = homes[0], date.fromisoformat(argv[1]), date.fromisoformat(argv[2])
     try:
-        answers = _asked(ask, line, first, last)
-        if archive:
-            answers = in_archive_unit(store, line, answers)
+        answers = _free(line, first, last) if archive else _asked(ask, line, first, last)
         done = _put_back(store, line, (first, last), answers, archive, write)
     except (ValueError, OSError, history.Busy) as err:
         sys.stderr.write(f"NOT REPAIRED: {err}\n")

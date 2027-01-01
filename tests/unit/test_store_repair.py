@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from desk import bars, store_repair
+from desk import archive, bars, store_repair
 from desk.bars import Source
 from desk.bars_form import entered
 from desk.lines import POLLED_LINES, POUND, Line, held
@@ -299,7 +299,7 @@ def test_a_line_held_only_in_the_history_store_is_repaired_by_the_command(tmp_pa
 
 
 def test_a_brokers_day_in_another_unit_is_put_back_from_the_archive_and_a_sound_one_is_left(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """RB-854, NVDA's 16 November 1999: told ARCHIVE, the command puts back that day alone."""
     store = tmp_path / "bars.db"
@@ -319,6 +319,11 @@ def test_a_brokers_day_in_another_unit_is_put_back_from_the_archive_and_a_sound_
         return [_bar(d, c) for d, c in days if first <= d <= last]
 
     span = ["EWU", str(DAYS[0]), str(DAYS[4]), "ARCHIVE"]
+
+    def free(line: Line, day: date, *_: object, **__: object) -> tuple[Bar, ...]:
+        return tuple(ask(line, DAYS[0], day))
+
+    monkeypatch.setattr(archive, "fetch", free)
     before = {b.day: b.close for b in bars.daily(store, EWU)}
     assert store_repair.main(store, span, ask) == 0
     assert {b.day: b.close for b in bars.daily(store, EWU)} == before
