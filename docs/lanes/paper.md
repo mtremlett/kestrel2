@@ -37,9 +37,8 @@ gateway four things and no others: a greeting, a start, and two questions.
   book. Every order resting at the broker is a difference, whoever placed it, the desk's
   own client included: the desk rests none on paper yet. When the desk's own stops rest
   there (the next box), the check must be taught to know them, and only them.
-- *What the check gives back.* The differences, in words (`paper.differences`,
-  `paper.mismatches`); none means quiet. It was first called "quiet", which a caller could
-  read backwards and trade exactly when the account was not; the review caught the name.
+- *What the check gives back.* The differences in words, none meaning quiet: a bare
+  "quiet" could be read backwards and trade when the account was not (the review's catch).
 - *The gateway's news.* It sends notices that its price feeds are up or down, which this
   door does not use: those nine codes are passed over. Any other notice or error (the
   client id taken, the link to the broker lost) stops the reading, as does a kind of message
@@ -788,13 +787,14 @@ Each keeps its rule and author (RB-489); New York one a fill; named `fill <id> <
 ### 2026-12-31 — old test share sold at the open, under an id apart from the close sale's
 ### 2026-12-31 (answers start, RB-1241): 06:00-08:00 UK, not 21:05, once; a failed one retried
 ### 2026-12-31 — no buy on a second login: kept per process, not on file (no stale halt)
-### 2027-01-01 (lines held, RB-795): a desk buy is judged by the limit of its own day: five before
-his 27 Dec ruling, twenty from it (option: five always, which would call allowed trades broken).
-### 2026-12-31 — a late close: a review waits a week, read to its own sale's day (RB-795)
-### 2027-01-01 — a sale's cost (RB-795): each leg is judged alone (option: added, where a cheap buy
-hides a dear sale); only the sale's price known, the message says the buy's cost is not checked.
+### 2027-01-01 — closed trades' reviews (RB-795), folded: a buy is held to its own day's
+lines limit (five before his 27 Dec ruling); each leg's cost is judged alone; a late close waits one.
+A daily order is due its market's next session after the day in its name; a short's buy-back and a
+stranger's sale (named for the day sent) that day. 31 Dec's count is put right once, from a recount
+that judged a trade (option: a fixed sentence). Check: `test_trade_review_due_day.py`.
 ### 2027-01-01 — go flat beside the order tests' shares (RB-1003): flat, and the shares named
 Options on a ledger that cannot be read: call it none, or never flat and say so. Chosen: the second.
 ### 2027-01-01 — the soak's late sale on a stale price is told by the rounds' own rule (RB-888)
 A sale the broker never answered for is on the record as silent, not as stale: whether it went is
 not known (option: call it gone, a guess). Check: `test_running_parts_stale_sale.py`.
+### 2027-01-01 — two clean order tests a market a day (RB-1115); the late alarm: first only

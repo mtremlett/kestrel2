@@ -107,6 +107,9 @@ class Settings:
     #: The desk's one capital, all three sides' together (his 29 Dec, no borrowing), set by the
     #: day's one send: book._within_pot holds a buy to it; None checks nothing.
     pot: Decimal | None = None
+    #: The capital the one-market cap (underlying) is a share of, set by a judged strategy's ticket
+    #: alone: the desk's, never the small pot it is sized in (RB-789); None is this capital.
+    market_capital: Decimal | None = None
 
     def __post_init__(self) -> None:
         if not self.capital.is_finite() or self.capital <= 0:

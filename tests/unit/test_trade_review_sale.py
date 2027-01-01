@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from test_running import MON, _desk
+from test_running_say_review import unhurried
 
 from desk import book, gateway, running, trade_review
 from desk.broker import Fill
@@ -15,6 +16,8 @@ from desk.store_parts import Bar
 
 FRIDAY = MON.date() - timedelta(days=3)
 THURSDAY = FRIDAY - timedelta(days=1)
+
+patient = pytest.fixture(autouse=True)(unhurried)
 
 
 def _messages(root: Path, close: str, opened: str, got: str, stop: str | None) -> tuple[str, str]:
@@ -29,13 +32,13 @@ def _messages(root: Path, close: str, opened: str, got: str, stop: str | None) -
     desk, post = _desk(root, IITU=bars)
     for on in (THURSDAY, FRIDAY):
         book.record_rates(root, on, {"GBP": Decimal(1)})
-    bought = f"{THURSDAY:%Y%m%d}-rsi2-IITU"
+    bought = f"{THURSDAY - timedelta(days=1):%Y%m%d}-rsi2-IITU"
     (root / "sizes.csv").write_text(
         "order_id,shares,price,rate,stop,cost,at_risk,counted\n"
         f"{bought},26,37,1,33,962,104,37\n",
         encoding="utf-8",
     )
-    left = f"{FRIDAY:%Y%m%d}-rsi2-IITU-sale"
+    left = f"{THURSDAY:%Y%m%d}-rsi2-IITU-sale"
     if stop is None:
         made = book.intend(root, left, ("rsi2", "IITU", FRIDAY), bars[0])
         book.chain(root, made, book.Sent(left, 26, None))
