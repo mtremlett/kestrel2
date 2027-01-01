@@ -1,4 +1,4 @@
-- [ ] **URGENT The desk's own five-minute buys ask the restart rule after a big fall, as its daily buys do** Root-blocker row RB-1014, the intraday buyer its first cards left out.
+- [x] **URGENT The desk's own five-minute buys ask the restart rule after a big fall, as its daily buys do** Root-blocker row RB-1014, the intraday buyer its first cards left out.
   Why: the intraday round hands the gate where the book stands but never the restart rule, so an intraday rule of the desk's would buy again as soon as the book is back inside the fall limit. No such rule trades today, so nothing is bought by it now; the first one that passes the ladder would be.
   Must be true: a desk rule's five-minute buy asks the same restart rule as the daily buys, from the saved daily bars, before it is sent. Until it lets go the buy is refused by its order's name, in the rule's words, on the round's record, and nothing reaches the broker. A rule that cannot be read refuses and says why. A sale is never held by it. The machinery test's one-share buys do not ask it, as on a daily round.
   Unchanged: every limit, size, stop and wait, and what is asked when there was no fall.
