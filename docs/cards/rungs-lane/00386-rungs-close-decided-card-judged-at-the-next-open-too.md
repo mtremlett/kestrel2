@@ -5,7 +5,7 @@
   The ladder's mark: MOVES, with the three cards beside this one; one count serves all four.
   Seen failing: 1 January 2027, on main at 4613a32ec, by the board's own command: a made-up card whose gain is gone by the next open is kept as a paper trial.
   Done when: the named test finds that card refused, and the same rule on the list and a calendar rule answered at their own close.
-  For the builder: the title starts with feat. The board's file stands at the line limit and may not grow: the second fill and the choice go in the file that decides a rule again. The files that read a card's row are under the frozen cards' mark: use them, change none.
+  For the builder: the title starts with feat. It needs lab.judge_counted.mark to cover the board's file and the one that decides a rule again, as the card on the ladder's mark leaves it. The board's file stands at the line limit and may not grow: the second fill and the choice go in the file that decides a rule again. The files that read a card's row are under the frozen cards' mark: use them, change none.
   {id: rungs-close-decided-card-judged-at-the-next-open-too; outcome: ag; goal: AG; files: lab/judge_again.py, lab/judge_board.py, tests/unit/test_lab_judge_again_next_open.py; after: rungs-mark-covers-every-file-an-answer-passes-through; evidence: his-2027-01-01; check: tests/unit/test_lab_judge_again_next_open.py::test_a_card_whose_gain_is_only_at_its_own_close_is_answered_at_the_next_open;
       row: RB-1270;
       priority: urgent;
