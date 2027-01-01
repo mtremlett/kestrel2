@@ -509,12 +509,20 @@ def _brief(
     return told + "\n" * bool(waited)
 
 
-def evening(root: Path, now: datetime, known: Known, post: Post, late: int = 0) -> Delivery | None:
+def evening(
+    root: Path,
+    now: datetime,
+    known: Known,
+    post: Post,
+    late: int = 0,
+    opening: trade_review.Opening = trade_review.unread,
+) -> Delivery | None:
     """THE EVENING MESSAGE, once on each day a venue trades, five minutes after every market
     shuts: the day's fills, what is held, the last day on record; and, if the gateway was not
     ready, that the ledger may be behind the broker; and how many of the day's messages waited
     for his phone (late); on the week's last trading day, the week's closed trades counted in
-    a message of their own. None when none goes now."""
+    a message of their own, a sale set beside its day's opening price (opening). None when none
+    goes now."""
     name, opens = _goes(EVENING, now)
     if name is None:
         return None
@@ -534,7 +542,7 @@ def evening(root: Path, now: datetime, known: Known, post: Post, late: int = 0) 
     sunday = today + timedelta(days=6 - today.weekday())
     venues_ = {line.venue for line in LINES}
     if not any(venues.sessions(v, today + timedelta(days=1), sunday) for v in venues_):
-        words = trade_review.week_told(trade_review.week(root, today))
+        words = trade_review.week_told(trade_review.week(root, today, opening))
         send(root, now, f"week {today}", f"📋 {words}", post)
     return sent
 
