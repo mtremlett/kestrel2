@@ -7,6 +7,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_balanced import quiet
 from test_rehearse_stalls import scripted
 from test_running import DIP, ID, MON, _desk
 
@@ -23,6 +24,7 @@ def test_a_ledger_sold_short_and_a_day_with_no_profit_are_told_and_the_other_lin
     made = (("X1", 1), ("X2", -2))
     rows = "".join(f"{x},20261112-rsi2_pullback-AAPL,AAPL,{n},40,2026-11-12\n" for x, n in made)
     (short.root / book.LEDGER).write_text(",".join(book.COLUMNS) + "\n" + rows, encoding="utf-8")
+    quiet(short.root, MON.date())
     lived = rehearse.lived(short, MON, MON + timedelta(minutes=5))
     told = "\n".join(lived.told)
     assert lived.faults == () and lived.sent == (ID,), "the short line cost the round or a buy"

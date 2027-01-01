@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from test_balanced import EVE, FOUR, IDS, LINE, OPEN, RATES, ROOM, SWINGS, _planted
+from test_balanced import EVE, FOUR, IDS, LINE, OPEN, RATES, ROOM, SWINGS, _planted, quiet
 
 from desk import balanced, book, day, day_parts, halt, venues
 from desk.book_parts import add
@@ -31,6 +31,7 @@ def _after_a_fall(
     made = ((high, 50_000), (fell, -40_000), (up, 30_000))
     rows = [day.Record(d, Decimal(p), free, Decimal(0), (), Decimal(0), 0) for d, p in made]
     assert add(root / day.RECORDS, day.HEADER, map(day_parts._row, rows))
+    quiet(root, OPEN)
     if cause:
         (root / day_parts.FALL_CAUSE).write_text(cause.format(fell=fell), "utf-8")
     prices = _planted()

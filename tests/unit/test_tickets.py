@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from test_balanced import quiet
 
 from desk import book, day, day_parts, halt, incubation, strategy, tickets, venues
 from desk.book_parts import add
@@ -303,6 +304,7 @@ def test_a_line_the_desk_does_not_trade_is_named_and_the_others_go(home: Home) -
 def _next(home: Home, on: date) -> tuple[book.Sent, ...]:
     home.ready(on)
     home.broker.open(on)
+    quiet(home.root, on)
     return home.round(on)
 
 

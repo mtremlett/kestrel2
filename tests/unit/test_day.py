@@ -13,6 +13,7 @@ from functools import partial
 from pathlib import Path
 
 import pytest
+from test_balanced import quiet
 from test_orders import FIXED, at_fees
 
 from desk import book, book_parts2, day, day_money, halt, simcity_fills, venues
@@ -229,6 +230,7 @@ def test_a_held_line_with_no_rate_refuses_only_the_buys_its_market_cannot_count(
     broker = Pretend({**ARCHIVE, held: before[held]}, {})
     broker.inject("Z", 5)
     broker.open(DAYS[21])
+    quiet(tmp_path, DAYS[21])
     sent = {
         s.order_id[-1]: s
         for s in day.trade(tmp_path, before, broker, FIVE, DAYS[21], {"GBP": Decimal(1)})

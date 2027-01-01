@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 import test_balanced_first_day as first_day
-from test_balanced import FOUR, RATES, ROOM
+from test_balanced import FOUR, RATES, ROOM, quiet
 from test_balanced_first_day import EVE, FIRST, LINE, NEXT
 
 from desk import balanced, book, halt, paper, rounds
@@ -27,6 +27,7 @@ def _morning(desk: Desk, broker: Pretend, on: date, full: bool) -> list[str]:
     """London's first round of the day, the step's orders all spent before it where `full`: the
     lines the holding gave the broker, in order; the book is the broker's, every share stopped."""
     broker.open(on)
+    quiet(desk.root, on)
     before = len(broker.submitted())
     now = datetime(on.year, on.month, on.day, 8, 5, tzinfo=UTC)
     step = list(SPENT) if full else []

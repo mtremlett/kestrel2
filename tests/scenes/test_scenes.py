@@ -171,6 +171,7 @@ def test_scene_5_the_position_is_closed(tmp_path: Path) -> None:
     for on in sorted({bar.day for bars in CLEAN.values() for bar in bars})[1:]:
         broker.open(on)
         day.trade(tmp_path, before(CLEAN, on), broker, SETTINGS, on, RATES)
+        day.publish(tmp_path, MARKET, broker, SETTINGS, on)
 
     trips = book.round_trips(tmp_path, LINES)
     assert any(
