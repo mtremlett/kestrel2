@@ -24,6 +24,7 @@ from desk.store import Bar
 from desk.strategy import Action, Decision
 
 SAID, SESSION = "how old its price is", timedelta(days=1)
+LATE = timedelta(seconds=90)
 
 
 class _Flip:
@@ -44,7 +45,7 @@ def _handed(root: Path, name: str, age: timedelta | None) -> tuple[book.Sent, tu
 
 
 def _intraday(root: Path, monkeypatch: pytest.MonkeyPatch, now: datetime) -> None:
-    """One intraday rule's buy of VUAG at `now`, on the five-minute bar that has just ended."""
+    """One intraday rule's buy of VUAG, judged LATE after its five-minute bar ended at `now`."""
     forty = Decimal(40)
     bar = Candle(now - FIVE, forty, forty, forty, forty, 10**7, "ibkr")
     flat = [b for b in _desk(root)[0].held(TODAY)[0][YARDSTICK] if b.day < TODAY]
@@ -55,7 +56,7 @@ def _intraday(root: Path, monkeypatch: pytest.MonkeyPatch, now: datetime) -> Non
     monkeypatch.setattr(bar_rounds, "_latest", lambda *_: {"VUAG": [bar]})
     monkeypatch.setattr(bar_rounds, "QUOTED", {"VUAG"})
     monkeypatch.setattr(intraday, "today", lambda *_: [wanted])
-    bar_rounds._rule_round(desk, broker, "LSE", now, "flip", _Flip, [])  # type: ignore[arg-type]
+    bar_rounds._rule_round(desk, broker, "LSE", now, "flip", _Flip, [], now + LATE)  # type: ignore[arg-type]
 
 
 def test_book_refuses_the_desks_buy_whose_price_age_is_not_given_and_every_buyer_gives_it(
@@ -91,4 +92,4 @@ def test_book_refuses_the_desks_buy_whose_price_age_is_not_given_and_every_buyer
 
     ages.clear()
     _intraday(tmp_path / "five", monkeypatch, now)
-    assert ages == [(timedelta(0), FIVE)], f"an intraday buy says its bar's age: {ages}"
+    assert ages == [(LATE, FIVE)], f"an intraday buy says its bar's age: {ages}"
