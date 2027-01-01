@@ -6,7 +6,7 @@
   The ladder's mark: MOVES, with the three cards beside this one; one count serves all four. From then a change to the board or the card engine asks for a count too.
   Seen failing: 1 January 2027, on main at 4613a32ec: after each of the ten breaches a kept trial still has its ticket.
   Done when: the named test plants each breach and finds no ticket, finds a changed word of the board's row moves nothing, and by the board's command finds the prices named.
-  For the builder: the title starts with feat. One kept test says the strategies' files are outside the mark: it now says which are inside.
+  For the builder: the title starts with feat. It needs lab.judge_final.final as the card on refusing data rungs leaves it: that file is under the mark. One kept test says the strategies' files are outside the mark: it now says which are inside.
   {id: rungs-mark-covers-every-file-an-answer-passes-through; outcome: ag; goal: AG; files: lab/judge_counted.py, lab/judge_told.py, tests/unit/test_lab_judge_counted.py, tests/unit/test_lab_judge_counted_road.py; after: rungs-prices-a-data-rung-refuses-give-no-verdict, rungs-pass-counts-only-from-an-attacked-ladder, rungs-answer-says-when-it-lacks-unseen-evidence; evidence: his-2027-01-01; check: tests/unit/test_lab_judge_counted_road.py::test_an_answer_stands_only_on_the_road_it_came_by_and_names_the_prices_it_used;
       row: RB-1270;
       priority: urgent;
