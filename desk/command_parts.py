@@ -1,18 +1,23 @@
 """command_parts - THE DESK'S POUND PER DOLLAR, moved out of desk/command.py to keep it under its
 cap: the pound's last close in dollars as the price store holds it (the one door, keeper.pound);
-and the account a rehearsal found (Found)."""
+the account a rehearsal found (Found); and the store's daily lines, a venue at a time
+(venues_apart)."""
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from pathlib import Path
 
-from desk import keeper
+from desk import keeper, venues
 from desk.lines import POUND as POUND
+from desk.lines import TRADED, Line
 from desk.paper import Account, Apart
 from desk.placing_parts import OVER
+from desk.running_notes import Saved, _note
+from desk.store import Bar
 
 POUND_LOG = "pound.log"  #: the log the preflight reads
 
@@ -67,3 +72,33 @@ class Found(Apart):
             if o.state not in OVER
         ]
         return words
+
+
+def _not_yet_shut(venue: str, missing: tuple[date, ...], now: datetime) -> bool:
+    """Whether a venue lacks only its last session, whose closes the review still waits for."""
+    return len(missing) == 1 and now < venues.hours(venue, missing[0]).auction + keeper.HELD
+
+
+def venues_apart(root: Path, home: Path, clock: Callable[[], datetime], day: date) -> Saved:
+    """The price store's door, one venue at a time: a venue the keeper refuses as Stale parks
+    its own lines (its words noted once a day), and every other venue's lines are served.
+    A venue whose only missing session has not yet had its closes due parks with no note."""
+    try:
+        return keeper.saved(home, day, lines=TRADED)
+    except keeper.Stale:
+        pass  #: some venue is unready: ask again a venue at a time to find which
+    held: dict[Line, Sequence[Bar]] = {}
+    parked: set[str] = set()
+    for venue in sorted({line.venue for line in TRADED}):
+        own = [line for line in TRADED if line.venue == venue]
+        try:
+            bars, quiet = keeper.saved(home, day, lines=own)
+        except keeper.Stale as unready:
+            if not _not_yet_shut(venue, unready.missing, clock()):
+                at = datetime.combine(day, time(), UTC)
+                _note(root, at, f"trouble {venue} not readied", str(unready))
+            parked |= {line.symbol for line in own}
+        else:
+            held |= bars
+            parked |= quiet
+    return held, parked

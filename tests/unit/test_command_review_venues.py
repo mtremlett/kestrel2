@@ -10,8 +10,8 @@ from unittest.mock import Mock
 import pytest
 
 from desk import command, keeper, running_notes
-from desk.bars import Bar
 from desk.lines import TRADED, Line
+from desk.store import Bar
 
 FRI, MON, TUE = date(2027, 1, 8), date(2027, 1, 11), date(2027, 1, 12)
 

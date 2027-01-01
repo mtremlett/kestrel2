@@ -63,13 +63,13 @@ from desk.command_parts import POUND as POUND
 from desk.command_parts import POUND_LOG as POUND_LOG
 from desk.command_parts import Found as Found
 from desk.command_parts import rates as rates
-from desk.lines import TRADED, Line
+from desk.command_parts import venues_apart
+from desk.lines import TRADED
 from desk.messenger_parts import SMTP, Mail
 from desk.orders import Settings
 from desk.running import ZOO_ON
-from desk.running_notes import DAY, TROUBLE, VENUES, Desk, Saved, _note, soaking
+from desk.running_notes import DAY, TROUBLE, VENUES, Desk, _note, soaking
 from desk.running_parts import order_test_leftovers
-from desk.store import Bar
 from desk.trading_hours import HOUR, trading
 
 STORE, REHEARSALS = "store", "rehearsals"  #: folders, each inside the one before
@@ -120,41 +120,6 @@ def _doors(env: Mapping[str, str], root: Path, now: datetime) -> tuple[messenger
     return messenger.with_mail(root, now, post, mail), mail
 
 
-def _clock() -> datetime:
-    """The time now, as the desk's one clock gives it."""
-    return datetime.now(UTC)
-
-
-def _not_yet_shut(venue: str, missing: tuple[date, ...], now: datetime) -> bool:
-    """Whether a venue lacks only its last session, whose closes the review still waits for."""
-    return len(missing) == 1 and now < venues.hours(venue, missing[0]).auction + keeper.HELD
-
-
-def _venues_apart(root: Path, home: Path, clock: Callable[[], datetime], day: date) -> Saved:
-    """The price store's door, one venue at a time: a venue the keeper refuses as Stale parks
-    its own lines (its words noted once a day), and every other venue's lines are served.
-    A venue whose only missing session has not yet had its closes due parks with no note."""
-    try:
-        return keeper.saved(home, day, lines=TRADED)
-    except keeper.Stale:
-        pass  #: some venue is unready: ask again a venue at a time to find which
-    held: dict[Line, Sequence[Bar]] = {}
-    parked: set[str] = set()
-    for venue in sorted({line.venue for line in TRADED}):
-        own = [line for line in TRADED if line.venue == venue]
-        try:
-            bars, quiet = keeper.saved(home, day, lines=own)
-        except keeper.Stale as unready:
-            if not _not_yet_shut(venue, unready.missing, clock()):
-                at = datetime.combine(day, time(), UTC)
-                _note(root, at, f"trouble {venue} not readied", str(unready))
-            parked |= {line.symbol for line in own}
-        else:
-            held |= bars
-            parked |= quiet
-    return held, parked
-
-
 def _desk(root: Path, post: messenger.Post, home: Path) -> Desk:
     """The real doors, with the desk's records at root; the keeper's stores are in home."""
     return Desk(
@@ -163,15 +128,15 @@ def _desk(root: Path, post: messenger.Post, home: Path) -> Desk:
         post,
         partial(rates, home),
         home / keeper.HOT,
-        partial(_venues_apart, root, home, _clock),  #: the master's traded lines, a venue at a time
+        partial(venues_apart, root, home, clock := lambda: datetime.now(UTC)),  #: every line
         paper.Door(paper.DESK),
         fresh=partial(
             keeper_live.asked_for_round,
             home / keeper.HOT,
             ask=live.minutes(home, home / keeper.HOT, clients=live.INTRADAY_CLIENTS),
-            clock=_clock,
+            clock=clock,
         ),
-        clock=_clock,
+        clock=clock,
         rules=soaking(root, intraday.RULES),
         zoo=(root / ZOO_ON).exists(),  #: the zoo's paper switch, OFF unless its file is there
     )
