@@ -30,7 +30,7 @@ def test_tickets_still_due_this_morning_are_not_called_stale_before_london_opens
         wrong, _, ready = capsys.readouterr().out.partition(" Ready: ")
         return wrong, ready
 
-    wrong, ready = asked(28, 7, 59)
+    wrong, ready = asked(28, 6, 59)
     assert "the tickets: " not in wrong, f"tickets still due were called a fault: {wrong}"
     said = ready.partition("the tickets: ")[2].partition(";")[0]
     assert all(word in said for word in ("due", "2026-12-28", "2026-12-29", "none buys")), said
