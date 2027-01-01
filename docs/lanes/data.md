@@ -739,3 +739,15 @@ names (rejected: the box says every day); the row now grows with the count. Same
 data-quality-broker-silence ("always go with recommended"): the pattern-15 twin line naming
 `desk/backfill.py` is on main and the 12 Dec note found nothing left to build from 1b68873b, so no
 file of it changed.
+
+## 1 Jan: the night asks how far back the free prices go (RB-1035)
+The night asks when depth.json is absent, unreadable or over 30 days old. A kept answer in which
+the broker told no first day at all is asked again the next night and said in the night's words.
+Options: keep it 30 days (a gateway down one night would mark pages short for a month) or ask
+again; took the second, by his words "please always go with recommended to avoid waiting for me
+to attend". The gap of data-quality-broker-silence is already recorded closed above.
+
+The night calls `lab.depth`'s command through `lab/depth_due.py`, loaded by name as `stand` does:
+an import line put the ladder's folds under the research list and lost every rung (unit red on
+#9490). Options: move the folds' YEARS (another lane's file) or load by name; took the second,
+same standing words.
