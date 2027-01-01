@@ -120,9 +120,20 @@ def _doors(env: Mapping[str, str], root: Path, now: datetime) -> tuple[messenger
     return messenger.with_mail(root, now, post, mail), mail
 
 
-def _venues_apart(root: Path, home: Path, day: date) -> Saved:
+def _clock() -> datetime:
+    """The time now, as the desk's one clock gives it."""
+    return datetime.now(UTC)
+
+
+def _not_yet_shut(venue: str, missing: tuple[date, ...], now: datetime) -> bool:
+    """Whether a venue lacks only its last session, whose closes the review still waits for."""
+    return len(missing) == 1 and now < venues.hours(venue, missing[0]).auction + keeper.HELD
+
+
+def _venues_apart(root: Path, home: Path, clock: Callable[[], datetime], day: date) -> Saved:
     """The price store's door, one venue at a time: a venue the keeper refuses as Stale parks
-    its own lines (its words noted once a day), and every other venue's lines are served."""
+    its own lines (its words noted once a day), and every other venue's lines are served.
+    A venue whose only missing session has not yet had its closes due parks with no note."""
     try:
         return keeper.saved(home, day, lines=TRADED)
     except keeper.Stale:
@@ -134,8 +145,9 @@ def _venues_apart(root: Path, home: Path, day: date) -> Saved:
         try:
             bars, quiet = keeper.saved(home, day, lines=own)
         except keeper.Stale as unready:
-            at = datetime.combine(day, time(), UTC)
-            _note(root, at, f"trouble {venue} not readied", str(unready))
+            if not _not_yet_shut(venue, unready.missing, clock()):
+                at = datetime.combine(day, time(), UTC)
+                _note(root, at, f"trouble {venue} not readied", str(unready))
             parked |= {line.symbol for line in own}
         else:
             held |= bars
@@ -151,15 +163,15 @@ def _desk(root: Path, post: messenger.Post, home: Path) -> Desk:
         post,
         partial(rates, home),
         home / keeper.HOT,
-        partial(_venues_apart, root, home),  #: the master's every traded line, a venue at a time
+        partial(_venues_apart, root, home, _clock),  #: the master's traded lines, a venue at a time
         paper.Door(paper.DESK),
         fresh=partial(
             keeper_live.asked_for_round,
             home / keeper.HOT,
             ask=live.minutes(home, home / keeper.HOT, clients=live.INTRADAY_CLIENTS),
-            clock=(clock := lambda: datetime.now(UTC)),
+            clock=_clock,
         ),
-        clock=clock,
+        clock=_clock,
         rules=soaking(root, intraday.RULES),
         zoo=(root / ZOO_ON).exists(),  #: the zoo's paper switch, OFF unless its file is there
     )
