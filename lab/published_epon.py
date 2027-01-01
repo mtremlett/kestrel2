@@ -158,8 +158,10 @@ EPONYMOUS_PUBLISHED: Mapping[str, Published] = {
         ),
     ),
     "connors_percent_b": Published(
-        "Connors and Alvarez, High Probability ETF Trading (2009): %b under 0.2 three days "
-        "running above the 200-day average bought, %b over 0.8 sold",
+        "The desk's own variant, after Connors and Alvarez, High Probability ETF Trading (2009), "
+        "the book not opened: %b of 20 closes and 2 deviations, where Papers With Backtest (second "
+        "hand) gives 5 closes and 1 deviation. Under 0.2 three days running above the 200-day "
+        "average bought, over 0.8 sold",
         (
             known(
                 "200 days up by 1, then 280, 275, 270: %b is 0.088, -0.061, -0.124, three low "
@@ -186,7 +188,9 @@ EPONYMOUS_PUBLISHED: Mapping[str, Published] = {
         ),
     ),
     "connors_three_day_high_low": Published(
-        "After Connors and Alvarez, High Probability ETF Trading (2009): three lower days in an "
+        "The desk's own variant, after Connors and Alvarez, High Probability ETF Trading (2009), "
+        "the book not opened: it does not ask that the close be under its 5-day average, as Chris "
+        "White and QuantifiedStrategies (second hand) say the book does. Three lower days in an "
         "uptrend bought, a close over the 5-day average sold",
         (
             known(
@@ -460,7 +464,12 @@ TESTED: Mapping[str, Printed] = {
         "maximum drawdown 14.2%; in the market 5.8% of the time",
     ),
     "connors_percent_b": Printed(
-        Search.NONE, _QS + "larry-connors-b-strategy-bollinger-eb7 (rules and numbers paywalled)"
+        Search.OTHER,
+        "https://paperswithbacktest.com/strategies/connors-percent-b/",
+        "20 ETFs, %b of 5 closes and 1 deviation (second hand; not the desk's 20 and 2)",
+        "January 2009 to April 2012, filled at the next open (read 1 January 2027)",
+        "453 completed trades averaging 0.73% before costs; in after three %b readings under "
+        "0.20 above the 200-day average, out over 0.80",
     ),
     "connors_double_7": Printed(
         Search.AUTHOR,
@@ -470,7 +479,13 @@ TESTED: Mapping[str, Printed] = {
         "153 trades; 0.85% a trade; 80.4% right; 122.36 points",
     ),
     "connors_three_day_high_low": Printed(
-        Search.NONE, _QS + "larry-connors-3-day-highlow-method-4f3 (rules and numbers paywalled)"
+        Search.OTHER,
+        "https://hpetff.s3.amazonaws.com/High_Probability_ETF_Trading_For_All_2.8.pdf",
+        "20 ETFs, basic version, long, the close also under its 5-day average (second hand; "
+        "the desk has no such condition)",
+        "1 January 2009 to 30 September 2012, filled at the close (Chris White, EdgeRater, "
+        "October 2012)",
+        "350 trades, 0.34% a trade, held 5.4 days, 72.57% winners",
     ),
     "dan_zanger_breakout": Printed(Search.NONE, _NOWHERE + " (interviews only)"),
     "demark_sequential": Printed(
