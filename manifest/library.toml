@@ -1,3 +1,4 @@
 # THE LIBRARY LANE'S MODULES - each with the one thing it owns. Only library lane
 # branches edit this file, and only its module lines (tests/guards/test_lanes.py).
 [modules]
+"lab/block_own_price_persistency.py" = "Gustafson's runs of closes, in a file of its own: a buy on the bar the lower closes in a row are exactly n, and a sell while the higher ones in a row are n or more"
