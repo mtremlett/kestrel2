@@ -790,10 +790,10 @@ Link lost or silent, answer unread, cancel refused: its shares go under its stop
 is raised; the buy's waiting stop is cancelled (kept, stops could exceed shares). Not `Unprotected`
 (account and fills disagree). A lost link cancels no rest. Check: `test_placing_part_*.py`.
 ### 2026-12-29 — London fills found at one look are one line (his "too many messages")
-Each fill keeps its rule and author credit (RB-489), not cut for length; New York stays one a
-fill. Named `fill <id> <id>`, so a line not taken goes again under its own name.
+Each keeps its rule and author (RB-489); New York one a fill; named `fill <id> <id>`, told again.
 ### 2026-12-29 — untried London kinds (RB-1115): a line is one: geared, dollars, else plain
 ### 2026-12-31 — old test share sold at the open, under an id apart from the close sale's
-### 2026-12-31 (answers start, RB-1241): 06:00-08:00 UK, not 21:05 (a session short). Once a day;
-a failed start is retried before 08:00. Check: `tests/unit/test_answers_start_morning.py`.
+### 2026-12-31 (answers start, RB-1241): 06:00-08:00 UK, not 21:05, once; a failed one retried
 ### 2026-12-31 — no buy on a second login: kept per process, not on file (no stale halt)
+### 2027-01-01 (lines held, RB-795): a desk buy is judged by the limit of its own day: five before
+his 27 Dec ruling, twenty from it (option: five always, which would call allowed trades broken).
