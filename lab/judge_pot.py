@@ -152,8 +152,8 @@ def main(file: Path, data: Path | None = None) -> int:
         _unjudged(data, names, said["times_true_costs"])
     books = [judge_book.Book((), np.array(said["books"][name])) for name in names]
     market, cash = np.array(said["market"]), np.array(said["cash"])
-    got = judge(books, market, cash, int(said["insample"]))
     today, crash = real_bets({name: np.array(days) - cash for name, days in said["books"].items()})
+    got = judge(books, market, cash, int(said["insample"]))
     if data is not None:
         row = {"day": str(datetime.now(UTC).date()), "books": names}
         row |= {"times_true_costs": said["times_true_costs"]} | asdict(got)
