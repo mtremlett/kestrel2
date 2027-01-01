@@ -35,9 +35,9 @@ LEAD = 10  #: minutes before a desk round's start from which no run begins
 RUNS_A_DAY = 3  #: runs of one market begun in a day, no more (his 18 Dec)
 SESSION_THIRDS = ("opening", "middle", "close")  #: the thirds of a session an order test proves
 PROVEN_FOR = timedelta(days=7)  #: how long a clean run proves its third
-CODE_TRIES = 2  #: of one order code in a day: the roll call, and one more if it was not clean
-#: THE ROLL CALL's hour (UK, his 22 Dec): from when a market's one run a day may begin. Before the
-#: desk's first round there is no room: New York's begins as it opens, and before 09:00 4 of 20
+CLEAN_A_DAY = 2  #: clean runs of the order code that end a market's day (RB-1115)
+#: THE ROLL CALL's hour (UK, his 22 Dec): a market's first run of a day may begin from it. Before
+#: the desk's first round there is no room: New York's begins as it opens, and before 09:00 4 of 20
 #: of London's test buys filled, 334 of 341 after. So it is next after it (December's: 09:01-09:11).
 ROLL_CALL = {"london": hour(9, 30), "us": hour(15, 0)}
 #: THE ROTA (RB-1115, 28 Dec): a session's turn is its open (ROLL_CALL), middle or close hour (UK),
@@ -100,8 +100,7 @@ def running(root: Path, now: datetime) -> str | None:
 
 def made(root: Path, market: str, now: datetime) -> tuple[str, bool]:
     """Why the market is owed no more runs today (empty: one is owed), and whether a clean one is
-    why. ONE clean run of the order code as it is now; a second try when the first was not clean;
-    a change to the order code is owed its own, RUNS_A_DAY in all."""
+    why. CLEAN_A_DAY clean runs of the order code as it is now, RUNS_A_DAY begun in all."""
     ran = [
         t.name
         for kind in ("trades-", SET_ASIDE)
@@ -116,10 +115,12 @@ def made(root: Path, market: str, now: datetime) -> tuple[str, bool]:
         if end.exists()
     }
     ours = [name for name in ran if code[name] in ("", ORDER_CODE)]
-    if any(_clean(said) and name in said for _, _, said in _rows(root) for name in ours):
-        return "today's run is made, clean", True
-    spent = len(ours) >= CODE_TRIES or len(ran) >= RUNS_A_DAY
-    return f"{len(ran)} runs are made today, none clean of the order code as it is" * spent, False
+    said = [line for _, _, line in _rows(root) if _clean(line)]
+    clean = sum(any(name in line for line in said) for name in ours)
+    if clean >= CLEAN_A_DAY:
+        return "today's runs are made, clean", True
+    spent = f"{len(ran)} runs are made today, {clean} clean of the order code as it is"
+    return spent * (len(ran) >= RUNS_A_DAY), False
 
 
 def turn(market: str, session: venues.Hours) -> datetime:
@@ -257,7 +258,7 @@ def _after(was: Streak, market: str, when: datetime, said: str) -> Streak:
 
 def _stalled(market: str, begun: datetime | None, now: datetime) -> timedelta | None:
     """How long the market's roll call has been owed today with no run begun, from its turn, when
-    that is two rounds (EVERY) or more; else None. A day whose run was begun is owed no other."""
+    that is two rounds (EVERY) or more; else None. A day with a run begun raises no alarm."""
     hours = venues.open_at(MARKETS[market], now)
     if hours is None or now >= hours.close or round_at(now, LEAD):
         return None

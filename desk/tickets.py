@@ -33,7 +33,7 @@ from desk.orders import (
     pennies,
     traded_value,
 )
-from desk.risk import Restart
+from desk.risk import Exposure, Restart
 from desk.store import Bar
 from desk.strategy import Action, Decision
 from desk.ticket_answers import BOARD_KEPT as BOARD_KEPT
@@ -86,7 +86,7 @@ def trade(
 ) -> None:
     """THE JUDGED STRATEGIES' ROUND, PAPER ONLY, after every other: sales, then each line wanted
     and not held that is due. board: what was handed (None: unreadable), the room, live prices.
-    aged: how old each live price is, for the gate; a line with none is not asked."""
+    aged: how old each live price is, for the gate; one read with none is refused there."""
     given, room, live = board
     if given is None:
         return
@@ -95,6 +95,8 @@ def trade(
     by_symbol = trend.by_symbol(archive, market)
     #: the desk's own buys' reckoning of a big fall (day_parts.restart), under the same room
     back = cache(partial(day_parts.restart, root, room, told[0], by_symbol))
+    watch = partial(day_parts._watch, root, archive, rates)  #: the desk's own, asked at each buy
+    pot = replace(incubation.SMALL, market_capital=room.capital)
     for one in given.tickets:
         unfit = answers.unlike(root, given, one, told[0])
         for symbol in one.symbols:
@@ -112,7 +114,7 @@ def trade(
             no = no and (f"{name}: not sent, {no[0]}", no[1])
             no = no or refusal(root, name, line, book.positions(root), archive[line], by_symbol)
             no = no or sold_refusal(root, name, symbol, told[0], ("zoo", "inc", "desk"))
-            args = root, broker, told, own, line, price, sent, archive[line], one, back
+            args = root, broker, told, own, line, price, sent, archive[line], one, back, watch, pot
             old = (aged or {}).get(symbol)
             answer = book.Sent(name, 0, *no) if no else _buy(*args, old)
             book.chain(root, made, answer)
@@ -130,12 +132,16 @@ def _buy(
     bars: Sequence[Bar],
     one: Ticket,
     back: Callable[[], Restart | str | None],
+    watch: Callable[[str], tuple[Exposure, Mapping[str, tuple[float, ...]]]],
+    pot: Settings,
     aged: Aged | None,
 ) -> book.Sent:
     """One share, sized and refused as an incubating rule's buy, through the one send and its gate
     (a line of unknown trade is refused). Kept first, once an order, with its cost (SENT_ON).
     After a big fall it waits for his restart rule, as the desk's own buys do,
-    and its live price's age (aged) goes to the gate as theirs does."""
+    and the gate is given all it is for theirs: the age of its live price (aged) or, with none
+    read, of the close it is bought on; the pounds each market controls and the daily moves (watch).
+    pot: an incubating rule's limits, the one-market cap alone a share of the desk's capital."""
     plain = replace(own, strategy=own.strategy.removeprefix(book.INC))  #: buy puts INC before it
     try:
         close = one.fills_at == answers.FILL_MOMENTS[1]
@@ -144,7 +150,9 @@ def _buy(
             why = f"{name}: not sent, this account cannot yet send an order for the close"
             return book.Sent(name, 0, why, Blocker.GATE)
         order = incubation.buy(root, plain, line, *price)
-        order = replace(order, quantity=TICKET_SHARES, at_close=close, aged=aged)
+        order = replace(order, quantity=TICKET_SHARES, at_close=close)
+        closed = day_parts.closed_age(line, bars[-1].day, told[0])
+        order = replace(order, aged=closed if price[2] is None else aged)
     except Refused as refused:
         return book.Sent(order_id_of(own), 0, str(refused), Blocker.GATE)
     if isinstance(again := back(), str):
@@ -156,8 +164,8 @@ def _buy(
         cost = pennies(charges(line, Leg.BUY, TICKET_SHARES, price[0], price[1]).currency)
         add(kept, SENT_HEADER, [(order.order_id, one.strategy, one.tier, one.judged, cost)])
     stands = replace(incubation.standing(root, told[0]), restart=again)
-    limits = stands, None, None, round_, traded_value(bars, price[1])
-    return _send(root, broker, order, incubation.SMALL, told[1], *limits)
+    limits = stands, *watch(line.symbol), round_, traded_value(bars, price[1])
+    return _send(root, broker, order, pot, told[1], *limits)
 
 
 def _sell(

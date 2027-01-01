@@ -1,0 +1,13 @@
+- [ ] **URGENT The search tries his own Bollinger band reversion, with its EMA**
+  Row RB-956.
+  Must be true: his grid page of 22 December 2026 says "BBANDS_MEAN_REVERT: BB len 10-30, k 1.5/2.0, EMA 5-201 (full grid)." The search tries that rule at every band length, both deviations and every EMA length, beside the per-cent-of-band rule there now, never in its place. Each of the 8,274 added settings under each of his three stops is a counted try (24,822 rows), in the search's file and against the ladder's luck mark; none is left out.
+  Seen failing: 1 January 2027, the search's one Bollinger family has a low point, a run and a high point at two deviations only: no EMA and no 1.5, so not one of his settings is tried.
+  Readings taken where his page is silent, from his old desk's own code of the same name: buy on the first bar the close is under the lower band (the average less 1.5 or 2 population deviations) with the close over the EMA; a close under the band on the next bar is no second signal; sell on a close over the middle band. That code also kept the first 120 bars out; this is not copied, a setting starts once its band and EMA can be read.
+  For the builder: add a family named bbands_ema_revert, its setting (band length, deviations in tenths, EMA length), beside the rule in the Bollinger reversion's own file, and to the cell's table and the search's table. The EMA starts from the plain mean of its first closes, as the desk's does. A close exactly on the middle band sells nothing; a bar floating point cannot call is marked unsure, never guessed. The family needs its few written pooled settings with their mark and its wave for the search in waves, declared beside the rule and merged where the Connors waves are; the existing tests of both say what they must hold. Update the search module's opening words. The lane notes file is at its line limit: fold an older entry if one is added. Title the change feat(grid). Start no search, grind, ladder or judge run.
+  Done when: the named test finds all his settings listed, counts a row for each setting under each stop, and gets the slow rule's trades trade for trade.
+  {id: grid-search-tries-his-bollinger-reversion-with-its-ema; outcome: ag; goal: AG; files: lab/grid_search.py, lab/grid_bands_revert.py, lab/cell.py, lab/pooled_sets.py, lab/search_waves.py, tests/unit/test_lab_grid_search_bands.py; evidence: his-2026-12-22; check: tests/unit/test_lab_grid_search_bands.py::test_lab_grid_search_tries_his_bollinger_reversion_over_the_ema;
+      row: RB-956;
+      priority: urgent;
+      risk: code;
+      size: M;
+      model: sonnet}

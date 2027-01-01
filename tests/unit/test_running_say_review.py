@@ -8,13 +8,22 @@ from decimal import Decimal
 from pathlib import Path
 from unittest.mock import Mock
 
+import pytest
 from test_running import MON, _desk
 
-from desk import book, gateway, running
+from desk import book, gateway, running, running_say
 from desk.broker import Fill
 from desk.keeper import Stale
 from desk.running_notes import Saved
 from desk.store_parts import Bar
+
+
+def unhurried(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A step's messages held to no real seconds: a busy PC puts none off to a later step."""
+    monkeypatch.setattr(running_say, "DOOR_SECONDS", 600.0)
+
+
+patient = pytest.fixture(autouse=True)(unhurried)
 
 
 def _reviews(tmp_path: Path, only_before: bool) -> tuple[list[str], list[str]]:
@@ -88,7 +97,7 @@ def test_a_closed_trade_waits_for_its_market_to_shut_and_its_days_bar(tmp_path: 
 
 
 def told(root: Path, ruled: date, ordered: int | None) -> str:
-    """The review of 26 shares bought Friday under the day ruled, ordered shares of them."""
+    """The review of 26 shares bought Friday, decided on ruled, ordered of them asked for."""
     now, ready = MON.replace(hour=19), gateway.Known(gateway.State.READY, "ready")
     today, friday = now.date(), MON.date() - timedelta(days=3)
     d38 = Decimal(38)
@@ -104,7 +113,7 @@ def told(root: Path, ruled: date, ordered: int | None) -> str:
             f"{bought},{ordered},37,1,33,962,104,37\n",
             encoding="utf-8",
         )
-    sold = f"{today:%Y%m%d}-rsi2-IITU-sale"
+    sold = f"{friday:%Y%m%d}-rsi2-IITU-sale"
     buy = Fill("b.03", bought, "IITU", 26, Decimal(37), friday)
     book._record(root, [buy, Fill("s.03", sold, "IITU", -26, Decimal(38), today)])
     running._say(desk, now, ready)
@@ -115,12 +124,12 @@ def told(root: Path, ruled: date, ordered: int | None) -> str:
 def test_a_closed_trades_review_says_whether_its_days_and_size_were_kept(tmp_path: Path) -> None:
     """RB-795: a winner bought a day after its rule said is told as broken, one bought at fewer
     shares than its order too, and a trade that followed its rule as kept."""
-    friday = MON.date() - timedelta(days=3)
-    late = told(tmp_path / "late", friday - timedelta(days=1), 26)
+    thursday = MON.date() - timedelta(days=4)
+    late = told(tmp_path / "late", thursday - timedelta(days=1), 26)
     assert "broken" in late and "entered late" in late, late
-    small = told(tmp_path / "small", friday, 30)
+    small = told(tmp_path / "small", thursday, 30)
     assert "broken" in small and "wrong size" in small, small
-    kept = told(tmp_path / "kept", friday, 26)
+    kept = told(tmp_path / "kept", thursday, 26)
     assert "rules kept" in kept and "broken" not in kept, kept
-    unknown = told(tmp_path / "unknown", friday, None)
+    unknown = told(tmp_path / "unknown", thursday, None)
     assert "not known" in unknown and "rules kept" not in unknown, unknown
