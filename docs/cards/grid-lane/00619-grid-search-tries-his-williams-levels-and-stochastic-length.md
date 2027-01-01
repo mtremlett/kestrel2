@@ -1,4 +1,4 @@
-- [ ] **URGENT The search tries his Williams levels and his stochastic length**
+- [x] **URGENT The search tries his Williams levels and his stochastic length**
   Row RB-956.
   Must be true: Williams %R is searched at each of his buy levels (minus ninety, eighty and seventy) with each of his sell levels (minus thirty, twenty and ten) at every length he gave, and stochastic RSI is searched at every RSI length with every stochastic length he gave. Every added setting under each of his three stops is a counted try, in the search's file and against the ladder's luck mark; none is left out of the count.
   Seen failing: 1 January 2027, the Williams levels stop half way up and half way down the range, so his minus eighty and minus seventy buys and his minus twenty and minus thirty sells are never tried, and the stochastic RSI setting has one length for both, so his second length is never tried.

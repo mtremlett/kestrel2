@@ -1,6 +1,7 @@
 """search_waves - THE SEARCH IN WAVES, AN INDICATOR AT A TIME, PRICE AGAINST THE EMA FIRST (RB-1114)
 A wave is one family of `search_waves.toml`: every line gets its whole neighbourhood of settings.
-The two Connors dip families' waves follow them, declared beside their rules in `grid_connors`.
+The Connors families' waves and the two-length stochastic RSI's follow them, each declared beside
+its rule (`grid_connors`, `grid_stoch_rsi`).
 Here, the waves in their order and each one's settings, and what a wave found:
 `python -m lab.search_waves <family>` reads the rows the walk (`lab.grind`) kept, running none."""
 
@@ -19,12 +20,13 @@ from typing import NamedTuple
 from desk import bars
 from desk.spans import Timed
 from desk.store import Bar
-from lab import grid_connors, history_bars, universe
+from lab import grid_connors, grid_stoch_rsi, history_bars, universe
 from lab.grid_search import LEG, Priced, day_of
 from lab.worlds import YEAR
 
 _TABLE = Path(__file__).with_suffix(".toml")
-WAVES = tomllib.loads(_TABLE.read_text("utf-8")) | grid_connors.CONNORS_WAVES  # bounded: one table
+_BESIDE_RULES = grid_connors.CONNORS_WAVES | grid_stoch_rsi.STOCHASTIC_WAVES
+WAVES = tomllib.loads(_TABLE.read_text("utf-8")) | _BESIDE_RULES  # bounded: one table
 GRIDS = {f: tuple(map(tuple, wave["values"])) for f, wave in WAVES.items()}
 
 
