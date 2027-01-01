@@ -43,7 +43,8 @@ from desk.orders import (
     strategy_of,
     traded_value,
 )
-from desk.risk import TRADING_DAYS_A_YEAR, Restart, shares_for_risk, volatility
+from desk.orders_size import room
+from desk.risk import TRADING_DAYS_A_YEAR, Restart, restart_size, shares_for_risk, volatility
 from desk.store import Bar
 from desk.strategy import Action, Decision
 from desk.trend import by_symbol
@@ -475,6 +476,28 @@ def _aims(
     }
 
 
+def _after_fall(
+    root: Path,
+    priced: tuple[Line, Sequence[Bar], Decimal, tuple[int, Decimal]],
+    day: date,
+    settings: Settings,
+) -> tuple[int, Decimal]:
+    """THE MOST ONE BUY TAKES ITS LINE TO ONCE BUYING BEGAN AGAIN AFTER A BIG FALL (RB-1287): the
+    half-size rule's share (restart_size) of its aim, in shares and in pounds, and never over the
+    gate's room for the line at that share. With no fall, the aim as it is. Asked of buys alone: a
+    month-end sale goes to the whole aim."""
+    line, bars, fx, (aim, pounds) = priced
+    if (back := standing(root, day).resumed) is None:
+        return aim, pounds
+    share = restart_size(
+        days_since_restart=back.days_since_restart,
+        worth=back.worth,
+        restarted_at=back.restarted_at,
+    )
+    part = int(pounds * share / (_close(bars, day) * fx))  #: shares as the aim's: _aims
+    return min(aim, part), min(pounds, room(line, settings)) * share
+
+
 def _sized(
     root: Path,
     priced: tuple[Line, Sequence[Bar], Decimal, tuple[int, Decimal]],
@@ -484,8 +507,9 @@ def _sized(
 ) -> Order | book.Sent:
     """The line's buy at its last close and the day's rate, by the desk's one sizer held to its aim
     (Settings.shares) and to its pounds (full_pounds: the line's fifth and the open-risk cap never
-    size or refuse it), its close's age told (closed_age). Or its refusal: no cash left for it,
-    every rule's (rule_refusal), the line sold by the desk this morning, or the sizer's."""
+    size or refuse it), both cut after a big fall (_after_fall), its close's age told (closed_age).
+    Or its refusal: no cash left for it, every rule's (rule_refusal), the line sold by the desk
+    this morning, or the sizer's."""
     (line, bars, fx, (aim, pounds)), (eve, day) = priced, days
     name = _name(eve, line)
     if aim < 1:
@@ -494,6 +518,10 @@ def _sized(
     refused = rule_refusal(root, name, line, others, bars)
     if no := refused or sold_refusal(root, name, line.symbol, day, ("desk",)):
         return book.Sent(name, 0, *no)
+    aim, pounds = _after_fall(root, priced, day, settings)
+    if aim < 1:
+        why = f"{name}: half size after a big fall buys no whole share of it"
+        return book.Sent(name, 0, why, Blocker.GATE)
     decision, aimed = (
         Decision(BALANCED_WORD, line.symbol, eve, Action.BUY),
         replace(settings, shares=aim),
