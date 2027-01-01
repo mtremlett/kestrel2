@@ -63,13 +63,13 @@ from desk.command_parts import POUND as POUND
 from desk.command_parts import POUND_LOG as POUND_LOG
 from desk.command_parts import Found as Found
 from desk.command_parts import rates as rates
-from desk.lines import TRADED, Line
+from desk.command_parts import venues_apart
+from desk.lines import TRADED
 from desk.messenger_parts import SMTP, Mail
 from desk.orders import Settings
 from desk.running import ZOO_ON
-from desk.running_notes import DAY, TROUBLE, VENUES, Desk, Saved, _note, soaking
+from desk.running_notes import DAY, TROUBLE, VENUES, Desk, _note, soaking
 from desk.running_parts import order_test_leftovers
-from desk.store import Bar
 from desk.trading_hours import HOUR, trading
 
 STORE, REHEARSALS = "store", "rehearsals"  #: folders, each inside the one before
@@ -120,29 +120,6 @@ def _doors(env: Mapping[str, str], root: Path, now: datetime) -> tuple[messenger
     return messenger.with_mail(root, now, post, mail), mail
 
 
-def _venues_apart(root: Path, home: Path, day: date) -> Saved:
-    """The price store's door, one venue at a time: a venue the keeper refuses as Stale parks
-    its own lines (its words noted once a day), and every other venue's lines are served."""
-    try:
-        return keeper.saved(home, day, lines=TRADED)
-    except keeper.Stale:
-        pass  #: some venue is unready: ask again a venue at a time to find which
-    held: dict[Line, Sequence[Bar]] = {}
-    parked: set[str] = set()
-    for venue in sorted({line.venue for line in TRADED}):
-        own = [line for line in TRADED if line.venue == venue]
-        try:
-            bars, quiet = keeper.saved(home, day, lines=own)
-        except keeper.Stale as unready:
-            at = datetime.combine(day, time(), UTC)
-            _note(root, at, f"trouble {venue} not readied", str(unready))
-            parked |= {line.symbol for line in own}
-        else:
-            held |= bars
-            parked |= quiet
-    return held, parked
-
-
 def _desk(root: Path, post: messenger.Post, home: Path) -> Desk:
     """The real doors, with the desk's records at root; the keeper's stores are in home."""
     return Desk(
@@ -151,13 +128,13 @@ def _desk(root: Path, post: messenger.Post, home: Path) -> Desk:
         post,
         partial(rates, home),
         home / keeper.HOT,
-        partial(_venues_apart, root, home),  #: the master's every traded line, a venue at a time
+        partial(venues_apart, root, home, clock := lambda: datetime.now(UTC)),  #: every line
         paper.Door(paper.DESK),
         fresh=partial(
             keeper_live.asked_for_round,
             home / keeper.HOT,
             ask=live.minutes(home, home / keeper.HOT, clients=live.INTRADAY_CLIENTS),
-            clock=(clock := lambda: datetime.now(UTC)),
+            clock=clock,
         ),
         clock=clock,
         rules=soaking(root, intraday.RULES),
