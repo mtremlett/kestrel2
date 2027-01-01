@@ -87,6 +87,10 @@ class Verdict(Enum):
     UNPROVEN = "unproven"  #: rates not counted since a rung changed, or a prices' rung refused
 
 
+#: the answers that let a strategy trade at all; any other opens no door
+OPENS = (Verdict.PASSED, Verdict.PAPER_TRIAL)
+
+
 class Said(NamedTuple):
     """One rung's answer: yes or no, and what the join needs of luck, the walk and survival (each
     its figure and mark) and of survival (its size)."""

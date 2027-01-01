@@ -14,8 +14,9 @@ import pytest
 from desk import venues
 from desk.lines import TAG, Line
 from desk.store import Bar
-from lab import card_freeze, card_rows, judge_board, judge_counted, judge_results, judge_trial
-from lab.judge_final import VERDICTS
+from lab import card_freeze, card_rows, judge, judge_board, judge_counted, judge_power, judge_rates
+from lab import judge_results, judge_rung_alive, judge_trial
+from lab.judge_final import VERDICTS, Said, Verdict, final
 
 FIRST, LAST, RAN = date(2013, 1, 2), date(2025, 11, 13), date(2026, 12, 22)
 ROW = """card = "reversal/made-up.md"
@@ -103,3 +104,18 @@ def test_a_strategy_on_prices_a_data_rung_refuses_has_no_verdict_and_no_paper(
         assert judge_trial.on_trial(tmp_path) == (), f"{fault}: paper on prices the ladder refused"
         end = damaged.partition(judge_board.FINAL)[2]
         assert end.startswith(judge_board.UNPROVEN) and rung in end, damaged
+
+
+def test_an_answer_on_refused_prices_opens_no_door_in_any_count() -> None:
+    """Every count of paper trial or better leaves it out, and the board keeps it at once, though
+    other rungs are still to come: an older paper trial never outlives it."""
+    got = final(("alive",), {"alive": Said(False)})
+    assert judge.counts((got,)) == (0, 0, 1)
+    books = {"none": (got,) * judge_rates.PER_KIND}
+    assert judge_rates.missed(books, {"none": ((0, 0), (0, 0))}) == []
+    asked = judge_power.Asked(got.verdict.name, got.refused, False, 1.0, None)
+    assert judge_power.reaches(asked, judge_power.Marks(True, None, None)) == (False, False)
+    cells = {"alive": judge_board.Cell(False, RAN)}
+    closes = np.zeros((1, 1), dtype=np.int64)
+    row = judge_board.answered("g1", (judge_rung_alive.ALIVE,), cells, closes, (RAN,))
+    assert row.final is not None and row.final.verdict is Verdict.UNPROVEN and row.to_come
