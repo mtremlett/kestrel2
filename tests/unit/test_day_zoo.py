@@ -106,7 +106,8 @@ def test_a_zoo_line_its_ledger_holds_short_gets_no_zoo_order_and_is_named_once_w
     day_zoo._zoo(tmp_path, broker, TUE, None, priced, bars, rates, sent)
     assert [(s.order_id, s.filled) for s in sent] == [("20251111-zoo_in-B", 1)]
     assert (set(day.short(tmp_path)), broker.sides()) == ({"A"}, ((), (("B", 1),)))
-    assert halt.listed(tmp_path, TUE).count(": A.") == 1, "named once, on the list"
+    named = [b.order_id for found in halt.morning(tmp_path, TUE).values() for b in found]
+    assert named.count("A") == 1, "named once, on the list"
 
 
 def test_a_zoo_buy_of_a_line_the_desk_holds_is_judged_on_the_zoos_own_holding(

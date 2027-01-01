@@ -225,14 +225,7 @@ def test_each_morning_one_list_names_every_blocker_and_every_signal_it_blocked(
     assert listed[Blocker.HALT] == (held,) and listed[Blocker.BROKER] == (part,)
     assert [len(blocked) for blocked in listed.values()] == [1, 1, 1, 0, 0, 0, 1, 0]
     assert halt.stopped(tmp_path, MON) == 2, "what the switch and a halt refused, not counted"
-    words = halt.listed(tmp_path, MON)
-    #: three signals: the line that was not read is listed, and is no signal
-    assert "2025-11-10: 3 signals blocked" in words and all(b.value in words for b in Blocker)
-    assert "The line has no bar for the session before: C." in words
-    assert "A halt is in force: 20251110-bollinger-A." in words
-    assert "The book is not the broker's: none." in words
     assert not any(halt.morning(tmp_path, TUE).values()), "another morning's signals listed"
-    assert "2025-11-11: 0 signals blocked" in halt.listed(tmp_path, TUE)
     #: the morning run again: one answered whole leaves the list, one answered again is listed
     #: once, as its last answer, and what is not answered again stays as it was
     again = replace(part, filled=7)
@@ -243,7 +236,7 @@ def test_each_morning_one_list_names_every_blocker_and_every_signal_it_blocked(
     )
     path = next((tmp_path / halt.BLOCKED).glob("2025-11-10*.csv"))
     path.write_text(path.read_text("utf-8").replace("BROKER", "WEATHER"), "utf-8")
-    for read in (halt.morning, halt.stopped, halt.listed):
+    for read in (halt.morning, halt.stopped):
         with pytest.raises(ValueError, match="blocker"):
             read(tmp_path, MON)
     with pytest.raises(ValueError, match="blocker"):  #: nor is anything added to such a list
