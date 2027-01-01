@@ -691,6 +691,13 @@ already names `desk/backfill.py`, its test stands in `tests/unit/test_backfill.p
 box ticked, so no code is reopened from 1b68873b. VUAG and EQQQ join `BROADS` as the master's own
 lines (RB-1219). Options: a list of their own, or beside the other London funds; took the latter.
 
+## 1 Jan: a refused line keeps the words for every free day (data-keeper-keeps-the-refusal-for-every-day-the-archive-fills)
+A refusal now explains every day of the archive's answer held from a free source. A broker that
+answered with bars explains the newest day only, as before. Options for that second case: every
+older day too, or the newest alone (chosen: the card names a refusal). The ruling handed again
+under his standing ruling "always go with recommended" ("held back: data-quality-broker-silence
+waits on operator"): already met on main (pattern 15 names `desk/backfill.py`); nothing reopened.
+
 ## RB-854: a stretch given whole that leaves and comes back over three times (data-stretch-given-whole-that-comes-back-is-refused)
 Ruling taken under his standing ruling "always go with recommended". Options: refuse every
 day of such a stretch (chosen), or keep the stretch and name it as a fault. Refused, because the
