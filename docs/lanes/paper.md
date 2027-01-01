@@ -404,10 +404,7 @@ Options: `move_stop`; `restop`, matching the pretend broker already in flight (#
 
 Options: by ref prefix; by client id (rejected, the held stops are the desk's client too). Chosen the id at the start; the rehearsal beside a held account is GO only if holdings and working orders are as found.
 
-### 2026-11-17 — conformance restores its client for the run (R-RUNNER-256, #623)
-
-The leak was fixed at the source with try/finally; `history.py` and `live.py` set the client the same way but run as their own processes, so the claim was left narrow (superseded by the Door, #651).
-
+### 2026-11-17 — conformance restores its client for the run by try/finally (R-RUNNER-256, #623; the Door, #651, since)
 ### 2026-11-17 — the pretend rests a stop when the real one rested (paper-conformance, #610)
 
 Options: change `Pretend` for LSE lines; price the pretend side from the real result as #512 does. Chosen the latter, smaller and already the pattern.
@@ -798,3 +795,6 @@ stranger's sale (named for the day sent) that day. 31 Dec's count is put right o
 that judged a trade (option: a fixed sentence). Check: `test_trade_review_due_day.py`.
 ### 2027-01-01 — go flat beside the order tests' shares (RB-1003): flat, and the shares named
 Options on a ledger that cannot be read: call it none, or never flat and say so. Chosen: the second.
+### 2027-01-01 — the soak's late sale on a stale price is told by the rounds' own rule (RB-888)
+A sale the broker never answered for is on the record as silent, not as stale: whether it went is
+not known (option: call it gone, a guess). Check: `test_running_parts_stale_sale.py`.
