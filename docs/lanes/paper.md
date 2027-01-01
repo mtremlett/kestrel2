@@ -784,11 +784,11 @@ Its own message after the evening's on the week's last trading day, so a holiday
 it (option: inside the evening's five phone lines, which would push causes out). A trade is a line
 from held to none, as the daily review counts it; one with no kept size or day is said as not
 judged, never as kept. Check: `tests/unit/test_trade_review_week.py`.
-
 ## A part-filled buy that fails once sent (29 Dec 2026, widened 1 Jan 2027, RB-249)
 Link lost or silent, answer unread, cancel refused: its shares go under its stop, then the failure
-is raised; the buy's waiting stop is cancelled (kept, stops could exceed shares). Not `Unprotected`
-(account and fills disagree). A lost link cancels no rest. Check: `test_placing_part_*.py`.
+is raised; the buy's waiting stop is cancelled (option: keep it for the rest; stops could exceed
+shares). Not `Unprotected` (account and fills disagree). The rest is cancelled at the next step,
+not on a lost link. None filled, or a line not long: no stop. Check: `test_placing_part_*.py`.
 ### 2026-12-29 — London fills found at one look are one line (his "too many messages")
 Each keeps its rule and author (RB-489); New York one a fill; named `fill <id> <id>`, told again.
 ### 2026-12-29 — untried London kinds (RB-1115): a line is one: geared, dollars, else plain
@@ -797,3 +797,4 @@ Each keeps its rule and author (RB-489); New York one a fill; named `fill <id> <
 ### 2026-12-31 — no buy on a second login: kept per process, not on file (no stale halt)
 ### 2027-01-01 (lines held, RB-795): a desk buy is judged by the limit of its own day: five before
 his 27 Dec ruling, twenty from it (option: five always, which would call allowed trades broken).
+### 2026-12-31 — a late close: a review waits a week, read to its own sale's day (RB-795)
