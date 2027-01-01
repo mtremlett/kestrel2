@@ -1,0 +1,13 @@
+- [ ] **A day that trades wholly under the day before becomes ladder rows for a falling market, held five sessions in the inverse fund** Part of RB-1033. The page is outside this repository, so all a builder needs is here. Called by: lab.card_rows
+  Must be true: our fund form of thinkorswim's GapDownSE, an entry with no exit: "the high of a bar is below the low of the bar before: sell short on the next bar". Here such a day of SPY buys SH, its plain inverse fund, and one of TLT buys TBF, the inverse of long Treasuries, at the next open; the fifth close held sells at the next open. A gap while held, the fifth day's in, is lost. Chosen 28 Dec 2026, before any test of returns: five sessions, one week, for the page gives no exit and a gap is news of days, not months; no size of gap, as the page has none; inverse funds, for the desk sells nothing short; shares and long bonds, the two markets whose falls the desk most needs a gain from. Prices with dividends in, so a dividend paid makes no gap; no stop, for the signal's prices are not those paid. One new part, high_under_last_low, of nothing; the exit is held_since_lower_high on main, with n 5. Each variant says inverse fund. Measured 28 Dec: the board will not judge SH yet, for three of its opens in the store stand not on the scale of its closes; the other rows it can judge. Named our form, never the author's rule. Each number and part is pinned by a case, and no result is read; a seat freezes the rows later.
+  The page breakout/g2033-gap-down-short-entry.md, its digest 44fb04eae39468f567056e4ccb82bd26174aaf2009191bd10f7a76a55dfdddf3.
+  The new part stands in a file of its own, the first named under files, and the one list takes it in by itself; that file gives each part name once, and gets its one line in the lane manifest.
+  Seen failing: 28 Dec 2026, on main: no row of this page exists.
+  Measured on main: 0 of its rows stand at bc0d3d98e.
+  Done when: the test runs these cases. Three days of high 101 and low 99, then high 98.9: in after days 4 to 8. A high of 99 buys nothing, nor does a gap up. A second gap on day 7, or on day 9, the last look at the holding, changes nothing; one on day 10 buys again.
+  {id: rungs-gap-down-in-inverse-funds-rows; outcome: ag; goal: AG; files: lab/block_own_gap_down.py, manifest/rungs.toml, lab/cards/g2033-SH.toml, lab/cards/g2033-TBF.toml, tests/unit/test_lab_row_gap_down.py; evidence: his-2026-12-27; check: tests/unit/test_lab_row_gap_down.py::test_a_gap_down_buys_the_inverse_fund_for_five_sessions;
+      row: RB-1033;
+      priority: normal;
+      risk: code;
+      size: L;
+      model: sonnet}
