@@ -550,9 +550,20 @@ TESTED: Mapping[str, Printed] = {
         "207 closed trades, 92 winners (44.4%); 3.78% a year; worst fall 38.7% from April 1999 "
         "to August 2002; in the market 61% of the time",
     ),
+    "bollinger_pullback": Printed(
+        Search.SECOND,
+        "https://tradermarkus.com/setup-lab/bollinger-bands-gold/",
+        "gold's continuous future, long only (Markus, TraderMarkus, The Setup Lab, test 7, 14 "
+        "October 2026), no costs, cash earning nothing",
+        "28 September 2000 to 13 October 2026 (each trade at the next day's close; read 1 "
+        "January 2027)",
+        "106 closed trades, 83 winners (78.3%); 4.24% a year; worst fall 15.6% from June 2012 "
+        "to April 2013; in the market 21% of the time",
+    ),
 }
 """Each rule's published test as found on 22 November 2026 (RSI-2's on 27 November, and the golden
-cross's, a rule of `published.PUBLISHED`, on 31 December, and Supertrend's on 1 January);
+cross's, a rule of `published.PUBLISHED`, on 31 December, and Supertrend's and the Bollinger
+pullback's on 1 January);
 reproduction may be held only to a
 `candidate`."""
 
@@ -589,6 +600,24 @@ RSI2_TO_2009 = Replication(
 
 
 SECONDARY: Mapping[str, tuple[Replication, ...]] = {
+    "bollinger_pullback": (
+        Replication(
+            TESTED["bollinger_pullback"].page,
+            "Markus, TraderMarkus, The Setup Lab, test 7, 14 October 2026; read 1 January 2027",
+            "bought after a close under the 20-day average less two deviations (population), "
+            "sold after a close back over the average, long only",
+            "gold's continuous future, no costs, cash earning nothing",
+            "28 September 2000 to 13 October 2026, the whole run; signals read on the daily "
+            "close, each trade at the next day's close",
+            {
+                "TRADES": _D(106),
+                "WINNERS": _D("78.3"),
+                "CAGR": _D("4.24"),
+                "DRAWDOWN": _D("15.6"),
+                "INVESTED": _D(21),
+            },
+        ),
+    ),
     "supertrend_10_3": (
         Replication(
             TESTED["supertrend_10_3"].page,

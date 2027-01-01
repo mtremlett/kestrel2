@@ -38,7 +38,7 @@ def test_a_line_takes_its_in_sample_winner_and_a_losing_line_takes_none() -> Non
 
 
 def test_an_epon_survivor_is_a_candidate_and_counted_a_trial() -> None:
-    his = ("breakout_20_10", "bollinger_pullback")  #: the golden cross awaits its figure
+    his = ("breakout_20_10", "williams_r")  #: the golden cross awaits its figure
     rules = hand_choice.candidates(his, his[1:])
     assert rules == (*his[1:], "breakout_20_10"), "his first, then EPON's, each once"
     assert hand_choice.candidates((), his[1:]) == his[1:], "no EPON rule: his alone"

@@ -70,7 +70,7 @@ BILLS = tuple(
     Bar(date(y, m, 1), NIL, NIL, NIL, NIL, 0) for y in range(1990, 2031) for m in range(1, 13)
 )
 ROOM = Settings(CAPITAL)
-RULES = ("breakout_20_10", "bollinger_pullback")
+RULES = ("breakout_20_10", "williams_r")
 ISF_START = NOISE[0].day
 
 
@@ -532,7 +532,7 @@ def test_a_cells_verdict_counts_its_rules_whole_family_and_is_judged_again_when_
     trials.start(old)
     trials.ask(old, question)
     grid = [f"breakout_20_10[entry.n={n}]" for n in (10, 30)]
-    trials.enter(old, question, [*grid, "bollinger_pullback on another line"])
+    trials.enter(old, question, [*grid, "williams_r on another line"])
     book, todo = _door({VUSA: EDGE, ISF: NOISE}), _set(VUSA, ISF)
     ladder.run(tmp_path, book, {}, todo)
     won = _rows(tmp_path)[0]

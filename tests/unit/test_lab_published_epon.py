@@ -35,6 +35,7 @@ def test_each_rule_on_file_is_proven_on_its_cases_and_names_its_source() -> None
         "trend_50_200",
         "rsi2_pullback",
         "supertrend_10_3",
+        "bollinger_pullback",
     }  #: each one's published test, or where looked
     assert [n for n, t in TESTED.items() if t.candidate] == [
         "connors_rsi2",
@@ -43,6 +44,7 @@ def test_each_rule_on_file_is_proven_on_its_cases_and_names_its_source() -> None
         "faber_tactical",
         "trend_50_200",  #: a rule of the desk's five, its author's test found
         "supertrend_10_3",
+        "bollinger_pullback",  #: another of the desk's five
     ]
     assert TESTED["darvas_box"].said().startswith("no numbers found free (looked: web search")
     with pytest.raises(ValueError, match="no page read and nowhere looked"):
@@ -104,6 +106,7 @@ def test_a_secondary_figure_names_its_source_and_reproduction_lands_inside_the_r
 ) -> None:
     markets = {"connors_rsi2": "SPY", "rsi2_pullback": "S&P 500 index"}  #: each its own market
     markets["supertrend_10_3"] = "S&P 500 index"
+    markets["bollinger_pullback"] = "gold"
     seconds = {n for n, t in TESTED.items() if t.found is Search.SECOND}
     assert seconds == set(SECONDARY) == set(markets)  #: RSI-2 twice, each with its figures
     for name in seconds:
