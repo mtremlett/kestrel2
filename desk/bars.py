@@ -34,7 +34,7 @@ from desk.bars_read import LIVE as LIVE
 from desk.bars_read import OFF_IBKR as OFF_IBKR
 from desk.bars_read import UNDER as UNDER
 from desk.bars_read import files as files
-from desk.bars_refused import judged, tell
+from desk.bars_refused import in_dollars, judged, tell
 from desk.bars_schema import ADD as ADD
 from desk.bars_schema import FILL, MARK, MARK_ALL, MARKED, PUT_OVER, SOURCED
 from desk.bars_schema import HOLD as HOLD
@@ -203,9 +203,10 @@ class Round:
         known = {d for d, _ in line.splits} | {d for d, _ in line.real_moves} | line.requoted
         order = Written(sorted((at, b.close, b.day in known) for at, b in given))
         ats = frozenset(at for at, _ in given)
+        dollars = in_dollars(held, line, key, self._source, order)
         for at, bar in given:
             row = held.execute(HOLDING, (*key, at, at)).fetchone()
-            why, again = judged(held, line, key, at, bar, self._source, ats, order, row)
+            why, again = judged(held, line, key, at, bar, self._source, ats, order, row, dollars)
             if not why:
                 kept.append((at, bar))
                 continue

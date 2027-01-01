@@ -717,3 +717,23 @@ was quadratic, and the deep store test took 538 s on this PC against a 200 s cei
 Decided on his standing ruling ("always go with recommended"). The pattern-15 twin line naming
 `desk/backfill.py` is on main and `test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it`
 passes, so the reopening from 1b68873b has nothing left to build.
+
+## 1 Jan: a history given whole keeps none of its first days in dollars (RB-919)
+Ruling by his standing words "please always go with recommended to avoid waiting for me to attend".
+The card keeps "the unit of the more days", with no limit on how long the other stretch is. Tried on
+the store's 369 plain pound lines, read only, that would refuse 409,526 days of 2,006,027: one true
+fall the size of the pound's rate (ADM, 14 July 2022) throws away every day on its shorter side.
+Options: (a) no limit; (b) a stretch of at most `BLIP` (20) days is refused, a longer one shows the
+line's unit; (c) 5 days, as the repair judge. Took (b): 2,192 days refused on a first fill, among
+them the first days of ICDU, IESU, IITU, IISU and IUSU; some are true days of March 2020 and late
+2022 that moved as the pound's rate does. Cost: a longer stretch in dollars is kept, as now, and a
+true move of that size at the newest end waits up to 20 sessions unless it is put on record.
+A day already held at the same close, not withdrawn, is not judged again: it shows the unit. A
+withdrawn day the archive repeats is a note, no fault. The entry file passes the write's days once.
+The data-quality-broker-silence ruling in this brief was already closed above: nothing to do.
+Found, not fixed: the churn guard stops this change, the third `fix` to `desk/bars_refused.py` in
+its last ten (#8631, #9468), until `docs/FAILURE_PATTERNS.md` names it, which no lane may do. Not
+retitled, nor the code moved to dodge it. Line proposed for the 13 Dec twin of the writer's
+pattern: "`desk/bars_refused.py` (#8631, #9468, this one) judged each day against the days held, so
+days given together in one write excused one another, one unit at a time -> the days of a write are
+judged against one another for a leap (`Written.stretched`) and for the pound (`bars_pound.apart`)".
