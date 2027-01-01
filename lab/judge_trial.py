@@ -21,6 +21,7 @@ from typing import Any
 from urllib.parse import quote
 
 from lab import (
+    card_barred,
     history_bars,
     judge_catalogue,
     judge_counted,
@@ -82,16 +83,14 @@ def on_trial(data: Path) -> tuple[str, ...]:
     """The strategies on paper trial, one share a line: every kept answer PAPER TRIAL, the best
     `MOST_TRIALS` by luck's figure (his 23 Dec, O738), and those passed whose last year is not
     seen or gave no answer; none that its last year refused, by any ladder. One that may have no
-    ticket whatever its prices say (`judge_ticket.barred`) is named with them, its reason told by
+    ticket whatever its prices say (`card_barred`) is named with them, its reason told by
     the hand-off, and takes none of the places."""
-    from lab import judge_ticket  #: it reads this module
-
     trial = _said(data, judge_final.Verdict.PAPER_TRIAL)
     best = sorted(trial, key=lambda n: -float(trial[n]["rungs"][judge_final.LUCK][1] or 0.0))
     years = last_years(data)
     sealed = set(_said(data, judge_final.Verdict.PASSED)) - set(passed(data))
     left = [n for n in best if not years.get(n, "").startswith(YEAR_REFUSED)]
-    barred = {n for n in left if judge_ticket.barred(n)}
+    barred = {n for n in left if card_barred.barred(n)}
     places = [n for n in left if n not in barred][:MOST_TRIALS]
     open_ = [n for n in left if n in barred or n in places]
     seen = [n for n in sorted(sealed) if not years.get(n, "").startswith(YEAR_REFUSED)]

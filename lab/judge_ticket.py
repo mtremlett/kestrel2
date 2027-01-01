@@ -9,7 +9,7 @@ the last finished session (`judge_fresh.reader`), and refused by name when older
 at the fund's price as traded. The board keeps no decision: each is made anew here.
 
 A faithful card's row is decided by `card_board.read`, as the board judged it, on its own funds and
-prices. One the desk cannot trade as it was judged (`barred`) is refused by name."""
+prices. One the desk cannot trade as it was judged (`card_barred`) is refused by name."""
 
 import json
 import sqlite3
@@ -25,7 +25,7 @@ import numpy as np
 
 from desk import halt, orders
 from desk.command import CAPITAL, PREFLIGHTS
-from desk.lines import TAG, TRADED, Line
+from desk.lines import TAG, Line
 from desk.store import Bar
 from desk.strategy import Action, Decision
 from lab import (
@@ -42,18 +42,14 @@ from lab import (
     judge_trial,
 )
 from lab import judge_board as jb
+from lab.card_barred import TWIN, barred
 from lab.judge_book import FULL
 from lab.judge_strategies import Grid
-from lab.ladder_parts import PROXIES
-from lab.universe_parts import BROAD
 
 TICKETS = Path("paper_tickets.jsonl")  #: in the desk's own folder, beside its other rule files
 NO_GO_WITHIN = 40  #: a pre-flight line's head: its day, then its answer
 START_PART = Decimal("0.25")  #: real money starts at a quarter of the judged size (O742)
 TRIAL_SHARES = 1  #: a paper trial's buy, whatever the desk's own size would be
-#: a United States fund -> the London one the desk buys for it: each kind's, and the S&P 500's
-TWIN = dict(BROAD.values()) | {us: london for london, us in PROXIES.items()}
-DESK_FILL = "next_open"  #: the one fill of a card's that the desk's rounds, after an open, can meet
 
 
 class Late(ValueError):
@@ -171,28 +167,6 @@ def doubt(name: str, door: Door) -> Wait:
             said = said or why
             kept |= {f.symbol for f, part in zip(funds, other, strict=True) if part > 0} - own
     return Wait(said, tuple(TWIN[symbol] for symbol in sorted(kept)))
-
-
-def barred(strategy: str) -> str:
-    """Why a card's row may have no ticket whatever its prices say: it is not confirmed or not
-    frozen, or the desk cannot trade it as it was judged; "" when it may, or it is no card's."""
-    if strategy not in card_board.names():
-        return ""
-    if why := card_board.gate(strategy):
-        return why
-    row = card_rows.one(strategy, card_rows.CARDS)
-    if row.fill != DESK_FILL:
-        done = card_board.TRADED_AT[row.fill]
-        return f"it trades at {done}, and the desk buys only at the next open"
-    london = {line.symbol: line for line in TRADED}
-    for fund in row.lines:
-        if card_board._listed(fund).factor != 1:
-            return f"{fund} is leveraged or short"
-        if fund not in TWIN:
-            return f"no London fund on file stands for {fund}"
-        if TWIN[fund] not in london:
-            return f"{TWIN[fund]}, which stands for {fund}, is not a line the desk trades"
-    return ""
 
 
 def same_row(strategy: str, answer: Mapping[str, Any]) -> bool:
