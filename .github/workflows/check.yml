@@ -199,7 +199,22 @@ jobs:
         run: |
           git fetch --no-tags --depth=50 origin "${{ github.base_ref }}"
           changed=$(git diff --name-only "origin/${{ github.base_ref }}"...HEAD)
-          guards=$(echo "$changed" | grep -E '^(BUDGET.json|manifest.toml|manifest/|pyproject.toml|check.py|tests/guards/|\.github/)' || true)
+          # The one list of guard paths, the base's copy and this change's, each matched alone: a
+          # line taken off still counts, and a line grep cannot read (exit 2) fails the step.
+          list=tests/guards/guard_paths.list
+          named() {
+            patterns=$(tr -d '\r' | grep . || [ $? -eq 1 ])
+            if [ -n "$patterns" ]; then
+              echo "$changed" | grep -E -f <(echo "$patterns") || [ $? -eq 1 ]
+            fi
+          }
+          was="" now="" copies=0
+          if git cat-file -e "origin/${{ github.base_ref }}:$list" 2>/dev/null; then
+            was=$(git show "origin/${{ github.base_ref }}:$list" | named); copies=1
+          fi
+          if [ -f "$list" ]; then now=$(named < "$list"); copies=1; fi
+          [ "$copies" -eq 1 ] || { echo "No guard list: $list"; exit 1; }
+          guards=$(printf '%s\n%s\n' "$was" "$now" | sort -u | grep . || [ $? -eq 1 ])
           if [ -n "$guards" ]; then
             echo "::warning title=This change touches a guard::$guards"
             echo "THIS CHANGE TOUCHES A GUARD - the operator approves it or it does not merge:"
