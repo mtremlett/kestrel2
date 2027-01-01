@@ -4,6 +4,7 @@ import re
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import pytest
@@ -12,10 +13,16 @@ from desk import bars as store
 from desk import venues
 from desk.bars import Source
 from desk.store import Bar
-from lab import grid_adx_search, history_bars, universe
+from lab import cell, grid_adx_search, history_bars, universe
 from lab.grid_search import LEG
 
 START = date(2020, 1, 6)
+
+
+class Stop(NamedTuple):
+    """A stop as the rows read it: its name."""
+
+    value: str
 
 
 def _bars(later: int) -> tuple[Bar, ...]:
@@ -53,6 +60,19 @@ def test_the_best_filtered_setting_is_chosen_early_and_told_on_the_later_days(
     said = capsys.readouterr().out
     assert f"No row traded on the days before {bars[200].day}: none is named." in said
     assert "Best row" not in said
+
+    bars = _bars(-1)
+    gain = float(bars[251].open / bars[191].open) * (1 - LEG) ** 2 - 1
+    for sale, outcome in ((250, f"made {gain:.1%}"), (None, "is not yet sold")):
+
+        def across(_family, seen, settings, _adx, sale=sale):  # type: ignore[no-untyped-def]
+            held = sale if sale and sale < len(seen) - 1 else None
+            return [{Stop("fixed"): [(10, 20), (190, held)]}] * len(settings)
+
+        monkeypatch.setattr(cell, "family", across)
+        grid_adx_search.main(["ema_cross", "VUSA"], {"KESTREL2_DATA": str(tmp_path)})
+        said = capsys.readouterr().out
+        assert f"In neither figure: the trade bought {bars[191].day}, which {outcome}." in said
 
 
 def test_the_filtered_searchs_best_row_is_chosen_on_earlier_years_and_told_on_later_ones(
