@@ -10,7 +10,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from test_balanced import FOUR, RATES, ROOM
+from test_balanced import FOUR, RATES, ROOM, quiet
 from test_balanced_first_day import EVE, FIRST, LINE, _prices
 from test_running import _desk
 
@@ -64,6 +64,7 @@ def _morning(root: Path, notices: str) -> tuple[dict[str, int], Desk, Pretend]:
         assert book.send(root, broker, order, WIDE).filled == n
     (root / "notices.csv").write_text(notices, encoding="utf-8")
     broker.open(FIRST)
+    quiet(root, FIRST)
     before = book.positions(root)
     _round(desk, broker)
     after = book.positions(root)
