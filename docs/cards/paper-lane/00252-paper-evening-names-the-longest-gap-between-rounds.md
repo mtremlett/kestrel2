@@ -1,4 +1,4 @@
-- [ ] **The evening message names the longest time the desk went without a round while the markets were open** Part of RB-572. It is one of the things the evening card must say, and none on main says it.
+- [x] **The evening message names the longest time the desk went without a round while the markets were open** Part of RB-572. It is one of the things the evening card must say, and none on main says it.
   Must be true: each evening his message says the longest stretch between two rounds of the day, in minutes, with when it began and ended on a UK clock. The stretch is counted from the London open to the New York close, so a late first round or an early last one shows too. No order, figure or verdict moves.
   Seen failing: 29 Dec 2026, on main a day with two hours and no round at all sends an evening message that says nothing of it.
   Measured on main: 0 lines of the evening message name a gap between rounds, at 3c48be670.
