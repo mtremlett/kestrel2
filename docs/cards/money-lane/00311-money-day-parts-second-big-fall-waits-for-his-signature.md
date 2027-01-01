@@ -6,7 +6,7 @@
   Seen failing: 1 January 2027, on main at 9245a549b: with two falls inside the year, the wait served and the cause written, the holding bought all four lines unsigned.
   Done when: the named test sees the four refused unsigned, signed too early, dated ahead and unreadable; bought when signed or when the falls are over a year apart; and a release between the two falls no signature for the second. A trial on main was green.
   For the builder: the title starts with feat. Tried: the running sum keeps a tuple of falls where it kept the latest. Mind a release dated past the last record: the sum is then nothing, and two older tests, of the half size and the standing, catch it. The lane's notes are full: fold an old entry when adding one, and say there that he signs by that file.
-  {id: money-day-parts-second-big-fall-waits-for-his-signature; outcome: fl; goal: FL; files: desk/day_parts.py, tests/unit/test_day_parts_second_fall.py; after: money-day-parts-no-buy-after-a-record-with-no-profit; evidence: his-2026-12-22; check: tests/unit/test_day_parts_second_fall.py::test_day_parts_hands_the_restart_rule_both_falls_and_his_signature;
+  {id: money-day-parts-second-big-fall-waits-for-his-signature; outcome: fl; goal: FL; files: desk/day_parts.py, tests/unit/test_day_parts_second_fall.py; after: money-day-parts-no-buy-while-a-past-record-is-owed; evidence: his-2026-12-22; check: tests/unit/test_day_parts_second_fall.py::test_day_parts_hands_the_restart_rule_both_falls_and_his_signature;
       row: RB-1014;
       priority: urgent;
       risk: money;

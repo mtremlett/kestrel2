@@ -2,7 +2,7 @@
   Why: the restart rule learns of a big fall from the desk's daily records alone. With none, or with records that stop before the fall, it finds no fall and every buy goes.
   Must be true: the one restart rule every buyer asks refuses each buy by its name, saying which sessions have no record, until each past session has one. His release does not lift it: making the record does. Sales, stops and go-flat are never held.
   Owed, as the making of a record already has it: each session of either market after the last record or, with none, from the ledger's first fill. That start day becomes one public function beside the records, read by both. Today is not owed yet; a holiday is no session; a desk with no fill and no record never traded and buys as now.
-  A late start is closed by it: the round goes before the owed record is made, so it buys nothing; that venue's buys are missed for the day.
+  A late start is closed by it: the round goes before the owed record is made, so it buys nothing; that venue's buys are missed for the day; the next card keeps a month-end top-up so refused owed.
   Unchanged: every wait, limit, size and stop, and the step's order.
   Seen failing: 1 January 2027, on main at 9245a549b: the holding bought all four lines with no records, and with records that stop a session short.
   Done when: the named test sees both refused naming the days, a whole record and a never-traded desk buy, a month-end sale go, and a real late step buy nothing until the record is made. A trial was green.
