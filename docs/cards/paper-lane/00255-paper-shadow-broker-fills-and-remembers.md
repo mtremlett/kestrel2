@@ -5,7 +5,7 @@
   Left alone: the paper desk, its door, its book and its limits; the shadow day, which the next step joins to this.
   Seen failing: 1 January 2027, on main at 984689e57: the shadow desk has no broker to trade.
   Done when: the named test is green.
-  For the builder: the title starts with feat. Call the module shadow_broker and its class Shadow, with the look as `look` and the kept costs as `costs`. Add its one line to the lane's list of modules. Fold an old entry of the lane's notes when adding one.
+  For the builder: the title starts with feat. Call the module shadow_broker and its class Shadow, where look tests the stops and costs gives each fill its cost. Add its one line to the lane's list of modules. Fold an old entry of the lane's notes when adding one.
   {id: paper-shadow-broker-fills-and-remembers; outcome: ag; goal: AG; files: desk/shadow_broker.py, manifest/paper.toml, tests/unit/test_shadow_broker.py; evidence: his-2026-12-22; check: tests/unit/test_shadow_broker.py::test_an_order_fills_at_the_latest_price_rests_its_stop_is_remembered_and_reaches_no_broker;
       row: RB-892;
       priority: urgent;
