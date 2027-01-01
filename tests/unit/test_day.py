@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import shutil
 from dataclasses import astuple, replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
@@ -73,7 +73,9 @@ def _trade(
 ) -> tuple[book.Sent, ...]:
     before = {line: tuple(b for b in bars if b.day < on) for line, bars in ARCHIVE.items()}
     rates = {"GBP": Decimal(1)}
-    return day.trade(root, before, broker, FIVE, on, rates, strangers=True, live=market)
+    aged = dict.fromkeys(market or {}, (timedelta(0), timedelta(days=1)))  #: each as it is made
+    shown = partial(day.trade, strangers=True, live=market, aged=aged)
+    return shown(root, before, broker, FIVE, on, rates)
 
 
 class Door:

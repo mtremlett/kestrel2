@@ -623,7 +623,7 @@ def test_a_buy_that_takes_the_cost_of_everything_held_past_the_capital_is_refuse
     tmp_path: Path,
 ) -> None:
     """Cost held or working on all three sides counts to the desk's one pot; sales still go."""
-    from test_day_send_untold import GIVEN
+    from test_day_send_untold import AGE, GIVEN
 
     from desk import book, day_send
     from desk.broker import Pretend
@@ -645,7 +645,7 @@ def test_a_buy_that_takes_the_cost_of_everything_held_past_the_capital_is_refuse
 
     def buy(name: str, line: Line, shares: int) -> book.Sent:
         price, stop = Decimal(100), Decimal(90)
-        return go(orders.Order(name, line, shares, price, Decimal(1), stop, session=ON))
+        return go(orders.Order(name, line, shares, price, Decimal(1), stop, session=ON, aged=AGE))
 
     part = int(CAPITAL // 100) // 3  #: whole shares at 100 pounds: a third of the pot
     assert buy("20251114-rule-A", a, part).filled == part

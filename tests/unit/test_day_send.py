@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
-from test_day_send_untold import GIVEN
+from test_day_send_untold import AGE, GIVEN
 from test_running import FLAT_, MON, _desk
 
 from desk import (
@@ -54,7 +54,9 @@ def test_one_order_answered_twice_in_a_round_spends_one_slot_of_the_cap(
     for n, (round_, blocker) in enumerate(rounds):
         broker = Pretend({line: (bar,)}, {})
         broker.open(mon)
-        order = Order(f"20251110-desk_in-{line.symbol}", line, 1, *map(Decimal, (5, 1, 4)))
+        order = Order(
+            f"20251110-desk_in-{line.symbol}", line, 1, *map(Decimal, (5, 1, 4)), aged=AGE
+        )
         room = Settings(Decimal(10_000))
         sent = day_send._send(tmp_path / str(n), broker, order, room, None, **GIVEN, round_=round_)
         assert sent.blocker is blocker and len(broker.submitted()) == (blocker is None)
@@ -184,7 +186,11 @@ def test_every_refusal_of_a_buy_is_said_alike_by_the_daily_the_zoo_and_the_five_
     """Each refusal planted once: the daily round, the zoo and the five-minute round give the
     same words and blocker for it, so a check one round gains and another lacks turns red; the
     trend and index filters alone are the zoo's and the round's, never the daily five's."""
-    falling = [replace(FLAT_[0], close=Decimal(300 - n)) for n in range(200)]
+    friday = MON.date() - timedelta(3)  #: the session before: its last close is not old
+    falling = [
+        replace(FLAT_[0], day=friday - timedelta(199 - n), close=Decimal(300 - n))
+        for n in range(200)
+    ]
     desk = _desk(tmp_path, VUAG=falling)[0] if case == "trend" else _desk(tmp_path)[0]
     line, today = YARDSTICK, MON.date()
     if case in ("isa", "retail"):

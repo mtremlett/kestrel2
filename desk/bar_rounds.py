@@ -302,7 +302,7 @@ def _rule_round(
 ) -> list[str]:
     """One rule's orders at the bar latest `at` a moment (default now), each said (_sent), the
     book read afresh. A zoo rule decides on the zoo's lines and buys one share on ZOO_DAY, its
-    total within day._zoo_full's pounds."""
+    total within day._zoo_full's pounds. The desk's own buy says how old its bar's close is."""
     root, today, said = desk.root, now.date(), list[str]()
     machine, held = name in intraday.ZOO_RULES, book.positions(desk.root)
     lines = _lines(name, venue)
@@ -321,6 +321,10 @@ def _rule_round(
         if machine and isinstance(order, Order):  #: tiny: one share, never the room
             order = replace(order, quantity=1)
             order = day._zoo_full(root, order, desk.rates(today)) or order
+        elif isinstance(order, Order):
+            length = timedelta(minutes=make().span.value)
+            age = (at or now) - (bars[d.symbol][-1].start + length)
+            order = replace(order, aged=(age, length))
         if isinstance(order, str):
             said.append(order)
         else:
