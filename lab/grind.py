@@ -38,6 +38,7 @@ from desk.lines import Line
 from desk.spans import Timed
 from desk.store import Bar
 from lab import (
+    card_london,
     grid_queue,
     grid_search,
     history_bars,
@@ -165,9 +166,9 @@ def tries(folder: Path) -> int:
         if notes := _notes(file, older=True):
             total += next(iter(notes.values())).tries
             continue
-        with file.open(encoding="utf-8") as kept:
-            next(kept, None)
-            total += sum(len(json.loads(text)) for text in kept)
+        kept = grid_search.whole_lines(file)
+        next(kept, None)
+        total += sum(len(json.loads(text)) for text in kept)
     return total
 
 
@@ -175,10 +176,9 @@ def _set_aside(file: Path, family: str, bars: Sequence[Priced]) -> None:
     """A file written for other bars (a price since mended) is copied, with its note, into the
     folder's `stale`, where only `tries` reads it, and started again under its own name. Copied,
     not moved: a reader holding it cannot refuse that."""
-    if not file.is_file():
-        return
-    with file.open(encoding="utf-8") as kept:
-        head = json.loads(next(kept))
+    if not file.is_file() or (first := next(grid_search.whole_lines(file), None)) is None:
+        return  # nothing whole to set aside: the search writes its head again, or refuses
+    head = json.loads(first)
     key = f"{family} {hashlib.sha256(repr(tuple(bars)).encode()).hexdigest()}"
     if head == key:  # the head `grid_search.search` wants
         return
@@ -397,6 +397,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     known_answers.quiet()
     most, named = int(argv[0]), argv[1:]
     home = Path(env["KESTREL2_DATA"])
+    card_london.keep(home)
     daily = history_bars.Daily(history_bars.database(home), sealed=True)
     folder = home / "grind"
     folder.mkdir(exist_ok=True)

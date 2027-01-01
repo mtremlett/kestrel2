@@ -252,13 +252,15 @@ def _causes(record: Record) -> list[str]:
 
 
 def _halts(root: Path, record: Record) -> str:
-    """Each halt in force that day: when it was called, and its reason in one short line."""
-    said, kept = list[str](), halt.kept(root)
+    """The halts in force that day: each reason once, as cut to one short line, after every
+    moment a halt was called for it (RB-705)."""
+    said, kept = dict[str, list[str]](), halt.kept(root)
     for at in sorted(set(record.halted)):
-        when = f"called {'' if at.date() == record.day else f'{at:%a %d %b} '}{at:%H:%M} UTC"
+        when = f"{'' if at.date() == record.day else f'{at:%a %d %b} '}{at:%H:%M} UTC"
         whys = [" ".join(h.why.split())[:LONGEST].rstrip() for h in kept if h.at == at]
-        said += [f"{when}: {why}" for why in whys or [UNKEPT]]
-    return "; ".join(said)
+        for why in dict.fromkeys(whys or [UNKEPT]):
+            said.setdefault(why, []).append(when)
+    return "; ".join(f"called {' and '.join(whens)}: {why}" for why, whens in said.items())
 
 
 def lost(root: Path, record: Record) -> str:

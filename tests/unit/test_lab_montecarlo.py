@@ -186,6 +186,7 @@ def test_a_grid_cell_is_priced_from_the_database_never_a_bar_held_only_in_a_csv(
     #: the same door (O240); one not reproduced is no fault, the rule's gains are priced alike
     rule = "supertrend_10_3"  #: two trades on the wave, both sold
     traded = montecarlo.Job("ladder", replace(todo, strategy=rule), "made", None)
+    monkeypatch.setattr(reproduce, "FIGURES", ())  #: none on file at the first pricing
     gains = priced(traded)
     for count in (2, 3):
         numbers = (Stated(Measure.TRADES, D(count), D(0)),)

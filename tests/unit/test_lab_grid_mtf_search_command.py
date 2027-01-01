@@ -14,7 +14,7 @@ from desk import venues
 from desk.bars import Source
 from desk.spans import Timed
 from desk.store import Bar
-from lab import grid_mtf, grid_mtf_search, history_bars, universe
+from lab import grid_mtf_search, history_bars, universe
 
 VUSA = next(ln for ln in universe.UNIVERSE if (ln.symbol, ln.venue) == ("VUSA", "LSE"))
 
@@ -53,12 +53,18 @@ def test_one_command_runs_the_forty_two_pairs_on_the_stores_hours_and_keeps_ever
     )  #: the sealed last year is left out, not refused
     file = tmp_path / "grid_search" / "hourly-pairs-LSE-VUSA.jsonl"
     rows = [json.loads(ln) for ln in file.read_text(encoding="utf-8").splitlines()]
-    assert [tuple(r["pair"]) for r in rows] == list(grid_mtf.PAIRS)
+    assert [(tuple(r["pair"]), r["stop"]) for r in rows] == [
+        (row.pair, row.stop) for row in want.rows
+    ]
     assert [r["gain"] for r in rows] == pytest.approx([row.gain for row in want.rows])
     assert [r["trades"] for r in rows] == [len(row.trades) for row in want.rows]
     assert any(r["trades"] for r in rows), "the planted line no longer trades at all"
     said = capsys.readouterr().out
-    assert "42 pairs tried" in said and str(open_[-1]) in said and str(file) in said, said
+    assert (
+        "126 tries (42 pairs under 3 stops)" in said
+        and str(open_[-1]) in said
+        and str(file) in said
+    ), said
     with pytest.raises(ValueError, match="NOPE"):
         grid_mtf_search.main(["NOPE"], {"KESTREL2_DATA": str(tmp_path)})
     assert date.fromisoformat(str(open_[-1])) <= end

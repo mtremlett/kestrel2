@@ -126,7 +126,11 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     if len(families) < FEWEST_PARTS:
         raise ValueError(f"{len(families)} families: a combination needs {FEWEST_PARTS}")
     home = Path(env["KESTREL2_DATA"])
-    line = {each.symbol: each for each in universe.UNIVERSE}[symbol]
+    listed = (*universe.UNIVERSE, *universe.WATCHLIST)
+    named = [each for each in listed if each.symbol == symbol]
+    if not named:
+        raise ValueError(f"{symbol}: not on the research list or among his held lines")
+    line = named[0]
     bars = grid_adx_search.frame_bars(home, line, *(frame or [store.DAILY]))
     cut = len(bars) // 2
     picks = {f: _pick(f, bars[:cut]) for f in families}
@@ -146,13 +150,15 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
         "kept": kept,
         "tried": found.tried,
         "total": found.total,
+        "holding_later": float(opens[-1] / opens[cut] - 1),
         "gains": "before costs: the ladder charges them",
     }
     file.write_text(json.dumps(written, indent=1), encoding="utf-8")
     sys.stdout.write(
         f"{found.tried} combinations tried of {found.total}, {len(kept)} kept, parts picked from"
         f" {written['picked_from']} settings and stops, gains before"
-        f" costs (the ladder charges them), in {file}\n"
+        f" costs (the ladder charges them); holding the line over the same later days gained"
+        f" {written['holding_later']:+.1%} before costs, in {file}\n"
     )
     return 0
 

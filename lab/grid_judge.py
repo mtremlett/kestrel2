@@ -32,7 +32,7 @@ from lab.plateau import Grid, Setting
 from lab.rung import Priced as Costed
 from lab.rung import Verdict
 
-#: The family that names a cell when the caller gives none: only its name tells settings apart.
+#: The family a cell is made under before it is renamed, and when the caller gives none.
 NAMING_FAMILY = "price_vs_ema_vs_time"
 
 #: A closed trade: the bar it was bought on, the bar it was sold on, the two prices.
@@ -52,10 +52,8 @@ def _verdict(
     bars: Sequence[Priced],
 ) -> Verdict:
     """The first rung's verdict on trades, each priced at both opens less both legs' costs. The
-    cell is the family's own, named by the setting (`copy`: a name off the rule book's ranges
-    is no rule the cell's constructor knows, and only its name tells a setting's cell apart)."""
-    cell = copy.copy(base)
-    object.__setattr__(cell, "strategy", f"{base.strategy}{setting}")
+    cell is the family's own, named by the setting."""
+    cell = _named(base, f"{base.strategy}{setting}")
     costs = Charges(2 * Decimal(str(grid_search.LEG)), *(Decimal(0),) * 4)
     priced = tuple(
         Costed(
@@ -72,17 +70,25 @@ def _verdict(
     return rung.verdict(Key(cell, "grid_queue", key), priced)
 
 
+def _named(base: Cell, name: str) -> Cell:
+    """The cell under a name the constructor may not know (a setting off the rule book's ranges,
+    a wave the lab's book of strategies does not hold): only its name tells a cell apart."""
+    cell = copy.copy(base)
+    object.__setattr__(cell, "strategy", name)
+    return cell
+
+
 def _rows(file: Path, key: str) -> list[tuple[Setting, str, list[Made]]]:
     """The kept rows of a file written for these bars, each trade still open dropped; a file
     written for any other bars is refused."""
-    with file.open(encoding="utf-8") as lines:
-        if (head := json.loads(next(lines))) != key:
-            raise ValueError(f"{file}: written for {head}, not {key}: not judged")
-        return [
-            (tuple(setting), stop, [_made(*trade) for trade in trades if trade[1] is not None])
-            for line in lines
-            for setting, stop, trades, *_ in json.loads(line)
-        ]
+    lines = grid_search.whole_lines(file)
+    if (head := next(lines, None)) is None or json.loads(head) != key:
+        raise ValueError(f"{file}: not written for {key}: not judged")
+    return [
+        (tuple(setting), stop, [_made(*trade) for trade in trades if trade[1] is not None])
+        for line in lines
+        for setting, stop, trades, *_ in json.loads(line)
+    ]
 
 
 def _made(bought: int, sold: int, paid: str, got: str) -> Made:
@@ -158,7 +164,7 @@ def judge(
     if not near:
         raise ValueError(f"{file}: holds no setting of its neighbourhood: not judged")
     grid: Grid = search_waves.GRIDS[family]
-    base = Cell(family, line, day_of(bars[0]), day_of(bars[-1]))
+    base = _named(Cell(NAMING_FAMILY, line, day_of(bars[0]), day_of(bars[-1])), family)
     both = _both(base, key, near, bars)
     if not both:
         raise ValueError(f"{file}: holds no setting that can be judged: not judged")

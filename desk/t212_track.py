@@ -1,30 +1,25 @@
-"""t212_track - HIS OWN TRADING 212 HOLDINGS, TRACKED (his 20 Dec 2026): each one still open in
-his exported history, with the agreed stop, R, TP1/2/3 (TP1 lifts the stop to the buy, TP2 to TP1,
-TP3 sells the rest) and the shares to sell to hold a set risk. Plain code, no model, no broker."""
+"""t212_track - HIS OWN TRADING 212 HOLDINGS, TRACKED (his 20 Dec 2026): each one in his live
+account, with the agreed stop, R, TP1/2/3 (TP1 lifts the stop to the buy, TP2 to TP1,
+TP3 sells the rest). Plain code, no model, no broker."""
 
 from __future__ import annotations
 
 import csv
-import os
-import sys
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from itertools import chain
-from pathlib import Path
 
-from desk import bars, t212
-from desk.lines import POLLED_LINES, Line
+from desk import t212
+from desk.lines import Line
 from desk.orders_stop import atr
 from desk.store import Bar
 
 #: The agreed stop (his 23 Dec): FLOOR ATR(WINDOW) under the highest close of the last RECENT
 #: bars, or their lowest low, whichever is nearer the price.
 WINDOW, FLOOR, RECENT = 14, Decimal(2), 5
-MANUAL_RISK = Decimal(1000)  #: the pounds a holding may lose at its stop (his 20 Dec)
-FLAT = Decimal("0.000001")  #: shares left under this after a sale are none: the export rounds
-PER_UNIT = {"GBX": Decimal("0.01"), "GBP": Decimal(1)}  #: to pounds: MANUAL_RISK is pounds, no FX
+PER_UNIT = {"GBX": Decimal("0.01"), "GBP": Decimal(1)}  #: to pounds: no FX
 APART = 3  #: a buy price this many times off its day's close is in another unit: refused
 
 
@@ -58,14 +53,17 @@ class Plan:
 
     holding: Holding
     last: Bar
-    width: Decimal  #: ATR(WINDOW) today
-    stop: Decimal
     r: Decimal  #: the buy price less the first stop
     tps: tuple[Decimal, Decimal, Decimal]
     reached: int
-    risk: Decimal  #: pounds (or dollars) lost if the stop is hit now; none once it is above cost
-    sell: Decimal  #: shares to sell to lose MANUAL_RISK at the stop; all once its plan ends
     swing: Decimal  #: the agreed stop with no lift of a take-profit
+    #: for each take-profit the bars reached: the first high after the buy day at it, its day
+    hits: tuple[tuple[Decimal, date], ...] = ()
+
+    def lift(self, reached: int) -> Decimal:
+        """THE ONE RULE of the level its stop is lifted to after `reached` take-profits."""
+        cost = self.holding.cost
+        return (cost - self.r, cost, self.tps[0], self.tps[1])[reached]
 
 
 def fills(lines: Iterator[str]) -> list[Fill]:
@@ -92,71 +90,32 @@ def fills(lines: Iterator[str]) -> list[Fill]:
     return sorted(got, key=lambda f: f.at)
 
 
-def holdings(given: Iterable[Fill]) -> list[Holding]:
-    """Each ISIN still held: buys average the cost, a sale lowers the shares at that cost; a
-    sale of more than is held is refused by its ticker."""
-    book: dict[str, Holding] = {}
-    for f in given:
-        was = book.get(f.isin)
-        if f.shares > 0:
-            n = f.shares + (was.shares if was else 0)
-            cost = (f.shares * f.price + (was.shares * was.cost if was else 0)) / n
-            book[f.isin] = Holding(
-                f.isin, f.ticker, n, cost, was.since if was else f.at.date(), f.unit
-            )
-            continue
-        left = (was.shares if was else Decimal(0)) + f.shares
-        if was is None or left < -FLAT:
-            raise ValueError(f"{f.ticker}: sold {-f.shares} with {was.shares if was else 0} held")
-        if left < FLAT:
-            del book[f.isin]
-        else:
-            book[f.isin] = replace(was, shares=left)
-    return list(book.values())
-
-
-def stop_for(line: Line, seen: Sequence[Bar]) -> tuple[Decimal, Decimal]:
-    """THE AGREED STOP and the ATR it was read with: the nearer the price of FLOOR ATR under the
+def stop_for(line: Line, seen: Sequence[Bar]) -> Decimal:
+    """THE AGREED STOP: the nearer the price of FLOOR ATR under the
     highest close of the last RECENT bars and their lowest low; at or under nothing is refused."""
     recent, width = seen[-RECENT:], atr(line, seen, WINDOW)
     stop = max(max(b.close for b in recent) - FLOOR * width, min(b.low for b in recent))
     if stop <= 0:
         raise ValueError(f"{line.symbol}: its stop {stop:.4f} is at or under nothing")
-    return stop, width
+    return stop
 
 
-def plan(line: Line, held: Holding, seen: Sequence[Bar], risk: Decimal = MANUAL_RISK) -> Plan:
+def plan(line: Line, held: Holding, seen: Sequence[Bar]) -> Plan:
     """A holding's plan from its daily bars: R from the stop as it stood on the buy day; the
-    stop today the highest of that, the agreed stop read today and the ladder's floor."""
+    agreed stop today the higher of that and the one read today."""
     upto = [b for b in seen if b.day <= held.since]
     if not upto or not upto[-1].close / APART < held.cost < upto[-1].close * APART:
         raise ValueError(f"bought at {held.cost}, no bar near it on {held.since}")
-    first, _ = stop_for(line, upto)
+    first = stop_for(line, upto)
     r = held.cost - first
     if r <= 0:
         raise ValueError(f"bought at {held.cost}, at or under its first stop {first:.4f}")
     tps = (held.cost + r, held.cost + 2 * r, held.cost + 3 * r)
-    high = max((b.high for b in seen if b.day > held.since), default=Decimal(0))
-    reached = sum(high >= tp for tp in tps)
-    floor = (first, held.cost, tps[0], tps[1])[reached]
-    today, width = stop_for(line, seen)
-    swing = max(first, today)
-    stop = max(swing, floor)
-    loss = held.cost - stop
-    ended = reached == len(tps) or stop >= seen[-1].close  #: TP3 sells the rest, a stop hit all
-    keep = Decimal(0) if ended else risk / loss if loss > 0 else held.shares
-    return Plan(
-        held,
-        seen[-1],
-        width,
-        stop,
-        r,
-        tps,
-        reached,
-        max(loss, Decimal(0)) * held.shares,
-        max(held.shares - keep, Decimal(0)),
-        swing,
-    )
+    after = [b for b in seen if b.day > held.since]
+    reached = sum(any(b.high >= tp for b in after) for tp in tps)
+    hits = tuple(next((b.high, b.day) for b in after if b.high >= tp) for tp in tps[:reached])
+    swing = max(first, stop_for(line, seen))
+    return Plan(held, seen[-1], r, tps, reached, swing, hits)
 
 
 def plans(
@@ -184,15 +143,6 @@ def shown(value: Decimal, unit: str) -> str:
     return f"{text}p" if unit == "GBX" else f"{'£' if unit == 'GBP' else '$'}{text}"
 
 
-def _sizing(p: Plan) -> str:
-    """What stands at risk, a fact and no instruction: that is desk.t212_one's alone."""
-    why = "TP3 reached" if p.reached == len(p.tps) else "its stop is at or over the close"
-    if p.reached == len(p.tps) or p.stop >= p.last.close:
-        return f"  its plan is at an end: {why}"
-    over = f"{p.sell:.4f} sh over what would lose £{MANUAL_RISK:,.0f}"
-    return f"  lost at the stop £{p.risk:,.0f}; {over}"
-
-
 def live(client: t212.Client) -> tuple[list[Holding], dict[str, Decimal]]:
     """His holdings as Trading 212 holds them now, and each one's price now by ISIN, both in the
     store's units; a holding in a currency not in PER_UNIT is refused by its ticker."""
@@ -205,56 +155,3 @@ def live(client: t212.Client) -> tuple[list[Holding], dict[str, Decimal]]:
         held.append(Holding(isin, name, h.quantity, h.average * per, h.since.date(), unit))
         now[isin] = h.current * per
     return held, now
-
-
-def state(p: Plan, price: Decimal) -> str:
-    """Where a price stands against a plan: under its stop, or the highest take-profit it is at."""
-    if price <= p.stop:
-        return "AT OR UNDER ITS STOP"
-    hit = sum(price >= tp for tp in p.tps)
-    if len(p.tps) in (hit, p.reached):
-        return "AT TP3, its last"
-    if hit > p.reached:
-        return f"AT TP{hit}, not yet counted as taken"
-    return (
-        f"TP{p.reached} taken, TP{p.reached + 1} next" if p.reached else "between its stop and TP1"
-    )
-
-
-def told(made: Sequence[Plan | str], now: Mapping[str, Decimal] | None = None) -> str:
-    """The report, one block a holding, with its price now and where it stands when known."""
-    out = []
-    for p in made:
-        if isinstance(p, str):
-            out.append(f"NOT PLANNED  {p}")
-            continue
-        h, u = p.holding, p.holding.unit
-        price = (now or {}).get(h.isin)
-        out.append(
-            f"{h.ticker}  {h.shares:.4f} sh, bought {shown(h.cost, u)},"
-            f" close {shown(p.last.close, u)} on {p.last.day}, ATR {p.width / p.last.close:.1%}\n"
-            f"  STOP {shown(p.stop, u)}  R {shown(p.r, u)}  TP1 {shown(p.tps[0], u)}"
-            f"  TP2 {shown(p.tps[1], u)}  TP3 {shown(p.tps[2], u)}  reached {p.reached} of 3\n"
-            + _sizing(p)
-            + ("" if price is None else f"\n  NOW {shown(price, u)}: {state(p, price)}")
-        )
-    return "\n".join(out) + "\n"
-
-
-def main(home: Path, export: str, env: Mapping[str, str]) -> int:
-    """THE COMMAND: `python -m desk.t212_track LIVE` reads his live account (his approval, 20 Dec;
-    the runner's job every five minutes), `... <his export.csv>` his exported history; each
-    holding's plan from the store under KESTREL2_DATA; exit 1 when one could not be planned."""
-    lines, now = {ln.isin: ln for ln in POLLED_LINES if ln.isin}, None
-    if export == "LIVE":
-        held, now = live(t212.Client(t212.Side.LIVE, t212.keys(env, home / t212.KEY_FILE)))
-    else:
-        with Path(export).open(encoding="utf-8-sig", newline="") as rows:
-            held = holdings(fills(rows))
-    made = plans(held, lines, lambda line: bars.daily(home / bars.LIVE, line))
-    sys.stdout.write(f"{datetime.now(UTC):%Y-%m-%d %H:%M} UTC\n" + told(made, now))
-    return int(any(isinstance(p, str) for p in made))
-
-
-if __name__ == "__main__":
-    sys.exit(main(Path(os.environ["KESTREL2_DATA"]), sys.argv[1], os.environ))

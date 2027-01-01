@@ -6,7 +6,7 @@ import json
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -21,6 +21,7 @@ from lab import (
     feasibility,
     history_bars,
     judge_counted,
+    judge_facts,
     judge_final,
     judge_fresh,
     judge_rates,
@@ -142,6 +143,23 @@ def plant(home: Path, fall: float = 0.0) -> None:
             )
 
 
+#: the planted strategy's own facts, whole: the planted market is its own ten-fund mix
+PLANTED_FACTS = {"market": judge_facts.MIX, "fill": "next open", "figures": "none printed"}
+
+
+@contextlib.contextmanager
+def facts_planted() -> Iterator[None]:
+    """The planted strategy's facts whole while the path asks the board, then as they were: they
+    are never written down for the real one."""
+    real = judge_facts.RULE_FACTS
+    judge_facts.RULE_FACTS = {**real, STRATEGY: PLANTED_FACTS}
+    try:
+        yield
+    finally:
+        judge_facts.RULE_FACTS = real
+
+
+@facts_planted()
 def board(home: Path) -> None:
     """The board judges the planted strategy on the planted market through its one price door,
     keeping its final answer in the home as its own command does; its row is said to the next."""

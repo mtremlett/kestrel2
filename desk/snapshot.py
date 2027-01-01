@@ -19,6 +19,7 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
+from desk.drills import keep as keep_drill
 from desk.messenger import MESSAGES
 
 BACKUP, KEEP = "backup", 2  #: the folder inside the data folder; how many snapshots stay
@@ -113,11 +114,21 @@ def restored_whole(copy: Path) -> list[str]:
     return named
 
 
+def restore_drill(copy: Path, root: Path, at: datetime) -> list[str]:
+    """The restore drill (G2 (5)): `copy` restored and counted; only a whole one is dated on the
+    record in `root`, under at's day. The faults of a broken one are returned."""
+    faults = restored_whole(copy)
+    if not faults:
+        keep_drill(root, at, "restore a backup")
+    return faults
+
+
 if __name__ == "__main__":
     try:
         data_folder = Path(os.environ["KESTREL2_DATA"])
-        made = snapshot(data_folder, datetime.now(UTC))
-        faults = restored_whole(made)
+        started = datetime.now(UTC)
+        made = snapshot(data_folder, started)
+        faults = restore_drill(made, data_folder / RECORDS, started)
         if faults:
             sys.exit("snapshot restored but differs: " + "; ".join(faults))
     except (KeyError, OSError, RuntimeError, sqlite3.Error) as error:

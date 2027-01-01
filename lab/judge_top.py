@@ -31,7 +31,6 @@ import numpy as np
 from desk import book
 from desk.command import ROOT
 from desk.lines import TAG, TRADED, Line
-from desk.orders import strategy_of
 from desk.store import Bar
 from lab import (
     card_board,
@@ -173,10 +172,9 @@ def on_trial(data: Path, day: date) -> tuple[str, ...]:
 
 def paper(root: Path, name: str) -> str:
     """The strategy's paper result so far on the desk's own ledger, after every cost."""
-    said = name.replace("-", " ")  #: as its order's id carries it
     if not death_watch.filled(root, name):
         return "paper result: no fill yet"
-    trips = [t for t in book.round_trips(root, TRADED) if strategy_of(t.buy.order_id) == said]
+    trips = [t for t in book.round_trips(root, TRADED) if death_watch.own(t.buy.order_id, name)]
     made = sum((t.profit for t in trips), Decimal(0))
     return f"paper result: {made:+.2f} pounds after costs on {len(trips)} closed trades"
 

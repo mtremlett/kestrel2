@@ -435,3 +435,366 @@ coordinator writes the pattern-15 twin line naming `desk/backfill.py` on main, t
 files become desk/backfill.py, tests/unit/test_backfill.py and the fix is reopened from 1b68873b".
 Options: a lane edits the patterns file (it may not); the coordinator writes the line (taken).
 No code is written for it here: the twin line comes first, and it is the coordinator's.
+
+The nightly audit's broker-first count (RB-1181): "free" is any source but the broker's three, the
+old desk's free stores among them; left out are the dividend twins, SPY and QQQ and the pound.
+The other option, the archive's two names alone, would pass an old store's free price.
+
+## 29 Dec: a free five-minute price far off the held ones (data-free-five-minute-price-far-off-held-refused)
+Decided on his standing ruling ("always go with recommended"). "Far off" is a high or low over
+three times above, or under a third of, the middle of the broker's closes held for that UTC day, or with
+none the newest daily close held before the day: a free bar never sets what free bars are
+judged by, so a bad first one cannot refuse the true ones after it. The broker's own bars and
+the two-minute and ten-minute fold of them are not judged; with neither close held the day
+cannot be judged and is kept. It is judged where answers enter (`bars.keep`). Options: judge every
+five-minute write (rejected: the old desk import and the broker's writers go round `keep`, and
+the store's own contract writes such values); judge against the day's held free bars (rejected by the
+blind review: one bad bar arriving first would lock the true ones out); judge against any one
+held bar (rejected: one bad bar held would let the next in).
+
+## 29 Dec: a withdrawn day the archive only repeats stays withdrawn (RB-919)
+Decided on his standing ruling ("always go with recommended"). A source other than the broker's
+lifts a mark only with prices or volume other than the row held, whichever source gave that row.
+Options: compare only with the archive's own rows (rejected: an old store's same wrong price
+would be brought back by the archive's copy of it). The broker's bar and `restored` lift it as
+before. The ruling handed to this session on data-quality-broker-silence ("always go with
+recommended"): already met on main (recorded 12 Dec above), so nothing was built for it.
+
+## 29 Dec: the unwatched share was already priced (data-broker-unit-looked-up-for-every-line-asked)
+The behaviour landed with #8847; only the box's named check was missing, so it was moved out of
+`test_history_broker_first.py` under that name, with no product change. His ruling "always go with
+recommended" on "data-quality-broker-silence waits on operator": unchanged from the 12 Dec entry,
+the claim gap on FAILURE_PATTERNS.md is the coordinator's and this session holds nothing of it.
+
+## 29 Dec: a hole search out of its time (data-store-batch-goes-on-when-its-hole-search-runs-out)
+Decided on his standing ruling ("always go with recommended"). Options: (a) save the known holes
+re-checked this pass; (b) leave the kept notes exactly as they were. Took (b): a hole filled since
+moves the search back, and saving without searching would lose that. Also the runner's first order
+(data-quality-broker-silence): settled 12 Dec above, nothing left to build.
+
+## 29 Dec: the overnight rate and the curve points come from FRED (RB-517)
+Decided on his standing ruling ("always go with recommended"). Options: the Bank of England's
+own download (a new source and reader); FRED's IUDSOIA beside DGS6MO, DGS20 and DGS30 (no new
+code). Took FRED. His ruling on "data-quality-broker-silence waits on operator", handed here
+again: met on main already (the 12 Dec entries above), so nothing of it is built here.
+30 Dec: #9037 came back red because the whole-list test in `test_collector.py` still counted 58
+series; it now counts 62, none named twice, as each earlier addition raised it (#8708).
+
+## 30 Dec: the store check counts free days with no trade (RB-1108)
+The count is of every line's daily bars, held day beside held day, a source in `audit.BROKERS`
+never counted; told only. His standing ruling ("always go with recommended") was handed over again
+on "data-quality-broker-silence waits on operator": settled 12 Dec above, the FAILURE_PATTERNS.md
+line is the coordinator's, and this session changes nothing for it.
+
+## 29 Dec: a quiet share asked alone is no trade (data-quiet-line-alone-in-its-minute-is-no-trade-while-the-market-answers)
+Decided on his standing ruling ("always go with recommended"). Options: (a) read every line of the market from the price store each minute; (b) note each market's newest minute in `traded_minutes.json` beside the store. Took (b): a call may hold only the quiet line. A line with no data is no trade only while its own market gave a minute that ended 2 minutes ago or less; another market's prices, or an older minute from a call-mate, no longer excuse it. The ruling on data-quality-broker-silence handed to this session ("always go with recommended"): already recorded above, nothing changed.
+
+## 30 Dec: broker silence is already on main (data-quality-broker-silence)
+Ruled for him on "always go with recommended": reopen the fix from 1b68873b once the pattern-15
+twin line names `desk/backfill.py`. Found: the line is on main, and so is the fix
+(`backfill._broker` takes a silent gateway, an OSError, as that day's refusal; `test_backfill.py`
+pins it). Options: (a) port the old commit over it; (b) build nothing. Took (b): nothing is owed.
+
+## 30 Dec: the night does the tickets' lines first (data-night-does-the-tickets-lines-first)
+On "always go with recommended". Options: (a) sort the one pass; (b) ask, keep and check the desk's own, studied and broad-fund lines whole, then ask the rest, both within the one hour of asking. Took (b): under (a) nothing is kept until every line is asked. Final means its last session is held and it is not parked; one that is not is named. Check: `test_the_night_asks_the_tickets_own_lines_first_and_says_they_are_final`.
+
+## 30 Dec: a day about double both its neighbours is withdrawn (data-withdraw-a-day-about-double-both-sides)
+Decided on his standing ruling ("always go with recommended"). "A short run" is up to five days; the days either side must be within 1.25 of each other; a run holding, or followed by, a split, real move or requote on record stays; it is tried only where the three times unit rule finds nothing. The ruling handed to this session on data-quality-broker-silence ("runner ops: claim gap ... lists docs/FAILURE_PATTERNS.md, which no lane may change; the coordinator writes the pattern-15 twin line"): that line and the reopening are the coordinator's; this session changes nothing for it.
+
+## 30 Dec: the night log's stages, and the broker-silence ruling handed to this run
+Handed: "held back: data-quality-broker-silence waits on operator. Do: runner ops: claim gap ... the coordinator writes the pattern-15 twin line naming `desk/backfill.py` on main, then the box's files become desk/backfill.py, tests/unit/test_backfill.py and the fix is reopened from 1b68873b", under his "always go with recommended". Both are already on main (the twin line in pattern 15, and `test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it`, as recorded on 12 Dec), so nothing was left to build. Night log: every counted stage is worded `night: <stage> begins`, `: N of M lines done`, `took S s`; the archive's minutes stay. A stage the archive refuses outright ends with its count short of its total. Check: `test_the_night_names_each_stage_counts_its_lines_and_says_how_long_it_took`.
+
+## 30 Dec: a line the broker gave in full is not asked of the archive (data-night-no-archive-ask-for-brokers-days)
+On "always go with recommended". Options: (a) skip on any full answer, so a bad broker bar is never
+filled; (b) skip only when the closes agree on scale and, judged with the kept bars, no session of
+the last 100 days is missing and nothing parks. Took (b).
+
+## 30 Dec: the last month's free days, asked of the broker again (RB-1181)
+`python -m desk.backfill AGAIN`, decided on his standing ruling ("always go with recommended").
+Free means any source not in `audit.BROKERS`. A day the broker refuses or answers with no bar is
+kept as settled; a gateway away or silent, pacing, an unreadable answer, or a broker bar the store
+refuses is named and asked again next run (the other option, settling those too, would lose days
+for a passing fault). The broker-silence ruling handed to this run: already on main, nothing built.
+
+**30 Dec, the held data-quality-broker-silence box:** decided on his standing ruling ("always go
+with recommended"). Options: (a) a lane reopens the fix now, though its claim gap lists
+docs/FAILURE_PATTERNS.md; (b) runner ops: the coordinator writes the pattern-15 twin line naming
+`desk/backfill.py` on main, then the box's files become desk/backfill.py and
+tests/unit/test_backfill.py and the fix is reopened from 1b68873b. Took (b): nothing reopened here.
+
+**30 Dec, data-night-tickets-copies-with-dividends-first:** the copies of the night's ticket lines
+are asked after those lines are kept and before they are called final; a line whose copy was
+refused or not kept is named "not final". A ticket fund that is not a line of the night keeps its
+copy in the later stage. Options: ask it early too (rejected: the final count is of night lines).
+The London funds' judging moved to lab/universe_london.py (lab/universe.py had its third fix in two
+days, so it had to get shorter); the archive is still asked only from lab/universe.py, the writer.
+
+## 30 Dec: the night counts what of the last thirty sessions is still to be asked (RB-1181)
+"The broker's" means `audit.BROKERS`, as `backfill AGAIN` reads it, so the count and the asking
+agree (the other option, live IBKR only, would count the old desk's broker bars as free). It only
+says: green and red are unchanged. The broker-silence ruling handed again, under his "always go
+with recommended": already on main (pattern 15's twin line, its test), so nothing was built.
+
+## 30 Dec: data-quality-broker-silence needs no rebuild; the night's final words
+His standing ruling: "please always go with recommended to avoid waiting for me to attend". Options: (a) rebuild from 1b68873b in desk/backfill.py; (b) record it met: #3053 built it and pattern 15's twin line naming desk/backfill.py is on main. Took (b); no code changed for it.
+Final words (data-night-final-words-have-their-own-home): a desk line the night does not list is judged from the live store alone, named after the night's own, and left out of the count "X of N lines of the night". No price is asked for it.
+
+## 31 Dec: tickets' lines the broker missed (data-night-tickets-lines-missed-are-asked-again-before-final)
+Decided on his standing ruling ("always go with recommended"). Options: (a) wait for the end-of-night
+retry alone; (b) ask the tickets' and desk rules' missed lines once more straight after the first pass
+over them, inside the night's asking seconds, the end-of-night retry unchanged. Took (b).
+data-quality-broker-silence (the runner's ruling line, "held back ... waits on operator"): nothing to
+build. The pattern-15 twin naming `desk/backfill.py` is on main, and so is the fix (#3053, 0aa80ac5f),
+so 1b68873b (a doc-line branch commit) is not reopened.
+
+## 31 Dec: the tickets' lines carry their source check when they are said final (RB-1215)
+It counts the night's own tickets' lines, the ones the night asks for, with the whole night's
+check unchanged at the end. A desk line the night does not list is named in the final words but
+not counted here: the night never asks for it (the other option, counting it, would read red for
+a line nobody asked). The check is said before the broker's late re-ask, so it can read red and
+the night's end green. It is said even on a night with no broker, where it reads red.
+The held data-quality-broker-silence ruling was handed again, under his "always go with
+recommended": already recorded on 30 Dec as needing no rebuild, so nothing was built.
+
+## 31 Dec: the research list's free days are asked again (RB-1181)
+`python -m lab.source_audit AGAIN` is `backfill.again` over the research list; the copies with
+dividends in are left to the archive (the other option, asking them too, would ask for a price the
+broker does not give in that form). The broker-silence ruling handed again, under his "always go
+with recommended": already on main, so nothing was built.
+
+## 31 Dec: the night asks again about a traded line's dollar day nobody traded (RB-1108)
+"In dollars" is: not traded, not the broker's, and over the traded days either side by more than
+half the pound's rate (the other option, the audit's whole-rate test, leaves out leveraged lines,
+the five times Nasdaq fund among them). A day is stopped only when the broker's answer starts
+before it and lacks it. The ruling handed with this card, under his "always go with recommended"
+("held back: data-quality-broker-silence waits on operator"): its claim gap is the runner's and
+coordinator's to close (a `docs/FAILURE_PATTERNS.md` twin line naming `desk/backfill.py`, then
+`desk/backfill.py` and `tests/unit/test_backfill.py`, the fix reopened from 1b68873b); nothing of
+it is in this change.
+
+## 31 Dec: the daily price check stops at its own time (data-daily-price-check-stops-at-its-time)
+It asks for 600 s (`quality.RECORD_SECONDS`), then names every line not asked and reads red. Options:
+the monitor's whole 1500 s (leaves the hourly job too little beside the monitor); 600 s (27 s a line
+for 22 lines). Took 600 s, on his standing ruling "always go with recommended". An ask already begun
+is not cut short.
+The ruling handed again on data-quality-broker-silence ("held back: data-quality-broker-silence waits
+on operator"; "always go with recommended"): already on main (pattern 15's twin line names
+`desk/backfill.py`), so nothing is reopened.
+
+## 31 Dec: the night says how far a London copy's day moved (data-night-says-how-far-a-london-dividend-price-moved)
+Each day named for a copy not kept carries its move less the broker's, in parts of a hundred, two
+places, signed. The limit and which copies are kept are unchanged. The ruling handed again, under his
+standing ruling "always go with recommended" ("held back: data-quality-broker-silence waits on
+operator"): already met on main (pattern 15's line names `desk/backfill.py`); nothing reopened.
+
+## 31 Dec: a paying London fund's copy is the desk's own price (data-paying-london-fund-kept-at-own-price-with-dividends)
+`lab/universe_payers.py`: each day's four figures of the desk's own price, times the archive's close
+with dividends in over its plain close. The desk's price is every kept bar, not the broker's alone
+(the card: "the desk's own price of each day"); the check still compares with the broker's only. The
+plain ask is outside the night's count. The ruling handed again, under his standing ruling "always
+go with recommended" ("held back: data-quality-broker-silence waits on operator"): already met on
+main (pattern 15's line names `desk/backfill.py`); nothing reopened.
+
+## 31 Dec: newest bars before older history (data-store-fill-newest-bars-before-older-history)
+Ruled on his standing words, "always go with recommended". Options: sort what is owed (chosen:
+newest first, so a batch also takes them first) or only the chosen batch's asks (refused: the
+newest asks would still miss the batch). The data-quality-broker-silence line handed to this run:
+"claim gap ... the coordinator writes the pattern-15 twin line naming `desk/backfill.py` on
+main": already on main (pattern 15 names it, test_backfill.py pins it); nothing built.
+The card's test file name held `_new`, which the sprawl guard refuses, so the train went red. Options:
+the test under the same name in `tests/unit/test_store_fill_batches.py` (chosen) or loosen the guard
+(refused: his alone). The box's `check:` needs repointing there by a seat.
+
+## 31 Dec: the night names and times its dollar days' mend (data-night-names-and-times-its-dollar-days-mend)
+`lab/universe.py`'s `_timed` now names each closing stage as well as timing it, so the source audit
+is named when it starts and not after the lines the broker missed.
+The ruling handed again, under his standing ruling "always go with recommended" ("held back:
+data-quality-broker-silence waits on operator"): already met on main (pattern 15's line names
+`desk/backfill.py`); nothing reopened.
+
+## 31 Dec: the hourly table names a recorded move not held (data-hourly-table-names-a-recorded-move-not-held)
+A recorded move whose day holds no bar cannot be compared. Options: leave it out of the row, or
+count it beside the row as "not known" (chosen: a short database must not read as agreeing).
+The ruling handed again under his standing ruling "always go with recommended" (the broker-silence
+gap): already met on main, pattern 15 names `desk/backfill.py`; nothing reopened.
+
+## 31 Dec: the dollar days' repair counts its lines (data-night-names-the-dollar-day-repair-as-its-own-stage)
+#9313 had already named and timed the repair; the count of lines was still missing. It is now a
+counted stage "dollar days" inside the mend; #9313's named stage and test stay (its box names it).
+The ruling handed again, under his standing ruling "always go with recommended" ("held back:
+data-quality-broker-silence waits on operator"): met on main already (pattern 15 names
+`desk/backfill.py`); nothing reopened.
+
+## 31 Dec: a batch sized at 400 pages a minute (data-store-fill-batch-sized-at-the-pace)
+Options: keep 60, or 400, below every full batch of 30-31 Dec (chosen). No guard moves. The
+broker-silence ruling handed again, his "always go with recommended": already met on main.
+
+## 31 Dec: an archive day about double or half (data-archive-double-day-judged-in-its-own-home)
+Judged in `desk/bars_double.py`: at least 1.8 times, or under, both held days, which agree within a
+quarter; an archive day, a line not geared, no split or move on record, no day given beside it near
+it. A day held soundly and answered so again is a note, not a fault (chosen over a fault each
+round). The old test's 3x fund's worst day now uses a geared line: on a plain one it is refused.
+The ruling handed again under his standing ruling "always go with recommended" (the broker-silence
+gap): already met on main, pattern 15 names `desk/backfill.py`; nothing reopened.
+
+## 31 Dec: a tickets' copy a session short is asked again (data-night-asks-again-for-a-short-dividend-price)
+The archive's first answer is kept on disk and read back, so a plain second ask would return the
+same short copy. Options: delete the kept answer (refused: raw data stays), or keep the second in a
+folder of its own, `archive/again/<moment>` (chosen). A copy refused at the first ask and holding
+no last session is asked once more too. The ruling handed again under his standing ruling "always
+go with recommended" ("held back: data-quality-broker-silence waits on operator"): already met on
+main (pattern 15 names `desk/backfill.py`); nothing reopened.
+
+## 1 Jan: an ask the broker never heard is no refusal (data-audit-takes-an-unheard-ask-for-no-refusal)
+The store audit reads the kept words: "not asked" or "not heard" clears no day; a true refusal kept
+for the same day, before or since, still does. Left out: copies with dividends in (the desk's own
+tag) and the reference series. Options for the series: read the archive's names for them, as the
+card says (refused on the train: UNI-06, a fact is never read from a ticker's name); import the
+research list (refused: desk/ may not import lab/); record them in the master,
+`lines.ARCHIVE_SERIES` (chosen). Found, not fixed: `lab/universe.py` still types the same list; a
+test holds the two equal until it reads the master's (the file was held by another session).
+The ruling handed again under his standing ruling "always go with recommended" ("held back:
+data-quality-broker-silence waits on operator"): already met on main (pattern 15 names
+`desk/backfill.py`); nothing reopened.
+
+## 1 Jan: every free day the broker was asked for keeps its words (data-night-keeps-the-refusal-for-every-day-the-archive-fills)
+The night kept the broker's words for the last session only, though it asks thirty days back
+(`history.RECENT`). Now each earlier day of that ask held from a free source keeps them, under the
+source it is held from; a broker not asked or not heard explains no earlier day. Options for a
+pacing or unreadable answer: no words, or its own words (chosen: it was heard, the last session
+already has them, and `desk.backfill.again` still asks those days again). The ruling handed again
+under his standing ruling "always go with recommended" ("held back: data-quality-broker-silence
+waits on operator"): already met on main (pattern 15 names `desk/backfill.py`); nothing reopened.
+
+## 1 Jan: the London gilt fund is kept with its dividends in (data-london-gilt-fund-dividends-kept)
+IGLT joins `LONDON_ADJUSTED`, through the same checks. The ruling handed again under his standing
+ruling "always go with recommended" ("held back: data-quality-broker-silence waits on operator"):
+already met on main (pattern 15 names `desk/backfill.py`); nothing reopened.
+
+## data-night-leaves-out-first-days-kept-in-dollars (RB-919)
+
+Ruling by his standing rule "always go with recommended" (13 Nov), taken for the operator. Options:
+(a) widen the traded-line pass to every plain pound line, rule unchanged; (b) a further pass after
+it over every plain pound line the store holds that the repair module's judge
+(`store_repair.dollar_stretches`) finds kept in dollars, with an unpriced day withdrawn. Chosen (b):
+the card says the traded-line rule keeps its own, and the judge that names ICDU's first days is the
+repair module's, not `_in_dollars` (which needs traded neighbours, so it names none here).
+Consequence: a day the broker answers without a price, by an empty answer or a refusal that is not
+a failure to reach it, is withdrawn (row kept); an unreached refusal leaves it and it is named.
+Seen failing: the named test red on main at 5995f245e (ICDU 20 and 23 Nov 2015 still read) and red
+again with the withdrawal rule switched off; green with it. Sibling night-stage tests still green.
+
+## 1 Jan: the desk's two London funds on the research list; data-quality-broker-silence closed
+Ruling on his words "please always go with recommended to avoid waiting for me to attend". The
+held claim gap of data-quality-broker-silence needs nothing more: on main the pattern-15 twin line
+already names `desk/backfill.py`, its test stands in `tests/unit/test_backfill.py` and PLAN has the
+box ticked, so no code is reopened from 1b68873b. VUAG and EQQQ join `BROADS` as the master's own
+lines (RB-1219). Options: a list of their own, or beside the other London funds; took the latter.
+
+## 1 Jan: a refused line keeps the words for every free day (data-keeper-keeps-the-refusal-for-every-day-the-archive-fills)
+A refusal now explains every day of the archive's answer held from a free source. A broker that
+answered with bars explains the newest day only, as before. Options for that second case: every
+older day too, or the newest alone (chosen: the card names a refusal). The ruling handed again
+under his standing ruling "always go with recommended" ("held back: data-quality-broker-silence
+waits on operator"): already met on main (pattern 15 names `desk/backfill.py`); nothing reopened.
+
+## RB-854: a stretch given whole that leaves and comes back over three times (data-stretch-given-whole-that-comes-back-is-refused)
+Ruling taken under his standing ruling "always go with recommended". Options: refuse every
+day of such a stretch (chosen), or keep the stretch and name it as a fault. Refused, because the
+store must not hold a price in the wrong unit; the stretch is named as a fault, nothing is made up.
+Rule (`desk/bars_parts.py`, `over_given` and `Written.stretched`): a run of days in one unit (each within
+three times of the next) in one write is refused when it is over three times off the day before
+it, comes back to within three times of that day, has an excused day (split, move, requote) on
+neither end, and has fewer days than the rest of the write. Excused days and closes of zero or
+less end a run. A lone bad day is judged as before. Seen failing at 5cda29b26: the nine-day
+stretch kept all nine (`test_a_stretch_given_whole_that_leaves_and_comes_back_over_three_times_is_never_kept`,
+case `nine`). Not covered, left to the row: a stretch at the very start of a line, and days
+already held.
+The runs are found once per write (`Written.stretched`): judging each day by walking its run again
+was quadratic, and the deep store test took 538 s on this PC against a 200 s ceiling.
+
+## 1 Jan: data-quality-broker-silence, handed again
+Decided on his standing ruling ("always go with recommended"). The pattern-15 twin line naming
+`desk/backfill.py` is on main and `test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it`
+passes, so the reopening from 1b68873b has nothing left to build.
+
+## 1 Jan: one word withdraws the hundredfold days in pounds (data-hundredfold-there-and-back-is-withdrawn-by-one-step, RB-854)
+`store_repair.py HUNDREDFOLD [WRITE]` reads every line the store holds, asks no source, and withdraws
+from each pound line the stretches of at most five days that stand 80 to 125 times off both sides,
+which agree, and are not on a recorded split, move or quote change, or the day after one. Written
+only when told WRITE; each day told, the rows kept. It ends by saying how many moves over three times
+are still read, and on how many lines. Options and choices: the finder is `store_withdraw.strays`,
+now given its gap, side agreement and run length as parameters (its old defaults unchanged), so no
+second finder; a dollar line is not withdrawn; a geared line is counted but not withdrawn; a dry run
+counts the moves as they would stand after the step. Not yet covered by a test: the day-after-move
+exclusion and the rule that a stretch stands further from the line's middle close than its sides
+(no store the test fixture builds reaches it); both stay in the code as the box states them. His
+words, the box: "One step withdraws every short hundredfold that leaves and comes back in a pound
+line, and counts the other jumps for a person".
+
+## 1 Jan: the hourly table names every impossible jump (data-hourly-table-names-every-jump-on-a-watched-line)
+"Watched" is read as every line the table is given (the polled lines, traded ones among them), not only
+`lines.WATCHED`, which would leave out the traded lines the box is about. Options: cap the row at a few
+names (rejected: the box says every day); the row now grows with the count. Same session, the ruling on
+data-quality-broker-silence ("always go with recommended"): the pattern-15 twin line naming
+`desk/backfill.py` is on main and the 12 Dec note found nothing left to build from 1b68873b, so no
+file of it changed.
+
+## 1 Jan: the night asks how far back the free prices go (RB-1035)
+The night asks when depth.json is absent, unreadable or over 30 days old. A kept answer in which
+the broker told no first day at all is asked again the next night and said in the night's words.
+Options: keep it 30 days (a gateway down one night would mark pages short for a month) or ask
+again; took the second, by his words "please always go with recommended to avoid waiting for me
+to attend". The gap of data-quality-broker-silence is already recorded closed above.
+
+The night calls `lab.depth`'s command through `lab/depth_due.py`, loaded by name as `stand` does:
+an import line put the ladder's folds under the research list and lost every rung (unit red on
+#9490). Options: move the folds' YEARS (another lane's file) or load by name; took the second,
+same standing words.
+
+## 1 Jan: a history given whole, its first dollar days (data-history-given-whole-first-days-refused)
+By his standing words "please always go with recommended to avoid waiting for me to attend". Taken
+over from 02b77497d, whose read-only trial on the store's 369 plain pound lines showed that "the
+unit of the more days" with no limit refuses 409,526 of 2,006,027 days (one true fall the size of
+the pound's rate, ADM 14 July 2022, drops a whole side). Options: no limit; a stretch of at most
+`BLIP` (20) days is refused and a longer one shows the line's unit; 5 days. Took `BLIP`: 2,192 days
+refused on a first fill. Cost: a longer dollar stretch is kept, as before. The judging is in
+`bars_pound.in_dollars`; the writer words its own refusal, so `bars_refused.py` is unchanged. The
+older checks plant dollar days as rows held from before the check (`planted`, one home in
+`test_store_repair.py`). The data-quality-broker-silence ruling in the brief is already closed above.
+
+## 1 Jan: the night's data line says how many London funds answer (RB-1219)
+The count is the London funds command's own first line, run inside the night on the same store; a
+refusal or a store it cannot read says "could not tell" with why, and the night carries on. To stay
+under the file cap, `_held` was folded into its three callers and some docstrings shortened. The
+data-quality-broker-silence ruling under his words "always go with recommended" was handed again:
+the pattern-15 twin line is on main and the 12 Dec note left nothing to build, so nothing changed.
+
+## 1 Jan 2027: the owed rolls are made before the fetch (data-store-fill-builds-every-owed-roll)
+Decided on his standing ruling ("always go with recommended"). The owed rolls ask the broker
+nothing, so they are outside the page cut and made first, in at most half the batch's time; those
+not reached are tried again after the fetch. A slow one rests its line and the asking goes on,
+but no roll follows it that batch (the writer was held), as before.
+The data-quality-broker-silence ruling (reopen from 1b68873b in `desk/backfill.py`) needs no change:
+main already refuses a silent gateway's day (`backfill._broker` catches `OSError`, which holds
+`TimeoutError`; `test_backfill.py` drives it), and the box is no longer in the plan.
+
+## 1 Jan 2027: dollar days held first give way to the pound days (data-held-dollar-days-give-way-to-more-pound-days)
+Decided on his standing ruling ("always go with recommended"), the card's own rule: where the days
+one write gives agree among themselves and outnumber the held days standing apart from them by the
+pound's rate, and those held days are not the broker's, the held days are withdrawn and named
+("FAULT ... in dollars, outnumbered by the N pound days given beside it: withdrawn, still stored"),
+their rows kept. The judgement is desk/bars_outnumbered.py, the writer's withdrawal runs in the
+round before the given days are judged (desk/bars.py `_in_unit`).
+Choices taken: the held days read are the nearest 21 either side, not withdrawn (BLIP + 1), read
+with their held flag cleared, so a run shows its unit only by its length, as the judge already
+does for a run over BLIP; a tie withdraws nothing; a recorded split, move or change of quote on
+either side, a geared or other-currency line, the broker's held days, and no stored pound rate are
+judged as now. A write split into two writes (an archive write over the broker's days) is judged
+per write: a known limit, not yet seen in the store.
+Blind reviews (BLOCK on ccde4b3, then 87204f4): held days inside a write's span are read too.
+Count alone picked the side, so a longer dollar write withdrew true pound days. Decided on his
+standing ruling: a held day is withdrawn only where its close is above the nearest given close (a
+pound buys more than one dollar, so dollar figures are the higher); else judged as before.
+
+A store read cut at its time (`desk/store_fill.py`, 1 Jan 27): said by name as a FAULT, what was held before stands, a kept hole stays owed; the first look cut asks nothing. Options: end the pass with the error (rejected: the batch landed is lost); taken: name and go on. His words: "always go with recommended".

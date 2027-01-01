@@ -14,11 +14,10 @@ from pathlib import Path
 from typing import NamedTuple
 
 from desk import bars as desk_bars
-from desk.lines import LINES, STUDIED, Line
 from desk.spans import EPOCH
-from lab import grid_search, history_bars, search_waves, universe
-from lab.grid_search import LEG, Priced, Searched, day_of
-from lab.worlds import YEAR
+from lab import grid_search, history_bars, search_waves
+from lab.grid_search import Priced, Searched, day_of
+from lab.grid_search import find as find
 
 
 class Best(NamedTuple):
@@ -37,8 +36,7 @@ class Best(NamedTuple):
 def best(found: Searched, bars: Sequence[Priced], n: int) -> tuple[Best, ...]:
     """The n highest yearly returns of the search's rows; unfigured rows left out."""
     last = len(bars) - 1
-    hold = float(bars[-1].close) / float(bars[0].open) * (1 - LEG) ** 2
-    holding = hold ** (YEAR / len({day_of(b) for b in bars})) - 1
+    held = search_waves.holding(bars)
     figured = [r for r in found.rows if r.yearly is not None and r.fall is not None]
     ranked = sorted(figured, key=lambda r: r.yearly or 0.0, reverse=True)[:n]
     return tuple(
@@ -50,7 +48,7 @@ def best(found: Searched, bars: Sequence[Priced], n: int) -> tuple[Best, ...]:
             sum(1 for t in r.trades if t[1] is not None),
             sum((last if sold is None else sold) - bought for bought, sold, *_ in r.trades)
             / len(bars),
-            holding,
+            held,
             found.tried,
         )
         for r in ranked
@@ -128,8 +126,7 @@ def family_page(
     unseen: dict[tuple[tuple[int, ...], str], float | None] = {}
     later_hold: float | None = None
     if later and top:
-        hold = float(later[-1].close) / float(later[0].open) * (1 - LEG) ** 2
-        later_hold = hold ** (YEAR / len({day_of(b) for b in later})) - 1
+        later_hold = search_waves.holding(later)
         file = folder / f"{stem}-later.jsonl"
         tried = grid_search.search(family, later, [b.setting for b in top], file)
         unseen = {(r.setting, r.stop): r.yearly for r in tried.rows}
@@ -172,23 +169,6 @@ def write_every(
     out = folder / f"{symbol}{span}-every-family.txt"
     out.write_text("\n\n".join(pages) + "\n", encoding="utf-8")
     return out
-
-
-def find(name: str) -> Line:
-    """The line a typed name means: any case, `.L` for London, else New York's first."""
-    base = name.upper()
-    london = base.endswith(".L")
-    base = base.removesuffix(".L")
-    sets: list[Sequence[Line]] = [universe.SP500, universe.NASDAQ100, universe.MIDCAP400]
-    sets += [universe.SMALLCAP600, universe.RUSSELL, universe.FTSE350, universe.ETFS]
-    sets += [universe.BROADS, universe.UNIVERSE, universe.WATCHLIST, STUDIED, LINES]
-    every = [each for one in sets for each in one]
-    kinds = ("LSE",) if london else ("US", "LSE")
-    for venue in kinds:
-        for each in every:
-            if each.symbol == base and each.venue == venue:
-                return each
-    raise ValueError(f"{name}: no line of that name is held, watched or on the research list")
 
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:

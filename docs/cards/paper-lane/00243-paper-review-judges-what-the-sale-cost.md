@@ -1,0 +1,12 @@
+- [x] **URGENT The review of a closed paper trade judges what its sale cost against the cost model, and says only the risk of the trade is left unchecked** Part of RB-795.
+  Must be true: a sale filled further below its price than the cost model's spread and slippage for that line is told broken, "cost over model", whatever it made, in its own message and the week's count alike. A rule's sale is priced at the close it was decided on, kept in the desk's story of each order; a stop's at the level kept for that stop, on the model's stop leg. Held overnight, the price is the lower of that and the day's opening price in the saved bars: a gap at the open is never called a cost. An intraday rule's sale uses its own bar's close alone, at the quoted spread where the line has one. The closing order's fills are added together; a dear buy and a dear sale give the cause once. Where a price, level, line or needed opening is not kept, the sale is not judged and today's words stay. Where buy and sale were both judged, the message says only that the risk of the trade is not checked.
+  Seen failing: on main at 9db474178 a dear sale is told "rules kept; the sale's cost and limits not checked", and the week counts it kept.
+  Done when: the named test, through the desk's own evening step, finds a dear sale and a dear stop broken in the review and the week, and a fair sale, a fair stop and a gap under each kept.
+  Not here: the risk of a trade. The code's one limit on it works only when a buy is sized from bars, and no desk buy is; judging by it would break trades the gate allows. That is the operator's to decide. No limit, order, stop or gate changes.
+  For the builder: the evening message holds no bars, so the evening step hands the week's count the same opening-price reading the review uses. This adds a judgement, so the title starts with feat. The evening reviews module had repeated fixes: fold inside it, so it ends no longer. The lane's notes are at their line limit: fold an old entry.
+  {id: paper-review-judges-what-the-sale-cost; outcome: fl; goal: enabler; files: desk/trade_review.py, desk/running_reviews.py, desk/running_say.py, desk/messenger.py, tests/unit/test_trade_review_sale.py; evidence: his-2026-12-25; check: tests/unit/test_trade_review_sale.py::test_a_sale_dearer_than_the_model_is_broken_for_cost_and_a_gap_at_the_open_is_not;
+      row: RB-795;
+      priority: urgent;
+      risk: money;
+      size: S;
+      model: opus}

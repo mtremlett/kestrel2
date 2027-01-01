@@ -463,6 +463,20 @@ def _three_day(
     return _called(grid_connors.three_day_high_low(p.high, p.low, p.close, settings, p.whole))
 
 
+def _two_day_rsi(
+    p: grid.Prices, settings: Sequence[tuple[int, ...]]
+) -> tuple[grid.Bools, grid.Bools]:
+    """Two-day RSI dip: (RSI to buy under, exit days)."""
+    return _called(grid_connors.two_day_rsi(p.close, settings, p.whole))
+
+
+def _percent_b(
+    p: grid.Prices, settings: Sequence[tuple[int, ...]]
+) -> tuple[grid.Bools, grid.Bools]:
+    """Percent b dip: (low point, run days, high point)."""
+    return _called(grid_connors.percent_b(p.close, settings, p.whole))
+
+
 def _tenths(rule: Family, at: int) -> Family:
     """A family whose setting number `at` is a decimal: the search lists it in tenths."""
 
@@ -498,6 +512,8 @@ FAMILIES: dict[str, Family] = {
     "williams_r": grid.williams_r,
     "connors_double_7": _double_seven,
     "connors_three_day_high_low": _three_day,
+    "connors_rsi2": _two_day_rsi,
+    "connors_percent_b": _percent_b,
     "roc": _roc,
     "ichimoku": _ichimoku,
     "parabolic_sar": _sar,
@@ -555,6 +571,17 @@ def family(
     return [
         {s: _stopped((enter[n], stay[n]), p, s) for s in STOP_BLOCKS} for n in range(len(settings))
     ]
+
+
+def under_stops(
+    bars: Sequence[Bar | Timed], rules: Sequence[tuple[grid.Bools, grid.Bools]]
+) -> list[dict[Overlay, Decided]]:
+    """Each already worked rule's trades under each of his stops, from the fast engine."""
+    try:
+        p = grid.prices(bars)
+    except grid.TooClose as fault:
+        return [dict.fromkeys(STOP_BLOCKS, str(fault)) for _ in rules]
+    return [{s: _stopped(rule, p, s) for s in STOP_BLOCKS} for rule in rules]
 
 
 def _nights(cell: Cell, bars: Sequence[Bar]) -> tuple[Trade, ...]:

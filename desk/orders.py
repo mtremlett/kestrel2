@@ -63,11 +63,14 @@ moves = daily_moves  #: the daily returns the correlation gate reads (orders_par
 GAP_LOSS = Decimal("0.05")
 #: RB-888: a buy's price older than this many bars of its line is refused, a sale's told
 STALE_BARS = 2
-
-
 #: His 22 Dec ruling (NORTH_STAR T8, root-blocker row 633): the five buy one share a line, on a
 #: buy decided on this session or later; an earlier buy keeps the size its room gave it.
 ONE_SHARE_FROM = date(2026, 12, 22)
+#: The most lines held at once with real money (his 13 Nov ruling); on paper four times that
+#: (his 27 Dec, RB-1043), still a fifth of the capital a line. The one send holds any broker but
+#: the paper ones to the five (book._lines_held).
+REAL_MONEY_LINES = HOLDINGS
+PAPER_LINES = 4 * REAL_MONEY_LINES
 
 
 @dataclass(frozen=True)
@@ -95,11 +98,15 @@ class Settings:
     #: share of the capital; a buy that would take it past is refused.
     open_risk: Decimal = Decimal("0.03")
     holdings: int = HOLDINGS  #: the parts the capital is cut in; one line's room is a part
-    lines: int = HOLDINGS  #: the most lines held at once: the desk's five, the zoo's own twenty
+    lines: int = PAPER_LINES  #: the most lines held at once, the desk's and the zoo's own
     fees: Schedule | None = None  #: the broker's fees a buy is sized under; None is today's (FEES)
     #: His 22 Dec (root-blocker row 633): the most shares of one line a buy holds it to, held
     #: shares counted; None sizes by the room alone.
     shares: int | None = None
+    apart: tuple[str, ...] = ()  #: lines a buy stands apart from, held or not: the holding's
+    #: The desk's one capital, all three sides' together (his 29 Dec, no borrowing), set by the
+    #: day's one send: book._within_pot holds a buy to it; None checks nothing.
+    pot: Decimal | None = None
 
     def __post_init__(self) -> None:
         if not self.capital.is_finite() or self.capital <= 0:
@@ -126,6 +133,10 @@ def _whole(kind: str, order_id: str, shares: int) -> None:
         raise ValueError(f"{kind} {order_id}: {shares} is not a number of whole shares")
 
 
+#: how old a live price was when it was read, from the end of its bar, and that bar's width
+Aged = tuple[timedelta, timedelta]
+
+
 @dataclass(frozen=True)
 class Order:
     """An order to buy, at the price and rate it was sized at. Its stop is set before it
@@ -141,15 +152,23 @@ class Order:
     session: date | None = field(default=None, kw_only=True, compare=False)
     #: The live price when the order is sent (R-RUNNER-407); None where none was read.
     market: Decimal | None = field(default=None, kw_only=True, compare=False)
+    #: How old that live price was (RB-789), for the gate; None where its reader told no age.
+    aged: Aged | None = field(default=None, kw_only=True, compare=False)
     #: A limit order's price; None is a market order, as every order is today.
     limit: Decimal | None = field(default=None, kw_only=True)
     #: The limits size() cut its shares by; None on an order made any other way.
     sized: Sizing | None = field(default=None, kw_only=True, compare=False)
+    #: The pounds the holding's full sizing (balanced.py) allows this buy: the line's fifth and the
+    #: open-risk cap do not apply to it; None for every other buy, which keeps both.
+    full_pounds: Decimal | None = field(default=None, kw_only=True, compare=False)
+    at_close: bool = field(default=False, kw_only=True)  #: fills at the close, not at once: RB-1034
 
     def __post_init__(self) -> None:
         _whole("order", self.order_id, self.quantity)
-        if self.limit is not None and self.limit <= 0:
-            raise ValueError(f"order {self.order_id} on {self.line.symbol}: limit {self.limit}")
+        if self.limit is not None and (self.limit <= 0 or self.at_close):
+            why = ", but an order for the close takes no limit" if self.at_close else ""
+            name = f"order {self.order_id} on {self.line.symbol}"
+            raise ValueError(f"{name}: limit {self.limit}{why}")
         if self.quantity <= 0 or not 0 < self.stop < self.price:
             raise ValueError(f"order {self.order_id}: needs shares, and a stop below its price")
         #: pounds per unit, so never over 1 (dollars per pound), and a pound is exactly 1
@@ -293,6 +312,8 @@ def size(
     level: Decimal | None = None,
     bars: Sequence[Bar] | None = None,
     risk: Decimal = RISK,
+    full_pounds: Decimal | None = None,
+    part: Decimal = Decimal(1),  #: the share of the room the buy may fill
 ) -> Order:
     """The most whole shares whose cost, with the shares already held, fits the line's room (fx:
     pounds per unit of the line's currency; held: book.positions), and the stop, for a buy. A live
@@ -305,18 +326,17 @@ def size(
     order_id = order_id_of(decision)
     stop = stop_of(line, price, market, level, order_id, bars)
 
-    def order(quantity: int) -> Order:
-        return Order(order_id, line, quantity, price, fx, stop, session=decision.day, market=market)
-
+    base = Order(order_id, line, 1, price, fx, stop, session=decision.day, market=market)
+    base = replace(base, full_pounds=full_pounds)
     if market is not None:
-        _above_stop(replace(order(1), stop=stop_of(line, price, None, level, order_id, bars)))
+        _above_stop(replace(base, stop=stop_of(line, price, None, level, order_id, bars)))
 
     #: R-RUNNER-535: shares are counted at the dearer of the signal's price and the live one, so a
     #: gap up never makes a holding cost more than its room.
     counted = max(price, market or price)
-
-    space, fees = room(line, settings), settings.fees
-    fits = most(space, counted * fx, lambda n: cost(replace(order(n), price=counted), fees))
+    space, fees = (room(line, settings) if full_pounds is None else full_pounds), settings.fees
+    space *= part
+    fits = most(space, counted * fx, lambda n: cost(replace(base, quantity=n, price=counted), fees))
     if fits == 0:
         raise Refused(f"{order_id}: one share costs more than the room of {space} pounds")
     at_risk = None if bars is None else risk_cap(risk, settings, counted - stop, fx)
@@ -325,7 +345,7 @@ def size(
     fits = min(cap for cap in (fits, at_risk, liquid, settings.shares) if cap is not None)
     if fits <= already:
         raise Refused(f"{order_id}: {already} shares held leave no room for more")
-    bought = replace(order(fits - already), sized=sized)
+    bought = replace(base, quantity=fits - already, sized=sized)
     gate(bought, settings, held, traded=traded)
     return bought
 
@@ -386,6 +406,7 @@ def is_intraday(order_id: str) -> bool:
 
 
 BUYBACK = "buyback"  #: the strategy name of a short line's buy-back to flat (day._buy_back)
+BALANCED_WORD = "balanced"  #: the plain four-asset holding's strategy word (balanced, RB-1008)
 
 
 def strategy_of(order_id: str) -> str:
@@ -448,6 +469,15 @@ def _within_five_times(order: Order, settings: Settings, five_times: Decimal | N
         )
 
 
+def _room_named(order: Order | Sale, settings: Settings, limit: Decimal) -> str:
+    """The room a buy is over, named: the holding's own free cash (full_pounds), else the line's
+    fifth, or 2 in 100 of the capital for a five-times line."""
+    if isinstance(order, Order) and order.full_pounds is not None:
+        return f"the holding's free cash of {limit}"
+    share = "2%" if order.line.leverage >= FIVE_TIMES else "a fifth"
+    return f"{share} of the capital of {settings.capital}"
+
+
 def gate(
     order: Order | Sale,
     settings: Settings,
@@ -488,12 +518,12 @@ def gate(
         raise Refused(f"{order.order_id}: {len(held)} holdings already, at most {settings.lines}")
     whole = replace(order, quantity=order.quantity + held.get(symbol, 0))
     _liquid(whole, traded, order, settings, five_times)
-    if (pounds := cost(whole, settings.fees)) > room(order.line, settings):
-        share = "2%" if order.line.leverage >= FIVE_TIMES else "a fifth"
+    limit = room(order.line, settings) if order.full_pounds is None else order.full_pounds
+    if (pounds := cost(whole, settings.fees)) > limit:
+        why = _room_named(order, settings, limit)
         raise Refused(
             f"{order.order_id}: {pounds} pounds for {whole.quantity} shares, counted "
-            f"{order.line.leverage} times for what it controls, is over {share} of the "
-            f"capital of {settings.capital}"
+            f"{order.line.leverage} times for what it controls, is over {why}"
         )
     _within_open_risk(order, settings, at_risk)
     return None
@@ -510,15 +540,10 @@ def _stale(order: Order | Sale, age: timedelta | None, bar: timedelta | None) ->
     )
 
 
-def _fresh(order: Order, age: timedelta | None, bar: timedelta | None) -> None:
-    """Refuses a buy whose price is stale (_stale), naming the line, the age and the bar."""
-    if stale := _stale(order, age, bar):
-        raise Refused(stale)
-
-
 def _priced(order: Order, age: timedelta | None, bar: timedelta | None) -> None:
     """Refuses a buy whose price is stale, at or under its stop, or far from the market."""
-    _fresh(order, age, bar)
+    if stale := _stale(order, age, bar):
+        raise Refused(stale)
     _above_stop(order)
     _near_market(order)
 

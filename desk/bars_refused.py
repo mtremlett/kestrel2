@@ -9,7 +9,8 @@ from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any
 
-from desk.bars_parts import over_given
+from desk.bars_double import about_double
+from desk.bars_parts import Written, over_given
 from desk.bars_schema import Source
 from desk.bars_units import LEAP, NEIGHBOUR, refusal
 from desk.lines import Line
@@ -24,7 +25,7 @@ def judged(
     bar: Bar,
     source: Source,
     given: frozenset[int],
-    order: Sequence[tuple[int, Decimal, bool]],
+    order: Written,
     row: tuple[Any, ...] | None,
 ) -> tuple[str, bool]:
     """A daily bar's refusal named by line and day ("" when it is kept), and whether it is a
@@ -36,9 +37,17 @@ def judged(
     why = refusal(held, line, key, at, bar, source, given)
     if not why and over_given(order, at, bar.close):
         why = "in another unit from the days given beside it"
+    double = not why and about_double(held, line, key, at, bar.close, source, order)
+    if double:
+        why = "about double, or half, both the days held either side"
     if not why:
         return "", False
     told = f"{line.symbol} on {line.venue}: {bar.day} from {source.value} is {why}: not kept"
+    if double:  # a re-answer of a day held soundly is noted, no fault
+        sound = row is not None and not about_double(
+            held, line, key, at, Decimal(row[4]), source, ()
+        )
+        return told, sound
     alone = len(order) == 1 or over_given(order, at, bar.close)
     return told, source is Source.ARCHIVE and alone and _reanswered(held, key, at, bar.close, row)
 

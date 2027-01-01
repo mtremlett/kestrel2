@@ -128,7 +128,8 @@ def test_a_strategy_every_rung_passes_reads_unproven_until_the_ladder_as_it_is_n
 
     def row() -> str:
         read = history_bars.reader(tmp_path, sealed=True)
-        got = jb.command(read, judge_path.JUDGED, only=judge_path.STRATEGY, keep=tmp_path)[0]
+        with judge_path.facts_planted():  #: its own facts whole, as the path check plants them
+            got = jb.command(read, judge_path.JUDGED, only=judge_path.STRATEGY, keep=tmp_path)[0]
         assert f"; ladder {ladder[:12]} " in got
         return got.removesuffix(f"; judged {judge_path.JUDGED}")
 
@@ -165,6 +166,7 @@ def test_the_deep_count_is_kept_for_the_ladder_it_asked_red_or_green_and_the_mea
     prove nothing; the rungs it asked are said and kept."""
     monkeypatch.setenv("KESTREL2_DATA", str(tmp_path))
     monkeypatch.setattr(judge_rates, "counted", lambda *_, **__: _finals())
+    monkeypatch.setattr(judge_rates, "keep_rungs", lambda *_: "")  #: counted in its own test
     assert (
         judge_rates.main(["measured"]) == 0 and not (tmp_path / judge_counted.KEPT_COUNTS).exists()
     )
@@ -204,6 +206,7 @@ def test_a_count_that_asked_fewer_rungs_than_stand_proves_no_ladder(
     assert judge_counted.standing(tmp_path).proven
     monkeypatch.setenv("KESTREL2_DATA", str(tmp_path))
     monkeypatch.setattr(judge_rates, "counted", lambda *_, **__: _finals())
+    monkeypatch.setattr(judge_rates, "keep_rungs", lambda *_: "")  #: counted in its own test
     said = {n: judge_final.Said(True) for n in six}
     part = jb.Answered(Final(Verdict.PASSED, (), 0.3), said, ())
     monkeypatch.setattr(judge_rates, "answered", lambda *_: part)

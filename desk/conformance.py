@@ -1,6 +1,6 @@
 """conformance - THE CONFORMANCE TRADES, AS A COMMAND (his request, 14 November 2026):
 
-    python -m desk.paper --conformance london|us [--soak]
+    python -m desk.conformance --conformance london|us [--soak]   (desk.paper still runs it too)
 One run for each market, in its hours, on the PAPER account, beside the desk's own book:
 the real broker is given the orders the desk's day will give it, through the desk's own send
 path (book.send), and each real result is recorded beside the pretend broker's
@@ -43,6 +43,7 @@ from __future__ import annotations
 import csv
 import os
 import re
+import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
@@ -64,6 +65,7 @@ from desk import (
     venues,
 )
 from desk import conformance_tape as tape
+from desk.balanced import BALANCED_LINES
 from desk.conformance_parts import (
     BOUGHT,
     NO_FILL,
@@ -332,7 +334,6 @@ def _lived(side: Side, run: Plan, note: Callable[[str, str], None], record: Path
         return live(side, run, note)
     except BaseException:  #: whatever stopped the run, the account is still put back
         _leave(side, run)
-        tape.keep(record)
         raise
     finally:
         tape.tape_end(record).write_text(tape.ORDER_CODE)
@@ -354,13 +355,15 @@ def _plain(
 ) -> list[Line]:
     """The venue's lines open to retail that the desk neither holds nor has an order on, and none
     sat out: no order of the run names a line whose leftover's sale went unfilled. The geared ones
-    are offered beside the plain ones, never in their place: no plain line free, none at all."""
+    are offered beside the plain ones, never in their place: no plain line free, none at all. The
+    plain holding's four lines are never the run's, held or not (RB-1041)."""
     free = [
         line
         for line in listed
         if (line.venue, line.retail) == fits
         if listed[line].contract not in busy and paper.own(line) not in held
         if line.symbol not in _sat(aside)
+        if line.symbol not in {x.symbol for x in BALANCED_LINES}
     ]
     return free if any(line.leverage == 1 for line in free) else []
 
@@ -556,13 +559,13 @@ def trade(
     except Unpriced as unpriced:
         return False, NOTHING.format(market, unpriced) + NOT_MADE
     beside, fall = pretend(run), _raised(broker, root, listed[run.second.line], wait, door)
-    side = Side(root, broker, partial(_barring, market, root, clock, door), fall, _sat(aside))
-    record = root / f"trades-{market}-{now:%Y%m%d-%H%M}.csv"
+    side = Side(root, broker, partial(_barring, market, root, clock, door), fall, _sat(aside), door)
+    record = root / f"{tape.SET_ASIDE}{market}-{now:%Y%m%d-%H%M}.csv"
     rows, differ, note = _noted(root, record, run, beside, clock, door, (*caught, *settled))
     failed = _lived(side, run, note, record)
     failed += [f"{s} (THE TWO SIDES DID DIFFERENT THINGS)" for s in differ if s not in failed]
     part, untried = _closed(note, rows, failed)
-    tape.keep(record, clean=not (failed or untried))
+    record = tape.keep(record, clean=not (failed or untried))
     done = len(beside) - len(failed) - len(untried)
     fault, counts = _moved(door, held), (market, done, len(beside), run.second.line.symbol, record)
     told = _told(counts, seed, failed, rows, run)
@@ -579,10 +582,13 @@ def main(
     soaks = list(argv) in [["--conformance", m, "--soak"] for m in MARKETS]  #: one hourly round
     asks = soaks or list(argv) in [["--conformance", m] for m in MARKETS]
     if not (asks or list(argv) == ["--conformance-why"]) or not root.is_absolute():
-        raise SystemExit("python -m desk.paper --conformance london|us|-why, KESTREL2_DATA whole")
-    go = (
-        partial(tape.soak, trade=partial(trade, seeded=True)) if soaks else trade
-    )  #: a soak records its round
+        use = "python -m desk.conformance --conformance london|us|-why"
+        raise SystemExit(f"{use}, KESTREL2_DATA whole")
+    go = partial(tape.soak, trade=partial(trade, seeded=True)) if soaks else trade  #: soak records
     good, line = go(root, argv[1], clock) if asks else why(clock())
     print(line)  # noqa: T201 - the command's answer to whoever asked
     return int(not good)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

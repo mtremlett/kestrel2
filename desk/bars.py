@@ -22,13 +22,15 @@ from pathlib import Path
 from typing import Any
 
 from desk import bars_read
-from desk.bars_form import HOLDING, barred, entered, restated
-from desk.bars_parts import CLOSES, OTHERS, RESTORE, WITHDRAW, drifted, named
+from desk.bars_form import HOLDING, Key, entered, form, marked, restated, unlifted
+from desk.bars_outnumbered import withdraw
+from desk.bars_parts import CLOSES, OTHERS, Written, drifted, far_off, named, over_given
 from desk.bars_parts import READ as READ
 from desk.bars_parts import StoreWait as StoreWait
 from desk.bars_parts import checked as checked
 from desk.bars_parts import holder as holder
 from desk.bars_parts import holding as holding
+from desk.bars_pound import in_dollars
 from desk.bars_read import HISTORY as HISTORY
 from desk.bars_read import LIVE as LIVE
 from desk.bars_read import OFF_IBKR as OFF_IBKR
@@ -97,13 +99,8 @@ _reads = bars_read.Reads(lambda file, reader: opened(file, reader))
 daily, five, timed = _reads.daily, _reads.five, _reads.timed  # a Round's methods share the names
 broker_five = _reads.broker_five
 oldest, moved_off, total_return = _reads.oldest, _reads.moved_off, _reads.total_return
-sources, by_day, newest, bridged, rolled_day = (
-    _reads.sources,
-    _reads.by_day,
-    _reads.newest,
-    _reads.bridged,
-    _reads.rolled_day,
-)
+sources, by_day, newest = _reads.sources, _reads.by_day, _reads.newest
+bridged, rolled_day = _reads.bridged, _reads.rolled_day
 
 
 #: A roll-up's bar takes the place of a bar held from its own roll-up source alone: derived
@@ -170,11 +167,7 @@ class Round:
         return PUT if self._source.fresh else FILL
 
     def _write(
-        self,
-        put: str,
-        line: Line,
-        span: str,
-        bars: Iterable[tuple[int, Bar | Five | Timed]],
+        self, put: str, line: Line, span: str, bars: Iterable[tuple[int, Bar | Five | Timed]]
     ) -> int:
         """One line's bars of one span, all of them or, if any is refused, none: the round is
         then as it was before, whether or not the caller ends it there. A round that SQLite
@@ -203,18 +196,31 @@ class Round:
         return landed + given - len(rows)
 
     def _in_unit(
-        self, held: sqlite3.Connection, line: Line, key: tuple[str, ...], given: list[Any]
+        self, held: sqlite3.Connection, line: Line, key: Key, given: list[Any]
     ) -> list[Any]:
-        """The daily bars whose close is not over three times, nor under a third, of every day
-        held either side of them; the others are named in `astray`, never kept. A recorded split,
-        move or change of quote, and a day with no neighbour held, are not judged."""
+        """The daily bars whose close is not over three times, nor under a third, of the days
+        held either side: the others are named in `astray`, never kept. A recorded split, move or
+        change of quote, and a day with no neighbour held, are not judged."""
         kept: list[Any] = []
         known = {d for d, _ in line.splits} | {d for d, _ in line.real_moves} | line.requoted
-        order = sorted((at, b.close, b.day in known) for at, b in given)
+        order = Written(sorted((at, b.close, b.day in known) for at, b in given))
         ats = frozenset(at for at, _ in given)
+        units = [
+            (at, Decimal(form(close)), excused)
+            for at, close, excused in order
+            if excused or not over_given(order, at, close)
+        ]
+        self.astray += withdraw(held, line, key, self._source, units)
+        dollars = in_dollars(held, line, key, self._source, units)
         for at, bar in given:
             row = held.execute(HOLDING, (*key, at, at)).fetchone()
             why, again = judged(held, line, key, at, bar, self._source, ats, order, row)
+            if not why and at in dollars and bar.day not in known:
+                why = (
+                    f"{line.symbol} on {line.venue}: {bar.day} from {self._source.value} is in"
+                    " dollars, or in doubt by the pound's own rate: not kept"
+                )
+                again = row is not None and form(Decimal(row[4])) == form(bar.close)
             if not why:
                 kept.append((at, bar))
                 continue
@@ -223,9 +229,7 @@ class Round:
         return kept
 
     @staticmethod
-    def _landed(
-        held: sqlite3.Connection, put: str, key: tuple[str, ...], rows: list[Any], mark: bool
-    ) -> int:
+    def _landed(held: sqlite3.Connection, put: str, key: Key, rows: list[Any], mark: bool) -> int:
         """How many rows landed; in the short database (mark) each day a row landed in is
         marked changed, the day the roll copies (keeper_live.roll), never a date guessed."""
         if not mark:
@@ -249,36 +253,27 @@ class Round:
         restored: Iterable[date] = (),
         over_broker: Iterable[date] = (),
     ) -> None:
-        """A line's daily bars from this source, joined by day into what the store holds, and
-        none held is ever deleted (B3): a fresh source's bar takes the day of another's, the old
-        value kept in `correction` if it differs. A day in `withdrawn` was judged untrue: its row
-        stays, marked, unread until a bar given for it lands or it is `restored`: its mark
-        lifted, its bar and source as held. A day given twice is refused.
-        The archive takes a day of the broker's only when named in `over_broker`."""
+        """A line's daily bars from this source, joined by day into what the store holds; none held
+        is ever deleted (B3): a fresh source's bar takes a day's place, the old value kept in
+        `correction` if it differs. A day in `withdrawn` was judged untrue: its row stays, marked,
+        until a broker's bar or another source's other prices lands (the same answer leaves the
+        mark). `restored` lifts its mark, bar and source as held. A day given twice is refused;
+        the archive takes a broker day only when named in `over_broker`."""
         if not self._source.fresh:
             raise ValueError(f"{self._source.value} is no fresh source: it restates nothing")
         over = {day.toordinal() for day in over_broker}
         every = [(b.day.toordinal(), b) for b in bars]
-        given = [(at, b) for at, b in every if at not in over]
         if len({at for at, _ in every}) < len(every):
             what = f"{line.symbol} on {line.venue}: its history gives a day twice; none kept"
             raise ValueError(what)
         key, held = (line.venue, line.symbol, DAILY), self._db(DAILY)
-        refused = barred(held, self._source.value, key, [at for at, _ in given])
-        self._write(PUT, line, DAILY, given)
+        left = unlifted(held, self._source, key, every, over)
+        self._write(PUT, line, DAILY, [(at, b) for at, b in every if at not in over])
         self._write(PUT_OVER, line, DAILY, [(at, b) for at, b in every if at in over])
-        given = every
-        refused = set(refused) | {at for turned, at in self._turned if turned == key}
-        held.execute("SAVEPOINT marks")
-        try:  # a day the writer refused keeps its mark: only a bar that lands lifts it
-            back = {at for at, _ in given} - refused | {day.toordinal() for day in restored}
-            held.executemany(RESTORE, ((*key, at) for at in sorted(back)))
-            gone = {day.toordinal() for day in withdrawn} - {at for at, _ in given}
-            held.executemany(WITHDRAW, ((*key, at) for at in sorted(gone)))
-        except BaseException:
-            held.execute("ROLLBACK TO marks")
-            raise
-        held.execute("RELEASE marks")
+        left |= {at for turned, at in self._turned if turned == key}
+        days = {at for at, _ in every}
+        back = days - left | {day.toordinal() for day in restored}
+        marked(held, key, back, {day.toordinal() for day in withdrawn} - days)
 
     def held(self, line: Line, first: date, last: date) -> dict[date, tuple[Any, ...]]:
         """A line's daily rows held from first to last day, withdrawn or not, under this round's
@@ -352,9 +347,7 @@ def writing(path: Path, source: Source = Source.ARCHIVE) -> Iterator[Round]:
 
 
 def keep(
-    path: Path,
-    answers: Mapping[Line, Iterable[Five] | Refused],
-    source: Source = Source.ARCHIVE,
+    path: Path, answers: Mapping[Line, Iterable[Five] | Refused], source: Source = Source.ARCHIVE
 ) -> dict[Line, tuple[str, ...]]:
     """A source's answers (the archive's unless named) into the store at path, in one round:
     each line's bars that pass the checks, their unit judged against the bars held from the
@@ -370,8 +363,10 @@ def keep(
             given = list(bars)
             since = min((bar.start for bar in given), default=EPOCH)
             kept, found = checked(line, given, round_.closes(line, since))
+            kept, off = far_off(round_._db(FIVE), round_._held[DAILY], source, line, kept)
+            round_.astray += off  # told as the round ends
             differ = round_.apart(line, kept)[1]
             round_.five(line, kept)
             gave = [f"{differ} bars held from another source differ, and gave way"] * (differ > 0)
-            faults[line] = (*found, *gave)
+            faults[line] = (*found, *off, *gave)
     return faults

@@ -11,10 +11,11 @@ import csv
 import os
 import socket
 import sqlite3
-from collections.abc import Sequence
-from contextlib import AbstractContextManager, closing, nullcontext
+from collections.abc import Iterator, Sequence
+from contextlib import AbstractContextManager, closing, contextmanager, nullcontext
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
@@ -211,9 +212,6 @@ def slow_reason(life: _Life, on: date) -> bool:
         life.live(on)  #: the plan refused the line in its own words: still owed
         return False
 
-    def slow(_door: object) -> dict[str, str]:
-        raise TimeoutError("timed out")
-
     rows, _, note = conformance._noted(  # noqa: SLF001  #: the round's own note, as it writes a step
         home,
         home / "trades.csv",
@@ -222,15 +220,12 @@ def slow_reason(life: _Life, on: date) -> bool:
         lambda: datetime.combine(on, time(), UTC),
         paper.Door(conformance.CLIENT),
     )
-    real = vars(conformance)["reasons"]
-    vars(conformance)["reasons"] = slow  # the read times out
-    try:
-        note("a step", "cancelled")
-        told = rows[-1][4] == "reason not read: timed out"
-    except TimeoutError:  #: the round is ended by a slow reason: the promise fails
-        told = False
-    finally:
-        vars(conformance)["reasons"] = real
+    with patch.object(conformance, "reasons", side_effect=TimeoutError("timed out")):
+        try:
+            note("a step", "cancelled")
+            told = rows[-1][4] == "reason not read: timed out"
+        except TimeoutError:  #: the round is ended by a slow reason: the promise fails
+            told = False
     life.promise(SLOW_REASON, told)
     life.live(on)
     return True
@@ -376,18 +371,15 @@ def slow_step(life: _Life, on: date) -> None:
             raise TimeoutError("timed out")
 
     first = _quiet(on)
-    real = vars(running)["step"]
-    vars(running)["step"] = step  # the first step's read times out
-    try:
-        failed, stopped, unrun = command._live(  # noqa: SLF001  #: the rehearsal's own loop of steps
-            None,  # type: ignore[arg-type]  # the stub step reads no desk
-            [first, first + timedelta(minutes=5)],
-            lambda: first,
-        )
-    except TimeoutError:  #: the step's timeout ended the rehearsal: the promise fails
-        failed, stopped, unrun = [], "ended", 1
-    finally:
-        vars(running)["step"] = real
+    with patch.object(running, "step", step):  # the first step's read times out
+        try:
+            failed, stopped, unrun = command._live(  # noqa: SLF001  #: the rehearsal's own loop
+                None,  # type: ignore[arg-type]  # the stub step reads no desk
+                [first, first + timedelta(minutes=5)],
+                lambda: first,
+            )
+        except TimeoutError:  #: the step's timeout ended the rehearsal: the promise fails
+            failed, stopped, unrun = [], "ended", 1
     named = len(failed) == 1 and "TimeoutError" in failed[0]
     life.promise(SLOW_STEP, named and len(stepped) == 2 and not stopped and not unrun)
     life.live(on)
@@ -401,24 +393,37 @@ def one_read(life: _Life, on: date) -> None:
     """22 November, deep SimCity: no end in 7200 s, in the currency gain's loop over the trips,
     each reading the rates file whole. The file unchanged, any number of asks must read it once."""
     foreign = next(x for x in LINES if x.currency != "GBP")
-    home, parsed = life.desk / "one-read", list[Path]()
+    home = life.desk / "one-read"
     home.mkdir(exist_ok=True)
-    real, name = vars(book_parts)["_BY_CURRENCY"], vars(book_parts)["RATES"]
-
-    def counted(path: Path) -> object:
-        parsed.append(path)
-        return real(path)
-
-    vars(book_parts)["RATES"] = "one-read-rates.csv"  # the world's own rates file is left alone
-    vars(book_parts)["_BY_CURRENCY"] = counted  # each reading of the file is counted
-    try:
+    real = vars(book_parts)["_BY_CURRENCY"]
+    with (
+        patch.object(book_parts, "RATES", "one-read-rates.csv"),  # the world's own is left
+        patch.object(book_parts, "_BY_CURRENCY", wraps=real) as parsed,  # each reading counted
+    ):
         book.record_rates(home, on, {foreign.currency: Decimal(1)})
         for _ in range(ASKS):
             book.rate(home, foreign.currency, on)
-    finally:
-        vars(book_parts)["_BY_CURRENCY"], vars(book_parts)["RATES"] = real, name
-    life.promise(ONE_READ, len(parsed) <= 1)
+    life.promise(ONE_READ, parsed.call_count <= 1)
     life.live(on)
+
+
+@contextmanager
+def _held(database: Path) -> Iterator[None]:
+    """Another writer's write held on the database, the world waiting 50 ms, not a night's 5 s."""
+    with closing(sqlite3.connect(database, timeout=0, isolation_level=None)) as other:
+        other.execute("BEGIN IMMEDIATE")
+        with patch.object(bars, "WAIT", 0.05):
+            yield
+
+
+def _refused(database: Path, ask: Callable[[], object]) -> bool:
+    """Ask behind a held write: did it end in the store's own word, its waiter and database?"""
+    with _held(database):
+        try:
+            ask()
+        except bars.StoreWait as busy:
+            return f"pid {os.getpid()}" in str(busy) and database.name in str(busy)
+    return False
 
 
 AUDIT_WAIT = "a reader behind a held write is refused by name after its limit, never a bare lock"
@@ -433,18 +438,8 @@ def audit_waits(life: _Life, on: date) -> None:
         round_.daily(YARDSTICK, [Bar(on, *(Decimal(1),) * 4, 1)])
     with closing(sqlite3.connect(hot.with_name(bars.HISTORY))) as old:
         old.execute("DROP TABLE withdrawn")  #: the reader must now write the table: it waits
-    named, wait = False, bars.WAIT
-    bars.WAIT = 0.05  #: the world will not wait the five seconds a real night does
-    try:
-        with closing(sqlite3.connect(hot.with_name(bars.HISTORY), isolation_level=None)) as other:
-            other.execute("BEGIN IMMEDIATE")
-            try:
-                bars.daily(hot, YARDSTICK)
-            except bars.StoreWait as busy:  #: the store's own word, its waiter and its database
-                named = f"pid {os.getpid()}" in str(busy) and bars.HISTORY in str(busy)
-    finally:
-        bars.WAIT = wait
-    life.promise(AUDIT_WAIT, named)
+    held = hot.with_name(bars.HISTORY)
+    life.promise(AUDIT_WAIT, _refused(held, lambda: bars.daily(hot, YARDSTICK)))
     life.live(on)
 
 
@@ -492,16 +487,14 @@ def client_id_kept(life: _Life, on: date) -> None:
     """1 December, desk-day: the gateway said 326, the client id already in use, at an order. Two
     conversations back to back under the desk's one client id must both be answered."""
     _Gateway.taken = False
-    real = vars(paper)["socket"]
-    vars(paper)["socket"] = SimpleNamespace(
+    gateway = SimpleNamespace(
         create_connection=lambda *_a, **_k: _Gateway(), SHUT_WR=socket.SHUT_WR
     )  # the paper port is a gateway of this world's
-    try:
-        answered = [paper.dial(lambda _wire, _send: "answered") for _ in range(2)]
-    except ConnectionError:  #: the refusal of 1 December: the promise fails, the night goes on
-        answered = []
-    finally:
-        vars(paper)["socket"] = real
+    with patch.object(paper, "socket", gateway):
+        try:
+            answered = [paper.dial(lambda _wire, _send: "answered") for _ in range(2)]
+        except ConnectionError:  #: the refusal of 1 December: the promise fails, the night goes on
+            answered = []
     life.promise(ID_FREED, answered == ["answered"] * 2)
     life.live(on)
 
@@ -598,17 +591,18 @@ def refused_cancel(life: _Life, on: date) -> None:
             if door.client == paper.ZOO_CLIENT
         } | {n: "Cancelled" for n in numbers if door.client == paper.DESK}
 
-    real = vars(paper)["read"], vars(paper)["dial"], vars(placing_parts)["cancel"]
-    vars(paper)["read"] = lambda _door: paper.Account((), book_)
-    vars(paper)["dial"] = lambda talk, *_a: talk(None, None)
-    vars(placing_parts)["cancel"] = cancel
-    try:
-        placing.Paper(listed, life.desk, lambda: datetime.now(UTC), paper.Door(paper.DESK)).cancel()
-        named = False
-    except placing.NotCancelled as err:  #: the refusal of 5 December, named with its order
-        named = stuck in str(err) and "10148" in str(err)
-    finally:
-        vars(paper)["read"], vars(paper)["dial"], vars(placing_parts)["cancel"] = real
+    wire = patch.multiple(
+        paper,
+        read=lambda _door: paper.Account((), book_),
+        dial=lambda talk, *_a: talk(None, None),
+    )
+    with wire, patch.object(placing_parts, "cancel", cancel):
+        desk = placing.Paper(listed, life.desk, lambda: datetime.now(UTC), paper.Door(paper.DESK))
+        try:
+            desk.cancel()
+            named = False
+        except placing.NotCancelled as err:  #: the refusal of 5 December, named with its order
+            named = stuck in str(err) and "10148" in str(err)
     life.promise(
         REFUSED_CANCEL,
         named
@@ -642,18 +636,32 @@ def sized_stop(life: _Life, on: date) -> None:
     holding = paper.Holding("DU1", line.symbol, "STK", line.currency, Decimal(24))
     orders = (resting("7", "SELL", 25, "STP"), resting("8", "BUY", 1, "MKT"))  #: its stop, its buy
     account = paper.Account((holding,), orders)
-    real = vars(listing)["read"], vars(paper)["read"], vars(book)["positions"]
-    vars(listing)["read"] = lambda *_a: listed  # the broker lists the line
-    vars(paper)["read"] = lambda _door: account  # the account of that morning
-    vars(book)["positions"] = lambda path, *_a, **_k: {line.symbol: 24} if path == root else {}
-    try:
+
+    with (
+        patch.object(listing, "read", return_value=listed),  # the broker lists the line
+        patch.object(paper, "read", return_value=account),  # the account of that morning
+        patch.object(
+            book, "positions", lambda p, *_a, **_k: {line.symbol: 24} if p == root else {}
+        ),
+    ):
         found = clearance.check(
             root, datetime.combine(on, time(7, 15), UTC), paper.Door(paper.DESK)
         )
-    finally:
-        vars(listing)["read"], vars(paper)["read"], vars(book)["positions"] = real
     life.promise(SIZED_STOP, found.found == ())  #: the preflight's check names nothing
     life.live(on)
+
+
+def _due_round(hot: Path, on: date) -> tuple[Five, datetime, partial[tuple[list[str], list[str]]]]:
+    """Both databases made at `hot`, and a round asked in session: its bar, moment and ask."""
+    first = venues.sessions(YARDSTICK.venue, on, on + timedelta(days=10))[0]
+    now = venues.hours(YARDSTICK.venue, first).open + timedelta(hours=1)
+    bar = Five(now - timedelta(minutes=5), *(Decimal(1),) * 4, 1)
+    with bars.writing(hot) as made:
+        made.five(YARDSTICK, ())
+    return bar, now, partial(
+        keeper.keep, hot.parent, now, [YARDSTICK], five=lambda _line, _at: (bar,),
+        clock=lambda: 0.0, series=(), back=lambda _line, _at: (), every=(),
+    )  # fmt: skip
 
 
 ROUND_LOCK = "a keeper round beside a held lock on the long database ends, its bars kept"
@@ -664,21 +672,9 @@ def round_beside_lock(life: _Life, on: date) -> None:
     into the long database while another writer held that one, and the job died. A round never
     rolls (O349): beside the held lock it must end, no line missed, its five-minute bar kept."""
     hot = life.desk / f"round-lock-{on}" / keeper.HOT
-    first = venues.sessions(YARDSTICK.venue, on, on + timedelta(days=10))[0]  #: asks in session
-    now = venues.hours(YARDSTICK.venue, first).open + timedelta(hours=1)
-    bar = Five(now - timedelta(minutes=5), *(Decimal(1),) * 4, 1)
-    with bars.writing(hot) as made:  # both databases made
-        made.five(YARDSTICK, ())
-    wait, bars.WAIT = bars.WAIT, 0.05  #: the world will not wait the five seconds a real night does
-    try:
-        with closing(sqlite3.connect(bars.files(hot)[bars.DAILY], timeout=0)) as other:
-            other.execute("BEGIN IMMEDIATE")  #: the other writer's write, in flight all round
-            _, missed = keeper.keep(
-                hot.parent, now, [YARDSTICK], five=lambda _line, _at: (bar,),
-                clock=lambda: 0.0, series=(), back=lambda _line, _at: (), every=(),
-            )  # fmt: skip
-    finally:
-        bars.WAIT = wait
+    bar, now, ask = _due_round(hot, on)
+    with _held(bars.files(hot)[bars.DAILY]):  #: the other writer's write, in flight all round
+        _, missed = ask()
     life.promise(ROUND_LOCK, not missed and bool(bars.five(hot, YARDSTICK, bar.start, now)))
     life.live(on)
 
@@ -691,28 +687,10 @@ def keeper_live_wait(life: _Life, on: date) -> None:
     market_live.db, held by another. A round whose reader must write a missing table, behind a
     held write, ends inside its limit in the named StoreWait: its pid and the live database."""
     hot = life.desk / f"live-wait-{on}" / keeper.HOT
-    first = venues.sessions(YARDSTICK.venue, on, on + timedelta(days=10))[0]
-    now = venues.hours(YARDSTICK.venue, first).open + timedelta(hours=1)
-    bar = Five(now - timedelta(minutes=5), *(Decimal(1),) * 4, 1)
-    with bars.writing(hot) as made:
-        made.five(YARDSTICK, ())
+    ask = _due_round(hot, on)[2]
     with closing(sqlite3.connect(hot)) as old:
         old.execute("DROP TABLE withdrawn")  #: the round's reader must now write the table
-    named, wait = False, bars.WAIT
-    bars.WAIT = 0.05  #: the world will not wait the five seconds a real night does
-    try:
-        with closing(sqlite3.connect(hot, timeout=0)) as other:
-            other.execute("BEGIN IMMEDIATE")
-            try:
-                keeper.keep(
-                    hot.parent, now, [YARDSTICK], five=lambda _line, _at: (bar,),
-                    clock=lambda: 0.0, series=(), back=lambda _line, _at: (), every=(),
-                )  # fmt: skip
-            except bars.StoreWait as busy:
-                named = f"pid {os.getpid()}" in str(busy) and keeper.HOT in str(busy)
-    finally:
-        bars.WAIT = wait
-    life.promise(LIVE_WAIT, named)
+    life.promise(LIVE_WAIT, _refused(hot, ask))
     life.live(on)
 
 
@@ -731,18 +709,7 @@ def keeper_roll_wait(life: _Life, on: date) -> None:
     long = bars.files(hot)[bars.DAILY]
     with closing(sqlite3.connect(long)) as old:
         old.execute("DROP TABLE withdrawn")  #: the roll's opener must now write the table
-    named, wait = False, bars.WAIT
-    bars.WAIT = 0.05  #: the world will not wait the five seconds a real night does
-    try:
-        with closing(sqlite3.connect(long, timeout=0)) as other:
-            other.execute("BEGIN IMMEDIATE")
-            try:
-                keeper_live.roll(hot)
-            except bars.StoreWait as busy:
-                named = f"pid {os.getpid()}" in str(busy) and long.name in str(busy)
-    finally:
-        bars.WAIT = wait
-    life.promise(ROLL_WAIT, named)
+    life.promise(ROLL_WAIT, _refused(long, lambda: keeper_live.roll(hot)))
     life.live(on)
 
 

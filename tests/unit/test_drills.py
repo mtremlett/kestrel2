@@ -42,6 +42,7 @@ def test_each_full_night_dates_a_restart_drill_and_a_lost_link_drill_and_a_broke
         ("2026-12-28", "restart"),
         ("2026-12-28", "lost broker link"),
         ("2026-12-28", "go flat"),
+        ("2026-12-28", "second login"),
     ]
     assert sorted(_kept(root)) == sorted(first), "a full night dated no drill"
 
@@ -52,6 +53,7 @@ def test_each_full_night_dates_a_restart_drill_and_a_lost_link_drill_and_a_broke
         ("2026-12-29", "restart"),
         ("2026-12-29", "lost broker link"),
         ("2026-12-29", "go flat"),
+        ("2026-12-29", "second login"),
     ]
     assert sorted(_kept(root)) == sorted(both), "worlds that died took the drills with them"
 
@@ -62,7 +64,7 @@ def test_each_full_night_dates_a_restart_drill_and_a_lost_link_drill_and_a_broke
     said = capsys.readouterr().out
     assert "restart" in said and "lost broker link" in said, said
     assert len(lived) == 2, "a broken drill stopped the night's worlds"
-    both += [("2026-12-30", "go flat")]  #: it sends no buy twice, so this fault leaves it kept
+    both += [("2026-12-30", "go flat"), ("2026-12-30", "second login")]  #: one send
     assert sorted(_kept(root)) == sorted(both), "a broken drill was dated as passed"
 
     monkeypatch.setattr(Pretend, "report", dies)  #: a drill that dies is told, not the night

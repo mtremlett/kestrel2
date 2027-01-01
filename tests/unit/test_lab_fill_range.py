@@ -49,11 +49,11 @@ def test_the_nightly_command_names_each_fill_outside_its_days_range(
     (count,) = [s for s in said if s.startswith("fill prices:")]
     assert "4 checked" in count and "2 outside" in count and "1 waiting" in count, count
     assert said[-1].startswith("cost drift"), "the drift is no longer the last word"
-    # never held or no store: it waits; a fill with no kept moment is not looked at
+    # never held or no store: it waits; a fill with no kept moment waits too
     fills[:] = [
         Fill(name, name, LINES[1].symbol, 1, Decimal(1), day)
         for name in ("20261203-rsi2-NOTYET", "20261203-rsi2-NOMOMENT")
     ]
-    assert fill_range.told(tmp_path) == ["fill prices: 0 checked, 0 outside, 1 waiting"]
+    assert fill_range.told(tmp_path) == ["fill prices: 0 checked, 0 outside, 2 waiting"]
     (tmp_path / keeper.HOT).unlink()
-    assert fill_range.told(tmp_path) == ["fill prices: 0 checked, 0 outside, 1 waiting"]
+    assert fill_range.told(tmp_path) == ["fill prices: 0 checked, 0 outside, 2 waiting"]

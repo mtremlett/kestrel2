@@ -60,35 +60,40 @@ ROUNDS = ((hour(8, 0), hour(8, 30)), (hour(14, 30), hour(15, 0)))
 STARTS = {"LSE": hour(9, 0), "US": hour(14, 30)}
 
 
-SET_ASIDE = "failed-"  #: the tape name of a run not finished clean
+SET_ASIDE = "failed-"  #: a run's tape name until it ends clean
 RUN_LONGEST = timedelta(minutes=30)  #: a tape with no end mark, older than this, is no run going
 
 
 def tape_end(record: Path) -> Path:
-    """The mark a run leaves beside its tape when it ends, however it ends, the order code it ran
-    in it: no reader ever holds the tape a run is replacing (Windows, pattern 19)."""
+    """The mark a run leaves at its end, however it ends, with its order code (pattern 19)."""
     return record.with_name(
         record.name.replace("trades-", "ended-", 1).replace(SET_ASIDE, "ended-", 1)
     )
 
 
-def keep(record: Path, clean: bool = False) -> None:
-    """A run that did not finish clean keeps its tape under a name the pre-flight never reads
-    (`failed-`): it still counts among the day's tries (made), never as the order test done."""
-    if not clean and record.exists():
-        record.with_name(record.name.replace("trades-", SET_ASIDE, 1)).write_bytes(
-            record.read_bytes()  # bounded: one run's dozen rows
-        )
-        record.unlink()
+def keep(record: Path, clean: bool) -> Path:
+    """A tape earns `trades-`, which the pre-flight reads, only from a clean run; till then it is
+    `failed-` (a run killed part-way too): a try made, never the test done. Its name after."""
+    if not (clean and record.exists()):
+        return record
+    named = record.with_name(record.name.replace(SET_ASIDE, "trades-", 1))
+    named.write_bytes(record.read_bytes())  # bounded: one run's dozen rows
+    record.unlink()
+    return named
+
+
+def tapes(root: Path) -> list[Path]:
+    """Every run's tape, set aside or clean, so a run going or died is seen."""
+    return [t for kind in ("trades-", SET_ASIDE) for t in root.glob(f"{kind}*-*-*.csv")]
 
 
 def running(root: Path, now: datetime) -> str | None:
-    """The market of the conformance run going now: its newest tape (trades-<market>-<day>-<hhmm>
-    .csv, stamped in UTC) was begun within RUN_LONGEST and has no end mark; else None."""
-    tapes = sorted(root.glob("trades-*-*-*.csv"), key=lambda p: p.stem.split("-", 2)[2])
-    if not tapes or tape_end(tapes[-1]).exists():
+    """The market of the run going now, its newest tape (<name>-<market>-<day>-<hhmm>.csv, UTC)
+    begun within RUN_LONGEST with no end mark; else None."""
+    newest = sorted(tapes(root), key=lambda p: p.stem.split("-", 2)[2])
+    if not newest or tape_end(newest[-1]).exists():
         return None
-    _, market, day, at = tapes[-1].stem.split("-")
+    _, market, day, at = newest[-1].stem.split("-")
     began = datetime.strptime(day + at, "%Y%m%d%H%M").replace(tzinfo=UTC)
     return market if timedelta(0) <= now - began <= RUN_LONGEST else None
 
@@ -118,8 +123,7 @@ def made(root: Path, market: str, now: datetime) -> tuple[str, bool]:
 
 
 def turn(market: str, session: venues.Hours) -> datetime:
-    """From when the market's run of this session may begin. A turn too late for a round to fall
-    between it and the last moment a run may begin before the close gives way to the open's."""
+    """When this session's run may begin; a turn too late for a round gives way to the open's."""
     day = venues.uk_time(session.open)
     held = venues.sessions(MARKETS[market], ROTA_FROM, day.date())
     hours = (ROLL_CALL[market], *ROTA[market])
@@ -155,8 +159,7 @@ def share(
 
 
 def own_shares(fills: Iterable[Fill], *ids: str) -> Decimal:
-    """THE RUN'S OWN SHARES of a line: what its own orders (ids) bought less what they sold, from
-    its fills alone, never the account's remainder, which a neighbour's trades move."""
+    """THE RUN'S OWN SHARES of a line, from its own orders' fills, never the account's rest."""
     return Decimal(sum(f.quantity for f in fills if f.order_id in ids))
 
 
@@ -236,13 +239,6 @@ def _clean(said: str) -> bool:
     )
 
 
-def last_clean(root: Path) -> datetime | None:
-    """THE ONE ANSWER: the moment of the newest run, in either market, that finished every step
-    clean, or None. A failed, part, barred, empty or stopped round is never one."""
-    clean = [at for at, _market, said in _rows(root) if _clean(said)]
-    return datetime.fromisoformat(clean[-1]) if clean else None
-
-
 def _after(was: Streak, market: str, when: datetime, said: str) -> Streak:
     """A market's streak after one more round of the ledger."""
     if said.startswith(NOTHING.format(market, "")[:-3]) and NOT_MADE not in said:
@@ -270,6 +266,16 @@ def _stalled(market: str, begun: datetime | None, now: datetime) -> timedelta | 
         return None
     since = max(turn(market, hours), hours.open)
     return now - since if now - since >= 2 * EVERY else None
+
+
+def lines_proven(root: Path, now: datetime) -> set[str]:
+    """The lines a clean run traded within PROVEN_FOR, by the symbol its ledger line names."""
+    named = (
+        re.search(r" steps done on (\S+?),", said)
+        for at, _market, said in _rows(root)
+        if _clean(said) and now - datetime.fromisoformat(at) < PROVEN_FOR
+    )
+    return {on[1] for on in named if on}
 
 
 def unproven(root: Path, now: datetime) -> list[tuple[str, str]]:
