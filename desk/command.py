@@ -426,8 +426,18 @@ def _tickets(root: Path, now: datetime) -> str:
         raise Stale(f"decided on the close of {given.day}, the close wanted {wanted}: none buys")
     if given.no_buys:
         raise Stale(f"of the close of {given.day}, but no buys: {given.no_buys}")
-    named = ", ".join(t.strategy for t in given.tickets) or "no strategy"
+    named = "; ".join(_lines(t) for t in given.tickets) or "no strategy"
     return f"of the close of {given.day}: {named}"
+
+
+def _lines(one: tickets.Ticket) -> str:
+    """One strategy's ticket as the pre-flight says it: its lines, or "no line"; a strategy whose
+    own prices were late says its lines with the older close they are of, and none bought."""
+    lines = ", ".join(one.symbols) or "no line"
+    if one.late is None:
+        return f"{one.strategy}: {lines}"
+    late = f"its own prices were late, its lines are those of {one.late}, none bought"
+    return f"{one.strategy}: {lines}, {late}"
 
 
 def halts(name: str, why: Exception) -> bool:
