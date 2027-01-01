@@ -8,6 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_balanced import quiet
 
 from desk import book, day, venues
 from desk.broker import Pretend
@@ -51,6 +52,7 @@ def _round(root: Path, shares: int) -> tuple[Pretend, book.Sent]:
     )
     assert book.send(root, broker, first, Settings(Decimal(100_000))).filled == shares
     broker.open(TUE)
+    quiet(root, TUE)
     saved = {line: [b for b in bars if b.day < TUE] for line, bars in prices.items()}
     (sent,) = day.trade(root, saved, broker, ROOM, TUE, {"GBP": Decimal(1)})
     return broker, sent

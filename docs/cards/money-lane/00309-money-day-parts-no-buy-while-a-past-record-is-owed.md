@@ -1,4 +1,4 @@
-- [ ] **URGENT No buy goes while a past session's record is owed, for a fall could be hidden in it** Root-blocker row RB-1014. It goes before the four-line holding's switch is placed.
+- [x] **URGENT No buy goes while a past session's record is owed, for a fall could be hidden in it** Root-blocker row RB-1014. It goes before the four-line holding's switch is placed.
   Why: the restart rule learns of a big fall from the desk's daily records alone. With none, or with records that stop before the fall, it finds no fall and every buy goes.
   Must be true: the one restart rule every buyer asks refuses each buy by its name, saying which sessions have no record, until each past session has one. His release does not lift it: making the record does. Sales, stops and go-flat are never held.
   Owed, as the making of a record already has it: each session of either market after the last record or, with none, from the ledger's first fill. That start day becomes one public function beside the records, read by both. Today is not owed yet; a holiday is no session; a desk with no fill and no record never traded and buys as now.
