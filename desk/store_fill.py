@@ -211,17 +211,7 @@ def owed(
             if not (rest or turns.taken(notes, ask, of, last)) and (frame == "roll" or day < last):
                 want = Want(given.known[key], frame, since, ask)
                 out.append(((tier, kind, -day.toordinal(), key[1]), want))
-    return sorted(_in_turns(out), key=lambda want: want.kind == turns.OLDER)
-
-
-def _in_turns(out: list[tuple[tuple[int, int, int, str], Want]]) -> list[Want]:
-    """Inside a tier each timeframe asked has a turn before any has a second: a 1m never waits
-    behind every line's 30m (22 Dec: AAL's 1m, 2m, 10m ten days behind)."""
-    turns, ranked = dict[tuple[int, str], int](), list[tuple[tuple[Any, ...], Want]]()
-    for (tier, *rest), want in sorted(out, key=lambda x: x[0]):
-        turns[tier, want.frame] = turn = turns.get((tier, want.frame), -1) + 1
-        ranked.append(((tier, turn, *rest), want))
-    return [want for _, want in sorted(ranked, key=lambda x: x[0])]
+    return sorted(turns.in_turns(out), key=lambda want: want.kind == turns.OLDER)
 
 
 def dailies(
@@ -541,7 +531,10 @@ def _holes_kept(home: Path, notes: dict[str, Any], now: datetime) -> dict[Key, d
     sql = "SELECT 1 FROM bar WHERE venue = ? AND symbol = ? AND span = ? AND at >= ? AND at < ?"
     for venue, symbol, span, day in kept["found"]:
         low = (date.fromisoformat(day).toordinal() - 719163) * 86400
-        if not _both(home, sql, venue, symbol, span, low, low + 86400):  # else it was filled
+        held = False  # a check cut at its time leaves the hole owed
+        with store_words.named(notes.setdefault("unread", []), f"hole {venue}/{symbol}/{span}"):
+            held = bool(_both(home, sql, venue, symbol, span, low, low + 86400))
+        if not held:  # else it was filled
             out.setdefault((venue, symbol), {})[span] = date.fromisoformat(day)
         else:  # filled: the line's later holes are searched for from that day
             back = date.fromisoformat(day) - timedelta(1)
@@ -566,13 +559,21 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     notes: dict[str, Any] = {"quiet": {}, "asked": {}, "refused": {}, "daily": {}}
     with suppress(FileNotFoundError, ValueError):  # none yet, or cut short by a kill: ask anew
         notes |= json.loads(given.notes.read_text("utf-8"))  # bounded: a row a line and span
+    notes["unread"] = []  # this pass's reads cut at their time, each said
     due = {ln.venue: quality._last_session(ln, now) for ln in given.known.values()}  # per venue
-    seen, small = scan(home, due), gentle(now, simcity)
+    try:
+        seen, small = scan(home, due), gentle(now, simcity)
+    except TimeoutError:  # reason: said as a FAULT; with nothing read, nothing is asked
+        return store_words.unread(["newest bars"]) + "; nothing asked this pass"
     budget, most = min(GENTLE_SECONDS if small else FULL_SECONDS, room - SLACK), given.most
     until, brought = given.tick() + budget, 0
     if budget >= 60 and (brought := dailies(home, seen, due, given, notes, now, until)):
-        seen = scan(home, due)
-    first, gaps = firsts(home), _holes_kept(home, notes, now)
+        with store_words.named(notes["unread"], "newest bars"):
+            seen = scan(home, due)
+    first: dict[Key, dict[str, date]] = {}
+    with store_words.named(notes["unread"], "first bars"):
+        first = firsts(home)
+    gaps = _holes_kept(home, notes, now)
     todo = owed(seen, due, given, notes, now.date(), first, gaps)
     open_ = GENTLE_MOST if small else most
     size = max(1, int(budget / 60 * PAGES_PER_MINUTE * open_ / most))
@@ -581,10 +582,7 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     daily = f"; {brought} daily bars brought" if brought else ""
     if budget < 60 or not wants:
         given.notes.write_text(json.dumps(notes), "utf-8")
-        told = (
-            store_words.say(seen, given.known, given.tiers, len(todo), gaps, "holes_cut" in notes)
-            + daily
-        )
+        told = store_words.say(seen, given.known, given.tiers, len(todo), gaps, notes) + daily
         return told + ("; the pass left no time" if wants else "")
     units = _said(given, home, now, asked, notes)
     asks = given.plan([w for w in asked if w.line.symbol in units], now)
@@ -597,9 +595,11 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
         _roll_and_ask(b, asks, open_, rolls, asked, budget / 2)
     finally:  # what was asked is kept whatever broke
         given.notes.write_text(json.dumps(notes), "utf-8")
-    after = scan(home, due) if row["bars"] or row["rolled"] else seen
+    after = seen
+    with store_words.named(notes["unread"], "newest bars"):
+        after = scan(home, due) if row["bars"] or row["rolled"] else seen
     left = len(owed(after, due, given, notes, now.date(), first, gaps))
     row |= {"left": left, "ended": "; ".join(b.ended)} | b.speed()
     given.record(row)
-    told = store_words.say(after, given.known, given.tiers, row["left"], gaps, "holes_cut" in notes)
+    told = store_words.say(after, given.known, given.tiers, row["left"], gaps, notes)
     return told + daily + store_words.batch(row, small, bool(b.ended))
