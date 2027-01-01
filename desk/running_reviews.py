@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from functools import cache, partial
 from pathlib import Path
 
 from desk import book, book_fills, intraday, keeper, messenger, trade_review, venues
@@ -140,21 +141,24 @@ def _held_to(desk: Desk, sold: date) -> dict[str, tuple[Line, Sequence[Bar]]]:
         return {}
 
 
+def opening(desk: Desk) -> trade_review.Opening:
+    """A line's opening price on a day, off the bars the review reads; None for a bar not held."""
+    held = cache(partial(_held_to, desk))
+    return lambda symbol, day: next(
+        (b.open for k, (_, v) in held(day).items() if k == symbol for b in v if b.day == day), None
+    )
+
+
 def closed_review(desk: Desk, now: datetime, post: messenger.Post) -> None:
     """One message for each trade closed in the week to today: the lowest and highest price it
-    stood at from the day it was bought to the day it was sold, read from the daily bars once its
-    venue has shut and the bar of the day of the sale is in, that day or a later one (held is
-    every line's saved bars, held or not). Each goes under its own name (the sale's id), so once;
-    read as a tell, so a fault is the step's, not the others' lost."""
+    stood at while held, read once its venue has shut and the sale's day's bar is in, that day or
+    later, and its review. Each goes under its own name (the sale's id), so once."""
     today = venues.uk_time(now).date()
-    held = dict[date, dict[str, tuple[Line, Sequence[Bar]]]]()
+    held, first = cache(partial(_held_to, desk)), opening(desk)
     for fill, buy, start in trade_review.closed(book.fills(desk.root)):
         if not today - REVIEW_WAIT <= fill.day <= today:
             continue
-        if fill.day not in held:
-            held[fill.day] = _held_to(desk, fill.day)
-        lines = held[fill.day]
-        if fill.symbol not in lines:
+        if fill.symbol not in (lines := held(fill.day)):
             continue  #: no saved bars for it, or not yet held: nothing to review from yet
         line, series = lines[fill.symbol]
         seen = [b for b in series if start <= b.day <= fill.day]
@@ -162,12 +166,7 @@ def closed_review(desk: Desk, now: datetime, post: messenger.Post) -> None:
         if not shut or not any(b.day == fill.day for b in seen):
             continue  #: waits at a later step for that day's whole bar: told once, never revised
         words = f"lowest {min(b.low for b in seen)}, highest {max(b.high for b in seen)}"
-        line_ = trade_review.judged(desk.root, fill, buy)
-        rule = "its rule's days and size are not known"
-        if line_:
-            owed = "the sale's cost" if line_.buy_cost_checked else "cost"
-            rule = trade_review.told(line_).split(": ", 1)[1] + f"; {owed} and limits not checked"
-        words += f"; {rule}"
+        words += f"; {trade_review.said(trade_review.judged(desk.root, fill, buy, first))}"
         text = f"🔎 {fill.symbol} closed, bought {start:%d %b}, sold {fill.day:%d %b}: {words}"
         name = f"review {fill.symbol} {book._revision(fill.execution_id)[0]}"
         if (side := book_fills.side_of(buy.order_id)) is not book_fills.side_of(fill.order_id):
