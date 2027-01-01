@@ -239,12 +239,6 @@ def _clean(said: str) -> bool:
     )
 
 
-def last_clean(root: Path) -> datetime | None:
-    """THE ONE ANSWER: when the newest run, either market, finished every step clean, or None."""
-    clean = [at for at, _market, said in _rows(root) if _clean(said)]
-    return datetime.fromisoformat(clean[-1]) if clean else None
-
-
 def _after(was: Streak, market: str, when: datetime, said: str) -> Streak:
     """A market's streak after one more round of the ledger."""
     if said.startswith(NOTHING.format(market, "")[:-3]) and NOT_MADE not in said:
