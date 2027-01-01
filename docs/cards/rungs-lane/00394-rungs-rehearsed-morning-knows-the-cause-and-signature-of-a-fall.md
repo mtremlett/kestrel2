@@ -1,4 +1,4 @@
-- [ ] **The evening's rehearsal of tomorrow's buys carries the cause he writes after a big fall, and his signature after a second** Part of RB-1255, its second part. The plan page's RUNGS lane; no rung, mark, verdict or answer of the ladder is touched, and no ladder run is needed.
+- [x] **The evening's rehearsal of tomorrow's buys carries the cause he writes after a big fall, and his signature after a second** Part of RB-1255, its second part. The plan page's RUNGS lane; no rung, mark, verdict or answer of the ladder is touched, and no ladder run is needed.
   Why: after a big fall the desk's buys wait for a file holding its cause, and after a second fall inside twelve months for a file holding his signature. The rehearsal's copy of the desk carries his older release file but neither of these, so a rehearsed morning says no to buys the real one would send.
   Must be true: the rehearsal's copy of the desk holds each of the two files when the desk has it, word for word. A file the desk does not have is not in the copy, and is no fault.
   Left alone: the restart rule, what either file must say, who writes it and every file copied today.
