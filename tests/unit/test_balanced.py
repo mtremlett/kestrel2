@@ -214,7 +214,7 @@ def test_the_holding_takes_the_pots_free_cash_and_ten_one_share_trials_still_buy
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The four cost the pot less other lines and 2 in 100 cash, and other buys still go."""
-    from test_day_send_untold import GIVEN
+    from test_day_send_untold import AGE, GIVEN
 
     from desk import balanced, day_zoo, orders
     from desk.command import CAPITAL
@@ -243,7 +243,7 @@ def test_the_holding_takes_the_pots_free_cash_and_ten_one_share_trials_still_buy
     def made(strategy: str, line: Line, shares: int) -> Order:
         at = prices[line][-2].close
         name, stop = f"{EVE:%Y%m%d}-{strategy}-{line.symbol}", stop_under(line, at)
-        return Order(name, line, shares, at, RATES[line.currency], stop, session=EVE)
+        return Order(name, line, shares, at, RATES[line.currency], stop, session=EVE, aged=AGE)
 
     def buy(strategy: str, line: Line, shares: int) -> int:
         return book.send(tmp_path, broker, made(strategy, line, shares), room).filled

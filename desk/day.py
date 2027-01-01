@@ -93,8 +93,20 @@ def run(
     before = day - timedelta(days=1)
     seen = {line: tuple(bars[: upto(bars, before)]) for line, bars in archive.items()}
     opens = {x.symbol: bars[-1].open for x, bars in archive.items() if bars and bars[-1].day == day}
+    aged = dict.fromkeys(opens, (timedelta(0), timedelta(days=1)))  #: bought at the open itself
     step: list[book.Sent] = []  #: the day's orders and its thirds: the one cap, as the rounds'
-    trade(root, seen, broker, settings, day, rates, strangers=strangers, live=opens, step=step)
+    trade(
+        root,
+        seen,
+        broker,
+        settings,
+        day,
+        rates,
+        strangers=strangers,
+        live=opens,
+        step=step,
+        aged=aged,
+    )
     first, due = len(step), {x: bars for x, bars in seen.items() if _due(x, bars, day)}
     for venue in sorted({line.venue for line in archive}):  #: (R-RUNNER-220, B2)
         fit = {line: bars for line, bars in due.items() if line.venue == venue}
@@ -198,7 +210,7 @@ def trade(
     sale where shares differ. Every signal has its answer, any not filled whole on the morning's
     list (halt.morning). Strangers go first, if set; killed buy nothing; the zoo, INCUBATE, handed
     last. rates: pounds per unit. step: the round's. market: index bars. judged: gets the Judged.
-    aged: how old each live price is, for the gate; a line with none is not asked."""
+    aged: how old each live price is, for the gate; the desk's buy on one with none is refused."""
     lost = _stand_down(root, archive, broker, settings, tell)
     notices.tell_held(root, archive, day, tell)  #: on the ledger as just read, a lost link's too
     if lost:
@@ -593,11 +605,11 @@ def _buy(
     aged: Aged | None = None,
 ) -> book.Sent:
     """One rule's buy, sized on its own side's holdings (book.side, as the send gates it) at the
-    line's last close and the day's rate, and its live price (market), whose age (aged) goes to
-    the gate. Not bought, and said so: a line held or sold this morning, or one no ISA can
-    hold or no retail customer may buy (rule_refusal): no trend or index filter the
-    five's published rules do not name (his 18 Dec). After a big fall the gate asks the restart rule
-    (back); one that cannot be read buys nothing."""
+    line's last close and the day's rate, and its live price (market); the age of the price it is
+    sized on (aged) goes to the gate. Not bought, and said so: a line held or sold this morning,
+    or one no ISA can hold or no retail customer may buy (rule_refusal): no trend or index filter
+    the five's published rules do not name (his 18 Dec). After a big fall the gate asks the restart
+    rule (back); one that cannot be read buys nothing."""
     now, name = book.positions(root), order_id_of(d)
     if no := rule_refusal(root, name, line, now, bars):
         return book.Sent(name, 0, *no)
@@ -610,7 +622,8 @@ def _buy(
         part = _part_of_room(standing(root, day))  #: half after his release of a big fall
         room_of = five_room(settings, d.day)
         order = size(d, line, *price, room_of, mine, market, traded, part=part)
-        order = replace(order, aged=aged)
+        closed = day_parts.closed_age(line, bars[-1].day, day) if bars else None  #: its close
+        order = replace(order, aged=closed if market is None else aged)
     except Refused as refused:  #: the gate's answer, kept with the day's others
         return book.Sent(name, 0, str(refused), Blocker.GATE)
     except Disconnected as lost:  #: a resting buy not read: nothing is bought past it

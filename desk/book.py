@@ -173,12 +173,13 @@ class Difference:
 Limits = tuple[
     Standing | None, Exposure | None, Mapping[str, tuple[float, ...]] | None, Decimal | None
 ]
-#: each of the Limits, in their order, in the words a buy left without it is refused by
+#: each of the Limits, then the order's price age, in the words a buy without it is refused by
 LIMITS_SAID = (
     "where the book stands",
     "the pounds each market controls",
     "the daily moves",
     "the pounds the line traded",
+    "how old its price is",
 )
 Tell = Callable[[str, str], None]  #: the door to his phone: a message's name, then its words
 Reckoning = tuple[dict[str, int], tuple[str, ...], set[str], tuple[Difference, ...]]
@@ -343,14 +344,13 @@ def working(root: Path, broker: Broker, day: date) -> dict[str, Decimal]:
 
 
 def _all_given(order: Order, settings: Settings, limits: Limits) -> None:
-    """Refuses a buy of the desk's own book, marked with its one pot by the day's send, that comes
-    without an input a limit needs (RB-789), naming each: the gate skips a limit it is not given.
-    One given but empty is given; the zoo's and the incubation's leave two out on purpose."""
+    """Refuses a buy of the desk's own, marked with its one pot by the day's send, that lacks an
+    input a limit needs (RB-789), naming each; one given but empty is given; the other sides' go."""
     if settings.pot is None or side_of(order.order_id) is not Side.DESK:
         return
-    if left := [said for said, x in zip(LIMITS_SAID, limits, strict=True) if x is None]:
-        words = f"{order.order_id}: not sent, the gate was not given {', '.join(left)}"
-        raise Stopped(Blocker.GATE, words)
+    given = (*limits, order.aged)
+    if left := ", ".join(s for s, x in zip(LIMITS_SAID, given, strict=True) if x is None):
+        raise Stopped(Blocker.GATE, f"{order.order_id}: not sent, the gate was not given {left}")
 
 
 def _asked(root: Path, broker: Broker, order: Order | Sale) -> tuple[Order | Sale, Report | None]:
