@@ -797,3 +797,4 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 
 ### 2027-01-01 - a desk buy that does not say how old its price is, is refused (RB-789, money-book-refuses-a-buy-whose-price-age-is-not-given)
 - A daily buy with no live price gives the age of the bar its price was read from (options: the decision's date, which would call an old bar fresh); with no bar at all it gives none and is refused. An intraday buy's age runs to the moment its rule was judged, as the bar was chosen at. Not counted: a wait behind the round's earlier orders (the blind review; it matters only past two bars). His standing ruling, 13 Nov.
+- 2027-01-01 RB-1253: owed = held at month end, CARRIED, no share done since (_owed).
