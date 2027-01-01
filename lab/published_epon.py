@@ -540,9 +540,20 @@ TESTED: Mapping[str, Printed] = {
         "10 winners and just 1 loser; returned 8.48% annualized; The Maximum Drawdown was "
         "around -20%; 75% of capital was exposed to the market",
     ),
+    "supertrend_10_3": Printed(
+        Search.SECOND,
+        "https://tradermarkus.com/setup-lab/supertrend-indicator-sp500/",
+        "S&P 500 index, long only (Markus, TraderMarkus, The Setup Lab, test 17, 23 December "
+        "2026), price alone, no costs, cash earning nothing",
+        "2 January 1980 to 22 December 2026 (he names no fill: ours, at the close; read 1 "
+        "January 2027)",
+        "207 closed trades, 92 winners (44.4%); 3.78% a year; worst fall 38.7% from April 1999 "
+        "to August 2002; in the market 61% of the time",
+    ),
 }
 """Each rule's published test as found on 22 November 2026 (RSI-2's on 27 November, and the golden
-cross's, a rule of `published.PUBLISHED`, on 31 December); reproduction may be held only to a
+cross's, a rule of `published.PUBLISHED`, on 31 December, and Supertrend's on 1 January);
+reproduction may be held only to a
 `candidate`."""
 
 
@@ -578,6 +589,25 @@ RSI2_TO_2009 = Replication(
 
 
 SECONDARY: Mapping[str, tuple[Replication, ...]] = {
+    "supertrend_10_3": (
+        Replication(
+            TESTED["supertrend_10_3"].page,
+            "Markus, TraderMarkus, The Setup Lab, test 17, 23 December 2026; read 1 January 2027",
+            "a 10-day average true range by Wilder's smoothing, times 3; bought when the line "
+            "flips up, sold when it flips down, long only",
+            "S&P 500 index with its own highs and lows, price alone, no costs, cash earning "
+            "nothing",
+            "2 January 1980 to 22 December 2026, the whole run; he names no fill (ours, at "
+            "the close)",
+            {
+                "TRADES": _D(207),
+                "WINNERS": _D("44.4"),
+                "CAGR": _D("3.78"),
+                "DRAWDOWN": _D("38.7"),
+                "INVESTED": _D(61),
+            },
+        ),
+    ),
     "rsi2_pullback": (
         Replication(
             "https://tradermarkus.com/mean-reversion-trading-strategy/",
