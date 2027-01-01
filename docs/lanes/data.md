@@ -731,3 +731,11 @@ exclusion and the rule that a stretch stands further from the line's middle clos
 (no store the test fixture builds reaches it); both stay in the code as the box states them. His
 words, the box: "One step withdraws every short hundredfold that leaves and comes back in a pound
 line, and counts the other jumps for a person".
+
+## 1 Jan: the hourly table names every impossible jump (data-hourly-table-names-every-jump-on-a-watched-line)
+"Watched" is read as every line the table is given (the polled lines, traded ones among them), not only
+`lines.WATCHED`, which would leave out the traded lines the box is about. Options: cap the row at a few
+names (rejected: the box says every day); the row now grows with the count. Same session, the ruling on
+data-quality-broker-silence ("always go with recommended"): the pattern-15 twin line naming
+`desk/backfill.py` is on main and the 12 Dec note found nothing left to build from 1b68873b, so no
+file of it changed.

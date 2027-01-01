@@ -572,7 +572,7 @@ def _units(db: str, path: Path, lines: list[Line], now: datetime) -> str:
 
 def _leaps(db: str, path: Path, lines: list[Line]) -> str:
     """One table row: held days standing over three times or under a third of both neighbours'
-    close, where the line records no split on that day; goal none."""
+    close, where the line records no split on that day, each named by line and day; goal none."""
     odd = []
     for line in lines:
         held = sorted(backfill._held(path, line), key=lambda b: b.day)
@@ -581,9 +581,9 @@ def _leaps(db: str, path: Path, lines: list[Line]) -> str:
             ratios = (bar.close / before.close, bar.close / after.close)
             wild = all(r > 3 for r in ratios) or all(r < Decimal(1) / 3 for r in ratios)
             if wild and bar.day not in split_days:
-                odd.append((line.symbol, bar.day))
-    first = f", the first {odd[0][0]} {odd[0][1]}" if odd else ""
-    return f"{db} moves over three times: {len(odd)}{first}"
+                odd.append(f"{line.symbol} {bar.day}")
+    named = f", the first {', '.join(odd)}" if odd else ""
+    return f"{db} moves over three times: {len(odd)}{named}"
 
 
 def _steps(db: str, path: Path, lines: list[Line]) -> str:
