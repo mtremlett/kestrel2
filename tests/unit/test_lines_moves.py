@@ -54,3 +54,29 @@ def test_a_twin_with_dividends_in_carries_no_close_as_traded() -> None:
     twins = (*ADJUSTED, *universe.FUNDS_ADJUSTED, *universe.SHARES_ADJUSTED)
     assert {f"{fund}{TAG}" for fund in ("XLK", "GLD", "IYR", "QQQ")} <= {t.symbol for t in twins}
     assert [t.symbol for t in twins if t.real_moves] == []
+
+
+def test_a_board_that_read_its_funds_whole_still_checks_the_record_on_the_closes_as_traded() -> (
+    None
+):
+    gold = next(ln for ln in universe.FUNDS_ADJUSTED if ln.symbol == f"GLD{TAG}")
+    day = date(2008, 9, 17)
+    whole = {gold.symbol: _bars(day, "76.79", "85.46")}
+
+    class Door:
+        """The ladder's daily door: called, dividends in; `traded`, as traded."""
+
+        def __call__(self, line: Line) -> Sequence[Bar]:
+            return whole[line.symbol]
+
+        def traded(self, line: Line) -> Sequence[Bar]:
+            return {"GLD": whole[gold.symbol]}[line.symbol]
+
+    judge_rung_command.check(judge_rung_command.Whole(whole, Door()), [gold])
+    assert list(judge_rung_command.TRUE["GLD"]) == [str(day)]
+    judge_rung_command.check(
+        judge_rung_command.Whole(whole, lambda line: whole[line.symbol]), [gold]
+    )
+    assert (
+        judge_rung_command.TRUE["GLD"] == {}
+    ), "no close as traded to check: the day is asked about"
