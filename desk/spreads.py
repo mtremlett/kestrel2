@@ -57,12 +57,14 @@ def measure(line: str, venue: str, quotes: Iterable[Quote]) -> dict[str, Measure
 
 
 JUDGED_FUNDS = ("VUAG", "CSP1", "EQQQ", "SGLN", "IBTM")  #: the London funds the ladder judges
+#: the American funds the ladder judges on (RB-1158)
+BOARD_FUNDS = ("VTI", "EFA", "EEM", "EWU", "TLT", "IEF", "GLD", "DBC", "IYR", "SHY")
 WEEKS = 13
 Asked = tuple[Line, date]
 Ask = Callable[[Sequence[Asked]], Mapping[Asked, "tuple[Quote, ...] | Refused"]]
 
 
-def _fund_row(symbol: str, got: Mapping[date, tuple[Quote, ...] | Refused]) -> str:
+def _fund_row(venue: str, symbol: str, got: Mapping[date, tuple[Quote, ...] | Refused]) -> str:
     """One fund's line: weeks read, the three windows pooled, each week not read with its reason."""
     kept: list[Quote] = []
     lacking: list[str] = []
@@ -71,7 +73,7 @@ def _fund_row(symbol: str, got: Mapping[date, tuple[Quote, ...] | Refused]) -> s
         try:
             if isinstance(quotes, Refused):
                 raise ValueError(quotes.reason)
-            measure(symbol, "LSE", quotes)
+            measure(symbol, venue, quotes)
         except ValueError as fault:
             lacking.append(f"{day} {fault}")
             continue
@@ -80,25 +82,38 @@ def _fund_row(symbol: str, got: Mapping[date, tuple[Quote, ...] | Refused]) -> s
     told = "; ".join(lacking)
     if not kept:
         return f"{head} not measured; not read: {told}"
-    said = measure(symbol, "LSE", kept)
+    said = measure(symbol, venue, kept)
     cells = " ".join(f"{name} {said[name][0]:.4f} {said[name][1]:.4f}" for name in said)
     return f"{head} {cells}" + (f"; not read: {told}" if lacking else "")
 
 
-def thirteen_weeks(day: date, ask: Ask) -> str:
-    """The five funds' half spreads over the thirteen weeks up to the day, a line a fund."""
+def _table(venue: str, funds: Sequence[str], day: date, ask: Ask) -> str:
+    """The venue's funds' half spreads over the thirteen weeks up to the day, a line a fund."""
     days = [day - timedelta(weeks=n) for n in range(WEEKS)]
-    wanted = [(lines.held("LSE", symbol), d) for symbol in JUDGED_FUNDS for d in days]
-    given = ask(wanted)
+    held = {symbol: lines.held(venue, symbol) for symbol in funds}
+    given = ask([(line, d) for line in held.values() for d in days])
     return "\n".join(
-        _fund_row(symbol, {d: given[(lines.held("LSE", symbol), d)] for d in days})
-        for symbol in JUDGED_FUNDS
+        _fund_row(venue, symbol, {d: given[(line, d)] for d in days})
+        for symbol, line in held.items()
     )
+
+
+def thirteen_weeks(day: date, ask: Ask) -> str:
+    """The five London funds' table."""
+    return _table("LSE", JUDGED_FUNDS, day, ask)
+
+
+def board_weeks(day: date, ask: Ask) -> str:
+    """The ten American funds' table, in New York's hours."""
+    return _table("US", BOARD_FUNDS, day, ask)
 
 
 if __name__ == "__main__":
     from desk import history
 
+    tables = {(): thirteen_weeks, ("US",): board_weeks}  #: no word: London; US: New York
+    if (words := tuple(sys.argv[1:])) not in tables:
+        sys.exit(f"no word for London's funds, US for New York's, not: {' '.join(words)}")
     now = datetime.now(UTC)
-    said = thirteen_weeks(now.date(), lambda wanted: history.quotes(wanted, now))
+    said = tables[words](now.date(), lambda wanted: history.quotes(wanted, now))
     sys.stdout.write(said + "\n")
