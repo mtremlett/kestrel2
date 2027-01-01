@@ -762,3 +762,12 @@ refused on a first fill. Cost: a longer dollar stretch is kept, as before. The j
 `bars_pound.in_dollars`; the writer words its own refusal, so `bars_refused.py` is unchanged. The
 older checks plant dollar days as rows held from before the check (`planted`, one home in
 `test_store_repair.py`). The data-quality-broker-silence ruling in the brief is already closed above.
+
+## 1 Jan 2027: the owed rolls are made before the fetch (data-store-fill-builds-every-owed-roll)
+Decided on his standing ruling ("always go with recommended"). The owed rolls ask the broker
+nothing, so they are outside the page cut and made first, in at most half the batch's time; those
+not reached are tried again after the fetch. A slow one rests its line and the asking goes on,
+but no roll follows it that batch (the writer was held), as before.
+The data-quality-broker-silence ruling (reopen from 1b68873b in `desk/backfill.py`) needs no change:
+main already refuses a silent gateway's day (`backfill._broker` catches `OSError`, which holds
+`TimeoutError`; `test_backfill.py` drives it), and the box is no longer in the plan.
