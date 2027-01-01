@@ -1,4 +1,4 @@
-- [ ] **Each market gets a second clean order test each day, not one** Part of RB-1115. He asked for far more order tests as the soak of the desk; today a market's first clean run ends its day, so no market is ever owed a second. goal: FL
+- [x] **Each market gets a second clean order test each day, not one** Part of RB-1115. He asked for far more order tests as the soak of the desk; today a market's first clean run ends its day, so no market is ever owed a second. goal: FL
   Must be true: on the paper account a market whose day holds one clean order test is owed another within its hours, and two clean ones end its day. A run that was not clean still leaves room to try again, so the old limit of two tries of the same order code goes. No market ever begins more than three in a day (his 18 December), the size of each order is as it was, and no run begins near a desk round.
   Seen failing: 29 December 2026, New York had no whole order test on the day of its newest order round; on main one clean run ends a market's day, so a second whole run is never begun.
   Measured on main: 1 clean run ends a market's day, at dd67f49a8.
