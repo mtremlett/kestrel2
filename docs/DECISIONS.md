@@ -3575,3 +3575,7 @@ Also checked by the runner's `state/card-writers.hold`, read by cardsagent, and 
 Room: the 13 Nov entry "five lanes, and phase 3 begins" is removed, superseded by the later lane rulings; git keeps it.
 Check: tests/guards/test_guards.py::test_every_rule_names_a_check_that_exists
 Check: drive: drive_cardsupply
+
+## 2027-01-01 - The 15 Dec stall scenes go red without the mend of #5754 (RB-903)
+Run on main at 9db474178 and again at dc52628c8, on a scratch copy never committed, with the mend out of the order tests' booking step (`conformance_parts.booked`: shares with no sell stop over them skipped even when the run's own fills account for them). Both timed-out buy tests failed, the order tests' own book left empty: "AssertionError: assert {} == {'AAPL': 486}" and "AssertionError: assert {} == {'NVDA': 486}". With the mend in, both pass. Parked words: `running.LINES_PARKED` messages only.
+Check: tests/unit/test_rehearse_stalls.py::test_shares_a_timed_out_order_test_left_unbooked_go_to_its_own_book_never_the_desks
