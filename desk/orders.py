@@ -124,6 +124,27 @@ class Settings:
             raise ValueError(f"a share limit of {self.shares}")
 
 
+#: The buy gate's list: each function the gate reaches that refuses, with a few words for each
+#: refusal, in the order it raises them. The deep night names the ones its promises do not judge.
+BUY_LIMITS: dict[str, tuple[str, ...]] = {
+    "gate": ("lines held", "room"),
+    "_shares": ("sales past the shares held", "buys of a short line"),
+    "_priced": ("stale price",),
+    "_above_stop": ("price at or under the stop",),
+    "_near_market": ("price far above the market",),
+    "_bought_often": ("buys a line too often in a day",),
+    "_within_standing": ("fall from the book's high", "restart after a fall"),
+    "_within_limits": ("loss limits", "new lines a day"),
+    "_within_restart_size": ("size after a fall",),
+    "_within_underlying": ("underlying market",),
+    "_apart": ("told apart", "correlation"),
+    "_calm": ("swing not judged", "five-times swing"),
+    "_within_five_times": ("five-times holdings",),
+    "_liquid": ("liquidity",),
+    "_within_open_risk": ("open risk",),
+}
+
+
 def five_room(settings: Settings, session: date) -> Settings:
     """The settings one of the five's buys, decided on `session`, is sized under: one share a line
     from ONE_SHARE_FROM on, the room's own before. The one home, read by the day and the replay."""

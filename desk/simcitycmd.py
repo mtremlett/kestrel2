@@ -40,7 +40,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TypeVar
 
-from desk import command, day, drills, keeper, simcity, supervisor
+from desk import command, day, drills, keeper, orders, simcity, supervisor
 from desk.broker import Pretend
 from desk.lines import TRADED, YARDSTICK, Line
 from desk.orders import Order, Sale, Settings
@@ -61,6 +61,18 @@ NO_CALIBRATION = (
     "may not import lab/; the rungs lane owes it."
 )
 BROKEN_ON_PURPOSE = (SELLS_AT_OPEN, RECORDED, HALTS, simcity.NO_FAULT)  #: a weekend plants each
+#: the three buy limits the night's promises judge (simcity._cost_and_limits), named in words
+PROMISES_JUDGE = frozenset({"loss limits", "room", "open risk"})
+UNJUDGED_HEAD = "Limits of the buy gate no promise of this night judges: "
+
+
+def unjudged() -> str:
+    """THE LIMITS LEFT UNJUDGED: each word of the buy gate's list (orders.BUY_LIMITS) that no
+    promise judges, once each, in the list's order, read when it prints."""
+    said = dict.fromkeys(words for each in orders.BUY_LIMITS.values() for words in each)
+    return UNJUDGED_HEAD + ", ".join(words for words in said if words not in PROMISES_JUDGE) + "."
+
+
 OFF_DAY = "Breaks: not due - the deliberate breaks run on a weekend."
 DEEP = ("Stress:", "Calibration:", "Round trip:", "Breaks:")  #: each is on every deep line
 DEEP_RECORD = dict(command.JOB_RECORDS)["the last deep run"]  #: read by the pre-flight
@@ -390,7 +402,7 @@ def _lived(argv: Sequence[str], root: Path, now: datetime, found: list[str]) -> 
     trip = round_trip(saved, tell)
     causes += [line for line in (deep, trip, breaks) if "BROKEN" in line]
     causes += [f"{census.stuck} orders stuck working"] if census.stuck else []
-    lines: tuple[str, ...] = (deep, NO_CALIBRATION, trip, breaks, census.words())
+    lines: tuple[str, ...] = (deep, NO_CALIBRATION, trip, breaks, census.words(), unjudged())
     if causes:  #: the last line of a red run
         lines += (f"Red because: {' '.join('; '.join(causes).split())}.",)
     print(*lines, sep="\n")  # noqa: T201 - the deep run's last lines
