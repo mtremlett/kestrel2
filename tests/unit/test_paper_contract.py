@@ -88,7 +88,7 @@ def test_gateway_news_of_a_broken_link_after_an_order_is_unknown_and_the_kill_sw
         _account([]),
         ("4", "2", "-1", "2157", "farm broken", ""),
     )
-    _gateway(monkeypatch, none, [("102",)], [END], [END], none, none, [], tp.EMPTY, [link])
+    _gateway(monkeypatch, none, [("102",)], [END], [END], none, none, [], tp.EMPTY, [link], none)
     sent = book.send(root, tp._paper(root), tp.BUY_IT, Settings(Decimal(10_000)))
     assert "2157" in str(sent.reason) and sent.filled == 0
     assert (root / book.GOING).exists()  # the note stays: the next step's recover settles it
