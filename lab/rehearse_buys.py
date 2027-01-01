@@ -31,6 +31,7 @@ from urllib.parse import unquote
 
 from desk import bars, tickets, venues
 from desk.command import CAPITAL, PREFLIGHTS, ROOT
+from desk.day_parts import FALL_CAUSE, FALL_SIGNED
 from desk.lines import TAG, TRADED, Line
 from desk.orders import Refused, Settings
 from lab import (
@@ -66,7 +67,7 @@ DESK_FILES = (
     "cancels.csv",
     "judged.csv",
     "running.csv",
-    "fall_release.txt",
+    *("fall_release.txt", FALL_CAUSE, FALL_SIGNED),
 )
 FILES = (
     *(Path(ROOT, name) for name in DESK_FILES),

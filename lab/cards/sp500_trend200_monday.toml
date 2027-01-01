@@ -1,0 +1,43 @@
+card = "trend/sp500_trend200_monday.md"
+card_sha256 = "4393ab44b7b61bd090699deff9cc83c2875178246cfa3662ffc0bf12f7ca325f"
+variant = """\
+ours: SPY's own closes as traded for the index's, bought and sold at the signal's own close, the \
+200-day simple average with the day's close in it, a Monday only after the Friday three days \
+before, the week's last session by the desk's calendar, a level close doing nothing and no buy \
+the day of a sale; no other setting tried and no result read"""
+lines = ["SPY"]
+when = "every_close"
+fill = "same_close"
+prices = "as_traded"
+entry = "trend_or_weak_monday"
+exit = "under_after_trend_or_week_end"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { n = 200 }, exit = { n = 200 } }
+
+# The cases' bars are a day each from Wednesday 1 January 2020: after 199 of them the first given
+# here is Saturday 18 July, the third Monday the 20th and the seventh Friday the 24th.
+[[cases]] # the trend: bought over the average, held while over, sold at the first close under
+before = { bars = 199, close = 100 }
+closes = [100, 101, 102, 99, 99]
+wants = [0, 1, 1, 0, 0]
+
+[[cases]] # a weak Monday, never over the average after, sold at Friday's close
+before = { bars = 199, close = 100 }
+closes = [100, 100, 98, 98, 98, 98, 98, 98]
+wants = [0, 0, 1, 1, 1, 1, 0, 0]
+
+[[cases]] # a weak Monday kept: over the average on Tuesday, so held past Friday until under it
+before = { bars = 199, close = 100 }
+closes = [100, 100, 98, 101, 101, 101, 101, 101, 98]
+wants = [0, 0, 1, 1, 1, 1, 1, 1, 0]
+
+[[cases]] # nothing before 200 closes: the 199th is over and not bought, the 200th is
+before = { bars = 198, close = 100 }
+closes = [101, 101]
+wants = [0, 1]
+
+[[cases]] # the average is of 200: a close level with it is kept, one a hair under it sold
+before = { bars = 199, close = 100 }
+closes = [299, 101, 101.002]
+wants = [1, 1, 0]
