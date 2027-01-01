@@ -13,12 +13,13 @@ from __future__ import annotations
 import os
 import sqlite3
 import sys
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import closing, contextmanager, suppress
 from dataclasses import replace
 from datetime import datetime
 from decimal import Decimal
+from functools import cached_property
 from pathlib import Path
 from statistics import median_low
 from typing import TypeVar
@@ -237,48 +238,56 @@ def named(file: Path, seconds: float) -> Iterator[None]:
         ) from refusal
 
 
-def over_given(order: Sequence[tuple[int, Decimal, bool]], at: int, close: Decimal) -> bool:
+class Written(tuple[tuple[int, Decimal, bool], ...]):
+    """One write's days, ascending (day, close, excused), its stretches found once."""
+
+    @cached_property
+    def stretched(self) -> frozenset[int]:
+        """The days of each run in one unit (each within three times of the next) that leaves
+        the day before it by over three times, comes back to within three times of that day, and
+        whose level has fewer days in the write than the level it leaves. Excused days and closes
+        of zero or less end a run, and a run with no day either side of it is not judged."""
+        runs: list[list[int]] = [[]]
+        for i, (_, close, excused) in enumerate(self):
+            if excused or close <= 0:
+                runs += [[], []]  # the first stays empty: no run reaches across this day
+                continue
+            if runs[-1] and not _alike(self[runs[-1][-1]][1], close):
+                runs.append([])
+            runs[-1].append(i)
+        levels = sorted(c for _, c, excused in self if not excused and c > 0)
+
+        def days(level: Decimal) -> int:
+            return bisect_right(levels, level * LEAP) - bisect_left(levels, level / LEAP)
+
+        found: set[int] = set()
+        for before, run, after in zip(runs, runs[1:], runs[2:], strict=False):
+            if not (before and run and after):
+                continue
+            was = self[before[-1]][1]
+            if (
+                not any(_alike(self[i][1], was) for i in run)
+                and _alike(self[after[0]][1], was)
+                and days(was) > days(self[run[0]][1])
+            ):
+                found.update(self[i][0] for i in run)
+        return frozenset(found)
+
+
+def _alike(close: Decimal, other: Decimal) -> bool:
+    """Is `close` within three times of `other`?"""
+    return other / LEAP <= close <= other * LEAP
+
+
+def over_given(order: Written, at: int, close: Decimal) -> bool:
     """Is `close` over three times, or under a third, of every day given either side of `at`
-    in the same write (ascending (day, close, excused))? A close of zero or less is another
-    fault's. A neighbour that is excused (a split, move or requote day) is not counted, nor is
-    any day beyond it. None counted: not judged. Or the day is in a stretch given whole: a run
-    of days in one unit, each over three times off the day before the run, that comes back to
-    within three times of it, and whose level has fewer days in the write than that day's
-    (RB-854)."""
+    in the same write? A close of zero or less is another fault's. A neighbour that is excused
+    (a split, move or requote day) is not counted, nor is any day beyond it. None counted: not
+    judged. Or the day is in a stretch given whole (RB-854)."""
     i = bisect_left(order, (at,))
     found = i < len(order) and order[i][0] == at
     after = i + 1 if found else i
     beside = [order[j][1] for j in (i - 1, after) if 0 <= j < len(order) and not order[j][2]]
-    if close > 0 and beside and all(not c / LEAP <= close <= c * LEAP for c in beside):
+    if close > 0 and beside and all(not _alike(close, c) for c in beside):
         return True
-    return found and _stretch(order, i)
-
-
-def _stretch(order: Sequence[tuple[int, Decimal, bool]], i: int) -> bool:
-    """Is the day at index i in a run of days in one unit (each within three times of the next)
-    that leaves the day before it by over three times, comes back to within three times of that
-    day, and whose level has fewer days in the write than the level it leaves? Excused days and
-    closes of zero or less
-    end a run, and a run with no day either side of it is not judged."""
-
-    def usable(j: int) -> bool:
-        return 0 <= j < len(order) and not order[j][2] and order[j][1] > 0
-
-    def alike(c: Decimal, other: Decimal) -> bool:
-        return other / LEAP <= c <= other * LEAP
-
-    if not usable(i):
-        return False
-    low, high = i, i
-    while usable(low - 1) and alike(order[low - 1][1], order[low][1]):
-        low -= 1
-    while usable(high + 1) and alike(order[high][1], order[high + 1][1]):
-        high += 1
-    if not (usable(low - 1) and usable(high + 1)):
-        return False
-    run = [order[j][1] for j in range(low, high + 1)]
-    before, after_run = order[low - 1][1], order[high + 1][1]
-    if not (all(not alike(c, before) for c in run) and alike(after_run, before)):
-        return False
-    levels = [order[j][1] for j in range(len(order)) if usable(j)]
-    return sum(alike(c, before) for c in levels) > sum(alike(c, run[0]) for c in levels)
+    return at in order.stretched

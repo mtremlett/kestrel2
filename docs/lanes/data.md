@@ -688,7 +688,7 @@ again with the withdrawal rule switched off; green with it. Sibling night-stage 
 Ruling taken under his standing ruling "always go with recommended". Options: refuse every
 day of such a stretch (chosen), or keep the stretch and name it as a fault. Refused, because the
 store must not hold a price in the wrong unit; the stretch is named as a fault, nothing is made up.
-Rule (`desk/bars_parts.py`, `over_given` and `_stretch`): a run of days in one unit (each within
+Rule (`desk/bars_parts.py`, `over_given` and `Written.stretched`): a run of days in one unit (each within
 three times of the next) in one write is refused when it is over three times off the day before
 it, comes back to within three times of that day, has an excused day (split, move, requote) on
 neither end, and has fewer days than the rest of the write. Excused days and closes of zero or
@@ -696,3 +696,10 @@ less end a run. A lone bad day is judged as before. Seen failing at 5cda29b26: t
 stretch kept all nine (`test_a_stretch_given_whole_that_leaves_and_comes_back_over_three_times_is_never_kept`,
 case `nine`). Not covered, left to the row: a stretch at the very start of a line, and days
 already held.
+The runs are found once per write (`Written.stretched`): judging each day by walking its run again
+was quadratic, and the deep store test took 538 s on this PC against a 200 s ceiling.
+
+## 1 Jan: data-quality-broker-silence, handed again
+Decided on his standing ruling ("always go with recommended"). The pattern-15 twin line naming
+`desk/backfill.py` is on main and `test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it`
+passes, so the reopening from 1b68873b has nothing left to build.
