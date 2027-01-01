@@ -1,4 +1,4 @@
-- [ ] **URGENT A buy of the desk's own that does not say how old its price is, is refused by name, and each buyer says it** Root-blocker row RB-789: an order with a missing input is refused by name.
+- [x] **URGENT A buy of the desk's own that does not say how old its price is, is refused by name, and each buyer says it** Root-blocker row RB-789: an order with a missing input is refused by name.
   Why: told no age, the gate asks nothing. An intraday rule's buy never tells it, and a live price whose age was lost is bought on as fresh.
   Must be true: the one send already refuses a desk buy handed on without any of four inputs. The age of its price becomes the fifth, in the same refusal, in the words "how old its price is"; nothing reaches the broker. Each lawful buyer gives it, never an exemption:
   - a daily buy on a live price hands on that price's age; where none came with it, none is made up and it is refused;
