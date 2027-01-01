@@ -1,14 +1,17 @@
 """The night asks how far back prices go when no fresh answer is kept (RB-1035)."""
 
 import json
+import subprocess
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
+
 from desk import venues
 from desk.lines import Line
 from desk.store import Bar
-from lab import universe
+from lab import depth_due, universe
 
 DAY = date(2026, 11, 13)
 
@@ -72,3 +75,14 @@ def test_a_depth_question_that_cannot_be_asked_is_said_and_the_refresh_stands(
     assert "not asked tonight: a desk round runs" in night(lambda _: 1)
     assert "the broker told no first day" in night(silent)
     assert "the broker told no first day" in night(silent), "and it is asked again"
+
+
+def test_the_depth_command_that_fails_says_its_last_words(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ended = subprocess.CompletedProcess([], 1, "", "Traceback\na desk round runs\n")
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: ended)
+    with pytest.raises(RuntimeError, match="^a desk round runs$"):
+        depth_due.command(tmp_path)
+    ended.returncode = 0
+    assert depth_due.command(tmp_path) == 0

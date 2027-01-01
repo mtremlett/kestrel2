@@ -45,8 +45,8 @@ from desk.lines import (
 )
 from desk.lines import REFERENCE as _KEPT_ELSEWHERE
 from desk.store import Bar, Parked
-from lab import depth as price_depth
 from lab import (
+    depth_due,
     source_audit,
     universe_broker,
     universe_dollars,
@@ -776,7 +776,7 @@ def nightly(
     (home / "REFLECTS.txt").write_text(chr(10).join((*held, "")), encoding="utf-8")
     last = functools.partial(_noon_and_members, data / bars.LIVE, day, noon, listed)
     said += _timed("noon rates and members", last)
-    deep = functools.partial(price_depth.nightly, data, day, depth)
+    deep = functools.partial(depth_due.nightly, data, day, depth)
     return said + _timed("price depth", deep)
 
 
@@ -853,7 +853,7 @@ if __name__ == "__main__":
             listed=members_feed.drift,
             whole=archive.fetch,
             broker=history.daily(datetime.now(UTC), home=DATA),
-            depth=lambda home: price_depth.main(home, datetime.now(UTC), lambda: datetime.now(UTC)),
+            depth=depth_due.command,
         )
         sys.stdout.write(said + chr(10))
     elif sys.argv[1:] == ["broad"]:
