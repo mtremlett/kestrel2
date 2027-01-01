@@ -3,6 +3,8 @@
 import ast
 from pathlib import Path
 
+import pytest
+
 import lab
 from lab import grid_search
 
@@ -34,3 +36,10 @@ def test_lab_grid_search_names_every_grid_module_the_cell_does_not_answer(tmp_pa
     assert not stale, f"named as left out, yet asked by the cell or gone: {stale}"
     (tmp_path / "grid_planted.py").write_text("", encoding="utf-8")
     assert _unnamed(tmp_path, elsewhere) == ["grid_planted"]
+
+
+def test_the_search_refuses_a_name_that_is_no_family_and_says_where_it_is_searched() -> None:
+    with pytest.raises(ValueError, match="searched by grid_orb_search"):
+        grid_search.main(["grid_orb", "VUSA"], {})
+    with pytest.raises(ValueError, match="nonsense: no family of that name"):
+        grid_search.main(["nonsense", "VUSA"], {})
