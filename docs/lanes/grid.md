@@ -48,18 +48,12 @@ on; an unlisted held ticker is a plain line in its venue's currency (London shar
 US none). The transfer study is `lab/transfer.py`: plateau centres only, resumable, set 1's window
 and rates. A rule-book file with no EPONYMOUS is skipped; no SpecRule is folded into `rules()`.
 
-### 2026-11-15 — fast engine tested on built rows; the memo keyed by identity (R-RUNNER-140, 167; #330, #359)
+### 2026-11-15 and 16 — the fast engine's tests, its memo, a rung's key (folded; #330 to #403)
 
-**Decided.** By the GRID lane as the desk's mentor.
-- *"EPON rows" read as spec rows* (`lab/spec.py`): the catalogue does not exist yet. Options: wait (blocks the box) or test on built rows now (chosen); the catalogue's rows join by adding them to ROWS.
-- *The data-version memo* is keyed by (line, end) guarded by the identity and length of the bars object, because placebo and shuffle callers pass different bars for the same line. Plain (line, end) would give wrong keys there.
-
-### 2026-11-16 — a rung's key narrowed; the pass declared; time measured (R-RUNNER-170, grid-declared, grid-weekend; #372, #399, #403)
-
-**Decided.** By the GRID lane as the desk's mentor.
-- *Key:* exclude files that themselves reach the rung (no list to keep) rather than a fixed list of orchestration modules (a second home for a fact). Kept rows get a new key once.
-- *Default pass = declared universe*, not the research list with a flag: transfer is never a verdict. Lines matched by full Line, not symbol.
-- *Pass time* is a field on `Pass` (a separate timer script would be forbidden scaffolding).
+As the desk's mentor: the fast engine is tested on built spec rows (`lab/spec.py`), not blocked on
+the catalogue; the data-version memo is keyed by line and end, guarded by the bars object. A rung's
+key leaves out files that reach the rung; the default pass is the declared universe, matched by
+full `Line`; a pass's time is a field on `Pass`. Git has the full entries.
 
 ### 2026-11-21 — the week's failing cells: ask the runner for fresh code, not a guard in the sweep
 
@@ -796,5 +790,11 @@ wave stands beside its rule, as Connors' do: the lane wall refuses `lab/search_w
 Handed over twice: "runner ops: restart the grid week job ... then re-date grid-week's wait in
 docs/PLAN.md" (his "always go with recommended"). **Not done:** a seat's, not a lane's.
 **Chose** one best-row line; holding starts at the cut day's first bar, as the row's trades do.
-Handed again ("always go with recommended"): nothing to restart, as above (RB-1114 card).
+
+### 2027-01-01 - a combination must still gain after its costs (RB-1114)
+Kept only if the parts held together gain, compounded, on the later years with each buy and sale
+paying `grid_search.LEG`. Chosen: no sale is charged for a holding still open at the end (over
+charging one never made). Each part's own drop-one test stays before costs, as the card says.
+Files kept earlier were judged before costs: `grid_walk told` counts them rather than call them
+after costs. grid-week's restart ("always go with recommended"): nothing left to restart (above).
 Walk: `daily` is the days, never searched twice; `walk-frames-done.json` marks the other frames.

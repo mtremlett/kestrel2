@@ -24,19 +24,21 @@ def _kept(files: Sequence[Path], frame: str) -> list[str]:
     """A head of totals for one time frame's files, then each set of families kept, the one on
     the most lines first."""
     held: dict[str, list[str]] = {}
-    keeping = tried = 0
+    keeping = tried = early = 0
     for file in files:
         found = json.loads(file.read_text("utf-8"))  # bounded: one line's kept sets
         keeping += bool(found["kept"])
         tried += found["tried"]
+        early += found.get("gains") != grid_combo_search.AFTER_COSTS
         for families in found["kept"]:
             name = " + ".join(sorted(families))
             held.setdefault(name, []).append(
                 file.stem.removeprefix("combinations-").removesuffix(f"-{frame}")
             )
+    costs = f"{early} of them judged before costs" if early else "gains are after costs"
     said = [
         f"{len(files)} lines searched, {keeping} kept a combination, {tried} combinations tried;"
-        " gains are before costs, nothing judged"
+        f" {costs}, nothing judged"
     ]
     for name, lines in sorted(held.items(), key=lambda each: (-len(each[1]), each[0])):
         many = "line" if len(lines) == 1 else "lines"
