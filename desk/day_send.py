@@ -169,11 +169,10 @@ def _send(
 ) -> book.Sent:
     """Send through the one door; its refusal is the order's answer, kept with the day's
     under the blocker the send path names, else the broker door's. So is a broker's word that did
-    not agree on a line then read again as the book has it (book._disagreed, no one to tell): its
-    fills are the answer's, under the id it went by (book_parts.retry_id, which says an -r1 for
-    one the desk cancelled today), and the round's other lines go on. THE ROUND'S ONE CAP: once its
-    answers asked the broker MAX_ORDERS times (_asked), the order is CARRIED; so is one the
-    minute's order rate holds (_minute)."""
+    not agree on a line read again as the book has it (book._disagreed, no one to tell): its fills
+    are the answer's, under the id it went by (book_parts.retry_id), and the round goes on. THE
+    ROUND'S ONE CAP: once its answers asked the broker MAX_ORDERS times (_asked), the order is
+    CARRIED; so is one the minute's order rate holds (_minute)."""
     if _asked(round_) >= paper.MAX_ORDERS:
         words = f"{order.order_id}: not sent today, the round's {paper.MAX_ORDERS} orders spent"
         return book.Sent(order.order_id, 0, f"{words} (the step's time)", Blocker.CARRIED)
@@ -194,7 +193,8 @@ def _send(
         cut, today = Report(order.order_id, (), None), datetime.now(UTC).date()
         went = retry_id(root, order.order_id, cut, today) or order.order_id
         filled = sum(abs(f.quantity) for f in book.fills(root) if f.order_id == went)
-        sent = book.Sent(went, filled, str(odd), Blocker.BROKER)
+        gone = book._gone(replace(order, order_id=went), filled, str(odd))
+        sent = book.Sent(went, filled, str(odd), Blocker.BROKER, sale=gone)
     if isinstance(order, Order) and sent.filled:
         _park_if_bought_again(root, order.line.symbol)
     return replace(sent, asked=order.quantity)

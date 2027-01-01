@@ -431,9 +431,11 @@ def _weathered(home: Path) -> tuple[str, bool]:
         return f"weather: no {weather.INDEX} daily bars held, none recorded", False
     try:
         weather.main(home)
+        lacks = weather.blanks(home / weather.FOLDER)
     except (ValueError, KeyError, OSError) as why:  # told as a miss: the roll's copying stands
         return f"weather: the command failed, nothing recorded: {why!r}", True
-    return "weather: recorded the market weather of every day not yet held", False
+    said = "weather: recorded the market weather of every day not yet held"
+    return (f"{said}; {lacks}" if lacks else said), False
 
 
 def _fed(hot: Path, now: datetime) -> list[str]:

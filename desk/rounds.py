@@ -10,7 +10,6 @@ import re
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import replace
 from datetime import date, datetime
-from decimal import Decimal
 from functools import partial
 from pathlib import Path
 from typing import TypeVar
@@ -18,7 +17,6 @@ from typing import TypeVar
 from desk import (
     balanced,
     bar_rounds,
-    bars,
     book,
     conformance_tape,
     day,
@@ -32,8 +30,9 @@ from desk import (
     watch,
 )
 from desk.bar_rounds import _fit as _fit
+from desk.bar_rounds import _live as _live
 from desk.lines import TRADED, YARDSTICK, Line
-from desk.orders import Aged, is_zoo
+from desk.orders import is_zoo
 from desk.running_notes import (
     HEAD,
     MACHINERY,
@@ -120,25 +119,6 @@ def _again(root: Path, now: datetime, seen: watch.Look | None) -> dict[str, set[
         if cut:
             out[venue] = cut
     return out
-
-
-def _live(
-    hot: Path, lines: Collection[Line], now: datetime
-) -> tuple[dict[str, Decimal], dict[str, Aged]]:
-    """Each line's live price (R-MONEY-74): the close of its latest five-minute bar of today's
-    session in the fast store, so a gap-down open is sized and stopped by it; and how old
-    each is at now, from the end of its bar (RB-789). A line the store never held, or with no
-    bar yet today, has neither."""
-    out, aged = dict[str, Decimal](), dict[str, Aged]()
-    for line in lines:
-        try:
-            held = bars.five(hot, line, venues.hours(line.venue, now.date()).open, now)
-        except LookupError:  # the store never held this line: no live price, never a guess
-            continue
-        if ended := [b for b in held if b.start + watch.BAR <= now]:  #: never one still forming
-            out[line.symbol] = ended[-1].close
-            aged[line.symbol] = now - (ended[-1].start + watch.BAR), watch.BAR
-    return out, aged
 
 
 def _trade(
@@ -262,14 +242,30 @@ def _round(
     only: Collection[str] = (),
     step: list[book.Sent] | None = None,
 ) -> None:
+    """A venue's round (_orders), or with only RESTOP its pass over the stops (_stops); then each
+    sale it sent on a stale price is told, even when the round failed after it. step is the desk
+    step's one round list (R-RUNNER-576)."""
+    placed = [] if step is None else step
+    with bar_rounds.stale_told(desk, now, placed):
+        if set(only) == {RESTOP}:
+            _stops(desk, broker, venue, now, placed)
+        else:
+            _orders(desk, broker, venue, now, only, placed)
+
+
+def _orders(
+    desk: Desk,
+    broker: placing.Paper,
+    venue: str,
+    now: datetime,
+    only: Collection[str],
+    placed: list[book.Sent],
+) -> None:
     """A venue's orders for today, by the money path's own day, on the bars saved before today;
     the round goes on the record with the answer to each order. A line parked by the store, or
     with no bar of the session before, is left out and named. Then each held line's stop is
-    moved to 10% under its fill once (restop). A desk that dies in it runs it again. step is the
-    desk step's one round list (R-RUNNER-576), handed to day.trade."""
-    if set(only) == {RESTOP}:
-        _stops(desk, broker, venue, now, [] if step is None else step)
-        return
+    moved to 10% under its fill once (restop). A desk that dies in it runs it again. placed is the
+    step's orders, handed to day.trade: the one cap."""
     today = now.date()
     kept = desk.held(today)
     whole, out, last = _fit(kept, venue, today)  #: every held line's stop is judged by `whole`
@@ -278,8 +274,7 @@ def _round(
     out = [] if only else out  #: the round again: just the lines whose orders the desk cancelled
     tell = partial(_note, desk.root, now)  #: told at his next step until delivered
     judged = list[day.Judged]()
-    sent = _trade(desk, broker, saved, now, tell, step, market, judged)
-    placed = list(sent) if step is None else step  #: the step's orders: the one cap
+    sent = _trade(desk, broker, saved, now, tell, placed, market, judged)
     sent = (*sent, *_four(desk, broker, saved, (now, "" if only else venue), placed))
     #: each held line's stop under its fill (R-RUNNER-220), then its thirds at 1R and 2R
     stops = bar_rounds._restop(desk, broker, venue, now, whole, last, placed, tell)

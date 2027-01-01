@@ -25,6 +25,7 @@ from urllib.request import urlopen
 from desk import archive, backfill_dollars, bars, fallbacks, history, keeper, paper, store, venues
 from desk.audit import BROKERS
 from desk.bars import Source
+from desk.bars_parts import StoreWait
 from desk.lines import POLLED_LINES, POUND, Line
 from desk.store import ASTRAY, Bar, Refused
 
@@ -118,10 +119,12 @@ def bring(
     kept: dict[str, dict[str, Any]],
     now: datetime,
     late: Callable[[], bool],
+    cut: list[str],
 ) -> tuple[int, dict[str, str]]:
     """Each (line, last daily held, last ended session) filled while there is time: days written,
     and by name what was left. `kept` holds how far each line was walked, so a cut walk goes on
-    from there; days no source gave are asked again once a day."""
+    from there; days no source gave are asked again once a day. A read cut at its time is named
+    in `cut`: that line's walk stops before the day, and the other lines are walked."""
     asks, today = ordered(_broker(home, now), _archive), str(now.date())
     landed, said = 0, dict[str, str]()
     for line, last, due in behind:
@@ -137,7 +140,11 @@ def bring(
                 said[name] = f"cut short by the batch's time before {day}"
                 return landed, said
             judged = max(now.date(), day + timedelta(1))  # an ended session is judged as closed
-            got, lost = fill(home / keeper.HOT, [(line, day)], asks, judged)
+            try:
+                got, lost = fill(home / keeper.HOT, [(line, day)], asks, judged)
+            except StoreWait:  # the walk's mark stays before this day; the next line goes on
+                cut.append(name)
+                break
             landed, after, why = landed + len(got), max(after, day), "".join(lost) or why
             holes.pop(str(day), None)
             holes |= {str(day): None} if lost else {}
