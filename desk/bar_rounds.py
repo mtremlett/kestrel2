@@ -15,7 +15,7 @@ from functools import partial
 from pathlib import Path
 
 from desk import bars as five_bars
-from desk import book, day, intraday, placing, restop, trend, venues, watch
+from desk import book, day, day_parts, intraday, placing, restop, trend, venues, watch
 from desk.halt import Blocker
 from desk.lines import LINES, TRADED, Line
 from desk.orders import (
@@ -32,7 +32,7 @@ from desk.orders import (
     traded_value,
     zoo_level,
 )
-from desk.risk import Exposure
+from desk.risk import Exposure, Restart
 from desk.rollup import Candle
 from desk.running_notes import (
     DAY,
@@ -326,7 +326,8 @@ def _sent(
     """One intraday order put to the broker by the one send path, its chain kept and its answer in
     words; none goes once its market has shut. One the broker has not seen counts in `placed`;
     past MAX_ORDERS it is carried to the next round. The desk's buy meets the daily one's
-    underlying and correlation caps (day._watch)."""
+    underlying and correlation caps (day._watch) and, after a big fall, the restart rule (_back);
+    one that cannot be read buys nothing. A sale, or the zoo's share, never asks it."""
     root, today, oid, venue = desk.root, now.date(), order.order_id, order.line.venue
     machine = d.strategy in intraday.ZOO_RULES
     if not _trading(desk, venue, now):
@@ -334,17 +335,31 @@ def _sent(
     new = broker.report(oid) is None
     stand = day.standing(root, today, machine)
     caps: tuple[Exposure | None, Mapping[str, tuple[float, ...]] | None] = (None, None)
+    again: Restart | str | None = None
     if not machine and isinstance(order, Order):  #: the daily buy's exposure and moves (Q4)
         caps = day._watch(root, desk.held(today)[0], desk.rates(today), d.symbol)
+        again = _back(desk, today)
     made = book.intend(root, oid, (d.strategy, d.symbol, today), bar) if new else None
     traded = _traded(desk, today, order) if isinstance(order, Order) else None
     room = ZOO_DAY if machine else desk.room
-    sent = day._send(root, broker, order, room, None, stand, *caps, placed, traded)
+    if isinstance(again, str):
+        sent = book.Sent(oid, 0, f"{oid}: no buy after a big fall, {again}", Blocker.GATE)
+    else:
+        stand = replace(stand, restart=again)
+        sent = day._send(root, broker, order, room, None, stand, *caps, placed, traded)
     if made is not None:
         book.chain(root, made, sent)
     placed += [sent] * (new or sent.sale is not None)  #: a sale sent again (`-r1`) is new
     tag = f" ({MACHINERY})" * machine
     return f"{sent.order_id}, {sent.filled} shares done ({sent.reason or 'sent'}){tag}"
+
+
+def _back(desk: Desk, today: date) -> Restart | str | None:
+    """What the restart rule reads before a desk rule's buy (day_parts.restart), as the daily buys
+    ask it: on the bars saved before today, a parked line's left out."""
+    saved, parked = desk.held(today)
+    fit = {line.symbol: bars for line, bars in saved.items() if line.symbol not in parked}
+    return day_parts.restart(desk.root, desk.room, today, fit)
 
 
 def _rule_round(
