@@ -8,11 +8,9 @@ settled entries into one short summary entry; git keeps every word.
 
 ## Decisions
 
-### 2026-11-13 to 14 — the first day's decisions, folded (the oldest settled entries)
+### 2026-11-13 to 15 — the first days' decisions, folded, #175-#294 (the oldest settled entries)
 Sixteen entries, settled and built, folded into one; git keeps every word (`git log -p docs/lanes/data.md`).
 - *Settled:* the scenes read fourteen months on each venue's calendar; one refused line parks alone with its reason; a frozen feed, a suspension and a crash each have a rule; the research list (1,065 tickers) is kept apart from the twenty trading lines; UK tax is a fact on each line; VUAG, EQQQ and IDTL are the twins (yardstick VUAG); the fast store is SQLite in WAL mode (#80-#96).
-
-### 2026-11-14 to 15 — head start, currency, store rules, adjusted closes, folded (#175-#294)
 Old five-minute bars and ibkr_store, Stooq and mark_the_trend files are a fill-only head start (#175-#254); currency steps judged by the day's pound (#217, #220); every `desk/store.py` rule pinned by a synthetic table (#225-#230); adjusted stores never overwrite raw (#286); closes within 39 minutes of close kept (#294). VUAG's 2019 gap filled from a checked shelf, never forward-filled (R-RUNNER-104); every venue has a calendar and SimCity worlds are dated on trading days (R-RUNNER-107); `python -m lab.universe` refreshes research (R-RUNNER-116); a bar with only a bad high or low is kept and repaired, and an impossible low likewise (R-RUNNER-175, -185); the keeper cleans kept history again when the store rules change (R-RUNNER-182); a missing yardstick day is a named fault filled from a second source (R-RUNNER-179). Each took its recommended option; git keeps the full entries.
 
 ### 2026-11-16 — two databases, the free collector, SPY's history, the one calendar and eleven store rules, folded (#303-#571)
@@ -23,9 +21,6 @@ Settled: SGLN's 15 April 2013 close is a recorded real move, so SGLN clears; `de
 
 ### 2026-11-23 to 29 — withdraw rule, unmeasured members, keeper checks, folded (#2088-#2587)
 Settled: a refused day is withdrawn only when the stored bar is the refused bar (#2088); unmeasured member sources are named UNMEASURED, never bought (#2098); only held-but-behind spans are stale, a missing old bar is named, the live-day copy silent (#2201-#2208); the keeper receipt is append-only, a torn line skipped and said again, never lost (#2587). Git keeps every word.
-
-## LADDER (until 13 November; since then GRID and RUNGS)
-Its 13 Nov entries are settled and built, GRID's and RUNGS' since; git keeps every word.
 
 ## 11 to 12 Dec: silent lines, clocked reads, the keeper's miss, folded (git keeps every word)
 Settled on his standing ruling ("always go with recommended"): a silent line asks IBKR's history once (a down farm is a named `live.Gap`, no bar written); a store read runs on its own thread and ends by the wall clock with `StoreWait` (`test_a_read_blocked_before_its_first_step_ends_within_its_limit_and_names_its_line`); the keeper's miss names both sources.
@@ -798,3 +793,8 @@ last two mends missed a step each); taken: one place. `test_store_fill_cut_reads
 `test_store_fill_every_cut.py`, its checks kept. A cut page still counts as `silent`, as before.
 The broker-silence ruling above was checked again today: nothing further to change.
 His words: "always go with recommended". RB-854: a sound bar given later for a moment marked in pence does not lift the mark.
+
+False openings, 1 Jan 27: `universe_history opens <FUND>` reads only, at the board's margin
+(`card_board.OPENS_AGREE`); the rule is written again here, card_board being GRID's. Broker-silence
+ruling ("always go with recommended"): its pattern-15 line for `desk/backfill.py` is on main
+(#3043); nothing changed for it here.
