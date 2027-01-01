@@ -6,15 +6,19 @@ from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
 from test_running import MON, _desk
+from test_running_say_review import unhurried
 
 from desk import book, gateway, running
 from desk.broker import Fill
 from desk.store_parts import Bar
 
+patient = pytest.fixture(autouse=True)(unhurried)
+
 
 def _told(root: Path, ruled: date) -> str:
-    """The review of a trade bought Friday under the day ruled and sold Monday by its stop."""
+    """The review of a trade bought Friday, decided on a day, and sold Monday by its stop."""
     now = MON.replace(hour=19, minute=0)
     today, friday = now.date(), now.date() - timedelta(days=3)
     d38 = Decimal(38)
@@ -36,8 +40,8 @@ def _told(root: Path, ruled: date) -> str:
 
 
 def test_a_trade_sold_by_its_stop_on_a_later_day_is_not_told_as_left_late(tmp_path: Path) -> None:
-    friday = MON.date() - timedelta(days=3)
-    kept = _told(tmp_path / "kept", friday)
+    thursday = MON.date() - timedelta(days=4)
+    kept = _told(tmp_path / "kept", thursday)
     assert "rules kept" in kept and "left late" not in kept, kept
-    late = _told(tmp_path / "late", friday - timedelta(days=1))
+    late = _told(tmp_path / "late", thursday - timedelta(days=1))
     assert "entered late" in late and "left late" not in late, late
