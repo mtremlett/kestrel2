@@ -14,8 +14,18 @@ import pytest
 from desk import venues
 from desk.lines import TAG, Line
 from desk.store import Bar
-from lab import card_freeze, card_rows, judge, judge_board, judge_counted, judge_power, judge_rates
-from lab import judge_results, judge_rung_alive, judge_trial
+from lab import (
+    card_freeze,
+    card_rows,
+    judge,
+    judge_board,
+    judge_counted,
+    judge_power,
+    judge_rates,
+    judge_results,
+    judge_rung_alive,
+    judge_trial,
+)
 from lab.judge_final import VERDICTS, Said, Verdict, final
 
 FIRST, LAST, RAN = date(2013, 1, 2), date(2025, 11, 13), date(2026, 12, 22)
