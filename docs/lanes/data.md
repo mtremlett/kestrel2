@@ -611,3 +611,36 @@ is named when it starts and not after the lines the broker missed.
 The ruling handed again, under his standing ruling "always go with recommended" ("held back:
 data-quality-broker-silence waits on operator"): already met on main (pattern 15's line names
 `desk/backfill.py`); nothing reopened.
+
+## 31 Dec: the hourly table names a recorded move not held (data-hourly-table-names-a-recorded-move-not-held)
+A recorded move whose day holds no bar cannot be compared. Options: leave it out of the row, or
+count it beside the row as "not known" (chosen: a short database must not read as agreeing).
+The ruling handed again under his standing ruling "always go with recommended" (the broker-silence
+gap): already met on main, pattern 15 names `desk/backfill.py`; nothing reopened.
+
+## 31 Dec: the dollar days' repair counts its lines (data-night-names-the-dollar-day-repair-as-its-own-stage)
+#9313 had already named and timed the repair; the count of lines was still missing. It is now a
+counted stage "dollar days" inside the mend; #9313's named stage and test stay (its box names it).
+The ruling handed again, under his standing ruling "always go with recommended" ("held back:
+data-quality-broker-silence waits on operator"): met on main already (pattern 15 names
+`desk/backfill.py`); nothing reopened.
+
+## 31 Dec: a batch sized at 400 pages a minute (data-store-fill-batch-sized-at-the-pace)
+Options: keep 60, or 400, below every full batch of 30-31 Dec (chosen). No guard moves. The
+broker-silence ruling handed again, his "always go with recommended": already met on main.
+
+## 31 Dec: an archive day about double or half (data-archive-double-day-judged-in-its-own-home)
+Judged in `desk/bars_double.py`: at least 1.8 times, or under, both held days, which agree within a
+quarter; an archive day, a line not geared, no split or move on record, no day given beside it near
+it. A day held soundly and answered so again is a note, not a fault (chosen over a fault each
+round). The old test's 3x fund's worst day now uses a geared line: on a plain one it is refused.
+The ruling handed again under his standing ruling "always go with recommended" (the broker-silence
+gap): already met on main, pattern 15 names `desk/backfill.py`; nothing reopened.
+
+## 31 Dec: a tickets' copy a session short is asked again (data-night-asks-again-for-a-short-dividend-price)
+The archive's first answer is kept on disk and read back, so a plain second ask would return the
+same short copy. Options: delete the kept answer (refused: raw data stays), or keep the second in a
+folder of its own, `archive/again/<moment>` (chosen). A copy refused at the first ask and holding
+no last session is asked once more too. The ruling handed again under his standing ruling "always
+go with recommended" ("held back: data-quality-broker-silence waits on operator"): already met on
+main (pattern 15 names `desk/backfill.py`); nothing reopened.

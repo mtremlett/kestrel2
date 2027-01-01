@@ -7,4 +7,4 @@
       priority: urgent;
       risk: code;
       size: S;
-      model: haiku; waits: 2027-01-14}
+      model: haiku}

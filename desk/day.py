@@ -18,6 +18,7 @@ from desk import (
     day_parts,
     halt,
     incubation,
+    notices,
     restop,
     strategy,
     tickets,
@@ -198,7 +199,9 @@ def trade(
     list (halt.morning). Strangers go first, if set; killed buy nothing; the zoo, INCUBATE, handed
     last. rates: pounds per unit. step: the round's. market: index bars. judged: gets the Judged.
     aged: how old each live price is, for the gate; a line with none is not asked."""
-    if lost := _stand_down(root, archive, broker, settings, tell):
+    lost = _stand_down(root, archive, broker, settings, tell)
+    notices.tell_held(root, archive, day, tell)  #: on the ledger as just read, a lost link's too
+    if lost:
         return _lost_round(root, archive, day, lost)
     _not_over(root, day)
     book.record_rates(root, day, rates)

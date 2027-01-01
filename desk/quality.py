@@ -647,6 +647,7 @@ def table(paths: dict[str, Path], lines: Iterable[Line], now: datetime) -> str:
         rows.append(_leaps(db, path, held))
         rows.append(_steps(db, path, held))
         rows.append(quality_twins.untaken(db, path, held))
+        rows.append(quality_twins.unheld(db, path, held))
         counts, replaced = register(path, held)
         rows.append(f"{db} sources: {counts}; replaced: {', '.join(replaced) or 'none'}")
     if paths:

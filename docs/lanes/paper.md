@@ -784,6 +784,7 @@ Its own message after the evening's on the week's last trading day, so a holiday
 it (option: inside the evening's five phone lines, which would push causes out). A trade is a line
 from held to none, as the daily review counts it; one with no kept size or day is said as not
 judged, never as kept. Check: `tests/unit/test_trade_review_week.py`.
+
 ## A part-filled buy whose cancel is refused (29 Dec 2026, RB-249)
 Its shares are put under the buy's stop before the refusal goes on; the larger stop waiting on the
 buy is then cancelled, as the card says (option: keep it for the rest, which could leave stops for
@@ -794,7 +795,6 @@ Each fill keeps its rule and author credit (RB-489), not cut for length; New Yor
 fill. Named `fill <id> <id>`, so a line not taken goes again under its own name.
 ### 2026-12-29 — untried London kinds (RB-1115): a line is one: geared, dollars, else plain
 ### 2026-12-31 — old test share sold at the open, under an id apart from the close sale's
-### 2026-12-31 (answers start): real desk only; a failed start is retried next round (option:
-next evening, leaving the morning no run). Check: `tests/unit/test_answers_start.py`.
-### 2026-12-31 — a late close: a review waits a week (RB-795; not today only, not the ledger)
-"please always go with recommended". Check: `tests/unit/test_running_reviews_late.py`.
+### 2026-12-31 (answers start, RB-1241): 06:00-08:00 UK, not 21:05 (a session short). Once a day;
+a failed start is retried before 08:00. Check: `tests/unit/test_answers_start_morning.py`.
+### 2026-12-31 — no buy on a second login: kept per process, not on file (no stale halt)

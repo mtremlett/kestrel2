@@ -21,12 +21,12 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import BinaryIO
 
-from desk import clearance, day_parts, gateway, kill, order_times, paper, reports, venues
+from desk import buy_hold, clearance, gateway, kill, order_times, paper, reports, venues
 from desk import placing_parts as parts
 from desk.book_parts2 import _revision
 from desk.broker import Disconnected, Fill, Report
@@ -63,23 +63,6 @@ class Unprotected(Exception):
 #: how leaving one line under its one stop can fail, that line's fault alone (pattern 20): the link
 #: lost or the broker silent (OSError), no level to rest at (ValueError), refused either way
 UNMOVED = (OSError, ValueError, NotCancelled, Unprotected)
-
-
-def _unfigured(root: Path, today: date, order: Order) -> date | None:
-    """The day of this week's last record when it has no profit figure for the side that orders
-    (RB-409): the week's loss limit is then judged on incomplete figures. None: it has one, or no
-    record of this week stands (an earlier week's never stops a buy)."""
-    kept = day_parts.records(root)
-    last = kept[-1] if kept else None
-    if last is None or last.day.isocalendar()[:2] != today.isocalendar()[:2]:
-        return None
-    if last.own is None and last.zoo is None:
-        figure = last.profit
-    elif is_zoo(order.order_id):
-        figure = last.zoo
-    else:
-        figure = last.profit if last.own is None else last.own
-    return last.day if figure is None else None
 
 
 def _working(order: Resting) -> bool:
@@ -310,31 +293,36 @@ class Paper:
     ) -> str:
         """The broker's last word of an order the desk cancelled after its wait; the cancel met
         with no answer is settled by the account (_settled_by_account). line is the buy's listing,
-        the shares held before it and its stop: a cancel refused, its part is stopped first."""
+        the shares held before it and its stop: a cancel refused or unsettled, its part is
+        stopped first."""
+        listed, was, new = line
         try:
-            return self._ended({number: order.order_id}).require()[number]
-        except TimeoutError as unanswered:
-            return self._settled_by_account(order, unanswered)
-        except NotCancelled as refused:  #: part of a buy may have filled: stop it
-            listed, was, new = line
+            try:
+                return self._ended({number: order.order_id}).require()[number]
+            except TimeoutError as unanswered:
+                return self._settled_by_account(order, unanswered)
+        except UNMOVED as unsettled:  #: part of a buy may have filled: stop it
             if new:
-                self._stop_the_part(listed, was, new, refused)
+                self._stop_the_part(listed, was, new, unsettled)
             raise
 
     def _stop_the_part(
-        self, listed: Listing, was: Decimal, new: Stop, refused: NotCancelled
+        self, listed: Listing, was: Decimal, new: Stop, unsettled: Exception
     ) -> None:
-        """A buy whose rest the broker will not cancel: the shares it got are left under its
-        stop before the refusal goes on. None got, or the line not long (a short bought back in
-        part): no stop is sent, and the one waiting on the buy is left as it is.
-        A stop that cannot be left is said with the refusal."""
+        """A buy whose rest is not known to be cancelled (refused, or unanswered): the shares it
+        got are left under its stop before that goes on. None got, or the line not long (a short
+        bought back in part): no stop is sent, and the one waiting on the buy is left as it is.
+        A stop that cannot be left is said with the failure, its kind kept."""
         try:
             held, stops = on(paper.read(self._door, paper.FILL_SECONDS), listed, self._door)
             if held > max(was, Decimal(0)):
                 self.settle(listed, held, stops, new._replace(shares=held))
         except UNMOVED as failed:
-            why = f"{refused}; the stop for the shares filled is not settled: {failed}"
-            raise NotCancelled(why, refused.cancelled, refused.refused) from failed
+            why = f"{unsettled}; the stop for the shares filled is not settled: {failed}"
+            if isinstance(unsettled, NotCancelled):
+                raise NotCancelled(why, unsettled.cancelled, unsettled.refused) from failed
+            kind = ValueError if isinstance(unsettled, ValueError) else type(unsettled)
+            raise kind(why) from failed
 
     def _settled_by_account(self, order: Order | Sale, silence: TimeoutError) -> str:
         """A cancel the broker gave no answer to, settled by reading the account again: the
@@ -363,9 +351,10 @@ class Paper:
     def _cleared(self, order: Order | Sale) -> tuple[Listing, Stop | None]:
         """The line as the broker lists it, and the stop a buy goes with (_with), for an order
         cleared to go: the broker lists the line and its price is above the buy's stop (an error
-        raised), the order is DUE today (dated the venue's session before today's; within a bar's
-        round, today's), the kill switch was drilled within its month and today's check came back
-        clean (Refused, all), and the gateway says it is ready: Disconnected."""
+        raised), a BUY only while no price is refused for a second login, the order is DUE today
+        (dated the venue's session before today's; within a bar's round, today's), the kill switch
+        was drilled within its month and today's check came back clean (Refused, all), and the
+        gateway says it is ready: Disconnected."""
         symbol, now = order.line.symbol, self._clock()
         listed = self._listings.get(symbol)
         if not isinstance(listed, Listing):
@@ -382,8 +371,8 @@ class Paper:
             why = f"the kill switch was not drilled in the last {kill.DRILL_DAYS} days"
             raise Refused(f"{order.order_id}: not sent, {why}")
         clearance.require(self._root, now, order.order_id, order.line.symbol)
-        if isinstance(order, Order) and (bare := _unfigured(self._root, now.date(), order)):
-            raise Refused(f"{order.order_id}: not sent, {bare} has no profit figure for its side")
+        if isinstance(order, Order) and (no := buy_hold.why(self._root, now.date(), order)):
+            raise Refused(f"{order.order_id}: not sent, {no}")
         if not (known := gateway.known(now, door=self._door)):
             raise Disconnected(f"{order.order_id}: not sent, {known.words}")
         return listed, new

@@ -17,7 +17,8 @@ and what the closed trades have earned after every cost by strategy and by line 
 only, from the one reckoning (`book.round_trips`), no limit or mark moved. The zoo is a machinery
 test (his 22 Nov): the pot's kept cost and those earnings leave it out, its trades told apart.
 A stop sells by itself, so the pot's kept cost counts the desk's own stop sales against their level
-(`stop_targets`, RB-1204), with or without a kept fill moment.
+(`stop_targets`, RB-1204), with or without a kept fill moment. Once a session after
+FIRST-LIGHT has counted, it is judged on the fills inside the sixty sessions too (RB-1176).
     python -m lab.slippage            reads KESTREL2_DATA's ledger, fill times and five-minute bars
 """
 
@@ -33,7 +34,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import bars, book, keeper, order_times, orders
+from desk import bars, book, day_parts, keeper, order_times, orders, streak
 from desk.bars_read import NeverHeld
 from desk.broker import Fill
 from desk.lines import TRADED, Line
@@ -311,21 +312,38 @@ def stop_targets(home: Path) -> list[tuple[Fill, Decimal | None]]:
     return found
 
 
-def _pot(home: Path, fills: Sequence[Fill], moments: Mapping[str, datetime]) -> Verdict:
-    """The one verdict over every fill but the zoo's: a stop's sale against its target and only
-    the desk's own, once, every other fill against the market at its moment."""
-    own = [f for f in fills if not orders.is_zoo(f.order_id)]
+def _pot(
+    home: Path, fills: Sequence[Fill], moments: Mapping[str, datetime], since: date = date.min
+) -> Verdict:
+    """The one verdict over every fill but the zoo's dated since or later: a stop's sale against
+    its target and only the desk's own, once, every other fill against the market at its moment."""
+    own = [f for f in fills if f.day >= since and not orders.is_zoo(f.order_id)]
     if not own:
         return Verdict(0, "unjudged", None, None)
     others = [f for f in own if orders.leg_of(f.order_id, f.quantity) is not orders.Leg.STOP]
     rows = list(measure(others, moments, stored(home))[0])
     by_symbol = {line.symbol: line for line in TRADED}
     for sale, target in stop_targets(home):
-        if target is not None and book.side_of(sale.order_id) is book.Side.DESK:
+        desks = book.side_of(sale.order_id) is book.Side.DESK
+        if target is not None and desks and sale.day >= since:
             line = by_symbol[sale.symbol]
             cost, table = slip(sale, target), charge(line, sale)
             rows.append(Slip(line, 1, cost, table, (cost - table,)))
     return _weighed(rows, LEAST_FILLS, max(f.day for f in own))
+
+
+def _pot_kept(home: Path, fills: Sequence[Fill], moments: Mapping[str, datetime]) -> Verdict:
+    """The pot's verdict to keep: on every fill until a session after FIRST-LIGHT has counted;
+    from then within only when every fill and the sixty sessions' own both are. The sixty's is
+    kept, unless it alone is within: fills before the sixty never hide its cost."""
+    whole = _pot(home, fills, moments)
+    records = day_parts.records(home / "desk")
+    run = streak.count(records)
+    if not run.after_counted:
+        return whole
+    #: the sessions after FIRST-LIGHT, the latest sixty at most, end the records
+    sixty = _pot(home, fills, moments, records[-run.after].day)
+    return whole if sixty.verdict == "within" and whole.verdict != "within" else sixty
 
 
 def main(env: Mapping[str, str]) -> int:
@@ -343,7 +361,7 @@ def main(env: Mapping[str, str]) -> int:
     for name, got in judged.items():
         sys.stdout.write(say(name, got, LEAST_FILLS) + "\n")
     unfilled = {name: Verdict(0, "not known", None, None) for name in STRATEGIES}
-    keep(root / "fill_costs.jsonl", unfilled | judged, _pot(home, fills, moments))
+    keep(root / "fill_costs.jsonl", unfilled | judged, _pot_kept(home, fills, moments))
     return 0
 
 

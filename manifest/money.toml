@@ -57,6 +57,7 @@
 "desk/bar_rounds.py" = "the intraday rounds of the desk unattended: each intraday rule at each whole bar of its span through the one check, gate, stops and records, the zoo's rules behind the paper switch one share each, and the zoo's hour for his message"
 "desk/restop.py" = "the stop set from the fill: a held line's resting stop moved under its fill's own price, once, and the level kept"
 "desk/doubt.py" = "the prices a red check found wrong on paper: kept for that day or until a green one, and the refusal of a buy of a line it names or priced far under the live one (O848)"
+"desk/notices.py" = "the published notices on the desk's lines, a list in its data folder only read here: a line with one is bought no more, a held one or one the master bars from an ISA is told once a day, and a list that cannot be read stops every buy"
 "desk/handpark.py" = "a line parked by hand: a symbol named in a small file of the desk's data folder is never bought while listed, sold and stopped as ever (R-RUNNER-397); and the rehearsal's order-id prefix, so the book shows its fills as found, never traded"
 "desk/kill.py" = "the kill switch: one command stops every new order and cancels the working ones, the desk says so, and its drill"
 "desk/emergency.py" = "the three emergencies in numbers: an emergency, a crash and a black swan, each a measured fall set in advance, each with its action"
@@ -99,4 +100,4 @@
 "desk/ticket_answers.py" = "why a paper ticket is not bought: the tickets file as read and every reason a ticket buys nothing, asked by the buying round"
 "desk/tickets.py" = "a judged strategy's paper ticket on the desk's own road (RB-388): the one file of tickets read, each line wanted bought at one share on the incubation's side and limits through the one send, each no longer wanted sold"
 "desk/incubation.py" = "an INCUBATE rule's buy on paper (R-RUNNER-232): GBP 250 a position, at most two open, on its own book line (strategy name begins inc_), through the one gate; never promoted by the ladder"
-"desk/drills.py" = "the restart, lost broker link and go-flat drills, rehearsed on a practice desk at the pretend broker by the full night and dated on the desk's record (RB-1138)"
+"desk/drills.py" = "the restart, lost broker link and go-flat drills and the second login, rehearsed on a practice desk at the pretend broker by the full night and dated on the desk's record (RB-1138)"
