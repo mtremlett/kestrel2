@@ -4,7 +4,7 @@
   Left alone: the kept rows, which the paper desk reads; every rung, mark and figure; who has a ticket.
   Seen failing: 1 January 2027, on main at 28b3820e0, by the results command: a pass kept from an older ladder is printed PASSED and counted as one.
   Done when: the named test keeps a pass of an older ladder, a pass and a trial of this one with its count outside a band, and a refusal, and reads the command's own lines: three UNVALIDATED, each with its reason, and one refused.
-  For the builder: the title starts with feat. It follows two cards: the one that says when a ladder is validated, and the one on old answers, which holds the same file.
+  For the builder: the title starts with feat. It follows two cards: the one that makes lab.judge_counted.standing say when a ladder is validated, and the one on old answers, which holds the same file.
   {id: rungs-kept-pass-of-an-unproved-ladder-reads-unvalidated; outcome: ag; goal: AG; files: lab/judge_results.py, tests/unit/test_lab_judge_results.py, tests/unit/test_lab_judge_results_unvalidated.py; after: rungs-pass-counts-only-from-an-attacked-ladder, rungs-answer-over-three-months-old-asked-again; evidence: his-2027-01-01; check: tests/unit/test_lab_judge_results_unvalidated.py::test_an_answer_of_another_ladder_or_one_not_proved_is_shown_as_unvalidated;
       row: RB-1270;
       priority: urgent;

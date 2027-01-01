@@ -47,22 +47,9 @@ gateway four things and no others: a greeting, a start, and two questions.
   yet runs it each day or makes the desk wait for it. That half belongs to the adapter,
   which must refuse to send until the day's check is clean, so it stays an open box.
 
-**Evidence.** From the real gateway on his PC, read-only, 13 November at about 17:45 UK,
-through the door's own code: it greeted in version 176, named one account, a paper one,
-and listed seventeen lines the old desk once held, each at no shares, and no order
-resting; against the desk's empty book the check named nothing. With the desk's client id
-already connected, a second connection was refused by the gateway ("326: the client id is
-already in use") and the desk stopped on it. The tests' messages are the gateway's own
-from that reading, with the account's code changed; only the open order is taken from the
-published client, since none rested to copy. The contract test was seen failing first (no
-module), and again for each of the review's fixes. A blind review checked every message
-number and field position against the published client and found them right; its one
-blocking finding (entries added together) is fixed and tested, and its nine lesser points
-are taken or recorded in `docs/STATUS.md`. Sixty-five deliberate breaks were driven in a copy
-outside the repository: fifty-nine were caught at once, and six showed a gap in the tests,
-each now closed and caught (the symbol read from the wrong field, asking before the
-gateway is ready or has named its accounts, another port, the two lists ending in the
-other order, and reading the connection as text). One lesson for every lane's breaks: a
+**Evidence**, folded 1 January 2027 (git keeps every word): read from the real gateway on 13
+November, one paper account, nothing resting, the book agreed; a second login on the same id was
+refused (326). Reviewed blind; sixty-five deliberate breaks driven, the six missed since caught. One lesson for every lane's breaks: a
 break written less than a second after the last, to a file of the same size, can run the
 old code from Python's cache and report the wrong result; the breaks were run again with
 the cache off before these numbers were written.
@@ -787,14 +774,21 @@ Each keeps its rule and author (RB-489); New York one a fill; named `fill <id> <
 ### 2026-12-31 — old test share sold at the open, under an id apart from the close sale's
 ### 2026-12-31 (answers start, RB-1241): 06:00-08:00 UK, not 21:05, once; a failed one retried
 ### 2026-12-31 — no buy on a second login: kept per process, not on file (no stale halt)
-### 2027-01-01 — closed trades' reviews (RB-795), folded: a buy is held to its own day's
-lines limit (five before his 27 Dec ruling); each leg's cost is judged alone; a late close waits one.
-A daily order is due its market's next session after the day in its name; a short's buy-back and a
-stranger's sale (named for the day sent) that day. 31 Dec's count is put right once, from a recount
-that judged a trade (option: a fixed sentence). Check: `test_trade_review_due_day.py`.
+### 2027-01-01 — closed trades' reviews (RB-795, RB-1257), folded: a buy is held to its day's lines
+limit (five before 27 Dec); each leg's cost is judged alone, a next open's against that open; a late
+close waits. A daily order is due its market's next session after its name's day; a buy-back and a
+stranger's sale that day. A sale's price at sending is its decision close (option: not told). 31
+Dec's count is put right once. Checks: `test_trade_review_due_day.py`, `..._fill_price.py`.
 ### 2027-01-01 — go flat beside the order tests' shares (RB-1003): flat, and the shares named
 Options on a ledger that cannot be read: call it none, or never flat and say so. Chosen: the second.
 ### 2027-01-01 — the soak's late sale on a stale price is told by the rounds' own rule (RB-888)
 A sale the broker never answered for is on the record as silent, not as stale: whether it went is
 not known (option: call it gone, a guess). Check: `test_running_parts_stale_sale.py`.
 ### 2027-01-01 — two clean order tests a market a day (RB-1115); the late alarm: first only
+### 2027-01-01 — the order test waits on an old price (RB-888): five minutes in all, then a fault
+Options on which price to wait for: every line's, or the drawn line's alone. Chosen: the second, so
+a line that seldom trades never spends the wait and whose turn it is stands. Five minutes: one round
+of the watch, less than the ten before a desk round. After a wait the run begins anew, its rules and
+the account read again; barred then, it is a fault naming the old price, never "nothing to do". An
+earlier run's shares are still sold first: a sale waits on no price. A later buy keeps the plan's
+stop on a fresh price. Check: `test_conformance_price_age.py`.

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 from test_lab_card_board import ROW
 
 from desk.store import Bar
@@ -23,6 +24,14 @@ def _rows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ("g1", "g2"):
         text = ROW.format(fund="GLD", fill="same_close", more='signal = "SPY"')
         (folder / f"{name}.toml").write_text(text, "utf-8")
+
+
+def _trades(days: tuple[date, ...], decided: NDArray[np.int64]) -> SimpleNamespace:
+    """A row's whole as `card_board.read` hands it back: prices, fills and warm-up too."""
+    closes = np.full(decided.shape, 10_000, dtype=np.int64)  #: pence, the same each day
+    return SimpleNamespace(
+        whole=None, days=days, decided=decided, closes=closes, same_close=True, how=None, warm=1
+    )
 
 
 def _bar(day: date, price: str) -> Bar:
@@ -50,7 +59,7 @@ def test_lab_card_same_command_keeps_the_frozen_rows_and_compares_two_files(
         decided = np.zeros((len(DAYS), 3), dtype=np.int64)
         if name == moved[0]:
             decided[1, 0] = 1_000_000
-        return SimpleNamespace(whole=None, days=DAYS, decided=decided)
+        return _trades(DAYS, decided)
 
     monkeypatch.setattr(card_board, "read", read)
     before, after, other = (tmp_path / n for n in ("before.txt", "after.txt", "other.txt"))
@@ -83,8 +92,9 @@ def test_lab_card_same_command_names_a_waiting_row_and_refuses_a_missing_history
     def read(name: str, _asked: card_board.Door) -> SimpleNamespace:
         if name in waiting:
             raise card_board.Waits("WAITS DATA, g2 is not held")
-        whole = SimpleNamespace(days=DAYS[:2], decided=shape[:2])
-        return SimpleNamespace(whole=whole, days=DAYS, decided=shape)
+        fed = _trades(DAYS, shape)
+        fed.whole = _trades(DAYS[:2], shape[:2])
+        return fed
 
     monkeypatch.setattr(card_board, "read", read)
     out = tmp_path / "kept.txt"
@@ -108,7 +118,7 @@ def test_lab_card_same_command_refuses_names_that_are_not_the_columns(
     frozen.write_text('[rows]\ng1 = "m"\n', encoding="utf-8")
     monkeypatch.setattr(card_freeze, "FROZEN_ROWS", frozen)
     _rows(tmp_path, monkeypatch)
-    short = SimpleNamespace(whole=None, days=DAYS, decided=np.zeros((len(DAYS), 2), np.int64))
+    short = _trades(DAYS, np.zeros((len(DAYS), 2), np.int64))
     monkeypatch.setattr(card_board, "read", lambda _name, _asked: short)
     out = tmp_path / "kept.txt"
     assert card_same.main(["keep", str(out)], lambda _line: []) == 1

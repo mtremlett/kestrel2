@@ -1,4 +1,4 @@
-- [ ] **URGENT Every buy of the order test tells the gate how old its price is, and an old price is waited on, never traded on and never the loss of the day** Root-blocker row RB-888: a buy on a stale price is refused by name.
+- [x] **URGENT Every buy of the order test tells the gate how old its price is, and an old price is waited on, never traded on and never the loss of the day** Root-blocker row RB-888: a buy on a stale price is refused by name.
   Why: the order test and its soak buy one share on today's last stored five-minute price, however old, and never say its age, so the gate cannot refuse them.
   Must be true:
   - each buy of a run, at the account's broker and at the pretend one beside it, gives the gate the price it is sent on, that price's true age from the end of its bar, and the bar's length. A bar still forming is no price, as in the desk's rounds;
