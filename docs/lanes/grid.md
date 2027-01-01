@@ -793,8 +793,8 @@ search's job is held since 22 Dec ("yes remove it", RB-621) and its pass left `l
 The 27 and 28 Dec notes that only left it to the runner are folded into this one.
 
 ### 2027-01-01 — the search tries his Williams levels and stochastic length (RB-956)
-His ruling, "always go with recommended". The runner op (restart grid-week, re-date its wait)
-is not done here: a session starts no job, PLAN is never this lane's, and grid-week has nothing
-to restart (above). Chosen: Williams levels 10, 20, 30 each side, added to 5 to 15 (1,248
-settings); a separate family `stoch_rsi_two_lengths` (2,025 settings), one-length family unchanged;
-no fourth number: the RSI length.
+His ruling, "always go with recommended". Runner op (restart grid-week, re-date its wait): not done,
+a session starts no job, PLAN is never this lane's, and nothing is left to restart (above). Chosen:
+Williams levels 10, 20, 30 each side, added to 5 to 15 (1,248 settings); a new family of two
+lengths (2,025 settings), the one-length one unchanged; no fourth number is the RSI length. Its
+wave stands beside its rule, as Connors' do: the lane wall refuses `lab/search_waves.toml`.
