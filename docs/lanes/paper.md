@@ -770,10 +770,11 @@ shares). Not `Unprotected` (account and fills disagree). The rest is cancelled a
 not on a lost link. None filled, or a line not long: no stop. Check: `test_placing_part_*.py`.
 ### 2026-12-29 — London fills found at one look are one line (his "too many messages")
 Each keeps its rule and author (RB-489); New York one a fill; named `fill <id> <id>`, told again.
-### 2026-12-29 — untried London kinds (RB-1115): a line is one: geared, dollars, else plain
-### 2026-12-31 — old test share sold at the open, under an id apart from the close sale's
+### RB-1115 (29 Dec), 31 Dec: kinds geared, dollars, else plain; old test share sold at the open
 ### 2026-12-31 (answers start, RB-1241): 06:00-08:00 UK, not 21:05, once; a failed one retried
-### 2026-12-31 — no buy on a second login: kept per process, not on file (no stale halt)
+### 2026-12-31 — no buy on a second login: kept per process, not on file (no stale halt). Nor
+on a last record with no profit figure for its side, over a week's turn too (2027-01-01,
+RB-1285; was: this week's only, or the holding alone). Check: `test_buy_hold_week_turn.py`.
 ### 2027-01-01 — closed trades' reviews (RB-795, RB-1257), folded: a buy is held to its day's lines
 limit (five before 27 Dec); each leg's cost is judged alone, a next open's against that open; a late
 close waits. A daily order is due its market's next session after its name's day; a buy-back and a
