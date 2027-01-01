@@ -36,7 +36,7 @@ def test_supertrend_waits_for_the_figure_counted_from_its_published_trades() -> 
     #: the index with its own highs and lows, which the rule's range needs, price alone
     assert (figure.line.symbol, figure.line.venue) == ("^GSPC", "US")
     assert (figure.start, figure.end) == (date(1994, 1, 1), date(2024, 12, 31))
-    assert (figure.fill, figure.cash, figure.held) == (Fill.CLOSE, None, False)
+    assert (figure.fill, figure.cash, figure.held) == (Fill.NEXT_CLOSE, None, False)
     assert (figure.warm, figure.signal) == (None, None)
     assert figure.hand is Hand.SECOND, "another man's run of Seban's rule, and labelled so"
     record = TESTED[RULE]

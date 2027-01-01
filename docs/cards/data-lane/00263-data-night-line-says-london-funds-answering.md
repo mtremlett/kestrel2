@@ -1,4 +1,4 @@
-- [ ] **URGENT The night's data line says how many London funds answer** Part of RB-1219. The count exists today only as a command run by hand, so the night never says it.
+- [x] **URGENT The night's data line says how many London funds answer** Part of RB-1219. The count exists today only as a command run by hand, so the night never says it.
   Must be true: the line the research refresh ends with says "N of M London funds answer", N and M being the very count the London funds command makes over every London fund of the desk's lists, read after the night's prices are in. No second way of counting, and no new broker or web call. When the count could not be made, the line says it could not tell and the night carries on.
   Seen failing: 1 January 2027, on main: a night over a store holding one London fund's prices ends its line with the refreshed, added and parked counts and says nothing of London funds.
   Done when: the named test plants one answering London fund, runs the night, and finds in its line the same two figures the command then gives.
