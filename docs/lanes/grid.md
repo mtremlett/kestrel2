@@ -796,3 +796,5 @@ wave stands beside its rule, as Connors' do: the lane wall refuses `lab/search_w
 Handed over twice: "runner ops: restart the grid week job ... then re-date grid-week's wait in
 docs/PLAN.md" (his "always go with recommended"). **Not done:** a seat's, not a lane's.
 **Chose** one best-row line; holding starts at the cut day's first bar, as the row's trades do.
+Handed again ("always go with recommended"): nothing to restart, as above (RB-1114 card).
+Walk: `daily` is the days, never searched twice; `walk-frames-done.json` marks the other frames.
