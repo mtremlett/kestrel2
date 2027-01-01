@@ -91,6 +91,10 @@ def test_after_his_release_the_holding_buys_half_its_aim_and_no_more_than_the_ga
         aim = (asked, 100 * bars[-1].close)
         got = balanced._after_fall(desk.root, (line, bars, Decimal(1), aim), FIRST, ROOM)
         assert got == (shares, 50 * bars[-1].close), "half the whole aim, never half the cash there"
+    one = (line, bars, Decimal(1), (1, bars[-1].close * Decimal("1.5")))
+    said = balanced._sized(desk.root, one, (EVE, FIRST), {}, ROOM)
+    assert isinstance(said, book.Sent) and said.blocker is Blocker.GATE
+    assert "half size after a big fall buys no whole share" in str(said.reason)
 
     desk, _ = _lived(tmp_path / "served", 70, 5_000)
     later = _pounds(desk)

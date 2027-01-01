@@ -519,6 +519,9 @@ def _sized(
     if no := refused or sold_refusal(root, name, line.symbol, day, ("desk",)):
         return book.Sent(name, 0, *no)
     aim, pounds = _after_fall(root, priced, day, settings)
+    if aim < 1:
+        why = f"{name}: half size after a big fall buys no whole share of it"
+        return book.Sent(name, 0, why, Blocker.GATE)
     decision, aimed = (
         Decision(BALANCED_WORD, line.symbol, eve, Action.BUY),
         replace(settings, shares=aim),
