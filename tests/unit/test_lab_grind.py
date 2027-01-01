@@ -190,7 +190,7 @@ def test_the_grind_tells_every_try_counted_across_lines_and_families(tmp_path: P
 def test_a_line_with_nothing_left_is_known_without_opening_its_kept_rows(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """A finished line's note gives its day and tries; other bars still open its rows, refused."""
+    """A finished line's note gives its day and tries; other bars set its file aside."""
     from lab import grind
 
     lines, walk = grind.order(universe.UNIVERSE[:4])[:2], _walk(3, 400)
@@ -210,8 +210,8 @@ def test_a_line_with_nothing_left_is_known_without_opening_its_kept_rows(
     assert said[0].startswith("ema_cross: 2 of 2 lines done, 4 settings tried, 0 left"), said
     assert said[-1].startswith("tries counted: 12"), said
     other = _walk(4, 400)
-    with pytest.raises(ValueError, match="carry on refused"):
-        grind.walk(ranges, lines, lambda ln: other if ln == lines[1] else walk, tmp_path, 100)
+    grind.walk(ranges, lines, lambda ln: other if ln == lines[1] else walk, tmp_path, 100)
+    assert [f.name.split(".")[0] for f in (tmp_path / "stale").glob("*.jsonl")], "not set aside"
 
 
 def test_a_ticker_the_store_holds_nothing_for_is_named_and_the_grind_walks_on(
@@ -384,7 +384,7 @@ def test_the_grind_walks_each_waves_whole_neighbourhood_in_the_waves_order(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """RB-1114: each wave whole on every line, in the waves' order, with no three-setting spread."""
-    from lab import grind, history_bars, search_waves
+    from lab import card_london, grind, history_bars, search_waves
 
     asked: list[tuple[tuple[object, ...], set[str]]] = []
 
@@ -393,10 +393,77 @@ def test_the_grind_walks_each_waves_whole_neighbourhood_in_the_waves_order(
         return "walked"
 
     monkeypatch.setattr(grind, "walk", walk)
+    monkeypatch.setattr(card_london, "keep", lambda _: None)
     for name in ("database", "Daily", "reader"):
         monkeypatch.setattr(history_bars, name, lambda *_a, **_k: None)
     assert grind.main(["500"], {"KESTREL2_DATA": str(tmp_path)}) == 0
     ((args, named),) = asked
     waves = [(f, search_waves.settings(f)) for f in search_waves.GRIDS]
     assert isinstance(args[0], dict) and list(args[0].items()) == waves
-    assert (len(args), named) == (5, {"frames_of"}), "lines, bars, folder, most; no spread"
+    assert (len(args), named) == (
+        5,
+        {"frames_of", "seconds"},
+    ), "lines, bars, folder, most; no spread"
+
+
+def test_the_grind_command_ends_its_stretch_in_five_minutes_and_the_next_carries_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """RB-829: no further line is opened after five minutes; the next call carries on."""
+    import time
+
+    from lab import grid_search, grind, history_bars, known_answers
+
+    lines, walk = grind.order(universe.UNIVERSE[:4])[:4], _walk(3, 400)
+    clock, searched = [0.0], []
+    real = grid_search.search
+
+    def slow(family, bars, settings, file, room=None):  # type: ignore[no-untyped-def]
+        if settings and room:
+            clock[0] += 200.0
+            searched.append(file.name)
+        return real(family, bars, settings, file, room)
+
+    monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(grid_search, "search", slow)
+    monkeypatch.setattr(known_answers, "quiet", lambda: None)
+    monkeypatch.setattr(grind, "order", lambda _: lines)
+    monkeypatch.setattr(history_bars, "database", lambda home: home)
+    monkeypatch.setattr(history_bars, "Daily", lambda *_, **__: lambda _: walk)
+    monkeypatch.setattr("lab.grid_queue.main", lambda *_: 0)  # these lines are not judged
+    argv, env = ["1000", "price_vs_ema_vs_time"], {"KESTREL2_DATA": str(tmp_path)}
+    assert grind.main(argv, env) == 0
+    first = capsys.readouterr().out
+    assert len(searched) == 2, searched
+    assert "price_vs_ema_vs_time: 2 of 4 lines done" in first, first
+    assert "stopped after 5 minutes" in first, first
+    assert grind.main(argv, env) == 0
+    second = capsys.readouterr().out
+    assert len(searched) == len(set(searched)) == 4, searched
+    assert "price_vs_ema_vs_time: 4 of 4 lines done" in second, second
+    ranges, fresh = {"ema_cross": SETTINGS}, tmp_path / "late"
+    fresh.mkdir()  # a call already out of time still tries one new line, never none
+    said = grind.walk(ranges, lines, lambda _: walk, fresh, 100, seconds=0)
+    assert said.startswith("ema_cross: 1 of 4 lines done"), said
+
+
+def test_a_file_of_changed_prices_is_set_aside_and_searched_again(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """29 Dec 2026: one line's mended prices halted the whole search. Its file is kept in `stale`,
+    said in a line, its tries still counted, and the line is searched again."""
+    from lab import grid_search, grind
+
+    lines = grind.order(universe.UNIVERSE[:4])[:1]
+    old, new = _walk(3, 400), _walk(4, 400)
+    name = f"ema_cross-{lines[0].venue}-{lines[0].symbol}.jsonl"
+    grind.run("ema_cross", SETTINGS, lines, lambda _: old, tmp_path, most=10)
+    was, tried = (tmp_path / name).read_bytes(), grind.tries(tmp_path)
+    capsys.readouterr()
+    said = grind.run("ema_cross", SETTINGS, lines, lambda _: new, tmp_path, most=10)
+    assert said.startswith("ema_cross: 1 of 1 lines done, 3 settings tried, 0 left"), said
+    assert f"{name}: its prices have changed; kept in stale" in capsys.readouterr().out
+    (kept,) = (tmp_path / "stale").glob("*.jsonl")
+    assert kept.read_bytes() == was
+    assert grind.tries(tmp_path) == 2 * tried
+    assert grid_search.search("ema_cross", new, (), tmp_path / name, 0).tried == tried

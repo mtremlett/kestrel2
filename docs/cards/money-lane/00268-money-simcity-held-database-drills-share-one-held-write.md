@@ -1,0 +1,10 @@
+- [x] **URGENT SimCity's four drills of a price database another program is writing to share one way of holding it, in place of four copies** Part of RB-1208. URGENT: the desk stood 6 lines under its ceiling on 30 December, so the next desk card that adds a line turns red. The store audit, the keeper's round (twice) and the nightly roll each met a held database on a real day, and each drill was written by copying the one before: hold the write, shorten the wait, ask, read the refusal, put the wait back. It is one of the small cuts the row asks for, two copies of one thing made one. Called by: desk.simcity, in each night's worlds.
+  Must be true: all four drills stay, under the same promises, and judge the same things: three asks behind a held write end in the refusal that names the waiting program and the database, and the keeper's round beside a held long database ends with its bar kept and no line missed. The other tests of these drills pass unchanged. The held write, the shortened wait and the reading of the refusal each have one home. No line is squeezed, nothing moves to another file to dodge the count and no ceiling is raised.
+  Seen failing: 30 Dec 2026, the held write is written out four times in the one file. Measured on main: 838 lines at d1f05ccbc; a trial of this very change left 816, with the drills' own tests green.
+  Done when: the test lives the four drills and finds each promise kept and the usual wait put back; takes the name off the refusal and sees three of them end in the bare lock; and finds one held write in the file, which is at least eighteen lines shorter.
+  {id: money-simcity-held-database-drills-share-one-held-write; outcome: fl; goal: enabler; files: desk/simcity_incidents.py, tests/unit/test_simcity_incidents_wait.py; evidence: his-2026-12-10; check: tests/unit/test_simcity_incidents_wait.py::test_the_four_drills_of_a_held_database_share_one_held_write_and_each_still_judges;
+      row: RB-1208;
+      priority: urgent;
+      risk: money;
+      size: S;
+      model: haiku}

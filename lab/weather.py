@@ -150,6 +150,26 @@ def chop(bars: Sequence[Bar]) -> dict[date, str]:
     return named
 
 
+#: The fourth kind of day: the swing layer's stormy, said before chop and trend.
+HIGH_SWING = "high swing"
+
+
+def four_kinds(bars: Sequence[Bar]) -> dict[date, str]:
+    """Each bar's day as one kind: HIGH_SWING when `volatility` says stormy, else CHOPPY when
+    `chop` says so, else the `trend`'s UP or DOWN; `warming` while any of the three is. Day T
+    reads closes up to T only (canon B3). A name for ranking by weather: it gates no trade."""
+    swing, path = volatility(bars), chop(bars)
+    kinds: dict[date, str] = {}
+    for day, way in trend(bars).items():
+        if WARMING in (way, swing[day], path[day]):
+            kinds[day] = WARMING
+        elif swing[day] == STORMY:
+            kinds[day] = HIGH_SWING
+        else:
+            kinds[day] = CHOPPY if path[day] == CHOPPY else way
+    return kinds
+
+
 #: The layers that won on database long (canon B6), by name; empty until a recorded win, and a
 #: layer is added only with its DECISIONS entry and trial count. Only the layers read from a
 #: line's own bars may be named; breadth and macro are market-wide and are handed in, never

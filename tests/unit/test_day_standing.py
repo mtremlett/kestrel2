@@ -53,7 +53,7 @@ from desk.risk import Standing
 from desk.spans import Timed
 from desk.store import Bar
 
-ROOM = Settings(Decimal(10_000))
+ROOM = Settings(Decimal(10_000), lines=orders.REAL_MONEY_LINES)
 MON, TUE, A = date(2025, 11, 10), date(2025, 11, 11), Line("A", "LSE", "GBP", 1)
 BARS = {
     A: tuple(Bar(d, Decimal(50), Decimal(51), Decimal(49), Decimal(51), 10**7) for d in (MON, TUE))
@@ -708,7 +708,9 @@ def test_a_line_the_master_trades_beyond_the_desks_gets_bars_a_listing_and_a_day
     monkeypatch.setattr(watch, "look", _watch_stub)
     monkeypatch.setattr(running, "_say", lambda *_: None)
     running.step(desk, sunday)  # the crash watch's broker
-    history.priced(tmp_path / "history", sunday, {}, paper.Door(history.CLIENT))  # the bar pulls
+    history.priced(
+        tmp_path / "history", sunday, {zoox: []}, paper.Door(history.CLIENT)
+    )  # bar pulls
     with pytest.raises(ValueError, match="ZOOX is not a line"):  # listed nowhere, yet asked
         live._door(tmp_path / "live", Mock(), listing.kept, paper.Door(live.CLIENT))(zoox, sunday)
     against = Mock(return_value=())

@@ -45,3 +45,20 @@ def test_each_bar_span_late_or_missing_is_named_and_one_on_time_is_not(tmp_path:
     for at, missing in ((NOW, 2), (NOW - timedelta(days=1), 0)):  # a Monday, then a Sunday
         told = pnl.spans_told(tmp_path / "hot", [YARDSTICK], at)
         assert told.count("bars missing") == missing and "5m bars" not in told, told
+
+
+def test_a_bar_is_late_only_from_when_it_closed_and_a_stopped_span_is_still_named() -> None:
+    def said(*ages: int) -> list[str]:
+        newest = {
+            w: NOW - timedelta(minutes=a, seconds=20)
+            for w, a in zip((1, 5, 60), ages, strict=False)
+        }
+        return pnl.late_spans(NOW, newest, shut=False)
+
+    assert said(2, 10, 124) == []
+    late = said(4, 16, 181)
+    assert len(late) == 3, late
+    for line, span, age in zip(
+        late, ("1m", "5m", "1h"), ("4 min", "16 min", "181 min"), strict=False
+    ):
+        assert span in line and "late" in line and age in line, late

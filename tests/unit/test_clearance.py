@@ -422,3 +422,19 @@ def test_a_stop_resting_at_another_level_than_the_desk_kept_is_named_with_both(
     assert any("17.15" in f and "171.5" in f for f in found), f"the wrong level unnamed: {found}"
     right = Account((TEN,), (replace(OURS, level=Decimal("171.5")),))
     assert _check(monkeypatch, tmp_path, NOW.replace(hour=8), right).found == ()
+
+
+def test_a_stop_stated_with_stray_digits_is_at_the_kept_price() -> None:
+    """29 Dec, ISF: kept at 957.900 and stated at 957.9000000000001, the right stop was named."""
+
+    def found(stated: str) -> tuple[str, ...]:
+        stop = _but(_but(STOP_ROW, STOP_ROW.index("171.5"), stated), 24, "222")
+        read, _ = _read(ACCOUNTS, READY, FLAT, ENDS[0], stop, STATUS, ENDS[1])
+        kept = {OURS.ref: Decimal("171.5")}
+        account = Account((TEN,), read.orders)
+        return clearance.differences(account, LISTED, {"AAPL": 10}, (AAPL, IITU), DOOR, levels=kept)
+
+    assert found("171.50000000000003") == ()
+    assert found("171.49999999999997") == ()
+    low = found("171.49")
+    assert any("171.49" in said and "171.5" in said for said in low), "a step low went unnamed"

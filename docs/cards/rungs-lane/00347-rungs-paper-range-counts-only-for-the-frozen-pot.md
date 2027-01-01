@@ -1,0 +1,10 @@
+- [x] **URGENT The gain expected on paper can be written down only once the pot's list is frozen, and it counts only for that list** Part of RB-1176. URGENT: the A-GATE's fourth demand holds paper to a range written before the sixty sessions, and that range is written once and never again. Today it can be written before any list is frozen, for no pot at all, and the gate would still count it. The pot has never been judged and no range is written yet, so this must stand before the first one is. It can start now: no file it needs is held.
+  Must be true: the command that writes the range is refused in words, ends with 2 and writes nothing while no list is frozen. Once one is, the range is kept with the names on that list beside its two ends and its day. The fourth demand counts a range only when its names are those of the frozen list; for any other list, or with no list, it is not met and says a range for the frozen list is wanting. All it asks today it still asks: a range before the first session, once only, the sixty sessions, the gain inside the range and the measured cost. No mark or limit moves. The two older tests that write a range freeze a list first, and lose no assertion.
+  Seen failing: 31 Dec 2026, on main at e676d18b0 the command writes a range with no list frozen and says nothing.
+  Done when: the test named in check: is refused a range with no list frozen and finds nothing written, freezes a list and finds its names kept with the range, reads no want of a range for that list, then puts another list in its place and reads that want by name.
+  {id: rungs-paper-range-counts-only-for-the-frozen-pot; outcome: ag; goal: AG; files: lab/feasibility.py, tests/unit/test_lab_feasibility_range_list.py, tests/unit/test_lab_feasibility_range.py, tests/unit/test_lab_feasibility.py; evidence: his-2026-12-29; check: tests/unit/test_lab_feasibility_range_list.py::test_a_range_is_written_and_counted_only_for_the_frozen_list;
+      row: RB-1176;
+      priority: urgent;
+      risk: code;
+      size: S;
+      model: haiku}

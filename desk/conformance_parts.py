@@ -10,7 +10,7 @@ import re
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -22,6 +22,7 @@ from desk.book_parts2 import swap
 from desk.broker import Broker, Crash, Disconnected, Fill, Pretend, Restopping
 from desk.command import CAPITAL
 from desk.command import ROOT as DESK
+from desk.conformance_tape import ROTA_FROM
 from desk.halt import Blocker, Stopped
 from desk.lines import LINES, REFERENCE, Line
 from desk.orders import Order, Refused, Sale, Settings, order_id_of, size
@@ -43,7 +44,7 @@ SKIPPED = "SKIPPED, the link dropped: "  #: a step cut short by link news
 NO_FILL, NO_FILL_UNTRIED = "no fill", "not tried: no fill"  #: a buy left unfilled, its sale
 FIRST, SALE = "a market buy at the open, its stop resting", "a sale, the stop cancelled first"
 ZOO, MOVED = "a zoo buy under its stop", "its stop moved, then the share sold"
-UNFILLED_LIMIT = "a limit that cannot fill, cancelled and seen gone"  #: a seed's own step
+UNFILLED_LIMIT = "a limit that cannot fill, cancelled and seen gone"  #: slot 4
 RESTORED = "a stop gone missing, put back by the desk's own recovery"
 NEEDS = {
     RESTORED: FIRST,
@@ -59,8 +60,8 @@ SILENCE_AT = " (the broker did not answer in time; the question was '{}', on {})
 BARE = "STAND UNDER NO STOP"
 PUT_BACK = "nothing to put back"  #: what the last step answers when it found the account as it was
 
-#: the refusal, then each buy and the step that needs its fill
-DEFAULT_DRAW: tuple[int, ...] = (0, 1, 1, 1, 2, 2, 3, 3)
+DEFAULT_DRAW: tuple[int, ...] = (0, 1, 1, 1, 2, 2, 3, 3)  #: the refusal, each buy and its step
+CANCEL_DRAW = (*DEFAULT_DRAW[:-2], 4, 3, 3)  #: from ROTA_FROM the limit is cancelled too (RB-1115)
 
 
 @dataclass(frozen=True)
@@ -90,6 +91,7 @@ class Side:
     check: Callable[[], Sequence[str] | None]  #: the day's check, run now: what it names
     fall: Fall
     out: frozenset[str] = frozenset()  #: lines sat out: a leftover whose sale went unfilled
+    door: paper.Door | None = None  #: whom a listing is asked as
 
 
 class Recovering(Restopping, Protocol):
@@ -319,16 +321,24 @@ def _sold(root: Path, broker: Broker, door: paper.Door, order: Sale, now: dateti
     if sold.filled or left <= 0:
         return said
     try:
-        at = _live(line, now.date(), root.parent) * RETRY_UNDER
+        retry = _retry(root, door, order, left, now, f"conf8{line.venue.lower()}lmt{now:%H%M}")
     except Unpriced as e:
         return [*said, f"{line.symbol}: no limit sale tried, {e}"]
-    listed = listing.kept(root.parent, now, [line], door).get(line.symbol)
+    return [*said, _said(retry, book.send(root, broker, retry, ROOM))]
+
+
+def _retry(
+    root: Path, door: paper.Door | None, order: Sale, left: int, now: datetime, name: str
+) -> Sale:
+    """An unfilled sale's one limit retry: the shares still held, never more than it asked."""
+    line = order.line
+    at = _live(line, now.date(), root.parent) * RETRY_UNDER
+    #: no door, no broker to ask (the pretend's run): the price goes as it is
+    listed = listing.kept(root.parent, now, [line], door).get(line.symbol) if door else None
     if isinstance(listed, listing.Listing):
         at = listed.floor(at) / listed.magnifier
-    name = _named(line, now.date(), f"conf8{line.venue.lower()}lmt{now:%H%M}")
-    retry = replace(order, order_id=order_id_of(name), quantity=min(left, order.quantity))
-    retry = replace(retry, limit=at)
-    return [*said, _said(retry, book.send(root, broker, retry, ROOM))]
+    ref = order_id_of(_named(line, now.date(), name))
+    return replace(order, order_id=ref, quantity=min(left, order.quantity), limit=at)
 
 
 def _said(order: Sale, sold: book.Sent) -> str:
@@ -419,6 +429,29 @@ def _draw(rng: random.Random) -> tuple[tuple[int, ...], int]:
     return (*slots, 3, 3), moves
 
 
+def _turn(bars: Mapping[Line, Bar], fx: Mapping[str, Decimal], today: date) -> Line:
+    """The session's line, by a written rota of the market's sessions, never by chance: of the
+    plain lines the one that traded the most money, the dearest share in pounds, the cheapest,
+    a dollar-priced one where pound-priced ones are listed too, and the geared line that traded
+    the most (RB-1115). No line of a turn's kind, or before the rota: the busiest."""
+
+    def money(x: Line) -> Decimal:
+        return bars[x].close * bars[x].volume * fx[x.currency]
+
+    def price(x: Line) -> Decimal:
+        return bars[x].close * fx[x.currency]
+
+    plain = [x for x in bars if x.leverage == 1] or list(bars)
+    geared = [x for x in bars if x.leverage > 1]
+    busiest = max(plain, key=money)
+    dollar = [x for x in plain if x.currency == "USD"]
+    other = max(dollar, key=money) if dollar else busiest  #: all dollar: that is the busiest
+    turns = [busiest, max(plain, key=price), min(plain, key=price), other]
+    turns.append(max(geared, key=money) if geared else busiest)
+    held = venues.sessions(busiest.venue, ROTA_FROM, today)
+    return turns[max(len(held) - 1, 0) % len(turns)]
+
+
 def plan(
     lines: Sequence[Line],
     refused: Line,
@@ -428,8 +461,8 @@ def plan(
     home: Path,
     seed: int | None = None,
 ) -> Plan:
-    """The run's orders: on the line given that traded the most money in its last session (or,
-    given a seed, the line that seed draws of them, the same line for the same seed and lines),
+    """The run's orders: on the line given whose turn the session is (_turn) (or, given a seed,
+    the line that seed draws of them, the same line for the same seed and lines),
     sized at its close by the desk's own sizer (a line with no bar of the session before, or one
     with no price of today or one the sizer refuses (trading under its stop) is left out; none left,
     the first refusal that is no outage is raised, or every line's when none has a price of today);
@@ -440,11 +473,13 @@ def plan(
         raise ValueError("the broker lists no plain line of the market for the run to trade")
     found = _found(lines, today, fx, home)
     bars = {line: bar for line, (bar, _) in found.items()}
-    line = max(bars, key=lambda line: bars[line].close * bars[line].volume * fx[line.currency])
+    line = _turn(bars, fx, today)
     rng = random.Random(seed)  # noqa: S311 - a drawn line and order, no secret
-    if seed is not None:  #: a soak's round, drawn so the rounds reach every plain line
+    if seed is not None:  #: a soak's round, drawn so the rounds reach every line
         line = rng.choice(sorted(bars, key=lambda line: line.symbol))
-    draw, moves = _draw(rng) if seed is not None else (DEFAULT_DRAW, 1)
+    draw, moves = (
+        _draw(rng) if seed is not None else (DEFAULT_DRAW if today < ROTA_FROM else CANCEL_DRAW, 1)
+    )
     its = line.venue.lower() + stamp  #: each run names its orders its own: the refusal's too
 
     def sized(name: str) -> Order:
@@ -568,9 +603,8 @@ def _leave(side: Side, run: Plan) -> str:
         line = lines.get(symbol)
         if line is None or line.venue != run.second.line.venue or symbol in side.out:
             continue  #: unknown, named below; the other market's, or sat out: left, named
-        name = _named(line, run.today, f"conf9{run.second.line.venue.lower()}{run.stamp}")
         try:
-            did.append(_send(side, Sale(order_id_of(name), line, shares, session=name.day)))
+            did += _closed_out(side, run, line, shares)
         except (Crash, TimeoutError, book.Alarm) as silent:
             side.broker.cancel()  #: the sale left working is pulled, a fill of it booked
             book.collect(side.root, side.broker)
@@ -589,9 +623,30 @@ def _leave(side: Side, run: Plan) -> str:
     if found or held or unsold or resting:
         raise ValueError(
             f"the account is not as found: the book holds {held}; the check: {found}; "
-            f"left working: {unsold}; stops still resting: {resting}"
+            f"left working: {unsold}; stops still resting: {resting}; done: {did}"
         )
     return "; ".join(did) or PUT_BACK
+
+
+def _closed_out(side: Side, run: Plan, line: Line, shares: int) -> list[str]:
+    """One line's closing sale, said; one that fills nothing is pulled and tried ONCE more as a
+    limit just under the line's last price (29 Dec 15:12: 2MU accepted, never filled)."""
+    venue = run.second.line.venue.lower()
+    name = _named(line, run.today, f"conf9{venue}{run.stamp}")
+    order = Sale(order_id_of(name), line, shares, session=name.day)
+    said = [_send(side, order)]
+    if book.positions(side.root).get(line.symbol, 0) < shares:
+        return said
+    side.broker.cancel()  #: never two sales of the same shares at work
+    book.collect(side.root, side.broker)
+    if (left := book.positions(side.root).get(line.symbol, 0)) <= 0:
+        return said
+    now = datetime.combine(run.today, time(12), UTC)  #: only its day is read
+    try:
+        retry = _retry(side.root, side.door, order, left, now, f"conf9{venue}lmt{run.stamp}")
+    except Unpriced as e:
+        return [*said, f"{line.symbol}: no limit sale tried, {e}"]
+    return [*said, _send(side, retry)]
 
 
 def _unstop(side: Side, venue: Collection[str]) -> list[str]:

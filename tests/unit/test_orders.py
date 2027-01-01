@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -96,7 +97,10 @@ def test_a_holding_is_a_fifth_of_the_capital_counted_at_what_the_line_controls()
     held = {"V": 10, "W": 10, "X": 10, "P": 998}  #: four holdings, P's 998 of its 1998 at a pound
     assert orders.size(_buy(PLAIN), PLAIN, Decimal(1), Decimal(1), TEN_K, held).quantity == 1000
     assert orders.size(_buy(PLAIN), PLAIN, Decimal(2), Decimal(1), TEN_K, held).quantity == 1
-    for full, why in (({"P": 1998}, "no room"), ({s: 1 for s in "VWXYZ"}, "5 holdings already")):
+    for full, why in (
+        ({"P": 1998}, "no room"),
+        ({f"S{n}": 1 for n in range(20)}, "20 holdings already"),
+    ):
         with pytest.raises(orders.Refused, match=why):
             orders.size(_buy(PLAIN), PLAIN, Decimal(1), Decimal(1), TEN_K, full)
 
@@ -347,8 +351,8 @@ def test_the_zoo_is_refused_at_its_21st_line_and_the_desk_at_its_6th() -> None:
     orders.gate(_order(PLAIN, 1, "1"), zoo, {f"S{n}": 1 for n in range(19)})  # a 20th line
     with pytest.raises(orders.Refused, match="20 holdings already, at most 20"):
         orders.gate(_order(PLAIN, 1, "1"), zoo, twenty)  # a 21st
-    with pytest.raises(orders.Refused, match="5 holdings already, at most 5"):
-        orders.gate(_order(PLAIN, 1, "1"), TEN_K, {s: 1 for s in "VWXYZ"})  # the desk's 6th
+    with pytest.raises(orders.Refused, match="20 holdings already, at most 20"):
+        orders.gate(_order(PLAIN, 1, "1"), TEN_K, twenty)  # the desk's 21st
 
 
 def test_the_expected_gain_is_the_mean_daily_move_on_the_orders_shares() -> None:
@@ -613,3 +617,169 @@ def test_a_five_times_buy_with_under_twenty_market_moves_is_refused_by_name_neve
             orders.gate(buy5, settings, {}, moves=moves)
     assert not orders.gate(buy5, settings, {}, moves={"F5": calm})
     assert not orders.gate(buy3, settings, {}, moves={})
+
+
+def test_a_buy_that_takes_the_cost_of_everything_held_past_the_capital_is_refused(
+    tmp_path: Path,
+) -> None:
+    """Cost held or working on all three sides counts to the desk's one pot; sales still go."""
+    from test_day_send_untold import GIVEN
+
+    from desk import book, day_send
+    from desk.broker import Pretend
+    from desk.command import CAPITAL
+
+    lines = [Line(s, "LSE", "GBP", 1) for s in "ABCD"]
+    a, b, c, d = lines
+    bar = Bar(ON, *(Decimal(100),) * 4, 10**8)
+    broker = Pretend({line: (bar,) for line in lines}, {}, lagging={"C"})
+    book.record_rates(tmp_path, ON, {"GBP": Decimal(1)})
+    broker.open(ON)
+    roomy = orders.Settings(capital=Decimal(10_000_000))  #: the side's own: never the pot
+
+    def go(made: orders.Order | orders.Sale) -> book.Sent:
+        kept = book.intend(tmp_path, made.order_id, ("rule", made.line.symbol, ON), bar)
+        sent = day_send._send(tmp_path, broker, made, roomy, None, **GIVEN)
+        book.chain(tmp_path, kept, day_send._answer(tmp_path, ON, sent))
+        return sent
+
+    def buy(name: str, line: Line, shares: int) -> book.Sent:
+        price, stop = Decimal(100), Decimal(90)
+        return go(orders.Order(name, line, shares, price, Decimal(1), stop, session=ON))
+
+    part = int(CAPITAL // 100) // 3  #: whole shares at 100 pounds: a third of the pot
+    assert buy("20251114-rule-A", a, part).filled == part
+    assert buy("20251114-zoo_x-B", b, part).filled == part
+    working = int(CAPITAL // 100) - 2 * part - 20  #: 2,000 pounds of the pot left free
+    assert buy("20251114-inc_x-C", c, working).filled == 0, "it works at the broker"
+    assert buy("20251114-rule-D", d, 1).filled == 1, "a buy inside the pot still goes"
+    past = buy("20251114-more-D", d, 30)
+    assert past.filled == 0, "3,000 pounds more would take the cost held past the pot"
+    assert past.order_id in (past.reason or ""), "refused by name"
+    assert go(orders.Sale("20251114-rule-A-out", a, part, ON)).filled == part, "sales go"
+
+
+@pytest.mark.parametrize(
+    ("sold_at", "rated", "live", "fits", "refused"),
+    [
+        (None, True, None, 4, 5),  #: 500 of the pot's 1,000 pounds held, and the buy's own costs
+        (None, True, 150, 3, 4),  #: counted at the live price, the dearer
+        (None, True, 95, 4, 5),  #: a live price under the close never lowers it
+        (60, True, None, 7, 8),  #: 200 pounds lost, and the trip's costs
+        (160, True, None, 12, 13),  #: 300 pounds gained, less the trip's costs
+        (60, False, None, None, 1),  #: a sale with no rate kept: its loss is not known, never none
+        (60, None, None, 7, 8),  #: the line sold has left the master: its loss still counts
+        (160, None, None, 9, 10),  #: and its gain, its costs not known, never does
+    ],
+)
+def test_the_pot_counts_what_is_held_and_booked_and_never_guesses(
+    tmp_path: Path,
+    sold_at: int | None,
+    rated: bool | None,
+    live: int | None,
+    fits: int | None,
+    refused: int,
+) -> None:
+    """One buy of 5 at 100 pounds behind a pot of 1,000: held, or sold at a loss or a gain."""
+    from desk import book, book_held, book_parts2
+    from desk.broker import Pretend
+
+    line = PLAIN if rated is not None else Line("GONE", "LSE", "GBP", 1)
+    if rated is not False:
+        book.record_rates(tmp_path, ON, {"GBP": Decimal(1)})
+    first = orders.Order("20251114-rule-P", line, 5, Decimal(100), Decimal(1), Decimal(90))
+    book_parts2.rest(tmp_path, first)
+    book._record(tmp_path, [Fill("1", first.order_id, line.symbol, 5, Decimal(100), ON)])
+    if sold_at:
+        sale = Fill("2", "20251114-rule-P-out", line.symbol, -5, Decimal(sold_at), ON)
+        book._record(tmp_path, [sale])
+    room, market = replace(TEN_K, pot=Decimal(1_000)), None if live is None else Decimal(live)
+
+    def ask(shares: int) -> None:
+        order = orders.Order(
+            "20251114-more-P", PLAIN, shares, Decimal(100), Decimal(1), Decimal(90), market=market
+        )
+        at_work = partial(book.working, tmp_path, Pretend({PLAIN: ()}, {}), ON)
+        book_held._within_pot(tmp_path, order, room, at_work)
+
+    if fits:
+        ask(fits)
+    with pytest.raises(orders.Refused, match="20251114-more-P: .* pot"):
+        ask(refused)
+
+
+@pytest.mark.parametrize(
+    ("word", "told", "left"),
+    [("3 shares still to be done", 5, 3), ("Cancelled", 5, 0), ("Cancelled", 6, 1), (None, 8, 3)],
+)
+def test_a_part_filled_buy_counts_only_the_shares_the_ledger_lacks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, word: str | None, told: int, left: int
+) -> None:
+    """A buy of 8 with 5 in the ledger: those still to come, or filled since it was read."""
+    from desk import book, book_parts2
+    from desk.broker import Pretend, Report
+
+    order = orders.Order("20251114-inc_x-P", PLAIN, 8, Decimal(100), Decimal(1), Decimal(90))
+    book_parts2.keep_size(tmp_path, order)
+    fill = Fill("1", order.order_id, "P", 5, Decimal(100), ON)
+    book._record(tmp_path, [fill])
+    broker = Pretend({PLAIN: ()}, {})
+    said = Report(order.order_id, (replace(fill, quantity=told),), word)
+    monkeypatch.setattr(broker, "report", lambda _: said)
+    whole = orders.pennies(orders.cost(order))
+    assert book.working(tmp_path, broker, ON) == (
+        {order.order_id: whole * left / 8} if left else {}
+    )
+    assert book.working(tmp_path, broker, ON + timedelta(days=15)) == {}, "too old to ask after"
+
+
+@pytest.mark.parametrize("line", [PLAIN, Line("GONE", "LSE", "GBP", 1)])  #: the order's, unlisted
+def test_the_pot_counts_the_costs_paid_on_a_buy_still_held(tmp_path: Path, line: Line) -> None:
+    """The commission a held buy paid is spent: a pot that holds the next buy only by leaving it
+    out refuses it, and one with room for both buys' whole costs lets it go."""
+    from desk import book, book_held, book_parts2
+    from desk.broker import Pretend
+
+    first = orders.Order("20251114-rule-X", line, 5, Decimal(100), Decimal(1), Decimal(90))
+    after = replace(first, order_id="20251114-more-P", line=PLAIN, quantity=4)
+    book_parts2.rest(tmp_path, first)
+    book_parts2.keep_size(tmp_path, first)
+    book._record(tmp_path, [Fill("1", first.order_id, line.symbol, 5, Decimal(100), ON)])
+    broker, both = Pretend({PLAIN: ()}, {}), orders.cost(first) + orders.cost(after)
+    penny, at_work = Decimal("0.01"), partial(book.working, tmp_path, broker, ON)
+    book_held._within_pot(tmp_path, after, replace(TEN_K, pot=both + penny), at_work)
+    with pytest.raises(orders.Refused, match="20251114-more-P: .* pot"):
+        book_held._within_pot(tmp_path, after, replace(TEN_K, pot=both - penny), at_work)
+
+
+def test_an_order_can_be_marked_to_fill_at_the_close_and_never_with_a_limit() -> None:
+    """A buy fills at once unless marked for the close, and a close order takes no limit."""
+    plain = _order(PLAIN, 1, "10")
+    close = replace(plain, order_id="b3", at_close=True)
+    assert (plain.at_close, close.at_close) == (False, True)
+    with pytest.raises(ValueError, match="b3 on P: limit 10, but .* close takes no limit"):
+        replace(close, limit=Decimal(10))
+
+
+def test_on_paper_the_desk_holds_twenty_lines_and_ten_trials_each_line_still_a_fifth() -> None:
+    from desk import incubation
+
+    paper = orders.Settings(Decimal(10_000))
+    assert (paper.lines, incubation.MOST_OPEN, orders.REAL_MONEY_LINES) == (20, 10, 5)
+    assert (paper.holdings, paper.open_risk, paper.new_lines) == (5, Decimal("0.03"), 4)
+
+
+def test_a_holdings_buy_over_its_free_cash_is_refused_by_that_name() -> None:
+    """A buy the holding sized to its own pounds is refused by those pounds, not by the fifth."""
+    line = next(x for x in TRADED if x.currency == "GBP" and x.leverage == 1)
+    order = orders.Order(
+        "20261231-balanced-X",
+        line,
+        10,
+        Decimal(50),
+        Decimal(1),
+        Decimal(40),
+        full_pounds=Decimal(100),
+    )
+    with pytest.raises(orders.Refused, match="holding's free cash of 100"):
+        orders.gate(order, orders.Settings(Decimal(234_000)), {})

@@ -9,9 +9,10 @@ from decimal import Decimal
 from pathlib import Path
 
 from desk.store import Bar
+from desk.trade_manager import Plan, sales, sized
+from desk.trade_manager import sold_at as sold_at
 from lab import history_bars, universe
-from lab.trade_manager import Plan, sales, sized
-from lab.trade_manager import sold_at as sold_at
+from lab.share_triggers import breakouts
 
 
 def entry_day(
@@ -48,13 +49,19 @@ def _sale(bars: Sequence[Bar], start: int, stop: Decimal) -> tuple[int, Decimal]
     return None
 
 
+def _breakout_days(bars: Sequence[Bar], look_back: int) -> set[int]:
+    """The session indexes share_triggers names as breakouts, asked once over the run's bars; a
+    look-back under one session raises ValueError there."""
+    return set(breakouts([float(b.high) for b in bars], [float(b.close) for b in bars], look_back))
+
+
 def _buy(
-    bars: Sequence[Bar], i: int, look_back: int, widest: Decimal
+    bars: Sequence[Bar], i: int, days: set[int], widest: Decimal
 ) -> tuple[Decimal, Decimal, Decimal | None] | None:
     """The next session's buy of a breakout close on bars[i]: (bought, stop, same-day sell)."""
-    day = bars[i]
-    if day.close <= max(b.high for b in bars[i - look_back : i]):
+    if i not in days:
         return None
+    day = bars[i]
     bought, same_day = entry_day(bars[i + 1], day.high, day.low, widest)
     return None if bought is None else (bought, day.low, same_day)
 
@@ -64,9 +71,10 @@ def trades(bars: Sequence[Bar], look_back: int, widest: Decimal) -> list[Trade]:
     at that day's high, its stop that day's low (skipped when wider than widest); sold by the stop
     from the session of the buy; a breakout while held is ignored; one still held is open."""
     made: list[Trade] = []
+    days = _breakout_days(bars, look_back)
     i = look_back
     while i < len(bars) - 1:
-        entry = _buy(bars, i, look_back, widest)
+        entry = _buy(bars, i, days, widest)
         if entry is None:
             i += 1
             continue
@@ -86,9 +94,10 @@ def managed(
     """The same breakouts, each sized from the risk and sold by the plan, told a line a deal; a
     breakout while any share is held is ignored, a risk too small for one share is no trade."""
     told: list[str] = []
+    days = _breakout_days(bars, look_back)
     i = look_back
     while i < len(bars) - 1:
-        entry = _buy(bars, i, look_back, widest)
+        entry = _buy(bars, i, days, widest)
         shares = 0 if entry is None else sized(risk, entry[0], entry[1])
         if entry is None or not shares:
             i += 1
@@ -126,14 +135,20 @@ def _door() -> Callable[[str], Sequence[Bar]]:
 
 def main(argv: Sequence[str], door: Callable[[str], Sequence[Bar]] | None = None) -> int:
     """Print each trade of SYMBOL LOOK_BACK WIDEST from its sealed daily bars, and with RISK PART
-    FIRST DAYS each trade sized and sold by that plan; 1 if it cannot be told."""
+    FIRST DAYS [GAIN] each trade sized and sold by that plan (GAIN written 1R,2R names multiples of
+    the first risk); 1 if it cannot be told."""
     symbol, look_back, widest, *words = argv
     held = next((line for line in universe.UNIVERSE if line.symbol == symbol), None)
     try:
         bars = (door or _door())(symbol)
         if words:
-            risk, part, first, days = words
-            plan = Plan(Decimal(part), int(first), int(days))
+            risk, part, first, days, gain = words if len(words) == 5 else [*words, ""]
+            named = gain.split(",") if "R" in gain else []
+            if not all(word.endswith("R") and word[:-1].isdecimal() for word in named):
+                raise ValueError(f"{gain} is not a list of whole multiples of the risk, as 1R,2R")
+            risks = tuple(int(word[:-1]) for word in named)
+            rise = Decimal(gain) if gain and not named else None
+            plan = Plan(Decimal(part), int(first), int(days), rise, risks)
             if held is not None and held.currency != "GBP":
                 sys.stdout.write(f"{symbol} is priced in {held.currency}: read pounds as that\n")
             for told in managed(symbol, bars, int(look_back), Decimal(widest), Decimal(risk), plan):

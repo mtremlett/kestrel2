@@ -4,7 +4,8 @@
 its figure against that rung's mark, then each it passed; `python -m lab.judge_results "<name>"`
 one strategy alone. The board keeps a row here as it answers each strategy; an answer kept before
 this file reads its yes and no from the final judge's own rows, its figures said as not kept.
-A figure is what the rung itself compares, read again and told: it judges nothing."""
+A figure is what the rung itself compares, read again and told: it judges nothing. A catalogue
+rule was judged on the ten-fund mix, so its answer is told and counted as unproven (RB-1159)."""
 
 from __future__ import annotations
 
@@ -43,6 +44,7 @@ from lab.judge_final import MARKET
 from lab.judge_holdings import Holdings
 from lab.judge_rung import BOOK_PENCE, Rung
 from lab.judge_rung_survival import MIN_GAIN
+from lab.judge_strategies import OTHER_FOUR
 
 RESULTS = Path("judge", "rungs.jsonl")  #: each answer with its figures, under KESTREL2_DATA
 Marks = Mapping[str, float]
@@ -173,7 +175,7 @@ def keep(
     rungs: dict[str, list[object]],
     judged: date,
     code: str,
-    gain: Mapping[str, float] | None = None,
+    gain: Mapping[str, object] | None = None,
 ) -> bool:
     """THE ONE WRITER of `RESULTS`: one line a strategy's answer under the ladder's `code` mark,
     written only when it says something new; True when written. A faithful card's row is kept with
@@ -223,16 +225,30 @@ def _gain(row: Mapping[str, Any]) -> str:
         return "gain not kept"
     return (
         f"gain a year {one['gain']:.1%}, half {one['half']:.1%}, "
-        f"holding its funds {one['holding']:.1%}"
+        f"holding its funds {one['holding']:.1%}" + f"; {one.get('evidence', '')}".rstrip("; ")
     )
+
+
+def _from_mix(name: str) -> bool:
+    """Whether a kept answer is a catalogue rule's: judged on the ten funds, not its own market.
+    A machinery test is none of the book's: its own label says it is not evidence."""
+    ours = name in OTHER_FOUR or judge_catalogue.machinery_test(name)
+    return not ours and judge_catalogue.lacks(name) is None
+
+
+def _verdict(row: Mapping[str, Any]) -> str:
+    """The verdict as told; the kept row, which the paper desk reads, is left as it is."""
+    unproven = judge_final.Verdict.UNPROVEN.value
+    return unproven if _from_mix(str(row["strategy"])) else str(row["verdict"])
 
 
 def line(row: Mapping[str, Any]) -> str:
     """One strategy's plain line: its verdict, the rungs it failed on, then those it passed."""
     failed = [_rung(n, a) for n, a in row["rungs"].items() if not a[0]]
     passed = [_rung(n, a) for n, a in row["rungs"].items() if a[0]]
+    mix = " (judged on the ten-fund mix, not on its author's market)"
     return (
-        f"{row['strategy']}: {str(row['verdict']).upper()}"
+        f"{row['strategy']}: {_verdict(row).upper()}{mix * _from_mix(str(row['strategy']))}"
         f"; FAILED ON {', '.join(failed) or 'no rung'}; passed {', '.join(passed) or 'no rung'}"
         f"; {_gain(row)}; judged {str(row['judged'])[:10]}"
         f", ladder {str(row.get('ladder') or 'not kept')[:12]}"
@@ -241,7 +257,7 @@ def line(row: Mapping[str, Any]) -> str:
 
 def table(rows: Mapping[str, Mapping[str, Any]]) -> tuple[str, ...]:
     """A line a strategy, then how many got each verdict and how each rung answered them."""
-    verdicts = Counter(str(r["verdict"]) for r in rows.values())
+    verdicts = Counter(map(_verdict, rows.values()))
     yes, no = Counter[str](), Counter[str]()
     for row in rows.values():
         for name, answer in row["rungs"].items():

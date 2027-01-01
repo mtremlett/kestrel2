@@ -12,6 +12,7 @@ import random
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import Future, ProcessPoolExecutor
+from copy import copy
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -21,15 +22,27 @@ from shutil import rmtree
 from types import ModuleType
 from typing import Any
 
-from desk import book, book_fills, broker, day, incidents, kill, orders, simcity_incidents, strategy
+from desk import (
+    book,
+    book_fills,
+    book_parts2,
+    broker,
+    day,
+    day_parts,
+    incidents,
+    kill,
+    orders,
+    orders_size,
+    simcity_incidents,
+    strategy,
+)
 from desk.broker import RANDOM_FAULTS, Fault
 from desk.lines import Line
 from desk.orders import Settings
 from desk.simcity_census import Census
 from desk.simcity_checks import THROUGH as THROUGH
-from desk.simcity_checks import _stops as _stops
+from desk.simcity_checks import _stops, _told
 from desk.simcity_checks import _through as _through
-from desk.simcity_checks import _told as _told
 from desk.simcity_night import (
     MONTH,
     Archive,
@@ -46,7 +59,6 @@ from desk.simcity_night import (
 )
 from desk.simcity_world import RESTART as RESTART
 from desk.simcity_world import Rates as Rates
-from desk.simcity_world import _Counted as _Counted
 from desk.simcity_world import _Life as _Life
 from desk.simcity_world import _market as _market
 from desk.simcity_world import history as history
@@ -63,9 +75,9 @@ HEADER = (
 )
 #: THE MONEY PATH: the modules an order travels through, from a rule's decision to the record.
 PATH: tuple[ModuleType, ...] = (strategy, orders, broker, book, book_fills, day, kill)
-#: how a world's broker faults are dealt: changed with that way, so no night is set beside one
-#: dealt otherwise (RB-765); from 24 Dec each by the world's seed, day and the line's own orders
-DEALT = "seed, day, line's order count (#6822)"
+#: how a world's faults and things done are dealt: changed with that way, so no night is set
+#: beside one dealt otherwise (RB-765); faults by seed, day and line's orders, the rest by day
+DEALT = "seed, day, line's order count; things done by seed and day (RB-564)"
 WORLDS = range(100)  #: a night's worlds, each named by the number that seeds its every draw
 EVENTFUL = 8  #: of the mornings a desk is fit for it, one in so many has something done to it
 RULES = "the rules alone, on all the data"
@@ -301,28 +313,27 @@ def _break(life: _Life, on: date, agreed: bool) -> bool:
     return True
 
 
-def _plain(life: _Life, on: date) -> None:
-    """A day with no scenario."""
-    life.live(on)
-
-
 def eventful(rng: random.Random, left: int, owed: int) -> bool:
     """A fit morning has a scenario: the one-in-EVENTFUL draw, always made; forced when no
     more sessions are left than scenarios owed."""
     return rng.randrange(EVENTFUL) == 0 or left <= owed
 
 
-def _sessions(life: _Life) -> Iterable[tuple[int, date]]:
+def _sessions(life: _Life) -> Iterable[tuple[int, date, random.Random]]:
     """The days the life lives, in order, each with how many sessions are left, itself counted."""
     days = sorted({b.day for bs in life.market.values() for b in bs if b.day > life.began})
-    return zip(range(len(days), 0, -1), days, strict=True)
+    turn = copy(life.rng)  #: a stream of its own, for the order things wait their turn
+    for left, on in zip(range(len(days), 0, -1), days, strict=True):
+        life.rng.seed(f"{life.seed}/{on}")  #: the day's draws: the world and day alone
+        turn.seed(f"{life.seed}/{on}/turn")
+        yield left, on, turn
 
 
 def _live(life: _Life) -> None:
     """The life, day by day, and its reckoning; on one in EVENTFUL mornings, a thing is done."""
     census, pretend, todo = life.census, life.pretend, list[Event]()
     pretend.quiet = life.planted == NO_FAULT  #: no random fault from the first morning
-    for left, on in _sessions(life):
+    for left, on, turn in _sessions(life):
         census.now(DAY)
         morning(life, on)
         agreed = bool(life.records) and not life.records[-1].mismatches
@@ -332,7 +343,7 @@ def _live(life: _Life) -> None:
             continue
         weekend = life.planted not in ("", NO_FAULT) and THROUGH not in life.done  #: no draw
         if fit and (weekend or eventful(life.rng, left, len(todo) or len(EVENTS))):
-            todo = todo or life.rng.sample(EVENTS, len(EVENTS))
+            todo = todo or turn.sample(EVENTS, len(EVENTS))
             scenario, happen = (THROUGH, _through) if weekend else todo.pop()
             census.now(scenario)
             ran = happen(life, on) is not False  #: False: it could not run today, still owed
@@ -343,7 +354,7 @@ def _live(life: _Life) -> None:
             ran = owed[0][1](life, on) is not False  #: False: not set up today, still owed
             life.done |= {owed[0][0]} if ran else set()
         else:
-            _plain(life, on)
+            life.live(on)  #: a day with no scenario
     census.now(RECKONING)
     records, fills, reached = life.records, book.fills(life.desk), pretend.submitted()
     plain = [record for record in records if record.profit is not None]
@@ -364,10 +375,99 @@ def _live(life: _Life) -> None:
     life.promise("the round trips close every share the fills sold", shut)
     life.trips = len(trips)
     life.promise("each trade is told, its profit by line and days adding up", _told(life, trips))
+    _cost_and_limits(life, theirs)
+    life.held = {orders.strategy_of(fill.order_id) for fill in fills if fill.quantity > 0}
+
+
+def _cost_and_limits(life: _Life, theirs: Sequence[broker.Fill]) -> None:
+    """The reckoning's promises of the conformance cost and of the limits on a buy."""
     cash, costs = book.dealt(life.desk, life.market, date.max, date.min, 0)
     kind = book.conformance_cost(life.desk, life.market)
     life.promise("the conformance cost is cash less costs", kind == cash - costs.total)
-    life.held = {orders.strategy_of(fill.order_id) for fill in fills if fill.quantity > 0}
+    life.promise("no buy fills on a day past a loss limit", not _past_loss(life, theirs))
+    roomy, capped, unknown = _past_limits(life, theirs)
+    life.promise("no holding costs more than its line's room", not roomy)
+    life.promise("no buy takes the book past the open risk cap", not capped)
+    life.promise("every buy judged has its size, stop and rate kept", not unknown)
+
+
+def _past_limits(
+    life: _Life, fills: Sequence[broker.Fill]
+) -> tuple[list[str], list[str], list[str]]:
+    """The desk's buys that took a holding past its line's room, those that took the book past
+    the open risk cap, and those that could not be judged, each from the fills, sizes and stops
+    the desk kept, never by the gate. A buy in parts is judged once; the holding's never."""
+    sizes, stops = book_parts2._sizes(life.desk), book_parts2.levels(life.desk)
+    lines = {line.symbol: line for line in life.market}
+    todo = Counter[str]()  #: each buy's shares, all its parts, until it is judged
+    for fill in fills:
+        todo[fill.order_id] += max(fill.quantity, 0)
+    roomy, capped, unknown = list[str](), list[str](), list[str]()
+    held, newest = Counter[str](), dict[str, broker.Fill]()  #: shares by line, its newest buy
+    ours = [f for f in fills if book.kind(f.order_id) == "desk"]
+    ours = [f for f in ours if orders.strategy_of(f.order_id) != "stranger"]
+    for fill in sorted(ours, key=lambda f: f.day):
+        name, symbol = fill.order_id, fill.symbol
+        if fill.quantity <= 0:
+            held[symbol] = max(held[symbol] + fill.quantity, 0)
+            continue
+        unsized = (orders.BALANCED_WORD, orders.BUYBACK)
+        if orders.strategy_of(name) not in unsized and name in todo:
+            shares, row = todo.pop(name), sizes.get(name)
+            if row is None:
+                unknown.append(name)
+            else:
+                line = lines[symbol]  #: the stop as sized: the level kept may be trailed
+                price, fx, stop = (Decimal(x) for x in row[2:5])
+                whole = orders.Order(name, line, held[symbol] + shares, price, fx, stop)
+                if orders.cost(whole, life.room.fees) > orders_size.room(line, life.room):
+                    roomy.append(name)
+                added = shares * (price - stop) * fx
+                others = {x: n for x, n in held.items() if n and x != symbol}
+                risk, lost = _kept_risk(others, newest, stops)
+                unknown += lost
+                if added + risk > life.room.capital * life.room.open_risk:
+                    capped.append(name)
+        held[symbol] += fill.quantity
+        newest[symbol] = fill
+    return roomy, capped, unknown
+
+
+def _past_loss(life: _Life, fills: Sequence[broker.Fill]) -> list[date]:
+    """The days a desk buy, sent that day, filled past a loss limit, by the desk's side of the
+    records before it, judged apart from the gate that refuses the buy."""
+    past = list[date]()
+    for fill in fills:
+        on, sent = fill.day, fill.order_id.startswith(f"{fill.day:%Y%m%d}-")
+        if fill.quantity <= 0 or not sent or book.kind(fill.order_id) != "desk":
+            continue
+        week = on.isocalendar()[:2]
+        this = [r for r in life.records if r.day < on and r.day.isocalendar()[:2] == week]
+        lost = {r.day: -day_parts._part(r, False, {}) for r in this}
+        last = lost.get(day_parts._guarded_session(on, this), Decimal(0))
+        room = life.room
+        day_limit, week_limit = room.capital * room.day_loss, room.capital * room.week_loss
+        if last >= day_limit or sum(lost.values()) >= week_limit:
+            past.append(on)
+    return past
+
+
+def _kept_risk(
+    held: Mapping[str, int], newest: Mapping[str, broker.Fill], stops: Mapping[str, Decimal]
+) -> tuple[Decimal, list[str]]:
+    """The pounds the held lines would lose down to their newest buys' kept stops, the holding's
+    left out, and the buys with no stop or rate kept."""
+    risk, lost = Decimal(0), list[str]()
+    for symbol, shares in held.items():
+        buy = newest[symbol]
+        if orders.strategy_of(buy.order_id) == orders.BALANCED_WORD:
+            continue
+        level, rate = stops.get(f"{buy.order_id}-stop"), stops.get(f"{buy.order_id}-fx")
+        if level is None or rate is None:
+            lost.append(buy.order_id)
+        else:
+            risk += max(shares * (buy.price - level) * rate, Decimal(0))
+    return risk, lost
 
 
 def _long_only(life: _Life) -> None:

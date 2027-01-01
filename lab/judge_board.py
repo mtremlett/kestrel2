@@ -42,7 +42,9 @@ from lab import (
     judge_catalogue_tries,
     judge_costs,
     judge_counted,
+    judge_facts,
     judge_final,
+    judge_london,
     judge_luck,
     judge_results,
     judge_rung,
@@ -442,8 +444,8 @@ def command(
     _ladder_whole()  #: `rows` asks only after the prices
     agree(filed(THE_FOUR), live(THE_FOUR))
     accept(filed(THE_FOUR), {name: judged for name in THE_FOUR})
-    if card:
-        return _card(str(only), door, judged, tries, keep, take)
+    if card or (why := judge_facts.held(only, keep)):
+        return _card(str(only), door, judged, tries, keep, take) if card else (str(why),)
     lines = tuple(replace(ln, symbol=ln.symbol + TAG) for ln in lines or funds())  #: with dividends
     held_: dict[str, list[Bar]] = {}
     for ln in lines:
@@ -479,17 +481,18 @@ def _card(
     keep: Path | None,
     take: Callable[..., tuple[str, ...]] | None,
 ) -> tuple[str, ...]:
-    """A faithful card's row judged on its own funds, years, prices and fill, by the same rungs as
-    any other; one not confirmed, not frozen or not held for its years is one line saying so."""
+    """A faithful card's row, on its own funds, years, prices and fill, by the same rungs as any
+    other; one not confirmed, not frozen or not held is one line saying so."""
     if why := card_board.gate(name):
         return (f"{name}: {why}",)
+    door = judge_london.Door(door)
     try:
         fed = card_board.read(name, door)
     except card_board.Waits as lacks:
         return (f"{name}: {lacks}",)
     try:
         fed.register(name)
-        read = RUNG_FILES["command"].read_by(name, door)
+        read = judge_london.read_by(name, door, RUNG_FILES["command"])
         judge_strategies.told_again(name, judge_again.card(name, door, fed.days), read)
         return (take or _rows)(
             (name,),
@@ -498,7 +501,7 @@ def _card(
             judged,
             tries,
             keep=keep,
-            said=fed.said,
+            said=fed.said + judge_london.words(name),
             volumes=judge_told.card_volumes(name, door, fed.days),
         )
     except ValueError as why:  #: too short a history for a rung
@@ -608,7 +611,7 @@ class Answered(NamedTuple):
         if self.final.verdict is judge_final.Verdict.PASSED:
             return FINAL + PASSED
         if self.final.verdict is judge_final.Verdict.PAPER_TRIAL:
-            return f"{FINAL}{TRIAL} (short of the mark: {refused})"
+            return f"{FINAL}{TRIAL} (short of the mark: {refused or judge_facts.OWN_FACTS})"
         return f"{FINAL}refused by {refused}"
 
 
@@ -692,21 +695,23 @@ def _told(
     told = {name: answered(name, up, cells, closes, days) for name, cells in kept.items()}
     if not ladder.proven:
         told = {name: one.unproven() for name, one in told.items()}
+    soak = {name for name in told if judge_facts.soak(name, keep)}  #: read before a row is kept
+    told |= {n: told[n]._replace(final=judge_facts.capped(told[n].final)) for n in soak}
     beside = {name: judge_told.told(Holdings(name, closes, days), volumes) for name in told}
     for name, one in told.items():
         if keep is not None and one.final is not None:
             at = datetime.combine(judged, datetime.min.time())
-            sha = cell.code_version(module="lab.judge_board")
-            more = beside[name]._asdict()
+            sha, mark = cell.code_version(module="lab.judge_board"), judge_facts.mark(name in soak)
+            more = beside[name]._asdict() | mark
             judge_final.record(keep, name, one.final, one.said, at, sha, ladder.ladder, more)
             hold, verdict = Holdings(name, closes, days), one.final.verdict.value
             rungs, gain = judge_results.figures(hold, up, one.said), judge_results.told(hold)
-            judge_results.keep(keep, name, verdict, rungs, judged, ladder.ladder, gain)
-    label = judge_catalogue.label  #: a machinery test's own words, or none
+            judge_results.keep(keep, name, verdict, rungs, judged, ladder.ladder, gain | mark)
     return {
-        name: label(name)
+        name: judge_catalogue.label(name)  #: a machinery test's own words, or none
         + beside[name].words()
         + ladder.words()
+        + judge_facts.SOAK_SAID * (name in soak)
         + (NOT_SEEN if unseen(days) else SEEN)
         + one.words()
         for name, one in told.items()
@@ -812,14 +817,13 @@ def _asked_for(argv: Sequence[str]) -> tuple[str | None, bool]:
 
 
 def _lacking(name: str, door: Callable[[Line], Sequence[Bar]]) -> str | None:
-    """The first of the board's funds with a session of the last year missing, and which, its days
-    alone looked at: no look is spent on a year that is not there. A card's row is asked on its own
-    funds, and may not be judged at all."""
+    """The first of the board's funds lacking a session of the last year, and which, days alone
+    looked at: no look is spent on a year not there. A card's row is asked on its own funds."""
     if name in card_board.names():
         if why := card_board.gate(name):
             return why
         try:
-            missing = unseen(card_board.read(name, door).days)
+            missing = unseen(card_board.read(name, judge_london.Door(door)).days)
         except card_board.Waits as lacks:
             return str(lacks)
         return f"its funds have no bar on {missing[0]}" if missing else None
@@ -831,14 +835,14 @@ def _lacking(name: str, door: Callable[[Line], Sequence[Bar]]) -> str | None:
 
 
 def _door(data: Path, only: str | None, opened: bool) -> Callable[[Line], Sequence[Bar]]:
-    """The command's prices: the last year sealed, but for the one look at it a strategy the ladder
-    passed is given, written down before a price of it is given."""
+    """The command's prices: the last year sealed, but for a passed strategy's one recorded look."""
     if not opened:
         return history_bars.reader(data, sealed=True)
     from lab import judge_trial  #: it reads this board's own kept answers
 
     name = str(only)
     try:
+        judge_facts.no_look(name, data)
         return judge_trial.open_last_year(data, name, datetime.now(UTC), partial(_lacking, name))
     except ValueError as why:
         raise Refused(f"the last year stays sealed: {why}") from why

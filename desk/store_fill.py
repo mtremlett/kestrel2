@@ -18,7 +18,17 @@ from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from desk import archive, backfill, bars, history_write, listing, quality, store_depth, venues
+from desk import (
+    archive,
+    backfill,
+    bars,
+    history_write,
+    listing,
+    quality,
+    store_depth,
+    store_words,
+    venues,
+)
 from desk import store_turns as turns
 from desk.bars_read import READ_SECONDS
 from desk.history import Got
@@ -26,12 +36,11 @@ from desk.lines import Line
 from desk.spans import DAILY, EPOCH, FIVE, SPANS, Timed
 from desk.store import STRETCH, Refused
 
-SEEN = ("1m", "2m", FIVE, "10m", "15m", "30m", "1h", "4h", "1wk", DAILY)
 _ROWS = "with_bars empty refused silent bars archived unvouched rolled slowest_page slowest_roll"
 ROW_KEYS = _ROWS.split()
 FULL_SECONDS, GENTLE_SECONDS, GENTLE_MOST = 20 * 60, 5 * 60, 5  #: a batch's time; small: asks open
 CUT_GRACE = 60  #: seconds past a batch's time a fetch may take to wind down before it is cut
-PAGES_PER_MINUTE = 60  #: answered with every ask open: 52 to 83, measured 9 to 13 Dec
+PAGES_PER_MINUTE = 400  #: sizes a batch: full ones ran 1,040 to 1,991 a minute, 30-31 Dec
 SLOW, QUIET_DAYS, SLACK, BLIND = 2.0, 7, 120, 3  #: write seconds; rest days; pages unanswered
 FILL_ROOT = "store-fill"  #: under the desk's root: one folder of kept listings for each venue
 NONE_GIVEN = "the broker answered with no bar"
@@ -186,7 +195,7 @@ def owed(
     first: Mapping[Key, Mapping[str, date]] | None = None,
     gaps: Mapping[Key, Mapping[str, date]] | None = None,
 ) -> list[Want]:
-    """What the store owes, by tier, each timeframe's turn, _owes' kind, then the least behind."""
+    """What the store owes: newest before older, each by tier, turn, kind, then least behind."""
     out, quiet, cut = [], notes["quiet"], (today - timedelta(QUIET_DAYS)).isoformat()
     for key, got in seen.items():
         tier = next((n for n, t in enumerate(given.tiers) if key in t), len(given.tiers))
@@ -202,17 +211,7 @@ def owed(
             if not (rest or turns.taken(notes, ask, of, last)) and (frame == "roll" or day < last):
                 want = Want(given.known[key], frame, since, ask)
                 out.append(((tier, kind, -day.toordinal(), key[1]), want))
-    return _in_turns(out)
-
-
-def _in_turns(out: list[tuple[tuple[int, int, int, str], Want]]) -> list[Want]:
-    """Inside a tier each timeframe asked has a turn before any has a second: a 1m never waits
-    behind every line's 30m (22 Dec: AAL's 1m, 2m, 10m ten days behind)."""
-    turns, ranked = dict[tuple[int, str], int](), list[tuple[tuple[Any, ...], Want]]()
-    for (tier, *rest), want in sorted(out, key=lambda x: x[0]):
-        turns[tier, want.frame] = turn = turns.get((tier, want.frame), -1) + 1
-        ranked.append(((tier, turn, *rest), want))
-    return [want for _, want in sorted(ranked, key=lambda x: x[0])]
+    return sorted(turns.in_turns(out), key=lambda want: want.kind == turns.OLDER)
 
 
 def dailies(
@@ -247,22 +246,6 @@ def gentle(now: datetime, simcity: bool) -> str | None:
     at, day = venues.uk_time(now), venues.uk_time(now).date()
     busy = 8 <= at.hour < 21 and any(venues.sessions(v, day, day) for v in ("LSE", "US"))
     return "a trading day's hours" if busy else "SimCity runs" if simcity else None
-
-
-def say(seen: Seen, given: Given, left: int, gaps: Mapping[Key, Mapping[str, date]]) -> str:
-    """The fresh figures in words: ours, the store's, what is left, lines with no bar, holes."""
-    owing = sorted(
-        f"{'/'.join(k)} {sp} from {d}" for k, got in gaps.items() for sp, d in got.items()
-    )
-    holes_owed = f"; HOLES OWED: {f'{len(owing)}: ' + ', '.join(owing) if owing else 'none'}"
-    never = sorted(f"{v}/{s}" for v, s in given.known if (v, s) not in seen)
-    own = [f for k, got in seen.items() if k in given.tiers[0] for _, f in got.values()]
-    by = {sp: [got[sp][1] for got in seen.values() if sp in got] for sp in SEEN}
-    store = ", ".join(f"{sp} {sum(f)} of {len(f)}" for sp, f in by.items())
-    ours = f"{sum(own)} of {len(own)} of their spans fresh; whole store, fresh of held: {store}"
-    held = f"; NOT WHOLE: {len(never)} known lines hold no bar at all: {', '.join(never)}"
-    work = f"; store work left: {left or 'none'}"
-    return f"; lines we trade: {ours}{held if never else ''}{holes_owed}{work}"
 
 
 def chosen(todo: Sequence[Want], pages: Callable[[Want], int], size: int) -> list[Want]:
@@ -315,6 +298,9 @@ class Batch:
     spared: bool = False  #: the archive turned an ask away: it is asked no more this batch
     archived: set[tuple[Line, str]] = field(default_factory=set)  #: asked of the archive
     cells: dict[Any, dict[str, Any]] = field(default_factory=dict)
+    began: float = 0.0  #: the clock as the first page was asked
+    answered: int = 0  #: pages the broker answered
+    ended_at: float = 0.0  #: the clock as the last page was answered or given up
 
     def late(self) -> bool:
         """The batch has ended (a slow write) or is out of its time."""
@@ -414,6 +400,10 @@ class Batch:
     def answer(self, page: Page, got: Got) -> None:
         """One page's answer counted and written; a cell all answered rests if it had no bar."""
         cell, line = page.cell, page.cell.line
+        why_not = got.reason if isinstance(got, Refused) else ""
+        if not why_not.startswith("the broker was not asked"):
+            self.ended_at = self.given.tick()
+            self.answered += not why_not.startswith("no answer")
         t = self.cells.setdefault(cell, {"done": 0, "bars": 0, "why": ""})
         if isinstance(got, Refused):
             kind, why = ("silent" if got.reason.startswith("no answer") else "refused"), got.reason
@@ -439,21 +429,39 @@ class Batch:
             if not t["bars"]:
                 _note(self.notes, "quiet", name, t["why"], self.now)
 
-    def roll(self, wants: Sequence[Want]) -> None:
+    def speed(self) -> dict[str, float]:
+        """The broker's seconds and pages a minute; no page asked, or no time passed: not known."""
+        took = self.ended_at - self.began if self.ended_at else 0.0
+        if took <= 0:
+            return {}
+        return {"fetch_seconds": took, "pages_a_minute": round(self.answered * 60 / took)}
+
+    def roll(self, wants: Sequence[Want]) -> set[Line]:
         """The lines owed a roll or just written are rolled; one whose roll is slow rests."""
         days: dict[Line, date] = {}
         for w in (w for w in wants if w.frame == "roll" or w.line in self.wrote):
             days[w.line] = min(days.get(w.line, date.max), w.since or date.min)
+        made = set[Line]()
         for line, day in days.items():
             if self.late():
                 break
             began, name = self.given.tick(), f"{line.venue}/{line.symbol}/roll"
             since = max(EPOCH, datetime.combine(day - timedelta(day.weekday()), time(), UTC))
             self.row["rolled"] += history_write.roll(self.home / bars.LIVE, line, self.now, since)
+            made.add(line)
             kinds = {w.kind for w in self.wants if w.line == line}  # a roll's, or what wrote
             turns.mark(self.notes, kinds, name, self.last[line.venue, line.symbol])
             if (took := self.took("slowest_roll", began, f"a roll of {line.symbol}")) > SLOW:
                 _note(self.notes, "quiet", name, f"its roll held the writer {took:.1f} s", self.now)
+        return made
+
+
+def _split(
+    todo: Sequence[Want], given: Given, now: datetime, size: int
+) -> tuple[list[Want], list[Want]]:
+    """The owed rolls, which ask the broker nothing, so outside the page cut; the asks in it."""
+    rolls, asks = ([w for w in todo if (w.frame == "roll") is r] for r in (True, False))
+    return rolls, chosen(asks, lambda w: len(given.plan([w], now)), size)
 
 
 class _Asker(threading.Thread):
@@ -483,12 +491,14 @@ def _fetch(b: Batch, asks: list[Page], open_: int) -> None:
     """A fetch still running when the batch's time is out is given up, named, and its later
     answers dropped (25 Dec: a fetch held the job an hour)."""
     asker = _Asker(b, asks, open_)
+    b.began = b.given.tick()
     asker.start()
     while asker.is_alive():
         asker.join(0.05)
         if asker.is_alive() and b.given.tick() > b.until + CUT_GRACE:
             with asker.lock:
                 asker.cut = True
+            b.ended_at = b.given.tick()  # the pages still out are given up now
             b.ended.append("a fetch cut at its time")
             return
     if asker.error:
@@ -497,21 +507,45 @@ def _fetch(b: Batch, asks: list[Page], open_: int) -> None:
         raise RuntimeError("the fetch thread died of an error its traceback names")
 
 
+def _roll_and_ask(
+    b: Batch, asks: list[Page], open_: int, rolls: list[Want], asked: list[Want], seconds: float
+) -> None:
+    """Owed rolls first, in `seconds`: cut with the asks, 5859 cells stayed short (1 Jan 27)."""
+    until, b.until = b.until, min(b.until, b.given.tick() + seconds)
+    made = b.roll(rolls)
+    b.until = until
+    slow, b.ended[:] = b.ended[:], []  # a slow one does not end the asking
+    left = [w for w in rolls if w.line not in made]
+    _fetch(b, asks, open_)
+    b.ended[:0] = slow  # but it is said, and no roll follows it
+    b.roll(left + asked)
+
+
 def _holes_kept(home: Path, notes: dict[str, Any], now: datetime) -> dict[Key, dict[str, date]]:
     """The holes owed: the earlier passes' kept in the notes (each checked again), plus those found
-    after the last pass's day; the next search starts from yesterday, whatever is still owed."""
+    after the last pass's day; the next search starts from yesterday, whatever is still owed.
+    A search out of its time leaves the kept holes and day, and marks `holes_cut`."""
     kept = notes.get("holes") or {"day": None, "found": []}
     since = date.fromisoformat(kept["day"]) if kept["day"] else None
     out: dict[Key, dict[str, date]] = {}
     sql = "SELECT 1 FROM bar WHERE venue = ? AND symbol = ? AND span = ? AND at >= ? AND at < ?"
     for venue, symbol, span, day in kept["found"]:
         low = (date.fromisoformat(day).toordinal() - 719163) * 86400
-        if not _both(home, sql, venue, symbol, span, low, low + 86400):  # else it was filled
+        held = False  # a check cut at its time leaves the hole owed
+        with store_words.named(notes.setdefault("unread", []), f"hole {venue}/{symbol}/{span}"):
+            held = bool(_both(home, sql, venue, symbol, span, low, low + 86400))
+        if not held:  # else it was filled
             out.setdefault((venue, symbol), {})[span] = date.fromisoformat(day)
         else:  # filled: the line's later holes are searched for from that day
             back = date.fromisoformat(day) - timedelta(1)
             since = None if kept["day"] is None else min(since or back, back)
-    for key, spans in holes(home, since).items():
+    notes.pop("holes_cut", None)
+    try:
+        new = holes(home, since)
+    except TimeoutError:  # reason: said as HOLE SEARCH NOT FINISHED; the next pass asks again
+        notes["holes_cut"] = True
+        return out
+    for key, spans in new.items():
         for span, day in spans.items():
             out.setdefault(key, {})[span] = min(day, out.get(key, {}).get(span, day))
     found = [[*k, s, d.isoformat()] for k, spans in out.items() for s, d in spans.items()]
@@ -525,23 +559,31 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     notes: dict[str, Any] = {"quiet": {}, "asked": {}, "refused": {}, "daily": {}}
     with suppress(FileNotFoundError, ValueError):  # none yet, or cut short by a kill: ask anew
         notes |= json.loads(given.notes.read_text("utf-8"))  # bounded: a row a line and span
+    notes["unread"] = []  # this pass's reads cut at their time, each said
     due = {ln.venue: quality._last_session(ln, now) for ln in given.known.values()}  # per venue
-    seen, small = scan(home, due), gentle(now, simcity)
+    try:
+        seen, small = scan(home, due), gentle(now, simcity)
+    except TimeoutError:  # reason: said as a FAULT; with nothing read, nothing is asked
+        return store_words.unread(["newest bars"]) + "; nothing asked this pass"
     budget, most = min(GENTLE_SECONDS if small else FULL_SECONDS, room - SLACK), given.most
     until, brought = given.tick() + budget, 0
     if budget >= 60 and (brought := dailies(home, seen, due, given, notes, now, until)):
-        seen = scan(home, due)
-    first, gaps = firsts(home), _holes_kept(home, notes, now)
+        with store_words.named(notes["unread"], "newest bars"):
+            seen = scan(home, due)
+    first: dict[Key, dict[str, date]] = {}
+    with store_words.named(notes["unread"], "first bars"):
+        first = firsts(home)
+    gaps = _holes_kept(home, notes, now)
     todo = owed(seen, due, given, notes, now.date(), first, gaps)
     open_ = GENTLE_MOST if small else most
     size = max(1, int(budget / 60 * PAGES_PER_MINUTE * open_ / most))
-    wants = chosen(todo, lambda w: 0 if w.frame == "roll" else len(given.plan([w], now)), size)
+    rolls, asked = _split(todo, given, now, size)
+    wants = rolls + asked
     daily = f"; {brought} daily bars brought" if brought else ""
     if budget < 60 or not wants:
         given.notes.write_text(json.dumps(notes), "utf-8")
-        told = say(seen, given, len(todo), gaps) + daily
+        told = store_words.say(seen, given.known, given.tiers, len(todo), gaps, notes) + daily
         return told + ("; the pass left no time" if wants else "")
-    asked = [w for w in wants if w.frame != "roll"]  # a roll asks the broker nothing
     units = _said(given, home, now, asked, notes)
     asks = given.plan([w for w in asked if w.line.symbol in units], now)
     row: dict[str, Any] = dict.fromkeys(ROW_KEYS, 0) | {"at": now.isoformat(), "store": True}
@@ -550,22 +592,14 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     b = Batch(given, home, now, notes, row, units, last, until, wants)
     b.sent.update(a.cell for a in asks)
     try:
-        _fetch(b, asks, open_)
-        b.roll(wants)
+        _roll_and_ask(b, asks, open_, rolls, asked, budget / 2)
     finally:  # what was asked is kept whatever broke
         given.notes.write_text(json.dumps(notes), "utf-8")
-    after = scan(home, due) if row["bars"] or row["rolled"] else seen
+    after = seen
+    with store_words.named(notes["unread"], "newest bars"):
+        after = scan(home, due) if row["bars"] or row["rolled"] else seen
     left = len(owed(after, due, given, notes, now.date(), first, gaps))
-    row |= {"left": left, "ended": "; ".join(b.ended)}
+    row |= {"left": left, "ended": "; ".join(b.ended)} | b.speed()
     given.record(row)
-    return (
-        say(after, given, row["left"], gaps)
-        + daily
-        + (
-            f"; this batch ({small or 'full size'}): {row['pages']} pages asked, "
-            f"{row['with_bars']} with bars, {row['empty']} empty, {row['refused']} refused, "
-            f"{row['bars']} bars landed, {row['archived']} from the archive, "
-            f"{row['unvouched']} unvouched, {row['rolled']} rolled"
-            f"{'; ENDED: ' * bool(b.ended)}{row['ended']}"
-        )
-    )
+    told = store_words.say(after, given.known, given.tiers, row["left"], gaps, notes)
+    return told + daily + store_words.batch(row, small, bool(b.ended))

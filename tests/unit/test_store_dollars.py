@@ -8,6 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_store_repair import planted
 
 from desk import bars, store_repair
 from desk.bars import Source
@@ -31,10 +32,9 @@ def _store(home: Path) -> Path:
     with bars.writing(store, Source.ARCHIVE) as round_:
         round_.days(POUND, [_bar(d, "1.5100") for d in DAYS])
     high = DOLLARS | {"VUAG": range(9, len(DAYS)), "3TSL": range(5, 8)}
-    with bars.writing(store, Source.STOOQ_DAILY) as round_:
-        for name, up in high.items():
-            rows = [_bar(d, "6.04" if n in up else "4.00") for n, d in enumerate(DAYS)]
-            round_.days(held("LSE", name), rows)
+    for name, up in high.items():
+        rows = [_bar(d, "6.04" if n in up else "4.00") for n, d in enumerate(DAYS)]
+        planted(store, held("LSE", name), rows)
     return store
 
 

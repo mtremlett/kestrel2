@@ -10,10 +10,11 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_strategy import _walk
 
 from desk.spans import Timed
 from desk.store import Bar
-from lab import grid_queue, grid_search, universe
+from lab import cell, grid_judge, grid_queue, grid_search, search_waves, universe
 from lab.grid_finds import Found, Kind
 from lab.rung import Answer
 
@@ -80,24 +81,30 @@ def _trades(earn_before: bool, earn_after: bool) -> list[tuple[int, int, str, st
     return made
 
 
-def _plant(folder: Path, bars: Sequence[Bar | Timed], later_30_earns: bool) -> None:
-    """The grind's kept file for VUSA: a key line, then a line a setting holding its three stops."""
+def _plant(
+    folder: Path,
+    bars: Sequence[Bar | Timed],
+    later_21_earns: bool = True,
+    values: Sequence[int] = (17, 19, 21, 24, 27),
+    line: str = "VUSA",
+) -> None:
+    """The grind's kept file for a line: a key line, then a line a setting with its three stops."""
     folder.mkdir(exist_ok=True)
     key = f"{FAMILY} {hashlib.sha256(repr(tuple(bars)).encode()).hexdigest()}"
     lines = [json.dumps(key)]
-    for value in (10, 20, 30, 40, 50):
+    for value in values:
         rows = []
         for stop in ("fixed", "support_trail", "atr_ratchet"):
-            earns = stop == "fixed" and value in (20, 30, 40)
-            after = earns and (value != 30 or later_30_earns)
+            earns = stop == "fixed" and 19 <= value <= 24
+            after = earns and (value != 21 or later_21_earns)
             trades = _trades(earns, after)
             rows.append([[value], stop, trades, 0.0, 0.0, 0.0, None, ""])
         lines.append(json.dumps(rows))
-    (folder / f"{FAMILY}-LSE-VUSA.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (folder / f"{FAMILY}-LSE-{line}.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def test_the_grinds_kept_rows_put_their_one_find_on_the_ladders_list_once(tmp_path: Path) -> None:
-    """Three neighbours earning before and after the cut under the fixed stop: one find, (30,)."""
+    """Three neighbours earning before and after the cut under the fixed stop: one find, (21,)."""
     flat = Decimal(100)
     bars = [Bar(d, flat, flat, flat, flat, 1000) for d in _days(1500)]
     vusa = {(each.venue, each.symbol): each for each in universe.UNIVERSE}[("LSE", "VUSA")]
@@ -107,17 +114,20 @@ def test_the_grinds_kept_rows_put_their_one_find_on_the_ladders_list_once(tmp_pa
         return bars
 
     folder, path = tmp_path / "grind", tmp_path / grid_queue.WAITING_FILE
-    _plant(folder, bars, later_30_earns=True)
+    _plant(folder, bars)
     grid_queue.judge_kept(folder, bars_of, path)
     assert grid_queue.waiting(path) == (
-        grid_queue.Entry(FAMILY, (30,), "LSE-VUSA", "daily", "fixed", 15),
+        grid_queue.Entry(FAMILY, (21,), "LSE-VUSA", "daily", "fixed", 15),
     )
     kept = path.read_bytes()
     grid_queue.judge_kept(folder, bars_of, path)
     assert path.read_bytes() == kept
+    path.unlink()  # a find already judged comes back to a list that lost it
+    grid_queue.judge_kept(folder, bars_of, path)
+    assert path.read_bytes() == kept
 
     other, none = tmp_path / "other", tmp_path / "none.jsonl"
-    _plant(other, bars, later_30_earns=False)
+    _plant(other, bars, later_21_earns=False)
     grid_queue.judge_kept(other, bars_of, none)
     assert grid_queue.waiting(none) == ()
 
@@ -137,11 +147,11 @@ def test_one_command_judges_the_grinds_folder_and_a_file_it_cannot_judge_stops_n
 
     monkeypatch.setattr("lab.history_bars.Daily", door)
     folder = tmp_path / "grind"
-    _plant(folder, bars, later_30_earns=True)
+    _plant(folder, bars)
     odd = folder / f"{FAMILY}-LSE-ISF.jsonl"
     odd.write_text(json.dumps("written for other bars") + "\n", encoding="utf-8")
     env = {"KESTREL2_DATA": str(tmp_path)}
-    find = grid_queue.Entry(FAMILY, (30,), "LSE-VUSA", "daily", "fixed", 15)
+    find = grid_queue.Entry(FAMILY, (21,), "LSE-VUSA", "daily", "fixed", 15)
 
     assert grid_queue.main([], env) == 1
     said = capsys.readouterr().out
@@ -153,6 +163,24 @@ def test_one_command_judges_the_grinds_folder_and_a_file_it_cannot_judge_stops_n
     assert grid_queue.main([], env) == 0
     assert "1 find" in capsys.readouterr().out
     assert grid_queue.waiting(tmp_path / grid_queue.WAITING_FILE) == (find,)
+
+
+def test_a_kept_file_is_judged_on_its_waves_neighbourhood_and_older_settings_spoil_nothing(
+    tmp_path: Path,
+) -> None:
+    """20 is an older look's, not of the wave: counted as a try, never a neighbour. ISF's file
+    holds only such settings: refused by name with that reason, and VUSA's after it is judged."""
+    flat = Decimal(100)
+    bars = [Bar(d, flat, flat, flat, flat, 1000) for d in _days(1500)]
+    folder, path = tmp_path / "grind", tmp_path / grid_queue.WAITING_FILE
+    _plant(folder, bars, values=(20, 40, 50), line="ISF")
+    _plant(folder, bars, values=(17, 19, 20, 21, 24, 27))
+    refused = grid_queue.judge_kept(folder, lambda _line: bars, path)
+    assert list(refused) == [f"{FAMILY}-LSE-ISF.jsonl"]
+    assert "no setting of its neighbourhood" in refused[f"{FAMILY}-LSE-ISF.jsonl"]
+    assert grid_queue.waiting(path) == (
+        grid_queue.Entry(FAMILY, (21,), "LSE-VUSA", "daily", "fixed", 18),
+    )
 
 
 def _flat(count: int) -> list[Bar]:
@@ -189,13 +217,13 @@ def test_each_kept_setting_is_answered_on_the_picking_years_and_the_later_years_
     thin = _turns(early, ("0.02", "0.04")) + _turns(range(1010, 1130, 12), ("0.02", "0.04"))
     unworked = grid_search.Row((40,), "fixed", (), None, None, None, None, "floating point")
     rows = [_row(30, winner), _row(10, loser), _row(50, thin), unworked]
-    assert grid_queue.halves(rows, bars) == {
+    assert grid_judge.halves(rows, bars) == {
         ("fixed", (30,)): (Answer.PASS, Answer.PASS),
         ("fixed", (10,)): (Answer.FAIL, Answer.FAIL),
         ("fixed", (50,)): (Answer.PASS, Answer.THIN),
     }
     level = _turns(early, ("0.002", "0.002")) + _turns(late, ("0.002", "0.002"))
-    assert grid_queue.halves([_row(20, level)], bars) == {}
+    assert grid_judge.halves([_row(20, level)], bars) == {}
 
 
 def _hours(n: int) -> list[Timed]:
@@ -218,22 +246,100 @@ def test_the_grinds_hourly_kept_file_is_judged_on_the_lines_hours_and_joins_the_
     days = [Bar(d, flat, flat, flat, flat, 1000) for d in _days(1500)]
     hours = _hours(1500)
     folder, path = tmp_path / "grind", tmp_path / grid_queue.WAITING_FILE
-    _plant(folder, days, later_30_earns=True)
+    _plant(folder, days)
     hourly = tmp_path / "hourly"
-    _plant(hourly, hours, later_30_earns=True)
+    _plant(hourly, hours)
     (hourly / f"{FAMILY}-LSE-VUSA.jsonl").rename(folder / f"{FAMILY}-LSE-VUSA-1h.jsonl")
 
-    refused = grid_queue.judge_kept(folder, lambda _line: days, path, hours_of=lambda _l: hours)
+    refused = grid_queue.judge_kept(
+        folder, lambda _line: days, path, frames={"1h": lambda _l: hours}
+    )
     assert refused == {}
     assert set(grid_queue.waiting(path)) == {
-        grid_queue.Entry(FAMILY, (30,), "LSE-VUSA", "daily", "fixed", 15),
-        grid_queue.Entry(FAMILY, (30,), "LSE-VUSA", "1h", "fixed", 15),
+        grid_queue.Entry(FAMILY, (21,), "LSE-VUSA", "daily", "fixed", 15),
+        grid_queue.Entry(FAMILY, (21,), "LSE-VUSA", "1h", "fixed", 15),
     }
     kept = path.read_bytes()
-    grid_queue.judge_kept(folder, lambda _line: days, path, hours_of=lambda _l: hours)
+    grid_queue.judge_kept(folder, lambda _line: days, path, frames={"1h": lambda _l: hours})
     assert path.read_bytes() == kept
 
     none = tmp_path / "none.jsonl"
     assert list(grid_queue.judge_kept(folder, lambda _line: days, none)) == [
         f"{FAMILY}-LSE-VUSA-1h.jsonl"
     ]
+
+
+def test_a_kept_file_already_judged_and_unchanged_is_not_judged_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-828: the second judging opens no kept rows; a grown file alone is opened again, a
+    refused one every time, and all of them after a change of prices, neighbourhood or judge."""
+    walk = _walk(3, 400)
+    folder, listed = tmp_path / "grind", tmp_path / "list.jsonl"
+    folder.mkdir()
+    lines = universe.UNIVERSE[:2]
+    files = [folder / f"{FAMILY}-{ln.venue}-{ln.symbol}.jsonl" for ln in lines]
+    for file in files:
+        grid_search.search(FAMILY, walk, ((5,), (6,), (7,)), file)
+    assert grid_queue.judge_kept(folder, lambda _: walk, listed) == {}
+    before = grid_queue.waiting(listed)
+    opened: list[str] = []
+    real = Path.open
+
+    def watched(self, *a, **k):  # type: ignore[no-untyped-def]
+        if self.parent == folder:
+            opened.append(self.name)
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(Path, "open", watched)
+
+    def judged(bars: Sequence[Bar] = walk) -> set[str]:
+        opened.clear()
+        grid_queue.judge_kept(folder, lambda _: bars, listed)
+        return set(opened)
+
+    with (tmp_path / "list_judged.jsonl").open("a", encoding="utf-8") as notes:
+        notes.write('["torn note, [[')
+    assert judged() == set()
+    assert grid_queue.waiting(listed) == before
+    grid_search.search(FAMILY, walk, ((8,),), files[0])
+    assert judged() == {files[0].name}
+    both = {file.name for file in files}
+    assert judged(_walk(4, 400)) == both  # other prices: judged, and refused, every time
+    assert judged(_walk(4, 400)) == both
+    assert judged() == set()
+    monkeypatch.setitem(search_waves.WAVES[FAMILY], "keep", "rising")
+    assert judged() == both
+    monkeypatch.setattr(grid_search, "LEG", grid_search.LEG * 2)
+    assert judged() == both
+    needs = {"desk/orders.py", "lab/cell.py", "lab/grid_search.py", "lab/judge_book.py"}
+    needs |= {
+        "lab/grid_judge.py",
+        "lab/grid_finds.py",
+        "lab/grid_queue.py",
+        "lab/plateau.py",
+        "lab/rung.py",
+    }
+    assert needs <= set(cell.reached(cell.ROOT, "lab.grid_queue"))
+    monkeypatch.setitem(cell.RUNGS, "lab.grid_queue", "a judge changed anywhere it reaches")
+    assert judged() == both
+    assert judged() == set()
+
+
+def test_the_kept_results_are_judged_in_the_waves_order_the_first_wave_first(
+    tmp_path: Path,
+) -> None:
+    """Files written for other bars are each refused by name, so the refusals tell the order."""
+    folder = tmp_path / "grind"
+    folder.mkdir()
+    waves = [
+        "price_vs_ema_vs_time-LSE-VUSA.jsonl",
+        "ema_cross-LSE-ISF.jsonl",
+        "ema_cross-LSE-VUSA.jsonl",
+        "super_trend-LSE-ISF.jsonl",
+        "aaa_no_wave-LSE-ISF.jsonl",
+    ]
+    for name in waves:
+        (folder / name).write_text(json.dumps("other bars") + "\n", encoding="utf-8")
+    refused = grid_queue.judge_kept(folder, lambda _line: [], tmp_path / "waiting.jsonl")
+    assert list(refused) == waves

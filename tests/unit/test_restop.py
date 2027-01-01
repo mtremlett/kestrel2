@@ -11,7 +11,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from desk import book, book_parts, day, halt, restop, simcity_fills, venues
+from desk import balanced, book, book_parts, day, halt, restop, simcity_fills, venues
 from desk.bars_form import PLACES
 from desk.broker import Disconnected, Fill, Pretend
 from desk.halt import Blocker
@@ -484,35 +484,44 @@ def test_the_desks_trail_is_the_one_unrounded_trail_floored_onto_the_grid(
     ], "from the grid's day the replay reads the desk's floored trail"
 
 
+def _risen(tmp_path: Path, a_id: str, sgln_id: str) -> tuple[dict[str, int], Pretend]:
+    """Two buys of 9 at 10 with R = 1, of A and of SGLN by these ids, both risen to +2.5R: the
+    shares left of each, and the broker."""
+    held = Line("SGLN", "LSE", "GBP", 1)
+    rows = (("10", "10"), ("10", "11"), ("11.5", "12.5"), ("12.5", "12.5"))
+    bars = [
+        Bar(DAYS[i], Decimal(o), Decimal(max(o, c)), Decimal(o), Decimal(c), 10**7)
+        for i, (o, c) in enumerate(rows)
+    ]
+    lines = [LINE, held]
+    broker = Pretend(dict.fromkeys(lines, bars), {})
+    book.record_rates(tmp_path, DAYS[0], POUNDS)
+    broker.open(DAYS[0])
+    for order_id, line in ((a_id, LINE), (sgln_id, held)):
+        buy = Order(order_id, line, 9, Decimal(10), Decimal(1), Decimal(9), session=DAYS[0])
+        book.send(tmp_path, broker, buy, ROOM)
+    for i in range(4):  #: the buys' own step first, then each session on the closes before it
+        if i:
+            broker.open(DAYS[i])
+        seen = dict.fromkeys(lines, bars[:i])
+        restop.move(tmp_path, broker, lines, seen, ROOM, [], DAYS[max(i - 1, 0)])
+        book.collect(tmp_path, broker, lines, ROOM)
+    return dict(book.positions(tmp_path)), broker
+
+
+def test_a_buy_named_balanced_keeps_every_share_as_it_rises(tmp_path: Path) -> None:
+    """RB-1041: the holding's own order name (the day, balanced, the line) is never part-sold."""
+    now, _ = _risen(tmp_path, "20270104-rule-A", "20270104-balanced-SGLN")
+    assert now["A"] == 3, "the desk's other buy still takes its thirds"
+    assert now["SGLN"] == 9, "a buy named balanced is never part-sold for profit"
+
+
 def test_a_four_line_holdings_buy_keeps_every_share_as_it_rises_while_a_plain_desk_buy_sells_its_thirds(  # noqa: E501 the card names this check
     tmp_path: Path,
 ) -> None:
-    """Part of RB-1026: bought 9 at 10 with R = 1, both lines rise to +2.5R; the plain desk buy
-    sells its two thirds at the next opens, the four-line holding's buy (strategy part BAL) keeps
-    all 9 shares, and its stop still rests under it."""
-    days = venues.sessions("LSE", date(2025, 1, 6), date(2025, 2, 28))[:4]
-    plain, held = Line("A", "LSE", "GBP", 1), Line("B", "LSE", "GBP", 1)
-    rows = (("10", "10"), ("10", "11"), ("11.5", "12.5"), ("12.5", "12.5"))
-    bars = [
-        Bar(days[i], Decimal(o), Decimal(max(o, c)), Decimal(o), Decimal(c), 10**7)
-        for i, (o, c) in enumerate(rows)
-    ]
-    room = Settings(Decimal(10_000))
-    broker = Pretend({plain: bars, held: bars}, {})
-    book.record_rates(tmp_path, days[0], {"GBP": Decimal(1)})
-    broker.open(days[0])
-    for order_id, line in (("d-rule-1", plain), ("d-BAL-1", held)):
-        buy = Order(order_id, line, 9, Decimal(10), Decimal(1), Decimal(9), session=days[0])
-        book.send(tmp_path, broker, buy, room)
-    lines = [plain, held]
-    restop.move(tmp_path, broker, lines, {plain: bars[:0], held: bars[:0]}, room, [], days[0])
-    book.collect(tmp_path, broker, lines, room)
-    for i in (1, 2, 3):
-        broker.open(days[i])
-        seen = {plain: bars[:i], held: bars[:i]}
-        restop.move(tmp_path, broker, lines, seen, room, [], days[i - 1])
-        book.collect(tmp_path, broker, lines, room)
-    held_now = book.positions(tmp_path)
-    assert held_now["A"] == 3, "the plain desk buy sold its two thirds"
-    assert held_now["B"] == 9, "the four-line holding's buy is never part-sold for profit"
-    assert "B" in broker.resting_stops(), "its stop still rests under it"
+    """RB-1026: a buy named by the holding's own namer (balanced._name) keeps all 9 shares with
+    its stop still resting under them all; neither the word in another part of a name nor one of
+    the four lines bought by another rule shields a buy."""
+    now, broker = _risen(tmp_path, balanced._name(DAYS[0], LINE), "d-rule-balanced")
+    assert now == {"A": 9, "SGLN": 3}
+    assert broker.resting_stops()["A"][0] == 9, "its stop still rests under every share"

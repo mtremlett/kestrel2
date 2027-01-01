@@ -15,8 +15,8 @@ from desk.store import Bar
 if TYPE_CHECKING:
     from desk.orders import Settings
 
-#: His ruling of 13 November 2026 (docs/DECISIONS.md): at most five holdings, each a fifth of
-#: the capital counted at what the line controls.
+#: His ruling of 13 November 2026 (docs/DECISIONS.md): each holding a fifth of the capital counted
+#: at what the line controls. The most lines held is orders.REAL_MONEY_LINES, more on paper.
 HOLDINGS = 5
 #: His 4 Dec ruling (O236): a buy sized from bars rests its stop 2 ATR(14) under the entry and
 #: risks this share of the capital (the zoo's one share needs no such share).

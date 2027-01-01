@@ -10,8 +10,8 @@ The canon above is HOW work is done; this file is WHAT this desk is. Both are ca
 the part above its map. FIRST-LIGHT (the machine runs) → A-GATE (its line G2: six criteria and his signature) → £100/day → £1,000/day.
 Urgency is spent on scope, never on how well the remaining thing is measured.
 **Progress is two numbers: FIRST-LIGHT, live paper days counted of 10 (`desk/streak.py`), and
-the A-GATE's criteria met, of 6** (not yet counted: `lab.feasibility` still tells the old "of 3"), the week's tokens against
-its line beneath. Boxes, cards, commits, sessions and PRs are activity, never progress (pattern 3).
+the A-GATE's criteria met, of 6** (`lab.feasibility`), the week's tokens against
+its line beneath. Boxes, cards, commits, sessions and PRs are activity, never progress (pattern 3). A goal or a session-starting loop is written to the runner's `GOALS_AND_LOOPS.md` (`drive_goalterms`, `drive_loopends`).
 
 ## Who works here
 
@@ -23,7 +23,7 @@ returned PR is its next session, before any new box. No standing seats; a chat s
 runner in one batch, hands over at its line (`relay.py`) and ends. **A card names why it exists:** a requirement the next
 step to FIRST-LIGHT or the A-GATE needs (`LAD-03`), his own words (`his-2026-12-10`), or a red record (a day that
 did not count, a failed job, a blocked ladder run, red main). Every open box names `outcome: fl|ag`, a new one its
-`evidence:`; the runner's code writes none (a card-writer session it starts, `drive_cardsupply`, is bound alike); the open-box ceiling stands within two of the open count
+`evidence:`; the runner's code writes none and starts no card writer: a seat writes a card only for a piece of the plan in work (`drive_cardsupply`, pattern 43); the open-box ceiling stands within two of the open count
 (`test_every_open_box_names_its_outcome_and_a_new_one_its_evidence`). **Tokens** (his 17 Dec day caps): the week from
 Thursday 13:00 reaches eighty per cent by Monday 08:00, 86, 92 and 96% by Tuesday, Wednesday and Thursday 08:00, 97% at the reset; the line is
 said, and each day's cap stops a start, so Monday to Wednesday always have tokens (`drive_ration`; said again 24 Dec, over the 20 Dec rises to 88 and 95%). Trading never spends one (`test_no_trading_code_calls_a_model`). A token stop he types lasts to that week's reset: its hold says `lifts: <date>`, and one without is a FAULT (`drive_cardsupply`).
@@ -72,8 +72,8 @@ The first desk is a private repository, stood down: a quarry, never a foundation
 
 ## How the desk is built (his 20 Dec review: "we fixed symptoms and never measured causes")
 
-1. **Rungs first.** Until the ladder has every rung, work that moves no rung, no FIRST-LIGHT day and no measured stall of either waits; the runner changes only to remove a stall written in the notes' speed ledger, smaller where it can be (pattern 33).
-2. **Measure, then fix.** A stall, a red or a slow step is timed and its cause shown before a fix is filed; a fix that names no measured cause is a patch (pattern 33). Ask how a top desk does the step, unasked (his O574).
+1. **The page first.** The plan is one page (the notes' review of 31 Dec, its build plan): work that is no step of a piece in work, and mends no day that did not count, waits; the runner changes only to delete, or to mend a stopped trading day or red main (pattern 33).
+2. **Measure, then fix.** A stall, a red or a slow step is timed and its cause shown before a fix is filed; a fix that names no measured cause is a patch (pattern 33). A fix carries one number, its target, a reading date and the rule that takes it out if the number has not moved. Ask how a top desk does the step, unasked (his O574).
 3. **Small tests, proofs once.** A unit test is small: one process, a tiny known-answer series, seconds. A statistical proof is large: run once per hash of the code it proves, its verdict read by every other test (pattern 34).
-4. **A box is buildable before it is offered:** its check names a test on main or one its own files add, no other open box of its lane holds its files, its room under the ceilings is there, and a box that failed fast waits for its cause to change (patterns 35 to 37).
+4. **A box is buildable before it is offered:** its check names a test on main or one its own files add, no other open box of its lane holds its files, its room under the ceilings is there, and a box that failed fast waits for its cause to change (patterns 12, 20 and 37).
 5. **A change to the check, conftest or CI is watched to its first card PR green** by the session that made it; a fix to a broken card path goes direct, never as a card through it (pattern 38).

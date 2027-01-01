@@ -13,13 +13,25 @@ from datetime import datetime, timedelta
 from functools import partial
 from pathlib import Path
 
-from desk import gateway, messenger, rsi_alarm, running_reviews, venues
+from desk import (
+    answers_start,
+    day,
+    gateway,
+    messenger,
+    order_test_week,
+    paper,
+    rsi_alarm,
+    running_reviews,
+    soak_record,
+    venues,
+)
 from desk.gateway import Known, State
 from desk.messenger_parts import DOOR_SECONDS, SUMMARY_SECONDS, Mail, Patience, Unsure
 from desk.running_notes import DAY, RECOVERED, TROUBLE, UNCLEAN, ZOO_NOTE, Desk, Note, _note, notes
 
 Tell = Callable[[], object]  #: one message, sent when called
-COMMIT_NOTE = "traded on commit"  #: kept whole on the record, told to him short and in words
+COMMIT_NOTE = "traded on commit"  #: each code kept whole on the record
+CODE_SAID = "The desk's code for the day is checked, with no file changed"  #: once a day
 WAITED = "waited"  #: a message his phone did not take, once a day each: counted, never itself told
 WATCH_WORD = "watch"  #: the first word of each of the crash watch's messages
 #: The first word of each alarm: the market's, a stop's, or the book differing from the broker's.
@@ -33,6 +45,13 @@ ALARMS = (
     "gap",
     "stranger",
     "halt",
+)
+DROPPED_LINK = ("Disconnected", "Timeout", "Connection")  #: an error so named: the link dropped
+#: Why a day is not on record, by how its error's name begins: the first that fits. "" fits all.
+WHY = (
+    (paper.SecondLogin.__name__, paper.Kind.SECOND_LOGIN.value),
+    (DROPPED_LINK, "the broker link dropped or fell silent"),
+    ("", "a step of the desk failed"),
 )
 OLDER = "older"  #: the name, before its day, of the one line for alarms of the days before it
 OLDER_SAID = "📭 {} older message{} never delivered, from {:%a %d %b}: see the record"
@@ -54,14 +73,11 @@ def _owed(
     if told := awake and did is not None:
         past = {a.name for a in messenger.waiting(root) if a.at.date() < now.date()}
         for note in (n for n in did or () if n.what.split()[0] not in (ZOO_NOTE, WAITED)):
-            done.add(name := f"{note.what} {note.at:%Y-%m-%d %H:%M:%S}")
+            code = note.what == COMMIT_NOTE
+            stamp = "%Y-%m-%d" if code else "%Y-%m-%d %H:%M:%S"  #: the code: one name a day
+            done.add(name := f"{note.what} {note.at.strftime(stamp)}")
             if now - note.at < DAY and name not in past:
-                words = (
-                    f"commit {note.words[:10]} is on main"
-                    if note.what == COMMIT_NOTE
-                    else note.words
-                )
-                fresh.setdefault(name, words)
+                fresh.setdefault(name, CODE_SAID if code else note.words)
     messenger.ask(root, now, fresh)
     left = [a for a in messenger.waiting(root) if a.name in done or a.name.split()[0] == WATCH_WORD]
     lines = [d.at for d in messenger.deliveries(root) if d.name.split()[0] == OLDER]
@@ -75,6 +91,24 @@ def _owed(
         send = partial(messenger.send, root, now, asked.name, asked.text, post, kind in ALARMS)
         (first if kind == WATCH_WORD else then).append(send)
     return first, then
+
+
+def _unrecorded(root: Path, now: datetime, post: messenger.Post) -> None:
+    """Once the evening message has gone with no record of today: why, from the failed steps on
+    record (running.step notes each as TROUBLE and its error's name), never the error's text."""
+    local = venues.uk_time(now)
+    today, sent = local.date(), {d.name for d in messenger.deliveries(root)}
+    if local.time() >= messenger.SLEEPS or f"{messenger.EVENING.name} {today}" not in sent:
+        return
+    if any(r.day == today for r in day.records(root)[-1:]):
+        return
+    failed = [n.what.split() for n in notes(root) if n.at.date() == now.date()]
+    errors = [w[1] for w in failed if w[0] == TROUBLE and w[1][:1].isupper()]
+    met = {next(said for begins, said in WHY if error.startswith(begins)) for error in errors}
+    if met:
+        why = " and ".join(said for _, said in WHY if said in met)
+        said = f"📅 Why today is not on record: {why}"
+        messenger.send(root, now, f"unrecorded {today}", said, post)
 
 
 def _shut(fault: Exception) -> bool:
@@ -102,7 +136,10 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
         partial(messenger.morning, root, now, known, post, desk.room.capital),
         partial(messenger.idle, root, now, post),
         partial(messenger.fills, root, now, post),
-        partial(messenger.evening, root, now, known, post, len(late)),
+        partial(
+            messenger.evening, root, now, known, post, len(late), running_reviews.opening(desk, now)
+        ),
+        partial(_unrecorded, root, now, post),
         partial(messenger.lost, root, now, post),
     ]
     if known.state is State.HIS:
@@ -112,6 +149,9 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
         told.append(partial(messenger.remind, root, now, post))
     told.append(partial(running_reviews.closed_review, desk, now, post))
     told.append(partial(running_reviews.soak_day, root, now, post))
+    told.append(partial(order_test_week.tell, root, now, post))
+    told.append(partial(running_reviews.soak_ran, root, now, post))
+    told.append(partial(soak_record.tell_late, root, now, post))
     told += did
     for tell in (t for t in told if sum(map(_shut, faults)) < 2):
         try:  #: a door shut twice is knocked on no more
@@ -124,6 +164,7 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
         _note(root, now, f"{TROUBLE} rsi alarm", f"the RSI alarms were not told: {refused}")
     if desk.mail:
         _mail_summary(root, now, desk.mail, faults)
+    answers_start.evening(desk, now)
     _raise_or_note(root, now, faults)
 
 

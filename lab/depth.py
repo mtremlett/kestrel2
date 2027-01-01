@@ -24,9 +24,9 @@ from desk import archive, history, paper
 from desk.broker import Disconnected
 from desk.lines import POLLED_LINES
 from desk.store import Refused
+from lab.depth_due import DEPTH_FILE
 from lab.folds import YEARS
 
-DEPTH_FILE = "depth.json"
 DEPTH_INTRADAY = ("1m", "5m", "15m", "30m", "1h")
 DEPTH_SPANS = (*DEPTH_INTRADAY, archive.DAILY)
 #: what the waiting pages name that neither of the two sources here is asked for

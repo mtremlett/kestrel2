@@ -1,4 +1,0 @@
-- [ ] **URGENT Each day gets one of four kinds of weather: up, down, choppy or high swing** Part of RB-1118. His words of 28 December (O868).
-  Must be true: one new function names each day high swing when the volatility layer says stormy, else choppy when the chop layer says so, else the trend's up or down, and warming while any of them is; it reads closes up to that day only; the trend alone still gates everything, so no label changes who trades.
-  Seen failing: 28 Dec 2026, read on main: the three layers are named apart and nothing gives a day one of the four kinds. Done when: the test names planted bars of each kind, and cutting the history after a day changes no label up to it.
-  {id: rungs-weather-names-one-of-four-kinds; outcome: ag; goal: AG; files: lab/weather.py, tests/unit/test_lab_weather_four_kinds.py; evidence: his-2026-12-22; check: tests/unit/test_lab_weather_four_kinds.py::test_each_day_is_named_one_of_four_kinds_from_bars_up_to_it}

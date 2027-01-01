@@ -6,6 +6,7 @@ three stops (`presets.STOP_BLOCKS`): bought at the open of the bar after the one
 sold alike, each leg paying the desk's cost table for a pound line (`judge_book.Costs`) on the paper
 desk's capital. A setting's rows are one line of the file, written as it ends, so a stopped search
 called again carries on from the first setting the file lacks and ends with an unbroken one's rows.
+A last line cut short (RB-1239) is not read, and is cut off before the next is written.
 A bar of the sealed last year (`history_bars.SEALED_TO`) is refused, and no bar of it is read.
 Hourly bars are searched alike (RB-995), an hour by the day it starts; a year is counted in the
 days the bars cover, its Sharpe in the bars those days make."""
@@ -17,7 +18,7 @@ import json
 import os
 import sys
 import time as timer
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -28,6 +29,7 @@ from numpy.typing import NDArray
 
 from desk import bars as store
 from desk import command
+from desk.lines import LINES, STUDIED, Line
 from desk.spans import EPOCH, Timed
 from desk.store import Bar
 from lab import cell, history_bars, judge_book, universe
@@ -58,6 +60,12 @@ WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
     ),
     "parabolic_sar": tuple((s, c) for s in range(1, 21) for c in range(10, 51) if c >= s),
     "obv": tuple((n,) for n in range(2, 251)),
+    "connors_double_7": tuple((i, o) for i in range(2, 31) for o in range(2, 31)),
+    "connors_three_day_high_low": tuple((r, o) for r in range(1, 8) for o in range(2, 31)),
+    "connors_rsi2": tuple((b, o) for b in range(2, 31) for o in range(2, 31)),
+    "connors_percent_b": tuple(
+        (low, run, high) for low in range(5, 31) for run in range(1, 6) for high in range(50, 91)
+    ),
     "super_trend": tuple((n, m) for n in range(7, 22) for m in (20, 25, 30, 35)),
     "rel_volume_breakout": tuple(
         (n, tenths, h)
@@ -145,6 +153,23 @@ WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
         for buy in range(45, 61, 5)
         for sell in range(65, 86, 5)
     ),
+}
+#: every other grid module of the fast engine, and why the cell does not import it (RB-956)
+ELSEWHERE = {
+    "grid_adx": "Wilder's ADX filter on whole arrays, no family: nothing calls it yet.",
+    "grid_adx_search": "The command searching one family under his ADX filter, through the cell.",
+    "grid_combo": "Joins three to five families into one strategy: a helper, no family.",
+    "grid_combo_search": "The command for his combination search over the families' settings.",
+    "grid_daily_rule": "Shows a daily rule to hourly bars: a helper, no family.",
+    "grid_finds": "Says which setting of a search is a find: a judge, no family.",
+    "grid_judge": "Judges the search's kept results: no family.",
+    "grid_mtf": "His pairing reads days and hours, the cell one series: see grid_mtf_search.",
+    "grid_mtf_search": "The command that searches his forty-two hourly pairs on one line.",
+    "grid_orb": "The opening range needs each bar's day and minute: searched by grid_orb_search.",
+    "grid_orb_search": "The command that searches his opening-range breakout on one line.",
+    "grid_queue": "Keeps the ladder's waiting list of the search's finds: no family.",
+    "grid_search": "This search itself, which asks the cell for each family.",
+    "grid_walk": "Walks his lines through the pairs, the combinations and the opening range.",
 }
 STAKE = int(command.CAPITAL * 100)  #: the pence each leg trades, so the table's floor is met
 LEG = judge_book.Costs().of(STAKE) / STAKE  #: a leg's every cost, a part of what it trades
@@ -242,18 +267,28 @@ def _rows(family: str, bars: Sequence[Priced], settings: Sequence[tuple[int, ...
     ]
 
 
+def whole_lines(file: Path) -> Iterator[str]:
+    """A kept file's lines that were written to their end: one cut short is not given."""
+    with file.open(encoding="utf-8", newline="\n") as lines:
+        yield from (line for line in lines if line.endswith("\n"))
+
+
 def _read(file: Path, key: str) -> list[Row]:
     """The rows the file holds; one written for other bars or another family is refused."""
-    if not file.is_file():
-        file.write_text(json.dumps(key) + "\n", encoding="utf-8")
-    with file.open(encoding="utf-8") as lines:
-        if (head := json.loads(next(lines))) != key:
-            raise ValueError(f"{file}: written for {head}, not {key}: carry on refused")
-        return [
-            Row(tuple(s), stop, tuple((b, d, Decimal(p), _price(g)) for b, d, p, g in t), *rest)
-            for line in lines
-            for s, stop, t, *rest in json.loads(line)
-        ]
+    first = json.dumps(key) + "\n"
+    if not file.is_file() or (
+        file.stat().st_size < len(first)
+        and first.startswith(file.read_text(encoding="utf-8"))  # bounded: under a line
+    ):
+        file.write_text(first, encoding="utf-8")
+    lines = whole_lines(file)
+    if (head := next(lines, None)) is None or json.loads(head) != key:
+        raise ValueError(f"{file}: not written for {key}: carry on refused")
+    return [
+        Row(tuple(s), stop, tuple((b, d, Decimal(p), _price(g)) for b, d, p, g in t), *rest)
+        for line in lines
+        for s, stop, t, *rest in json.loads(line)
+    ]
 
 
 def _price(text: str | None) -> Decimal | None:
@@ -296,6 +331,10 @@ def search(
     key = f"{family} {hashlib.sha256(repr(tuple(bars)).encode()).hexdigest()}"
     done = {row.setting for row in _read(file, key)}
     left = [s for s in settings if tuple(s) not in done][:most]
+    if left:  # only a writer cuts: another's line may still be being written
+        with file.open("rb") as kept:
+            end = sum(len(line) for line in kept if line.endswith(b"\n"))
+        os.truncate(file, end)
     started = timer.monotonic()
     for at in range(0, len(left), TOGETHER):
         made = _rows(family, bars, left[at : at + TOGETHER])
@@ -309,13 +348,32 @@ def search(
     return Searched(rows, len(rows))
 
 
+def find(name: str) -> Line:
+    """The line a typed name means: any case, `.L` for London, else New York's first."""
+    base = name.upper()
+    london = base.endswith(".L")
+    base = base.removesuffix(".L")
+    sets: list[Sequence[Line]] = [universe.SP500, universe.NASDAQ100, universe.MIDCAP400]
+    sets += [universe.SMALLCAP600, universe.RUSSELL, universe.FTSE350, universe.ETFS]
+    sets += [universe.BROADS, universe.UNIVERSE, universe.WATCHLIST, STUDIED, LINES]
+    every = [each for one in sets for each in one]
+    kinds = ("LSE",) if london else ("US", "LSE")
+    for venue in kinds:
+        for each in every:
+            if each.symbol == base and each.venue == venue:
+                return each
+    raise ValueError(f"{name}: no line of that name is held, watched or on the research list")
+
+
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     """`python -m lab.grid_search ema_cross VUSA`: the family's whole range over the line's
     sealed daily bars, its file in the data folder, carried on where it was stopped; `... VUSA 1h`
     over its hours, none the store is asked for after `SEALED_TO`, in a file named with the span."""
     family, symbol, *span = argv
+    if family not in WHOLE_RANGES:
+        raise ValueError(f"{family}: {ELSEWHERE.get(family, 'no family of that name')}")
     home = Path(env["KESTREL2_DATA"])
-    line = {each.symbol: each for each in universe.UNIVERSE}[symbol]
+    line = find(symbol)
     path = history_bars.database(home)
     sealed = datetime.combine(history_bars.SEALED_TO + timedelta(1), time(), UTC)
     bars: Sequence[Priced] = (
@@ -323,7 +381,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
         if span
         else history_bars.Daily(path, sealed=True)(line)
     )
-    file = home / "grid_search" / ("-".join((family, line.venue, symbol, *span)) + ".jsonl")
+    file = home / "grid_search" / ("-".join((family, line.venue, line.symbol, *span)) + ".jsonl")
     file.parent.mkdir(exist_ok=True)
     found = search(family, bars, WHOLE_RANGES[family], file)
     sys.stdout.write(

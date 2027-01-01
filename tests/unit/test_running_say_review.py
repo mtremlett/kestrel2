@@ -87,38 +87,40 @@ def test_a_closed_trade_waits_for_its_market_to_shut_and_its_days_bar(tmp_path: 
     assert not [c for c in post.call_args_list if "closed" in str(c.args[0])]
 
 
-def test_a_closed_trades_review_says_whether_its_days_and_size_were_kept(tmp_path: Path) -> None:
-    """RB-795: a winner bought a day after its rule said is told as broken, one bought at fewer
-    shares than its order too, and a trade that followed its rule as kept."""
+def told(root: Path, ruled: date, ordered: int | None) -> str:
+    """The review of 26 shares bought Friday under the day ruled, ordered shares of them."""
     now, ready = MON.replace(hour=19), gateway.Known(gateway.State.READY, "ready")
     today, friday = now.date(), MON.date() - timedelta(days=3)
     d38 = Decimal(38)
     bars = [Bar(on, d38, d38, d38, d38, 900) for on in (friday, today)]
 
-    def told(name: str, ruled: date, ordered: int | None) -> str:
-        root = tmp_path / name
-        desk, post = _desk(root, IITU=bars)
-        for on in (friday, today):
-            book.record_rates(root, on, {"GBP": Decimal(1)})
-        bought = f"{ruled:%Y%m%d}-rsi2-IITU"
-        if ordered is not None:
-            (root / "sizes.csv").write_text(
-                "order_id,shares,price,rate,stop,cost,at_risk,counted\n"
-                f"{bought},{ordered},37,1,33,962,104,37\n",
-                encoding="utf-8",
-            )
-        sold = f"{today:%Y%m%d}-rsi2-IITU-sale"
-        buy = Fill("b.03", bought, "IITU", 26, Decimal(37), friday)
-        book._record(root, [buy, Fill("s.03", sold, "IITU", -26, Decimal(38), today)])
-        running._say(desk, now, ready)
-        (said,) = [str(c.args[0]) for c in post.call_args_list if "IITU closed" in str(c.args[0])]
-        return said
+    desk, post = _desk(root, IITU=bars)
+    for on in (friday, today):
+        book.record_rates(root, on, {"GBP": Decimal(1)})
+    bought = f"{ruled:%Y%m%d}-rsi2-IITU"
+    if ordered is not None:
+        (root / "sizes.csv").write_text(
+            "order_id,shares,price,rate,stop,cost,at_risk,counted\n"
+            f"{bought},{ordered},37,1,33,962,104,37\n",
+            encoding="utf-8",
+        )
+    sold = f"{today:%Y%m%d}-rsi2-IITU-sale"
+    buy = Fill("b.03", bought, "IITU", 26, Decimal(37), friday)
+    book._record(root, [buy, Fill("s.03", sold, "IITU", -26, Decimal(38), today)])
+    running._say(desk, now, ready)
+    (said,) = [str(c.args[0]) for c in post.call_args_list if "IITU closed" in str(c.args[0])]
+    return said
 
-    late = told("late", friday - timedelta(days=1), 26)
+
+def test_a_closed_trades_review_says_whether_its_days_and_size_were_kept(tmp_path: Path) -> None:
+    """RB-795: a winner bought a day after its rule said is told as broken, one bought at fewer
+    shares than its order too, and a trade that followed its rule as kept."""
+    friday = MON.date() - timedelta(days=3)
+    late = told(tmp_path / "late", friday - timedelta(days=1), 26)
     assert "broken" in late and "entered late" in late, late
-    small = told("small", friday, 30)
+    small = told(tmp_path / "small", friday, 30)
     assert "broken" in small and "wrong size" in small, small
-    kept = told("kept", friday, 26)
+    kept = told(tmp_path / "kept", friday, 26)
     assert "rules kept" in kept and "broken" not in kept, kept
-    unknown = told("unknown", friday, None)
+    unknown = told(tmp_path / "unknown", friday, None)
     assert "not known" in unknown and "rules kept" not in unknown, unknown

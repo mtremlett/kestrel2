@@ -1,32 +1,16 @@
-"""command - THE DESK'S DAY AS THE RUNNER ASKS FOR IT (his ruling, #159). Three commands, each one
-line of answer and a code, 0 when all is well:
+"""command - THE DESK'S DAY AS THE RUNNER ASKS FOR IT (his ruling, #159). Three commands, each
+one line of answer and a code, 0 when all is well:
 
     python -m desk.running              ONE STEP of the desk now (running.step)
     python -m desk.running --preflight  the morning's pre-flight: READY, or what is not
     python -m desk.running --rehearse   a whole trading day lived again, the markets shut
 
-All is kept in `desk` under the folder the environment names (KESTREL2_DATA); the doors:
-
-THE PRICE STORE'S DOOR is the keeper's (`keeper.saved`): a round or a record reads the daily
-bars as the keeper last kept them, and a venue's bars left a session short are refused.
-
-THE DAY'S POUNDS PER DOLLAR (`rates`): the pound's last close in dollars before the day, from the
-price store alone; a day's rate once on the desk's record is given at every asking.
-
-THE PRE-FLIGHT (`preflight`) asks what a morning step would and sends no order: his phone, by
-one named message delivered, the Gateway, the kill switch and today's drill, the paper account
-against the book, the bars of the session before, the pound, any halt. Its one line names each,
-and is added to PREFLIGHTS, the newest last. ON PAPER A RED OF ITS OWN WARNS AND STOPS NO BUY
-(O848); at any door but the paper one (`on_paper`) it halts buying.
-
-THE REHEARSAL (`rehearse`) lives the last session again, every five minutes of its day, on a
-record of its own and at the real paper Gateway. It begins only on a day no market trades,
-the real desk's kill switch off: an order it sends cannot fill, and the adapter cancels what
-the broker did not fill. Its own book is empty: what the paper account holds or has resting
-at the start is the account's, never sold, cancelled or moved. A step that fails is counted
-and the next carries on; at the end whatever of the desk's is still working is cancelled. It
-is GO only if each venue's round and the day's record were made, both daily messages written,
-no check named the account, nothing was left working or filled, and the account is as found."""
+All is kept in `desk` under KESTREL2_DATA. The doors: the price store (`keeper.saved`), the
+pounds per dollar (`rates`), and the pre-flight (`preflight`): no order, a check of his phone,
+the Gateway, the kill switch, the account against the book, the bars and the pound (on paper
+a red warns and stops no buy, O848). THE REHEARSAL (`rehearse`) lives the last session again
+on its own record, at the paper Gateway, only on a day no market trades: nothing it sends can
+fill, and the account's holdings and orders are never sold, cancelled or moved."""
 
 from __future__ import annotations
 
@@ -37,7 +21,6 @@ import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
-from decimal import Decimal
 from functools import partial
 from http.client import HTTPException
 from pathlib import Path
@@ -51,6 +34,7 @@ from desk import (
     doubt,
     gateway,
     halt,
+    intraday,
     keeper,
     keeper_live,
     kill,
@@ -60,6 +44,7 @@ from desk import (
     paper,
     placing,
     pnl,
+    reports,
     rounds,
     running,
     running_notes,
@@ -71,6 +56,9 @@ from desk import (
 from desk import conformance_tape as tape
 from desk import day as days
 from desk.bars_read import one_pass
+from desk.command_names import CAPITAL as CAPITAL
+from desk.command_names import PREFLIGHTS as PREFLIGHTS
+from desk.command_names import ROOT as ROOT
 from desk.command_parts import POUND as POUND
 from desk.command_parts import POUND_LOG as POUND_LOG
 from desk.command_parts import Found as Found
@@ -79,13 +67,12 @@ from desk.lines import TRADED, Line
 from desk.messenger_parts import SMTP, Mail
 from desk.orders import Settings
 from desk.running import ZOO_ON
-from desk.running_notes import DAY, TROUBLE, VENUES, Desk, Saved, _note
+from desk.running_notes import DAY, TROUBLE, VENUES, Desk, Saved, _note, soaking
 from desk.running_parts import order_test_leftovers
 from desk.store import Bar
 from desk.trading_hours import HOUR, trading
 
-ROOT, STORE, REHEARSALS = "desk", "store", "rehearsals"  #: folders, each inside the one before
-CAPITAL = Decimal(234_000)  #: the paper desk's one capital, in pounds, until he rules another
+STORE, REHEARSALS = "store", "rehearsals"  #: folders, each inside the one before
 FIRST, LAST, EVERY = time(5, 30), time(22), timedelta(minutes=5)  #: the runner's day, UK clock
 NAMED = (
     audit.Unknown,
@@ -172,13 +159,13 @@ def _desk(root: Path, post: messenger.Post, home: Path) -> Desk:
             clock=(clock := lambda: datetime.now(UTC)),
         ),
         clock=clock,
+        rules=soaking(root, intraday.RULES),
         zoo=(root / ZOO_ON).exists(),  #: the zoo's paper switch, OFF unless its file is there
     )
 
 
 def _phone(root: Path, env: Mapping[str, str], now: datetime) -> str:
-    """His phone proved: the day's one named message through the one door, then read back from
-    the delivery record. A door that refuses it, or a record without it, is Undelivered: NO-GO."""
+    """His phone proved: today's message sent and read back from its record, else NO-GO."""
     name = f"pre-flight {now:%Y-%m-%d}"
     words = f"PREFLIGHT {now:%a %d %b}: the desk's morning check reaches his phone."
     messenger.send(root, now, name, words, messenger.telegram(env))
@@ -252,8 +239,7 @@ def _git(*words: str) -> tuple[int, str]:
 
 
 def _code(root: Path, now: datetime) -> str:
-    """The code is checked code: no file changed, and its commit on main; else ValueError naming
-    the files or the commit. The commit goes on the day's record."""
+    """Checked code: no file changed, its commit on main and the day's record; else ValueError."""
     _, changed = _git("status", "--porcelain", "--untracked-files=no")
     if changed:
         files = ", ".join(row[3:] for row in changed.splitlines())
@@ -323,7 +309,6 @@ REDS = (
     *(f"{n}: {audit.Broken.__name__}" for n in (SUMS, CANARY)),
 )
 CLEARS = (PHONE, ORDER_TEST, SUMS, CANARY, QUALITY)  #: ready or HARMLESS lifts
-PREFLIGHTS = "preflight.record"  #: every pre-flight's line, one a row, only ever added to
 
 
 def _record(root: Path, file: str) -> str:
@@ -386,8 +371,7 @@ def _fresh(root: Path, file: str, now: datetime) -> str:
 
 
 def _rungs(root: Path, now: datetime) -> str:
-    """The rungs' known answers, from the ladder's last kept run: `Stale` (not ready, never a
-    halt) if none, older than a day, or it found a planted answer wrong."""
+    """The rungs' known answers, last kept run: `Stale`, never a halt, if none, old or one wrong."""
     kept = _record(root.parent / ANSWERS_KEPT.parent, ANSWERS_KEPT.name)
     if kept == "not run":
         raise Stale("not run: no kept run of the known answers")
@@ -402,42 +386,58 @@ def _rungs(root: Path, now: datetime) -> str:
 
 def _last(today: date) -> date:
     """The last session any venue traded before today."""
-    before = today - timedelta(days=1)
-    return max(venues.sessions(v, today - timedelta(days=14), before)[-1] for v in VENUES)
+    return max(venues.sessions(v, today - 14 * DAY, today - DAY)[-1] for v in VENUES)
 
 
 def _tested(root: Path, today: date) -> str:
-    """The daily order test (conformance) was run on the last day a venue traded before today,
-    or since, read from its tapes' names (trades-<market>-<day>-<hhmm>.csv). Else ValueError
-    saying how old the newest is, or that there is none."""
-    since = _last(today)
-    tapes = (root.parent / RECORD_HOMES["trades"]).glob("trades-*-*-*.csv")
-    newest = max((p.stem.split("-")[2] for p in tapes), default="")
-    if not newest:
-        raise ValueError("there is no conformance run on record")
-    day = datetime.strptime(newest, "%Y%m%d").date()
-    said = f"the newest conformance run is {(today - day).days} days old, of {day:%a %d %b}"
-    if day < since:
-        raise ValueError(f"{said}, none since {since:%a %d %b}")
-    return said
+    """Each market's newest clean order test, by tape name (trades-<market>-<day>-<hhmm>.csv).
+    ValueError names each market with none on or since its own last session before today."""
+    runs, taken, missed = root.parent / RECORD_HOMES["trades"], list[str](), list[str]()
+    for market, venue in tape.MARKETS.items():
+        since = venues.sessions(venue, today - 14 * DAY, today - DAY)[-1]
+        made = [p.stem.split("-")[2] for p in runs.glob(f"trades-{market}-*-*.csv")]
+        if not made:
+            missed.append(f"there is no conformance run on record in {VENUES[venue]}")
+            continue
+        day = datetime.strptime(max(made), "%Y%m%d").date()
+        said = f"the newest conformance run is {(today - day).days} days old, of {day:%a %d %b}"
+        late = f", none since {since:%a %d %b}" * (day < since)
+        (missed if late else taken).append(f"{said}{late} in {VENUES[venue]}")
+    if missed:
+        raise ValueError(" and ".join(missed))
+    return " and ".join(taken)
 
 
-def _tickets(root: Path, today: date) -> str:
+def _tickets(root: Path, now: datetime) -> str:
     """Whether the judged strategies' tickets can buy today, by the tickets' own rule: a file of
-    the board's last close and no no-buys reason. Else Stale (never a halt) with both days."""
-    wanted = tickets._closes(today)[-1]
+    the board's last close and no no-buys reason; yesterday's missing before London opens is still
+    due. Else Stale (never a halt) with both days."""
+    today = now.date()
+    before, wanted = tickets._closes(today)[-2:]
     try:
         given = tickets.handed(root)
     except ValueError as why:
         raise Stale(f"the file cannot be read, the close wanted {wanted}: {why}") from why
     if given.day is None:
         return "none handed"
+    if (given.day, wanted) == (before, today - DAY) and now < venues.hours("LSE", today).open:
+        return f"still due: on file {given.day}, wanted {wanted}: none buys till it arrives"
     if given.day != wanted:
         raise Stale(f"decided on the close of {given.day}, the close wanted {wanted}: none buys")
     if given.no_buys:
         raise Stale(f"of the close of {given.day}, but no buys: {given.no_buys}")
-    named = ", ".join(t.strategy for t in given.tickets) or "no strategy"
+    named = "; ".join(_lines(t) for t in given.tickets) or "no strategy"
     return f"of the close of {given.day}: {named}"
+
+
+def _lines(one: tickets.Ticket) -> str:
+    """One strategy's ticket as the pre-flight says it: its lines, or "no line"; a strategy whose
+    own prices were late says its lines with the older close they are of, and none bought."""
+    lines = ", ".join(one.symbols) or "no line"
+    if one.late is None:
+        return f"{one.strategy}: {lines}"
+    late = f"its own prices were late, its lines are those of {one.late}, none bought"
+    return f"{one.strategy}: {lines}, {late}"
 
 
 def halts(name: str, why: Exception) -> bool:
@@ -447,8 +447,7 @@ def halts(name: str, why: Exception) -> bool:
 
 
 def _asked(name: str, probe: Callable[[], object], ready: list[str], wrong: list[str]) -> bool:
-    """Ask one probe, its answer to `ready` or its error to `wrong`, one that halts first: whether
-    it halts buying."""
+    """Ask one probe, answer to `ready` or error to `wrong`, a halting one first: does it halt?"""
     try:
         said = probe()
         if said == "not run" and name in dict(JOB_RECORDS):  # not on file is never ready
@@ -533,7 +532,7 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
         ("prices", lambda: _prices(desk, today)),
         ("the pound", lambda: _pound(desk, today)),
         (ORDER_TEST, lambda: _tested(root, today)),
-        ("the tickets", lambda: _tickets(root, today)),
+        ("the tickets", lambda: _tickets(root, now)),
         (HALTS_TOLD, lambda: HALTS_TOLD),  #: its place in the line, told once any lift is done
         (THE_CODE, lambda: _code(root, now)),
         *((name, partial(_fresh, root, file, now)) for name, file in JOB_RECORDS),
@@ -563,8 +562,7 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
 
 
 def _keep_verdict(root: Path, now: datetime, ready: list[str], wrong: list[str]) -> None:
-    """Keep the pre-flight's verdict whole beside its line: each check's name, ready or not, and
-    its reason in full, built whole before one write."""
+    """Keep the verdict whole beside its line: each check's name, ready or not, and full reason."""
     checks = [
         {"name": name, "ready": good, "reason": reason.strip()}
         for good, said in [(True, r) for r in ready] + [(False, w) for w in wrong]
@@ -661,6 +659,7 @@ def rehearse(
     today = now.date()
     try:
         before = paper.whole(paper.Door(paper.DESK))
+        old = frozenset(e.execution_id for e in reports.read(paper.Door(paper.DESK)))
     except NAMED as why:
         return False, f"REHEARSAL NO-GO: the account read before the run stalled: {why}."
     open_now = trading(now)
@@ -671,7 +670,7 @@ def rehearse(
     )
     if any(barred):
         return False, OPEN.format("; ".join(filter(None, barred)))
-    on = max(venues.sessions(venue, today - 9 * DAY, today - DAY)[-1] for venue in VENUES)
+    on = _last(today)
     said: list[str] = []
 
     def post(text: str) -> int:
@@ -683,10 +682,12 @@ def rehearse(
         frozenset(h.name for h in before.holdings if h.shares),
         frozenset(o.broker_id for o in before.orders),
     )
-    door = placing.Shut(paper.DESK, found)  #: the account found is not the rehearsal's to see
+    #: the account found, its fills too, is not the rehearsal's to see
+    door = placing.Shut(paper.DESK, found, old=old)
     desk = _desk(root / REHEARSALS / f"{now:%Y%m%dT%H%M%S}", post, root.parent)
     #: the desk's switch, rehearsed; its pretend moments ask the broker for no bar
     desk = replace(desk, door=door, fresh=None, clock=None, zoo=(root / ZOO_ON).exists())
+    desk = replace(desk, rules=soaking(root, desk.rules))
     failed, stopped, unrun = _live(desk, moments, clock)
     wrong = _ending(desk, on, now, found, before, door)
     if wrong:
@@ -709,9 +710,7 @@ def hourly(desk: Desk, now: datetime) -> None:
         daily = desk.held(today)[0]
         told = pnl.told(desk.root, desk.hot, daily, desk.rates(today), desk.room.capital, now)
         told += pnl.spans_told(desk.hot, list(daily), now)
-        told += tape.told(
-            desk.root.parent / tape.RUNS_HOME, now
-        )  #: conformance's streak (his 3 Dec)
+        told += tape.told(desk.root.parent / tape.RUNS_HOME, now)  #: its streak (his 3 Dec)
         return told + bar_rounds.zoo_hour(desk.root, now)  #: the zoo's hour, in this message alone
 
     messenger.hourly(desk.root, now, words, desk.post)

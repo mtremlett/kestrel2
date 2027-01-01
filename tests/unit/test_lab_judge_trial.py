@@ -101,7 +101,8 @@ def test_a_paper_trial_buys_one_share_of_each_line_a_pass_buys_at_the_desks_full
     ]
     rows = (trial / judge_ticket.TICKETS).read_text(encoding="utf-8").splitlines()
     assert [json.loads(r) for r in rows] == [
-        {"order": o.order_id, "shares": 1, "tier": "paper trial"} for o in small
+        {"order": o.order_id, "shares": 1, "tier": "paper trial", "evidence": "UNPROVEN"}
+        for o in small
     ]
 
 

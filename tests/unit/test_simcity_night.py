@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import pickle
 import random
 import re
@@ -671,6 +672,44 @@ def test_seeds_with_no_night_are_set_beside_their_own_baseline_on_the_same_bars_
     own = [*others, replace(lived, at="2026-12-26", rows={"apart": 4}, bars=print_)]
     (rise,) = red(16, bars, nights=own)[0]
     assert rise.startswith("DOUBLED: apart (was 4, now 16"), "a night of its own comes first"
+
+
+def test_a_baseline_is_set_aside_once_a_file_that_makes_its_worlds_has_changed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-943: worlds made by other code are other worlds, though seeds and bars are the same."""
+    bars = {"VUSA": (_bar("90"),)}
+    seeds, dealt = simcity_night.mark(range(40), ("VUSA",)), "one way"
+    lived = simcity_night.Past("2026-12-21", 40, "RED", {"apart": 16}, seeds, dealt=dealt)
+    market, faults = tmp_path / "market.py", tmp_path / "faults.py"
+    market.write_bytes(b"DAYS = 20\n")
+    faults.write_bytes(b"FAULTS = 3\n")
+
+    def beside() -> tuple[int, str]:
+        """How many nights tonight is judged beside, and what is said of the baseline."""
+        nights, said = simcity_night.judged_beside(tmp_path, [], seeds, dealt, bars)
+        return len(nights), " ".join(said)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(simcity_night, "WORLD_FILES", (market, faults))
+        simcity_night.keep_baseline(tmp_path, lived, simcity_night.APPROVED, (), bars)
+        assert beside()[0] == 1, "the same code: judged beside its baseline"
+        market.write_bytes(b"DAYS = 20\r\n")
+        assert beside()[0] == 1, "a line ending is no change of the code"
+        market.write_bytes(b"DAYS = 21\n")
+        count, said = beside()
+        assert count == 0, "a file that makes the worlds changed, and the baseline is still used"
+        assert "market.py" in said and "faults.py" not in said, said
+        market.write_bytes(b"DAYS = 20\n")
+        path = tmp_path / simcity_night.BASELINE
+        kept = json.loads(path.read_text("utf-8"))
+        old = {key: kept[key] for key in ("night", "commit", "later", "bars")}
+        path.write_text(json.dumps(old), encoding="utf-8")
+        count, said = beside()
+        assert count == 0 and "no fingerprint of the code" in said, said
+    names = {file.name for file in simcity_night.WORLD_FILES}
+    assert {"simcity.py", "simcity_world.py", "simcity_incidents.py", "simcity_night.py"} <= names
+    assert "one_line_prices.py" in names, "the planted faults shape a world too"
 
 
 def test_a_baseline_kept_under_code_he_did_not_approve_is_set_aside_by_name(

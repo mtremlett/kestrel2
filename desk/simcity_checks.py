@@ -11,8 +11,9 @@ from functools import partial
 from typing import TypeVar
 
 from desk import book, halt, orders, strategy
+from desk.broker import Fill
 from desk.lines import Line
-from desk.orders import Order, pennies
+from desk.orders import Charges, Order, pennies
 from desk.simcity_world import _Life, widen
 from desk.store import Bar
 
@@ -22,6 +23,7 @@ THROUGH = "a gap opens below a resting stop"
 SELLS_AT_OPEN = "a gap through a stop sells at the open below it"  #: the promise a weekend breaks
 RECORDED = "the day of a gap through a stop is recorded"
 HALTS = "a gap past the loss limit halts buying as the stop's sale is collected"
+CHARGED = "each closed trade carries the cost model's charge for its buy and its sale"
 BELOW = Decimal("0.9")  #: the gap scenario's open, against the stop it jumps
 
 
@@ -140,9 +142,27 @@ def _apart(life: _Life, trips: tuple[book.RoundTrip, ...]) -> bool:
     )
 
 
+def _charged(life: _Life, trips: tuple[book.RoundTrip, ...]) -> bool:
+    """Each trip's costs, worked out again from the ledger's own fills by the one cost model: its
+    share of the whole buy's and of the whole sale's, a stop's sale at a stop's slip."""
+    lines = {line.symbol: line for line in life.market}
+    fills = {f.execution_id: f for f in book.fills(life.desk)}
+
+    def share(part: Fill) -> Charges:
+        fill, line = fills[part.execution_id], lines[part.symbol]
+        leg, whole = orders.leg_of(fill.order_id, fill.quantity), abs(fill.quantity)
+        quoted = orders.is_intraday(fill.order_id) and line.symbol in orders.QUOTED
+        fee = orders.charges(line, leg, whole, fill.price, life.rates[line.currency], quoted)
+        return fee.part(abs(part.quantity), whole)
+
+    return all(t.costs == share(t.buy) + share(t.sell) for t in trips)
+
+
 def _told(life: _Life, trips: tuple[book.RoundTrip, ...]) -> bool:
     """Each trip has its story, and the profit attributed by line, and by days held, is each the
-    trips' own total; currency and trading add up to the gross (BIC-04)."""
+    trips' own total; currency and trading add up to the gross (BIC-04). Apart from that answer,
+    each trip's costs are promised to be the cost model's own (CHARGED)."""
+    life.promise(CHARGED, _charged(life, trips))
     cuts = (  # strategy, line, holding time, cost: each cut of the profit table (TRD-12)
         lambda t: orders.strategy_of(t.buy.order_id),
         lambda t: t.buy.symbol,

@@ -15,11 +15,11 @@ import pytest
 from test_conformance import (
     FX,
     HOME,
+    ISF,
     LAST,
     MON,
     SPY,
     STAMP,
-    VUAG,
     _market,
     _run,
     _run_soak,
@@ -169,7 +169,7 @@ def test_london_runs_on_a_us_holiday_the_refusal_sends_nothing_so_no_calendar_ga
         }, set()
 
     monkeypatch.setattr(keeper, "saved", saved)
-    broker = _market(conformance.plan([VUAG], SPY, thanksgiving.date(), FX, STAMP, HOME), VUAG)
+    broker = _market(conformance.plan([ISF], SPY, thanksgiving.date(), FX, STAMP, HOME), ISF)
     monkeypatch.setattr(placing, "Paper", lambda _list, _root, _clock, door: _seen(door) or broker)
     monkeypatch.setattr(
         conformance,
@@ -177,7 +177,7 @@ def test_london_runs_on_a_us_holiday_the_refusal_sends_nothing_so_no_calendar_ga
         lambda *_: lambda _o: broker.open(thanksgiving.date() + timedelta(1)),
     )
     assert _run(tmp_path, thanksgiving, "london") == 0
-    assert "9 of 9 steps done on VUAG" in capsys.readouterr().out
+    assert "9 of 9 steps done on ISF" in capsys.readouterr().out
 
 
 def test_a_failed_step_whose_last_step_had_nothing_to_put_back_says_the_account_is_as_found(
@@ -188,3 +188,9 @@ def test_a_failed_step_whose_last_step_had_nothing_to_put_back_says_the_account_
     said = capsys.readouterr().out
     assert "FAILED: the stop triggered. A later day tries again; the account left as found." in said
     assert "NOT AS FOUND" not in said
+
+
+def test_a_fault_of_an_earlier_day_is_told_with_its_day(tmp_path: Path) -> None:
+    """21 Dec's 17:14 fault read as today's on 28 Dec."""
+    _plant(tmp_path, [(US, "us", FAULT)])
+    assert "; last fault Mon 16 Nov 15:25 UK, " in tape.told(tmp_path, US + timedelta(days=7))
