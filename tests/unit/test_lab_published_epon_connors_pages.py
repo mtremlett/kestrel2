@@ -14,11 +14,11 @@ def test_a_connors_rule_that_is_not_as_its_page_prints_it_says_it_is_our_own_var
     bands, days = book["connors_percent_b"], book["connors_three_day_high_low"]
     if bands["params"]["entry"] != PAGE_ENTRY:
         said = bands["source"]
-        for words in ("After Connors", "our own variant", "5 closes and 1 deviation"):
+        for words in ("after Connors", "own variant", "5 closes and 1 deviation"):
             assert words in said, f"connors_percent_b: {words!r} is not said"
         assert "Papers With Backtest" in said
     if "close_under_average" not in str(days["filter"]):  # White 2012: also under its 5-day average
         said = days["source"]
-        for words in ("After Connors", "our own variant", "under its 5-day average"):
+        for words in ("after Connors", "own variant", "under its 5-day average"):
             assert words in said, f"connors_three_day_high_low: {words!r} is not said"
         assert "White" in said
