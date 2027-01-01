@@ -98,14 +98,16 @@ def test_a_held_line_being_closed_or_barred_from_an_isa_is_named_and_bought_no_m
     ):
         assert said.count(words) == 1, (words, said)
     assert "LIFECYCLE VUSA (held)" in said, "held, and the master says no ISA can hold it"
-    assert "ISF" not in said, "nobody holds it"
+    isf = "LIFECYCLE ISF (researched): issuer closure on 2027-01-29, per a line nobody holds"
+    assert isf in said, "nobody holds it, and it is researched"
+    assert "ISF (held)" not in said, "nobody holds it"
     listed = {b.order_id: b.reason for v in halt.morning(root, FIRST).values() for b in v}
     assert "issuer closure" in listed[f"{EVE:%Y%m%d}-balanced-CMOD"]
     _round(desk, broker)
     assert "\n".join(_named(root)) == said, "told once a day, not once a round"
     left_out = list[str]()  #: a round with none of them in it: stopped trading, still held
     listing.tell_held(root, {}, FIRST, lambda _, words: left_out.append(words))
-    assert [w.split()[1] for w in left_out] == ["CMOD", "IDTL", "VUAG"], left_out
+    assert [w.split()[1] for w in left_out] == ["CMOD", "IDTL", "VUAG", "ISF"], left_out
 
     torn, bad = _morning(tmp_path / "torn", "CMOD closes soon\n")[0], tmp_path / "torn"
     assert torn["VUAG"] < 0 and all(torn[s] == 0 for s in ("SGLN", "CMOD", "IDTL")), torn

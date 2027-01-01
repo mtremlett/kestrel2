@@ -10,8 +10,8 @@ from datetime import date
 from pathlib import Path
 
 from desk import book
-from desk.lifecycle import Kind, Notice
-from desk.lines import TRADED, Line
+from desk.lifecycle import Kind, Notice, alerts
+from desk.lines import POLLED_LINES, Line
 from desk.store import Bar
 
 NOTICES_ON = "notices.csv"
@@ -46,19 +46,31 @@ def _notice(path: Path, row: list[str]) -> Notice:
         raise ValueError(f"{path}: row {row}: {wrong}") from wrong
 
 
-def _words(notice: Notice) -> str:
-    """A notice as the lifecycle watch says it (lifecycle.alerts): its kind, day and source."""
-    return f"{notice.kind.value} on {notice.day.isoformat()}, per {notice.source}"
+def _held_lines(root: Path, archive: Mapping[Line, Sequence[Bar]]) -> tuple[list[Line], set[str]]:
+    """The lines the ledger holds that the master knows (the round's own last), and the symbols
+    it holds, so a held line with no master entry is named by its symbol alone."""
+    held = {symbol for symbol, shares in book.positions(root).items() if shares}
+    known = {line.symbol: line for line in (*POLLED_LINES, *archive)}
+    return [known[s] for s in held if s in known], held
+
+
+def _said(alert: str) -> str:
+    """An alert's kind, day and source, without its `LIFECYCLE <symbol> (<state>):` name, which a
+    refusal's own words do not carry (so a notes count of the alert finds it once)."""
+    return alert.split("): ", 1)[1]
 
 
 def refusal(root: Path, symbol: str) -> str | None:
     """Why the published notices stop a buy of the line, from the moment one is listed, before its
     day too (BIC-11); a list that cannot be read stops every buy. None: no notice on it."""
     try:
-        its = [_words(n) for n in listed(root) if n.symbol == symbol]
+        mine = tuple(n for n in listed(root) if n.symbol == symbol)
     except ValueError as unread:
         return f"the list of published notices is not readable, so nothing is bought: {unread}"
-    return f"{symbol} has a published notice: {'; '.join(its)}" if its else None
+    if not mine:
+        return None
+    its = [_said(a) for a in alerts(mine, _held_lines(root, {})[0], POLLED_LINES)]
+    return f"{symbol} has a published notice: {'; '.join(its) or 'on none of the desk lines'}"
 
 
 def tell_held(
@@ -69,15 +81,15 @@ def tell_held(
     is kept once, running_notes). A list that cannot be read is told, and the round goes on."""
     if tell is None:
         return
-    held = {symbol for symbol, shares in book.positions(root).items() if shares}
+    held_lines, held = _held_lines(root, archive)
     notices: tuple[Notice, ...] = ()
     try:
         notices = listed(root)
     except ValueError as unread:
         tell(f"{NOTICES_ON} {day}", f"NOTICES NOT READ: {unread}. Nothing is bought.")
-    for words in (f"LIFECYCLE {n.symbol} (held): {_words(n)}" for n in notices if n.symbol in held):
+    for words in alerts(notices, held_lines, POLLED_LINES):
         tell(f"lifecycle {day} {words}", f"{words}. No more of it is bought.")
-    master = {line.symbol: line for line in (*TRADED, *archive)}  #: the round's own line last
+    master = {line.symbol: line for line in (*POLLED_LINES, *archive)}
     for symbol in sorted(s for s in held if s in master and master[s].isa is False):
         words = f"LIFECYCLE {symbol} (held): the instrument master records it as a line no ISA"
         tell(f"lifecycle {day} {symbol} no ISA", f"{words} can hold. No more of it is bought.")
