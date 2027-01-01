@@ -47,123 +47,11 @@ hours (LAD-10), a hung one is a failed pass, and the busy flag is the pass's own
 The week waited on a date while the lane carried on, and a held ticker no line lists is a plain
 line in its venue's currency (London shares charged duty, US none). Git has the full entries.
 
-### 2026-11-15 — the transfer study and the rule book (R-RUNNER-82, 89, 128; #263, #281, #360)
+### 2026-11-15 to 2026-12-04 — transfer study, rule book, week's code, trawl (folded; #263 to #3194)
 
-**Decided.** By the GRID lane as the desk's mentor.
-- *Transfer study:* own module `lab/transfer.py` rather than a flag on the 268-line sweep. Variants are only the plateau centre of a fitted grid, never by eye. Resumable by kept cells; first-rung judging recomputed on a rerun. Window and rates are set 1's, so a dollar line with no rate is counted as not judged.
-- *Rule book:* a file with no EPONYMOUS is skipped (refusing would fail every Cell, five included, while 14 files lack it); the ladder already refuses such a file by name.
-- *Catalogue specs:* the catalogue is a subset of the Python names, so "exactly the rules it names" is read as: every catalogue name is a Python rule, none invented. Not folded into `rules()` (a SpecRule is not a Rule class; only the five are A-GATE candidates).
-
-### 2026-11-15 — fast engine tested on built rows; the memo keyed by identity (R-RUNNER-140, 167; #330, #359)
-
-**Decided.** By the GRID lane as the desk's mentor.
-- *"EPON rows" read as spec rows* (`lab/spec.py`): the catalogue does not exist yet. Options: wait (blocks the box) or test on built rows now (chosen); the catalogue's rows join by adding them to ROWS.
-- *The data-version memo* is keyed by (line, end) guarded by the identity and length of the bars object, because placebo and shuffle callers pass different bars for the same line. Plain (line, end) would give wrong keys there.
-
-### 2026-11-16 — a rung's key narrowed; the pass declared; time measured (R-RUNNER-170, grid-declared, grid-weekend; #372, #399, #403)
-
-**Decided.** By the GRID lane as the desk's mentor.
-- *Key:* exclude files that themselves reach the rung (no list to keep) rather than a fixed list of orchestration modules (a second home for a fact). Kept rows get a new key once.
-- *Default pass = declared universe*, not the research list with a flag: transfer is never a verdict. Lines matched by full Line, not symbol.
-- *Pass time* is a field on `Pass` (a separate timer script would be forbidden scaffolding).
-
-### 2026-11-21 — the week's failing cells: ask the runner for fresh code, not a guard in the sweep
-
-2,810 cells failed each hourly pass because the week's clone ran pre-#1210 code on a store the nightly refresh had
-rewritten in the new format. Options: (a) make `lab/sweep.py` refuse a store newer than its code, (b) have the runner
-update the week's clone before each pass, (c) wait. **Decided (b)**, as R-GRID-8: the code a pass runs is the runner's to
-supply, and (a) would guard a symptom; (c) loses days. The grid-week wait is 2026-11-28 (seven unbroken days from the restart).
-
-### 2026-11-22 — variants run as cells; the transfer study stays on the five
-
-R-RUNNER-362: `sweep.cells()` now adds a cell per variant of each rule declaring the line (`desk.strategy.VARIANTS` joins the
-rule book; a variant named like an existing rule is refused). Question: should `transfer=True` include the variants?
-Options: (a) include them; (b) keep transfer on the published five. **Decided (b)**: the request says the fast grid stays on
-the published five and transfer is on STRATEGIES; variants go through the desk engine unchanged (no edit to `lab/cell.py`).
-
-### 2026-11-22 and 23 — the week's failing cells and its wait (folded; #1555 to #2021)
-
-The 2,810 failing cells came from the week's stale clone and from `.faults` notes swept as tickers:
-`held()` skips the notes (#1612, #2021), not deletes them. A raising pass is logged and the week
-carries on (#1562). No stale-clone guard in `lab/`: the runner updates the clone. The wait stayed
-2026-11-28, each time recommended on his "always go with recommended". Git has the full entries.
-
-### 2026-11-23 — catalogue-only rows made into rules inside rulebook (#2104)
-
-A catalogue row with no `desk/eponymous_*.py` twin was refused by `specs()`. Options: make the rule through
-`variants.rule` (takes bracketed names only, outside the claim), or a tiny `SpecRule` subclass in `lab/rulebook.py`.
-**Decided** the subclass, inside the claim. `specs()` keeps an unused `folder` argument for `lab/ladder.py:384`.
-
-### 2026-11-26 — chain.py skips the pooled BASKET row (#2190)
-
-A catalogue row for the pooled BASKET is no tradable line. Options: skip it, or refuse it. **Decided** skip.
-Ranges ignore a row's own catalogue ranges and use the published value (x2/3, x3/2).
-
-### 2026-11-26 — chain.sweep picks its plan by tag (#2202)
-
-Options: pass a Plan, or look it up by the set's tag in EPON and LEV. **Decided** tag, as the request's signature. The test patches `published.proven` and the ranges, because the real ladder refuses a variant name (R-GRID-9, to RUNGS).
-
-### 2026-11-26 — chain.report uses plateau.choose for the centre (#2227)
-
-Options: add `variants.centre` (outside the claim; rejected), or call `plateau.choose` on a ranged copy of the row. **Decided** `plateau.choose`: the centre has one home, plateau. The request named `variants.centre`, which does not exist.
-
-### 2026-11-27 — lab.chain chains only the known sets (#2247)
-
-Options: chain every json in ladder/sets, or only the sets `chain.sweep` knows (EPON, LEV). **Decided** the known sets: grid-transfer.json and *.cells.json are not set tables. A failed chain does not fail the sweep pass (its line says so), since a failed pass would lose its count line.
-
-### 2026-11-28 — the stale clone refused in the sweep, and the wait moved to 29 Nov (#2430)
-Options for the week's clone running pre-#1210 code: (a) the sweep refuses a pass whose home is behind origin/main; (b) the runner brings the clone to main (R-GRID-8, still open); (c) wait. Chose (a) and (b), as the box says (his "please always go with recommended"). The grid-week wait: re-date, drop or keep; kept, re-dated to 2026-11-29 because its run ended BLOCKED.
-
-
-### 2026-11-29 — grid-week wait dated 2026-11-28 (#2638)
-
-Options: leave the wait at 29 Nov, or date it 28 Nov as the runner's hold ordered. Chose 28 Nov (his "always go with recommended"): the cause of the 2,810 failures is found and fixed on main, so only the clone's restart is outstanding.
-
-### 2026-11-29 — an overnight trade's sale day is the next bar's day (#2648)
-
-Options: price the sale on the same day as the buy, or on the next bar's day. Chose the next bar's day (the rung prices from `bought`; the overnight rule is sold at the next open). No new ruling beyond his standing one. Found, not fixed: `rung_late.py`, `stop_rules.py`, `rung_fit.py` still assume next-open trades; fix before row 101 (RUNGS).
-
-### 2026-11-29 — one home for the week's code: its clone, fast-forwarded each pass (#2707)
-
-Options: (A) `sweep.behind` fast-forwards the week's clone to origin/main before every pass, refusing by name (`StaleClone`) only when the clone has changes of its own; (B) the runner's grid-held passes write the journal. **Decided** A: B is a second path for one job. His words: "please always go with recommended". The restart of the week job is runner ops', outside this lane's files; grid-week's wait stays 2026-12-06 until it is restarted.
-
-### 2026-11-29 — his 22 lines get the daily rules the register can name; variants wait (#2702)
-
-Options: include the desk VARIANTS in `held_cells` (they cannot be named by `trials.rule_hash`, so they would run unregistered, a B6 hole) or leave them out until the register can name them. **Decided** the second: no unregistered trial is ever run. Result: 28 rules, 616 cells.
-
-### 2026-11-29 — chain variants resolved in `rulebook.rule`, not carried in `specs()` (#2718)
-
-Options: carry the chain's ranges in `rulebook.specs()` (adds every row's variants to `variants.family` and the trial count, an unasked change to the register) or resolve at `rule()`. **Decided** `rule()`. `ranges` moved into rulebook because lab/variants.py is RUNGS's and a lazy import of chain broke the rung reach.
-
-### 2026-12-03 — the trawl's memory ceiling is 95% (#2814)
-
-Options: keep `lab/tune.py` CEILING at 0.60, or raise it to 0.95. **Decided** 0.95: his ask, DECISIONS 29 Nov TRAWL item 5. Workers already run below normal priority and load only steps them down to a minimum of one, so a PC with no memory free and every core busy still finishes the pass. The runner-ops follow-up (restart the grid week job on current main, re-date grid-week's wait) is outside the lane's claim: left to runner ops, not done here.
-
-### 2026-12-04 — trawl presets: a seeded draw per equal slice, overlays crossed in (#2921)
-
-Options for the seed's meaning: jitter, or none. **Decided** a seeded draw from each equal slice, so values are spread and repeatable (same seed, same values). Overlays (none, fixed, support trail, ATR ratchet) are a separate crossing dimension, not a stop block. A row over 100,000 settings is refused by name. The first blind review blocked (second value never drawn, count 2 crashed); fixed, re-reviewed, approved at 4a64f869.
-
-### 2026-12-04 — combos: over budget is refused, not sampled (#2946)
-
-Options: sample down to the budget, or refuse. **Decided** refuse, as `settings` does: a silent cut hides trials from the luck correction. Sets are counted with the 4 overlays against the same 100,000 budget.
-
-### 2026-12-04 — a cell's span defaults to daily, keyword-only (#2961)
-
-Options: a required argument (rejected: touches files outside the claim, 141 existing callers) or a daily default. **Decided** the default, keyword-only so positional unpackings stay typed. The span is part of the cell's key and of the data-hash memo.
-
-### 2026-12-04 — the trawl's pass and boards (#2981, #2994, #3001, #3013)
-
-Options and choices, each with his "always go with recommended":
-- Trial register: one question per row, `trawl <row>`, opened once and added to by later passes (options: one per pass, restarting each count; one for the whole trawl, over-correcting a row by other rows). Chosen per row. Each stop overlay is its own trial, since the engine has no overlay run yet and counting more only errs towards caution; a row with no ranges is one trial (#2981).
-- Progress: one empty marker file per ticker under the pass's lock (options: per-worker files, parent-reported); one writer a name, no content to corrupt (#3001).
-- Board: the winner's trial count is passed in as the whole family's (`trials.family`), not recomputed; the refusal when it is below the settings tried lives in the shared judge step, so ticker and generic boards refuse alike (#2994, #3013).
-- "Generic" needs at least 2 lines winning alone (options: a majority, or 2); took 2, the gate's "one line only". The pooled line is labelled ALL (#3013).
-- Restarting the grid week job and re-dating grid-week's wait is runner ops' alone, outside every claim here; left to them.
-
-### 2026-12-04 — the transfer rung judges behind reproductions (#3194)
-
-- Decided: `lab/transfer.py` takes the ladder's door (`history_bars.reader`) and makes each rule's reproductions once via `ladder_parts._made`, as montecarlo does.
-- Restarting the grid week job and re-dating grid-week's wait is runner ops' alone (his "always go with recommended"), outside the claim; taken as recommended and left under Remains.
+Settled: the transfer study is its own module and judges behind reproductions; the rule book skips
+files with no EPONYMOUS; one home and clone for the week's code; trawl presets are seeded draws and
+over-budget combos are refused, not sampled; chain variants resolve in `rulebook.rule`. Git has every entry.
 
 ### 2026-12-09 — an unjudged transfer score keeps its reason (#3712), and the grid-week ruling
 
@@ -798,3 +686,23 @@ a session starts no job, PLAN is never this lane's, and nothing is left to resta
 Williams levels 10, 20, 30 each side, added to 5 to 15 (1,248 settings); a new family of two
 lengths (2,025 settings), the one-length one unchanged; no fourth number is the RSI length. Its
 wave stands beside its rule, as Connors' do: the lane wall refuses `lab/search_waves.toml`.
+
+### 2027-01-01 — his Bollinger band reversion with its EMA, RB-956
+
+Options: (a) the old desk's code, which keeps the first 120 bars out; (b) the card's reading,
+taken where his grid page is silent: buy on the first bar the close is under the lower band
+(average less 1.5 or 2 population deviations) with the close over its EMA, no second signal
+while under; sell on a close over the middle band; a close exactly on the middle band sells
+nothing; a bar floating point cannot call is unsure, never guessed; the EMA is seeded with the
+plain mean of its first closes. Chosen: (b), recommended by the card; the 120-bar warm-up is not
+copied, a setting starts once its band and EMA can be read. Evidence:
+tests/unit/test_lab_grid_search_bands.py passes; seen failing first with all 8,274 settings
+missing. Wave: not declared. The judge's rule (tests/unit/test_lab_grid_judge_every_wave.py:
+every wave axis three values or more) cannot be met by his two deviations 1.5 and 2.0. Options:
+(a) loosen the judge rule for two-valued axes, which is a guard and his alone, waiting for his
+words; (b) no wave for this family. Chosen: (b), since the box's named check does not need a
+wave. Question for him: whether to loosen the judge rule. His words, 13 Nov: "please always go
+with recommended to avoid waiting for me to attend". His grid page of 22 Dec 2026:
+"BBANDS_MEAN_REVERT: BB len 10-30, k 1.5/2.0, EMA 5-201 (full grid)." Ops ruling, held back:
+grid-week waits on 2026-12-06; its restart and re-dating of its wait in docs/PLAN.md are runner
+and PLAN work outside this claim, not done here.

@@ -477,6 +477,14 @@ def _percent_b(
     return _called(grid_connors.percent_b(p.close, settings, p.whole))
 
 
+def _bands_ema(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bools, grid.Bools]:
+    """Bollinger band mean reversion with its EMA: (band length, deviations in tenths, EMA length).
+    Each EMA is the grid's own average, seeded with the plain mean of its first closes."""
+    averages = grid._averages(p.close, [trend for _, _, trend in settings])
+    rows = [(n, float(k), trend) for n, k, trend in settings]
+    return _called(grid_bands_revert.ema_family(p.close, averages, rows))
+
+
 def _tenths(rule: Family, at: int) -> Family:
     """A family whose setting number `at` is a decimal: the search lists it in tenths."""
 
@@ -526,6 +534,7 @@ FAMILIES: dict[str, Family] = {
     "ema_pullback_reclaim": _closes(grid_ema_reclaim.family),
     "rsi_momentum_ema": _closes(grid_rsi_momentum.family),
     "bbands_mean_revert": _closes(grid_bands_revert.family),
+    "bbands_ema_revert": _tenths(_bands_ema, 1),
 }
 Decided = (
     list[tuple[int, int | None]] | str

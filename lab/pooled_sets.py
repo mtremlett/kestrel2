@@ -109,6 +109,7 @@ _WRITTEN = {
         "10,10,1,60 10,30,4,90 20,10,2,70 20,20,3,80 20,30,1,60 30,10,4,80 "
         "30,20,1,90 30,30,2,70 40,15,3,75 40,25,2,85"
     ),
+    "bbands_ema_revert": ("10,15,50 14,20,100 20,15,25 26,20,150 30,15,201"),
 }
 
 
@@ -172,6 +173,7 @@ POOLED_MARKS = {
     "stoch_rsi_two_lengths": "bcdd4fe9df911fef",
     "mfi_revert": "4e7dbb91f5b2157d",
     "bbands_mean_revert": "b97c3b57b9812b39",
+    "bbands_ema_revert": "b2a72b9b94a0ccf3",
 }
 
 

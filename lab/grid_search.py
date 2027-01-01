@@ -51,6 +51,8 @@ from lab.worlds import YEAR
 #: buy and sell levels each 5 to 15 and 20, 30 per cent in from the range's end (4,394: his -90,
 #: -80, -70 and -30, -20, -10 are 10, 20, 30, added to the 3,146 before); stochastic RSI two
 #: lengths, RSI 7 to 21, buy 10, 20, 30, sell 70, 80, 90 and stochastic length 7 to 21 (2,025).
+#: RB-956: his Bollinger band reversion with its EMA, band 10 to 30 at 1.5 and 2 deviations, EMA 5
+#: to 201 (8,274), beside the per-cent-of-band rule above, never in its place.
 _WILLIAMS_LEVELS = (*range(5, 16), 20, 30)
 WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
     "ema_cross": tuple((f, s) for f in range(5, 202) for s in range(f + 1, 202)),
@@ -144,6 +146,9 @@ WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
         for low in range(10, 31)
         for run in range(1, 5)
         for high in range(60, 91)
+    ),
+    "bbands_ema_revert": tuple(
+        (n, tenths, trend) for n in range(10, 31) for tenths in (15, 20) for trend in range(5, 202)
     ),
     "rsi_mean_revert": tuple(
         (n, trend, buy, sell)
