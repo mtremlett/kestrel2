@@ -683,3 +683,10 @@ Consequence: a day the broker answers without a price, by an empty answer or a r
 a failure to reach it, is withdrawn (row kept); an unreached refusal leaves it and it is named.
 Seen failing: the named test red on main at 5995f245e (ICDU 20 and 23 Nov 2015 still read) and red
 again with the withdrawal rule switched off; green with it. Sibling night-stage tests still green.
+
+## 1 Jan: the desk's two London funds on the research list; data-quality-broker-silence closed
+Ruling on his words "please always go with recommended to avoid waiting for me to attend". The
+held claim gap of data-quality-broker-silence needs nothing more: on main the pattern-15 twin line
+already names `desk/backfill.py`, its test stands in `tests/unit/test_backfill.py` and PLAN has the
+box ticked, so no code is reopened from 1b68873b. VUAG and EQQQ join `BROADS` as the master's own
+lines (RB-1219). Options: a list of their own, or beside the other London funds; took the latter.
