@@ -23,7 +23,7 @@ def plain_of(twin: Line) -> tuple[str, str]:
 
 def paying(listed: Iterable[Line]) -> tuple[Line, ...]:
     """Each London fund that pays, again with dividends in; of two listings the later is taken."""
-    pays = ("ISF", "VUSA", "EQQQ", "IDTL", "IGLT", "ERNS")
+    pays = ("ISF", "VUSA", "EQQQ", "IDTL", "IGLT")
     held = {ln.symbol: ln for ln in listed if ln.venue == "LSE" and ln.symbol in pays}
     return tuple(replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in held.values())
 
