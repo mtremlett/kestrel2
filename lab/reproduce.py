@@ -81,13 +81,17 @@ from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
 
-from desk import venues
+from desk import lines, venues
 from desk.lines import Line
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
 from lab import bills, cell, market, published, published_epon, shiller
 from lab.cell import Cell, Key, Trade
 from lab.universe_history import SPX_LINE
+
+#: The S&P 500 index with its own daily highs and lows, an archive series never traded, which
+#: `market.line_for` does not know; `SPX_LINE` holds closes alone.
+_GSPC = next(line for line in lines.ARCHIVE_SERIES if line.symbol == "^GSPC")
 
 
 class Fill(enum.Enum):
@@ -289,6 +293,22 @@ FIGURES: tuple[Figure, ...] = (
         ),
         Hand.SECOND,
         cash=bills.RATE_LINE,  #: out of the market, his cash earned bills
+    ),
+    Figure(
+        "supertrend_10_3",
+        "Markus, TraderMarkus, The Setup Lab, test 17, 23 December 2026, counted from its list "
+        "of every trade, 1994 to 2024, " + published_epon.TESTED["supertrend_10_3"].page,
+        _GSPC,  #: the rule's range needs highs and lows; 1993, the store's first year, warms it
+        date(1994, 1, 1),
+        date(2024, 12, 31),  #: clear of the sealed last year
+        Fill.CLOSE,  #: he names no fill: ours
+        (  #: fixed on 1 January 2027, before any run, each the nearness on file for its measure
+            Stated(Measure.TRADES, Decimal(131), Decimal(5)),
+            Stated(Measure.WINNERS, Decimal("50.4"), Decimal("1.5")),
+            Stated(Measure.MEAN_GAIN, Decimal("1.11"), Decimal("0.05")),
+            Stated(Measure.DRAWDOWN, Decimal("38.7"), Decimal(3)),
+        ),
+        Hand.SECOND,
     ),
 )
 
