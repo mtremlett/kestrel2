@@ -1,4 +1,4 @@
-- [ ] **STALL RSI-2 bought under 5 is held to the result a published test of it printed, the fifth known rule so held**
+- [x] **STALL RSI-2 bought under 5 is held to the result a published test of it printed, the fifth known rule so held**
   Row RB-1119.
   Must be true: a figure for the desk's RSI-2 pullback is on file: Markus, TraderMarkus, Mean reversion trading strategy, 17 November 2026, table "RSI(2) below 5", column 1989 to 2011 (fetched 1 January 2027, kept whole in the research repository's authors-pages folder), https://tradermarkus.com/mean-reversion-trading-strategy/
   SECOND HAND and labelled so (his ruling, 14 November): no free table of Connors' own was found; this is another man's run of the desk's exact rule, one trade at a time, no stop.
