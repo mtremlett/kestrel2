@@ -652,11 +652,9 @@ Options: a default collect for `recover` (a caller could forget it and a gapped 
 ### 2026-11-29 — the seven-days test is renamed, not duplicated (#2550)
 The box paper-supervised waited on its own named test, not on more code: the ledger test (seven days counted from the ledger, the Gateway login no break, a dead desk proves nothing) already existed. Options: add a second test (rejected: test-line ceiling); rename the existing one to the box's check name (taken). No behaviour change; the real seven days run on the PC.
 
-### 2026-11-29 — a side's client id is the desk's plus one (#2606)
-Options: a new named constant in `desk/paper.py` (outside the card's claim) or the desk's id plus one, as `paper.stops_of` and its test already do. Plus one chosen; R-PAPER-47 asks for the one named constant. Known risk: 223 is also `conformance.CLIENT`.
-
-### 2026-11-29 — the zoo's stops rest under client id 224 (#2640)
-Options: move conformance's id instead (rejected: it is pinned in clearance and its folder); 224 as the free id beside 222 desk, 223 conformance, 225 history, 226 live (chosen, one owned constant `paper.ZOO_CLIENT`). Supersedes the 2026-11-29 desk-plus-one entry. Remains: no production code rests a zoo stop under 224 yet; R-PAPER-48.
+### 2026-11-29 — the zoo's stops rest under client id 224 (#2640, over #2606's desk plus one)
+224 is free beside 222 desk, 223 conformance, 225 history, 226 live (`paper.ZOO_CLIENT`); moving
+conformance's id was rejected (pinned in clearance and its folder).
 
 ### 2026-11-29 — the rehearsal's stop is a typed third tuple element (#2666)
 Options: a third element of `command._live`'s result (smallest change, chosen) or a new result class (rejected: more code). `_tally` no longer finds a stop by matching " stopped, " in text. Remains: the FAILURE_PATTERNS twin, R-PAPER-49.
@@ -798,3 +796,5 @@ his 27 Dec ruling, twenty from it (option: five always, which would call allowed
 ### 2026-12-31 — a late close: a review waits a week, read to its own sale's day (RB-795)
 ### 2027-01-01 — a sale's cost (RB-795): each leg is judged alone (option: added, where a cheap buy
 hides a dear sale); only the sale's price known, the message says the buy's cost is not checked.
+### 2027-01-01 — go flat beside the order tests' shares (RB-1003): flat, and the shares named
+Options on a ledger that cannot be read: call it none, or never flat and say so. Chosen: the second.
