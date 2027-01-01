@@ -29,8 +29,8 @@ and its client's orders are not seen by this run's door (its Door's apart), so i
 quiet read the account as this desk's own; it ends flat in its own lines, and a desk holding
 found changed at its end is named a FIRST-LIGHT FAULT. It never begins within ten minutes of
 a desk round, or in one (ROUNDS): the desk's round has the account. THE ROLL CALL (his 22 Dec):
-one clean run a market a day, from its turn of the rota (tape.turn: open, middle, close), a second
-try when it was not clean, one more after the order code changed (tape.made).
+two clean runs a market a day, from its turn of the rota (tape.turn: open, middle, close), no
+more than three begun (tape.made).
 
 NOTHING IS DONE, code 0: the market is not in continuous trading, a desk round is near, or no run
 is owed.
