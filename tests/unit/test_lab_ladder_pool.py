@@ -78,7 +78,7 @@ def _four() -> list[Any]:
     """The four cells both comparisons judge."""
     return [
         *_cells(VUSA, ISF),
-        *(c.__class__("trend_50_200", c.line, c.start, c.end) for c in _cells(VUSA, ISF)),
+        *(c.__class__("supertrend_10_3", c.line, c.start, c.end) for c in _cells(VUSA, ISF)),
     ]
 
 
@@ -115,7 +115,7 @@ def test_the_pool_writes_the_serial_runs_rows_in_its_order_and_a_workers_break_i
     assert _rows(pooled) == serial_rows and "on 2 cores: 4 cells" in said
     again = ladder_pool.run(pooled, _book, {}, todo, CLOCK, size=2, memory=PLENTY)
     assert "0 judged now, 4 kept from before" in again
-    bug = [c.__class__("trend_50_200", AAPL, c.start, c.end) for c in _cells(AAPL)]
+    bug = [c.__class__("supertrend_10_3", AAPL, c.start, c.end) for c in _cells(AAPL)]
     broken = ladder_pool.run(
         tmp_path / "broken", _book, {}, [*bug, *_cells(VUSA)], CLOCK, size=2, memory=PLENTY
     )
@@ -287,7 +287,7 @@ def test_the_pool_yields_memory_with_fewer_tasks_at_once_down_to_one_and_grows_b
 def test_a_change_re_runs_only_its_own_specs_and_the_set_table_says_rungs_built(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    lines, rules = [VUSA, ISF], ["breakout_20_10", "trend_50_200"]
+    lines, rules = [VUSA, ISF], ["breakout_20_10", "supertrend_10_3"]
     monkeypatch.setattr(ladder_pool, "run", partial(ladder_pool.run, size=2, memory=PLENTY))
     pooled = ladder_set_epon.pooled(_book)
     first = ladder_set_epon.epon(tmp_path, _book(), {}, lines, CLOCK, rules, pooled, records={})
@@ -332,7 +332,7 @@ def test_the_pool_starts_its_workers_one_way_on_every_machine(
 
 
 def _planted_book(parked: Path, dies: bool, heals: Path | None = None) -> Bars:
-    """What each worker makes for itself, planted: judging rule `trend_50_200` parks the worker
+    """What each worker makes for itself, planted: judging rule `supertrend_10_3` parks the worker
     for good at 0 CPU, or (`dies`) ends its process, until `heals` is written. Each judging of a
     cell is a line of `judged.log` beside `parked`. Only a worker calls this."""
     one = ladder._one
@@ -340,7 +340,7 @@ def _planted_book(parked: Path, dies: bool, heals: Path | None = None) -> Bars:
     def planted(c: Any, *args: Any) -> Any:
         with (parked.parent / "judged.log").open("a") as log:
             log.write(c.strategy + "\n")
-        if c.strategy != "trend_50_200" or (heals and heals.exists()):
+        if c.strategy != "supertrend_10_3" or (heals and heals.exists()):
             return one(c, *args)
         if dies:
             os._exit(1)
@@ -355,7 +355,7 @@ def _planted_book(parked: Path, dies: bool, heals: Path | None = None) -> Bars:
 def _three_groups() -> list[Any]:
     """A healthy group, the planted one, and a healthy one after it."""
     (vusa,), (isf,) = _cells(VUSA), _cells(ISF)
-    return [vusa, vusa.__class__("trend_50_200", isf.line, isf.start, isf.end), isf]
+    return [vusa, vusa.__class__("supertrend_10_3", isf.line, isf.start, isf.end), isf]
 
 
 FAULT_AT = datetime(2026, 11, 14, 9, tzinfo=UTC)
@@ -364,7 +364,7 @@ FAULT_AT = datetime(2026, 11, 14, 9, tzinfo=UTC)
 def _hung(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mends: bool, dies: bool = False
 ) -> tuple[str, list[Any]]:
-    """A run whose rule `trend_50_200` hangs (or `dies`) its worker until the first kill (`mends`)
+    """A run whose rule `supertrend_10_3` hangs (or `dies`) its worker till the first kill (`mends`)
     or for good, the clock leaping once parked: the line told, then rows, judged log, beats."""
     tmp_path.mkdir(exist_ok=True)
     parked, ticks, beats = tmp_path / "parked", itertools.count(1), list[int]()
@@ -395,7 +395,7 @@ def test_a_planted_hung_worker_ends_the_set_naming_its_group(tmp_path: Path, mon
     assert (
         hung["error"].count("no progress for 1800 s") == 2 and hung["tried"] == FAULT_AT.isoformat()
     )
-    assert "FAULT: trend_50_200 on ISF: no progress" in said and "1 could not be judged" in said
+    assert "FAULT: supertrend_10_3 on ISF: no progress" in said and "1 could not be judged" in said
     assert len(beats) == 2 and beats[0] > 0  #: a spawned worker's heartbeat reached the parent
 
 
@@ -405,10 +405,10 @@ def test_a_hung_rule_is_judged_once_more_and_no_other_rule_again(tmp_path: Path,
     again, healed or not. A worker that dies is asked once more too, and named in its FAULT."""
     said, (first, after, dead, *_) = _hung(tmp_path / "dies", monkeypatch, False, dies=True)
     assert "answer" in first and "answer" in after and "BrokenProcessPool" in dead["error"]
-    assert "FAULT: trend_50_200 on ISF: BrokenProcessPool" in said  #: the last, asked once more
+    assert "FAULT: supertrend_10_3 on ISF: BrokenProcessPool" in said  #: the last, asked once more
     for mends in (False, True):
         said, rows = _hung(tmp_path / str(mends), monkeypatch, mends)
-        assert rows[-2].count("trend_50_200") == 2 and rows[-2].count("breakout_20_10") == 2
+        assert rows[-2].count("supertrend_10_3") == 2 and rows[-2].count("breakout_20_10") == 2
         assert mends == (all("answer" in row for row in rows[:3]) and "FAULT" not in said)
 
 
@@ -612,7 +612,7 @@ def test_a_pass_under_its_floor_says_slow_and_one_over_it_does_not(tmp_path: Pat
 
 def test_a_hang_is_named_by_the_rule_in_the_worker_not_the_one_waited_for() -> None:
     (mine,) = _cells(VUSA)
-    other = mine.__class__("trend_50_200", mine.line, mine.start, mine.end)
+    other = mine.__class__("supertrend_10_3", mine.line, mine.start, mine.end)
     ticks, release = itertools.count(), threading.Event()
     with ThreadPoolExecutor(1) as inner:
         pool = ladder_pool.Yielding(inner, 1, PLENTY)  # type: ignore[arg-type]
@@ -622,7 +622,7 @@ def test_a_hang_is_named_by_the_rule_in_the_worker_not_the_one_waited_for() -> N
         with pytest.raises(ladder_pool.Faulted) as fault:
             ladder_pool._await(pool, watch, waited, mine.strategy)
         release.set()
-    assert fault.value.rules == {"trend_50_200"}
+    assert fault.value.rules == {"supertrend_10_3"}
 
 
 def test_kill_fails_loudly_when_the_pool_has_no_process_table() -> None:
@@ -633,12 +633,12 @@ def test_kill_fails_loudly_when_the_pool_has_no_process_table() -> None:
 
 
 def _warm_crash_book(once: Path | None) -> Bars:
-    """What each worker makes for itself, planted: warming rule `trend_50_200` ends the worker's
+    """What each worker makes for itself, planted: warming rule `supertrend_10_3` ends the worker's
     process, every time, or only until `once` is written. Only a worker calls this."""
     warm = ladder_pool._warm
 
     def planted(unit: ladder_pool.Unit) -> None:
-        if unit[0].strategy == "trend_50_200" and not (once and once.exists()):
+        if unit[0].strategy == "supertrend_10_3" and not (once and once.exists()):
             if once:
                 once.write_text("x")
             os._exit(1)
@@ -672,10 +672,10 @@ def test_a_worker_dying_in_a_later_rules_warm_up_never_faults_the_group_waited_f
         tmp_path, partial(_warm_crash_book, None), {}, two, CLOCK, size=2, memory=PLENTY
     )
     rows = {row["cell"][0]: row for row in _rows(tmp_path)}
-    healthy, dead = rows["breakout_20_10"], rows["trend_50_200"]
+    healthy, dead = rows["breakout_20_10"], rows["supertrend_10_3"]
     assert "answer" in healthy, healthy.get("error")
     assert "BrokenProcessPool" in dead["error"]
-    assert "FAULT: trend_50_200 on ISF: " in said and "FAULT: breakout" not in said
+    assert "FAULT: supertrend_10_3 on ISF: " in said and "FAULT: breakout" not in said
     #: narrowed to find it, its normal size, then once more for the dead rule: found again
     assert sizes == [2, 1, 2, 1, 2]
     sizes.clear()

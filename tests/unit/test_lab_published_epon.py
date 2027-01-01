@@ -30,11 +30,15 @@ def test_each_rule_on_file_is_proven_on_its_cases_and_names_its_source() -> None
     for name in EPONYMOUS_PUBLISHED:
         assert published.proven(name) is EPONYMOUS_PUBLISHED[name]
         assert name not in published.PUBLISHED and EPONYMOUS_PUBLISHED[name].source.strip()
-    assert set(TESTED) == set(EPONYMOUS_PUBLISHED)  #: each one's published test, or where looked
+    assert set(TESTED) == {
+        *EPONYMOUS_PUBLISHED,
+        "trend_50_200",
+    }  #: each one's published test, or where looked
     assert [n for n, t in TESTED.items() if t.candidate] == [
         "connors_rsi2",
         "connors_double_7",
         "faber_tactical",
+        "trend_50_200",  #: a rule of the desk's five, its author's test found
     ]
     assert TESTED["darvas_box"].said().startswith("no numbers found free (looked: web search")
     with pytest.raises(ValueError, match="no page read and nowhere looked"):
