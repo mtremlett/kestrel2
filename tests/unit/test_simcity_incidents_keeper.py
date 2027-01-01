@@ -98,18 +98,19 @@ def test_a_part_filled_buy_and_a_stranded_buy_are_each_lived_and_put_right_the_m
 ) -> None:
     """21 December, job:deep: the book not the broker's on PARTIAL and STRAND days. Each fault is
     its own scenario, met on any begun line's order, so no day of two buys is waited for: both
-    are lived in one short world and kept; with the morning's repair refused both are red."""
+    are lived in one short world and kept; with the morning's repair refused both are red.
+    World 2: with the five's stops never raised, world 1 meets only the part-filled buy."""
     events = (
         (simcity_incidents.PART_FILLED, simcity_incidents.part_filled),
         (simcity_incidents.STRANDED, simcity_incidents.stranded),
     )
     monkeypatch.setattr(simcity, "MORNINGS", events)
     monkeypatch.setattr(simcity, "eventful", lambda rng, *_: rng.randrange(10**9) < 0)
-    kept = simcity.run(tmp_path / "kept", SHORT, ROOM, RATES, NOW, (1,))
+    kept = simcity.run(tmp_path / "kept", SHORT, ROOM, RATES, NOW, (2,))
     for words, _ in events:
         assert words in kept.census["day.run"]
         assert words not in str(kept.broken)
     monkeypatch.setattr(simcity_incidents, "put_right", lambda *_a: ("nothing put right: x",))
-    red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1,))
+    red = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (2,))
     for words, _ in events:
         assert words in str(red.broken)
