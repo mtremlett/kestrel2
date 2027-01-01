@@ -1,4 +1,4 @@
-- [ ] **URGENT Two paper-desk readings that nothing runs are cut, and the older proofs that leaned on them now prove what the desk does run** Part of RB-1209.
+- [x] **URGENT Two paper-desk readings that nothing runs are cut, and the older proofs that leaned on them now prove what the desk does run** Part of RB-1209.
   Deletes: no test
   Must be true: the unused builder of a reviewed trade from a round trip and the unused reading of when an order test last finished clean are gone; no behaviour, guard or message changes and no ceiling is raised.
   Seen failing: 1 January 2027, both are still there and a search of the desk, the lab and the runner finds them called by tests only.
