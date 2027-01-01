@@ -21,10 +21,16 @@ from lab.grid_zscore import Mask
 #: How near, in RSI points times per cent, a floating comparison must be to be called unsure.
 _GAP_DOUBT = 1e-7
 
-_LENGTHS = [7, 8, 9, 10, 11, 13, 15, 17, 19, 21]
 #: the two-length family's wave (`search_waves`), neighbours a tenth or more apart
 STOCHASTIC_WAVES = {
-    "stoch_rsi_two_lengths": {"values": [_LENGTHS, [10, 20, 30], [70, 80, 90], _LENGTHS]},
+    "stoch_rsi_two_lengths": {
+        "values": [
+            [7, 8, 9, 10, 11, 13, 15, 17, 19, 21],
+            [10, 20, 30],
+            [70, 80, 90],
+            [7, 8, 9, 10, 11, 13, 15, 17, 19, 21],
+        ]
+    },
 }
 
 
