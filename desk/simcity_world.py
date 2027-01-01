@@ -98,6 +98,16 @@ class _Life:
         self.owing = set[str]()  #: scenarios drawn, not lived yet: owed until lived
         self.planted = planted  #: a weekend's deliberate break: the promise's name, made wrong
         self.stopped = ""  #: the day the desk said it could not go on, and its words
+        self.morn = self.lies()  #: how each line lay as the last morning ended, or at first
+
+    def lies(self) -> dict[str, tuple[object, ...]]:
+        """HOW EACH NAME LIES, a line's or a stranger's: its shares, each side's resting stop, its
+        bars and its rate. What is changed of it before the day runs is a scenario's touch."""
+        door, lines = self.pretend, {x.symbol: x for x in self.market}
+        held, own, zoo = dict(door.holdings()), door.resting_stops(), door.resting_stops(True)
+        lie = {s: (held.get(s), own.get(s), zoo.get(s)) for s in {*lines, *held, *own, *zoo}}
+        priced = {s: (self.market[x], self.rates.get(x.currency)) for s, x in lines.items()}
+        return {s: (*at, priced.get(s)) for s, at in lie.items()}
 
     def begun(self, on: date) -> list[Line]:
         """The lines with a bar before the day, by name: the only lines a scenario may choose."""
@@ -121,7 +131,7 @@ class _Life:
     def live(self, on: date) -> day.Record:
         """One day whole, and its record."""
         scenario, door = self.census.scenario, self.pretend
-        buys, hit = door.bought.copy(), door.hit.copy()
+        buys, hit, lay = door.bought.copy(), door.hit.copy(), self.lies()
         record = self.attempt(on)
         end = datetime.combine(on, time.max, UTC)  #: the day lived, its operator lifts a gap halt
         called = [h for h in halt.in_force(self.desk) if h.by == halt.GAP_CALLER]
@@ -153,15 +163,19 @@ class _Life:
         from desk.simcity import DAY
 
         drawn = "" if (scenario or DAY) == DAY else scenario or ""
-        met = {(s, f.name) for s, f in door.hit - hit if f and ours and s in (apart or {s})}
-        itself = ", ".join(sorted({f for _, f in met})) or drawn
-        own_cause = {s: ", ".join(sorted(f for x, f in met if x == s)) or drawn for s in apart}
+        its = {s: drawn if lay.get(s) != self.morn.get(s) else "" for s in apart}  #: it touched
+        #: every fill is read before the two are compared: no fault leaves the shares apart
+        can = {s for s in apart if held.get(s) == mine.get(s)}
+        met = {(s, f.name) for s, f in door.hit - hit if f and ours and (s in can or not apart)}
+        whole = drawn if not apart or any(its.values()) else ""  #: the day's, with no fault met
+        itself = ", ".join(sorted({f for _, f in met})) or whole
+        own_cause = {s: ", ".join(sorted(f for x, f in met if x == s)) or its[s] for s in apart}
         self.open += tuple(Planted(k, s, on) for s, k in sorted(own_cause.items()) if k)
         blocked = {s for _, s, _ in self.open if (s, on) not in door._bars or f"-{s}-" in gaps}
         self.open, kept = carried(self.open, on, apart, blocked)
         kept = excused(kept, {s for s in apart if not own_cause[s]}, held, mine)
         cause = (itself or kept) if kept or all(own_cause.values()) else ""  #: none left out
-        self.caused.append(cause or scenario or "")
+        self.caused.append(cause or (DAY if drawn else scenario or ""))  #: none: a plain day's
         self.records.append(record)
         return record
 
@@ -257,6 +271,7 @@ def morning(life: _Life, on: date) -> None:
         life.census.now(scenario)
         refused = any(UNRESTED in words or words.startswith(NOT_DONE) for words in said)
         life.promise("what the morning's repair is asked to put right it puts right", not refused)
+    life.morn = life.lies()
 
 
 def put_right(life: _Life, on: date) -> tuple[str, ...]:

@@ -23,6 +23,7 @@ from desk.lines import Line
 from desk.orders import Sale, Settings, atr, is_zoo, stop_under
 from desk.store import Bar
 from desk.store_parts import astray
+from desk.strategy import STRATEGIES
 
 T = TypeVar("T")
 STOPS_FILE = "stops-owed.txt"  #: one line a change: the day, owed or done, the venue
@@ -40,7 +41,7 @@ ASKING_SECONDS = 300.0
 DESK_SIDE = 0  #: Broker.sides lists the desk's stops first, the zoo's second
 #: STP-03: (close over the buy, share of the open gain the stop holds): half at 5% up, 3/4 at 10%
 LOCKS = ((Decimal("1.05"), Decimal("0.5")), (Decimal("1.10"), Decimal("0.75")))
-#: money-take-profit-thirds: a third of a desk buy sells at each of these many R over its buy price
+#: money-take-profit-thirds: a third of a buy outside the five sells at each of these R over it
 THIRDS = (("tp1", 1), ("tp2", 2))
 #: how moving one line's stop can fail: the link lost or the broker silent (OSError), no one stop
 #: there to move (ValueError), the new stop refused, the old one's cancel refused (desk/placing.py)
@@ -85,6 +86,12 @@ def locked(at: Decimal, close: Decimal) -> Decimal | None:
     below 5%. Always under the close, so a stop there never sells the holding at once."""
     share = next((part for times, part in reversed(LOCKS) if close >= at * times), None)
     return None if share is None else (at + share * (close - at)).quantize(PLACES, ROUND_FLOOR)
+
+
+def _own_exit(order_id: str) -> bool:
+    """Whether the buy is one of the five's: it leaves by its rule's own sell or its first stop, so
+    its stop is never trailed and no third of it is sold (his 22 Dec: run them faithfully)."""
+    return any(word in STRATEGIES for word in order_id.split("-")[1:2])
 
 
 def _trail(line: Line, seen: Sequence[Bar], entered: date, at: Decimal) -> Decimal | None:
@@ -153,7 +160,7 @@ def _due(
         was = kept.get(name := f"{order_id}-stop")
         line = named[symbol]
         seen = bars.get(line, ())
-        trail = _trail(line, seen, entered, at)
+        trail = None if _own_exit(order_id) else _trail(line, seen, entered, at)
         fresh = not seen or entered >= seen[-1].day
         under = _level(name, line, at, was)
         if (
@@ -378,8 +385,8 @@ def _profits(
     tell: book.Tell | None,
     lost: Lost,
 ) -> None:
-    """money-take-profit-thirds: a desk buy sells a third at +1R and another at +2R over its buy
-    price (R: the buy price less the first stop the desk rested, kept as `<id>-risk` the first
+    """money-take-profit-thirds: a buy outside the five sells a third at +1R and one at +2R over its
+    buy price (R: the buy price less the first stop the desk rested, kept as `<id>-risk` the first
     time the buy is seen), each sale once by its id; once the first third is sold the rest's stop
     is raised to the buy price, marked `<id>-trail` so it is never lowered. Each sale is judged by
     the closes up to the session `day` it is dated (the round's decision session) and goes by the
@@ -392,7 +399,7 @@ def _profits(
         closed = [bar for bar in bars.get(named[symbol], ()) if bar.day <= day]
         if book.kind(order_id) != "desk" or not closed or closed[-1].day < entered:
             continue
-        if order_id.split("-")[1:2] == [balanced.BALANCED_WORD]:  #: kept whole
+        if _own_exit(order_id) or order_id.split("-")[1:2] == [balanced.BALANCED_WORD]:  #: whole
             continue
         if (risk := kept.get(f"{order_id}-risk")) is None:
             words = f"{order_id}-tp1: no first stop to measure R by: no profit taken"
@@ -518,9 +525,9 @@ def move(
     moves nothing. The stop moved is the side's of the buy (zoo or desk). A held line not in
     `lines` is one fault on the round's answers (_unlisted); a line whose side rests no stop of
     its own (IDTL, 4 Dec: the other side's guarded it) is left to the day's list (day._bare);
-    either way every other line still moves. A desk buy's stop also ratchets to the
-    chandelier of the `bars` given (never lower than the stop resting). Given the `settings`
-    too (and the round's answers, `round_`, to add each sale's to), a desk buy also takes its
+    either way every other line still moves. A buy of the five keeps its first stop and its shares
+    (_own_exit). Any other's ratchets to the `bars`' chandelier, never down. Given the `settings`
+    too (and the round's answers, `round_`, to add each sale's to), such a buy also takes its
     profit in thirds (_profits) while `selling`, its sales dated the session `day` decided on, a
     disagreement at the broker told by `tell`. R is kept before a stop rises to the trail, so a
     buy held before its R was first kept still has its first stop to measure R by.
