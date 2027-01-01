@@ -644,3 +644,16 @@ folder of its own, `archive/again/<moment>` (chosen). A copy refused at the firs
 no last session is asked once more too. The ruling handed again under his standing ruling "always
 go with recommended" ("held back: data-quality-broker-silence waits on operator"): already met on
 main (pattern 15 names `desk/backfill.py`); nothing reopened.
+
+## RB-854: a stretch given whole that leaves and comes back over three times (data-stretch-given-whole-that-comes-back-is-refused)
+Ruling taken under his standing ruling "always go with recommended". Options: refuse every
+day of such a stretch (chosen), or keep the stretch and name it as a fault. Refused, because the
+store must not hold a price in the wrong unit; the stretch is named as a fault, nothing is made up.
+Rule (`desk/bars_parts.py`, `over_given` and `_stretch`): a run of days in one unit (each within
+three times of the next) in one write is refused when it is over three times off the day before
+it, comes back to within three times of that day, has an excused day (split, move, requote) on
+neither end, and has fewer days than the rest of the write. Excused days and closes of zero or
+less end a run. A lone bad day is judged as before. Seen failing at 5cda29b26: the nine-day
+stretch kept all nine (`test_a_stretch_given_whole_that_leaves_and_comes_back_over_three_times_is_never_kept`,
+case `nine`). Not covered, left to the row: a stretch at the very start of a line, and days
+already held.

@@ -241,8 +241,43 @@ def over_given(order: Sequence[tuple[int, Decimal, bool]], at: int, close: Decim
     """Is `close` over three times, or under a third, of every day given either side of `at`
     in the same write (ascending (day, close, excused))? A close of zero or less is another
     fault's. A neighbour that is excused (a split, move or requote day) is not counted, nor is
-    any day beyond it. None counted: not judged."""
+    any day beyond it. None counted: not judged. Or the day is in a stretch given whole: a run
+    of days in one unit, each over three times off the day before the run, that comes back to
+    within three times of it, with fewer days than the rest of the write (RB-854)."""
     i = bisect_left(order, (at,))
-    after = i + 1 if i < len(order) and order[i][0] == at else i
+    found = i < len(order) and order[i][0] == at
+    after = i + 1 if found else i
     beside = [order[j][1] for j in (i - 1, after) if 0 <= j < len(order) and not order[j][2]]
-    return close > 0 and bool(beside) and all(not c / LEAP <= close <= c * LEAP for c in beside)
+    if close > 0 and beside and all(not c / LEAP <= close <= c * LEAP for c in beside):
+        return True
+    return found and _stretch(order, i)
+
+
+def _stretch(order: Sequence[tuple[int, Decimal, bool]], i: int) -> bool:
+    """Is the day at index i in a run of days in one unit (each within three times of the next)
+    that leaves the day before it by over three times, comes back to within three times of that
+    day, and is fewer days than the rest of the write? Excused days and closes of zero or less
+    end a run, and a run with no day either side of it is not judged."""
+
+    def usable(j: int) -> bool:
+        return 0 <= j < len(order) and not order[j][2] and order[j][1] > 0
+
+    def alike(c: Decimal, other: Decimal) -> bool:
+        return other / LEAP <= c <= other * LEAP
+
+    if not usable(i):
+        return False
+    low, high = i, i
+    while usable(low - 1) and alike(order[low - 1][1], order[low][1]):
+        low -= 1
+    while usable(high + 1) and alike(order[high][1], order[high + 1][1]):
+        high += 1
+    if not (usable(low - 1) and usable(high + 1)):
+        return False
+    run = [order[j][1] for j in range(low, high + 1)]
+    before, after_run = order[low - 1][1], order[high + 1][1]
+    return (
+        all(not alike(c, before) for c in run)
+        and alike(after_run, before)
+        and len(run) < len(order) - len(run)
+    )
