@@ -4,7 +4,7 @@ where its moves agree with the broker's own prices."""
 from __future__ import annotations
 
 import itertools
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
@@ -19,6 +19,13 @@ from desk.store import Bar
 def plain_of(twin: Line) -> tuple[str, str]:
     """The line a copy with dividends in is of: its symbol and venue."""
     return twin.symbol.removesuffix(TAG), twin.venue
+
+
+def paying(listed: Iterable[Line]) -> tuple[Line, ...]:
+    """Each London fund that pays, again with dividends in; of two listings the later is taken."""
+    pays = ("ISF", "VUSA", "EQQQ", "IDTL", "IGLT")
+    held = {ln.symbol: ln for ln in listed if ln.venue == "LSE" and ln.symbol in pays}
+    return tuple(replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in held.values())
 
 
 #: A day's move may differ from the broker's by this much (rounding); a dividend adds up to a tenth.
