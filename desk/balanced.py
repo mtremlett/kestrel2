@@ -16,9 +16,17 @@ from decimal import Decimal
 from functools import cache, partial
 from pathlib import Path
 
-from desk import book, venues
+from desk import book, halt, venues
 from desk.broker import Broker, Disconnected
-from desk.day_parts import _due, _watch, closed_age, restart, standing
+from desk.day_parts import (
+    RULE_UNANSWERED,
+    _due,
+    _watch,
+    closed_age,
+    records,
+    restart,
+    standing,
+)
 from desk.day_send import _answer, _send, resting, resting_since, rule_refusal, sold_refusal
 from desk.halt import Blocker
 from desk.lines import TRADED, Line
@@ -182,15 +190,27 @@ def _asked(
     back: _Back,
 ) -> book.Sent:
     """One order through the one send, under every check of its gate. After a big fall a buy, never
-    a sale, asks the restart rule (back) as the desk's own do; one that cannot be read refuses."""
+    a sale, asks the restart rule (back) as the desk's own do; one that cannot be read refuses,
+    and so does a newest record with no profit (_blank)."""
     (day, tell), (saved, rates), line = told, read, order.line
-    if isinstance(again := back() if isinstance(order, Order) else None, str):
-        why = f"{order.order_id}: no buy after a big fall, {again}"
+    again = back() if isinstance(order, Order) else None
+    blank = _blank(root) if isinstance(order, Order) else None
+    if isinstance(again, str) or blank:
+        why = f"no buy after a big fall, {again}" if isinstance(again, str) else blank
+        why = f"{order.order_id}: {why}: {RULE_UNANSWERED}"
         return book.Sent(order.order_id, 0, why, Blocker.GATE)
     pounds, moves = _watch(root, saved, rates, line.symbol)
     stands = replace(standing(root, day), restart=again)
     traded = traded_value(saved[line], rates[line.currency])
     return _send(root, broker, order, settings, tell, stands, pounds, moves, sent, traded)
+
+
+def _blank(root: Path) -> str | None:
+    """The holding's own refusal: the newest record has neither a profit nor the desk's side."""
+    last = records(root)[-1:]
+    if not last or last[0].profit is not None or last[0].own is not None:
+        return None
+    return f"no buy, the record of {last[0].day} has no profit"
 
 
 def _sold_since(root: Path, since: date) -> set[str]:
@@ -268,8 +288,9 @@ def _reset(
 
 def _owed(root: Path, days: tuple[date, date]) -> set[str]:
     """The lines due a re-set today: on the month's first session all four; later those held at the
-    month end whose re-set that first session the order cap put off (CARRIED on its chain), none of
-    whose shares the holding has done since."""
+    month end whose re-set that first session the order cap put off (CARRIED on its chain) or the
+    restart rule could not answer (RULE_UNANSWERED on its list), none of whose shares the holding
+    has done since."""
     day, last = days
     if last.month != day.month:
         return {ln.symbol for ln in BALANCED_LINES}
@@ -282,6 +303,14 @@ def _owed(root: Path, days: tuple[date, date]) -> set[str]:
         for x in book.links(root)
         if (x.strategy, x.session, x.blocker) == (BALANCED_WORD, eve, Blocker.CARRIED.name)
     }
+    first = venues.sessions(BALANCED_LINES[0].venue, end + timedelta(days=1), day)[0]
+    if (root / halt.BLOCKED / f"{first}.csv").exists():  #: none: nothing was refused
+        off |= {
+            b.order_id.split("-")[2]
+            for b in halt.morning(root, first)[Blocker.GATE]
+            if b.order_id.startswith(f"{eve:%Y%m%d}-{BALANCED_WORD}-")
+            and RULE_UNANSWERED in b.reason
+        }
     off -= {f.symbol for f in mine if f.day > end}
     return {s for s in off if sum(n for held, n in before if held == s) > 0}
 

@@ -465,9 +465,8 @@ def command(
             raise Refused(f"{symbol}: lacks {len(lacks)} sessions, the first {lacks[0]}")
     month_end = only is not None and only.endswith(AT_MONTH_ENDS_TAIL)
     try:
-        board = rows(
-            lambda x: whole[x.symbol], lines, judged, tries, store, only=only, keep=keep, take=take
-        )
+        served = RUNG_FILES["command"].Whole(whole, door)
+        board = rows(served, lines, judged, tries, store, only=only, keep=keep, take=take)
         return (*board, f"{only}: {KEPT_APART}") if month_end else board
     except ValueError as why:  #: a fund the readers leave out, or too short a history
         raise Refused(str(why)) from why
