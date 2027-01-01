@@ -1,4 +1,4 @@
-- [ ] **URGENT One command keeps the frozen strategies' positions to a file and compares two such files**
+- [x] **URGENT One command keeps the frozen strategies' positions to a file and compares two such files**
   Row RB-984.
   Must be true: the comparing module has its own command with two forms. "keep FILE" reads every row named in the frozen batch through the board's own reading of that row, from the sealed daily prices, and writes the record of each row's positions on every session up to the last sealed one and never after it, named with one digest of all the bars served. "compare BEFORE AFTER" reads two such files and says for each row: the same, moved from its first differing session (a new try), or in one file alone. Two files made on different bars are refused and the command ends as a failure.
   Seen failing: 1 January 2027, the module holds the two inner steps alone: it has no command, reads no row, writes no file and nothing calls it.
