@@ -159,17 +159,17 @@ class _Life:
         named = odd and held == stopped == mine
         self.promise("no line is named on a day the book is the broker's", not named)
         apart = {m.partition(":")[0] for m in record.mismatches}
-        ours = not (apart and apart <= adopted and excused("x", apart, held, mine))  #: no stranger
+        #: every fill is read before the two are compared: no fault, price or rate brings shares
+        moved = {s for s in apart if s in adopted or held.get(s) != mine.get(s)}
         from desk.simcity import DAY
 
         drawn = "" if (scenario or DAY) == DAY else scenario or ""
-        its = {s: drawn if lay.get(s) != self.morn.get(s) else "" for s in apart}  #: it touched
-        #: every fill is read before the two are compared: no fault leaves the shares apart
-        can = {s for s in apart if held.get(s) == mine.get(s)}
-        met = {(s, f.name) for s, f in door.hit - hit if f and ours and (s in can or not apart)}
+        part = {s: slice(1 if s in moved else None) for s in apart}  #: its shares alone, or any
+        its = {s: drawn for s, n in part.items() if lay.get(s, ())[n] != self.morn.get(s, ())[n]}
+        met = {(s, f.name) for s, f in door.hit - hit if f and (s in apart - moved or not apart)}
         whole = drawn if not apart or any(its.values()) else ""  #: the day's, with no fault met
         itself = ", ".join(sorted({f for _, f in met})) or whole
-        own_cause = {s: ", ".join(sorted(f for x, f in met if x == s)) or its[s] for s in apart}
+        own_cause = {s: ", ".join(sorted(f for x, f in met if x == s)) or its.get(s) for s in apart}
         self.open += tuple(Planted(k, s, on) for s, k in sorted(own_cause.items()) if k)
         blocked = {s for _, s, _ in self.open if (s, on) not in door._bars or f"-{s}-" in gaps}
         self.open, kept = carried(self.open, on, apart, blocked)
