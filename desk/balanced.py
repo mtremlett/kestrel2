@@ -3,7 +3,8 @@ full, on paper, no borrowing). The pot's free cash is shared between the four, e
 one over its yearly swing over the last 252 trading days, read only from the closes up to the last
 month end (_aims). Each line not held is then bought once, through the desk's one send (trade,
 RB-1008). On the month's first session the lines held are first re-set to their aims, sales
-before buys (_reset, RB-1011); a line sold since the month end waits for the next one.
+before buys (_reset, RB-1011), one the day's order cap put off owed on the month's later days
+(_owed, RB-1253); a line sold since the month end waits for the next one.
 equal_risk_shares is the older risk-capped sizing, kept for the replay (lab)."""
 
 from __future__ import annotations
@@ -225,11 +226,11 @@ def _reset(
     back: _Back,
 ) -> None:
     """THE MONTH-END RE-SET of the lines held (month_end_reset), priced at the month-end close,
-    each through the one send; a line not held is the daily buy's. A line bought today, or with a
-    buy still working, is left alone. Aims that cannot be had are named by
-    the daily buy, which reads them next; a link lost here is its caller's."""
+    each through the one send, of the lines due it (_owed); a line not held is the daily buy's, and
+    one bought today or with a buy still working is left alone. Aims that cannot be had are named
+    by the daily buy, which reads them next; a link lost here is its caller's."""
     day, eve = days
-    if eve.month == day.month:  #: not the month's first session
+    if not (due := _owed(root, days)):
         return
     late = resting(root, broker, day)
     aims = _aims(root, saved, rates, days, settings, book.working(root, broker, day), every=True)
@@ -237,7 +238,9 @@ def _reset(
         return
     own = book.own(root, book.positions(root), book.Side.DESK)
     new = {f.symbol for f in book.fills(root) if f.quantity > 0 and f.day == day}  #: sized today
-    mine = {s: own[s] for s in aims if own.get(s, 0) > 0 and s not in late and s not in new}
+    mine = {
+        s: own[s] for s in aims if s in due and own.get(s, 0) > 0 and s not in late and s not in new
+    }
     lines = {ln.symbol: ln for ln in BALANCED_LINES}
     price = {s: _close(saved[lines[s]], day) * rates[lines[s].currency] for s in aims}
     aim = {s: aims[s][0] for s in mine}
@@ -258,10 +261,29 @@ def _reset(
             )
         )
         if not isinstance(answer, book.Sent):
-            told = day, tell
-            answer = _asked(root, broker, told, answer, (saved, rates), sent, settings, back)
+            answer = _asked(root, broker, (day, tell), answer, (saved, rates), sent, settings, back)
         sent.append(_answer(root, day, answer))
         book.chain(root, made, answer)
+
+
+def _owed(root: Path, days: tuple[date, date]) -> set[str]:
+    """The lines due a re-set today: on the month's first session all four; later those held at the
+    month end whose re-set that first session the order cap put off (CARRIED on its chain), none of
+    whose shares the holding has done since."""
+    day, last = days
+    if last.month != day.month:
+        return {ln.symbol for ln in BALANCED_LINES}
+    end = _month_end(day)
+    eve = venues.sessions(BALANCED_LINES[0].venue, end - timedelta(days=14), end)[-1]
+    mine = [f for f in book.fills(root) if strategy_of(f.order_id) == BALANCED_WORD]
+    before = [(f.symbol, f.quantity) for f in mine if f.day <= end]
+    off = {
+        x.symbol
+        for x in book.links(root)
+        if (x.strategy, x.session, x.blocker) == (BALANCED_WORD, eve, Blocker.CARRIED.name)
+    }
+    off -= {f.symbol for f in mine if f.day > end}
+    return {s for s in off if sum(n for held, n in before if held == s) > 0}
 
 
 def _close(bars: Sequence[Bar], day: date) -> Decimal:
