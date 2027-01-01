@@ -205,8 +205,7 @@ def send(
     shares agree; every other line trades. Kill switch on: nothing is sent; a halt: no buy. Every
     refusal names its blocker (Stopped). A place that fails unknown pulls the kill switch; one that
     disagrees halts buying and is told (tell). The gate refuses a buy past a limit given (None
-    checks nothing, save on the desk's own buy by the day's send: _all_given). Ten orders in the
-    last minute, given or kept by the send, hold the next."""
+    checks nothing, save the day's send: _all_given). Ten orders in a minute hold the next."""
     path = root / "sent_moments.csv"
     held = _held(order, _moments(path) if sent is None and now else sent, now)
     judged = partial(collect, lines=(*TRADED, order.line), settings=settings, tell=tell)
@@ -231,8 +230,7 @@ def send(
         judged(root, broker)  #: a stop sold on its buy's day
     except Disconnected as lost:  #: placed and answered: the next send's collect judges its gap
         why = str(lost)
-    blocker = None if why is None else Blocker.BROKER
-    return Sent(order.order_id, filled, why, blocker, sale=gone)
+    return Sent(order.order_id, filled, why, None if why is None else Blocker.BROKER, sale=gone)
 
 
 def _gone(order: Order | Sale, filled: int, said: str) -> Sale | None:
@@ -347,9 +345,13 @@ def working(root: Path, broker: Broker, day: date) -> dict[str, Decimal]:
 
 
 def _all_given(order: Order, settings: Settings, limits: Limits) -> None:
-    """Refuses a buy of the desk's own, marked with its one pot by the day's send, that lacks an
-    input a limit needs (RB-789), naming each; one given but empty is given; the other sides' go."""
-    if settings.pot is None or side_of(order.order_id) is not Side.DESK:
+    """Refuses a buy the day's send marked with its one pot, the desk's own or a ticket's, lacking
+    an input a limit needs (RB-789), naming each; an empty one is given. Exempt: the zoo's, one
+    share whose lines move together by design; an incubating rule's, none on, its capital untold."""
+    from desk.ticket_answers import FRONT  #: it imports this module
+
+    ours = side_of(order.order_id) is Side.DESK or f"-{FRONT}" in order.order_id
+    if settings.pot is None or not ours:
         return
     given = (*limits, order.aged)
     if left := ", ".join(s for s, x in zip(LIMITS_SAID, given, strict=True) if x is None):
@@ -438,9 +440,8 @@ def _unfound(
     root: Path, broker: Broker, line: Line, judged: Callable[[Path, Broker], None] | None
 ) -> str:
     """Why the line is not found as the book has it: nothing ("") only when a read that COMPLETED
-    finds the book the broker's on it, every share under its stop. A read that cannot finish is
-    said, never taken as agreement (fail safe, B1): the switch is then pulled. The read takes the
-    fills by the send's own collect (judged), so a stop sold past the gap limit halts buying."""
+    finds the book the broker's on it, every share under its stop. One that cannot finish is said,
+    never taken as agreement (B1). The send's own collect (judged) reads the fills: a gap halts."""
     try:
         differ = _compare(root, broker, collecting=judged)[1]
     except Exception as lost:  # noqa: BLE001 - fail safe: a line not read is not as found; said
@@ -590,8 +591,7 @@ def reckon(
 ) -> Reckoning:
     """The book, the lines that differ, those whose shares do, the stops that do: one reading.
     Given a day, its differing lines also name the strangers the desk met on it (adopted): that
-    day's book was not the broker's this morning, whatever the sale did.
-    beside is another book's holdings (_compare)."""
+    day's book was not the broker's this morning, whatever the sale did. beside: as _compare's."""
     held, differ, unsure, stops = _compare(root, broker, beside)
     return held, tuple(sorted({*differ, *adopted(root, on)})), unsure, stops
 

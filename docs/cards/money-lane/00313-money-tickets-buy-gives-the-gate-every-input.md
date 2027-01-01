@@ -1,4 +1,4 @@
-- [ ] **URGENT A judged strategy's ticket is bought only when the gate was given every input the desk's own buy gives; one without is refused by name** Root-blocker row RB-789, the tickets' half.
+- [x] **URGENT A judged strategy's ticket is bought only when the gate was given every input the desk's own buy gives; one without is refused by name** Root-blocker row RB-789, the tickets' half.
   Why: a ticket's buy gives the gate neither the pounds each market controls nor the daily moves, so the one-market cap and the check on lines that move together are skipped in silence. A live price whose age was lost is bought on as fresh.
   Must be true:
   - it gives both from the same function the desk's own buys read, asked afresh at each buy, never a copy;
