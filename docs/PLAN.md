@@ -1178,7 +1178,7 @@ check moved onto the money lane's one comparison (`book.differences`, R-PAPER-1,
       {id: paper-review-marks-a-buy-dearer-than-the-model; outcome: fl; goal: enabler; files: desk/trade_review.py, desk/running_reviews.py, tests/unit/test_trade_review_cost.py; evidence: his-2026-12-25; check: tests/unit/test_trade_review_cost.py::test_a_winner_bought_dearer_than_the_model_is_broken_for_cost_and_one_inside_it_is_kept}
 - [x] **The day's order test sends an order that cannot fill and cancels it, so a cancel is proven on the paper account every week**
       {id: paper-order-test-proves-a-cancel-by-rota; outcome: fl; goal: FL; files: desk/conformance_parts.py, tests/unit/test_conformance_cancel_rota.py; evidence: his-2026-12-28; check: tests/unit/test_conformance_cancel_rota.py::test_within_five_sessions_the_unseeded_order_test_sends_a_limit_it_then_cancels}
-- [ ] **A closed trade bought when the desk already held as many lines as it may is told as broken** Part of RB-795.
+- [x] **A closed trade bought when the desk already held as many lines as it may is told as broken** Part of RB-795.
   Must be true: a trade whose buy opened a line while the desk already held its full number of other lines is told as broken, naming that limit, even when it made money, and the week's count takes it as broken; lines already sold by then, and the test trades' own lines, do not count.
   Seen failing: 29 Dec 2026, on main a winner bought as one line too many is told as rules kept, for no closed trade is ever held against the number of lines the desk may hold.
   Done when: the test closes a winner bought on top of a full set of lines and sees it broken for that limit, and one bought with room to spare kept.
