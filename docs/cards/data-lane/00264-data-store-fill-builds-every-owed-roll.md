@@ -1,0 +1,8 @@
+- [ ] **The store fill builds every longer bar it already owes, even when its asks fill the batch** Its row RB-1249: the store fill builds bars from held bars only after asking the broker, and only for lines that fit the ask limit, so many are never built. Cause of job-store-hot-red2-652991661. Must be true: a bar the desk can build from bars it already holds is built in the same store batch, however much the broker is asked. Seen failing: on 1 Jan 2027 the store check was red twice running with 5989 of 34001 held cells short, 5859 of them in the spans the store fill can build itself. Done when: the named test shows a line owed only a built weekly bar getting it in a batch whose asks overfill its page limit and use all its time.
+      How: make the owed rolls, which ask the broker nothing, before the fetch and outside the page cut, in at most half the batch's time, so the asks keep the rest; lines the fetch writes are still rolled after it. A slow roll still rests its line, and one made before the fetch does not end the asking. Keep each function under its cap. Measured on main: 5859 short cells in 1h, 4h, 2m, 10m and 1wk (2594, 2507, 373, 374, 11) at 8839c576. Target: under 1000, read in the store check on 2027-01-08; if the figure has not fallen the change is taken out. goal: FL
+      {id: data-store-fill-builds-every-owed-roll; outcome: fl; goal: FL; files: desk/store_fill.py, tests/unit/test_store_fill.py; evidence: job-store-hot; check: tests/unit/test_store_fill.py::test_a_roll_owed_is_made_though_the_asks_overfill_the_batch_and_use_all_its_time;
+      row: RB-1249;
+      priority: normal;
+      risk: code;
+      size: S;
+      model: sonnet}
