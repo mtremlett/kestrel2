@@ -128,6 +128,7 @@
 "lab/block_own_near_high.py" = "the old house code's switch on the year's high, in a file of its own: a buy on a close within pct per cent of the n-bar high, today's in, and a sell on one further under it"
 "lab/block_own_quiet_third_fall.py" = "a third down day running on the least volume in n days (g2239's page), in a file of its own: a buy on that close, nothing before n days or with a day of no volume among them"
 "lab/block_own_z_dip.py" = "the old house code's 60-day z-score dip (g616), in a file of its own: a buy on the bar the close first falls under its average by z deviations, none where either day has no score"
+"lab/block_own_luk_pullback.py" = "our reading of a pullback buy after Martin Luk, in a file of its own: a buy on a dip under the n-day average closed back over it in a rising stack, a sale under the 9-day average or the signal day's low"
 "lab/block_own_vwma.py" = "the 50-day volume-weighted average crossing the 70-day plain one (g1373), in a file of its own: a buy on the cross up and a sell on the cross down, a day with no volume giving no reading"
 "lab/block_own_macd_signal.py" = "the MACD line against its signal line (g289), in a file of its own: a buy the day the line goes over its signal and a sale on any day it is under it, nothing before both are known"
 "lab/block_own_week_vwap.py" = "the old house code's week dip buy, in a file of its own: a buy on the first close pct per cent under the week's average paid price, the day before not being one"
