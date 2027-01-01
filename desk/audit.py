@@ -33,7 +33,7 @@ from desk import (
     store_scope,
     venues,
 )
-from desk.bars import DAILY, EPOCH, FIVE, LIVE, WAIT, checked, daily, files, five
+from desk.bars import DAILY, EPOCH, FIVE, HISTORY, LIVE, WAIT, checked, daily, files, five
 from desk.bars_parts import named as store_wait
 from desk.collector import prices
 from desk.lines import LINES, Line
@@ -289,25 +289,35 @@ def _fingerprint(path: Path, venue: str, symbol: str, span: str) -> list[Any]:
         return [*db.execute(_PRINT, (venue, symbol, read)).fetchone(), own]
 
 
+def _holders(path: Path) -> dict[tuple[str, str, str], set[str]]:
+    """Each line and span the two databases list, with the names of the databases that list it:
+    a five-minute line held in both is one key, so it is judged and counted once."""
+    holders: dict[tuple[str, str, str], set[str]] = {}
+    for file in files(path).values():
+        with (
+            store_wait(file, WAIT),
+            closing(sqlite3.connect(f"{file.as_uri()}?mode=ro", uri=True, timeout=WAIT)) as held,
+        ):
+            for key in held.execute("SELECT venue, symbol, span FROM held ORDER BY 1, 2, 3"):
+                holders.setdefault(key, set()).add(file.name)
+    return holders
+
+
 def audit(path: Path, stop: Callable[[], bool] = lambda: False) -> str:
     """Every line and ticker the store (its short database at path) holds, re-judged: one line of
     counts and faults by kind, the worst three named. Once `stop()` is true no further line is
     judged: the answers kept stay kept, and the line says how many are not yet answered. A line
     whose rows, facts and rules' code stand as the last audit left them is not read again:
     its counts and faults are kept beside the store, in `audit_lines.json`."""
-    keys: list[tuple[str, str, str]] = []
-    for file in files(path).values():
-        with (
-            store_wait(file, WAIT),
-            closing(sqlite3.connect(f"{file.as_uri()}?mode=ro", uri=True, timeout=WAIT)) as held,
-        ):
-            keys += held.execute("SELECT venue, symbol, span FROM held ORDER BY 1, 2, 3")
+    holders = _holders(path)
     memory, rules = path.with_name("audit_lines.json"), _rules()
     kept = _recalled(memory, rules)
     refusals = _refusals(path)
     total, kinds, worst, judged = 0, Counter[str](), Counter[str](), 0
+    by_db: Counter[str] = Counter()
     skipped = unanswered = older = 0
-    for venue, symbol, span in keys:
+    for (venue, symbol, span), names in holders.items():
+        held_in = " and ".join(n for n in (LIVE, HISTORY) if n in names)
         skipped += (unjudged := span not in (DAILY, FIVE))
         if unjudged and venue in venues.RULES:  # told, never judged: nothing of it is read
             continue
@@ -325,15 +335,17 @@ def audit(path: Path, stop: Callable[[], bool] = lambda: False) -> str:
         _, count, found, before = kept[name]
         total, older = total + count, older + before
         kinds.update(re.sub(r"\s+", " ", re.sub(r"[\d.:-]+", "", what)).strip() for what in found)
+        by_db[held_in] += len(found)
         worst[f"{symbol} on {venue} ({span})"] = len(found)
     _keep(memory, rules, kept)
     named = ", ".join(f"{k} {n}" for k, n in worst.most_common(3) if n) or "none"
     by_kind = "; ".join(f"{n} {k}" for k, n in kinds.most_common()) or "none"
+    by_holder = "; ".join(f"{k} {n}" for k, n in by_db.most_common() if n) or "none"
     left = f"; {unanswered} lines not yet answered: NOT A WHOLE AUDIT" if unanswered else ""
     return (
-        f"bars audit: {len(keys)} lines, {total} bars, {sum(kinds.values())} faults"
-        f" ({by_kind}); worst: {named}; {older} bars older than the calendar;"
-        f" {skipped} lines not audited{left}"
+        f"bars audit: {len(holders)} lines, {total} bars, {sum(kinds.values())} faults"
+        f" ({by_kind}); worst: {named}; faults on the lines held in {by_holder};"
+        f" {older} bars older than the calendar; {skipped} lines not audited{left}"
     )
 
 
