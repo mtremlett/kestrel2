@@ -769,3 +769,12 @@ refusal or a store it cannot read says "could not tell" with why, and the night 
 under the file cap, `_held` was folded into its three callers and some docstrings shortened. The
 data-quality-broker-silence ruling under his words "always go with recommended" was handed again:
 the pattern-15 twin line is on main and the 12 Dec note left nothing to build, so nothing changed.
+
+## 1 Jan 2027: the owed rolls are made before the fetch (data-store-fill-builds-every-owed-roll)
+Decided on his standing ruling ("always go with recommended"). The owed rolls ask the broker
+nothing, so they are outside the page cut and made first, in at most half the batch's time; those
+not reached are tried again after the fetch. A slow one rests its line and the asking goes on,
+but no roll follows it that batch (the writer was held), as before.
+The data-quality-broker-silence ruling (reopen from 1b68873b in `desk/backfill.py`) needs no change:
+main already refuses a silent gateway's day (`backfill._broker` catches `OSError`, which holds
+`TimeoutError`; `test_backfill.py` drives it), and the box is no longer in the plan.
