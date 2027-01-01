@@ -797,3 +797,4 @@ the store's own wait (StoreWait) ended the whole batch. Now a cut page is named 
 a cut roll stays owed, a cut daily walk stops before its day, the other lines go on. Options: end the batch
 (rejected: landed work lost); taken: name and go on. His words: "always go with recommended"; the claim
 widened to desk/backfill.py by that ruling.
+RB-854 (1 Jan 27): a sound bar given later for a moment marked in pence does not lift the mark.
