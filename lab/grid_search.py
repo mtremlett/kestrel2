@@ -154,6 +154,23 @@ WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
         for sell in range(65, 86, 5)
     ),
 }
+#: every other grid module of the fast engine, and why the cell does not import it (RB-956)
+ELSEWHERE = {
+    "grid_adx": "Wilder's ADX filter on whole arrays, no family: nothing calls it yet.",
+    "grid_adx_search": "The command searching one family under his ADX filter, through the cell.",
+    "grid_combo": "Joins three to five families into one strategy: a helper, no family.",
+    "grid_combo_search": "The command for his combination search over the families' settings.",
+    "grid_daily_rule": "Shows a daily rule to hourly bars: a helper, no family.",
+    "grid_finds": "Says which setting of a search is a find: a judge, no family.",
+    "grid_judge": "Judges the search's kept results: no family.",
+    "grid_mtf": "His pairing reads days and hours, the cell one series: see grid_mtf_search.",
+    "grid_mtf_search": "The command that searches his forty-two hourly pairs on one line.",
+    "grid_orb": "The opening range needs each bar's day and minute: searched by grid_orb_search.",
+    "grid_orb_search": "The command that searches his opening-range breakout on one line.",
+    "grid_queue": "Keeps the ladder's waiting list of the search's finds: no family.",
+    "grid_search": "This search itself, which asks the cell for each family.",
+    "grid_walk": "Walks his lines through the pairs, the combinations and the opening range.",
+}
 STAKE = int(command.CAPITAL * 100)  #: the pence each leg trades, so the table's floor is met
 LEG = judge_book.Costs().of(STAKE) / STAKE  #: a leg's every cost, a part of what it trades
 TOGETHER = 200  #: settings whose averages are worked out together
@@ -353,6 +370,8 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     sealed daily bars, its file in the data folder, carried on where it was stopped; `... VUSA 1h`
     over its hours, none the store is asked for after `SEALED_TO`, in a file named with the span."""
     family, symbol, *span = argv
+    if family not in WHOLE_RANGES:
+        raise ValueError(f"{family}: {ELSEWHERE.get(family, 'no family of that name')}")
     home = Path(env["KESTREL2_DATA"])
     line = find(symbol)
     path = history_bars.database(home)
