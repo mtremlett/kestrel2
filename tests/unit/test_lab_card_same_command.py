@@ -9,10 +9,20 @@ import numpy as np
 import pytest
 
 from desk.store import Bar
-from lab import card_board, card_freeze, card_same, history_bars, universe
+from lab import card_board, card_freeze, card_rows, card_same, history_bars, universe
+from test_lab_card_board import ROW
 
 SEAL = history_bars.SEALED_TO
 DAYS = (SEAL - timedelta(2), SEAL - timedelta(1), SEAL, SEAL + timedelta(1))
+
+
+def _rows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Made-up rows g1 and g2, each holding GLD: each decides three columns, SPY, GLD, SHY."""
+    (folder := tmp_path / "rows").mkdir()
+    monkeypatch.setattr(card_rows, "CARDS", folder)
+    for name in ("g1", "g2"):
+        text = ROW.format(fund="GLD", fill="same_close", more='signal = "SPY"')
+        (folder / f"{name}.toml").write_text(text, "utf-8")
 
 
 def _bar(day: date, price: str) -> Bar:
@@ -28,6 +38,7 @@ def test_lab_card_same_command_keeps_the_frozen_rows_and_compares_two_files(
     frozen = tmp_path / "frozen.toml"
     frozen.write_text('[rows]\ng1 = "m"\ng2 = "m"\n', encoding="utf-8")
     monkeypatch.setattr(card_freeze, "FROZEN_ROWS", frozen)
+    _rows(tmp_path, monkeypatch)
     moved, price = [""], ["100"]
 
     def door(_line: object) -> list[Bar]:
@@ -36,7 +47,7 @@ def test_lab_card_same_command_keeps_the_frozen_rows_and_compares_two_files(
     def read(name: str, asked: card_board.Door) -> SimpleNamespace:
         for _ in range(1 + (name == moved[0])):  # a changed row may ask for a line again
             asked(universe.UNIVERSE[0])
-        decided = np.zeros((len(DAYS), 2), dtype=np.int64)
+        decided = np.zeros((len(DAYS), 3), dtype=np.int64)
         if name == moved[0]:
             decided[1, 0] = 1_000_000
         return SimpleNamespace(whole=None, days=DAYS, decided=decided)
@@ -64,7 +75,8 @@ def test_lab_card_same_command_names_a_waiting_row_and_refuses_a_missing_history
     frozen = tmp_path / "frozen.toml"
     frozen.write_text('[rows]\ng1 = "m"\ng2 = "m"\n', encoding="utf-8")
     monkeypatch.setattr(card_freeze, "FROZEN_ROWS", frozen)
-    shape = np.zeros((len(DAYS), 2), dtype=np.int64)
+    _rows(tmp_path, monkeypatch)
+    shape = np.zeros((len(DAYS), 3), dtype=np.int64)
 
     waiting = ["g2"]
 
@@ -85,3 +97,19 @@ def test_lab_card_same_command_names_a_waiting_row_and_refuses_a_missing_history
     assert "no row was read" in capsys.readouterr().out and not none.exists()
     assert card_same.main(["keep", str(out)], env={"KESTREL2_DATA": str(tmp_path)}) == 1
     assert "could not tell" in capsys.readouterr().out
+
+
+def test_lab_card_same_command_refuses_names_that_are_not_the_columns(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A row with three fund names but two columns of holdings stops with a plain error, and no
+    record is written."""
+    frozen = tmp_path / "frozen.toml"
+    frozen.write_text('[rows]\ng1 = "m"\n', encoding="utf-8")
+    monkeypatch.setattr(card_freeze, "FROZEN_ROWS", frozen)
+    _rows(tmp_path, monkeypatch)
+    short = SimpleNamespace(whole=None, days=DAYS, decided=np.zeros((len(DAYS), 2), np.int64))
+    monkeypatch.setattr(card_board, "read", lambda _name, _asked: short)
+    out = tmp_path / "kept.txt"
+    assert card_same.main(["keep", str(out)], lambda _line: []) == 1
+    assert "3 fund names for 2 columns" in capsys.readouterr().out and not out.exists()
