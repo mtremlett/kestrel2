@@ -778,3 +778,21 @@ but no roll follows it that batch (the writer was held), as before.
 The data-quality-broker-silence ruling (reopen from 1b68873b in `desk/backfill.py`) needs no change:
 main already refuses a silent gateway's day (`backfill._broker` catches `OSError`, which holds
 `TimeoutError`; `test_backfill.py` drives it), and the box is no longer in the plan.
+
+## 1 Jan 2027: dollar days held first give way to the pound days (data-held-dollar-days-give-way-to-more-pound-days)
+Decided on his standing ruling ("always go with recommended"), the card's own rule: where the days
+one write gives agree among themselves and outnumber the held days standing apart from them by the
+pound's rate, and those held days are not the broker's, the held days are withdrawn and named
+("FAULT ... in dollars, outnumbered by the N pound days given beside it: withdrawn, still stored"),
+their rows kept. The judgement is desk/bars_outnumbered.py, the writer's withdrawal runs in the
+round before the given days are judged (desk/bars.py `_in_unit`).
+Choices taken: the held days read are the nearest 21 either side, not withdrawn (BLIP + 1), read
+with their held flag cleared, so a run shows its unit only by its length, as the judge already
+does for a run over BLIP; a tie withdraws nothing; a recorded split, move or change of quote on
+either side, a geared or other-currency line, the broker's held days, and no stored pound rate are
+judged as now. A write split into two writes (an archive write over the broker's days) is judged
+per write: a known limit, not yet seen in the store.
+Blind reviews (BLOCK on ccde4b3, then 87204f4): held days inside a write's span are read too.
+Count alone picked the side, so a longer dollar write withdrew true pound days. Decided on his
+standing ruling: a held day is withdrawn only where its close is above the nearest given close (a
+pound buys more than one dollar, so dollar figures are the higher); else judged as before.
