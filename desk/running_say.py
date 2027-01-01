@@ -136,7 +136,9 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
         partial(messenger.morning, root, now, known, post, desk.room.capital),
         partial(messenger.idle, root, now, post),
         partial(messenger.fills, root, now, post),
-        partial(messenger.evening, root, now, known, post, len(late)),
+        partial(
+            messenger.evening, root, now, known, post, len(late), running_reviews.opening(desk)
+        ),
         partial(_unrecorded, root, now, post),
         partial(messenger.lost, root, now, post),
     ]

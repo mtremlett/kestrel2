@@ -780,10 +780,8 @@ gateway down) is not named here. Option: name each line (too long for a phone). 
   Geared lines are offered only beside a free plain one, so "no plain line" stays the fault it was.
 
 ## The week's kept and broken trades (29 Dec 2026, RB-795)
-Its own message after the evening's on the week's last trading day, so a holiday Friday still tells
-it (option: inside the evening's five phone lines, which would push causes out). A trade is a line
-from held to none, as the daily review counts it; one with no kept size or day is said as not
-judged, never as kept. Check: `tests/unit/test_trade_review_week.py`.
+Its own message after the evening's on the week's last trading day (a holiday Friday too); one with
+no kept size or day is said as not judged, never as kept. Check: `test_trade_review_week.py`.
 ## A part-filled buy that fails once sent (29 Dec 2026, widened 1 Jan 2027, RB-249)
 Link lost or silent, answer unread, cancel refused: its shares go under its stop, then the failure
 is raised; the buy's waiting stop is cancelled (option: keep it for the rest; stops could exceed
@@ -798,3 +796,5 @@ Each keeps its rule and author (RB-489); New York one a fill; named `fill <id> <
 ### 2027-01-01 (lines held, RB-795): a desk buy is judged by the limit of its own day: five before
 his 27 Dec ruling, twenty from it (option: five always, which would call allowed trades broken).
 ### 2026-12-31 — a late close: a review waits a week, read to its own sale's day (RB-795)
+### 2027-01-01 — a sale's cost (RB-795): each leg is judged alone (option: added, where a cheap buy
+hides a dear sale); only the sale's price known, the message says the buy's cost is not checked.
