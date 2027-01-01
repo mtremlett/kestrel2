@@ -150,9 +150,11 @@ def main(file: Path, data: Path | None = None) -> int:
     names = sorted(said["books"])
     if data is not None:
         _unjudged(data, names, said["times_true_costs"])
-    books = [judge_book.Book((), np.array(said["books"][name])) for name in names]
     market, cash = np.array(said["market"]), np.array(said["cash"])
-    today, crash = real_bets({name: np.array(days) - cash for name, days in said["books"].items()})
+    held = {name: np.array(said["books"][name]) for name in names}
+    real_bets(held)  #: a book that never moves is refused before cash, taken off, makes it move
+    today, crash = real_bets({name: days - cash for name, days in held.items()})
+    books = [judge_book.Book((), days) for days in held.values()]
     got = judge(books, market, cash, int(said["insample"]))
     if data is not None:
         row = {"day": str(datetime.now(UTC).date()), "books": names}

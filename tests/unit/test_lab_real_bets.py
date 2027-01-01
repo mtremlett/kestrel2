@@ -16,7 +16,7 @@ def test_the_pot_says_how_many_different_bets_it_holds_and_a_copy_adds_none(
 ) -> None:
     """Two unlike books twice over: of six pairs two are one and four nothing, a third on average,
     so 4 / (1 + 3 / 3) is 2 bets, and 4 / (1 + 3 x 0.7) is 1.29 in a crash. What cash paid is
-    in every book alike and makes none of them one bet; a book of cash alone never moves."""
+    in every book alike and makes none of them one bet; a book flat, or of cash alone, is refused."""
     market, a, b = np.random.default_rng(5).normal(0.0, 0.01, (3, 2000))
     cash = np.random.default_rng(6).normal(0.0001, 0.01, 2000)
     a, b = a - a.mean(), b - b.mean()
@@ -38,7 +38,8 @@ def test_the_pot_says_how_many_different_bets_it_holds_and_a_copy_adds_none(
         file.write_text(json.dumps(said | {"books": days}), encoding="utf-8")
         judge_pot.main(file)
         assert wants in capsys.readouterr().out.splitlines(), sorted(books)
-    still = {"books": {"a": (a + cash).tolist(), "idle": cash.tolist()}}
-    file.write_text(json.dumps(said | still), encoding="utf-8")
-    with pytest.raises(ValueError, match="idle never moves"):
-        judge_pot.main(file)
+    for idle in ([0.0003] * 2000, cash.tolist()):
+        still = {"books": {"a": (a + cash).tolist(), "idle": idle}}
+        file.write_text(json.dumps(said | still), encoding="utf-8")
+        with pytest.raises(ValueError, match="idle never moves"):
+            judge_pot.main(file)
