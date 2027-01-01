@@ -61,6 +61,7 @@ LABELS = ("luck", "years")  #: told, and vote no more (his 23 Dec, O742); surviv
 PAID = "costs"  #: the costs rung, the one the paper door asks
 SAME = 1e-9  #: two daily Sharpes this close are one: rounding is no edge
 STRATEGY_RUNGS = ("costs", MARKET, WALK, CRASH)  #: the rungs asked of a strategy's own book
+PRICE_RUNGS = ("span", "alive", "command")  #: one refusal leaves the answer unproven
 CRASH_DAYS, CRASH_FALL = 30, 0.05  #: a 5% fall over a held spell in the market's middle year
 SHORT_YEARS = 8  #: a short planted market, the length the door's frozen rates are read on
 SHORT_SEEDS = range(40)  #: the fixed seeds the short rates were measured on
@@ -83,7 +84,7 @@ class Verdict(Enum):
     PASSED = "passed"
     PAPER_TRIAL = "paper trial"
     REFUSED = "refused"
-    UNPROVEN = "unproven"  #: the ladder's pass rates not counted since a rung last changed
+    UNPROVEN = "unproven"  #: rates not counted since a rung changed, or a prices' rung refused
 
 
 class Said(NamedTuple):
@@ -129,6 +130,8 @@ def final(standing: Iterable[str], said: Mapping[str, Said]) -> Final:
     )
     if not refused:
         return Final(Verdict.PASSED, (), size)
+    if any(n in PRICE_RUNGS for n in refused):  #: prices in doubt: no verdict, no paper
+        return Final(Verdict.UNPROVEN, refused, None)
     return Final(Verdict.PAPER_TRIAL if _gains(said) else Verdict.REFUSED, refused, size)
 
 
