@@ -44,6 +44,7 @@ from lab import (
     judge_counted,
     judge_facts,
     judge_final,
+    judge_london,
     judge_luck,
     judge_results,
     judge_rung,
@@ -480,17 +481,18 @@ def _card(
     keep: Path | None,
     take: Callable[..., tuple[str, ...]] | None,
 ) -> tuple[str, ...]:
-    """A faithful card's row judged on its own funds, years, prices and fill, by the same rungs as
-    any other; one not confirmed, not frozen or not held for its years is one line saying so."""
+    """A faithful card's row, on its own funds, years, prices and fill, by the same rungs as any
+    other; one not confirmed, not frozen or not held is one line saying so."""
     if why := card_board.gate(name):
         return (f"{name}: {why}",)
+    door = judge_london.Door(door)
     try:
         fed = card_board.read(name, door)
     except card_board.Waits as lacks:
         return (f"{name}: {lacks}",)
     try:
         fed.register(name)
-        read = RUNG_FILES["command"].read_by(name, door)
+        read = judge_london.read_by(name, door, RUNG_FILES["command"])
         judge_strategies.told_again(name, judge_again.card(name, door, fed.days), read)
         return (take or _rows)(
             (name,),
@@ -499,7 +501,7 @@ def _card(
             judged,
             tries,
             keep=keep,
-            said=fed.said,
+            said=fed.said + judge_london.words(name),
             volumes=judge_told.card_volumes(name, door, fed.days),
         )
     except ValueError as why:  #: too short a history for a rung
@@ -815,14 +817,13 @@ def _asked_for(argv: Sequence[str]) -> tuple[str | None, bool]:
 
 
 def _lacking(name: str, door: Callable[[Line], Sequence[Bar]]) -> str | None:
-    """The first of the board's funds with a session of the last year missing, and which, its days
-    alone looked at: no look is spent on a year that is not there. A card's row is asked on its own
-    funds, and may not be judged at all."""
+    """The first of the board's funds lacking a session of the last year, and which, days alone
+    looked at: no look is spent on a year not there. A card's row is asked on its own funds."""
     if name in card_board.names():
         if why := card_board.gate(name):
             return why
         try:
-            missing = unseen(card_board.read(name, door).days)
+            missing = unseen(card_board.read(name, judge_london.Door(door)).days)
         except card_board.Waits as lacks:
             return str(lacks)
         return f"its funds have no bar on {missing[0]}" if missing else None
@@ -834,8 +835,7 @@ def _lacking(name: str, door: Callable[[Line], Sequence[Bar]]) -> str | None:
 
 
 def _door(data: Path, only: str | None, opened: bool) -> Callable[[Line], Sequence[Bar]]:
-    """The command's prices: the last year sealed, but for the one look at it a strategy the ladder
-    passed is given, written down before a price of it is given."""
+    """The command's prices: the last year sealed, but for a passed strategy's one recorded look."""
     if not opened:
         return history_bars.reader(data, sealed=True)
     from lab import judge_trial  #: it reads this board's own kept answers
