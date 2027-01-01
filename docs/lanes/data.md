@@ -762,3 +762,10 @@ refused on a first fill. Cost: a longer dollar stretch is kept, as before. The j
 `bars_pound.in_dollars`; the writer words its own refusal, so `bars_refused.py` is unchanged. The
 older checks plant dollar days as rows held from before the check (`planted`, one home in
 `test_store_repair.py`). The data-quality-broker-silence ruling in the brief is already closed above.
+
+## 1 Jan: the night's data line says how many London funds answer (RB-1219)
+The count is the London funds command's own first line, run inside the night on the same store; a
+refusal or a store it cannot read says "could not tell" with why, and the night carries on. To stay
+under the file cap, `_held` was folded into its three callers and some docstrings shortened. The
+data-quality-broker-silence ruling under his words "always go with recommended" was handed again:
+the pattern-15 twin line is on main and the 12 Dec note left nothing to build, so nothing changed.
