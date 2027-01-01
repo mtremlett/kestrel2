@@ -19,6 +19,7 @@ from desk.strategy import Action, Decision
 from lab import judge_board as jb
 from lab import judge_counted, judge_final, judge_results, search_door
 from lab import judge_ticket as jt
+from lab.card_barred import TWIN
 from lab.judge_book import FULL
 
 FOUND = datetime(2026, 12, 21)
@@ -155,7 +156,7 @@ def test_a_card_row_waits_for_a_jump_nobody_checked_in_a_fund_it_holds_or_reads(
         return ()
 
     monkeypatch.setattr(jt, "_jumped", jumped)
-    spy, tlt = jt.TWIN["SPY"], jt.TWIN["TLT"]
+    spy, tlt = TWIN["SPY"], TWIN["TLT"]
     assert jt.doubt("X37", door) == jt.Wait("IEF jumped", tuple(sorted((spy, tlt))))
     jumped_fund[:] = ["TLT"]
     assert jt.doubt("X37", door) == jt.Wait("TLT jumped", (spy,))
