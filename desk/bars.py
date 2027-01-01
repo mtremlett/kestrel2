@@ -22,7 +22,8 @@ from pathlib import Path
 from typing import Any
 
 from desk import bars_read
-from desk.bars_form import HOLDING, entered, marked, restated, unlifted
+from desk.bars_dollars import days_in_dollars
+from desk.bars_form import HOLDING, entered, form, marked, restated, unlifted
 from desk.bars_parts import CLOSES, OTHERS, Written, drifted, far_off, named
 from desk.bars_parts import READ as READ
 from desk.bars_parts import StoreWait as StoreWait
@@ -203,9 +204,20 @@ class Round:
         known = {d for d, _ in line.splits} | {d for d, _ in line.real_moves} | line.requoted
         order = Written(sorted((at, b.close, b.day in known) for at, b in given))
         ats = frozenset(at for at, _ in given)
+        dollars = days_in_dollars(held, line, key, self._source, order)
         for at, bar in given:
             row = held.execute(HOLDING, (*key, at, at)).fetchone()
             why, again = judged(held, line, key, at, bar, self._source, ats, order, row)
+            if not why and at in dollars:
+                again = row is not None and form(Decimal(row[4])) == form(bar.close)
+                why = (
+                    f"{line.symbol} on {line.venue}: {bar.day} from {self._source.value} is"
+                    " in dollars, the days given beside it moved by the pound's own rate:"
+                    " not kept"
+                )
+                self._turned.add((tuple(key), at))
+                (self.doubted if again else self.astray).append(why)
+                continue
             if not why:
                 kept.append((at, bar))
                 continue
