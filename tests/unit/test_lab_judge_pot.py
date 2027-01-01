@@ -37,8 +37,8 @@ def test_books_of_no_edge_fail_the_pot_and_planted_strong_independent_ones_pass(
     assert wild.luck == pytest.approx(strong.luck)
     assert wild.inside < 0.95
     assert not wild.passed
-    books = [judge_book.Book((), b.returns + 0.01) for b in _books(EDGE, 8.0, 8)]
-    paid = judge_pot.judge(books, market + 0.01, cash + 0.01, EARLY, seed=1)  #: the fall as held
+    cheap = [judge_book.Book((), b.returns + 0.01) for b in _books(EDGE, 8.0, 8)]
+    paid = judge_pot.judge(cheap, market + 0.01, cash + 0.01, EARLY, seed=1)  #: the fall as held
     assert paid.luck == pytest.approx(wild.luck) and paid.inside > wild.inside
     rich = market + 0.0009  #: a market that rose well, and a pot that is that market
     ride = judge_pot.judge([judge_book.Book((), 0.8 * rich)], rich, cash, EARLY)
@@ -51,7 +51,9 @@ def test_books_of_no_edge_fail_the_pot_and_planted_strong_independent_ones_pass(
         books = {f"{name}-{n}": b.returns.tolist() for n, b in enumerate(_books(drift, 1.0, 9))}
         file = tmp_path / f"{name}.json"
         file.write_text(
-            json.dumps({"insample": EARLY, "market": market.tolist(), "cash": [0.0] * DAYS, "books": books}),
+            json.dumps(
+                {"insample": EARLY, "market": market.tolist(), "cash": [0.0] * DAYS, "books": books}
+            ),
             encoding="utf-8",
         )
         assert judge_pot.main(file) == (0 if name == "strong" else 1)

@@ -35,7 +35,7 @@ from lab.real_bets import real_bets
 POT_FALL = 0.20  #: the worst fall the pot may have
 POT_INSIDE = 0.95  #: of the years drawn again, the share that must stay inside it
 POT_DRAW = 1
-ROUNDING = 1e-9  #: of the pot's swing: less left over is rounding
+LEFTOVER_IS_ROUNDING = 1e-9  #: of the pot's swing: less left over is rounding
 FROZEN_LIST = Path("judge", "pot_list.json")  #: the list judged as the pot, under the data home
 POT_VERDICTS = Path("judge", "pot_verdicts.jsonl")  #: a row each time it was judged
 
@@ -70,7 +70,7 @@ def _paths(pot: NDArray[np.float64], seed: int) -> NDArray[np.float64]:
 def _errors(left: NDArray[np.float64], pot: NDArray[np.float64]) -> float:
     """Widened errors what is left of the pot stands above nothing; nothing where all that is left
     is the rounding of a pot that is its share of the market."""
-    return judge_luck.stand(left) if left.std() > ROUNDING * pot.std() else 0.0
+    return judge_luck.stand(left) if left.std() > LEFTOVER_IS_ROUNDING * pot.std() else 0.0
 
 
 def judge(
