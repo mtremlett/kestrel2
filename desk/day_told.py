@@ -54,7 +54,7 @@ def _currency(
         )
 
 
-BANK_RATE = "bank-rate.txt"
+BANK_RATE, NO_RATE_TOLD = "bank-rate.txt", "no-bank-rate-told"
 
 
 def bank_rates(root: Path, day: date) -> list[tuple[date, Decimal]]:
@@ -79,13 +79,18 @@ def _interest(
     """BIC-03: what the capital's idle cash earned from the first fill to this day, each stretch
     at the Bank Rate in force then, told once a day beside the profit, not in it (day_parts
     reconcile: neither the ledger nor the broker holds it). Days before the first kept rate earn
-    none told; with no Bank Rate kept, no pounds are told, only that."""
+    none told; with no Bank Rate kept, no pounds are told, only that, once (RB-1146)."""
     if tell is None or not (fills := book.fills(root)):
         return  #: nobody to tell, or nothing has traded: the sum is not made
     first, kept = min(f.day for f in fills), bank_rates(root, day)
+    said = root / NO_RATE_TOLD
     if not kept:
-        tell(f"interest {day}", f"INTEREST: no Bank Rate is kept, so none is told since {first}.")
+        if not said.exists():  #: marked only once tell returns, so a failed one is tried again
+            words = f"INTEREST: no Bank Rate is kept, so none is told since {first}."
+            tell(f"interest {day}", words)
+            said.write_text(f"{day}\n", "utf-8")
         return
+    said.unlink(missing_ok=True)  #: a rate kept: losing it later is news again
     earned = day_money.kept_interest(
         root, archive, day, book.pounds_per(root), settings.capital, kept
     )
