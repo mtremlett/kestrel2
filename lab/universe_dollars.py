@@ -3,12 +3,13 @@ asked about it; its price takes the day, or the day is no longer read."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date, timedelta
 from pathlib import Path
 
-from desk import audit, bars, history, store_parts
+from desk import audit, bars, history, store_parts, store_repair
 from desk.bars import Source
-from desk.lines import POLLED_LINES, POUND, Line
+from desk.lines import POLLED_LINES, POUND, Line, held
 from desk.store import Refused
 from lab.universe_broker import Broker, staged
 
@@ -34,34 +35,74 @@ def _in_dollars(path: Path, line: Line) -> list[date]:
     return found
 
 
+def _stretch_days(path: Path, line: Line) -> list[date]:
+    """A pound line's days inside the stretches the repair module's judge finds kept in dollars
+    (store_repair.dollar_stretches), from its first day to the fall or rise back."""
+    try:
+        stretches = store_repair.dollar_stretches(path, line)
+    except (LookupError, FileNotFoundError):  # reason: no price or no rate held: none to judge
+        return []
+    return [
+        bar.day for bar in bars.daily(path, line) if any(a <= bar.day <= b for a, b in stretches)
+    ]
+
+
+def _mend_line(
+    path: Path,
+    line: Line,
+    judge: Callable[[Path, Line], list[date]],
+    broker: Broker,
+    gone: str,
+    unpriced_withdrawn: bool,
+) -> tuple[str, list[str]]:
+    """Ask the broker about one line's days the judge reads in dollars, batch by batch from the
+    latest. Its price takes the day; a day it answers from before, and has none for, is withdrawn.
+    With `unpriced_withdrawn`, any day answered without a price (an empty answer, or a refusal that
+    is not a failure to reach it) is withdrawn too. Returns the refusal still standing and the days
+    left in dollars, named."""
+    stayed: list[str] = []
+    left = judge(path, line)
+    while left:
+        upto = max(left)
+        asked_for = [day for day in left if day > upto - history.RECENT]
+        left = [day for day in left if day not in asked_for]
+        answer = Refused(gone) if gone else broker([line], upto + timedelta(1))[line]
+        reached = not (isinstance(answer, Refused) and history.unreached(answer))
+        if isinstance(answer, Refused) and history.unreached(answer):
+            gone = answer.reason
+        heard = () if isinstance(answer, Refused) else answer
+        given = [bar for bar in heard if bar.day in asked_for]
+        theirs = {bar.day for bar in given}
+        if unpriced_withdrawn:
+            none = [d for d in asked_for if d not in theirs and reached]
+        else:
+            none = [d for d in asked_for if d not in theirs and any(b.day < d for b in heard)]
+        if given:
+            with bars.writing(path, Source.IBKR) as opened:
+                opened.daily(line, given)
+        if none:
+            with bars.writing(path, Source.ARCHIVE) as opened:
+                opened.daily(line, [], withdrawn=none)
+        why = answer.reason if isinstance(answer, Refused) else "it gave too little"
+        still = set(judge(path, line))  # a bar the store turned away stands yet
+        stayed += [f"{line.symbol} {day} ({why})" for day in asked_for if day in still]
+    return gone, stayed
+
+
 def mend(path: Path, broker: Broker) -> str:
     """Ask the broker about each day of the desk's pound lines that nobody traded and stands in
     dollars. Its price takes the day; where it answers from before the day and has none for it,
-    the day is marked unread (the row kept); refused or not heard, it stays and is named."""
+    the day is marked unread (the row kept); refused or not heard, it stays and is named.
+    Then every plain pound line the store holds that the repair module's judge finds kept in
+    dollars (a fund the desk does not trade too), in the same way, with an unpriced day withdrawn
+    (the row kept, no longer read)."""
+    traded = [x for x in POLLED_LINES if x.currency == "GBP"]
+    further = [held(*name) for name in store_repair.dollar_lines(path)]
+    lines = [(x, _in_dollars, False) for x in traded] + [(x, _stretch_days, True) for x in further]
     stayed, gone = list[str](), ""
-    pounds = [x for x in POLLED_LINES if x.currency == "GBP"]
-    with staged("dollar days", len(pounds)) as done:
-        for line in pounds:
-            left = _in_dollars(path, line)
-            while left:
-                upto = max(left)
-                asked_for = [day for day in left if day > upto - history.RECENT]
-                left = [day for day in left if day not in asked_for]
-                answer = Refused(gone) if gone else broker([line], upto + timedelta(1))[line]
-                if isinstance(answer, Refused) and history.unreached(answer):
-                    gone = answer.reason
-                heard = () if isinstance(answer, Refused) else answer
-                given = [bar for bar in heard if bar.day in asked_for]
-                theirs = {bar.day for bar in given}
-                none = [d for d in asked_for if d not in theirs and any(b.day < d for b in heard)]
-                if given:
-                    with bars.writing(path, Source.IBKR) as opened:
-                        opened.daily(line, given)
-                if none:
-                    with bars.writing(path, Source.ARCHIVE) as opened:
-                        opened.daily(line, [], withdrawn=none)
-                why = answer.reason if isinstance(answer, Refused) else "it gave too little"
-                still = set(_in_dollars(path, line))  # a bar the store turned away stands yet
-                stayed += [f"{line.symbol} {day} ({why})" for day in asked_for if day in still]
+    with staged("dollar days", len(lines)) as done:
+        for line, judge, unpriced in lines:
+            gone, named = _mend_line(path, line, judge, broker, gone, unpriced)
+            stayed += named
             done()
     return f"; days in dollars the broker did not settle: {', '.join(stayed)}" if stayed else ""
