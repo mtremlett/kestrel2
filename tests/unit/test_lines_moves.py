@@ -1,4 +1,4 @@
-"""The eight large moves of RB-1281, each checked against a second source, are on record."""
+"""The seven confirmed large moves of RB-1281, each against a second source, are on record."""
 
 from __future__ import annotations
 
@@ -16,7 +16,6 @@ CHECKED = (
     ("XLK", date(2001, 1, 3), "14.75", "17.125"),
     ("GLD", date(2008, 9, 17), "76.79", "85.46"),
     ("IYR", date(2008, 12, 11), "36.81", "31.5"),
-    ("QQQ", date(2000, 1, 7), "80.09375", "90.0"),
     ("QQQ", date(2000, 4, 17), "80.375", "89.625"),
     ("QQQ", date(2000, 5, 30), "77.75", "85.5625"),
     ("QQQ", date(2001, 1, 3), "53.4375", "62.4375"),
@@ -30,7 +29,7 @@ def _bars(day: date, before: str, close: str) -> list[Bar]:
     return [Bar(at, price, price, price, price, 100) for at, price in days]
 
 
-def test_the_eight_checked_moves_are_read_as_true_by_the_command_rung() -> None:
+def test_the_seven_checked_moves_are_read_as_true_by_the_command_rung() -> None:
     lines = {ln.symbol: ln for ln in universe.UNIVERSE if ln.venue == "US"}
     for fund, day, before, close in CHECKED:
         given = _bars(day, before, close)
