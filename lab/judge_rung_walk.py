@@ -13,12 +13,12 @@ import hashlib
 import inspect
 import sys
 from dataclasses import dataclass
-from pathlib import Path
 from typing import cast
 
 import numpy as np
 
 from lab import (
+    card_rows,
     judge_book,
     judge_luck,
     judge_rung_luck,
@@ -148,6 +148,16 @@ def _again(h: Holdings) -> judge_strategies.Again | None:
     return None if rule is None else rule.again
 
 
+def catalogued_card(name: str) -> bool:
+    """Whether a name is one of the faithful cards' rows."""
+    return name in {row.stem for row in card_rows.CARDS.glob("*.toml")}
+
+
+def catalogued(name: str) -> bool:
+    """Whether a name is a faithful card's or a catalogue rule's: one the board decides again."""
+    return catalogued_card(name) or name in rulebook.specs()
+
+
 def cut_days(decided: judge_walk.Grid) -> list[int]:
     """The sessions a rule is decided again on the first of, after year five: `CUTS` of them all and
     as many that end on a day it changed what it holds, where alone a rare buyer's peek shows."""
@@ -160,8 +170,11 @@ def cut_days(decided: judge_walk.Grid) -> list[int]:
 def peeks(h: Holdings) -> int | None:
     """The first of `cut_days` on whose sessions alone a strategy decides otherwise than it did with
     the later ones known, or None. The four decide on whatever closes they are given; a registered
-    rule is asked through its `again`, and one with none, a planted book, cannot be asked."""
+    rule is asked through its `again`, and one registered with none cannot be decided again, so it
+    is refused by name before any answer is kept (RB-1270). A planted book is asked as before."""
     rule, again = judge_strategies.REGISTERED.get(h.name), _again(h)
+    if rule is not None and again is None and catalogued(h.name):
+        raise ValueError(f"{h.name}: no way to decide it again, so it is not asked for peeking")
     if rule is not None and again is None:
         return None
     whole = h.held() if rule is None else rule.decided
@@ -239,8 +252,7 @@ def fixed(name: str) -> bool:
     """Whether a rule had one setting, so nothing was chosen: a faithful card's row, a catalogue row
     with no range of settings, or a planted book that has none. Any other name may be chosen on
     past years: walked."""
-    rows = Path(__file__).with_name("cards").glob("*.toml")
-    if name in NO_SETTINGS or name in {row.stem for row in rows}:
+    if name in NO_SETTINGS or catalogued_card(name):
         return True
     spec = rulebook.specs().get(name)
     return spec is not None and not spec.ranges
