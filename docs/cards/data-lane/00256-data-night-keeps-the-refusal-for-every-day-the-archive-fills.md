@@ -1,4 +1,4 @@
-- [ ] **URGENT Every day the night takes from the archive, after the broker was asked for it, keeps the broker's words**
+- [x] **URGENT Every day the night takes from the archive, after the broker was asked for it, keeps the broker's words**
   Root-blocker row RB-1181. Its second step: every fallback keeps the broker's reason.
   Must be true: when the night asked the broker for a line and was answered, each day inside the span it asked for that ends up held from the archive has the broker's words kept beside it, its refusal or that no bar of its stood, not only the last session. A day older than the span asked for gets no words, since the broker was never asked for it. A broker that was not asked or not heard gives no words for those earlier days. What is kept for the last session stays as it is.
   Seen failing: on main at acc997618 the named test finds the store audit naming days from the free source with no refusal of the broker, though the night asked the broker for them and was answered.

@@ -656,3 +656,12 @@ test holds the two equal until it reads the master's (the file was held by anoth
 The ruling handed again under his standing ruling "always go with recommended" ("held back:
 data-quality-broker-silence waits on operator"): already met on main (pattern 15 names
 `desk/backfill.py`); nothing reopened.
+
+## 1 Jan: every free day the broker was asked for keeps its words (data-night-keeps-the-refusal-for-every-day-the-archive-fills)
+The night kept the broker's words for the last session only, though it asks thirty days back
+(`history.RECENT`). Now each earlier day of that ask held from a free source keeps them, under the
+source it is held from; a broker not asked or not heard explains no earlier day. Options for a
+pacing or unreadable answer: no words, or its own words (chosen: it was heard, the last session
+already has them, and `desk.backfill.again` still asks those days again). The ruling handed again
+under his standing ruling "always go with recommended" ("held back: data-quality-broker-silence
+waits on operator"): already met on main (pattern 15 names `desk/backfill.py`); nothing reopened.
