@@ -16,7 +16,7 @@ from itertools import chain, pairwise
 from pathlib import Path
 from typing import Any
 
-from desk import streak, venues
+from desk import simcity_baseline, streak, venues
 from desk.broker import Fault
 from desk.day_parts import Clause
 from desk.lines import Line
@@ -72,7 +72,6 @@ class Past:
 
 def past(root: Path) -> list[Past]:
     """The nights kept under root, oldest first; none before the first night."""
-
     path = root / FINDINGS
     text = path.read_text("utf-8") if path.exists() else "[]"  # bounded: NIGHTS_KEPT nights
     return [Past(**night) for night in json.loads(text, object_hook=_numbered)]
@@ -239,14 +238,16 @@ def ended(
     """The night, red for what rose tonight (worlds with no night of their own are set beside
     their baseline lived on the same bars, else the last good one too) or still stands; any other
     row a red night left is said until gone, whatever the baseline."""
-    base, words = judged_beside(root, nights, seeds, dealt, bars or {})
+    kin, when = simcity_baseline.kin(nights, seeds, dealt)
+    base, words = judged_beside(root, kin, seeds, dealt, bars or {})
+    words += simcity_baseline.unjudged(when, base, dealt)
     print_ = fingerprint(bars or {})
     last = beside(night.worlds, nights, seeds)
     own = any(n.seeds == seeds for n in beside(night.worlds, base, seeds))  #: RB-1094: baseline
-    kept = [n for n in nights if n.risen is not None or n.verdict == "RED"]  #: no old green repeat
+    kept = [n for n in kin if n.risen is not None or n.verdict == "RED"]  #: no old green repeat
     reds = [n for n in kept if n.seeds == seeds or not own][-1:]
-    said = [a for n in reds for a in standing(night, n, nights[: nights.index(n)])]
-    good = base if own or len(base) > len(nights) else [n for n in base if n.verdict == "GREEN"]
+    said = [a for n in reds for a in standing(night, n, kin[: kin.index(n)])]
+    good = base if own or len(base) > len(kin) else [n for n in base if n.verdict == "GREEN"]
     for before in (base, good):
         said += (found := alarms(night.rows, night.worlds, before, seeds, dealt))
         then = beside(night.worlds, [n for n in before if n.dealt == dealt], seeds) if found else []
