@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from datetime import date
 from typing import Any
 
+from desk.bars_parts import StoreWait
 from desk.spans import DAILY, FIVE
 
 SEEN = ("1m", "2m", FIVE, "10m", "15m", "30m", "1h", "4h", "1wk", DAILY)
@@ -16,10 +17,11 @@ Key = tuple[str, str]  #: a line's venue and symbol
 
 @contextmanager
 def named(cut: list[str], name: str) -> Iterator[None]:
-    """A store read cut at its time is named in `cut`, to be said; what was held before stands."""
+    """A store read cut at its time (a timed-out read, or the store's own wait) is named in `cut`,
+    to be said; what was held before stands."""
     try:
         yield
-    except TimeoutError:  # reason: kept by name and said by `unread`
+    except (TimeoutError, StoreWait):  # reason: kept by name and said by `unread`
         cut.append(name)
 
 

@@ -30,6 +30,7 @@ from desk import (
     venues,
 )
 from desk import store_turns as turns
+from desk.bars_parts import StoreWait
 from desk.bars_read import READ_SECONDS
 from desk.history import Got
 from desk.lines import Line
@@ -235,7 +236,9 @@ def dailies(
         for k in sorted(seen, key=turn)
         if k in given.known and DAILY in seen[k]
     ]
-    landed, said = backfill.bring(home, behind, kept, now, lambda: given.tick() > until)
+    landed, said = backfill.bring(
+        home, behind, kept, now, lambda: given.tick() > until, notes["unread"]
+    )
     for name, why in said.items():
         _note(notes, "refused", name, why, now)
     return landed
@@ -286,7 +289,7 @@ class Batch:
     given: Given
     home: Path
     now: datetime
-    notes: dict[str, dict[str, Any]]
+    notes: dict[str, Any]
     row: dict[str, Any]
     units: Mapping[str, int]
     last: Mapping[Key, date]  #: each line's `reach`
@@ -344,12 +347,19 @@ class Batch:
         keep: Keep,
         days: tuple[date, date],
         count: str,
-    ) -> None:
-        """Write a page's bars that have ended, are vouched for and neither database holds."""
+    ) -> bool:
+        """Write a page's bars that have ended, are vouched for and neither database holds. A
+        page whose reads are cut at their time writes nothing, is named, and gives False."""
         line, frame = page.cell.line, FIVE if page.frame == "5m" else page.frame
-        held, length = self.held(line, frame, days), timedelta(seconds=SPANS[frame].seconds)
-        new = [b for b in got if b.start + length <= self.now and b.start not in held]
-        fresh, name = tuple(self.vouched(page, new, unit)), f"{line.venue}/{line.symbol}/{frame}"
+        name = f"{line.venue}/{line.symbol}/{frame}"
+        length = timedelta(seconds=SPANS[frame].seconds)
+        try:
+            held = self.held(line, frame, days)
+            new = [b for b in got if b.start + length <= self.now and b.start not in held]
+            fresh = tuple(self.vouched(page, new, unit))
+        except StoreWait:  # reason: said by name as a FAULT; the page is not marked as asked
+            self.notes["unread"].append(f"{name}: its reads cut at their time")
+            return False
         if len(fresh) < len(new):
             self.row["unvouched"] += len(new) - len(fresh)
             _note(self.notes, "refused", name, UNVOUCHED, self.now)
@@ -361,6 +371,7 @@ class Batch:
         self.row[count] += landed
         self.wrote |= {line} if fresh else set()
         self.took("slowest_page", began, "a page write")
+        return True
 
     def from_archive(self, page: Page) -> None:
         """What the broker refused or left empty, asked once of the archive for the line and span:
@@ -412,7 +423,10 @@ class Batch:
             kind = "silent" if got and self.ended else kind  # not written, so asked again
             if kind == "with_bars":
                 keep = history_write.keeper(self.home / bars.LIVE, self.units)
-                self.put(page, got, self.units[line.symbol], keep, (page.since, page.until), "bars")
+                wrote = self.put(  # a page cut at its time is not written: asked again
+                    page, got, self.units[line.symbol], keep, (page.since, page.until), "bars"
+                )
+                kind = "with_bars" if wrote else "silent"
         self.row[kind] += 1
         self.sight()
         t["done"] += kind != "silent"
@@ -447,12 +461,16 @@ class Batch:
                 break
             began, name = self.given.tick(), f"{line.venue}/{line.symbol}/roll"
             since = max(EPOCH, datetime.combine(day - timedelta(day.weekday()), time(), UTC))
-            self.row["rolled"] += history_write.roll(self.home / bars.LIVE, line, self.now, since)
-            made.add(line)
-            kinds = {w.kind for w in self.wants if w.line == line}  # a roll's, or what wrote
-            turns.mark(self.notes, kinds, name, self.last[line.venue, line.symbol])
-            if (took := self.took("slowest_roll", began, f"a roll of {line.symbol}")) > SLOW:
-                _note(self.notes, "quiet", name, f"its roll held the writer {took:.1f} s", self.now)
+            with store_words.named(self.notes["unread"], name):  # cut: owed, the others go on
+                self.row["rolled"] += history_write.roll(
+                    self.home / bars.LIVE, line, self.now, since
+                )
+                made.add(line)
+                kinds = {w.kind for w in self.wants if w.line == line}  # a roll's, or what wrote
+                turns.mark(self.notes, kinds, name, self.last[line.venue, line.symbol])
+                if (took := self.took("slowest_roll", began, f"a roll of {line.symbol}")) > SLOW:
+                    _note(self.notes, "quiet", name, f"its roll held the writer {took:.1f} s",
+                          self.now)  # fmt: skip
         return made
 
 
@@ -542,7 +560,7 @@ def _holes_kept(home: Path, notes: dict[str, Any], now: datetime) -> dict[Key, d
     notes.pop("holes_cut", None)
     try:
         new = holes(home, since)
-    except TimeoutError:  # reason: said as HOLE SEARCH NOT FINISHED; the next pass asks again
+    except (TimeoutError, StoreWait):  # said as HOLE SEARCH NOT FINISHED; the next pass asks again
         notes["holes_cut"] = True
         return out
     for key, spans in new.items():
@@ -561,9 +579,9 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
         notes |= json.loads(given.notes.read_text("utf-8"))  # bounded: a row a line and span
     notes["unread"] = []  # this pass's reads cut at their time, each said
     due = {ln.venue: quality._last_session(ln, now) for ln in given.known.values()}  # per venue
-    try:
+    try:  # a read cut at its time is said as a FAULT; with nothing read, nothing is asked
         seen, small = scan(home, due), gentle(now, simcity)
-    except TimeoutError:  # reason: said as a FAULT; with nothing read, nothing is asked
+    except (TimeoutError, StoreWait):
         return store_words.unread(["newest bars"]) + "; nothing asked this pass"
     budget, most = min(GENTLE_SECONDS if small else FULL_SECONDS, room - SLACK), given.most
     until, brought = given.tick() + budget, 0
