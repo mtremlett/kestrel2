@@ -129,6 +129,33 @@ def test_a_span_a_hundredfold_either_way_off_the_close_is_named_beside_an_agreei
     }
     found, _ = pence_stretches({THE_DAY: Decimal("35.2")}, spans, set())
     assert [span for span, *_ in found] == (["1m"] if named else [])
-    assert pence_stretches({}, spans, set())[1] == [THE_DAY], "no close held: could not tell"
+    told = [(THE_DAY, "1m"), (THE_DAY, "15m")]
+    assert pence_stretches({}, spans, set())[1] == told, "no close held: could not tell"
     judged = pence_stretches({THE_DAY: Decimal("35.2")}, spans, {THE_DAY})
-    assert judged == ([], [THE_DAY]), "a recorded split or move is never judged"
+    assert judged == ([], told), "a recorded split or move is never judged"
+
+
+@pytest.mark.parametrize(
+    ("prices", "not_judged"),
+    [
+        ({"1m": ["3549"]}, ["1m"]),  # only one span held, in pence: no other to compare
+        ({"1m": ["3549"], "15m": ["3549"]}, ["15m", "1m"]),  # every span in pence alike
+        ({"1m": ["3549", "35.2"], "15m": ["35.2"]}, ["1m"]),  # some of a span's bars in pence
+    ],
+)
+def test_a_span_in_pence_that_is_not_named_is_said_not_judged(
+    prices: dict[str, list[str]], not_judged: list[str]
+) -> None:
+    """A span with bars a hundredfold off the day's close that is not named is reported by its
+    day and span, never left out: the reads still hold those bars."""
+    start = datetime.combine(THE_DAY, time(9), UTC)
+    held_ = {
+        span: [
+            Timed(span, start + timedelta(seconds=SPANS[span].seconds * n), *(Decimal(p),) * 4, 1)
+            for n, p in enumerate(quotes)
+        ]
+        for span, quotes in prices.items()
+    }
+    found, undecided = pence_stretches({THE_DAY: Decimal("35.2")}, held_, set())
+    assert found == []
+    assert sorted(span for _, span in undecided) == sorted(not_judged)

@@ -797,5 +797,4 @@ write is no refusal; a cut archive write leaves its page owed. Options: catch at
 last two mends missed a step each); taken: one place. `test_store_fill_cut_reads.py` is folded into
 `test_store_fill_every_cut.py`, its checks kept. A cut page still counts as `silent`, as before.
 The broker-silence ruling above was checked again today: nothing further to change.
-His words: "always go with recommended".
-RB-854 (1 Jan 27): a sound bar given later for a moment marked in pence does not lift the mark.
+His words: "always go with recommended". RB-854: a sound bar given later for a moment marked in pence does not lift the mark.

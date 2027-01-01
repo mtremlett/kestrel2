@@ -146,31 +146,34 @@ def pence_stretches(
     closes: Mapping[date, Decimal],
     spans: Mapping[str, Sequence[Five | Timed]],
     known: set[date],
-) -> tuple[list[tuple[str, date, Decimal, Sequence[Five | Timed]]], list[date]]:
+) -> tuple[list[tuple[str, date, Decimal, Sequence[Five | Timed]]], list[tuple[date, str]]]:
     """The span-days in pence: all their bars a hundredfold off that day's daily close, and
-    another span of the day within three times of it, with the day's close and bars. Also the
-    days judged by no close: no daily close held, or a recorded split, move or change of quote."""
+    another span of the day within three times of it, with the day's close and bars. Also each
+    (day, span) not judged: no daily close held or a recorded split, move or change of quote, or
+    a hundredfold bar the rule does not name (a mixed span, or no sound span beside it)."""
     by_day: dict[date, dict[str, list[Five | Timed]]] = {}
     for span, got in spans.items():
         for bar in got:
             by_day.setdefault(bar.start.date(), {}).setdefault(span, []).append(bar)
     found: list[tuple[str, date, Decimal, Sequence[Five | Timed]]] = []
-    undecided: list[date] = []
+    undecided: list[tuple[date, str]] = []
     for day, per_span in sorted(by_day.items()):
         close = closes.get(day)
         if close is None or day in known:
-            undecided.append(day)
+            undecided += [(day, span) for span in per_span]
             continue
         prices = {span: [bar.close for bar in got] for span, got in per_span.items()}
-        every = [p for ps in prices.values() for p in ps]
-        if max(every) <= UNIT_GAP * min(every):  # one basis whatever the daily close says
-            continue
         for span, got in per_span.items():
+            hit = [p for p in prices[span] if _hundredfold(p, close)]
+            if not hit:  # the span reads as the close does, or as a real move
+                continue
             others = [other for other in prices if other != span]
-            if all(_hundredfold(p, close) for p in prices[span]) and any(
+            if len(hit) == len(prices[span]) and any(
                 all(_within(p, close) for p in prices[other]) for other in others
             ):
                 found.append((span, day, close, got))
+            else:  # a hundredfold bar the rule does not name: said, never left silent
+                undecided.append((day, span))
     return found, undecided
 
 
@@ -205,15 +208,15 @@ Found = dict[Line, list[tuple[str, date, Decimal, Sequence[Five | Timed]]]]
 
 
 def _in_pence(store: Path) -> Found:
-    """Each pound line's span-days held in pence; the days judged by no close are said."""
+    """Each pound line's span-days held in pence; each span-day not judged is said."""
     found: Found = {}
     for line in _pound_lines(store):
         closes = {b.day: b.close for b in bars.daily(store, line) if b.close > 0}
         stretches, undecided = pence_stretches(closes, _held_bars(store, line), _known(line))
-        if undecided:
+        for day, span in undecided:
             sys.stdout.write(
-                f"NOT JUDGED {line.symbol}: {len(undecided)} days with bars but no daily"
-                " close held, or a recorded split or move\n"
+                f"NOT JUDGED {line.symbol} {day} {span}: left as read; a hundredfold off the"
+                " close, or no close held, and not named\n"
             )
         if stretches:
             found[line] = stretches
