@@ -44,7 +44,7 @@ from lab import (
     judge_tries,
 )
 from lab.judge_book import FULL
-from lab.judge_final import Silent, Verdict
+from lab.judge_final import OPENS, Silent, Verdict
 from lab.judge_holdings import Holdings
 from lab.worlds import YEAR
 
@@ -218,7 +218,7 @@ def faults(got: Answers) -> tuple[str, ...]:
         out += _rung_faults(kind, books)
         if kind in WORTH:
             out += _edge_faults(kind, books)
-        elif through := [a for a in books if a.verdict is not Verdict.REFUSED]:
+        elif through := [a for a in books if a.verdict in OPENS]:
             out.append(f"{len(through)} of {len(books)} books of no skill were let through")
     return tuple(out)
 
@@ -248,7 +248,7 @@ def tell(got: Answers, old: tuple[str, ...] = ()) -> Iterator[str]:
             f"{kind} books: yearly Sharpe {np.mean([a.sharpe for a in books]):.2f}; "
             f"passed {_told(said.count(Verdict.PASSED), SAID_BEFOREHAND[kind].passes)}, "
             f"paper trial {said.count(Verdict.PAPER_TRIAL)}, "
-            f"refused {said.count(Verdict.REFUSED)}"
+            f"refused {said.count(Verdict.REFUSED)}, unproven {said.count(Verdict.UNPROVEN)}"
         )
     why = faults(got) + old
     yield f"RED: {'; '.join(why)}" if why else "GREEN: every rung answers as stated"
