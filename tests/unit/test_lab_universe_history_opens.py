@@ -36,7 +36,7 @@ def test_the_command_names_each_false_opening_price_with_dividends_in(tmp_path: 
     said = universe_history.main(["opens", "SH"], tmp_path)
     assert "could not tell on 2026-11-17" in said and "no false opening price" not in said
     with bars.writing(path, bars.Source.ARCHIVE) as held:
-        held.days(plain, [_bar(18, "36", "36")])
+        held.days(plain, [_bar(18, "50", "36")])
         outside = Bar(date(2026, 11, 18), Decimal(50), Decimal(37), Decimal(35), Decimal(36), 1000)
         held.days(twin, [outside])
     assert "false opening price on 2026-11-18" in universe_history.main(["opens", "SH"], tmp_path)
