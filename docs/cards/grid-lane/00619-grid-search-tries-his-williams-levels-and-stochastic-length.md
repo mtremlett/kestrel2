@@ -1,0 +1,12 @@
+- [ ] **URGENT The search tries his Williams levels and his stochastic length**
+  Row RB-956.
+  Must be true: Williams %R is searched at each of his buy levels (minus ninety, eighty and seventy) with each of his sell levels (minus thirty, twenty and ten) at every length he gave, and stochastic RSI is searched at every RSI length with every stochastic length he gave. Every added setting under each of his three stops is a counted try, in the search's file and against the ladder's luck mark; none is left out of the count.
+  Seen failing: 1 January 2027, the Williams levels stop half way up and half way down the range, so his minus eighty and minus seventy buys and his minus twenty and minus thirty sells are never tried, and the stochastic RSI setting has one length for both, so his second length is never tried.
+  For the builder: the Williams engine reads a level as per cent of the range in from its end, so his levels are ten, twenty and thirty on both sides; add twenty and thirty to the levels already tried and remove none. This adds 1248 Williams settings. For the stochastic, add a family named stoch_rsi_two_lengths to the cell's table and the search's table, its setting (RSI length, buy under, sell over, stochastic length), lengths 7 to 21, levels as the one-length family: 2025 more settings, so 3273 settings and 9819 rows in all. Leave the one-length family, its settings and its kept files as they are: a file of one family must never hold settings of two shapes, the plateau judge refuses them. Let the one engine file take an optional fourth number, the RSI length standing for it when absent; the first reading is then after the two lengths together, and the window of equal values and of no loss is the stochastic one. Update the search module's opening words to match. Title the change feat(grid).
+  Done when: the named test finds all his Williams settings and both lengths listed, searches the new family, and gets the one-length family's trades where the two lengths are equal.
+  {id: grid-search-tries-his-williams-levels-and-stochastic-length; outcome: ag; goal: AG; files: lab/grid_search.py, lab/grid_stoch_rsi.py, lab/cell.py, tests/unit/test_lab_grid_search_ranges.py; evidence: his-2026-12-22; check: tests/unit/test_lab_grid_search_ranges.py::test_lab_grid_search_tries_his_williams_levels_and_stochastic_length;
+      row: RB-956;
+      priority: urgent;
+      risk: code;
+      size: M;
+      model: sonnet}
