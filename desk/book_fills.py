@@ -213,9 +213,10 @@ def dealt(
     if len(old) < counted:
         raise ValueError(f"the ledger holds {len(old)} fills by {last}, fewer than the {counted}")
     fresh = old[counted:] + [fill for fill in ledger if last < fill.day <= day]
-    sided = {(f.execution_id, s): n for f, parts in _holding(root)[2] for s, n in parts}
+    #: one side's part of each fill, by its id alone: a Side in a key is a call each old fill
+    sided = {f.execution_id: n for f, parts in _holding(root)[2] for s, n in parts if s is only}
     mine = [
-        (f, f.quantity if only is None else sided.get((f.execution_id, only), 0))
+        (f, f.quantity if only is None else sided.get(f.execution_id, 0))
         for f in fresh
         if f.symbol not in gone
     ]
