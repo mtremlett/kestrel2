@@ -37,6 +37,50 @@ RULE_FACTS: Mapping[str, Mapping[str, str]] = {
         "figures": "153 trades, 80.4 in 100 winners, 0.85% a trade, 122.36 points, 1993-2007"
         " (Connors and Alvarez 2008, page 70)",
     },
+    "faber_tactical": {
+        "market": "the S&P 500, a bar a month",
+        "fill": "at the close",
+        "figures": "10.18% a year, a deepest fall of 50.29%, about 70% of the time in the market,"
+        " 1901 to 2012 (Faber, February 2013 update)",
+    },
+    "connors_rsi2": {
+        "market": "SPY",
+        "fill": "at the close",
+        "figures": "116 trades, 81 in 100 winners, 0.79% a trade, a fall of 7.0%, January 1993"
+        " to 2008 (Empirica Lab's replication, not the authors' own)",
+    },
+    "trend_50_200": {
+        "market": "the S&P 500",
+        "fill": "at the close",
+        "figures": "11 signals, one loser (90.9 in 100 winners), 8.48% a year, a fall of around"
+        " 20%, 75% of the time in the market, 1991 to 2015 (Arthur Hill, StockCharts,"
+        " June 2016; he states no fill: at the close is ours)",
+    },
+    "rsi2_pullback": {
+        "market": "the S&P 500",
+        "fill": "at the close",
+        "figures": "95 trades, 85 in 100 winners, 0.88% a trade, 6.8% a year, a fall of 14.2%,"
+        " 5.8% of the time in the market, 1989 to 2011 (TraderMarkus, a replication;"
+        " no fill named: at the close is ours)",
+    },
+    "supertrend_10_3": {
+        "market": "the S&P 500",
+        "fill": "at the next day's close",
+        "figures": "131 trades, 50.4 in 100 winners, 1.11% a trade, a fall of 38.7%, 1994 to"
+        " 2024 (counted from TraderMarkus's list of trades, a replication)",
+    },
+    "bollinger_pullback": {
+        "market": "gold",
+        "fill": "at the next day's close",
+        "figures": "31 trades, 64.5 in 100 winners, 0.49% a trade, a fall of 15.6%, 2010 to"
+        " September 2016 (counted from TraderMarkus's list of trades, a replication)",
+    },
+    "donchian_channel_breakout": {
+        "market": "gold",
+        "fill": "at the next day's close",
+        "figures": "27 trades, 40.7 in 100 winners, 0.37% a trade, 2010 to September 2016"
+        " (counted from TraderMarkus's list of trades, a replication)",
+    },
 }
 SOAK_SAID = "; UNPROVEN: a soak test of the desk and no evidence"  #: said on each answer and ticket
 OWN_FACTS = "its own facts"  #: what a rule every rung passed is still short of

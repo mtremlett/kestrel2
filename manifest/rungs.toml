@@ -147,6 +147,7 @@
 "lab/block_own_under_average.py" = "the two parts of g622's house rule, a buy and a sale, in a file of their own the walk finds"
 "lab/block_own_dip_reclaim.py" = "the two parts of g623's house rule, a buy and a sale, in a file of their own: a close back over the 21 and 100-day exponential averages with a calm RSI, and a close under either"
 "lab/under_average.py" = "g622's house rule itself: a buy on the first close pct per cent under the n-day exponential average, and a sale on a close back at or over it"
+"lab/block_own_weak_monday.py" = "SPY over its 200-day average, and under it a weak Monday held to the week's end, in a file of its own: the buy and sale of row sp500_trend200_monday"
 "lab/block_own_strong_friday.py" = "our form of g2207's strong Friday, in a file of its own: a buy at the close of a Friday up a set per cent or more, and a sale at the next close"
 "lab/block_own_up_bars.py" = "Davey's price pattern 1, in a file of its own: a buy on a close under the close back days before among more up days than down of the last n, and the sale the other way about"
 "lab/block_own_day_range.py" = "g625 in our form, in a file of its own: a buy on a close in the bottom fifth of the day's range, a sale on one in the top fifth or on the nth close held, a day with no range counting as the middle"
