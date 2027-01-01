@@ -6,22 +6,29 @@ from __future__ import annotations
 
 from contextlib import suppress
 from dataclasses import replace
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from desk import book, goflat, halt
+from desk import book, goflat, halt, venues
 from desk.book import Switch
 from desk.broker import Crash, Fault, Pretend
 from desk.halt import Blocked, Blocker, Halt
-from desk.lines import LINES, Line
+from desk.incidents.one_line_stops import _filled
+from desk.lines import LINES, YARDSTICK, Line
 from desk.orders import Order, Settings
 from desk.store import Bar
+from desk.store_parts import upto
 
 MON, TUE, WED = (date(2025, 11, day) for day in (10, 11, 12))
 NOW, LATER = (datetime(2025, 11, 10, hour, 30, tzinfo=UTC) for hour in (9, 15))
+
+DROPPED = "a halt takes down a buy still working at the broker, and leaves every stop resting"
+STORE_FAULTED = "a held line whose history faults is named once, the rest trade"
+LOST = 5  #: the bars of a held line's history a timed-out read never brought
 
 
 def test_a_halt_is_in_force_from_its_call_until_it_is_lifted_and_never_expires(
@@ -225,14 +232,7 @@ def test_each_morning_one_list_names_every_blocker_and_every_signal_it_blocked(
     assert listed[Blocker.HALT] == (held,) and listed[Blocker.BROKER] == (part,)
     assert [len(blocked) for blocked in listed.values()] == [1, 1, 1, 0, 0, 0, 1, 0]
     assert halt.stopped(tmp_path, MON) == 2, "what the switch and a halt refused, not counted"
-    words = halt.listed(tmp_path, MON)
-    #: three signals: the line that was not read is listed, and is no signal
-    assert "2025-11-10: 3 signals blocked" in words and all(b.value in words for b in Blocker)
-    assert "The line has no bar for the session before: C." in words
-    assert "A halt is in force: 20251110-bollinger-A." in words
-    assert "The book is not the broker's: none." in words
     assert not any(halt.morning(tmp_path, TUE).values()), "another morning's signals listed"
-    assert "2025-11-11: 0 signals blocked" in halt.listed(tmp_path, TUE)
     #: the morning run again: one answered whole leaves the list, one answered again is listed
     #: once, as its last answer, and what is not answered again stays as it was
     again = replace(part, filled=7)
@@ -243,7 +243,7 @@ def test_each_morning_one_list_names_every_blocker_and_every_signal_it_blocked(
     )
     path = next((tmp_path / halt.BLOCKED).glob("2025-11-10*.csv"))
     path.write_text(path.read_text("utf-8").replace("BROKER", "WEATHER"), "utf-8")
-    for read in (halt.morning, halt.stopped, halt.listed):
+    for read in (halt.morning, halt.stopped):
         with pytest.raises(ValueError, match="blocker"):
             read(tmp_path, MON)
     with pytest.raises(ValueError, match="blocker"):  #: nor is anything added to such a list
@@ -332,3 +332,81 @@ def test_a_days_blocked_list_is_kept_while_another_program_holds_it_open_and_rea
         halt.stopped(tmp_path, MON)
     with pytest.raises(ValueError, match="cut short"):  #: and no row is run on to it
         halt.note(tmp_path, MON, [held])
+
+
+def dropped(life: Any, on: date) -> None:
+    """The halt must cancel the working buy by its id and leave the stops resting; the day then
+    runs, no order left."""
+    held = book.positions(life.desk)
+    line = next(x for x in sorted(life.market, key=lambda x: x.symbol) if x.symbol not in held)
+    price = life.market[line][-1].close
+    order = Order(f"drop-{line.symbol}", line, 1, price, life.rates[line.currency], price / 2)
+    life.pretend._working[order.order_id] = order  # a buy the world's broker holds
+    stops, at = life.pretend.stops(), datetime.combine(on, time(7), UTC)
+    stopped = halt.stop(life.desk, life.pretend, at, "SimCity halts a working buy")
+    life.promise(DROPPED, stopped.cancelled == (order.order_id,) and life.pretend.stops() == stops)
+    halt.lift(life.desk, stopped.halt, at, "SimCity lifts it")
+    life.live(on)
+
+
+def _symbol(order_id: str) -> str:
+    """The line an order id, its one re-send or its stop is for."""
+    return order_id.removesuffix("-stop").removesuffix("-r1").rsplit("-", 1)[-1]
+
+
+def _money(life: Any, symbol: str) -> tuple[object, ...]:
+    """What the broker holds of the line and the stops it rests for it, each side's."""
+    broker = life.pretend
+    stops = (broker.resting_stops(zoo).get(symbol) for zoo in (False, True))
+    return dict(broker.holdings()).get(symbol), *stops
+
+
+def _faulted(life: Any, line: Line, on: date) -> Any:
+    """The day lived with the line's history cut (an even seed) or the line gone from LINES (an
+    odd one); then put back."""
+    market, whole = life.market, life.market[line]
+    at = upto(whole, on) - 1  #: the day's own bar, whose open is the live price
+    if life.seed % 2:
+        life.market = {x: bars for x, bars in market.items() if x != line}
+    else:
+        life.market = {**market, line: (*whole[: at - LOST], *whole[at:])}  #: the read timed out
+    try:
+        return life.live(on)
+    finally:
+        life.market = market
+
+
+def one_line_store(life: Any, on: date) -> str | bool:
+    """One night's fault in one held line's store. Returns the line hurt; False when no held line
+    has the day's bar, or no other order was sent: the night stays owed, never judged empty.
+    Promised: the day was not stopped, the line is named once on the morning's list, its shares
+    and stops are as they were with no order sent for it, and every other order sent (or its one
+    re-send) had its fill or, met by the world's own broker fault, is named on the list too."""
+    held, broker = book.positions(life.desk), life.pretend
+    mine = [
+        x
+        for x in life.begun(on)
+        if x.symbol in held
+        and x != YARDSTICK
+        and venues.sessions(x.venue, on, on)
+        and (n := upto(life.market[x], on)) > LOST + 1  #: a bar before the cut stays
+        and life.market[x][n - 1].day == on
+    ]
+    if not mine:
+        life.live(on)
+        return False
+    line: Line = life.rng.choice(mine)
+    money, seen = _money(life, line.symbol), len(broker.submitted())
+    record = _faulted(life, line, on)
+    sent = {i.removesuffix("-r1") for i in broker.submitted()[seen:]}
+    others = {i for i in sent if _symbol(i) != line.symbol}
+    if not others:
+        return False
+    listed = [
+        b.order_id.removesuffix("-r1") for x in halt.morning(life.desk, on).values() for b in x
+    ]
+    named = sum(_symbol(i) == line.symbol for i in listed)
+    untouched = _money(life, line.symbol) == money and others == sent
+    traded = all(_filled(broker, i) or i in listed for i in others)
+    life.promise(STORE_FAULTED, record.stopped == 0 and named == 1 and untouched and traded)
+    return line.symbol

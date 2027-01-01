@@ -307,14 +307,6 @@ def morning(root: Path, day: date) -> dict[Blocker, tuple[Blocked, ...]]:
     return {blocker: tuple(b for b in found if b.blocker is blocker) for blocker in Blocker}
 
 
-def listed(root: Path, day: date) -> str:
-    """The morning's list in plain English, for whoever must be told."""
-    found = morning(root, day)
-    signals = sum(len(found[b]) for b in Blocker if b is not Blocker.UNREAD)
-    said = (f"{b.value}: {', '.join(s.order_id for s in found[b]) or 'none'}." for b in Blocker)
-    return f"BLOCKERS, {day}: {signals} signals blocked. {' '.join(said)}"
-
-
 def drawdown(root: Path, at: datetime, standing: Standing, settings: Settings) -> str | None:
     """ON PAPER A DRAWDOWN PAST ITS LIMIT IS AN ALERT, NEVER A HALT (R-RUNNER-156): past a loss
     limit it records "would have halted" (once for a moment and reason, in WOULD, beside the
