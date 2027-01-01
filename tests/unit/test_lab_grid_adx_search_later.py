@@ -59,8 +59,8 @@ def test_the_best_filtered_setting_is_chosen_early_and_told_on_the_later_days(
     bars = _bars(-1)
     two = (*bars[:200], replace(bars[200], day=bars[199].day), *bars[201:])  # a day of two bars
     held = float(two[-1].close / two[199].open) * (1 - LEG) ** 2 - 1
-    told = grid_adx_search.later_told("ema_cross", two, ((5, 20),), grid_adx_search.FILTERS)
-    assert f"From {two[199].day}" in told and f"holding the line made {held:.1%}" in told
+    said = grid_adx_search.later_told("ema_cross", two, ((5, 20),), grid_adx_search.FILTERS)
+    assert f"From {two[199].day}" in said and f"holding the line made {held:.1%}" in said
 
     monkeypatch.setattr(grid_adx_search, "FILTERS", ((7, 100),))
     grid_adx_search.main(["ema_cross", "VUSA"], {"KESTREL2_DATA": str(tmp_path)})
