@@ -443,7 +443,9 @@ def _judged(name: str) -> bool:
 
 
 def _stands(life: _Life, order: orders.Order, counted: AtRisk | None) -> _Stood:
-    """The shares, stops and rates of this moment, and the pounds the gate was handed."""
+    """The shares, stops and rates of this moment, and the pounds the gate was handed. The send
+    path books every fill the broker has before it asks the gate (book._cleared, by _compare), so
+    a buy is in the ledger or at work whole: the broker cancels what a part fill leaves."""
     shares = book_fills.side(life.desk, book.positions(life.desk), order.order_id)
     buys = [x for x in life.pretend._working.values() if isinstance(x, orders.Order)]
     working = tuple(x for x in buys if _judged(x.order_id))

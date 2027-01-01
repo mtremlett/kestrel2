@@ -70,7 +70,20 @@ def test_a_buy_is_judged_by_the_stop_and_shares_held_after_a_stranger_came(
     monkeypatch.setattr(book_parts2, "TRADED", (*TRADED, *SHORT))
     five = strategy.STRATEGIES  #: under other names their stops trail, as test_simcity's do
     monkeypatch.setattr(strategy, "STRATEGIES", {f"twin_{n}": rule for n, rule in five.items()})
+    stands, beside = simcity._stands, list[bool]()
+
+    def booked(life: simcity._Life, order: orders.Order, counted: AtRisk | None) -> simcity._Stood:
+        """The send path books every fill the broker has made before the gate is asked."""
+        made, ledger = life.pretend.fills(), {f.execution_id for f in book.fills(life.desk)}
+        missing = [f for f in made if f.execution_id not in ledger]
+        assert not missing, f"{order.order_id} met the gate before these were booked: {missing}"
+        today = [f for f in made if f.day == life.pretend._day and f.quantity > 0]
+        beside.append(any(f.order_id != order.order_id for f in today))
+        return stands(life, order, counted)
+
+    monkeypatch.setattr(simcity, "_stands", booked)
     world = _lived(tmp_path / "sound")
+    assert any(beside), "no buy met the gate after another had filled that same day"
     life = world.life
     paid = [f.price for f in life.pretend.fills() if f.quantity > 0 and f.symbol == HELD][-1]
     rests = [x for n, x in book.levels(life.desk).items() if n.endswith(f"-stranger-{HELD}-stop")]
