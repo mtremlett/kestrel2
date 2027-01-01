@@ -1,0 +1,32 @@
+card = "trend/T2-21-faber-10-month-average-sp500.md"
+card_sha256 = "fee4f591e20b6a0523872337c9633ac52c520dc62ce7c9d7b839178a55ff8454"
+# The page is a restatement: Faber's paper was not opened, so no figure of his is told as proven.
+# Ours, not the page's: SPY for the index; the next open where the published test trades the
+# month-end close; cash earns nothing where his earned bills; the month just ended is in the ten.
+variant = "our SPY form of Faber's 10-month average: next open, cash earns nothing, no bills"
+copies = "near: g1543, our five-fund form of the same rule, so one more try"
+lines = ["SPY"] # ours, a US share fund for the index
+when = "month_end"
+fill = "next_open"
+prices = "as_traded" # the page's signal reads the price alone; gains hold dividends
+each = { over_average = 10, share = 1.0, equal = "keep" }
+
+[[cases]] # the page: held after months 11 to 15, out after 16
+first = "2019-01"
+closes.SPY = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 105, 108, 110, 107, 104, 101]
+wants = ["", "", "", "", "", "", "", "", "", "", "SPY", "SPY", "SPY", "SPY", "SPY", ""]
+
+[[cases]] # ours: no mean at nine month ends, bought at the tenth, sold under it
+first = "2019-01"
+closes.SPY = [100, 100, 100, 100, 100, 100, 100, 100, 110, 145, 90]
+wants = ["", "", "", "", "", "", "", "", "", "SPY", ""]
+
+[[cases]] # ours: level with its mean from the start, never bought
+first = "2019-01"
+closes.SPY = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+wants = ["", "", "", "", "", "", "", "", "", "", "", ""]
+
+[[cases]] # the page: a close level with the mean while held changes nothing
+first = "2019-01"
+closes.SPY = [90, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+wants = ["", "", "", "", "", "", "", "", "", "SPY", "SPY", "SPY", "SPY"]
