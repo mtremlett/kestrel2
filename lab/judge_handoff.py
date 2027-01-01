@@ -289,7 +289,7 @@ def _last_handed(root: Path, name: str) -> tuple[date, tuple[str, ...]] | None:
     return next(((t.late or given.day, t.symbols) for t in mine if given.day), None)
 
 
-def ask_again(data: Path, now: datetime) -> list[str]:
+def ask_again(data: Path, now: datetime, news: list[str] | None = None) -> list[str]:
     """Each strategy whose newest answer is a paper trial or a pass given by an older ladder, or of
     a card's row changed since (`judge_ticket.same_row`), is asked again, alone, through the
     board's one door and kept by its one writer (RB-787), on the store's prices with the last
@@ -297,17 +297,24 @@ def ask_again(data: Path, now: datetime) -> list[str]:
     kind is asked (RB-853), a named strategy, a month-end form, a faithful card's row and a
     machinery test alike, never passed over in silence; those whose asking fails, or keeps no
     answer of this ladder (a card not yet held, a rule unfed), are named with the board's words,
-    and stop no other."""
+    and stop no other. So is one whose answer has `judge_results.aged` (RB-1110), and
+    each of those answered is told, into `news` or after the rest, as kept or lost."""
     now_ladder = judge_counted.standing(data)
     if not now_ladder.proven:
         return []
     ours = tuple(v.value for v in (Verdict.PAPER_TRIAL, Verdict.PASSED))
 
     def stale(name: str, row: Mapping[str, Any]) -> bool:
-        return row.get("ladder") != now_ladder.ladder or not judge_ticket.same_row(name, row)
+        changed = row.get("ladder") != now_ladder.ladder or not judge_ticket.same_row(name, row)
+        return changed or judge_results.aged(str(row["judged"]), now.date())
 
     newest = judge_results.newest(data)
     old = [name for name, row in newest.items() if row["verdict"] in ours and stale(name, row)]
+    aged = {
+        name: str(newest[name]["judged"])[:10]
+        for name in old
+        if judge_results.aged(str(newest[name]["judged"]), now.date())
+    }
     bars = judge_job.Once(history_bars.reader(data, sealed=True))
     failed, said = [], dict[str, str]()
     for name in old:
@@ -320,16 +327,33 @@ def ask_again(data: Path, now: datetime) -> list[str]:
         except (judge_board.Refused, ValueError) as why:
             failed.append(f"{name}: asked again and not answered: {why}")
     newest = judge_results.newest(data)
-    still = (n for n in said if stale(n, newest[n]))
-    return failed + [f"{name}: asked again, no new answer kept: {said[name]}" for name in still]
+    still = [n for n in said if stale(n, newest[n])]
+    failed += [f"{name}: asked again, no new answer kept: {said[name]}" for name in still]
+    told = [
+        f"{name}: its answer of {day} was over three months old, asked again: standing "
+        + ("kept" if newest[name]["verdict"] in ours else "lost")
+        for name, day in aged.items()
+        if name in said and name not in still
+    ]
+    if news is None:
+        return failed + told
+    news += told
+    return failed
 
 
-def hand(data: Path, door: Door, now: datetime, doubts: dict[str, str] | None = None) -> list[str]:
-    """Ask again the strategies of an older ladder, then write the file into the desk's root, whole
-    and swapped in, so the desk never reads half; then the death lines of each strategy that has
-    none, which a halt does not stop and the file does not wait for. What could not be asked again
+def hand(
+    data: Path,
+    door: Door,
+    now: datetime,
+    doubts: dict[str, str] | None = None,
+    news: list[str] | None = None,
+) -> list[str]:
+    """Ask again the strategies of an older ladder or an aged answer
+    (its news into `news`), then write the file into the desk's root, whole and swapped in, so the
+    desk never reads half; then the death lines of each strategy that has none, which
+    a halt does not stop and the file does not wait for. What could not be asked again
     is returned, and each strategy with no ticket, and why."""
-    failed = ask_again(data, now)
+    failed = ask_again(data, now, news)
     file, left_out, unread = made(data, door, now, doubts)
     _keep(data / ROOT / tickets.TICKETS_ON, json.dumps(file))
     root, day = data / ROOT, date.fromisoformat(str(file["day"]))
@@ -342,11 +366,11 @@ def hand(data: Path, door: Door, now: datetime, doubts: dict[str, str] | None = 
 
 def main(data: Path, door: Door, now: datetime) -> int:
     """Hand the tickets over and say what was handed; 1, the file left as it was, when it cannot."""
-    doubts = dict[str, str]()
+    doubts, news = dict[str, str](), list[str]()
     try:
-        failed = hand(data, door, now, doubts)
-    except (ValueError, Refused) as why:
-        sys.stdout.write(f"refused: no tickets handed over: {why}\n")
+        failed = hand(data, door, now, doubts, news)
+    except (ValueError, Refused) as why:  #: the news is said once: the answers are kept
+        sys.stdout.write("\n".join((f"refused: no tickets handed over: {why}", *news)) + "\n")
         return 1
     given = tickets.handed(data / ROOT)
     told = [
@@ -354,7 +378,7 @@ def main(data: Path, door: Door, now: datetime) -> int:
         for t in given.tickets
     ]
     head = f"TICKETS handed to the desk on the close of {given.day}: {len(told)} strategies"
-    told += failed + [f"{name}: {why}" for name, why in doubts.items()]
+    told += news + failed + [f"{name}: {why}" for name, why in doubts.items()]
     told += death_watch.unjudged(data / ROOT, judge_results.newest(data))
     told += [f"no buy of these goes: {given.no_buys}"] * bool(given.no_buys)
     sys.stdout.write("\n".join((head, *told)) + "\n")
