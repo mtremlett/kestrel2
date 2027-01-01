@@ -264,33 +264,54 @@ def _reset(
     lines = {ln.symbol: ln for ln in BALANCED_LINES}
     price = {s: _close(saved[lines[s]], day) * rates[lines[s].currency] for s in aims}
     aim = {s: aims[s][0] for s in mine}
+    put_off = False  #: a sale of this pass the order cap carried: its cash is not there yet
     for symbol, n in month_end_reset(aim, mine, price, settings.capital * RESET_BAND):
         line, bars = lines[symbol], saved[lines[symbol]]
         fx, name = rates[line.currency], _name(eve, line)
         made = book.intend(root, name, (BALANCED_WORD, symbol, eve), bars[-1])
-        held = book.own(root, book.positions(root), book.Side.DESK)
         answer: Order | Sale | book.Sent = (
             Sale(name, line, -n, session=eve)
             if n < 0
-            else _sized(
-                root,
-                (line, bars, fx, _affordable(root, broker, day, symbol, aims, price)),
-                (eve, day),
-                held,
-                settings,
-            )
+            else _top_up(root, broker, (line, bars, fx), (eve, day), aims, price, settings, put_off)
         )
         if not isinstance(answer, book.Sent):
             answer = _asked(root, broker, (day, tell), answer, (saved, rates), sent, settings, back)
+        put_off |= n < 0 and answer.blocker is Blocker.CARRIED
         sent.append(_answer(root, day, answer))
         book.chain(root, made, answer)
 
 
+def _top_up(
+    root: Path,
+    broker: Broker,
+    priced: tuple[Line, Sequence[Bar], Decimal],
+    days: tuple[date, date],
+    aims: Mapping[str, tuple[int, Decimal]],
+    price: Mapping[str, Decimal],
+    settings: Settings,
+    put_off: bool,
+) -> Order | book.Sent:
+    """A held line's top-up, sized to the cash there (_affordable). With none for one share while a
+    sale of this re-set was put off, and no other refusal of its own, it is CARRIED as that sale
+    is, so _owed owes it too."""
+    (line, _, _), (eve, day) = priced, days
+    held = book.own(root, book.positions(root), book.Side.DESK)
+    cash = _affordable(root, broker, day, line.symbol, aims, price)
+    waits = put_off and cash[0] <= held.get(line.symbol, 0)
+    aim = aims[line.symbol] if waits else cash
+    answer = _sized(root, (*priced, aim), days, held, settings)
+    if not waits or isinstance(answer, book.Sent):
+        return answer
+    name = _name(eve, line)
+    why = f"{name}: not sent today, it waits for the sale that pays for it, put off today"
+    return book.Sent(name, 0, why, Blocker.CARRIED)
+
+
 def _owed(root: Path, days: tuple[date, date]) -> set[str]:
     """The lines due a re-set today: on the month's first session all four; later those held at the
-    month end whose re-set that first session the order cap put off (CARRIED on its chain) or the
-    restart rule could not answer (RULE_UNANSWERED on its list), none of whose shares the holding
-    has done since."""
+    month end whose re-set that first session the order cap put off, or whose top-up waited for a
+    sale so put off (_top_up; both CARRIED on the chain), or which the restart rule could not
+    answer (RULE_UNANSWERED on its list), none of whose shares the holding has done since."""
     day, last = days
     if last.month != day.month:
         return {ln.symbol for ln in BALANCED_LINES}
