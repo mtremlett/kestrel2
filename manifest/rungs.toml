@@ -126,6 +126,7 @@
 "lab/block_own_channel.py" = "a regression channel's zone, in a file of its own: a buy on a close in the low zone of the n-day least-squares channel and a sell in its high zone, the buy silent the first wait bars"
 "lab/block_own_prior_high.py" = "the old house code's dip sell, in a file of its own: a sell on a close over the high of the bar before, silent on the first bar seen"
 "lab/block_own_near_high.py" = "the old house code's switch on the year's high, in a file of its own: a buy on a close within pct per cent of the n-bar high, today's in, and a sell on one further under it"
+"lab/block_own_two_failures.py" = "a failed new high, then a failed new low, under the n-day average (g2155's page), in a file of its own: a buy on that close, a tie or fewer than n closes buying nothing"
 "lab/block_own_quiet_third_fall.py" = "a third down day running on the least volume in n days (g2239's page), in a file of its own: a buy on that close, nothing before n days or with a day of no volume among them"
 "lab/block_own_z_dip.py" = "the old house code's 60-day z-score dip (g616), in a file of its own: a buy on the bar the close first falls under its average by z deviations, none where either day has no score"
 "lab/block_own_vwma.py" = "the 50-day volume-weighted average crossing the 70-day plain one (g1373), in a file of its own: a buy on the cross up and a sell on the cross down, a day with no volume giving no reading"

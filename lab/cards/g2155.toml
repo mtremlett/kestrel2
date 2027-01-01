@@ -1,0 +1,81 @@
+card = "reversal/g2155-bull-failure-then-bear-failure.md"
+card_sha256 = "5b3fa691f1ed8218ef4e03d09876541302885c55f9d3de1aadd6731bb8a5b3a0"
+variant = """\
+our form of Rob Hanna's failure of bulls followed by a failure of bears (Quantifiable Edges, 27 \
+February 2013); ours, fixed before any test of returns: SPY's bars for the index's, up and down \
+read against the close before, four days, the shorter of the two he points at, and the day of \
+the sale. His figure, written down before any run: the index from 2000 to February 2013, 18 \
+trades, at four days 15 winners and 890.20 dollars a trade on 100,000, before costs"""
+tried = [ # his other holding times, counted
+    "sold at his first other holding time",
+    "sold at his second other holding time",
+    "sold at his third other holding time",
+    "sold at his fourth other holding time",
+]
+lines = ["SPY"]
+when = "every_close"
+fill = "same_close"
+prices = "as_traded"
+sum = "fixed" # the same sum each trade
+entry = "bull_failure_then_bear_failure"
+exit = "no_exit"
+stop = "time_stop" # the sale, the fourth session after; no price stop
+filter = "close_above_average"
+params = { entry = { n = 10 }, stop = { n = 4 }, filter = { n = 200 } }
+
+[[cases]] # bought on day 200, under its mean of ten closes, not of nine or eleven; sold four days on
+before = { bars = 189, close = 100 }
+bars = [
+    [113.3, 112.7, 113],
+    [121.3, 120.7, 121],
+    [117.8, 117.2, 117.5],
+    [117.8, 117.2, 117.5],
+    [117.8, 117.2, 117.5],
+    [117.8, 117.2, 117.5],
+    [117.8, 117.2, 117.5],
+    [119.4, 118.8, 119],
+    [118.6, 117.8, 118],
+    [118.9, 117.3, 117.5],
+    [118, 116.9, 117.8],
+    [118.2, 117.5, 118],
+    [118.5, 117.2, 117.6],
+    [118.1, 117, 117.9],
+    [118.3, 117.4, 117.7],
+    [118.3, 117.4, 117.7],
+]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0]
+
+[[cases]] # one close fewer than 200 known: nothing
+before = { bars = 188, close = 100 }
+bars = [
+    [113.3, 112.7, 113],
+    [121.3, 120.7, 121],
+    [117.8, 117.2, 117.5],
+    [117.8, 117.2, 117.5],
+    [117.8, 117.2, 117.5],
+    [117.8, 117.2, 117.5],
+    [117.8, 117.2, 117.5],
+    [119.4, 118.8, 119],
+    [118.6, 117.8, 118],
+    [118.9, 117.3, 117.5],
+    [118, 116.9, 117.8],
+    [118.2, 117.5, 118],
+]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # the new low only level with the day before's: nothing
+before = { bars = 189, close = 100 }
+bars = [
+    [113.3, 112.7, 113],
+    [121.3, 120.7, 121],
+    [117.8, 117.2, 117.5],
+    [117.8, 117.2, 117.5],
+    [117.8, 117.2, 117.5],
+    [117.8, 117.2, 117.5],
+    [117.8, 117.2, 117.5],
+    [119.4, 118.8, 119],
+    [118.6, 117.8, 118],
+    [118.9, 117.3, 117.5],
+    [118, 117.3, 117.8],
+]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
