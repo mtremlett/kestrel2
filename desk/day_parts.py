@@ -178,6 +178,15 @@ def _one(row: list[str]) -> Record:
 _RECORDS = Rows(_made, lambda kept, rows: (*kept, *map(_one, rows)))
 
 
+def recorded_to(root: Path, kept: Sequence[Record], day: date) -> date:
+    """The day the records run to, each session after it owed one of its own: the last record's
+    or, with none, the day before the ledger's first fill (day's eve, never traded)."""
+    if kept:
+        return kept[-1].day
+    first = min((fill.day for fill in book.fills(root)), default=day)
+    return min(first, day) - timedelta(days=1)
+
+
 def _unreached(
     root: Path, day: date, decided: Sequence[Decision], sent: Sequence[book.Sent], dead: Exception
 ) -> None:
@@ -252,6 +261,18 @@ def _unread(root: Path, lines: Sequence[Line], due: Mapping[str, Line], day: dat
     why = f"no bar for the session before {day}, so no rule decided"
     unread = [halt.Blocked(symbol, Blocker.UNREAD, 0, f"{symbol}: {why}") for symbol in late]
     halt.note(root, day, unread, (line.symbol for line in lines))
+
+
+def _unrecorded(root: Path, kept: Sequence[Record], day: date) -> str | None:
+    """The past sessions of either market with no record, in words; None if each has its own. They
+    run unbroken from the last record, so the first and the last name them all. Today owes none."""
+    one = timedelta(days=1)
+    since, markets = recorded_to(root, kept, day) + one, {line.venue for line in TRADED}
+    owed = sorted({on for v in markets for on in venues.sessions(v, since, day - one)})
+    if not owed:
+        return None
+    which = f"{owed[0]}" if len(owed) == 1 else f"{len(owed)} sessions, {owed[0]} to {owed[-1]}"
+    return f"and whether one came is not known: no record yet for {which}"
 
 
 @dataclass(frozen=True)
@@ -402,9 +423,13 @@ def restart(
     """WHAT THE RESTART RULE READS BEFORE THE DESK'S OWN DAILY BUYS (risk.restart_refused), once a
     round: None if the book never fell to the limit, or one of the five has bought since the wait
     was served (this rule let it, so buying has begun again: it is no standing filter), and the
-    reason in words when the S&P 500 or the cause cannot be read. The days counted are London's
-    whole sessions since the last day of the fall, today's own not among them. bars: by symbol."""
+    reason in words when the S&P 500 or the cause cannot be read, or first, WHILE A PAST SESSION'S
+    RECORD IS OWED (RB-1014): a fall could be hidden in it, and his release does not lift that, the
+    record does. The days counted are London's whole sessions since the last day of the fall,
+    today's own not among them. bars: by symbol."""
     kept = records(root)
+    if owed := _unrecorded(root, kept, day):
+        return owed
     if (fall := _ran(root, day, kept, _zoo_made(root, kept), settings)[2]) is None:
         return None
     bought = (
