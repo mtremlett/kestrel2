@@ -1,4 +1,4 @@
-- [ ] **URGENT A daily trade that went on time is no longer told as late, and each review names the limits it did not check** Row RB-795.
+- [x] **URGENT A daily trade that went on time is no longer told as late, and each review names the limits it did not check** Row RB-795.
   Must be true: (1) a daily order is named for the day it was decided and fills the next session, so its due day, in and out, is the next session of its line's own market after that day, by the desk's one calendar. Go flat's sale too. Intraday orders, stops and a short's buy back (named for the day sent) stay as now. Truly late or early is still told. An unknown line is not judged.
   (2) Every judged review, a cost known or not, and the week's count of trades say these were not checked: room, open risk, one-market cap, loss limits, risk a trade. None is judged here: the record keeps day totals only.
   (3) On 31 December he was told "0 kept their rules and 6 broke them". The next weekly message says once that the count told on 31 Dec was wrong and gives the recount; only if that message was sent and differs, and no later one has said it, by the messages delivered.
