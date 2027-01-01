@@ -410,6 +410,10 @@ _QS = "https://quantifiedstrategies.substack.com/p/"
 _OXFORD = "https://oxfordstrat.com/"
 _EMPIRICA = "https://empiricalab.substack.com/p/connors-rsi2-spy"
 _NOWHERE = "web search: no rules-based test of this rule published"
+_HILL = (  #: Arthur Hill, StockCharts, June 2016, "Testing the Golden Cross"; fetched 31 Dec 2026
+    "https://articles.stockcharts.com/article/articles-arthurhill-2016-06-trading-strategy---"
+    "crossing-to-the-dark-side---quantifying-the-golden-cross-for-the-sp-500/"
+)
 TESTED: Mapping[str, Printed] = {
     "donchian_channel_breakout": Printed(
         Search.OTHER,
@@ -504,9 +508,18 @@ TESTED: Mapping[str, Printed] = {
     "raschke_swing": Printed(
         Search.NONE, _OXFORD + "?p=5513 (42 futures 1980-2011, numbers in images only)"
     ),
+    "trend_50_200": Printed(
+        Search.AUTHOR,
+        _HILL,
+        "the S&P 500 index, the golden cross of its 50 and 200-day averages (Arthur Hill)",
+        "from January 1991 to December 2015 (he names no fill, dividends or cash)",
+        "10 winners and just 1 loser; returned 8.48% annualized; The Maximum Drawdown was "
+        "around -20%; 75% of capital was exposed to the market",
+    ),
 }
-"""Each rule's published test as found on 22 November 2026 (RSI-2's on 27 November): Faber's
-alone is its author's own; reproduction may be held only to a `candidate`."""
+"""Each rule's published test as found on 22 November 2026 (RSI-2's on 27 November, and the golden
+cross's, a rule of `published.PUBLISHED`, on 31 December); reproduction may be held only to a
+`candidate`."""
 
 
 @dataclass(frozen=True)

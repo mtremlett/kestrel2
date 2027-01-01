@@ -46,4 +46,5 @@ def test_a_figure_that_counts_open_positions_marks_them_at_the_first_and_last_cl
     assert _made(plain, 33)[:4] == ["2.00", "50.00", "22.36", "1.00"]
     assert _made(plain, 32)[:4] == ["1.00", "100.00", "72.73", "8.00"]
     assert _figure(Fill.CLOSE, *numbers).held is False
-    assert not any(figure.held for figure in reproduce.FIGURES), "no figure on file changes"
+    kept = [figure.strategy for figure in reproduce.FIGURES if figure.held]
+    assert kept == ["trend_50_200"], "the golden cross alone counts what he holds"

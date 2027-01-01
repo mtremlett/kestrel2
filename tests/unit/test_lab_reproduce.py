@@ -435,11 +435,19 @@ def test_connors_rsi2_is_held_to_its_replications_printed_split_before_2009() ->
         (Measure.MEAN_GAIN, "0.79"),
         (Measure.DRAWDOWN, "7.0"),
     ]
-    filed = {s.measure: s.within for f in reproduce.FIGURES if f is not rsi2 for s in f.stated}
+    filed = {
+        s.measure: s.within for f in _named("connors_double_7", "faber_tactical") for s in f.stated
+    }
     assert all(s.within == filed[s.measure] for s in rsi2.stated)
 
 
 DAYS_1901_2012 = (date(1901, 1, 1), date(2012, 12, 1))
+
+
+def _named(*rules: str) -> list[Figure]:
+    return [f for f in reproduce.FIGURES if f.strategy in rules]
+
+
 FABERS_NUMBERS = (  #: each as printed, with how near is the same, fixed before any run
     (Measure.CAGR, "10.18%", Decimal("0.5")),
     (Measure.DRAWDOWN, "50.29%", Decimal(3)),
