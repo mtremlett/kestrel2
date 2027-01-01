@@ -10,7 +10,7 @@ from decimal import Decimal
 from typing import Any
 
 from desk.bars_double import about_double
-from desk.bars_parts import over_given
+from desk.bars_parts import Written, over_given
 from desk.bars_schema import Source
 from desk.bars_units import LEAP, NEIGHBOUR, refusal
 from desk.lines import Line
@@ -25,7 +25,7 @@ def judged(
     bar: Bar,
     source: Source,
     given: frozenset[int],
-    order: Sequence[tuple[int, Decimal, bool]],
+    order: Written,
     row: tuple[Any, ...] | None,
 ) -> tuple[str, bool]:
     """A daily bar's refusal named by line and day ("" when it is kept), and whether it is a
