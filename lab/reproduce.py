@@ -252,6 +252,24 @@ FIGURES: tuple[Figure, ...] = (
         ),
         Hand.SECOND,
     ),
+    Figure(
+        "trend_50_200",
+        "Arthur Hill, Crossing to the Dark Side, StockCharts, June 2016, Testing the Golden "
+        "Cross, " + published_epon.TESTED["trend_50_200"].page,
+        SPX_LINE,  #: he names no fill, dividends or cash: ours, at the close, price alone, none
+        date(1991, 1, 1),
+        date(2015, 12, 31),
+        Fill.CLOSE,
+        (  #: fixed on 31 December: one trade, two winners in a hundred, then 0.5, 3 and 5
+            Stated(Measure.TRADES, Decimal(11), Decimal(1)),
+            Stated(Measure.WINNERS, Decimal("90.9"), Decimal(2)),  #: "10 winners and just 1 loser"
+            Stated(Measure.CAGR, Decimal("8.48"), Decimal("0.5")),
+            Stated(Measure.DRAWDOWN, Decimal(20), Decimal(3)),  #: "around -20%"
+            Stated(Measure.INVESTED, Decimal(75), Decimal(5)),
+        ),
+        Hand.AUTHOR,
+        held=True,  #: a position held on his last day is counted, at that close
+    ),
 )
 
 
