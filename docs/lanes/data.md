@@ -12,20 +12,11 @@ settled entries into one short summary entry; git keeps every word.
 Sixteen entries, settled and built, folded into one; git keeps every word (`git log -p docs/lanes/data.md`).
 - *Settled:* the scenes read fourteen months on each venue's calendar; one refused line parks alone with its reason; a frozen feed, a suspension and a crash each have a rule; the research list (1,065 tickers) is kept apart from the twenty trading lines; UK tax is a fact on each line; VUAG, EQQQ and IDTL are the twins (yardstick VUAG); the fast store is SQLite in WAL mode (#80-#96).
 
-### 2026-11-14 to 15 — head start, currency, store rules, adjusted closes, folded (#175-#294)
-Old five-minute bars and ibkr_store, Stooq and mark_the_trend files are a fill-only head start (#175-#254); currency steps judged by the day's pound (#217, #220); every `desk/store.py` rule pinned by a synthetic table (#225-#230); adjusted stores never overwrite raw (#286); closes within 39 minutes of close kept (#294). VUAG's 2019 gap filled from a checked shelf, never forward-filled (R-RUNNER-104); every venue has a calendar and SimCity worlds are dated on trading days (R-RUNNER-107); `python -m lab.universe` refreshes research (R-RUNNER-116); a bar with only a bad high or low is kept and repaired, and an impossible low likewise (R-RUNNER-175, -185); the keeper cleans kept history again when the store rules change (R-RUNNER-182); a missing yardstick day is a named fault filled from a second source (R-RUNNER-179). Each took its recommended option; git keeps the full entries.
-
-### 2026-11-16 — two databases, the free collector, SPY's history, the one calendar and eleven store rules, folded (#303-#571)
-The store became two databases, long and short (#442); the free collector writes second-opinion prices, macro series, earnings dates and news once a day (#460); the archive's daily answers are kept raw (#458). SPY is kept from January 1993 as a reference series (#303, #475); the one calendar names market events (#453); the broker's daily bars stand first at the one writer (#517, #521); head-start jobs write both databases under their own sources (#520-#533); intraday rollup bars are a Candle type with source (#539), a pulled bar wins over a rolled one and any difference is a recorded fault (#571), a 4h bar starts at UTC multiples of 4h, and the adjusted twin is a separate tagged Line. Git keeps every full entry (`git log -p docs/lanes/data.md`).
-
-### 2026-11-16 to 19 — SGLN, backfill, pull, keeper, archive and store rules, folded (#574-#863)
-Settled: SGLN's 15 April 2013 close is a recorded real move, so SGLN clears; `desk/backfill.py` fills a missing daily bar for any named line and day; the calendar's sessions reach back to 1993. Settled: history pulls pace one ask per 11 s; `--live` rotates two of twenty lines a minute, stale after two minutes, pacing counted by the word in a refusal; intraday candles are epoch seconds and fail loudly, never stored by day; the pound before December 2003 is FRED DEXUSUK under its own label; `--roll` replaces on key (the live copy is the truth). The keeper names lines parked live, shows the source's delay, writes receipts with a stale-line alert; pulled broker bars go to the history database; calendars reach 2030; the archive is spared (slow, backing off, cached, obeys Retry-After), its pace a courtesy; the research store has a home, a nightly refresh and a clear-out; 5QQQ starts 22 August 2024 (a unit change), SGLN's garbled 2011 by a start date, 3LGO's history recorded; each timeframe pulls as far back as IBKR gives in one ask, the broker asked first. A refused line is kept and parked, never wiped (R-RUNNER-309); arrival time lives in the receipt (DQ-10, DQ-12); an unfillable short-timeframe gap is named red; six store rules (whole writes, `rollup:<from>` sources, HOURS_YEARS and SESSION_YEARS, volume 50%, one price grid, fault window 400 sessions). Git keeps every word.
-
-### 2026-11-23 to 29 — withdraw rule, unmeasured members, keeper checks, folded (#2088-#2587)
-Settled: a refused day is withdrawn only when the stored bar is the refused bar (#2088); unmeasured member sources are named UNMEASURED, never bought (#2098); only held-but-behind spans are stale, a missing old bar is named, the live-day copy silent (#2201-#2208); the keeper receipt is append-only, a torn line skipped and said again, never lost (#2587). Git keeps every word.
-
-## LADDER (until 13 November; since then GRID and RUNGS)
-Its 13 Nov entries are settled and built, GRID's and RUNGS' since; git keeps every word.
+### 2026-11-14 to 29: head start, two databases, collector, backfill, keeper, folded (#175-#2587)
+Settled and built, git keeps every word: old stores are a fill-only head start; currency steps are
+judged by the day's pound; long and short history are two databases; the free collector writes
+second opinions, macro, earnings and news daily; `desk/backfill.py` fills a named line and day; a
+refused day is withdrawn only when it is the stored bar; unmeasured sources are named, never bought.
 
 ## 11 to 14 Dec: pulls, cells, units, archive, price reads and old rows, folded (git keeps all)
 Each was taken on his standing ruling ("always go with recommended"). A silent line asks the
@@ -796,4 +787,13 @@ data-quality-broker-silence lists docs/FAILURE_PATTERNS.md, which no lane may ch
 coordinator writes the pattern-15 twin line naming `desk/backfill.py` on main, then the box's
 files become desk/backfill.py, tests/unit/test_backfill.py and the fix is reopened from
 1b68873b". Taken on the same standing ruling. Nothing of it is this session's: the pattern line
-on main is the coordinator's, and the fix is that box's own session. 1 Jan, depth command: the coordinator's pattern-15 line and its test are on main, so the broker-silence reopen builds nothing; missing days are counted to a line's last held day, printed beside them (not to yesterday: the box's example reads 1).
+on main is the coordinator's, and the fix is that box's own session.
+
+## data-named-funds-old-rows-replaced-from-their-first-day (RB-1281)
+- `old NAME... [WRITE]` names funds; WRITE as the last word writes, without it only tells. No name or a number runs as before.
+- Each named fund is asked of the archive once, from its first old day (`since=`), not from 2000.
+- An old day the archive lacks is withdrawn (row kept, unread) when the nearest old day the archive gives disagrees on price beyond `bars.AGREE`; it stands and is said when that day agrees (UUP 27 Feb and 28 Feb; DBB 1 March).
+- Option taken for a lacking day with no old day the archive gives to judge it by: it stands and is said as "could not be told" (rejected: withdraw, which would guess).
+- A refused archive answer, or an unknown name, writes nothing and ends red: every answer is in hand before the first write.
+- Not covered: the named path takes the archive's bars as given, without `adopt`'s pence and dollar handling; the two named funds are USD.
+- His words: "always go with recommended" (13 Nov). The seat runs it by hand for UUP and XLK, told first, after this lands.
