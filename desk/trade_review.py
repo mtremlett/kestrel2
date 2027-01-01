@@ -5,12 +5,17 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from itertools import takewhile
 from pathlib import Path
 
 from desk import book, book_parts2, intraday, lines, orders
-from desk.book_fills import RoundTrip, Side, _Held, _hold
+from desk.book_fills import RoundTrip, Side, _Held, _hold, side_of
 from desk.broker import Fill
 from desk.orders import Order, Sale
+
+#: His 27 Dec ruling (RB-1043, orders.PAPER_LINES): from this day the desk may hold twenty lines on
+#: paper. A buy before it is held to the five it was made under.
+TWENTY_FROM = date(2026, 12, 27)
 
 
 @dataclass(frozen=True)
@@ -166,19 +171,32 @@ def _over_sized(row: list[str], parts: list[Fill]) -> tuple[Decimal, Decimal] | 
     return over, model.spread + model.slippage
 
 
+def _past_lines(before: Iterable[Fill], buy: Fill) -> tuple[str, ...]:
+    """The lines held limit, when a desk buy opened its line while the desk's own shares, by the
+    fills before it, already stood in as many other lines as it may hold; the test trades' lines
+    are not counted, nor are their buys judged by the desk's limit."""
+    if side_of(buy.order_id) is not Side.DESK:
+        return ()
+    shares = _hold(({}, Counter(), []), tuple(before))[1]
+    others = sum(
+        n > 0 and side is Side.DESK and symbol != buy.symbol for (symbol, side), n in shares.items()
+    )
+    most = orders.PAPER_LINES if buy.day >= TWENTY_FROM else orders.REAL_MONEY_LINES
+    return ("lines held",) if others >= most else ()
+
+
 def judged(root: Path, sale: Fill, buy: Fill) -> ReviewLine | None:
-    """The closed trade's days, size and buy price against what was left on the ledger; None when
-    a day or the size was not kept, never taken as kept. A stop's sale is named after the buy, so
-    its rule's day to leave is the day the stop sold."""
+    """The closed trade's days, size, buy price and lines held at the buy, against what was left on
+    the ledger; None when a day or the size was not kept, never taken as kept. A stop's sale is
+    named after the buy, so its rule's day to leave is the day the stop sold."""
     entry = _ruled_day(buy.order_id)
     exit_ = sale.day if sale.order_id.endswith("-stop") else _ruled_day(sale.order_id)
     row = book_parts2._sizes(root).get(buy.order_id)
     if entry is None or exit_ is None or row is None or not row[1].isdigit():
         return None
+    fills = book.fills(root)
     parts = [
-        f
-        for f in book.fills(root)
-        if (f.order_id, f.symbol) == (buy.order_id, buy.symbol) and f.quantity > 0
+        f for f in fills if (f.order_id, f.symbol) == (buy.order_id, buy.symbol) and f.quantity > 0
     ]
     shares = sum(f.quantity for f in parts)
     cost = _over_sized(row, parts)
@@ -186,6 +204,7 @@ def judged(root: Path, sale: Fill, buy: Fill) -> ReviewLine | None:
     trade = ClosedTrade(
         buy.symbol, entry, buy.day, exit_, sale.day, int(row[1]), shares,
         *(cost or (zero, zero)), zero, zero, zero,
+        _past_lines(takewhile(lambda f: f != buy, fills), buy),
     )  # fmt: skip
     return replace(review(trade), buy_cost_checked=cost is not None)
 
