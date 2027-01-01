@@ -7,10 +7,10 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from test_lab_card_board import ROW
 
 from desk.store import Bar
 from lab import card_board, card_freeze, card_rows, card_same, history_bars, universe
-from test_lab_card_board import ROW
 
 SEAL = history_bars.SEALED_TO
 DAYS = (SEAL - timedelta(2), SEAL - timedelta(1), SEAL, SEAL + timedelta(1))

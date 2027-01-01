@@ -1,10 +1,10 @@
 """card_same - THE FROZEN ROWS' HOLDINGS KEPT AND COMPARED, BEFORE AND AFTER A CHANGE.
 
 `kept` takes each row's holdings, a day by line, and keeps one digest per session before the
-sealed last year, each digest naming every line's fund beside its weight, and is named with the
-digest of the bars they were made on. `compare` says for each
-row the same, moved from its first differing session (a new try), or in one record alone. Two
-records made on different bars are refused. No return, rung or verdict is worked out.
+sealed last year, each digest naming the row's funds with their weights, and the record is named
+with the digest of the bars they were made on. `compare` says for each row the same, moved from
+its first differing session (a new try), or in one record alone. Two records made on different bars
+are refused. No return, rung or verdict is worked out.
 `python -m lab.card_same keep FILE` writes the record of the frozen batch, read through the
 judge's door on the sealed prices; `compare BEFORE AFTER` says each row the same, moved or alone."""
 
@@ -73,14 +73,15 @@ def kept(holdings: Holdings, bars: str, sealed: date) -> Kept:
 
 
 def _digest(funds: tuple[str, ...], weights: NDArray[np.int64]) -> str:
-    """One session's digest: each column's fund beside its weight, so a switch of fund is a move."""
+    """One session's digest: the columns' funds and their weights, so a switch of fund is a move."""
     named = "\0".join(funds).encode() + b"\0"
     return hashlib.sha256(named + np.ascontiguousarray(weights).tobytes()).hexdigest()[:16]
 
 
 def _funds(name: str) -> tuple[str, ...]:
     """The funds a row's holdings are the columns of, in the board's own order: the market first,
-    the row's other funds, cash last, as `card_board.read` lays them out."""
+    the row's other funds, cash last, as `card_board.read` lays them out. Copied, not shared:
+    `card_board.py` is in every row's frozen mark, so an edit there would stop them all."""
     row = card_rows.one(name, card_rows.CARDS)
     others = (f for f in row.lines if f not in (card_board.MARKET, card_board.CASH))
     return (card_board.MARKET, *others, card_board.CASH)
@@ -144,7 +145,7 @@ def _keep(out: Path, door: card_board.Door) -> int:
     digest = hashlib.sha256("\n".join(sorted(set(sent))).encode()).hexdigest()[:16]
     try:
         record = kept(holdings, bars=digest, sealed=history_bars.SEALED_TO + timedelta(1))
-    except ValueError as refused:  #: the names and the columns are not as many: no record
+    except ValueError as refused:  #: a row's days, holdings and fund names do not fit
         sys.stdout.write(f"{refused}; no record is written\n")
         return 1
     out.write_text(record.text(), encoding="utf-8")

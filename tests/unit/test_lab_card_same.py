@@ -9,7 +9,11 @@ from lab import card_same
 
 DAYS = tuple(date(2025, 11, d) for d in (3, 4, 5, 6, 7))
 SEALED = date(2025, 11, 7)  #: the sealed last year opens here: never kept, never compared
-FUNDS = ("SPY", "GLD", "SHY")  #: the board's order: the market, the row's fund, cash
+FUNDS: tuple[str, ...] = (
+    "SPY",
+    "GLD",
+    "SHY",
+)  #: the board's order: the market, the row's fund, cash
 
 
 def _holdings(moved: str = "", on: int = 0) -> card_same.Holdings:
