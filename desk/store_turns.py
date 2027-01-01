@@ -9,10 +9,19 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from datetime import date
-from typing import Any
+from typing import Any, Protocol, TypeVar
 
 NEWEST, OLDER = "newest", "older"  #: the newest bars; the older ones back to a source's depth
 ASK_KINDS = (NEWEST, OLDER)
+
+
+class _Asked(Protocol):
+    @property
+    def frame(self) -> str:
+        """The timeframe asked."""
+
+
+Framed = TypeVar("Framed", bound=_Asked)
 
 
 def _known(kinds: Iterable[str]) -> None:
@@ -39,3 +48,13 @@ def mark(notes: dict[str, Any], kinds: Iterable[str], name: str, last: date) -> 
     _known(told)
     for kind in told:
         notes["asked"][_key(kind, name)] = f"to {last}"
+
+
+def in_turns(out: list[tuple[tuple[int, int, int, str], Framed]]) -> list[Framed]:
+    """Inside a tier each timeframe asked has a turn before any has a second: a 1m never waits
+    behind every line's 30m (22 Dec: AAL's 1m, 2m, 10m ten days behind)."""
+    turns, ranked = dict[tuple[int, str], int](), list[tuple[tuple[Any, ...], Framed]]()
+    for (tier, *rest), want in sorted(out, key=lambda x: x[0]):
+        turns[tier, want.frame] = turn = turns.get((tier, want.frame), -1) + 1
+        ranked.append(((tier, turn, *rest), want))
+    return [want for _, want in sorted(ranked, key=lambda x: x[0])]
