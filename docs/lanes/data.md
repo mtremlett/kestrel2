@@ -792,9 +792,7 @@ does for a run over BLIP; a tie withdraws nothing; a recorded split, move or cha
 either side, a geared or other-currency line, the broker's held days, and no stored pound rate are
 judged as now. A write split into two writes (an archive write over the broker's days) is judged
 per write: a known limit, not yet seen in the store.
-Blind review (BLOCK on ccde4b3): held days inside a write's span (gaps between its days) are now
-read too, the days the write gives excluded; a full-span pound write already restates the dollar
-days (checked: all ten pound days kept). Not changed, for the operator: prices alone cannot tell
-which side of a step is dollars, so the majority rule of the card decides the direction. A few
-true pound days held, then a longer write in dollars, withdraws the pounds (desk/bars_outnumbered.py
-`outnumbered`, the `out & given_days` test). His ruling is needed before this runs unguarded.
+Blind reviews (BLOCK on ccde4b3, then 87204f4): held days inside a write's span are read too.
+Count alone picked the side, so a longer dollar write withdrew true pound days. Decided on his
+standing ruling: a held day is withdrawn only where its close is above the nearest given close (a
+pound buys more than one dollar, so dollar figures are the higher); else judged as before.

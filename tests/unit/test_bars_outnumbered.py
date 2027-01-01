@@ -24,14 +24,16 @@ def _bars(days: list[date], close: str) -> list[Bar]:
     return [Bar(d, *(Decimal(close),) * 4, 1000) for d in days]
 
 
-def _written(live: Path, source: bars.Source, given: int) -> None:
-    """Three dollar days held from `source`, then `given` pound days from the archive."""
+def _written(
+    live: Path, source: bars.Source, given: int, old: str = "150", new: str = "100"
+) -> None:
+    """Three days held at `old` (dollars) from `source`, then `given` at `new` (pounds)."""
     with bars.writing(live, bars.Source.IBKR) as round_:
         round_.days(POUND, _bars(DAYS, "1.5"))
     with bars.writing(live, source) as round_:
-        round_.days(FUND, _bars(DAYS[:3], "150"))
+        round_.days(FUND, _bars(DAYS[:3], old))
     with bars.writing(live, bars.Source.ARCHIVE) as round_:
-        round_.days(FUND, _bars(DAYS[3 : 3 + given], "100"))
+        round_.days(FUND, _bars(DAYS[3 : 3 + given], new))
 
 
 def test_bars_outnumbered_dollar_days_give_way_to_pound_days(
@@ -39,7 +41,7 @@ def test_bars_outnumbered_dollar_days_give_way_to_pound_days(
 ) -> None:
     """Seven pound days outnumber three held dollar days: the pound days are kept, the dollar
     days withdrawn, named and still stored. Two pound days, or the broker's own held days,
-    change nothing."""
+    change nothing, nor does a longer dollar write over held pound days."""
     live = tmp_path / "more" / bars.LIVE
     _written(live, bars.Source.ARCHIVE, 7)
 
@@ -58,6 +60,10 @@ def test_bars_outnumbered_dollar_days_give_way_to_pound_days(
         live = tmp_path / name / bars.LIVE
         _written(live, source, given)
         assert [b.day for b in bars.daily(live, FUND)] == DAYS[:3], name
+
+    live = tmp_path / "reverse" / bars.LIVE
+    _written(live, bars.Source.ARCHIVE, 7, old="100", new="150")
+    assert [b.day for b in bars.daily(live, FUND)] == DAYS[:3]
 
 
 def test_bars_outnumbered_a_recorded_split_changes_nothing(

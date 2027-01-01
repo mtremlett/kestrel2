@@ -59,7 +59,8 @@ def outnumbered(
     source: Source,
     given: Sequence[tuple[int, Decimal, bool]],
 ) -> dict[int, str]:
-    """The held days, none the broker's, that stand apart from the days one write gives (`given`,
+    """The held days, none the broker's and each the dearer (dollars: a pound buys more than one,
+    so count alone never picks the side), that stand apart from the days one write gives (`given`,
     in day order, each day's close as kept and whether it is on record) by the pound's rate and
     are outnumbered by them, as {day ordinal: why}. Empty when nothing is outnumbered, or when the
     days cannot be told apart: then the write is judged as it was before."""
@@ -83,6 +84,8 @@ def outnumbered(
     standing = [day for day in held_days if day.at in out]
     given_days = {day.at for day in gives}
     if not standing or out & given_days or len(gives) <= len(standing):
+        return {}
+    if any(d.close <= min(gives, key=lambda g: abs(g.at - d.at)).close for d in standing):
         return {}
     if any(stored[day.at][1] in BROKER_DAYS for day in standing):
         return {}
