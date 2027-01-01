@@ -5,7 +5,7 @@
   Seen failing: 1 January 2027, on main at 28b3820e0, by the board's own command on a made-up card: a row that names no day is told "since printed no days before" and nothing of unseen evidence.
   Done when: the named test asks the board's command for one made-up card twice, its row silent and its row naming a day, and finds the words in the first answer alone.
   For the builder: the title starts with feat. It follows the card on gains before and after costs, which holds the same file and whose own check already passes on main.
-  {id: rungs-answer-says-when-it-lacks-unseen-evidence; outcome: ag; goal: AG; files: lab/judge_told.py, tests/unit/test_lab_judge_told.py, tests/unit/test_lab_judge_told_unseen.py; after: rungs-answers-told-before-and-after-costs; evidence: his-2027-01-01; check: tests/unit/test_lab_judge_told_unseen.py::test_an_answer_whose_row_names_no_last_day_seen_says_it_has_no_unseen_evidence;
+  {id: rungs-answer-says-when-it-lacks-unseen-evidence; outcome: ag; goal: AG; files: lab/judge_told.py, tests/unit/test_lab_judge_told.py, tests/unit/test_lab_judge_told_unseen.py; evidence: his-2027-01-01; check: tests/unit/test_lab_judge_told_unseen.py::test_an_answer_whose_row_names_no_last_day_seen_says_it_has_no_unseen_evidence;
       row: RB-1270;
       priority: urgent;
       risk: money;
