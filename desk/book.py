@@ -9,7 +9,7 @@ from __future__ import annotations
 import csv
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from dataclasses import astuple, dataclass, replace
+from dataclasses import astuple, dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from enum import Enum
@@ -154,6 +154,7 @@ class Sent:
     reason: str | None  #: why it did not fill completely; None only when it did
     blocker: Blocker | None = None  #: what stood in its way: named with the reason, or neither
     asked: int = 0  #: the shares its order asked for once sized; 0 where it never was
+    sale: Sale | None = field(default=None, compare=False)  #: the sale this send put there (_gone)
 
     def __post_init__(self) -> None:
         if (self.reason is None) != (self.blocker is None):
@@ -216,19 +217,27 @@ def send(
         return Sent(order.order_id, 0, str(waits), Blocker.GATE)
     except Disconnected as lost:
         return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
-    if report is None:
+    if new := report is None:
         try:
             report = _place(root, broker, order, tell, judged)
         except Disconnected as lost:  #: never received: stated, and sent again next time
             return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
         if now:  #: a drill's or an order test's send gives no moment, and is never counted
-            _note_moment(path, now)
-    filled, short = sum(abs(f.quantity) for f in report.fills), report.reason is not None
+            with path.open("a", encoding="utf-8") as kept:
+                kept.write(f"{now.isoformat()}\n")
+    filled, why = sum(abs(f.quantity) for f in report.fills), report.reason
+    gone = _gone(order, filled, why or "") if new else None
     try:
         judged(root, broker)  #: a stop sold on its buy's day
     except Disconnected as lost:  #: placed and answered: the next send's collect judges its gap
-        return Sent(order.order_id, filled, str(lost), Blocker.BROKER)
-    return Sent(order.order_id, filled, report.reason, Blocker.BROKER if short else None)
+        why = str(lost)
+    blocker = None if why is None else Blocker.BROKER
+    return Sent(order.order_id, filled, why, blocker, sale=gone)
+
+
+def _gone(order: Order | Sale, filled: int, said: str) -> Sale | None:
+    """The sale the broker took: shares of it done, or its words say it works there; else None."""
+    return order if isinstance(order, Sale) and (filled or _working(said)) else None
 
 
 def _days_fills(root: Path, order: Order | Sale) -> tuple[Fill, ...]:
@@ -250,12 +259,6 @@ def _moments(path: Path) -> tuple[datetime, ...]:
         return ()
     words = path.read_text(encoding="utf-8").split()  # bounded: one line per order sent
     return tuple(datetime.fromisoformat(t) for t in words)
-
-
-def _note_moment(path: Path, now: datetime) -> None:
-    """Keep the moment an order went to the broker, beside the book."""
-    with path.open("a", encoding="utf-8") as kept_file:
-        kept_file.write(f"{now.isoformat()}\n")
 
 
 def _held(
@@ -520,14 +523,9 @@ def _gaps(
         buy, line = buys.get(sale.order_id.removesuffix("-stop")), known.get(sale.symbol)
         if buy is None or line is None:
             continue
-        priced = Order(
-            buy.order_id,
-            line,
-            -sale.quantity,
-            buy.price,
-            rate(root, line.currency, buy.day),  #: read before the ledger is written
-            stop_under(line, buy.price),
-        )
+        fx = rate(root, line.currency, buy.day)  #: read before the ledger is written
+        stop = stop_under(line, buy.price)
+        priced = Order(buy.order_id, line, -sale.quantity, buy.price, fx, stop)
         if gapped(priced, sale.price, room):
             gaps.append(sale)
     return gaps
