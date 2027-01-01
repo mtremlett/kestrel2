@@ -683,3 +683,10 @@ Consequence: a day the broker answers without a price, by an empty answer or a r
 a failure to reach it, is withdrawn (row kept); an unreached refusal leaves it and it is named.
 Seen failing: the named test red on main at 5995f245e (ICDU 20 and 23 Nov 2015 still read) and red
 again with the withdrawal rule switched off; green with it. Sibling night-stage tests still green.
+
+## 1 Jan: a refused line keeps the words for every free day (data-keeper-keeps-the-refusal-for-every-day-the-archive-fills)
+A refusal now explains every day of the archive's answer held from a free source. A broker that
+answered with bars explains the newest day only, as before. Options for that second case: every
+older day too, or the newest alone (chosen: the card names a refusal). The ruling handed again
+under his standing ruling "always go with recommended" ("held back: data-quality-broker-silence
+waits on operator"): already met on main (pattern 15 names `desk/backfill.py`); nothing reopened.
