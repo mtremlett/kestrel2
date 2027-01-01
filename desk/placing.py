@@ -243,10 +243,9 @@ class Paper:
         reports it (report), with its notices. A buy goes with its stop, and the line is left
         under the one stop due (_due, settle), only once the account's shares have moved by the
         order's fills (a filled buy: at least them), a filled order having fills for all its
-        shares; else Unprotected, the stops left as they are. Nothing is sent unless cleared
-        (_cleared) and settled (_before): Refused, or Disconnected. A sale that errs after its
-        stop was cancelled puts it back, for the shares held. A ZOO RULE'S order (orders.is_zoo)
-        goes under paper.ZOO_CLIENT, its stop on the zoo's side (restop, cancel_stop)."""
+        shares; else Unprotected. Nothing is sent unless cleared (_cleared) and settled (_before):
+        Refused, or Disconnected. An error puts a sale's stop back, or stops a sent buy's part.
+        A ZOO RULE'S order (is_zoo) goes under paper.ZOO_CLIENT, its stop on the zoo's side."""
         if is_zoo(order.order_id) and self._door.client == paper.DESK:
             return self._side(True)[0].place(order)
         listed, new = self._cleared(order)
@@ -261,7 +260,7 @@ class Paper:
             )
             silent = last is None
             if silent:
-                last = self._cancelled_in_silence(number, order, (listed, was, new))
+                last = self._cancelled_in_silence(number, order)
                 times.note("cancelled")
             report = self.report(ref) or Report(ref, (), f"{ref}: the broker tells nothing of it")
             if silent:
@@ -277,9 +276,11 @@ class Paper:
                     f"shares, and the account's {listed.line.symbol} went from {was} to {held}: "
                     "these do not agree, and the line's stops are left as they are"
                 )
-        except Exception:  #: a sale cancelled its stop: put it back for what is held, re-raise
+        except Exception as failed:  #: put a sale's stop back, or stop a sent buy's part
             if isinstance(order, Sale) and before:
                 self._putback(listed, before)
+            sent = any(event == "sent" for event, _, _ in times.rows)
+            self._stop_the_part(listed, was, new if sent else None, failed)
             raise
         finally:
             times.keep(self._root, ref)
@@ -288,31 +289,25 @@ class Paper:
             return report
         return replace(report, reason=f"{report.reason}; it said: {'; '.join(notices)}")
 
-    def _cancelled_in_silence(
-        self, number: str, order: Order | Sale, line: tuple[Listing, Decimal, Stop | None]
-    ) -> str:
+    def _cancelled_in_silence(self, number: str, order: Order | Sale) -> str:
         """The broker's last word of an order the desk cancelled after its wait; the cancel met
-        with no answer is settled by the account (_settled_by_account). line is the buy's listing,
-        the shares held before it and its stop: a cancel refused or unsettled, its part is
-        stopped first."""
-        listed, was, new = line
+        with no answer is settled by the account (_settled_by_account)."""
         try:
-            try:
-                return self._ended({number: order.order_id}).require()[number]
-            except TimeoutError as unanswered:
-                return self._settled_by_account(order, unanswered)
-        except UNMOVED as unsettled:  #: part of a buy may have filled: stop it
-            if new:
-                self._stop_the_part(listed, was, new, unsettled)
-            raise
+            return self._ended({number: order.order_id}).require()[number]
+        except TimeoutError as unanswered:
+            return self._settled_by_account(order, unanswered)
 
     def _stop_the_part(
-        self, listed: Listing, was: Decimal, new: Stop, unsettled: Exception
+        self, listed: Listing, was: Decimal, new: Stop | None, unsettled: Exception
     ) -> None:
-        """A buy whose rest is not known to be cancelled (refused, or unanswered): the shares it
-        got are left under its stop before that goes on. None got, or the line not long (a short
+        """A buy that failed once sent (the link lost or silent, an answer unread, its cancel
+        refused or unanswered): the shares it got are left under its stop before that goes on.
+        None got, or the line not long (a short
         bought back in part): no stop is sent, and the one waiting on the buy is left as it is.
-        A stop that cannot be left is said with the failure, its kind kept."""
+        A stop that cannot be left is said with the failure, its kind kept. Unprotected (the account
+        and the fills disagree) leaves the stops as they are."""
+        if not new or not isinstance(unsettled, OSError | ValueError | NotCancelled):
+            return
         try:
             held, stops = on(paper.read(self._door, paper.FILL_SECONDS), listed, self._door)
             if held > max(was, Decimal(0)):

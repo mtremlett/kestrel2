@@ -86,3 +86,13 @@ def test_a_stretch_in_another_unit_is_withdrawn_and_noted(
         doubtful = _store(tmp_path / name, closes)
         assert store_repair.main(doubtful, told, _unasked) == 1
         assert _read(doubtful) == DAYS
+
+
+def test_a_lone_first_day_of_history_in_another_unit_is_withdrawn(tmp_path: Path) -> None:
+    opening = _store(tmp_path / "opening", "1 100 101 99 100 102 101 100")
+    told = [LINE.symbol, str(DAYS[0]), str(DAYS[7]), "WITHDRAW", "WRITE"]
+    assert store_repair.main(opening, told, _unasked) == 0
+    assert _read(opening) == DAYS[1:]
+    later = _store(tmp_path / "later", "1 100 101 99 100 102 101 100")
+    assert store_repair.main(later, [told[0], str(DAYS[1]), *told[2:]], _unasked) == 1
+    assert _read(later) == DAYS  #: the opening day lies outside the stretch named

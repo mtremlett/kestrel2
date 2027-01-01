@@ -5,10 +5,14 @@ another's."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from hashlib import sha256
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from desk.simcity_night import Past
 
 _DESK = Path(__file__).parent
 #: SimCity's own files that deal a world's market, live its days and plant its faults (RB-943)
@@ -42,6 +46,23 @@ def rose_beside(at: str, desk: str, bars: str, tonight_bars: str) -> str:
         for what, then, now in pairs
     )
     return f"rows rose beside the night of {at}: {', '.join(said)}"
+
+
+def kin(nights: Sequence[Past], seeds: str, dealt: str) -> tuple[Sequence[Past], str]:
+    """The nights a night may be set beside, and "": all of them. Where its worlds were lived only
+    under another dealing, none that lived none of them, and when they were last lived."""
+    lived = [n for n in nights if n.verdict is not None and n.seeds == seeds]
+    if not lived or any(n.dealt == dealt for n in lived):
+        return nights, ""
+    ours = [int(w) for w in re.findall(r"\d+", seeds.partition("#")[0])]  #: its range's two ends
+    return [n for n in nights if any(map(n.ran, range(*ours)))], lived[-1].at
+
+
+def unjudged(when: str, base: Sequence[Past], dealt: str) -> tuple[str, ...]:
+    """The words for a night whose worlds, last lived `when`, are beside no night to judge them."""
+    if not when or any(n.dealt == dealt and n.verdict is not None for n in base):
+        return ()
+    return (f"worlds last lived {when}, dealt another way: no count of theirs was judged",)
 
 
 def unfit(
