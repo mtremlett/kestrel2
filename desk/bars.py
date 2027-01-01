@@ -321,6 +321,16 @@ class Round:
         key = (line.venue, line.symbol, FIVE, _seconds(since))
         return [Decimal(close) for (close,) in self._db(FIVE).execute(CLOSES, key)]
 
+    def unread(self, line: Line, span: str, moments: Iterable[datetime]) -> int:
+        """Marks each moment of a line's bars of one span withdrawn, in both databases, all or
+        none: the reads skip them and every row is kept. A moment marked again stays marked; how
+        many moments were marked is said."""
+        key = (line.venue, line.symbol, span)
+        ats = {_seconds(moment) for moment in moments}
+        for home in (DAILY, FIVE):
+            marked(self._db(home), key, set(), ats)
+        return len(ats)
+
 
 @contextmanager
 def writing(path: Path, source: Source = Source.ARCHIVE) -> Iterator[Round]:
