@@ -5,8 +5,8 @@
   The ladder's mark: MOVES, so every kept answer is asked again once the pass rates are counted. It is the first of four such cards, with the mark over every file, the next open and the price nobody can believe: one count after the last serves all four.
   Seen failing: 1 January 2027, on main at 4613a32ec, by the board's own command on made-up prices: the command rung refuses a card on an unmended split and the card is kept as a paper trial.
   Done when: the named test finds the card on paper on whole prices, then with each of the three faults finds no verdict, no paper and the rung named.
-  For the builder: the title starts with feat. The answer is joined in one place, and the word for an answer that proves nothing is there already. Fold an older entry of the lane's notes when adding one.
-  {id: rungs-prices-a-data-rung-refuses-give-no-verdict; outcome: ag; goal: AG; files: lab/judge_final.py, tests/unit/test_lab_judge_final_data.py; evidence: his-2027-01-01; check: tests/unit/test_lab_judge_final_data.py::test_a_strategy_on_prices_a_data_rung_refuses_has_no_verdict_and_no_paper;
+  For the builder: the title starts with feat. The answer is joined in one place, and the word for an answer that proves nothing is there already. One kept test of the known answers asks a coin's book on a history too short for the span rung: it now says unproven there, never passed or on paper. Fold an older entry of the lane's notes when adding one.
+  {id: rungs-prices-a-data-rung-refuses-give-no-verdict; outcome: ag; goal: AG; files: lab/judge_final.py, tests/unit/test_lab_known_answers.py, tests/unit/test_lab_judge_final_data.py; evidence: his-2027-01-01; check: tests/unit/test_lab_judge_final_data.py::test_a_strategy_on_prices_a_data_rung_refuses_has_no_verdict_and_no_paper;
       row: RB-1270;
       priority: urgent;
       risk: money;
