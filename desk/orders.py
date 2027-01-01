@@ -622,3 +622,24 @@ def _above_stop(order: Order) -> None:
             f"{order.order_id}: the emergency rule: {order.line.symbol} trades at {order.market}, "
             f"at or under the stop of {order.stop}; bought, it would be sold at once"
         )
+
+
+#: The words for each refusal the buy gate can make, by the function that makes it, in the order
+#: the gate asks them (its test counts them: a refusal added without words turns it red).
+BUY_LIMITS: dict[str, tuple[str, ...]] = {
+    "gate": ("lines held", "room"),
+    "_within_standing": ("fall from the high", "restart rule"),
+    "_within_limits": ("loss limit", "new lines a day"),
+    "_within_restart_size": ("restart room",),
+    "_within_underlying": ("underlying cap",),
+    "_apart": ("apart", "correlation"),
+    "_calm": ("too few moves", "swing"),
+    "_within_five_times": ("five-times share",),
+    "_liquid": ("liquidity",),
+    "_priced": ("stale price",),
+    "_above_stop": ("emergency stop",),
+    "_near_market": ("far from market",),
+    "_bought_often": ("buys a line a day",),
+    "_shares": ("long only", "short book"),
+    "_within_open_risk": ("open risk",),
+}
