@@ -110,8 +110,8 @@ def test_a_round_trip_is_reviewed_against_the_buy_and_sale_it_came_from(tmp_path
     """A closed trade on the ledger is judged by the days and size its buy and sale carry."""
     bought, sold = "20261201-rsi2-IITU", "20261210-rsi2-IITU-sale"
     (tmp_path / "sizes.csv").write_text(f"header\n{bought},26,37,1,33,962,104,37\n", "utf-8")
-    buy = Fill("b.01", bought, "IITU", 10, Decimal(37), date(2026, 12, 2))
-    sale = Fill("s.01", sold, "IITU", -10, Decimal(40), date(2026, 12, 11))
+    buy = Fill("b.01", bought, "IITU", 10, Decimal(37), date(2026, 12, 3))
+    sale = Fill("s.01", sold, "IITU", -10, Decimal(40), date(2026, 12, 14))
     book._record(tmp_path, [buy, sale])
     line = trade_review.judged(tmp_path, sale, buy)
     assert line is not None and line.causes == ("entered late", "left late", "wrong size"), line

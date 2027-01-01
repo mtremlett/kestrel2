@@ -7,17 +7,17 @@ from pathlib import Path
 from desk import book, trade_review
 from desk.broker import Fill
 
-BOUGHT, SOLD = date(2026, 12, 4), date(2026, 12, 7)
+DECIDED, BOUGHT, SOLD = date(2026, 12, 3), date(2026, 12, 4), date(2026, 12, 7)
 
 
 def _closed(root: Path, filled: str, counted: str = ",37") -> trade_review.ReviewLine | None:
     """26 IITU sized at 37, bought at filled and sold at a profit, judged off the ledger."""
-    bought = f"{BOUGHT:%Y%m%d}-rsi2-IITU"
+    bought = f"{DECIDED:%Y%m%d}-rsi2-IITU"
     root.mkdir()
     row = f"{bought},26,37,1,33,962,104{counted}"
     (root / "sizes.csv").write_text(f"header\n{row}\n", encoding="utf-8")
     buy = Fill("b.01", bought, "IITU", 26, Decimal(filled), BOUGHT)
-    sale = Fill("s.01", f"{SOLD:%Y%m%d}-rsi2-IITU-sale", "IITU", -26, Decimal(40), SOLD)
+    sale = Fill("s.01", f"{BOUGHT:%Y%m%d}-rsi2-IITU-sale", "IITU", -26, Decimal(40), SOLD)
     book._record(root, [buy, sale])
     return trade_review.judged(root, sale, buy)
 
