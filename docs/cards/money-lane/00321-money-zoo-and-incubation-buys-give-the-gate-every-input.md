@@ -1,7 +1,7 @@
 - [ ] **URGENT The zoo's buys and an incubating strategy's give the buy gate every input the desk's own buy gives** Root-blocker rows RB-789 and RB-888, the first of their two last cards. CANON B1: nothing bypasses the gate.
   Why: the zoo's daily buy, its five-minute buy and an incubating strategy's buy give the gate neither the pounds each market controls, nor the daily moves, nor how old their price is. So the one-market cap, the check on lines that move together and the stale price rule are skipped in silence.
-  Must be true, of each of those three buys:
-  - it gives the pounds each market controls and the daily moves from the same function the desk's own buys read, asked afresh at each buy, never a copy and never an empty stand-in;
+  Must be true:
+  - each of those three gives the pounds each market controls and the daily moves from the same function the desk's own buys read, asked afresh at each buy, never a copy and never an empty stand-in;
   - it gives the true age of the price it is sized on: a daily one the age of its close, by the desk's own function; a five-minute one the time since its bar ended, as the desk's own five-minute buy does;
   - its one-market cap is a share of the desk's capital, as a ticket's is, never of the small pot it is sized in. Its other limits stay on that pot.
   What changes: nothing that trades today, for both switches are absent. Once one is on, a buy past the cap, or of a line that moves as a held line of its own side does, is refused by name. That is meant.
