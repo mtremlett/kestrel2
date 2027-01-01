@@ -43,14 +43,19 @@ def returns(levels: Sequence[Sequence[Bar]], at: int, gap: Decimal) -> bool:
 
 
 def strays(
-    bars_read: Sequence[Bar], first: date, last: date, known: set[date] | None = None
+    bars_read: Sequence[Bar],
+    first: date,
+    last: date,
+    known: set[date] | None = None,
+    gap: Decimal = UNIT_GAP,
+    agree: Decimal = UNIT_GAP,
+    short: int | None = None,
 ) -> list[tuple[Decimal, Sequence[Bar]]]:
-    """Each run of days from first to last in another unit, with its factor to the days around.
-    Given the days `known` to have moved or split, each short unrecorded run about double."""
-    gap, agree, short = (UNIT_GAP,) * 2 + (len(bars_read),)
-    if known is not None:
-        gap, agree, short = NEAR_GAP, NEAR_SIDES, SHORT_RUN
+    """Each run of days from first to last in another unit, with its factor to the days around:
+    off `gap` from both sides that agree within `agree`, at most `short` days long. The days in
+    `known` (moved or split) are never named, nor is a run whose next day is one of them."""
     levels = levels_of(bars_read, gap)
+    short = len(bars_read) if short is None else short
     found: list[tuple[Decimal, Sequence[Bar]]] = []
     start = 1
     while start < len(levels):
@@ -94,7 +99,7 @@ def withdraw(store: Path, line: Line, first: date, last: date, write: bool) -> i
         days = bars.daily(store, line)
         known = {d for d, _ in [*line.splits, *line.real_moves]} | line.requoted
         found = [*lone_opening(days, first, last, known), *strays(days, first, last)]
-        found = found or strays(days, first, last, known)
+        found = found or strays(days, first, last, known, NEAR_GAP, NEAR_SIDES, SHORT_RUN)
         if not found:
             sys.stderr.write(
                 f"NOT REPAIRED: {line.symbol}: no stretch from {first} to {last} stands in another"
