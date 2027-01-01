@@ -1,4 +1,4 @@
-- [ ] **URGENT A rehearsed buy is judged against its line's room and the open risk cap by the book and the stops of the moment it met the gate** Root-blocker row RB-1271, with RB-1279.
+- [x] **URGENT A rehearsed buy is judged against its line's room and the open risk cap by the book and the stops of the moment it met the gate** Root-blocker row RB-1271, with RB-1279.
   Why: the night reckons each buy at the end of a world, from each line's last stop. A stop raised since hides risk that stood when the buy went, and shares a stranger left are not counted. So the night can miss a buy past the cap.
   Must be true:
   - each buy of the desk's own is judged once, as it comes to the gate in the send path, before the gate answers, by the shares, prices, stops and rates of that moment. What the gate answers is never asked;
