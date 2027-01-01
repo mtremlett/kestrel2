@@ -23,6 +23,7 @@ from desk.orders import LIQUIDITY
 from desk.store import Bar
 from lab import (
     card_board,
+    card_rows,
     judge_rung_command,
     judge_rung_market,
     judge_rung_walk,
@@ -35,6 +36,7 @@ from lab.worlds import YEAR
 
 Grid = NDArray[np.int64]
 IMPACT = 1.0  #: Y of cost = Y * daily volatility * sqrt(share of volume), Y of order one
+NONE_SEEN = "no unseen evidence: its row does not say the last day its author saw"
 
 
 class Printed(NamedTuple):
@@ -65,6 +67,7 @@ class Told(NamedTuple):
     printed: Printed | None = None  #: None where nothing is held before the judged days
     random: str = ""  #: how often random buys did as well, in `random_entry`'s words
     gains: tuple[float, float] | None = None  #: a year's over cash, before costs and after
+    named: bool = False  #: its row names the last day its author saw (`judged_from`)
 
     def words(self) -> str:
         """The figures as the board's row says them, each fault named."""
@@ -95,6 +98,7 @@ class Told(NamedTuple):
             f"; told: {paid} (costs assumed from the desk's table, none measured), "
             f"worst fold {fold}, capacity {pounds}, edge gone at {gone}, "
             f"left after the market {left}, since printed {since}"
+            + ("" if self.named else f"; {NONE_SEEN}")
             + f"; {self.walk}" * bool(self.walk)
             + f"; {self.random or 'random entries: unread'}"
             + "".join(f" ({fault})" for fault in self.faults)
@@ -116,10 +120,11 @@ def card_volumes(name: str, door: card_board.Door, days: Sequence[date]) -> Grid
 
 def told(h: Holdings, traded: Grid | None) -> Told:
     """Both figures of one strategy's own book, `traded` the day's volume of each of its lines."""
+    named = names_day(h.name)
     try:
         book, _ = h.own_book()
     except ValueError as fault:  #: figures only told never stop the board: the fault is named
-        return Told(None, None, (f"no book: {fault}",))
+        return Told(None, None, (f"no book: {fault}",), named=named)
     worst, capacity = _worst_fold(book), None if traded is None else _capacity(book, traded)
     faults = ["folds: too few days held"] if worst is None else []
     if capacity is None:
@@ -135,7 +140,14 @@ def told(h: Holdings, traded: Grid | None) -> Told:
     fills = None if h.how is None else h.how.fills
     random = random_entry.said(np.array(book.held), h.closes, fills)
     printed, gains = _printed(h, book), _gains(h, book)
-    return Told(worst, capacity, tuple(faults), edge, market, walked, printed, random, gains)
+    return Told(worst, capacity, tuple(faults), edge, market, walked, printed, random, gains, named)
+
+
+def names_day(name: str) -> bool:
+    """Whether a card's row names the last day its author saw; a catalogue rule names none."""
+    if name not in card_board.names():
+        return False
+    return "judged_from" in card_rows.one(name, card_rows.CARDS).says
 
 
 def _gains(h: Holdings, book: Book) -> tuple[float, float]:
