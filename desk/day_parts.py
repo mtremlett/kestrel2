@@ -179,8 +179,8 @@ _RECORDS = Rows(_made, lambda kept, rows: (*kept, *map(_one, rows)))
 
 
 def recorded_to(root: Path, kept: Sequence[Record], day: date) -> date:
-    """The day after which each session up to day has its own record or is owed one: the last
-    record's or, with none, the day before the ledger's first fill (day's eve, never traded)."""
+    """The day the records run to, each session after it owed one of its own: the last record's
+    or, with none, the day before the ledger's first fill (day's eve, never traded)."""
     if kept:
         return kept[-1].day
     first = min((fill.day for fill in book.fills(root)), default=day)
@@ -272,7 +272,7 @@ def _unrecorded(root: Path, kept: Sequence[Record], day: date) -> str | None:
     if not owed:
         return None
     which = f"{owed[0]}" if len(owed) == 1 else f"{len(owed)} sessions, {owed[0]} to {owed[-1]}"
-    return f"and one could be hidden: no record yet for {which}"
+    return f"and whether one came is not known: no record yet for {which}"
 
 
 @dataclass(frozen=True)

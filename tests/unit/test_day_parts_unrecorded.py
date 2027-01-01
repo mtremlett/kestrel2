@@ -109,6 +109,15 @@ def test_day_parts_lets_no_buy_go_while_a_past_sessions_record_is_owed(
     _, answers = _round(root, {"VUAG": 1_500, "SGLN": 50})
     shares = book.positions(root)
     assert 0 < shares["VUAG"] < 1_500 and shares["SGLN"] == 50, answers
+    #: a session of one market alone is owed too: New York's on London's Boxing Day holiday, and
+    #: London's on New York's Independence Day one
+    for kept, alone, on in (
+        (date(2026, 12, 24), date(2026, 12, 28), date(2026, 12, 29)),
+        (date(2026, 7, 2), date(2026, 7, 3), date(2026, 7, 6)),
+    ):
+        root = _root(tmp_path / f"{alone}", (kept, 0))
+        said = day_parts.restart(root, ROOM, on, {})
+        assert isinstance(said, str) and said.endswith(f"no record yet for {alone}"), said
     _late_start(monkeypatch, tmp_path)
 
 
