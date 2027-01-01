@@ -47,7 +47,11 @@ from lab.worlds import YEAR
 #: passing 100,000: RSI mean reversion (length 7 to 21, trend 5 to 201 by 2, buy 30 to 45 and sell
 #: 55 to 75 by 5: 29,700); EMA pullback and reclaim (trend over entry, both 5 to 201 by 4, RSI 7 to
 #: 21 by 7, its max 55 to 75 by 5: 18,375); RSI momentum (exit under trend, both 5 to 201 by 8, RSI
-#: 7 to 21 by 7, buy 45 to 60 by 5, sell 65 to 85 by 5: 18,000).
+#: 7 to 21 by 7, buy 45 to 60 by 5, sell 65 to 85 by 5: 18,000). RB-956: Williams %R length 5 to 30,
+#: buy and sell levels each 5 to 15 and 20, 30 per cent in from the range's end (4,394: his -90,
+#: -80, -70 and -30, -20, -10 are 10, 20, 30, added to the 3,146 before); stochastic RSI two
+#: lengths, RSI 7 to 21, buy 10, 20, 30, sell 70, 80, 90 and stochastic length 7 to 21 (2,025).
+_WILLIAMS_LEVELS = (*range(5, 16), 20, 30)
 WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
     "ema_cross": tuple((f, s) for f in range(5, 202) for s in range(f + 1, 202)),
     "roc": tuple((n, level) for n in range(1, 251) for level in range(21)),
@@ -107,7 +111,10 @@ WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
     "rsi_trend_50": tuple((n, avg) for n in range(7, 22) for avg in range(5, 202)),
     "ema_distance_revert": tuple((n, pct) for n in range(5, 202) for pct in range(5, 21, 5)),
     "williams_r": tuple(
-        (n, low, high) for n in range(5, 31) for low in range(5, 16) for high in range(5, 16)
+        (n, low, high)
+        for n in range(5, 31)
+        for low in _WILLIAMS_LEVELS
+        for high in _WILLIAMS_LEVELS
     ),
     "z_score_mean_revert": tuple(
         (n, z_in, z_out)
@@ -120,6 +127,13 @@ WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
     ),
     "stoch_rsi_revert": tuple(
         (n, buy, sell) for n in range(7, 22) for buy in (10, 20, 30) for sell in (70, 80, 90)
+    ),
+    "stoch_rsi_two_lengths": tuple(
+        (n, buy, sell, window)
+        for n in range(7, 22)
+        for buy in (10, 20, 30)
+        for sell in (70, 80, 90)
+        for window in range(7, 22)
     ),
     "mfi_revert": tuple(
         (n, buy, sell) for n in range(7, 22) for buy in (20, 30, 40) for sell in (60, 70, 80)

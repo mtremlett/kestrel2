@@ -1,0 +1,12 @@
+- [ ] **QQQ bought when its 9, 21 and 50-day averages stand together, the shortest turns up and the close comes back over them, after Martin Luk, becomes a ladder row** Part of RB-1151, the fifth of its six long rows; he asked on 29 Dec for strategies named after Luk. The page is outside this repository, so all a builder needs is here. It can start now: every shared piece it needs is on main and no open box holds its files. Called by: lab.card_rows, through the walk of own-part files every row reads its signals from.
+  Must be true: a row named luk_ema_cluster on QQQ, long or cash, on prices as traded. It asks at the day's close that the highest and the lowest of the 9, 21 and 50-day averages are no further apart than the mean of the last 20 days' high less low, the day in it; that the 9-day average is higher than the day before and that day's no higher than the one before it; that the day's low is under the highest of the three averages and its close over it; that the close is over the 50 and the 150-day averages; and that the low is no more than 5 per cent under the close. Every average is the exponential one, begun as the plain mean of its first closes. The holding is bought and sold at the next open; it is sold after a close under the 9-day average, or after a close under the low of the day whose close gave the signal. The row's own words say it is the desk's reading and not Luk's own rule, and that selling a third into strength and sizing by risk are left out. The buy stands in its own-part file. No result is read, no other setting is tried, and a second reader and a seat confirm and freeze the row later; no mark or rung moves.
+  The page trend/luk_ema_cluster.md, its digest 3cc3c22f140df01c2235b0dbbeb9c1f824de062db84e9c2bc6a51f838937bd83.
+  Seen failing: 29 Dec 2026, on main no strategy named after him has a row, so the ladder has no answer on any.
+  Measured on main: 0 of its rows stand at 90aa61eaf.
+  Done when: the test runs the row over twenty made-up markets, and each day held is the day an independent reckoning in the test gives, with buys among them.
+  {id: rungs-luk-cluster-of-averages-row; outcome: ag; goal: AG; files: lab/block_own_luk_cluster.py, manifest/rungs.toml, lab/cards/luk_ema_cluster.toml, tests/unit/test_lab_row_luk_cluster.py; evidence: his-2026-12-29; check: tests/unit/test_lab_row_luk_cluster.py::test_a_close_back_over_three_averages_standing_together_is_bought;
+      row: RB-1151;
+      priority: normal;
+      risk: code;
+      size: M;
+      model: sonnet}
