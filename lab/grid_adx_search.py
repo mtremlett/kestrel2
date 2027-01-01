@@ -107,7 +107,7 @@ def later_told(
     trades = grid_search.trades_of(decided, [bar.open for bar in bars])
     later = [t for t in trades if day_of(bars[t[0]]) >= cut]
     made = float((grid_search.daily_gains(later, bars) + 1).prod()) - 1
-    held = float(bars[-1].close) / float(bars[at].open) * (1 - grid_search.LEG) ** 2 - 1
+    held = float(bars[-1].close) / float(bars[len(early)].open) * (1 - grid_search.LEG) ** 2 - 1
     unsold = sum(t[1] is None for t in later)
     still = f" Trades still open, not counted: {unsold}." if unsold else ""
     for t in trades:

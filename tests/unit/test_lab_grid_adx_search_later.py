@@ -1,6 +1,7 @@
 """The filtered search's best row is chosen on earlier years and told on later ones."""
 
 import re
+from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -54,6 +55,12 @@ def test_the_best_filtered_setting_is_chosen_early_and_told_on_the_later_days(
         chosen.append(row)
         told.append(after.split(";")[0])
     assert chosen[0] == chosen[1] and told[0] != told[1]
+
+    bars = _bars(-1)
+    two = (*bars[:200], replace(bars[200], day=bars[199].day), *bars[201:])  # a day of two bars
+    held = float(two[-1].close / two[199].open) * (1 - LEG) ** 2 - 1
+    told = grid_adx_search.later_told("ema_cross", two, ((5, 20),), grid_adx_search.FILTERS)
+    assert f"From {two[199].day}" in told and f"holding the line made {held:.1%}" in told
 
     monkeypatch.setattr(grid_adx_search, "FILTERS", ((7, 100),))
     grid_adx_search.main(["ema_cross", "VUSA"], {"KESTREL2_DATA": str(tmp_path)})

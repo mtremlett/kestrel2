@@ -1,0 +1,14 @@
+- [ ] **URGENT The rehearsal judges a buy's limits by the stop that rests and the shares the desk holds, a stranger's shares on the line or not** Root-blocker row RB-1271.
+  Why: on 1 January 2027 a rehearsed world on main said a buy took the book past the open risk cap. The desk had not passed it. A stranger's shares had lain on a line the desk held; from then on the desk keeps its stop for that line, and sells its thirds, under the stranger's order id. The night leaves everything of a stranger's out, so it still took the first stop, long since raised, and still counted shares already sold. A broken promise turns any night red, so the pre-flight would say NOT READY on a desk that did right.
+  Must be true: each held line's risk runs from the price the desk paid down to the stop the desk now keeps for that line, under whichever id it is kept. A sale under a stranger's id takes the stranger's shares first and the desk's after; a sale under the desk's takes the desk's first. A stranger's own buy is never judged.
+  Unchanged: the cap, a line's room, the gate and every desk file but the night's own judge; the three promises and their words. A desk whose gate forgets the cap, or a line's room, is still named.
+  Seen failing: 1 January 2027 on main at 7c9c25341, world 53, the buy of TSLA on 23 February 2021, in pounds. The night: 4,631.59 for SMGB down to its first stop, 121.07 for EQQQ and 4,662.05 for the buy, 9,414.71 against a cap of 7,020. The gate: 1,783.37, 167.60 and 4,662.05, in all 6,613.02. SMGB's stop then rested above the price paid. The worlds kept from the last nights show the same in 9, 63 and 98, and the room promise broken by shares already sold in 14 and 97.
+  Measured on main: 9,414.71 pounds at 7c9c25341
+  Done when: the named test lives a world in which a stranger comes to a held line whose stop then trails past the price paid, and no buy is called past a limit; the same world with a gate that forgets the cap is still named; and seven shares sold under a stranger's id are not counted as held. A trial on main cleared every world kept from the last nights.
+  For the builder: this is a third fix to the file within the patterns page's window, so leave it no longer than found; the trial was three lines over. Tried: one count of shares by line and by whose they are, and beside each line's newest desk buy the id its stop is now kept under. The lane's notes are full: fold an old entry when adding one.
+  {id: money-simcity-judges-a-buy-by-the-stop-that-rests; outcome: fl; goal: FL; files: desk/simcity.py, tests/unit/test_simcity_risk_after_a_stranger.py; evidence: records-2027-01-01; check: tests/unit/test_simcity_risk_after_a_stranger.py::test_a_buy_is_judged_by_the_stop_and_shares_held_after_a_stranger_came;
+      row: RB-1271;
+      priority: urgent;
+      risk: money;
+      size: S;
+      model: opus}
