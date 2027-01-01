@@ -91,7 +91,7 @@ def one(job: tuple[str, int]) -> Asked:
     door = judge_final.final(got.said, {**got.said, judge_final.PAID: paid}).verdict
     left = judge_rung_market.left(Holdings(judge_rates.ON_BOARD, closes, days))
     luck = got.said[judge_final.LUCK].figure
-    said = got.final.verdict.name, got.final.refused, door is not Verdict.REFUSED
+    said = got.final.verdict.name, got.final.refused, door in judge_final.OPENS
     return Asked(*said, luck, None if left is None else left[0])
 
 
@@ -100,7 +100,7 @@ def reaches(got: Asked, marks: Marks) -> tuple[bool, bool]:
     is today's pass and the candidate's floors too, so never looser than today."""
     asked = ((marks.luck, got.luck), (marks.left, got.left))
     over = all(m is None or (f is not None and f >= m) for m, f in asked)
-    opens = got.verdict != Verdict.REFUSED.name or (got.door and not marks.beats)
+    opens = got.verdict in [v.name for v in judge_final.OPENS] or (got.door and not marks.beats)
     return over and opens, over and got.verdict == Verdict.PASSED.name
 
 
