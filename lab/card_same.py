@@ -120,7 +120,11 @@ def _keep(out: Path, door: card_board.Door) -> int:
             continue
         whole = fed if fed.whole is None else fed.whole
         holdings[name] = (whole.days, whole.decided)
-    digest = hashlib.sha256("\n".join(sorted(sent)).encode()).hexdigest()[:16]
+    if not holdings:
+        sys.stdout.write("could not tell: no row was read, so no record is written\n")
+        return 1
+    #: each answer once: a change that asks for a line more often has not changed the bars
+    digest = hashlib.sha256("\n".join(sorted(set(sent))).encode()).hexdigest()[:16]
     record = kept(holdings, bars=digest, sealed=history_bars.SEALED_TO + timedelta(1))
     out.write_text(record.text(), encoding="utf-8")
     sys.stdout.write(f"{out}: {len(holdings)} rows kept, bars {digest}\n")

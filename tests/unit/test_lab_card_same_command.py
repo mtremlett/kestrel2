@@ -34,7 +34,8 @@ def test_lab_card_same_command_keeps_the_frozen_rows_and_compares_two_files(
         return [_bar(day, price[0]) for day in DAYS[:3]]
 
     def read(name: str, asked: card_board.Door) -> SimpleNamespace:
-        asked(universe.UNIVERSE[0])
+        for _ in range(1 + (name == moved[0])):  # a changed row may ask for a line again
+            asked(universe.UNIVERSE[0])
         decided = np.zeros((len(DAYS), 2), dtype=np.int64)
         if name == moved[0]:
             decided[1, 0] = 1_000_000
@@ -65,8 +66,10 @@ def test_lab_card_same_command_names_a_waiting_row_and_refuses_a_missing_history
     monkeypatch.setattr(card_freeze, "FROZEN_ROWS", frozen)
     shape = np.zeros((len(DAYS), 2), dtype=np.int64)
 
+    waiting = ["g2"]
+
     def read(name: str, _asked: card_board.Door) -> SimpleNamespace:
-        if name == "g2":
+        if name in waiting:
             raise card_board.Waits("WAITS DATA, g2 is not held")
         whole = SimpleNamespace(days=DAYS[:2], decided=shape[:2])
         return SimpleNamespace(whole=whole, days=DAYS, decided=shape)
@@ -77,5 +80,8 @@ def test_lab_card_same_command_names_a_waiting_row_and_refuses_a_missing_history
     assert "g2: WAITS DATA, g2 is not held" in capsys.readouterr().out
     text = out.read_text(encoding="utf-8")
     assert "g2 " not in text and f"g1 {SEAL.isoformat()} " not in text, text
+    waiting.append("g1")
+    assert card_same.main(["keep", str(none := tmp_path / "none.txt")], lambda _line: []) == 1
+    assert "no row was read" in capsys.readouterr().out and not none.exists()
     assert card_same.main(["keep", str(out)], env={"KESTREL2_DATA": str(tmp_path)}) == 1
     assert "could not tell" in capsys.readouterr().out
