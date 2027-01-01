@@ -697,3 +697,17 @@ answered with bars explains the newest day only, as before. Options for that sec
 older day too, or the newest alone (chosen: the card names a refusal). The ruling handed again
 under his standing ruling "always go with recommended" ("held back: data-quality-broker-silence
 waits on operator"): already met on main (pattern 15 names `desk/backfill.py`); nothing reopened.
+
+## 1 Jan: one word withdraws the hundredfold days in pounds (data-hundredfold-there-and-back-is-withdrawn-by-one-step, RB-854)
+`store_repair.py HUNDREDFOLD [WRITE]` reads every line the store holds, asks no source, and withdraws
+from each pound line the stretches of at most five days that stand 80 to 125 times off both sides,
+which agree, and are not on a recorded split, move or quote change, or the day after one. Written
+only when told WRITE; each day told, the rows kept. It ends by saying how many moves over three times
+are still read, and on how many lines. Options and choices: the finder is `store_withdraw.strays`,
+now given its gap, side agreement and run length as parameters (its old defaults unchanged), so no
+second finder; a dollar line is not withdrawn; a geared line is counted but not withdrawn; a dry run
+counts the moves as they would stand after the step. Not yet covered by a test: the day-after-move
+exclusion and the rule that a stretch stands further from the line's middle close than its sides
+(no store the test fixture builds reaches it); both stay in the code as the box states them. His
+words, the box: "One step withdraws every short hundredfold that leaves and comes back in a pound
+line, and counts the other jumps for a person".
