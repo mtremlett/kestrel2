@@ -270,6 +270,26 @@ FIGURES: tuple[Figure, ...] = (
         Hand.AUTHOR,
         held=True,  #: a position held on his last day is counted, at that close
     ),
+    Figure(
+        "rsi2_pullback",
+        "Markus, TraderMarkus, Mean reversion trading strategy, 17 November 2026, table "
+        '"RSI(2) below 5", column 1989 to 2011, '
+        + published_epon.SECONDARY["rsi2_pullback"][0].page,
+        SPX_LINE,  #: he names no fill: ours, at the close, said so; the index warms its averages
+        date(1989, 1, 1),
+        date(2011, 12, 31),
+        Fill.CLOSE,
+        (  #: fixed on 1 January 2027, before any run: the desk's count, his 0.05 put back
+            Stated(Measure.TRADES, Decimal(95), Decimal(3)),
+            Stated(Measure.WINNERS, Decimal(85), Decimal("1.5")),
+            Stated(Measure.MEAN_GAIN, Decimal("0.88"), Decimal("0.05")),
+            Stated(Measure.CAGR, Decimal("6.8"), Decimal("0.5")),
+            Stated(Measure.DRAWDOWN, Decimal("14.2"), Decimal(3)),
+            Stated(Measure.INVESTED, Decimal("5.8"), Decimal("0.5")),
+        ),
+        Hand.SECOND,
+        cash=bills.RATE_LINE,  #: out of the market, his cash earned bills
+    ),
 )
 
 

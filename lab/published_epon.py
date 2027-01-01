@@ -450,6 +450,15 @@ TESTED: Mapping[str, Printed] = {
         "265 trades; 204 of 265 winners; average trade 0.63%; 5.0% a year; maximum drawdown "
         "14.8%; invested on 893 of 8,475 days, in the market 11% of the time",
     ),
+    "rsi2_pullback": Printed(
+        Search.SECOND,
+        "https://tradermarkus.com/mean-reversion-trading-strategy/",
+        "S&P 500 index, one trade at a time, no stop (Markus, TraderMarkus, 17 November 2026)",
+        "from 1 January 1989 to 31 December 2011 (he names no fill: ours, at the close; "
+        "fetched 1 January 2027)",
+        "95 trades; 85% winners; average trade 0.83% after his 0.05 for costs; 6.8% a year; "
+        "maximum drawdown 14.2%; in the market 5.8% of the time",
+    ),
     "connors_percent_b": Printed(
         Search.NONE, _QS + "larry-connors-b-strategy-bollinger-eb7 (rules and numbers paywalled)"
     ),
@@ -554,6 +563,26 @@ RSI2_TO_2009 = Replication(
 
 
 SECONDARY: Mapping[str, tuple[Replication, ...]] = {
+    "rsi2_pullback": (
+        Replication(
+            "https://tradermarkus.com/mean-reversion-trading-strategy/",
+            'Markus, TraderMarkus, 17 November 2026, table "RSI(2) below 5", column 1989 to '
+            "2011; read 1 January 2027",
+            "buy at the close when RSI(2) is below 5 and the close is above its 200-day "
+            "average; sell at the close when the close is above its 5-day average; no stop",
+            "S&P 500 index, one trade at a time, bills while out",
+            "1 January 1989 to 31 December 2011; he names no fill (ours, at the close); "
+            "his 0.05 a trade for costs is taken off, and the 0.83 is kept after it",
+            {
+                "TRADES": _D(95),
+                "WINNERS": _D(85),
+                "MEAN_GAIN": _D("0.83"),
+                "CAGR": _D("6.8"),
+                "DRAWDOWN": _D("14.2"),
+                "INVESTED": _D("5.8"),
+            },
+        ),
+    ),
     "connors_rsi2": (
         Replication(
             _EMPIRICA,
