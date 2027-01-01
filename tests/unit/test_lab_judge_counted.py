@@ -125,6 +125,7 @@ def test_a_strategy_every_rung_passes_reads_unproven_until_the_ladder_as_it_is_n
     monkeypatch.setattr(jb, "_up", lambda: jb.BOARD_RUNGS)
     judge_path.plant(tmp_path)
     ladder, rates = judge_counted.mark(), judge_rates.MEASURED
+    judge_counted.attacked(tmp_path, (), AT)  #: RB-1270: the attacks whole, the count is asked
 
     def row() -> str:
         read = history_bars.reader(tmp_path, sealed=True)
