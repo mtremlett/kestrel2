@@ -1,0 +1,72 @@
+"""Dollar days held first give way to the true pound days that outnumber them (RB-919)."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from datetime import date, timedelta
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from desk import bars
+from desk.lines import LINES, POUND
+from desk.store import Bar
+
+FUND = next(line for line in LINES if line.symbol == "IITU")
+DAYS = [date(2026, 12, 7) + timedelta(n) for n in (0, 1, 2, 3, 4, 7, 8, 9, 10, 11)]
+
+
+def _bars(days: list[date], close: str) -> list[Bar]:
+    return [Bar(d, *(Decimal(close),) * 4, 1000) for d in days]
+
+
+def _written(live: Path, source: bars.Source, given: int) -> None:
+    """Three dollar days held from `source`, then `given` pound days from the archive."""
+    with bars.writing(live, bars.Source.IBKR) as round_:
+        round_.days(POUND, _bars(DAYS, "1.5"))
+    with bars.writing(live, source) as round_:
+        round_.days(FUND, _bars(DAYS[:3], "150"))
+    with bars.writing(live, bars.Source.ARCHIVE) as round_:
+        round_.days(FUND, _bars(DAYS[3 : 3 + given], "100"))
+
+
+def test_bars_outnumbered_dollar_days_give_way_to_pound_days(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Seven pound days outnumber three held dollar days: the pound days are kept, the dollar
+    days withdrawn, named and still stored. Two pound days, or the broker's own held days,
+    change nothing."""
+    live = tmp_path / "more" / bars.LIVE
+    _written(live, bars.Source.ARCHIVE, 7)
+
+    assert [b.day for b in bars.daily(live, FUND)] == DAYS[3:]
+    told = capsys.readouterr().err.splitlines()
+    for day in DAYS[:3]:
+        assert any("IITU" in x and str(day) in x and "pound" in x for x in told), told
+    with bars.writing(live, bars.Source.ARCHIVE) as round_:
+        assert sorted(round_.held(FUND, DAYS[0], DAYS[-1])) == DAYS
+
+    for name, source, given in (
+        ("fewer", bars.Source.ARCHIVE, 2),
+        ("tie", bars.Source.ARCHIVE, 3),
+        ("broker", bars.Source.IBKR, 7),
+    ):
+        live = tmp_path / name / bars.LIVE
+        _written(live, source, given)
+        assert [b.day for b in bars.daily(live, FUND)] == DAYS[:3], name
+
+
+def test_bars_outnumbered_a_recorded_split_changes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A split on record is judged as now: the seven pound days given with it withdraw nothing."""
+    split = replace(FUND, splits=frozenset({(DAYS[3], Decimal(2))}))
+    live = tmp_path / bars.LIVE
+    with bars.writing(live, bars.Source.IBKR) as round_:
+        round_.days(POUND, _bars(DAYS, "1.5"))
+    with bars.writing(live, bars.Source.ARCHIVE) as round_:
+        round_.days(split, _bars(DAYS[:3], "150"))
+    with bars.writing(live, bars.Source.ARCHIVE) as round_:
+        round_.days(split, _bars(DAYS[3:10], "100"))
+    assert "withdrawn, still stored" not in capsys.readouterr().err
