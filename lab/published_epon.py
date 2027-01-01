@@ -545,7 +545,7 @@ TESTED: Mapping[str, Printed] = {
         "https://tradermarkus.com/setup-lab/supertrend-indicator-sp500/",
         "S&P 500 index, long only (Markus, TraderMarkus, The Setup Lab, test 17, 23 December "
         "2026), price alone, no costs, cash earning nothing",
-        "2 January 1980 to 22 December 2026 (he names no fill: ours, at the close; read 1 "
+        "2 January 1980 to 22 December 2026 (each trade at the next day's close; read 1 "
         "January 2027)",
         "207 closed trades, 92 winners (44.4%); 3.78% a year; worst fall 38.7% from April 1999 "
         "to August 2002; in the market 61% of the time",
@@ -597,8 +597,8 @@ SECONDARY: Mapping[str, tuple[Replication, ...]] = {
             "flips up, sold when it flips down, long only",
             "S&P 500 index with its own highs and lows, price alone, no costs, cash earning "
             "nothing",
-            "2 January 1980 to 22 December 2026, the whole run; he names no fill (ours, at "
-            "the close)",
+            "2 January 1980 to 22 December 2026, the whole run; signals read on the "
+            "daily close, each trade at the next day's close",
             {
                 "TRADES": _D(207),
                 "WINNERS": _D("44.4"),

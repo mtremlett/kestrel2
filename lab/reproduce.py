@@ -99,6 +99,7 @@ class Fill(enum.Enum):
 
     CLOSE = 0  #: at that close
     NEXT_OPEN = 1  #: at the next bar's open, as the desk itself fills
+    NEXT_CLOSE = 2  #: at the next bar's close
 
 
 class Hand(enum.Enum):
@@ -301,7 +302,7 @@ FIGURES: tuple[Figure, ...] = (
         _GSPC,  #: the rule's range needs highs and lows; 1993, the store's first year, warms it
         date(1994, 1, 1),
         date(2024, 12, 31),  #: clear of the sealed last year
-        Fill.CLOSE,  #: he names no fill: ours
+        Fill.NEXT_CLOSE,  #: the page: "each trade happens at the next day's close"
         (  #: fixed on 1 January 2027, before any run, each the nearness on file for its measure
             Stated(Measure.TRADES, Decimal(131), Decimal(5)),
             Stated(Measure.WINNERS, Decimal("50.4"), Decimal("1.5")),
@@ -454,7 +455,9 @@ def _fills(trades: Sequence[Trade], read: Sequence[Bar], figure: Figure) -> list
         if figure.fill is Fill.CLOSE:
             return at[day], read[at[day]].close
         n = at[day] + 1
-        return (n, read[n].open) if n < len(read) else None
+        if n == len(read):
+            return None
+        return n, read[n].open if figure.fill is Fill.NEXT_OPEN else read[n].close
 
     fills = []
     for trade in trades:
