@@ -1,4 +1,4 @@
-- [ ] **URGENT Supertrend's published figure is filled as its page fills it, at the next day's close, not at the close of the signal**
+- [x] **URGENT Supertrend's published figure is filled as its page fills it, at the next day's close, not at the close of the signal**
   Row RB-1119. Takes the place of two blocked cards, which also carried a gold figure; there is no gold in this one.
   Must be true: the page says, under how it was tested, "Signals are read on the daily close; each trade happens at the next day's close." The desk filed it as naming no fill and fills it a day early, so a miss could be our counting and not our code. The count gains a third way to fill an order, at the next bar's close; Supertrend's figure uses it, and both its records say so in the words "next day's close" in place of "he names no fill".
   Nothing else moves: its four numbers, how near each must come, its years, its market and its second-hand label stay as they are, and every other figure keeps its fill. If the desk's code then misses, that is a finding told in the result; nothing is moved to fit.
