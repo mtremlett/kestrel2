@@ -127,7 +127,7 @@ MORNING = Daily("morning", time(5, 40), time(5, 50))  #: owed 10 minutes on: ala
 EVENING = Daily("evening", time(21, 5), time(21, 15))
 NOT_YET = "is not yet recorded"  #: the evening message's words for a day with no record yet
 IDLE_WAIT = timedelta(minutes=90)  #: from a day's first open to the word that it is not trading
-GAP = "⏱️ Longest gap between rounds: {}\n"  #: in the evening message, each day
+ROUND_GAP = "⏱️ Longest gap between rounds: {}\n"  #: in the evening message, each day
 NO_ROUND = "not known, no round kept"  #: said on the record alone, his phone has no room
 SLEEPS = time(22)  #: the hour he sleeps, on a UK clock: from then a late daily message is not sent
 
@@ -332,11 +332,11 @@ def _gap(root: Path, today: date) -> str:
     with _record(root) as record:
         kept = [datetime.fromisoformat(at) for (at,) in record.execute("SELECT at FROM rounds")]
     if not kept or min(kept) >= end:
-        return GAP.format(NO_ROUND)
+        return ROUND_GAP.format(NO_ROUND)
     times = [max(start, min(kept)), *sorted(at for at in kept if start < at < end), end]
     wide, since, till = max((b - a, a, b) for a, b in pairwise(times))
     span = f"{venues.uk_time(since):%H:%M} to {venues.uk_time(till):%H:%M}"
-    return GAP.format(f"{wide // timedelta(minutes=1)} min, {span}")
+    return ROUND_GAP.format(f"{wide // timedelta(minutes=1)} min, {span}")
 
 
 def _state(root: Path, today: date | None = None) -> str:
