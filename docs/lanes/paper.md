@@ -37,9 +37,8 @@ gateway four things and no others: a greeting, a start, and two questions.
   book. Every order resting at the broker is a difference, whoever placed it, the desk's
   own client included: the desk rests none on paper yet. When the desk's own stops rest
   there (the next box), the check must be taught to know them, and only them.
-- *What the check gives back.* The differences, in words (`paper.differences`,
-  `paper.mismatches`); none means quiet. It was first called "quiet", which a caller could
-  read backwards and trade exactly when the account was not; the review caught the name.
+- *What the check gives back.* The differences in words, none meaning quiet: a bare
+  "quiet" could be read backwards and trade when the account was not (the review's catch).
 - *The gateway's news.* It sends notices that its price feeds are up or down, which this
   door does not use: those nine codes are passed over. Any other notice or error (the
   client id taken, the link to the broker lost) stops the reading, as does a kind of message
@@ -798,3 +797,4 @@ his 27 Dec ruling, twenty from it (option: five always, which would call allowed
 hides a dear sale); only the sale's price known, the message says the buy's cost is not checked.
 ### 2027-01-01 — go flat beside the order tests' shares (RB-1003): flat, and the shares named
 Options on a ledger that cannot be read: call it none, or never flat and say so. Chosen: the second.
+### 2027-01-01 — two clean order tests a market a day (RB-1115); the late alarm: first only
