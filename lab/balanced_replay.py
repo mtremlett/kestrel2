@@ -6,8 +6,10 @@ up only, with the trail and the gain's lock (`desk.restop`). Each trade is charg
 cost table for its line. The yearly swing, counted
 from the first day held, is kept twice: of the money in the four lines (the figure set beside
 paper, which holds less while other lines are held) and of the whole capital. It reads the
-history with its last year sealed; a line with no dividends-in history is named. The answer is
-kept once with the day it was made: a later run never writes over it, and says whether it agrees.
+history with its last year sealed; a line that pays out (the research list's LONDON_ADJUSTED) with
+no dividends-in history refuses the replay by name, and one that pays nothing is named. The
+answer is kept once with the day it was made: a later run never writes over it, and says whether
+it agrees.
 The whole pot's gain of each session since the first held is kept beside it, once, by day.
 Asked for twice the costs (`<data folder> 2`), every trade is charged the table doubled and only
 those days are kept, in a file of their own that says so (RB-1156).
@@ -38,7 +40,7 @@ from desk.orders_stop import stop_under
 from desk.restop import chandelier, locked
 from desk.risk import TRADING_DAYS_A_YEAR, volatility
 from desk.store import Bar
-from lab import history_bars, rung
+from lab import history_bars, rung, universe
 from lab.judge_book import Costs, table
 from lab.rung import Rates
 
@@ -56,6 +58,18 @@ def _history(door: Door, line: Line) -> tuple[Sequence[Bar], bool]:
         return door(replace(line, symbol=line.symbol + TAG, adjusted=True)), True
     except ValueError:
         return door(line), False
+
+
+def _unread_payers(read: Mapping[str, tuple[Sequence[Bar], bool]]) -> None:
+    """Raises, naming each line that pays out (the research list, read now) with no dividends-in
+    history: nothing is replayed or kept. A line that pays nothing passes here."""
+    payers = {ln.symbol.removesuffix(TAG) for ln in universe.LONDON_ADJUSTED}
+    refused = [s for s in HOLDING_FOUR if s in payers and not read[s][1]]
+    if refused:
+        raise ValueError(
+            f"{', '.join(refused)}: no history with its dividends in, and they pay out; "
+            "nothing is replayed or kept"
+        )
 
 
 def _aim(price: Prices, day: date, equity: Decimal) -> dict[str, int]:
@@ -240,6 +254,7 @@ def main(argv: Sequence[str], door: Door | None = None, rates: Rates | None = No
     rates = history_bars.pounds(home) if rates is None else rates
     lines = {line.symbol: line for line in TRADED if line.symbol in HOLDING_FOUR}
     read = {s: _history(door, line) for s, line in lines.items()}
+    _unread_payers(read)
     missing = [s for s in HOLDING_FOUR if not read[s][1]]
     for s in missing:
         sys.stdout.write(f"{s}: no history with its dividends in; replayed on its traded prices\n")

@@ -30,8 +30,8 @@ def _bars(yearly: float) -> list[Bar]:
 
 def _door(held: dict[str, list[Bar]]) -> Callable[[Line], Sequence[Bar]]:
     def door(line: Line) -> Sequence[Bar]:
-        """The history's one door: every line, and its dividends-in twin but the bonds'."""
-        if line.symbol == f"IDTL{TAG}":
+        """The history's one door: every line, and its dividends-in twin but the commodities'."""
+        if line.symbol == f"CMOD{TAG}":
             raise ValueError(f"{line.symbol} is not held")
         return held[line.symbol.removesuffix(TAG)]
 
@@ -57,9 +57,9 @@ def test_lines_of_a_known_swing_replay_to_that_swing_and_it_is_kept_once_with_it
     #: the pot less 2 in 100 kept as cash and the zoo's 5,000: 224,320 of 234,000 pounds
     assert kept["yearly_swing_of_capital"] == pytest.approx(224_320 / 234_000 * INVESTED, rel=0.05)
     assert kept["costs_pounds"] > 0
-    assert kept["dividends_missing"] == ["IDTL"] and kept["stopped"] == []
+    assert kept["dividends_missing"] == ["CMOD"] and kept["stopped"] == []
     assert date.fromisoformat(kept["made"]) and kept["last"] == DAYS[-1].isoformat()
-    assert "IDTL" in capsys.readouterr().out
+    assert "CMOD" in capsys.readouterr().out
     held["VUAG"] = _bars(0.5)
     assert balanced_replay.main([str(tmp_path)], door=door, rates=RATES) == 1
     assert path.read_bytes() == first  #: what was predicted is never written over
