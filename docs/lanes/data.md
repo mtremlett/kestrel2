@@ -751,3 +751,14 @@ The night calls `lab.depth`'s command through `lab/depth_due.py`, loaded by name
 an import line put the ladder's folds under the research list and lost every rung (unit red on
 #9490). Options: move the folds' YEARS (another lane's file) or load by name; took the second,
 same standing words.
+
+## 1 Jan: a history given whole, its first dollar days (data-history-given-whole-first-days-refused)
+By his standing words "please always go with recommended to avoid waiting for me to attend". Taken
+over from 02b77497d, whose read-only trial on the store's 369 plain pound lines showed that "the
+unit of the more days" with no limit refuses 409,526 of 2,006,027 days (one true fall the size of
+the pound's rate, ADM 14 July 2022, drops a whole side). Options: no limit; a stretch of at most
+`BLIP` (20) days is refused and a longer one shows the line's unit; 5 days. Took `BLIP`: 2,192 days
+refused on a first fill. Cost: a longer dollar stretch is kept, as before. The judging is in
+`bars_pound.in_dollars`; the writer words its own refusal, so `bars_refused.py` is unchanged. The
+older checks plant dollar days as rows held from before the check (`planted`, one home in
+`test_store_repair.py`). The data-quality-broker-silence ruling in the brief is already closed above.

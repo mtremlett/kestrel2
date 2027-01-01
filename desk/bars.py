@@ -22,13 +22,14 @@ from pathlib import Path
 from typing import Any
 
 from desk import bars_read
-from desk.bars_form import HOLDING, entered, marked, restated, unlifted
-from desk.bars_parts import CLOSES, OTHERS, Written, drifted, far_off, named
+from desk.bars_form import HOLDING, entered, form, marked, restated, unlifted
+from desk.bars_parts import CLOSES, OTHERS, Written, drifted, far_off, named, over_given
 from desk.bars_parts import READ as READ
 from desk.bars_parts import StoreWait as StoreWait
 from desk.bars_parts import checked as checked
 from desk.bars_parts import holder as holder
 from desk.bars_parts import holding as holding
+from desk.bars_pound import in_dollars
 from desk.bars_read import HISTORY as HISTORY
 from desk.bars_read import LIVE as LIVE
 from desk.bars_read import OFF_IBKR as OFF_IBKR
@@ -203,9 +204,21 @@ class Round:
         known = {d for d, _ in line.splits} | {d for d, _ in line.real_moves} | line.requoted
         order = Written(sorted((at, b.close, b.day in known) for at, b in given))
         ats = frozenset(at for at, _ in given)
+        units = [
+            (at, Decimal(form(close)), excused)
+            for at, close, excused in order
+            if excused or not over_given(order, at, close)
+        ]
+        dollars = in_dollars(held, line, key, self._source, units)
         for at, bar in given:
             row = held.execute(HOLDING, (*key, at, at)).fetchone()
             why, again = judged(held, line, key, at, bar, self._source, ats, order, row)
+            if not why and at in dollars and bar.day not in known:
+                why = (
+                    f"{line.symbol} on {line.venue}: {bar.day} from {self._source.value} is in"
+                    " dollars, or in doubt by the pound's own rate: not kept"
+                )
+                again = row is not None and form(Decimal(row[4])) == form(bar.close)
             if not why:
                 kept.append((at, bar))
                 continue
