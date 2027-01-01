@@ -9,13 +9,15 @@ in is never restated. A session with no bar is named, for quality-backfill, neve
 `python -m lab.universe history` names the research list's missing sessions;
 `python -m lab.universe_history shiller|monthend|monthprice|bills|index <table.csv>` lets in
 Shiller's 1901 line, the month-end one (Welch-Goyal) and its price alone, the short rate, or the
-S&P 500 index's daily closes from 1983."""
+S&P 500 index's daily closes from 1983. `opens <FUND>` changes nothing: it names each day an
+American fund's opening price with dividends in is false."""
 
 from __future__ import annotations
 
 import os
 import sys
 from collections.abc import Callable, Iterable, Sequence
+from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from functools import partial
@@ -24,18 +26,23 @@ from urllib.request import urlopen
 
 from desk import bars, keeper_round, store, venues
 from desk.bars import Source
-from desk.lines import POUND, Line
+from desk.lines import POUND, TAG, Line, held
 from desk.rollup import Candle
 from desk.store import ASTRAY, Bar
 from lab import bills, shiller
 
 
-def _held(path: Path, line: Line) -> set[date]:
-    """The days the database holds a bar of the line for; none if the line was never written."""
+def _kept(path: Path, line: Line) -> Sequence[Bar]:
+    """The line's daily bars the database holds; none if the line was never written."""
     try:
-        return {bar.day for bar in bars.daily(path, line)}
+        return bars.daily(path, line)
     except (LookupError, FileNotFoundError):  # a line never written holds nothing
-        return set()
+        return ()
+
+
+def _held(path: Path, line: Line) -> set[date]:
+    """The days the database holds a bar of the line for."""
+    return {bar.day for bar in _kept(path, line)}
 
 
 def fill(path: Path, line: Line, source: Source, given: Iterable[Bar]) -> int:
@@ -118,10 +125,46 @@ def enter_index(path: Path, table: str) -> int:
     )
 
 
+def _false_open(bar: Bar, raw: Bar | None, agree: Decimal) -> bool | None:
+    """Whether the open with dividends in is outside its day, or does not stand to its close as the
+    traded open does to the traded close; None where there is no traded open to judge it by."""
+    if bar.open <= 0 or not bar.low <= bar.open <= bar.high:
+        return True
+    if raw is None or raw.open <= 0:
+        return None
+    return abs((bar.open * raw.close) / (bar.close * raw.open) - 1) > agree
+
+
+def opens(path: Path, fund: str) -> str:
+    """One line naming each day the American fund's open with dividends in is false, and apart
+    from those each day with no traded open to judge it by; it reads only."""
+    from lab.card_board import OPENS_AGREE  # the board's own margin; it imports this module
+
+    plain = held("US", fund)
+    traded = {bar.day: bar for bar in _kept(path, plain)}
+    whole = _kept(path, replace(plain, symbol=fund + TAG, adjusted=True))
+    if not traded or not whole:
+        lacked = "as traded" if not traded else "with dividends in"
+        return f"opens {fund}: could not tell, no daily bars are held {lacked}"
+    judged = [(bar.day, _false_open(bar, traded.get(bar.day), OPENS_AGREE)) for bar in whole]
+    said = "; ".join(
+        f"{words} on {', '.join(days)}"
+        for words, verdict in (
+            ("false opening price", True),
+            ("no traded open, so could not tell", None),
+        )
+        if (days := [str(day) for day, false in judged if false is verdict])
+    )
+    sound = f"no false opening price in {len(whole)} days, {whole[0].day} to {whole[-1].day}"
+    return f"opens {fund}: {said or sound}"
+
+
 def main(args: Sequence[str], data: Path) -> str:
     """`shiller`, `monthend`, `monthprice`, `bills` or `index <table.csv>`: the table let into
     the store under data, then read back from it; one line saying the rows added and held, the
-    first and the last."""
+    first and the last. `opens <FUND>` instead reads only (see opens)."""
+    if len(args) == 2 and args[0] == "opens":
+        return opens(data / bars.LIVE, args[1])
     lines: dict[str, tuple[Callable[[Path, str], int], Line, str]] = {
         name: (partial(_months, line, source, read), line, "months")
         for name, line, source, read in (
@@ -136,7 +179,7 @@ def main(args: Sequence[str], data: Path) -> str:
     if len(args) != 2 or args[0] not in lines:
         raise ValueError(
             "universe_history: shiller <table.csv> | monthend <table.csv> | monthprice"
-            " <table.csv> | bills <table.csv> | index <table.csv>"
+            " <table.csv> | bills <table.csv> | index <table.csv> | opens <FUND>"
         )
     enter, line, unit = lines[args[0]]
     path = data / bars.LIVE
