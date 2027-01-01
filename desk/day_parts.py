@@ -28,6 +28,7 @@ from desk.trend import INDEX, TREND_SESSIONS
 RECORDS = "records.csv"
 FALL_RELEASE = "fall_release.txt"  #: his word, one ISO date: the fall counts from that day on
 FALL_CAUSE = "fall_cause.txt"  #: one line, his hand: the day of a big fall, then why it fell
+FALL_SIGNED = "fall_signed.txt"  #: his hand, one ISO date: the day he signs after a second fall
 #: the S&P 500 by venue and fund, the first that can be read: New York's, else the one in pounds
 SP500_FUNDS = (("US", INDEX["US"]), (YARDSTICK.venue, YARDSTICK.symbol))
 FX = ("currency", "interest")
@@ -178,6 +179,15 @@ def _one(row: list[str]) -> Record:
 _RECORDS = Rows(_made, lambda kept, rows: (*kept, *map(_one, rows)))
 
 
+def recorded_to(root: Path, kept: Sequence[Record], day: date) -> date:
+    """The day the records run to, each session after it owed one of its own: the last record's
+    or, with none, the day before the ledger's first fill (day's eve, never traded)."""
+    if kept:
+        return kept[-1].day
+    first = min((fill.day for fill in book.fills(root)), default=day)
+    return min(first, day) - timedelta(days=1)
+
+
 def _unreached(
     root: Path, day: date, decided: Sequence[Decision], sent: Sequence[book.Sent], dead: Exception
 ) -> None:
@@ -252,6 +262,22 @@ def _unread(root: Path, lines: Sequence[Line], due: Mapping[str, Line], day: dat
     why = f"no bar for the session before {day}, so no rule decided"
     unread = [halt.Blocked(symbol, Blocker.UNREAD, 0, f"{symbol}: {why}") for symbol in late]
     halt.note(root, day, unread, (line.symbol for line in lines))
+
+
+#: said in a buy's refusal when the restart rule could not be answered: the holding owes a top-up
+RULE_UNANSWERED = "the restart rule could not be answered"
+
+
+def _unrecorded(root: Path, kept: Sequence[Record], day: date) -> str | None:
+    """The past sessions of either market with no record, in words; None if each has its own. They
+    run unbroken from the last record, so the first and the last name them all. Today owes none."""
+    one = timedelta(days=1)
+    since, markets = recorded_to(root, kept, day) + one, {line.venue for line in TRADED}
+    owed = sorted({on for v in markets for on in venues.sessions(v, since, day - one)})
+    if not owed:
+        return None
+    which = f"{owed[0]}" if len(owed) == 1 else f"{len(owed)} sessions, {owed[0]} to {owed[-1]}"
+    return f"and whether one came is not known: no record yet for {which}"
 
 
 @dataclass(frozen=True)
@@ -335,8 +361,9 @@ def _waited(last: date, day: date) -> int:
     return len(venues.sessions("LSE", last + one, day - one))
 
 
-#: the running total, its highest, the newest big fall's two days, and whether it has healed since
-Fell = tuple[Decimal, Decimal, tuple[date, date] | None, bool]
+#: the running total, its highest, each big fall's first and last day, whether the newest has healed
+#: since, and the last record's day
+Fell = tuple[Decimal, Decimal, tuple[tuple[date, date], ...], bool, date]
 
 
 def _ran(
@@ -346,29 +373,37 @@ def _ran(
     made: Mapping[date, Decimal],
     room: Settings | None = None,
 ) -> Fell:
-    """The desk's own records summed since his release, and under a room THE NEWEST BIG FALL: the
-    first and the last day they stood at or past the fall limit (risk.fall_limit), None if none did.
-    It is one fall until the book is back at its highest, or stood clear of the limit the whole
-    wait. Carried on from yesterday's records (_summed); old ones are split by the trips (made), so
+    """The desk's own records summed since his release, and under a room EVERY BIG FALL of all its
+    records, oldest first: the first and the last day they stood at or past the fall limit
+    (risk.fall_limit). It is one fall until the book is back at its highest, or stood clear of the
+    limit the whole wait, or he released it: his release begins the sum afresh and wipes no fall.
+    Carried on from yesterday's records (_summed); old ones are split by the trips (made), so
     summed afresh."""
     none, since = Decimal(0), _since(root, day)
     limit = (room.capital, room.peak_fall) if room else None
 
     def more(run: Fell, new: Sequence[Record]) -> Fell:
-        total, peak, found, healed = run
-        for r in (r for r in new if r.day >= since):
+        total, peak, falls, healed, last = run
+        for r in new:
+            if last < since <= r.day:
+                total, peak, healed = none, none, True
+            last = r.day
             total += _part(r, False, made)
             peak = max(peak, total)
             healed = healed or total == peak
             if limit and fall_limit(Standing(none, none, 0, peak - total), *limit) is not None:
-                anew = healed or found is None or _waited(found[1], r.day) >= RESTART_WAIT_DAYS
-                found = (r.day if anew or found is None else found[0], r.day)
+                if healed or _waited(falls[-1][1], r.day) >= RESTART_WAIT_DAYS:
+                    falls = (*falls, (r.day, r.day))
+                else:
+                    falls = (*falls[:-1], (falls[-1][0], r.day))
                 healed = False
-        return total, peak, found, healed
+        return total, peak, falls, healed, last
 
-    fresh = partial(more, (none, none, None, True))
+    fresh = partial(more, (none, none, (), True, date.min))
     key = ("fall", root, since, limit)
-    return fresh(kept) if made else _summed(key, tuple(kept), fresh, more)
+    run = fresh(kept) if made else _summed(key, tuple(kept), fresh, more)
+    #: no record yet since his release: the sum is nothing, whatever it stood at before
+    return run if run[4] >= since else (none, none, *run[2:])
 
 
 def _cause(root: Path, first: date, last: date) -> bool | str:
@@ -383,6 +418,19 @@ def _cause(root: Path, first: date, last: date) -> bool | str:
         return first <= date.fromisoformat(on) <= last
     except (OSError, ValueError) as e:  #: said in the answer of every buy it refuses
         return f"{FALL_CAUSE} must hold one line, the day of the fall and then its cause: {e}"
+
+
+def _signed(root: Path, day: date) -> date | str | None:
+    """The day he signed after a second big fall (FALL_SIGNED); None if he has not, or dated it
+    after today: not given yet. One that cannot be read is named, in words."""
+    file = root / FALL_SIGNED
+    if not file.exists():
+        return None
+    try:
+        on = date.fromisoformat(file.read_text("utf-8-sig").strip())  # bounded: one date, his hand
+    except (OSError, ValueError) as e:  #: said in the answer of every buy it refuses
+        return f"{FALL_SIGNED} must hold one ISO date, the day he signed: {e}"
+    return on if on <= day else None
 
 
 def _index(bars: Mapping[str, Sequence[Bar]], day: date) -> tuple[Decimal, Decimal] | None:
@@ -400,24 +448,36 @@ def restart(
     root: Path, settings: Settings, day: date, bars: Mapping[str, Sequence[Bar]]
 ) -> Restart | str | None:
     """WHAT THE RESTART RULE READS BEFORE THE DESK'S OWN DAILY BUYS (risk.restart_refused), once a
-    round: None if the book never fell to the limit, or one of the five has bought since the wait
-    was served (this rule let it, so buying has begun again: it is no standing filter), and the
-    reason in words when the S&P 500 or the cause cannot be read. The days counted are London's
-    whole sessions since the last day of the fall, today's own not among them. bars: by symbol."""
+    round: None if the book never fell to the limit, or not since his release, or one of the five
+    has bought since the wait was served (this rule let it, so buying has begun again: it is no
+    standing filter), and the reason in words when the S&P 500, the cause or his signature cannot
+    be read, or first, WHILE A PAST SESSION'S
+    RECORD IS OWED (RB-1014): a fall could be hidden in it, and his release does not lift that, the
+    record does. The days counted are London's whole sessions since the last day of the fall,
+    today's own not among them. THE FALLS ARE DATED THE NEARER WAY, each earlier one by its last
+    day and the newest by its first, so a long fall is never let off his signature. bars: by
+    symbol."""
     kept = records(root)
-    if (fall := _ran(root, day, kept, _zoo_made(root, kept), settings)[2]) is None:
+    if owed := _unrecorded(root, kept, day):
+        return owed
+    falls = _ran(root, day, kept, _zoo_made(root, kept), settings)[2]
+    if not falls or falls[-1][1] < _since(root, day):
         return None
+    *earlier, fall = falls
     bought = (
         f.day for f in book.fills(root) if f.quantity > 0 and strategy_of(f.order_id) in STRATEGIES
     )
     if any(_waited(fall[1], on) >= RESTART_WAIT_DAYS for on in bought):
         return None
-    index, cause = _index(bars, day), _cause(root, *fall)
+    index, cause, signed = _index(bars, day), _cause(root, *fall), _signed(root, day)
     if index is None:
         return f"the S&P 500 cannot be read: no fund of it has {TREND_SESSIONS} fresh closes"
     if isinstance(cause, str):
         return cause
-    return Restart(_waited(fall[1], day), *index, cause)
+    if isinstance(signed, str):
+        return signed
+    days = (*(last for _, last in earlier), fall[0])
+    return Restart(_waited(fall[1], day), *index, cause, days, signed)
 
 
 def _fall(

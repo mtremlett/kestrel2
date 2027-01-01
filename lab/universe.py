@@ -44,6 +44,7 @@ from desk.lines import (
     STUDIED,
     TAG,
     Line,
+    moves_of,
     one_each,
 )
 from desk.lines import REFERENCE as _KEPT_ELSEWHERE
@@ -71,15 +72,14 @@ from lab.universe_parts import stand as _stand
 def _lines(
     venue: str, symbols: str, tax: Decimal = NO_TAX, currency: str | None = None
 ) -> tuple[Line, ...]:
-    """Each ticker as a line, a fund's leverage after a colon, its UK tax its list's. One the
-    master holds is the master's own line, whatever is typed; another takes its venue's currency
-    from the master's table unless given one, a London fund quoted in dollars."""
+    """Each ticker as a line, a fund's leverage after a colon, its tax its list's, its true moves
+    the master's. One the master holds is its own line; another, its venue's currency."""
     master = {(line.symbol, line.venue): line for line in POLLED_LINES}
     made = []
     for entry in symbols.split():
         symbol, colon, leverage = entry.partition(":")
         line = Line(symbol, venue, currency or CURRENCY[venue], int(leverage) if colon else 1, tax)
-        made.append(master.get((symbol, venue), line))
+        made.append(master.get((symbol, venue), replace(line, real_moves=moves_of(symbol))))
     return tuple(made)
 
 
@@ -384,13 +384,13 @@ FUNDS_READ = tuple(
 INVERSE_READ = tuple(ln for ln in BROADS if ln.factor == -1)
 #: Each of them again with its dividends in, kept under its own name beside the price as traded.
 FUNDS_ADJUSTED = tuple(
-    replace(ln, symbol=ln.symbol + TAG, adjusted=True)
+    replace(ln, symbol=ln.symbol + TAG, adjusted=True, real_moves=frozenset())
     for ln in (*FUNDS_SCORED, *FUNDS_READ, *INVERSE_READ)
 )
 #: And every held S&P 500, Nasdaq 100 and MidCap 400 share the same way, once each, so
 #: single-share strategies are judged on total returns.
 SHARES_ADJUSTED = tuple(
-    replace(ln, symbol=ln.symbol + TAG, adjusted=True)
+    replace(ln, symbol=ln.symbol + TAG, adjusted=True, real_moves=frozenset())
     for ln in {
         ln.symbol: ln for ln in (*MIDCAP400, *NASDAQ100, *SP500) if ln.venue == "US"
     }.values()

@@ -171,6 +171,7 @@ def test_scene_5_the_position_is_closed(tmp_path: Path) -> None:
     for on in sorted({bar.day for bars in CLEAN.values() for bar in bars})[1:]:
         broker.open(on)
         day.trade(tmp_path, before(CLEAN, on), broker, SETTINGS, on, RATES)
+        day.publish(tmp_path, MARKET, broker, SETTINGS, on)
 
     trips = book.round_trips(tmp_path, LINES)
     assert any(
@@ -271,4 +272,5 @@ def test_golden_run_replays_the_fourteen_months_to_the_penny(tmp_path: Path) -> 
     #: money-five-buys-no-added-trend-gate: the five buy under a falling index, three fills more
     #: 24 Dec, one cost table by type of line: the same trades, 92.88 pounds less in costs
     #: his 27 Dec, twenty lines on paper (was five): 24 fills more, 14 round trips more
-    assert golden == (310, 92, 56, Decimal("2704.84"), Decimal("438.28"), Decimal("783.73"))
+    #: RB-1100: the five's stops are never raised, so the 3% cap refuses most second lines
+    assert golden == (310, 12, 6, Decimal("260.62"), Decimal("64.42"), Decimal("783.73"))

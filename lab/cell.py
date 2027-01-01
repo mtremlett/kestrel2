@@ -520,6 +520,7 @@ FAMILIES: dict[str, Family] = {
     "z_score_mean_revert": _z_score,
     "rsi_range_grid": _closes(grid_rsi_range.family),
     "stoch_rsi_revert": _closes(grid_stoch_rsi.family),
+    "stoch_rsi_two_lengths": _closes(grid_stoch_rsi.family),
     "mfi_revert": _money_flow,
     "rsi_mean_revert": _closes(grid_rsi_revert.family),
     "ema_pullback_reclaim": _closes(grid_ema_reclaim.family),

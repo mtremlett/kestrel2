@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+from test_balanced import quiet
 from test_tickets import DAYS, GOLD, RATES
 from test_tickets import ROOM as POT
 from test_tickets_restart import _fallen
@@ -59,6 +60,7 @@ def _bought(
     book._write(root / book.LEDGER, [book.COLUMNS, *map(astuple, later)])
     for on_day in sorted({f.day for f in later}):
         book.record_rates(root, on_day, {"GBP": Decimal(1)})
+    quiet(root, on)
     for name, text in files.items():
         (root / f"{name}.txt").write_text(text, "utf-8")
     whole = {MINE: _bars(on, 50, 0), **({index: _bars(on, 1_000, step)} if index else {})}
@@ -116,9 +118,10 @@ def test_the_restart_rule_is_read_from_the_last_day_of_the_fall_and_a_fund_fresh
 
     fell_again, high_again = date(2025, 10, 6), date(2025, 10, 7)
     legs = ((HIGH, 2_000), (FELL, -1_600), (UP, 400), (fell_again, -400))
-    _kept(tmp_path, *legs)
+    _kept(tmp_path, *legs, (high_again, 200))  #: clear of the limit from then on
     (tmp_path / day_parts.FALL_CAUSE).write_text(CAUSE, "utf-8")
     twentieth, after = date(2025, 11, 3), date(2025, 11, 4)
+    quiet(tmp_path, after)
     pound = _bars(twentieth, 1_000, 1)[:-1]
     early, ready = read(twentieth, VUAG=pound), read(after, VUAG=_bars(twentieth, 1_000, 1))
     assert isinstance(early, Restart) and isinstance(ready, Restart)
@@ -135,9 +138,11 @@ def test_the_restart_rule_is_read_from_the_last_day_of_the_fall_and_a_fund_fresh
         on = date(2025, 11, 10)
         fund = _bars(on, 1_000, 1)[:-1]
         for leg in more:  #: a day at a time, each carried on from the last asking
-            before = read(on, VUAG=fund)
+            quiet(tmp_path, leg[0])
+            before = read(leg[0], VUAG=_bars(leg[0], 1_000, 1)[:-1])
             assert isinstance(before, Restart) and before.cause_written, what
             _kept(tmp_path, leg, grown=True)
+        quiet(tmp_path, on)
         later = read(on, VUAG=fund)
         assert isinstance(later, Restart) and not later.cause_written, f"{what} ends the fall"
 

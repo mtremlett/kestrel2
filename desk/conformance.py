@@ -29,8 +29,8 @@ and its client's orders are not seen by this run's door (its Door's apart), so i
 quiet read the account as this desk's own; it ends flat in its own lines, and a desk holding
 found changed at its end is named a FIRST-LIGHT FAULT. It never begins within ten minutes of
 a desk round, or in one (ROUNDS): the desk's round has the account. THE ROLL CALL (his 22 Dec):
-one clean run a market a day, from its turn of the rota (tape.turn: open, middle, close), a second
-try when it was not clean, one more after the order code changed (tape.made).
+two clean runs a market a day, from its turn of the rota (tape.turn: open, middle, close), no
+more than three begun (tape.made).
 
 NOTHING IS DONE, code 0: the market is not in continuous trading, a desk round is near, or no run
 is owed.
@@ -71,6 +71,8 @@ from desk.conformance_parts import (
     NO_FILL,
     NO_FILL_UNTRIED,
     SKIPPED,
+    Fresh,
+    Old,
     Unpriced,
     booked,
     drawn,
@@ -324,6 +326,7 @@ def replay(run: Plan, tape_file: Path) -> list[str]:
     ]
 
 
+HAD_WAITED = " It had waited on an old price: {}."  #: a due run barred after its wait: a fault
 NO_LINE_FREE = "every plain line of the market is the desk's or has its order on it"
 
 
@@ -529,39 +532,63 @@ def trade(
     seeded: bool = False,
 ) -> tuple[bool, str]:
     """THE COMMAND: whether all is well, and its one line (when, the module's words say). A soak's
-    run is SEEDED: its line drawn by its moment in whole seconds, said, so it can be run again."""
-    now, refused = clock(), next(x for x in REFERENCE if x.retail is False)
-    seed, home = (int(now.timestamp()) if seeded else None), root.parent
+    run is SEEDED: its line drawn by its moment in whole seconds, said, so it can be run again.
+    AN OLD PRICE IS WAITED ON (RB-888): the run is then begun anew, its start rules and the account
+    asked again; barred by them after that wait, it is a run not made, the old price named."""
+    seed, fresh = (int(clock().timestamp()) if seeded else None), Fresh(clock, wait, root.parent)
     door = paper.Door(CLIENTS[market])  #: this market's own client; its apart set later
+    died, earlier, waited = partial(_book_died, root, clock, door), list[str](), ""
+    while True:
+        if barred := _barred(root, market, clock(), door, died):
+            if not waited:
+                return barred
+            settled = f" First settled: {'; '.join(earlier)}." * bool(earlier)
+            return False, barred[1] + HAD_WAITED.format(waited) + settled + NOT_MADE
+        try:
+            return _begun(root, market, fresh, door, seed, earlier)
+        except Old as old:
+            waited = str(old)
+            fresh.waited(old.line)
 
-    if barred := _barred(root, market, now, door, partial(_book_died, root, clock, door)):
-        return barred
+
+def _begun(
+    root: Path, market: str, fresh: Fresh, door: paper.Door, seed: int | None, earlier: list[str]
+) -> tuple[bool, str]:
+    """A run no start rule bars, whole, and its one line. What it settles of earlier runs is added
+    to `earlier`, so a run begun anew after a wait (Old, raised) still records it."""
+    clock, wait, home = fresh.clock, fresh.wait, root.parent
+    now, refused = clock(), next(x for x in REFERENCE if x.retail is False)
     today, fits = now.date(), (MARKETS[market], True)  #: the venue's own, open to retail
     kill.drill(root, now)  #: no order on a day the switch was not seen to work: raised if broken
     listings = listing.read(known(), door)
     account, slow = _whole(root, market, clock, door)
     if slow:
         return False, BARRED.format(market) + slow
-    caught = _caught_up(root, placing.Paper(listings, root, clock, door), account, door, now)
+    earlier += _caught_up(root, placing.Paper(listings, root, clock, door), account, door, now)
     held, busy, overlap = tape.share(account, _own(root))
     if overlap:
         return False, BARRED.format(market) + "; ".join(overlap)
     door = replace(door, apart=paper.Apart(frozenset(held)))  #: the desk's share is not this run's
     broker = placing.Paper(listings, root, clock, door)
     refusal, settled, aside = _quiet(root, market, (broker, account, now), door)
+    earlier += settled
     if refusal:
         return False, refusal
     listed = {x.line: x for x in listings.values() if isinstance(x, Listing)}
     if not (plain := _plain(listed, fits, busy, held, aside)) and _plain(listed, fits, set(), {}):
         return False, NOTHING.format(market, NO_LINE_FREE) + NOT_MADE  #: not made is a failure
     try:  #: with no price of today nothing can be sized: the run was not made, so it fails
-        run = plan(plain, refused, today, command.rates(home, today), f"{now:%H%M}", home, seed)
+        rates = command.rates(home, today)
+        run = plan(plain, refused, today, rates, f"{now:%H%M}", home, seed, fresh)
+    except Old:  #: its line's price may still be waited on
+        raise
     except Unpriced as unpriced:
         return False, NOTHING.format(market, unpriced) + NOT_MADE
     beside, fall = pretend(run), _raised(broker, root, listed[run.second.line], wait, door)
-    side = Side(root, broker, partial(_barring, market, root, clock, door), fall, _sat(aside), door)
+    check = partial(_barring, market, root, clock, door)
+    side = Side(root, broker, check, fall, _sat(aside), door, fresh)
     record = root / f"{tape.SET_ASIDE}{market}-{now:%Y%m%d-%H%M}.csv"
-    rows, differ, note = _noted(root, record, run, beside, clock, door, (*caught, *settled))
+    rows, differ, note = _noted(root, record, run, beside, clock, door, earlier)
     failed = _lived(side, run, note, record)
     failed += [f"{s} (THE TWO SIDES DID DIFFERENT THINGS)" for s in differ if s not in failed]
     part, untried = _closed(note, rows, failed)

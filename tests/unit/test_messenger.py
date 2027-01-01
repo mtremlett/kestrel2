@@ -43,6 +43,7 @@ PARIS = datetime(2026, 11, 14, 12, tzinfo=timezone(timedelta(hours=1)))  #: a Sa
 CAP = Decimal(10_000)
 READY = Known(State.READY, gateway.ANSWERED)
 GONE = gateway.known(MON, Mock(side_effect=ConnectionRefusedError))  #: his to look at
+ROUND_GAP = "⏱️ Longest gap between rounds: not known, no round kept\n"
 OFF = "🔌 Kill: off · halts: none"
 NOTHING = "📒 Held: nothing\n📅 No day on the desk's record yet"
 STOPPED = "⛔ NOT ready: the desk would send NO order today"
@@ -313,7 +314,7 @@ def test_the_evening_message_never_goes_within_five_minutes_of_a_close(tmp_path:
 
 
 def test_the_evening_message_tells_the_fills_the_holdings_and_last_record(tmp_path: Path) -> None:
-    said = f"🌙 Evening Mon 16 Nov 21:05 UK\n🧾 Fills today: none\n{OFF}\n{NOTHING}"
+    said = f"🌙 Evening Mon 16 Nov 21:05 UK\n🧾 Fills today: none\n{ROUND_GAP}{OFF}\n{NOTHING}"
     quiet = Delivery(NINE, "evening 2026-11-16", 1, said)
     assert messenger.evening(tmp_path / "new" / "desk", NINE, READY, _posts()) == quiet
     traded, fills = tmp_path / "traded", (("VUSA", 10, 13), ("AAPL", 9, 13), ("VUSA", 2, 16))
@@ -323,7 +324,8 @@ def test_the_evening_message_tells_the_fills_the_holdings_and_last_record(tmp_pa
     said = (
         f"🌙 Evening Mon 16 Nov 21:05 UK\n⚠️ Paper Gateway not ready just now: ledger as last "
         f"read ({GONE.words[:-1]})\n🧾 Fills today\n🟢 bought 2 VUSA\n🔴 sold 4 AAPL\n"
-        f"💷 Costs, last 7 days: £2,004.00\n🔴 Net profit lost £1,234.50 in them\n{OFF}\n"
+        f"💷 Costs, last 7 days: £2,004.00\n🔴 Net profit lost £1,234.50 in them\n"
+        f"{ROUND_GAP}{OFF}\n"
         "📒 Held: AAPL 5, VUSA 12\n📅 Today Mon 16 Nov is not yet recorded\n"
         "📅 Last day on record Thu 12 Nov (withheld days "
         f"before it)\n🔴 Book lost £1,234.50 after £1,002.00 costs\n🟢 Holding the market "

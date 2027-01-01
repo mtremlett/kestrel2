@@ -39,27 +39,14 @@ it; no time limit on a pass; a failed cell is written once. Git has the full ent
 
 ### 2026-11-14 — seven days, and a limit on a pass (folded; grid-week, #118, #125)
 
-The week runs until a pass has ended seven whole days after the first began. A pass ends at 48
-hours (a full sweep must fit a weekend, LAD-10) and a hung one is a failed pass in the log. The busy
-flag stays the pass's own. His ruling: always go with recommended. Git has the full entries.
+The week runs until a pass has ended seven whole days after the first began; a pass ends at 48
+hours (LAD-10), a hung one is a failed pass, and the busy flag is the pass's own. Git has the entries.
 
-### 2026-11-14 — the week waits; the blocking request first (#171)
-
-**Decided.** By the GRID lane as the desk's mentor, on his standing ruling "always go with recommended".
-- *grid-week waits until 20 November; the lane carries on with the boxes after it.* Options: hold the whole lane; or let the run go on and build grid-declared, then grid-weekend. Chosen the second: the run needs nobody. The running process is left alone.
-- *The blocking request alone.* Options: R-RUNNER-4 alone; or with grid-declared. Chosen alone: another lane was blocked, and the canon allows one objective a session.
-- *AAPL and NVDA stand in for SPY and QQQ*: both US lines in dollars at leverage 1, so no test's meaning moves.
-
-### 2026-11-14 — an unlisted held ticker (R-RUNNER-19, #197)
-
-**Decided.** By the GRID lane as the desk's mentor. Options: (a) skip it; (b) a plain line in its venue's currency, London shares charged stamp duty, US none; (c) look facts up elsewhere. Chosen (b): nothing is dropped and the cost is the cautious one; duty-exempt London funds are slightly over-charged in this study only.
-
-### 2026-11-15 — the transfer study and the rule book (R-RUNNER-82, 89, 128; #263, #281, #360)
-
-**Decided.** By the GRID lane as the desk's mentor.
-- *Transfer study:* own module `lab/transfer.py` rather than a flag on the 268-line sweep. Variants are only the plateau centre of a fitted grid, never by eye. Resumable by kept cells; first-rung judging recomputed on a rerun. Window and rates are set 1's, so a dollar line with no rate is counted as not judged.
-- *Rule book:* a file with no EPONYMOUS is skipped (refusing would fail every Cell, five included, while 14 files lack it); the ladder already refuses such a file by name.
-- *Catalogue specs:* the catalogue is a subset of the Python names, so "exactly the rules it names" is read as: every catalogue name is a Python rule, none invented. Not folded into `rules()` (a SpecRule is not a Rule class; only the five are A-GATE candidates).
+### 2026-11-14 to 15 — the week's waits, an unlisted held ticker, the transfer study (folded)
+On "always go with recommended" (#263, #281, #360): the week waited on a date while the lane built
+on; an unlisted held ticker is a plain line in its venue's currency (London shares charged duty,
+US none). The transfer study is `lab/transfer.py`: plateau centres only, resumable, set 1's window
+and rates. A rule-book file with no EPONYMOUS is skipped; no SpecRule is folded into `rules()`.
 
 ### 2026-11-15 — fast engine tested on built rows; the memo keyed by identity (R-RUNNER-140, 167; #330, #359)
 
@@ -120,7 +107,6 @@ Options: chain every json in ladder/sets, or only the sets `chain.sweep` knows (
 
 ### 2026-11-28 — the stale clone refused in the sweep, and the wait moved to 29 Nov (#2430)
 Options for the week's clone running pre-#1210 code: (a) the sweep refuses a pass whose home is behind origin/main; (b) the runner brings the clone to main (R-GRID-8, still open); (c) wait. Chose (a) and (b), as the box says (his "please always go with recommended"). The grid-week wait: re-date, drop or keep; kept, re-dated to 2026-11-29 because its run ended BLOCKED.
-
 
 ### 2026-11-29 — grid-week wait dated 2026-11-28 (#2638)
 
@@ -798,3 +784,15 @@ grid-week's restart, his words "always go with recommended": nothing is left to 
 search's job is held since 22 Dec ("yes remove it", RB-621) and its pass left `lab/sweep.py` on
 27 Dec. Chosen: drop the wait (over restarting a removed job); `docs/STATUS.md` still shows it.
 The 27 and 28 Dec notes that only left it to the runner are folded into this one.
+
+### 2027-01-01 — the search tries his Williams levels and stochastic length (RB-956)
+His ruling, "always go with recommended". Runner op (restart grid-week, re-date its wait): not done,
+a session starts no job, PLAN is never this lane's, and nothing is left to restart (above). Chosen:
+Williams levels 10, 20, 30 each side, added to 5 to 15 (1,248 settings); a new family of two
+lengths (2,025 settings), the one-length one unchanged; no fourth number is the RSI length. Its
+wave stands beside its rule, as Connors' do: the lane wall refuses `lab/search_waves.toml`.
+
+### 2027-01-01 — the filtered search's best row (#9597)
+Handed over twice: "runner ops: restart the grid week job ... then re-date grid-week's wait in
+docs/PLAN.md" (his "always go with recommended"). **Not done:** a seat's, not a lane's.
+**Chose** one best-row line; holding starts at the cut day's first bar, as the row's trades do.

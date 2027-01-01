@@ -175,8 +175,7 @@ def _kept(root: Path, archive: Mapping[Line, Sequence[Bar]], day: date) -> tuple
     own, from the day of the ledger's first fill. A session the desk missed gets its record
     from publish alone, its rates kept first (book.record_rates), never from a day run again."""
     kept = records(root)
-    first = min((fill.day for fill in book.fills(root)), default=day)
-    since = kept[-1].day if kept else min(first, day) - timedelta(days=1)
+    since = day_parts.recorded_to(root, kept, day)
     if day <= since:
         raise ValueError(f"{day}: the records run to {since}, and one is never rewritten")
     traded = {on for line in archive for on in venues.sessions(line.venue, since, day)}
@@ -230,7 +229,7 @@ def trade(
         shown = (decided, due, archive, rates, sent, live, market, aged)
         _orders(root, broker, settings, day, tell, killed, *shown)
         apart = (root, broker, (day, tell), due, archive, rates, sent)
-        _apart(zoo, incubating, *apart, market, (handed, settings, live), aged)
+        _apart(zoo, incubating, *apart, (handed, settings, live), market, aged)
     except (Crash, book.Alarm) as dead:
         _unreached(root, day, decided, sent, dead)
         raise
@@ -402,8 +401,8 @@ def _apart(
     archive: Mapping[Line, Sequence[Bar]],
     rates: Mapping[str, Decimal],
     sent: list[book.Sent],
+    board: tuple[tickets.Handed | None, Settings, Mapping[str, Decimal] | None],
     market: Mapping[str, Sequence[Bar]] | None = None,
-    board: tuple[tickets.Handed | None, Settings, Mapping[str, Decimal] | None] | None = None,
     aged: Mapping[str, Aged] | None = None,
 ) -> None:
     """The rounds that stand apart from the desk's, after its own orders: the zoo's if its switch
@@ -413,9 +412,8 @@ def _apart(
         _zoo(root, broker, *told, due, archive, rates, sent, market)
     else:
         _stand_down_zoo(root, broker, told, archive, sent)
-    incubation.trade(root, broker, told, due, archive, rates, sent, incubating, market)
-    if board is not None:
-        tickets.trade(root, broker, told, due, archive, rates, sent, board, market, aged)
+    incubation.trade(root, broker, told, due, archive, rates, sent, incubating, board[1], market)
+    tickets.trade(root, broker, told, due, archive, rates, sent, board, market, aged)
 
 
 def _stand_down(
