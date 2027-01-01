@@ -1,0 +1,7 @@
+^BUDGET\.json
+^manifest\.toml
+^manifest/
+^pyproject\.toml
+^check\.py
+^tests/guards/
+^\.github/
