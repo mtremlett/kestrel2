@@ -1,0 +1,12 @@
+- [ ] **URGENT A history given whole, in one write, keeps none of its first days given in dollars, judged beside the dollar-day judge**
+  root-blocker row 919 (RB-919). Replaces data-history-given-whole-keeps-no-first-days-in-dollars. Every price is checked on entry, dollars against pounds first. The earlier build worked but could not ship: it changed the part that words a refusal, which had been mended twice lately, and the check against patching stops a third mend that the failure patterns page does not explain, a page a lane may not write. So that part is left exactly as it is: the new judging lives with the dollar-day judge, and the writer asks it and keeps the refused days out itself.
+  Must be true: the days a single write gives are judged by the pound's stored rate against one another, not only against days already held. In a plain pound line's history given whole, a stretch standing apart from the rest by that day's pound rate, its first days included, whether one day or several together, is not kept and each such day is named with the pound. The unit kept is that of the more days; where as many stand in each, or it cannot be told, none of the days in doubt is kept. No price is worked out or smoothed and no check is loosened: a true move unlike the pound's rate is kept, and a recorded split, real move or change of quote, a geared fund's traded day, a line in another currency and the broker's own days are judged as now. A day already withdrawn that is only repeated is noted, not a fault.
+  Seen failing: on 1 January 2027 the named test gives a London fund's history in one write with its first two days in dollars, and both are kept; the first build of the fix was left unshipped that day.
+  Done when: the named test passes and the other tests of the dollar-day judge still pass, and the part that words a refusal is unchanged.
+  The earlier build is the commit 02b77497d: its judging and its tests may be taken over, moved out of the refusal part into the dollar-day judge. The manifest line of the dollar-day judge may say it also judges the days of one write.
+  {id: data-history-given-whole-first-days-judged-beside-the-pound; outcome: fl; goal: FL; files: desk/bars.py, desk/bars_pound.py, manifest/data.toml, tests/unit/test_bars_pound_first_days.py; evidence: records-2026-12-30; check: tests/unit/test_bars_pound_first_days.py::test_a_history_given_whole_keeps_none_of_its_first_days_in_dollars;
+      row: RB-919;
+      priority: urgent;
+      risk: code;
+      size: M;
+      model: haiku}
