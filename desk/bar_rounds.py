@@ -50,6 +50,9 @@ from desk.running_notes import (
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
+#: what the gate is given when the restart rule cannot be read: a record it always refuses
+RULE_UNREAD = Restart(0, Decimal(0), Decimal(0), cause_written=False)
+
 
 def _live(
     hot: Path, lines: Collection[Line], now: datetime
@@ -327,7 +330,8 @@ def _sent(
     words; none goes once its market has shut. One the broker has not seen counts in `placed`;
     past MAX_ORDERS it is carried to the next round. The desk's buy meets the daily one's
     underlying and correlation caps (day._watch) and, after a big fall, the restart rule (_back);
-    one that cannot be read buys nothing. A sale, or the zoo's share, never asks it."""
+    one that cannot be read buys nothing, and a buy the broker has is still asked after. A sale,
+    or the zoo's share, never asks it."""
     root, today, oid, venue = desk.root, now.date(), order.order_id, order.line.venue
     machine = d.strategy in intraday.ZOO_RULES
     if not _trading(desk, venue, now):
@@ -342,11 +346,14 @@ def _sent(
     made = book.intend(root, oid, (d.strategy, d.symbol, today), bar) if new else None
     traded = _traded(desk, today, order) if isinstance(order, Order) else None
     room = ZOO_DAY if machine else desk.room
-    if isinstance(again, str):
-        sent = book.Sent(oid, 0, f"{oid}: no buy after a big fall, {again}", Blocker.GATE)
+    unread = f"{oid}: no buy after a big fall, {again}" if isinstance(again, str) else None
+    if new and unread:
+        sent = book.Sent(oid, 0, unread, Blocker.GATE)
     else:
-        stand = replace(stand, restart=again)
+        stand = replace(stand, restart=RULE_UNREAD if isinstance(again, str) else again)
         sent = day._send(root, broker, order, room, None, stand, *caps, placed, traded)
+        if unread and sent.blocker is Blocker.GATE:  #: its re-send (`-r1`), a new buy
+            sent = replace(sent, reason=unread)
     if made is not None:
         book.chain(root, made, sent)
     placed += [sent] * (new or sent.sale is not None)  #: a sale sent again (`-r1`) is new

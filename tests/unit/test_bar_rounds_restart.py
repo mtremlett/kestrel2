@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -12,10 +13,10 @@ from test_bar_rounds import _Flip, _quoted  # noqa: F401 - its lines have a quot
 from test_running import MON, _desk
 
 from desk import bar_rounds, book, day, day_parts, intraday, kill, running_notes, venues
-from desk.book_parts import add
-from desk.broker import Pretend
+from desk.book_parts import add, keep_cancelled
+from desk.broker import Pretend, Report
 from desk.lines import YARDSTICK
-from desk.orders import Charges
+from desk.orders import Charges, Order
 from desk.store import Bar
 
 TODAY = MON.date()
@@ -28,6 +29,8 @@ RISING = [
     )
 ]
 GOOD = "{} one bad day"  #: the cause written, dated the day of the fall
+BAD = "no day at all"
+BUY = f"{TODAY:%Y%m%d}-flip-{YARDSTICK.symbol}-0800B"
 
 
 def _lived(
@@ -36,9 +39,10 @@ def _lived(
     rule: str,
     patch: pytest.MonkeyPatch,
     causes: tuple[str, str] = (GOOD, GOOD),
+    before: Callable[[Pretend], object] = lambda _: None,
 ) -> tuple[list[str], str]:
     """The orders of one rule's first two bars, `waited` sessions after a big fall (None: none),
-    its cause as written at each bar; and the round's words."""
+    its cause as written at each bar, `before` done at the broker first; and the round's words."""
     desk = _desk(root, VUAG=RISING)[0]
     pounds = dict.fromkeys(DAYS, 0)
     if waited is not None:
@@ -52,6 +56,7 @@ def _lived(
     kill.drill(root, open_)
     broker = Pretend({YARDSTICK: [Bar(TODAY, *(Decimal(40),) * 4, 1)]}, {})
     broker.open(TODAY)
+    before(broker)
     zoo = rule.startswith("zoo")
     patch.setattr(intraday, "ZOO_RULES", {rule: _Flip} if zoo else {})
     live = replace(desk, zoo=zoo, rules={} if zoo else {rule: _Flip})
@@ -80,14 +85,35 @@ def test_bar_rounds_buy_asks_the_restart_rule_after_a_big_fall(
 def test_bar_rounds_restart_rule_unread_refuses_a_buy_and_never_a_sale(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    bad = "no day at all"
-    done, told = _lived(tmp_path / "buy", 20, "flip", monkeypatch, (bad, bad))
+    done, told = _lived(tmp_path / "buy", 20, "flip", monkeypatch, (BAD, BAD))
     assert done == [], "a buy went on a restart rule that could not be read"
     assert "0800B: no buy after a big fall, fall_cause.txt must hold one line" in told, told
     #: the same file spoilt once the shares are held: the sale goes
-    assert _lived(tmp_path / "sale", 20, "flip", monkeypatch, (GOOD, bad))[0] == ["0800B", "0805S"]
+    assert _lived(tmp_path / "sale", 20, "flip", monkeypatch, (GOOD, BAD))[0] == ["0800B", "0805S"]
     #: the index line parked: the rule is not read from its saved closes
     desk = _desk(tmp_path / "buy", VUAG=RISING)[0]
     parked = replace(desk, held=lambda on: (desk.held(on)[0], {"VUAG": "a bad close"}))
     assert "must hold one line" in str(bar_rounds._back(desk, TODAY))
     assert "the S&P 500 cannot be read" in str(bar_rounds._back(parked, TODAY))
+
+
+def test_bar_rounds_restart_rule_unread_still_asks_after_a_buy_the_broker_has(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def lived(name: str, before: Callable[[Pretend], object]) -> tuple[list[str], str]:
+        return _lived(tmp_path / name, 20, "flip", monkeypatch, (BAD, BAD), before)
+
+    #: filled at the broker, not yet in the book: its shares are told and booked, and then sold
+    sent = Order(BUY, YARDSTICK, 3, Decimal(40), Decimal(1), Decimal(36), session=TODAY)
+    done, told = lived("filled", lambda broker: broker.place(sent))
+    assert f"{BUY}, 3 shares done" in told, told
+    assert done == ["0800B", "0805S"]
+
+    def cancelled(broker: Pretend) -> None:
+        """The buy the desk itself cancelled today, unfilled: its one re-send would be a new buy."""
+        broker._reports[BUY] = Report(BUY, (), "cancelled")
+        keep_cancelled(tmp_path / "cancelled", [BUY], datetime.now(UTC).date())
+
+    done, told = lived("cancelled", cancelled)
+    assert done == [], "a re-sent buy went past a restart rule that could not be read"
+    assert "no buy after a big fall, fall_cause.txt must hold one line" in told, told
