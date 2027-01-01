@@ -31,6 +31,7 @@ from lab import (
 )
 from lab.judge_final import Verdict
 from lab.known_answers import BOOKS_A_KIND, Answer, Answers, Prices
+from lab.universe_parts import SEALED_TO, due
 
 ASKED = tuple(rung.name for rung in judge_board.BOARD_RUNGS)
 EDGE = known_answers.WORTH
@@ -38,11 +39,11 @@ EDGE = known_answers.WORTH
 
 @pytest.fixture(scope="module")
 def market() -> Prices:
-    """Ten made-up funds of eight years: nine risky, each its own, and cash."""
+    """Ten made-up funds of eight years of New York's sessions: nine risky, and cash."""
     steps = np.random.default_rng(3).normal(0.0002, 0.01, (2000, judge_strategies.KINDS))
     steps[:, -1] = 0.00005
     closes = np.round(1e6 * np.exp(np.cumsum(steps, axis=0))).astype(np.int64)
-    return Prices(closes, tuple(date(2010, 1, 1) + timedelta(n) for n in range(2000)))
+    return Prices(closes, due(date(2010, 1, 1), SEALED_TO)[-2000:])
 
 
 def _store(home: Path) -> Path:
@@ -119,7 +120,7 @@ def test_a_true_edge_passes_what_a_coin_toss_does_not_and_neither_is_kept_counte
     assert edge.asked == coin.asked == ASKED, "a rung of the board was not asked"
     assert edge.sharpe > 2 > 1 > coin.sharpe
     assert "chance" not in edge.refused and {"chance", "luck"} <= set(coin.refused)
-    assert coin.verdict is Verdict.REFUSED
+    assert coin.verdict is Verdict.REFUSED, "its prices are whole: a verdict, not unproven"
     assert judge_tries.count(judge_catalogue_tries.tried()) == before
     assert known_answers.mark() == luck == judge_tries.mark(before)
     assert known_answers.BOOK_NAME not in judge_strategies.REGISTERED
