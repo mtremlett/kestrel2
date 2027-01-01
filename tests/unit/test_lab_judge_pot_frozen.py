@@ -18,7 +18,7 @@ FROZEN = date(2026, 12, 30)
 def _file(folder: Path, names: list[str]) -> Path:
     market = np.random.default_rng(3).normal(0.0002, 0.01, DAYS)
     days = [book.returns.tolist() for book in _books(EDGE, 1.0, 9)]
-    said = {"insample": EARLY, "market": market.tolist(), "times_true_costs": 2}
+    said = {"insample": EARLY, "market": market.tolist(), "cash": [0.0] * DAYS, "times_true_costs": 2}
     file = folder / f"{names[0]}.json"
     books = dict(zip(names, days, strict=True))
     file.write_text(json.dumps(said | {"books": books}), encoding="utf-8")

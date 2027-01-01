@@ -259,7 +259,7 @@ def test_criterion_three_reads_the_frozen_lists_kept_verdict(tmp_path: Path) -> 
     names = [f"book-{n}" for n in range(6)]
     market = np.random.default_rng(3).normal(0.0002, 0.01, DAYS).tolist()
     books = {n: b.returns.tolist() for n, b in zip(names, _books(EDGE, 1.0, 9), strict=True)}
-    said = {"insample": EARLY, "market": market, "books": books, "times_true_costs": 2}
+    said = {"insample": EARLY, "market": market, "books": books, "times_true_costs": 2, "cash": [0.0] * DAYS}
     file = tmp_path / "handed.json"
     file.write_text(json.dumps(said), encoding="utf-8")
     assert judge_pot.command(["freeze", *names], {}) == 2, "no data home to keep the list in"

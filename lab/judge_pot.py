@@ -1,11 +1,14 @@
 """judge_pot - A NAMED SET OF BOOKS JUDGED AS ONE POT: its luck, its gain over the market, its falls
 
-The books are the ones given, by name, never chosen here. They are weighed from the early days alone
-(`judge_together.one_book`) and the pot is judged on the later days only, three answers: the luck
-figure against the ladder's mark, the yearly gain over the market scaled to the pot's own swing,
-and the share of a year's days drawn again in runs in which the pot falls no more than 20 per cent,
-against 95 in 100. It passes only when all three stand. No rung, mark or ticket reads it. Beside it
-the command tells how many different bets the books hold (`real_bets`), which moves no answer.
+The books are the ones given, by name, never chosen here. What cash paid each day is taken off
+every book and off the market first. The books are weighed from the early days alone
+(`judge_together.one_book`) and the pot is judged on the later days only: its luck figure against
+the ladder's mark; the yearly gain left once its own share of the market is taken off, which must
+stand that same mark of errors above nothing; and the share of a year's days drawn again in runs in
+which the pot, as held, cash and all, falls no more than 20 per cent, against 95 in 100. It passes
+only when all stand and the luck rung's own stop does not call it too good to be true. No rung,
+mark or ticket reads it. Beside it the command tells how many different bets the books hold
+(`real_bets`), which moves no answer.
 
 With the data home given, only the list of names frozen there first (`freeze`) is judged, once at
 each level of costs, and its verdict is kept beside the list. The command freezes it too:
@@ -32,17 +35,20 @@ from lab.real_bets import real_bets
 POT_FALL = 0.20  #: the worst fall the pot may have
 POT_INSIDE = 0.95  #: of the years drawn again, the share that must stay inside it
 POT_DRAW = 1
+ROUNDING = 1e-9  #: of the pot's swing: less left over is rounding
 FROZEN_LIST = Path("judge", "pot_list.json")  #: the list judged as the pot, under the data home
 POT_VERDICTS = Path("judge", "pot_verdicts.jsonl")  #: a row each time it was judged
 
 
 @dataclass(frozen=True)
 class Verdict:
-    """The pot's three answers and whether all three stand."""
+    """The pot's answers and whether all of them stand."""
 
     luck: float
     over_market: float
+    errors: float  #: how many the gain over the market stands above nothing
     inside: float
+    too_good: bool
     passed: bool
 
 
@@ -61,26 +67,42 @@ def _paths(pot: NDArray[np.float64], seed: int) -> NDArray[np.float64]:
     return np.cumprod(1 + drawn, axis=1)
 
 
+def _errors(left: NDArray[np.float64], pot: NDArray[np.float64]) -> float:
+    """Widened errors what is left of the pot stands above nothing; nothing where all that is left
+    is the rounding of a pot that is its share of the market."""
+    return judge_luck.stand(left) if left.std() > ROUNDING * pot.std() else 0.0
+
+
 def judge(
-    books: list[judge_book.Book], market: NDArray[np.float64], insample: int, seed: int = POT_DRAW
+    books: list[judge_book.Book],
+    market: NDArray[np.float64],
+    cash: NDArray[np.float64],
+    insample: int,
+    seed: int = POT_DRAW,
 ) -> Verdict:
     """The pot of `books` (weights from the first `insample` days) judged on the later days."""
-    pot = _later(books, market, insample)
-    later = market[insample:]
+    if cash.shape != market.shape or not np.isfinite([cash, market]).all():
+        raise ValueError(f"cash {cash.size} days, market {market.size}: one figure each day asked")
+    over_cash = [judge_book.Book((), book.returns - cash) for book in books]
+    pot = _later(over_cash, market - cash, insample)
+    later = (market - cash)[insample:]
     mark = dict(judge_rung_luck.LUCK.marks)["mark"]
-    read = judge_luck.read(judge_book.Book((), pot), 0.0, judge_luck.FEWEST_TRADES, mark)
+    book = judge_book.Book((), pot)
+    read = judge_luck.read(book, 0.0, judge_luck.FEWEST_TRADES, mark)
     if not isinstance(read, judge_luck.Read):
         raise ValueError(f"the pot cannot be read: {read.why}")
     if float(later.std()) == 0.0:
         raise ValueError("the market does not move after the early days")
-    gain = pot.mean() - later.mean() * pot.std() / later.std()
-    path = _paths(pot, seed)
+    share = np.cov(pot, later)[0, 1] / later.var(ddof=1)
+    left = pot - share * later
+    errors = _errors(left, pot)
+    stopped = judge_rung_luck.too_good(book) or judge_rung_luck.paper_only(book)
+    path = _paths(pot + cash[insample:], seed)
     peak = np.maximum(np.maximum.accumulate(path, axis=1), 1.0)
     inside = float(np.mean(np.max(1 - path / peak, axis=1) <= POT_FALL))
-    over = float(gain) * judge_survival.YEAR
-    return Verdict(
-        read.figure, over, inside, read.figure >= mark and over > 0 and inside >= POT_INSIDE
-    )
+    passed = read.figure >= mark and errors >= mark and inside >= POT_INSIDE and not stopped
+    over = float(left.mean()) * judge_survival.YEAR
+    return Verdict(read.figure, over, errors, inside, stopped, passed)
 
 
 def freeze(data: Path, names: list[str], day: date) -> None:
@@ -119,23 +141,27 @@ def _unjudged(data: Path, books: list[str], costs: float) -> None:
 
 
 def main(file: Path, data: Path | None = None) -> int:
-    """Judge the books of a JSON file (insample, market, books by name) and say it; 0 if passed.
+    """Judge the books of a JSON file (insample, market, cash, books by name); 0 if passed.
 
     With `data`, the file also says `times_true_costs`, and the verdict is kept there."""
     said = json.loads(file.read_text(encoding="utf-8"))  # bounded: one named file of books
+    if "cash" not in said:
+        raise ValueError(f"{file} says nothing of cash, what it paid each day: it is not judged")
     names = sorted(said["books"])
     if data is not None:
         _unjudged(data, names, said["times_true_costs"])
     books = [judge_book.Book((), np.array(said["books"][name])) for name in names]
-    today, crash = real_bets({name: np.array(days) for name, days in said["books"].items()})
-    got = judge(books, np.array(said["market"]), int(said["insample"]))
+    market, cash = np.array(said["market"]), np.array(said["cash"])
+    got = judge(books, market, cash, int(said["insample"]))
+    today, crash = real_bets({name: np.array(days) - cash for name, days in said["books"].items()})
     if data is not None:
         row = {"day": str(datetime.now(UTC).date()), "books": names}
         row |= {"times_true_costs": said["times_true_costs"]} | asdict(got)
         with (data / POT_VERDICTS).open("a", encoding="utf-8") as kept:
             kept.write(json.dumps(row) + "\n")
     sys.stdout.write(
-        f"luck {got.luck:.2f}, yearly gain over the market {got.over_market:.4f}, "
+        f"luck {got.luck:.2f}, yearly gain over the market {got.over_market:.4f} "
+        f"({got.errors:.2f} errors){', too good to be true' if got.too_good else ''}, "
         f"years inside {POT_FALL:.0%} fall {got.inside:.1%} (need {POT_INSIDE:.0%}): "
         f"{'PASS' if got.passed else 'FAIL'}\n"
         f"real bets {today:.2f} of {len(books)}, {crash:.2f} in a crash\n"
@@ -179,12 +205,16 @@ def command(argv: Sequence[str], env: Mapping[str, str]) -> int:
     """`freeze NAME...` keeps the pot's list with today's day; `range FILE` tells the
     gain to expect over the sixty sessions; a file of books is judged by `main`.
 
-    A refused freeze or range is 2, and so is either with no data home."""
+    A refused freeze, range or judging is 2, and so is a freeze or range with no data home."""
     home = env.get("KESTREL2_DATA")
     if argv[0] == "range":
         return _tell_range(argv[1:], home)
     if argv[0] != "freeze":
-        return main(Path(argv[0]), Path(home) if home else None)
+        try:
+            return main(Path(argv[0]), Path(home) if home else None)
+        except (ValueError, OSError) as refused:
+            sys.stderr.write(f"judge refused: {refused}\n")
+            return 2
     if not home:
         sys.stderr.write("freeze refused: KESTREL2_DATA names no data home\n")
         return 2
