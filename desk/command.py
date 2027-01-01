@@ -409,14 +409,6 @@ def _tested(root: Path, today: date) -> str:
     return " and ".join(taken)
 
 
-def _due_hour(today: date) -> datetime | None:
-    """The hour the night's hand-over should have written the tickets by: seven in London, on a
-    day either market trades; None on a day neither does, when nothing is due."""
-    if not (venues.sessions("LSE", today, today) or venues.sessions("US", today, today)):
-        return None
-    return datetime.combine(today, TICKETS_DUE, venues.zone("LSE", today)).astimezone(UTC)
-
-
 def _tickets(root: Path, now: datetime) -> str:
     """Whether the judged strategies' tickets can buy today, by the tickets' own rule: a file of
     the board's last close and no no-buys reason; yesterday's missing until the due hour is still
@@ -430,8 +422,8 @@ def _tickets(root: Path, now: datetime) -> str:
     if given.day is None:
         return "none handed"
     if (given.day, wanted) == (before, today - DAY):
-        due = _due_hour(today)
-        if due is None or now < due:
+        clock = now.astimezone(venues.zone("LSE", today)).time()
+        if clock < TICKETS_DUE or not any(venues.sessions(v, today, today) for v in VENUES):
             return f"still due: on file {given.day}, wanted {wanted}: none buys till it arrives"
         raise Stale(
             f"the hand-over had not written the close of {wanted} by {TICKETS_DUE:%H:%M} London,"

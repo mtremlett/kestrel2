@@ -40,5 +40,8 @@ def test_command_preflight_refuses_tickets_still_missing_past_their_due_hour(
     wrong, _ = asked("2027-06-07", datetime(2027, 6, 9, 6, 15, tzinfo=UTC))  # 07:15 in London
     assert "the tickets: Stale: " in wrong, "the due hour is London's, summer time too"
 
+    wrong, _ = asked("2027-12-23", datetime(2027, 12, 28, 7, 15, tzinfo=UTC))  # New York only
+    assert "the tickets: Stale: " in wrong, "one market trading is enough for a due hour"
+
     wrong, _ = asked("2026-12-30", datetime(2027, 1, 1, 7, 15, tzinfo=UTC))  # both markets shut
     assert "the tickets: " not in wrong, f"a shut day was made red: {wrong}"
