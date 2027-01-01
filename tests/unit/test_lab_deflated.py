@@ -214,7 +214,7 @@ def test_a_rule_is_judged_on_its_own_lines_clustered_and_one_correction_gates() 
     assert (idle.least, idle.luck.trials) == (Answer.THIN, 3) and (both[0].bar or 1) < (
         bars[0] or 0
     )
-    rsi = rung.verdict(Key(replace(lines[2].key.cell, strategy="supertrend_10_3"), "", ""), ())
+    rsi = rung.verdict(Key(replace(lines[2].key.cell, strategy="bollinger_pullback"), "", ""), ())
     with pytest.raises(ValueError, match="no first rung"):
         pool.among(rsi.key.cell)
     for odd in ([], [*lines[:2], rsi]):
