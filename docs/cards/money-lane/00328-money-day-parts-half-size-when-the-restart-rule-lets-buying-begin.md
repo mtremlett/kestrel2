@@ -1,0 +1,14 @@
+- [ ] **When his restart rule itself lets buying begin again after a big fall, the desk's own buys are at half size, as they are after his release** Root-blocker row RB-1134. The plan page's MONEY piece 5, the limits on the order path. His words of 22 December: "Restart at half size; full size after 60 days if the pot is above where it restarted."
+  Why: half size is worked out from his release alone. When the rule's own conditions are met and he has given no release, buying begins again at full size.
+  Must be true: after a fall with no release on or after its last day, the desk's own buys are at half size from the first the rule lets through. Buying began again on the day the five or the four-line holding first bought once the wait was served; before there is such a buy it begins today, however late. No other buy starts the count. The pot is the desk's own records, now against their sum when that day opened. Once the sixty trading days have passed and the pot is above that, such a fall asks nothing more of a buy.
+  The five's daily buy, the holding's and a desk rule's five-minute buy are each sized to the half, not only refused over it; the last is sized whole today after a release too.
+  Unchanged: a release on or after the fall counts from its own day. Nothing is looser on any day, and no sale is held. A ticket's one share and an incubating strategy's small pot keep their size; the machinery test is never asked.
+  Seen failing: 1 January 2027, on main at cfff2f173: on the first morning the rule let it, the day's own buy took every share it takes with no fall.
+  Done when: the named test sees at most half on the first morning, much later with no buy yet, before the days have passed, with the pot no higher, and after a stranger's buy; the whole once both are met; and the holding's four buys and a five-minute buy at half.
+  For the builder: the title starts with feat. A trial on top of the two cards this waits for was green. The falls are known only under the round's settings, so the day's standing takes them from its three callers; without them it answers as today. Two older tests, of the day's buy on the first morning and just after it, now expect half. Fold an old entry of the lane's notes when adding one.
+  {id: money-day-parts-half-size-when-the-restart-rule-lets-buying-begin; outcome: fl; goal: FL; files: desk/day_parts.py, desk/day.py, desk/balanced.py, desk/bar_rounds.py, tests/unit/test_day_parts_half_size.py, tests/unit/test_day_restart.py; after: money-day-parts-reads-his-release-file-past-a-byte-mark, money-balanced-buys-at-half-size-after-a-big-fall, money-zoo-and-incubation-buys-give-the-gate-every-input; evidence: his-2026-12-22; check: tests/unit/test_day_parts_half_size.py::test_buying_the_restart_rule_lets_begin_again_is_at_half_size_until_sixty_days_and_a_higher_pot;
+      row: RB-1134;
+      priority: normal;
+      risk: money;
+      size: M;
+      model: opus}
