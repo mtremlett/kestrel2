@@ -171,7 +171,7 @@ def peeks(h: Holdings) -> int | None:
     """The first of `cut_days` on whose sessions alone a strategy decides otherwise than it did with
     the later ones known, or None. The four decide on whatever closes they are given; a registered
     rule is asked through its `again`, and one registered with none cannot be decided again, so it
-    is refused by name before any answer is kept (RB-1270). A planted book is asked as before."""
+    is refused by name before any answer is kept (RB-1270). A planted book so is not asked."""
     rule, again = judge_strategies.REGISTERED.get(h.name), _again(h)
     if rule is not None and again is None and catalogued(h.name):
         raise ValueError(f"{h.name}: no way to decide it again, so it is not asked for peeking")
