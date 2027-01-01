@@ -1,4 +1,4 @@
-- [ ] **URGENT A rehearsed day's scenario explains only the lines it touched, and a broker's fault only a difference it can make** Root-blocker row RB-1272, its last card.
+- [x] **URGENT A rehearsed day's scenario explains only the lines it touched, and a broker's fault only a difference it can make** Root-blocker row RB-1272, its last card.
   Why: on a day with a scenario, every line that differs is laid to the scenario, even stray shares on a line it never touched. And a line's own fault explains any difference on it, though a rejected order adds no shares. The night's verdict is what says the desk is safe to trade.
   Must be true:
   - a scenario explains a difference only on a line it touched: one whose bars, rate, shares or resting stop, on either side, are not at the start of the day's run what the morning left;
