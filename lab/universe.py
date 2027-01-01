@@ -420,10 +420,7 @@ def keep_scored_adjusted(
 
 
 #: The London funds that pay, again with dividends in, kept only where the broker's prices agree.
-LONDON_ADJUSTED = tuple(
-    replace(ln, symbol=ln.symbol + TAG, adjusted=True)
-    for ln in (*YARDSTICKS, *(x for x in LINES if x.symbol in ("VUSA", "EQQQ", "IDTL")))
-)
+LONDON_ADJUSTED = universe_london.paying((*BROADS, *LINES, *YARDSTICKS))
 #: Eight currencies' dollar rates and eight US index closes, as the archive names them: kept
 #: nightly as reference series, never in UNIVERSE, so no study or trade reads them as a line.
 REFERENCE_SERIES = _lines(

@@ -516,6 +516,17 @@ if _UNNAMED:
 #: in 2007 (the archive's own closes), so the band is one to three: a pence figure or the dollar's
 #: own inverse still lies outside it.
 POUND, DOLLARS = Line("GBPUSD=X", "US", "USD", 1), (Decimal(1), Decimal(3))
+#: The series the archive gives by rule, never asked of the broker, recorded one by one and never
+#: told by their names: the research list's (`lab.universe.REFERENCE_SERIES`, held equal by test):
+#: currency rates, indexes, futures, yields and the dollar index. A new one is added here too.
+ARCHIVE_SERIES = tuple(
+    Line(symbol, "US", "USD", 1)
+    for symbol in (
+        "EURUSD=X JPYUSD=X CHFUSD=X AUDUSD=X CADUSD=X NZDUSD=X SEKUSD=X NOKUSD=X"
+        " ^VIX ^VIX3M ^VVIX ^GSPC ^IXIC ^NDX ^DJI ^RUT ES=F ZN=F GC=F ZS=F 6A=F 6B=F 6C=F 6E=F 6S=F"
+        " ^IRX ^FVX ^TNX ^TYX BZ=F DX-Y.NYB ^MOVE ^VIX9D"
+    ).split()
+)
 
 
 TAG = "-ADJUSTED"  #: ends the symbol of a reference series' dividend-adjusted twin (R-RUNGS-9)

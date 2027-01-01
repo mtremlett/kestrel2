@@ -72,12 +72,29 @@ def strays(
     return found
 
 
+def lone_opening(
+    bars_read: Sequence[Bar], first: date, last: date, known: set[date]
+) -> list[tuple[Decimal, Sequence[Bar]]]:
+    """A line's single first day of history, from first to last, in another unit from every day
+    after it: SHORT_RUN or more of one unit follow it, and no split or move is `known` there."""
+    levels = levels_of(bars_read, UNIT_GAP)
+    if len(levels) < 2 or len(levels[0]) != 1 or len(levels[1]) < SHORT_RUN:
+        return []
+    opening, after = levels[0][0], levels[1][0]
+    if not first <= opening.day <= last or after.day in known:
+        return []
+    if not all(off(opening.close, [level[0].close]) for level in levels[1:]):
+        return []
+    return [(opening.close / after.close, levels[0])]
+
+
 def withdraw(store: Path, line: Line, first: date, last: date, write: bool) -> int:
     """Tell each stretch in another unit with its factor and days; written, its rows are kept."""
     try:
         days = bars.daily(store, line)
         known = {d for d, _ in [*line.splits, *line.real_moves]} | line.requoted
-        found = strays(days, first, last) or strays(days, first, last, known)
+        found = [*lone_opening(days, first, last, known), *strays(days, first, last)]
+        found = found or strays(days, first, last, known)
         if not found:
             sys.stderr.write(
                 f"NOT REPAIRED: {line.symbol}: no stretch from {first} to {last} stands in another"

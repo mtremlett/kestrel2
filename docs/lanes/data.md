@@ -644,3 +644,42 @@ folder of its own, `archive/again/<moment>` (chosen). A copy refused at the firs
 no last session is asked once more too. The ruling handed again under his standing ruling "always
 go with recommended" ("held back: data-quality-broker-silence waits on operator"): already met on
 main (pattern 15 names `desk/backfill.py`); nothing reopened.
+
+## 1 Jan: an ask the broker never heard is no refusal (data-audit-takes-an-unheard-ask-for-no-refusal)
+The store audit reads the kept words: "not asked" or "not heard" clears no day; a true refusal kept
+for the same day, before or since, still does. Left out: copies with dividends in (the desk's own
+tag) and the reference series. Options for the series: read the archive's names for them, as the
+card says (refused on the train: UNI-06, a fact is never read from a ticker's name); import the
+research list (refused: desk/ may not import lab/); record them in the master,
+`lines.ARCHIVE_SERIES` (chosen). Found, not fixed: `lab/universe.py` still types the same list; a
+test holds the two equal until it reads the master's (the file was held by another session).
+The ruling handed again under his standing ruling "always go with recommended" ("held back:
+data-quality-broker-silence waits on operator"): already met on main (pattern 15 names
+`desk/backfill.py`); nothing reopened.
+
+## 1 Jan: every free day the broker was asked for keeps its words (data-night-keeps-the-refusal-for-every-day-the-archive-fills)
+The night kept the broker's words for the last session only, though it asks thirty days back
+(`history.RECENT`). Now each earlier day of that ask held from a free source keeps them, under the
+source it is held from; a broker not asked or not heard explains no earlier day. Options for a
+pacing or unreadable answer: no words, or its own words (chosen: it was heard, the last session
+already has them, and `desk.backfill.again` still asks those days again). The ruling handed again
+under his standing ruling "always go with recommended" ("held back: data-quality-broker-silence
+waits on operator"): already met on main (pattern 15 names `desk/backfill.py`); nothing reopened.
+
+## 1 Jan: the London gilt fund is kept with its dividends in (data-london-gilt-fund-dividends-kept)
+IGLT joins `LONDON_ADJUSTED`, through the same checks. The ruling handed again under his standing
+ruling "always go with recommended" ("held back: data-quality-broker-silence waits on operator"):
+already met on main (pattern 15 names `desk/backfill.py`); nothing reopened.
+
+## data-night-leaves-out-first-days-kept-in-dollars (RB-919)
+
+Ruling by his standing rule "always go with recommended" (13 Nov), taken for the operator. Options:
+(a) widen the traded-line pass to every plain pound line, rule unchanged; (b) a further pass after
+it over every plain pound line the store holds that the repair module's judge
+(`store_repair.dollar_stretches`) finds kept in dollars, with an unpriced day withdrawn. Chosen (b):
+the card says the traded-line rule keeps its own, and the judge that names ICDU's first days is the
+repair module's, not `_in_dollars` (which needs traded neighbours, so it names none here).
+Consequence: a day the broker answers without a price, by an empty answer or a refusal that is not
+a failure to reach it, is withdrawn (row kept); an unreached refusal leaves it and it is named.
+Seen failing: the named test red on main at 5995f245e (ICDU 20 and 23 Nov 2015 still read) and red
+again with the withdrawal rule switched off; green with it. Sibling night-stage tests still green.
