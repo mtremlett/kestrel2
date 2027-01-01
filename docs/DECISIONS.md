@@ -1366,12 +1366,14 @@ replaced so none is lived) is dated only on trading days of its lines' venues. T
 reads the rehearsal data, which `desk.venues` itself dates, so it is green today; it is
 the net for a line or world that drifts. A line on an unknown venue is already refused when
 the `Line` is built (`__post_init__`), so the test's break is a venue that loses its
-calendar. Each was driven against a planted break, then the break was removed:
+calendar. Each was driven red against a planted break; git keeps the two messages.
 
-- `CLOCKS["US"]` renamed "XX": "lines on a venue with no calendar in desk.venues (holidays
-  and hours): ['AAPL', 'TSLA', 'NVDA', 'SPCX', 'MSTR', 'AMD', 'MU', 'SPY', 'QQQ']".
-- `simcity._market` made to date its sixth bar 25 December: "world 0: L01 is dated
-  2024-12-25, which is no LSE session" (and every line after it).
+### 2027-01-01 - the gold dip's published figure waits (RB-1119)
+
+Found, not fixed: the held GC=F bars are 31 days off the US share calendar from 2000-08-30 to the
+end of 2024 (27 sessions with no bar, the first 2000-11-24, and 4 bars on no session), so the
+count refuses them, and the figure on file would turn every `bollinger_pullback` verdict into an
+error. It stays off file until gold's own trading days are held.
 
 ## 15 Nov - R-RUNNER-100: the author's figure is handed to the folds
 
