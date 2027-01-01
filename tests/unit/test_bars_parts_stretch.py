@@ -42,5 +42,7 @@ def test_a_stretch_given_whole_that_leaves_and_comes_back_over_three_times_is_ne
     assert filled("stays", line, ["100"] * 5 + ["6"] * 9) == sound
     assert filled("lands", line, ["100"] * 5 + ["6"] * 4 + ["20"] * 5) == sound
     assert filled("longer", line, ["100"] * 2 + ["6"] * 9 + ["100"] * 2) == DAYS[:13]
+    between = ["100"] * 5 + ["6"] * 4 + ["100"] * 2 + ["6"] * 4 + ["100"] * 5
+    assert filled("between", line, between) == [*DAYS[:5], *DAYS[9:11], *DAYS[15:20]]
     fall = ["100"] * 5 + ["45"] * 4 + ["100"] * 5
     assert filled("geared", replace(line, leverage=3), fall) == sound

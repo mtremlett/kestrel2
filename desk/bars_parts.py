@@ -243,7 +243,8 @@ def over_given(order: Sequence[tuple[int, Decimal, bool]], at: int, close: Decim
     fault's. A neighbour that is excused (a split, move or requote day) is not counted, nor is
     any day beyond it. None counted: not judged. Or the day is in a stretch given whole: a run
     of days in one unit, each over three times off the day before the run, that comes back to
-    within three times of it, with fewer days than the rest of the write (RB-854)."""
+    within three times of it, and whose level has fewer days in the write than that day's
+    (RB-854)."""
     i = bisect_left(order, (at,))
     found = i < len(order) and order[i][0] == at
     after = i + 1 if found else i
@@ -256,7 +257,8 @@ def over_given(order: Sequence[tuple[int, Decimal, bool]], at: int, close: Decim
 def _stretch(order: Sequence[tuple[int, Decimal, bool]], i: int) -> bool:
     """Is the day at index i in a run of days in one unit (each within three times of the next)
     that leaves the day before it by over three times, comes back to within three times of that
-    day, and is fewer days than the rest of the write? Excused days and closes of zero or less
+    day, and whose level has fewer days in the write than the level it leaves? Excused days and
+    closes of zero or less
     end a run, and a run with no day either side of it is not judged."""
 
     def usable(j: int) -> bool:
@@ -276,8 +278,7 @@ def _stretch(order: Sequence[tuple[int, Decimal, bool]], i: int) -> bool:
         return False
     run = [order[j][1] for j in range(low, high + 1)]
     before, after_run = order[low - 1][1], order[high + 1][1]
-    return (
-        all(not alike(c, before) for c in run)
-        and alike(after_run, before)
-        and len(run) < len(order) - len(run)
-    )
+    if not (all(not alike(c, before) for c in run) and alike(after_run, before)):
+        return False
+    levels = [order[j][1] for j in range(len(order)) if usable(j)]
+    return sum(alike(c, before) for c in levels) > sum(alike(c, run[0]) for c in levels)
