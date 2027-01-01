@@ -17,6 +17,7 @@ from desk.command import EVERY  #: how often the runner asks the desk for a step
 from desk.day_parts import records
 from desk.running_notes import VENUES, Desk
 
+PARKING = running.LINES_PARKED.split("{}")[1]  #: the words of its message parking lines
 GATE_FAULTS = 15  #: the faults of December's eighteen the A-GATE asks the rehearsals to live
 _STEP = "tests/unit/test_running"  #: where the scenes of the desk's own step stand
 _DARK = (  #: the zoo's order with no gateway to take it, lived both ways the link is lost
@@ -119,6 +120,7 @@ class Lived:
     told: tuple[str, ...]  #: every message the desk sent him in the stretch, in order
     booked: dict[str, int]  #: the shares its book holds by line once the stretch is over
     stopped: tuple[str, ...]  #: the reason of each halt the desk's record holds in force at the end
+    parked: tuple[str, ...]  #: the messages of told that park lines, whole
     uncounted: str  #: why the start's day did not count, or that it has no record; "" if it counts
 
     @property
@@ -153,8 +155,8 @@ def lived(desk: Desk, start: datetime, end: datetime) -> Lived:
     stopped = tuple(h.why for h in halt.in_force(desk.root))
     counts = bool(kept) and kept[-1].counts
     why = day_told.lost(desk.root, kept[-1]) if kept else f"{start:%a %d %b} has no record"
-    held = positions(desk.root)
-    return Lived(steps, tuple(faults), sent, counts, tuple(told), held, stopped, why)
+    held, parked = positions(desk.root), tuple(w for w in told if PARKING in w)
+    return Lived(steps, tuple(faults), sent, counts, tuple(told), held, stopped, parked, why)
 
 
 def main() -> int:
