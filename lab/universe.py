@@ -324,7 +324,8 @@ SMALLCAP600 = _lines(
 #: London's yardstick, the iShares FTSE 100, studied beside London lines, never traded here.
 YARDSTICKS = _lines("LSE", "ISF")
 BROADS = _lines("US", "EWU DBC DBA DBB DBE DBP FXF FXY FXE UUP FEZ PALL ICF RWX IEV GSG")
-BROADS += _lines("LSE", "VUSA SGLN IWDP ERNS XMWX")
+#: VUAG and EQQQ are the desk's own lines, listed so that a row in either is judged (RB-1219).
+BROADS += _lines("LSE", "VUSA SGLN IWDP ERNS XMWX VUAG EQQQ")
 BROADS += _lines("LSE", "IDTL EIMI CBU7 CMOD", currency="USD")
 #: The plan's core, studied and never traded (RB-517): bonds hedged to the pound, gilt funds of
 #: short, ordinary and index-linked kinds, and a sterling cash fund.
