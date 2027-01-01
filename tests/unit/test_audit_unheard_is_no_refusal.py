@@ -33,6 +33,7 @@ def test_only_a_shares_days_after_a_gateway_that_was_away_are_named_by_the_store
     said = audit.audit(tmp_path / bars.LIVE)  # the reference series are the archive's by rule
     named = f"{since} faults ({since} from the free source and the broker never refused the day)"
     assert named in said, said
+    assert set(lines.ARCHIVE_SERIES) == set(universe.REFERENCE_SERIES), "the master's record"
 
 
 def test_a_silent_broker_is_no_refusal_and_its_later_true_one_clears_the_day(

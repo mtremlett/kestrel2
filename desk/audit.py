@@ -131,11 +131,11 @@ def _unasked(
 ) -> list[str]:
     """Each day from `BROKER_FIRST` on that a share or fund of either market holds from a free
     source with no refusal of the broker kept for it. Nothing is changed. Left out, as the
-    archive's by rule: a copy with dividends in, and a reference series by the archive's name
-    for it (^ an index, =X a currency rate, =F a future, DX-Y.NYB the dollar index)."""
-    by_rule = line.symbol.startswith("^") or line.symbol.endswith((lines.TAG, "=X", "=F"))
-    kept_so = {(x.venue, x.symbol) for x in lines.REFERENCE}
-    if by_rule or line.symbol == "DX-Y.NYB" or (line.venue, line.symbol) in kept_so:
+    archive's by rule: each series the master records so, and a copy with dividends in, known by
+    the tag the desk itself writes."""
+    by_rule = {(x.venue, x.symbol) for x in (lines.POUND, *lines.REFERENCE, *lines.ARCHIVE_SERIES)}
+    copied = line.symbol.removesuffix(lines.TAG) != line.symbol
+    if copied or (line.venue, line.symbol) in by_rule:
         return []
     source = bars.by_day(path, line)
     return [
@@ -271,6 +271,7 @@ def _rules() -> str:
     )
     digest = hashlib.sha256(_judging_code(_JUDGED, judging).encode())
     digest.update(f"{AGREE}{SPLICE}{BROKERS}{store_parts.POUND_DAY}{BROKER_FIRST}".encode())
+    digest.update(f"{[x.symbol for x in lines.ARCHIVE_SERIES]}".encode())
     return digest.hexdigest()
 
 
