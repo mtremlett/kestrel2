@@ -26,6 +26,8 @@ def test_the_ledger_says_when_an_order_test_last_finished_clean_and_a_failed_one
 ) -> None:
     """A line is proven by a clean run only: never a failed, part, barred, shut or stopped one."""
     assert tape.lines_proven(tmp_path, FRI) == set(), "no ledger read as a clean run"
-    for line in (FAILED, PART, BARRED, SHUT, STOPPED, CLEAN):
+    for line in (FAILED, PART, BARRED, SHUT, STOPPED):
         tape.soak(tmp_path, "london", lambda: FRI, lambda *_, said=line: (True, said))
+    assert tape.lines_proven(tmp_path, FRI) == set(), "a run that was not clean proved a line"
+    tape.soak(tmp_path, "us", lambda: FRI, lambda *_: (True, CLEAN))
     assert tape.lines_proven(tmp_path, FRI) == {"AAPL"}
