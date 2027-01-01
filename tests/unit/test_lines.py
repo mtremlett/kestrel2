@@ -141,7 +141,7 @@ def test_the_lines_record_what_a_second_source_confirmed() -> None:
     assert held["5QQQ"].starts == date(2024, 8, 22)
     assert held["SGLN"].starts is None  #: its 2011 dollar bars are untraded: dropped
     moves = {sym: len(line.real_moves) for sym, line in held.items() if line.real_moves}
-    assert moves == {"2MU": 4, "5QQQ": 2, "SGLN": 1, "AAPL": 1, "NVDA": 2, "AMD": 2}
+    assert moves == {"2MU": 4, "5QQQ": 2, "SGLN": 1, "AAPL": 1, "NVDA": 2, "AMD": 2, "QQQ": 5}
 
 
 def test_spy_and_qqq_are_price_references_never_traded_lines() -> None:

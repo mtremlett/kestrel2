@@ -202,7 +202,7 @@ def test_a_zoo_switched_off_sells_what_it_holds_once_through_the_gate_and_then_s
     monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo_in": _In})
     monkeypatch.setattr(intraday, "zoo_lines", lambda: (LINE,))
     monkeypatch.setattr(day_zoo, "POLLED_LINES", (LINE,))
-    broker, rates = Pretend(BARS, {}), {"GBP": Decimal(1)}
+    broker, rates, off = Pretend(BARS, {}), {"GBP": Decimal(1)}, (None, ZOO_DAY, None)
     broker.open(MON)
     for oid, shares, room in (("desk", 10, Settings(Decimal(10_000))), ("zoo_in", 1, ZOO_DAY)):
         order = Order(f"20251110-{oid}-A", LINE, shares, *map(Decimal, (50, 1, 45)))
@@ -211,7 +211,7 @@ def test_a_zoo_switched_off_sells_what_it_holds_once_through_the_gate_and_then_s
     steps = []
     for _ in range(2):
         sent = list[book.Sent]()
-        day._apart(False, (), tmp_path, broker, (TUE, None), {"A": LINE}, BARS, rates, sent)
+        day._apart(False, (), tmp_path, broker, (TUE, None), {"A": LINE}, BARS, rates, sent, off)
         steps.append([(s.order_id, s.filled) for s in sent])
     assert steps == [[("20251111-zoo_down-A", 1)], []]
     assert book.side(tmp_path, book.positions(tmp_path), "20251111-zoo_in-A") == {}

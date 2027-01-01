@@ -192,6 +192,8 @@ def test_an_incubating_buy_over_one_per_cent_of_what_its_line_trades_is_refused_
     broker.open(MON)
     d, price = _decision("r", "A"), (Decimal(10), Decimal(1))
     whole = incubation.buy(tmp_path, d, LINES[0], *price, None).quantity
-    sent = incubation._bought(tmp_path, broker, (MON, None), d, LINES[0], price, (), bars, {})
+    sent = incubation._bought(
+        tmp_path, broker, (MON, None), d, LINES[0], price, (), bars, {}, lambda: None
+    )
     assert whole == 24
     assert (sent.filled, "1% of the" in str(sent.reason)) == (filled, not filled)
