@@ -33,7 +33,7 @@ def test_no_buy_goes_the_day_after_a_day_with_no_profit_figure_and_a_sale_still_
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """RB-409: a withheld profit leaves the week's loss limit judged on incomplete figures, so
-    no buy goes until a figure is made or a new week begins. A sale is never refused for it."""
+    no buy goes until a later record has a figure. A sale is never refused for it."""
     root = _ready(tmp_path)
     _gateway(monkeypatch, [], [])
     monday, tuesday = AT, AT + timedelta(1)
@@ -45,7 +45,8 @@ def test_no_buy_goes_the_day_after_a_day_with_no_profit_figure_and_a_sale_still_
     with pytest.raises(Refused, match="no profit figure"):
         broker._cleared(replace(BUY_IT, session=monday.date()))
     broker._cleared(replace(SALE, session=monday.date()))
-    friday = replace(lost, day=monday.date() - timedelta(3))  # last week's limits no new week
+    friday = replace(lost, day=monday.date() - timedelta(3))  # nor does a new week (RB-1285)
     book._write(root / day.RECORDS, [day.HEADER, day._row(friday)])
     (root / "checks.csv").write_text(f"at,result,found\n{monday.isoformat()},clean\n", "utf-8")
-    _paper(root, monday)._cleared(replace(BUY_IT, session=DATED))
+    with pytest.raises(Refused, match="no profit figure"):
+        _paper(root, monday)._cleared(replace(BUY_IT, session=DATED))
