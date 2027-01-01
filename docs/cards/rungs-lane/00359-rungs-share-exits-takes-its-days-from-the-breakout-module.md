@@ -1,4 +1,4 @@
-- [ ] **URGENT The single-share trades are made on the breakout days the breakout module names**
+- [x] **URGENT The single-share trades are made on the breakout days the breakout module names**
   Row RB-989.
   Must be true: both ways of telling a share's trades, the plain one and the one sized and sold by a plan, take their breakout days from the one function written for them in the single-share triggers module, and hold no second copy of that test. The trades told are the same as now.
   Seen failing: 1 January 2027, that function has no caller outside its own test: the sale module repeats the comparison of a close with the highs before it, so with the function made to name no day the command still buys.

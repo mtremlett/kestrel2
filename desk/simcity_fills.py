@@ -5,8 +5,8 @@ correlation cap among them (MSTR and IB1T move together). A difference names the
 field. A zoo rule's intraday buy is decided again by `intraday.today` from its line's own bars of
 its span, the session's up to the bar its id names, read from the one store (money-replay-intraday-
 fills). The four-line holding's buy is decided again by its own rule (_held_rule). A judged
-strategy's buy is held to the ticket and the board's answers kept (_Board). `python -m
-desk.simcity_fills` replays the desk's own ledger; the code is 1 on one."""
+strategy's buy is held to the ticket, the board's answers and the best-five places kept (_Board).
+`python -m desk.simcity_fills` replays the desk's own ledger; the code is 1 on one."""
 
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ from decimal import Decimal, localcontext
 from enum import Enum
 from functools import partial
 from pathlib import Path
+from typing import Any
 
 from desk import (
     balanced,
@@ -52,6 +53,7 @@ Sessions = Callable[[Line, Span, date], Sequence[Candle]]
 #: An intraday order's id: its day, then the start of the bar it was decided on (a resend `-r<n>`).
 _MOMENT = re.compile(r"(\d{8})-.+-(\d{4})[BS](?:-r\d+)?")
 _RESENT = re.compile(r"-r\d+$")  #: the resend suffix of an order id
+PLACES_KEPT = Path("judge", "top_five.jsonl")  #: each run of the best five, beside the desk's root
 #: The paper capital from each day on: 10,000 until his 4 Dec ruling (O233) landed on the 5th.
 CAPITALS = {date.min: Decimal(10_000), date(2026, 12, 5): command.CAPITAL}
 #: The broker's fees from each day on: until the Tiered plan landed on the 5th the FIXED one, a
@@ -274,8 +276,8 @@ def _ticket(
 
 
 class _Board:
-    """The board's part of a judged strategy's buy, from what is kept: the ticket the desk sent and
-    the board's answers up to the fill. It is read once, and never written."""
+    """The board's part of a judged strategy's buy, from what is kept: the ticket the desk sent, the
+    board's answers up to the fill and the runs of the best five. Read once, and never written."""
 
     def __init__(self, data: Path) -> None:
         self._tiers = dict[str, str]()  #: each order sent on a ticket, and the tier written there
@@ -288,11 +290,16 @@ class _Board:
                 for row in map(json.loads, rows):
                     answer = date.fromisoformat(row["judged"]), str(row["verdict"])
                     self._answers.setdefault(tickets.said(row["strategy"]), []).append(answer)
+        self._runs = list[dict[str, Any]]()  #: each run of the best five, as the ranking kept it
+        if (places := data / PLACES_KEPT).exists():
+            with places.open(encoding="utf-8") as rows:
+                self._runs = [json.loads(row) for row in rows]
 
     def unbacked(self, f: Fill) -> list[Mismatch]:
         """The buy named when no ticket is kept for its order, or no answer that counts allows the
         ticket's tier: the last judged by the day in the order's id, and each after it up to the
-        fill's day, so one changed later that day blames no right buy."""
+        fill's day, so one changed later that day blames no right buy. A top five ticket's is held
+        to its place instead (_unplaced)."""
         name = orders.strategy_of(f.order_id).removeprefix(tickets.FRONT)
         tier = self._tiers.get(_RESENT.sub("", f.order_id))
         if tier is None:
@@ -307,9 +314,32 @@ class _Board:
         counting += [v for on, v in kept if eve < on <= f.day]
         if not counting:
             return _differs(f, "rule", f"{name} on {tier}", f"no answer of the board by {f.day}")
-        if tier == top or allowing[tier] & set(counting):  #: a top five place is no verdict
+        if tier == top:  #: a place is no verdict: the ranking gives it, by its own rule
+            why = self._unplaced(name, eve, f.day)
+            return _differs(f, "rule", f"{name} on {tier}", why) if why else []
+        if allowing[tier] & set(counting):
             return []
         return _differs(f, "rule", f"{name} on {tier}", f"the board said {', '.join(counting)}")
+
+    def _unplaced(self, name: str, eve: date, day: date) -> str:
+        """Why no run of the best five read at the close `eve`, and made by `day`, gave the name a
+        place in the weather at that close, in the last such run's own words; "" when one did."""
+        runs = [
+            run
+            for run in self._runs
+            if run["day"] == eve.isoformat() and datetime.fromisoformat(run["at"]).date() <= day
+        ]
+        if not runs:
+            return f"no ranking of the close of {eve} kept by {day}"
+        if any(name in map(tickets.said, run["in"].get(run["weather"], [])) for run in runs):
+            return ""
+        last = runs[-1]
+        barred = {tickets.said(who): str(why) for who, why in last["out"].items()}
+        if name in barred:
+            return f"barred from a place: {barred[name]}"
+        if name not in map(tickets.said, last["figures"]):
+            return f"not in the ranking of the close of {eve}"
+        return f"ranked, but given no place in {last['weather']} at the close of {eve}"
 
 
 def _desk_buy(
