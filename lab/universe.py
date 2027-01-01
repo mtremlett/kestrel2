@@ -17,10 +17,13 @@ loosened: the desk cannot import this module, so the rule can decide no trade.""
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import hashlib
 import importlib
+import io
 import os
+import sqlite3
 import sys
 import time
 from collections.abc import Callable, Iterable, Sequence
@@ -451,8 +454,7 @@ def keep_series(root: Path, day: date, ask: Callable[[Line, date], tuple[Bar, ..
 
 
 def _older(path: Path, line: Line) -> tuple[Bar, ...]:
-    """The bars the database holds for the line, to stand under the archive's: a day the
-    archive no longer gives, or never did, keeps the bar it entered with."""
+    """The bars held for the line, under the archive's: a day it does not give keeps its bar."""
     try:
         return bars.daily(path, line)
     except (LookupError, FileNotFoundError):
@@ -496,11 +498,6 @@ def keep(
     return parked
 
 
-def _held(path: Path, line: Line) -> int:
-    """How many bars the database holds for the line; none before its first."""
-    return len(_older(path, line))
-
-
 def _mended(
     path: Path,
     day: date,
@@ -509,9 +506,8 @@ def _mended(
     second: Callable[[Line, date], tuple[Bar, ...]] | None,
     top: universe_broker.Top | None = None,
 ) -> tuple[dict[Line, Parked], str]:
-    """Keep a line; if it is a yardstick missing sessions, name them, and with a second source
-    fill them (they enter the database, so every later refresh finds them held) and keep
-    again. Returns the lines parked, and the days that stayed missing, named."""
+    """Keep a line; a yardstick's missing sessions are filled from a second source, when given,
+    and it is kept again. Returns the lines parked, and the days that stayed missing, named."""
     parked = keep(path, day, [line], ask, top=top)
     lost = universe_history.missing(path, line, day) if line in YARDSTICKS else ()
     if lost and second is not None:
@@ -541,11 +537,11 @@ def refresh(
     parked = set() if parked is None else parked
     faults = ""
     for line in lines:
-        before = _held(path, line)
+        before = len(_older(path, line))
         more, note = _mended(path, day, line, ask, second, top)
         parked.update(more)
         faults += note
-        added += max(0, _held(path, line) - before)
+        added += max(0, len(_older(path, line)) - before)
         refreshed += 1
     done = f"{refreshed} lines refreshed, {added} bars added, {len(parked)} parked"
     return f"research refresh: {done}{faults}"
@@ -563,15 +559,14 @@ LISTS = {
 
 
 def pound_gaps(path: Path, day: date) -> str:
-    """The pound's sessions with no rate held: their count and the latest three; empty when none."""
+    """The pound's sessions with no rate held: their count and latest three; empty when none."""
     lost = universe_history.missing(path, POUND, day)
     last = ", ".join(map(str, lost[-3:]))
     return f"; the pound has no rate on {len(lost)} sessions, last {last}" if lost else ""
 
 
 def leavers(data: Path) -> dict[str, date]:
-    """Each share that has left the research list: its name and the first night it was missing.
-    Its prices stay in the database, which no night deletes from. Empty before any night."""
+    """Each share off the research list and the first night it was missing; its prices stay."""
     kept = data / "grid" / "store" / "LEAVERS.txt"
     if not kept.exists():
         return {}
@@ -581,8 +576,7 @@ def leavers(data: Path) -> dict[str, date]:
 
 
 def _note_leavers(home: Path, day: date, names: list[str]) -> None:
-    """Write down once, beside the list as it stood, each share the last night held and this one
-    does not. A name already written keeps its first day."""
+    """Write down once each share the last night held and this one does not, with its day."""
     universe_broker.stage("the list's record")
     listed = home / "LISTED.txt"
     before = []
@@ -596,9 +590,8 @@ def _note_leavers(home: Path, day: date, names: list[str]) -> None:
 
 
 def _leavers_told(home: Path, day: date, names: list[str]) -> str:
-    """Once a week, the first night that runs: how many of the shares that left the list still
-    read from the database, naming each that holds none. Nothing on other nights, or when none
-    has left. No price is touched."""
+    """On a week's first night: how many leavers still read from the database, naming each that
+    holds none; nothing on other nights or when none has left."""
     told = home / "LEAVERS_TOLD.txt"
     week = day.isocalendar()[:2]
     if told.exists():
@@ -611,7 +604,7 @@ def _leavers_told(home: Path, day: date, names: list[str]) -> str:
         return ""
     every = {f"{ln.venue}:{ln.symbol}": ln for found in LISTS.values() for ln in found}
     path = home.parent.parent / bars.LIVE
-    bare = [name for name in gone if name not in every or not _held(path, every[name])]
+    bare = [name for name in gone if name not in every or not _older(path, every[name])]
     told.write_text(f"{day}{chr(10)}", encoding="utf-8")
     kept = f"{len(gone) - len(bare)} of {len(gone)} leavers keep their prices"
     return f"; {kept}" + "".join(f", none held of {name}" for name in bare)
@@ -629,8 +622,7 @@ def _with_dividends(
     wanted: Callable[[tuple[str, str]], bool],
     stage: str = "with dividends",
 ) -> tuple[str, set[tuple[str, str]]]:
-    """The copies with dividends in of the wanted lines, both keepers one counted stage: what to
-    say, and the lines whose copy was not kept."""
+    """Keep the wanted lines' copies with dividends: what to say, and the lines not kept."""
     us = [ln for ln in (*FUNDS_ADJUSTED, *SHARES_ADJUSTED) if wanted(universe_london.plain_of(ln))]
     london = [ln for ln in LONDON_ADJUSTED if wanted(universe_london.plain_of(ln))]
     bad: set[tuple[str, str]] = set()
@@ -645,8 +637,7 @@ def _with_dividends(
 
 
 def _short(data: Path, day: date, of: set[tuple[str, str]]) -> dict[tuple[str, str], str]:
-    """The copies with dividends in of these lines whose newest bar held is not their last
-    session's, or that hold none: each line, and its copy's name."""
+    """These lines' copies with dividends that lack their last session: line and copy's name."""
     short = {}
     for twin in (*FUNDS_ADJUSTED, *SHARES_ADJUSTED, *LONDON_ADJUSTED):
         if (plain := universe_london.plain_of(twin)) in of:
@@ -710,6 +701,21 @@ def _noon_and_members(
     return rates + (f"; {listed(day)}" if listed else "")
 
 
+def _london_funds(data: Path) -> str:
+    """How many London funds answer, in the London funds command's own count (RB-1219)."""
+    said = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(said):  # by name, as `broad` loads: no import line
+            command = importlib.import_module("lab.card_london")
+            failed = command.main([], {"KESTREL2_DATA": str(data)})
+    except (OSError, ValueError, LookupError, sqlite3.Error) as why:
+        return f"; could not tell how many London funds answer: {why}"
+    first = said.getvalue().partition(chr(10))[0]
+    if failed:
+        return f"; could not tell how many London funds answer: {first}"
+    return f"; {first.partition(' have ')[0]} answer"
+
+
 def _closing(
     live: Path,
     day: date,
@@ -718,8 +724,7 @@ def _closing(
     spent: list[float],
 ) -> str:
     """After the lines the broker missed: the dollar days' mend, then the source audit."""
-    mend = functools.partial(universe_dollars.mend, live, broker)
-    mended = _timed("the dollar days' mend", mend)
+    mended = _timed("the dollar days' mend", functools.partial(universe_dollars.mend, live, broker))
     universe_broker.say(f"night: the broker's asks took {round(spent[0])} s")
     audit = functools.partial(source_audit.audit, live, day, lines)
     return mended + "; " + _timed("the source audit", lambda: audit()[1])
@@ -757,8 +762,7 @@ def nightly(
     copies, dividends = _in_turn(data, day, whole)
     ordered = universe_broker.tickets_first(data / bars.LIVE, day, lines, heard, parked, copies)
     counted = universe_broker.counted(ordered, len(lines), ask)
-    said = refresh(data / bars.LIVE, day, *counted, second, top, parked)
-    said += dividends()
+    said = refresh(data / bars.LIVE, day, *counted, second, top, parked) + dividends()
     series = functools.partial(whole, since=archive.REFERENCE_SINCE) if whole else ask
     with universe_broker.asking("reference series", len(REFERENCE_SERIES), series) as one:
         said += keep_series(data, day, one)
@@ -774,6 +778,7 @@ def nightly(
     _note_leavers(home, day, names)
     said += _leavers_told(home, day, names)
     (home / "REFLECTS.txt").write_text(chr(10).join((*held, "")), encoding="utf-8")
+    said += _london_funds(data)
     last = functools.partial(_noon_and_members, data / bars.LIVE, day, noon, listed)
     said += _timed("noon rates and members", last)
     deep = functools.partial(depth_due.nightly, data, day, depth)
@@ -830,7 +835,7 @@ def landed(data: Path, old: Path, new: Path) -> str:
 
 
 def import_history(data: Path, day: date) -> str:
-    """The yardsticks' and reference lines' sessions missing from the history database, named."""
+    """The yardsticks' and reference lines' sessions the history database lacks, named."""
     return universe_history.run(
         data / bars.LIVE, (*YARDSTICKS, *REFERENCE), day, [*YARDSTICKS, *REFERENCE, *BROADS]
     )
