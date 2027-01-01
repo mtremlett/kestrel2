@@ -20,11 +20,12 @@ DAY = date(2026, 12, 31)
 def test_the_pots_file_joins_the_holdings_days_to_the_markets_same_days_and_is_judged(
     tmp_path: Path,
 ) -> None:
-    """The holding's kept days, the S&P 500 fund's move over the same days and the first half to
-    weigh by, at each level of costs, in a file the pot's judge takes as it is."""
+    """The holding's kept days, the S&P 500 and cash funds' moves over the same days and the first
+    half to weigh by, at each level of costs, in a file the pot's judge takes as it is."""
     from lab import pot_books
 
     held = {symbol: _bars(swing) for symbol, swing in SWINGS.items()}
+    held["ERNS"] = _bars(0.01)
     gone = held["IDTL"].pop(500).day  #: a session the market traded and the holding could not
     door, judged = _door(held), tmp_path / "judge"
     with pytest.raises(ValueError, match="no list is frozen"):
@@ -43,14 +44,17 @@ def test_the_pots_file_joins_the_holdings_days_to_the_markets_same_days_and_is_j
     days = [first, *true]
     assert gone.isoformat() not in days and first < gone.isoformat() < days[-1]
     market = [close[b] / close[a] - 1 for a, b in zip(days, days[1:], strict=False)]
+    paid = {b.day.isoformat(): float(b.close) for b in held["ERNS"]}
+    cash = [paid[b] / paid[a] - 1 for a, b in zip(days, days[1:], strict=False)]
     files = {"1": judged / "pot_books.json", "2": judged / "pot_books_twice.json"}
     for times, gains in (("1", true), ("2", twice["gains"])):
         assert pot_books.main([str(tmp_path), times], door=door) == 0
         said = json.loads(files[times].read_text(encoding="utf-8"))
-        assert set(said) == {"insample", "market", "books", "times_true_costs"}
+        assert set(said) == {"insample", "market", "cash", "books", "times_true_costs"}
         assert said["times_true_costs"] == int(times)
         assert said["books"] == {"balanced": list(gains.values())}
         assert said["market"] == pytest.approx(market), "a day missed is in the next day's move"
+        assert said["cash"] == pytest.approx(cash)
         assert said["insample"] == len(market) // 2, "the first half weighs, the later half judges"
 
     assert judge_pot.main(files["2"], tmp_path) in (0, 1), "the judge takes the file as it is"
@@ -67,6 +71,11 @@ def test_the_pots_file_joins_the_holdings_days_to_the_markets_same_days_and_is_j
         pot_books.main([str(tmp_path), "2"], door=door)
     with pytest.raises(ValueError, match="costs"):
         pot_books.main([str(tmp_path), "3"], door=door)
+
+    held["VUAG"], funds, held["ERNS"] = whole, held["ERNS"], []
+    with pytest.raises(ValueError, match="ERNS"):  #: no cash fund, no file
+        pot_books.main([str(tmp_path), "2"], door=door)
+    held["ERNS"] = funds
 
     def bare(line: Line) -> Sequence[Bar]:
         if line.adjusted:
