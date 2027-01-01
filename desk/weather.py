@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from collections import deque
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
@@ -143,11 +144,33 @@ def record_market(folder: Path, root: Path, index: str, lines: Mapping[str, Sequ
 
 
 def _macro_at(root: Path, day: date) -> dict[str, str]:
-    """Each MACRO series' value dated `day`, as known by its close; blank when none."""
+    """Each MACRO series' value dated `day` as known by its close, blank when none; beside it the
+    newest value known by that close and the day it is of (`<series>_known`, `<series>_day`)."""
     close = datetime.combine(day, time.max, UTC)
-    return {
-        series: str(dict(collector.macro(root, series, close)).get(day, "")) for series in MACRO
-    }
+    row: dict[str, str] = {}
+    for series in MACRO:
+        known = collector.macro(root, series, close)
+        row[series] = str(dict(known).get(day, ""))
+        newest = known[-1] if known else None
+        row[f"{series}_known"] = str(newest[1]) if newest else ""
+        row[f"{series}_day"] = newest[0].isoformat() if newest else ""
+    return row
+
+
+def blanks(folder: Path) -> str:
+    """What the newest recorded day lacks, said: how many of the MACRO values are blank, and which;
+    empty when no day is recorded yet."""
+    path = folder / "market.jsonl"
+    if not path.exists():
+        return ""
+    with path.open() as lines:
+        newest = deque(lines, maxlen=1)  # streamed: the file grows a day at a time
+    if not newest:
+        return ""
+    row = json.loads(newest[0])
+    missing = [series for series in MACRO if row[series] == ""]
+    named = f": {' '.join(missing)}" if missing else ""
+    return f"{len(missing)} of {len(MACRO)} values of {row['day']} blank{named}"
 
 
 def main(home: Path) -> int:

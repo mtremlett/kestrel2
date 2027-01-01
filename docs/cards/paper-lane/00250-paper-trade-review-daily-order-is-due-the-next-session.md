@@ -1,0 +1,13 @@
+- [ ] **URGENT A daily trade that went on time is no longer told as late, and each review names the limits it did not check** Row RB-795.
+  Must be true: (1) a daily order is named for the day it was decided and fills the next session, so its due day, in and out, is the next session of its line's own market after that day, by the desk's one calendar. Go flat's sale too. Intraday orders, stops and a short's buy back (named for the day sent) stay as now. Truly late or early is still told. An unknown line is not judged.
+  (2) Every judged review, a cost known or not, and the week's count of trades say these were not checked: room, open risk, one-market cap, loss limits, risk a trade. None is judged here: the record keeps day totals only.
+  (3) On 31 December he was told "0 kept their rules and 6 broke them". The next weekly message says once that the count told on 31 Dec was wrong and gives the recount; only if that message was sent and differs, and no later one has said it, by the messages delivered.
+  Seen failing: 1 January 2027, main at 55cc19c96: a London trade decided on 23 December, bought on the 24th, its sale decided that day and filled on the 29th (the next session) was told "entered late, left late". All eight real daily trades since 22 December were on time; that week's right count is three kept, three broken for cost.
+  Done when: the named test, by the evening step, finds that trade kept, the same days in New York left late (it traded on the 28th), the limits named, and the false count put right once.
+  For the builder: ten older tests name an order for its fill day, which hid this: name it for the session before, or one earlier where late is meant; where "entered late" and "left late" are wanted of an on-time trade, move its fills a session on. Loosen no check. Title starts with feat (repeated fixes); few lines in the messenger; fold an old lane note. Medium size.
+  {id: paper-trade-review-daily-order-is-due-the-next-session; outcome: fl; goal: FL; files: desk/trade_review.py, desk/messenger.py, tests/unit/test_trade_review_due_day.py, tests/unit/test_running_say_review.py, tests/unit/test_running_reviews_stop.py, tests/unit/test_running_reviews_unchecked.py, tests/unit/test_trade_review.py, tests/unit/test_trade_review_cost.py, tests/unit/test_trade_review_lines.py, tests/unit/test_trade_review_parts.py, tests/unit/test_trade_review_sale.py, tests/unit/test_trade_review_sides.py, tests/unit/test_trade_review_week.py; evidence: records-2027-01-01; check: tests/unit/test_trade_review_due_day.py::test_trade_review_due_day_is_the_markets_next_session_and_unchecked_limits_are_named;
+      row: RB-795;
+      priority: urgent;
+      risk: code;
+      size: M;
+      model: opus}
