@@ -150,5 +150,5 @@ def test_the_keepers_fallback_keeps_the_brokers_words_too(tmp_path: Path) -> Non
         )
     path = tmp_path / keeper.HOT
     kept = fallbacks.read(path)
-    assert [row["day"] for row in kept] == [str(max(bars.by_day(path, SHARE)))]
+    assert sorted(row["day"] for row in kept) == sorted(map(str, bars.by_day(path, SHARE)))
     assert NONE in json.dumps(kept)
