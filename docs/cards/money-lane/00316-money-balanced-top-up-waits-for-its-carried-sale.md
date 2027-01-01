@@ -6,7 +6,7 @@
   Seen failing: 1 January 2027, on main at ea8407b68, by London's own round: with the limit spent on the first session the sale goes the next day alone, and the top-up never.
   Done when: the named test lives four mornings with one line over its aim, one under by the same pounds and two at theirs: put off never, once and twice. Each time the sale then the top-up go on the first free day, once, the under line ends at its aim, and the four never cost more than they did. A trial on main was green.
   For the builder: the title starts with feat. Tried: the re-set's own loop remembers that a sale of this pass was put off, and gives a top-up with no cash the same kind of answer, which the list of what is owed already reads. Fold an old entry of the lane's notes when adding one.
-  {id: money-balanced-top-up-waits-for-its-carried-sale; outcome: fl; goal: FL; files: desk/balanced.py, tests/unit/test_balanced_carried_sale.py; after: money-balanced-buys-nothing-after-a-record-with-no-profit; evidence: records-2027-01-01; check: tests/unit/test_balanced_carried_sale.py::test_a_top_up_whose_month_end_sale_was_carried_is_owed_until_the_sale_has_paid_for_it;
+  {id: money-balanced-top-up-waits-for-its-carried-sale; outcome: fl; goal: FL; files: desk/balanced.py, tests/unit/test_balanced_carried_sale.py; after: money-balanced-waits-for-a-record-with-a-profit; evidence: records-2027-01-01; check: tests/unit/test_balanced_carried_sale.py::test_a_top_up_whose_month_end_sale_was_carried_is_owed_until_the_sale_has_paid_for_it;
       row: RB-1253;
       priority: normal;
       risk: money;
