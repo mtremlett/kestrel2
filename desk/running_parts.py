@@ -44,18 +44,21 @@ FLAT_BY = timedelta(minutes=10)  #: before the close, an intraday test's share i
 
 
 def soak_held(root: Path, now: datetime) -> list[Sale]:
-    """The sale owed of each share an intraday machinery test still holds on a market closing
-    within FLAT_BY, under that test's name; one id a day, so it is never sent twice."""
+    """The sale owed of each share an intraday machinery test still holds on an open market: one
+    bought an earlier day at once, today's within FLAT_BY of the close. One id a day for each
+    of the two, so neither is sent twice and the morning's never stands for the close's."""
     held = book.own(root, book.positions(root), book.Side.ZOO)
     names = day_send._holders(root, book.Side.ZOO)
     owed = list[Sale]()
     for line in TRADED:
-        name, _ = names.get(line.symbol, ("", None))
+        name, bought = names.get(line.symbol, ("", now.date()))
         hours = venues.open_at(line.venue, now)
         if name not in intraday.ZOO_RULES or held[line.symbol] <= 0 or hours is None:
             continue
-        if hours.close - FLAT_BY <= now < hours.close:
-            oid = f"{now:%Y%m%d}-{name}-{line.symbol}-{hours.close:%H%M}S"
+        late = hours.close - FLAT_BY <= now
+        if now < hours.close and (late or bought < now.date()):
+            at = hours.close if late else hours.open
+            oid = f"{now:%Y%m%d}-{name}-{line.symbol}-{at:%H%M}S"
             owed.append(Sale(oid, line, held[line.symbol], session=now.date()))
     return owed
 
@@ -63,25 +66,27 @@ def soak_held(root: Path, now: datetime) -> list[Sale]:
 def sell_soak(desk: Desk, broker: placing.Paper, now: datetime, placed: list[book.Sent]) -> None:
     """Each sale owed once the step's rounds are done (soak_held, read now) put to the broker by
     the one send path, its answer on the record; one refused or not answered holds back no other.
-    A share its own rule has sent a sale for in this step is left to the next."""
+    A share its own rule has sent a sale for in this step is left to the next. One that went on a
+    stale price is told as every round's is, once the last has gone (bar_rounds.stale_told)."""
     root, told = desk.root, partial(_note, desk.root, now)
     tried = {tuple(s.order_id.split("-")[1:3]) for s in placed if s.order_id.endswith("S")}
-    for sale in soak_held(root, now):
-        venue = sale.line.venue
-        if tuple(sale.order_id.split("-")[1:3]) in tried:
-            continue
-        if not bar_rounds._trading(desk, venue, now):
-            said = f"{sale.order_id}: not sent, {VENUES[venue]} shut before the order"
-        else:
-            try:
-                new = broker.report(sale.order_id) is None
-                sent = day_send._send(root, broker, sale, ZOO_DAY, told, None, round_=placed)
-                placed += [sent] * new
-                said = f"{sent.order_id}, {sent.filled} shares done ({sent.reason or 'sent'})"
-            except (TimeoutError, book.Alarm) as silent:
-                said = f"{sale.order_id}, 0 shares done (the broker did not answer: {silent})"
-        what = f"{ZOO_NOTE} {venue} {now:%H%M} flat {sale.line.symbol}"
-        told(what, f"{VENUES[venue]}, sold before the close: {said} ({MACHINERY}).")
+    with bar_rounds.stale_told(desk, now, placed):
+        for sale in soak_held(root, now):
+            venue = sale.line.venue
+            if tuple(sale.order_id.split("-")[1:3]) in tried:
+                continue
+            if not bar_rounds._trading(desk, venue, now):
+                said = f"{sale.order_id}: not sent, {VENUES[venue]} shut before the order"
+            else:
+                try:
+                    new = broker.report(sale.order_id) is None
+                    sent = day_send._send(root, broker, sale, ZOO_DAY, told, None, round_=placed)
+                    placed += [sent] * (new or sent.sale is not None)  #: one sent again too
+                    said = f"{sent.order_id}, {sent.filled} shares done ({sent.reason or 'sent'})"
+                except (TimeoutError, book.Alarm) as silent:
+                    said = f"{sale.order_id}, 0 shares done (the broker did not answer: {silent})"
+            what = f"{ZOO_NOTE} {venue} {now:%H%M} flat {sale.line.symbol}"
+            told(what, f"{VENUES[venue]}, sold before the close: {said} ({MACHINERY}).")
 
 
 class NotAsked(TimeoutError):

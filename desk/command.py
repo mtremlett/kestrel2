@@ -44,6 +44,7 @@ from desk import (
     paper,
     placing,
     pnl,
+    reports,
     rounds,
     running,
     running_notes,
@@ -73,6 +74,7 @@ from desk.trading_hours import HOUR, trading
 
 STORE, REHEARSALS = "store", "rehearsals"  #: folders, each inside the one before
 FIRST, LAST, EVERY = time(5, 30), time(22), timedelta(minutes=5)  #: the runner's day, UK clock
+TICKETS_DUE = time(7)  #: the London hour the night's hand-over should have written the tickets by
 NAMED = (
     audit.Unknown,
     OSError,
@@ -385,30 +387,32 @@ def _rungs(root: Path, now: datetime) -> str:
 
 def _last(today: date) -> date:
     """The last session any venue traded before today."""
-    before = today - timedelta(days=1)
-    return max(venues.sessions(v, today - timedelta(days=14), before)[-1] for v in VENUES)
+    return max(venues.sessions(v, today - 14 * DAY, today - DAY)[-1] for v in VENUES)
 
 
 def _tested(root: Path, today: date) -> str:
-    """The daily order test (conformance) was run on the last day a venue traded before today,
-    or since, read from its tapes' names (trades-<market>-<day>-<hhmm>.csv). Else ValueError
-    saying how old the newest is, or that there is none."""
-    since = _last(today)
-    tapes = (root.parent / RECORD_HOMES["trades"]).glob("trades-*-*-*.csv")
-    newest = max((p.stem.split("-")[2] for p in tapes), default="")
-    if not newest:
-        raise ValueError("there is no conformance run on record")
-    day = datetime.strptime(newest, "%Y%m%d").date()
-    said = f"the newest conformance run is {(today - day).days} days old, of {day:%a %d %b}"
-    if day < since:
-        raise ValueError(f"{said}, none since {since:%a %d %b}")
-    return said
+    """Each market's newest clean order test, by tape name (trades-<market>-<day>-<hhmm>.csv).
+    ValueError names each market with none on or since its own last session before today."""
+    runs, taken, missed = root.parent / RECORD_HOMES["trades"], list[str](), list[str]()
+    for market, venue in tape.MARKETS.items():
+        since = venues.sessions(venue, today - 14 * DAY, today - DAY)[-1]
+        made = [p.stem.split("-")[2] for p in runs.glob(f"trades-{market}-*-*.csv")]
+        if not made:
+            missed.append(f"there is no conformance run on record in {VENUES[venue]}")
+            continue
+        day = datetime.strptime(max(made), "%Y%m%d").date()
+        said = f"the newest conformance run is {(today - day).days} days old, of {day:%a %d %b}"
+        late = f", none since {since:%a %d %b}" * (day < since)
+        (missed if late else taken).append(f"{said}{late} in {VENUES[venue]}")
+    if missed:
+        raise ValueError(" and ".join(missed))
+    return " and ".join(taken)
 
 
 def _tickets(root: Path, now: datetime) -> str:
     """Whether the judged strategies' tickets can buy today, by the tickets' own rule: a file of
-    the board's last close and no no-buys reason; yesterday's missing before London opens is still
-    due. Else Stale (never a halt) with both days."""
+    the board's last close and no no-buys reason; yesterday's missing until the due hour is still
+    due, and from it not ready (the hand-over failed). Else Stale (never a halt) with both days."""
     today = now.date()
     before, wanted = tickets._closes(today)[-2:]
     try:
@@ -417,15 +421,30 @@ def _tickets(root: Path, now: datetime) -> str:
         raise Stale(f"the file cannot be read, the close wanted {wanted}: {why}") from why
     if given.day is None:
         return "none handed"
-    due = (given.day, wanted) == (before, today - DAY) and now < venues.hours("LSE", today).open
-    if due:
-        return f"still due: on file {given.day}, wanted {wanted}: none buys till it arrives"
+    if (given.day, wanted) == (before, today - DAY):
+        clock = now.astimezone(venues.zone("LSE", today)).time()
+        if clock < TICKETS_DUE or not any(venues.sessions(v, today, today) for v in VENUES):
+            return f"still due: on file {given.day}, wanted {wanted}: none buys till it arrives"
+        raise Stale(
+            f"the hand-over had not written the close of {wanted} by {TICKETS_DUE:%H:%M} London,"
+            f" on file {given.day}: none buys"
+        )
     if given.day != wanted:
         raise Stale(f"decided on the close of {given.day}, the close wanted {wanted}: none buys")
     if given.no_buys:
         raise Stale(f"of the close of {given.day}, but no buys: {given.no_buys}")
-    named = ", ".join(t.strategy for t in given.tickets) or "no strategy"
+    named = "; ".join(_lines(t) for t in given.tickets) or "no strategy"
     return f"of the close of {given.day}: {named}"
+
+
+def _lines(one: tickets.Ticket) -> str:
+    """One strategy's ticket as the pre-flight says it: its lines, or "no line"; a strategy whose
+    own prices were late says its lines with the older close they are of, and none bought."""
+    lines = ", ".join(one.symbols) or "no line"
+    if one.late is None:
+        return f"{one.strategy}: {lines}"
+    late = f"its own prices were late, its lines are those of {one.late}, none bought"
+    return f"{one.strategy}: {lines}, {late}"
 
 
 def halts(name: str, why: Exception) -> bool:
@@ -647,6 +666,7 @@ def rehearse(
     today = now.date()
     try:
         before = paper.whole(paper.Door(paper.DESK))
+        old = frozenset(e.execution_id for e in reports.read(paper.Door(paper.DESK)))
     except NAMED as why:
         return False, f"REHEARSAL NO-GO: the account read before the run stalled: {why}."
     open_now = trading(now)
@@ -657,7 +677,7 @@ def rehearse(
     )
     if any(barred):
         return False, OPEN.format("; ".join(filter(None, barred)))
-    on = max(venues.sessions(venue, today - 9 * DAY, today - DAY)[-1] for venue in VENUES)
+    on = _last(today)
     said: list[str] = []
 
     def post(text: str) -> int:
@@ -669,7 +689,8 @@ def rehearse(
         frozenset(h.name for h in before.holdings if h.shares),
         frozenset(o.broker_id for o in before.orders),
     )
-    door = placing.Shut(paper.DESK, found)  #: the account found is not the rehearsal's to see
+    #: the account found, its fills too, is not the rehearsal's to see
+    door = placing.Shut(paper.DESK, found, old=old)
     desk = _desk(root / REHEARSALS / f"{now:%Y%m%dT%H%M%S}", post, root.parent)
     #: the desk's switch, rehearsed; its pretend moments ask the broker for no bar
     desk = replace(desk, door=door, fresh=None, clock=None, zoo=(root / ZOO_ON).exists())
@@ -696,9 +717,7 @@ def hourly(desk: Desk, now: datetime) -> None:
         daily = desk.held(today)[0]
         told = pnl.told(desk.root, desk.hot, daily, desk.rates(today), desk.room.capital, now)
         told += pnl.spans_told(desk.hot, list(daily), now)
-        told += tape.told(
-            desk.root.parent / tape.RUNS_HOME, now
-        )  #: conformance's streak (his 3 Dec)
+        told += tape.told(desk.root.parent / tape.RUNS_HOME, now)  #: its streak (his 3 Dec)
         return told + bar_rounds.zoo_hour(desk.root, now)  #: the zoo's hour, in this message alone
 
     messenger.hourly(desk.root, now, words, desk.post)

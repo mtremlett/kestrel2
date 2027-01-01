@@ -158,17 +158,8 @@ class Rig:
 
     def given(self) -> store_fill.Given:
         notes = self.home / "greenkeeper-store.json"
-        args = (
-            self.lines,
-            self.tiers,
-            self.plan,
-            self.fetch,
-            45,
-            self.read,
-            self.rows.append,
-            notes,
-        )
-        return store_fill.Given(*args, self.ask_archive, lambda: self.clock[0])
+        args = (self.lines, self.tiers, self.plan, self.fetch, 45, self.read, self.rows.append)
+        return store_fill.Given(*args, notes, self.ask_archive, lambda: self.clock[0])
 
     def ask_archive(self, ln: Line, span: str) -> Any:
         self.archived.append((ln.symbol, span))
@@ -219,7 +210,9 @@ def test_traded_lines_first_then_the_ladders_then_the_rest_and_the_hour_asked_as
     ]
     assert rig.reads == [("lse", ["IITU", "III", "AI3"]), ("us", ["ABBV", "MMM", "AOS"])]
     figures = r"; lines we trade: \d+ of \d+ of their spans fresh; whole store, fresh of held: "
-    spans = ", ".join(rf"{span} \d+ of \d+" for span in store_fill.SEEN)
+    spans = ", ".join(
+        rf"{span} \d+ of \d+" for span in importlib.import_module("desk.store_words").SEEN
+    )
     assert re.search(figures + spans + ".*; HOLES OWED: .*; store work left: ", said), said
 
 
@@ -865,3 +858,16 @@ def test_a_batchs_record_tells_the_seconds_its_pages_took_and_the_pages_a_minute
     speed = round(heard * 30 / len(rig.asked))
     assert (row.get("fetch_seconds"), row.get("pages_a_minute")) == (2.0 * len(rig.asked), speed)
     assert f"{speed} pages a minute" in said, said
+
+
+@pytest.mark.parametrize("took", [0, 3])  # a quick roll, and one slow enough to rest its line
+def test_a_roll_owed_is_made_though_the_asks_overfill_the_batch_and_use_all_its_time(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch, took: int
+) -> None:
+    rig.lines, rig.pages = {("US", "MMM"): A, ("US", "ABT"): W}, 9000  # ABT owes only a weekly
+    real, at = history_write.roll, vars(rig)["clock"]  # Any: append is run for its effect
+    monkeypatch.setattr(history_write, "roll", lambda *a: at.append(at.pop() + took) or real(*a))
+    rig.answer = lambda _ask: at.append(at.pop() + 5000) or ()  # a page uses all its time
+    rig.run()
+    assert rig.newest(rig.long, "1wk", W)[1] > 0 and {s for s, _ in rig.asked} == {"MMM"}
+    assert ("US/ABT/roll" in rig.notes()["quiet"]) == bool(took)

@@ -9,8 +9,9 @@ from decimal import Decimal
 from pathlib import Path
 
 from desk import book, book_fills, store_parts, venues
+from desk.book_parts2 import UNLISTED
 from desk.broker import Fill
-from desk.lines import LINES, YARDSTICK, Line
+from desk.lines import TRADED, YARDSTICK, Line
 from desk.orders import pennies
 from desk.risk import Unrated
 from desk.store import Bar
@@ -42,18 +43,15 @@ def worth(
     close and that day's rate. A held line owed its close (NO_CLOSE_OWED) or rate (NO_RATE_OWED, 5
     Dec, pattern 20) is named and left out, never priced by an older bar or a guess: the profit is
     withheld and the next record opens from the last that carried one. One gone from LINES is named
-    (LEFT_LINES). Of one side alone if only names it, and of the fills a record counted."""
-    (held, gone), owner = (
-        book_fills.given(root, archive, upto, counted),
-        book.owners(root, upto, counted),
-    )
-    mine = {
-        s
-        for s in (*gone, *(x.symbol for x in held))
-        if only in (None, owner.get(s, book.Side.DESK))
-    }
-    priced, refused = [], [s + LEFT_LINES for s in gone if s in mine]
-    for line, shares in ((x, n) for x, n in held.items() if x.symbol in mine):
+    (LEFT_LINES). Of one side's own shares alone if only names it (book_fills.shares_of), and of
+    the fills a record counted."""
+    held, gone = book_fills.given(root, archive, upto, counted)
+    if only is not None:
+        own = book_fills.shares_of(root, only, upto, counted)
+        held = {x: own[x.symbol] for x in held if own[x.symbol]}
+        gone = tuple(s for s in gone if own[s])
+    priced, refused = [], [s + LEFT_LINES for s in gone]
+    for line, shares in held.items():
         try:
             pounds = rate(line.currency, upto)
         except ValueError:  #: the rate's own word: none for that day, carried or not
@@ -140,12 +138,11 @@ def exposure(
     """THE POUNDS THE BOOK CONTROLS PER UNDERLYING MARKET (risk.underlying_limit): each held
     line's shares at its last close and the day's rate, counted at its leverage; one with no bars
     in the round (another venue's) at its newest fill's price (RB-1004). A market holding a line
-    whose currency has no rate today is Unrated, never counted at a guessed rate. A line that has
-    left LINES is not looked up: the day's record names it (LEFT_LINES)."""
-    held, total = book.positions(root), dict[str, Decimal | Unrated]()
-    known = {x.symbol: x for x in (*LINES, *archive)}  #: the round's own Line over LINES'
+    with no rate today is Unrated, never guessed; one not TRADED nor in the round, by its symbol."""
+    held, known = book.positions(root), {x.symbol: x for x in (*TRADED, *archive)}
+    total: dict[str, Decimal | Unrated] = {s: Unrated(UNLISTED) for s in held if s not in known}
     paid = {f.symbol: f.price for f in sorted(book.fills(root), key=lambda f: f.day)}
-    for line in (known[s] for s in held if s in known):
+    for line in (known[s] for s in held if s in known):  #: the round's own Line over TRADED's
         key, bars = line.underlying or line.symbol, archive.get(line)
         if line.currency not in rates:
             total[key] = Unrated(line.currency)

@@ -588,32 +588,6 @@ severity and lane. The report is kept in the runner's logs and summarised after 
 line as "audit: N findings (B blocking)". A blocking finding halts the lane it names until
 a session he starts looks at it. It counts against the 80% cap, and is skipped and logged at it.
 
-## 2026-11-13 — five lanes, and phase 3 begins alongside phase 2
-
-**His ruling**, chosen from options in chat at about 17:15 UK on 13 November: "Five lanes,
-phase 3 now (Recommended)". He decides the phase, so phase 3's work starts now, alongside
-phase 2. `BUDGET.json` keeps its phase; only the lab's ceiling moves (below).
-
-- **MONEY** finishes scenes 5 to 7.
-- **PAPER** (new) builds phase 3: the real paper-broker adapter behind the same interface
-  as `broker.Pretend`, stops resting at the broker, recovery from a restart, then the
-  morning and evening messages. Paper port 4002 only. The guard on 4001 stays, and
-  sessions are now also refused any shell command that names 4001.
-- **DATA** widens to the research universe (below), besides its book.
-- **GRID** (from the ladder) builds the fast grid engine. Its parity test against the
-  desk's engine on the golden data comes first (canon B2): it matches, or it is removed.
-- **RUNGS** (from the ladder) builds the rungs: a planted edge caught and a non-edge
-  rejected, luck correction counting every trial, in-sample and out-of-sample folds with
-  the worst fold reported, and plateaus over peaks (canon B6).
-
-No two lanes share a file. `manifest.toml` gives each lane its own heading over its
-modules, and `tests/guards/test_lanes.py` refuses a lane's branch that changes another's. A branch naming a lane the manifest does not know fails the check.
-
-**Driven.** Fifteen cases, in a copy whose main held the change. These were refused: rungs
-editing grid's module and its test, grid registering under rungs' heading, paper editing
-money's broker, money editing the lab, and the old ladder's branch. Rungs and paper each
-registering and writing their own module passed.
-
 ## 2026-11-13 — numpy, for the lab only
 
 **His ruling**, from options: "Allow numpy, research only (Recommended)". `numpy==2.1.3` is
@@ -1392,12 +1366,14 @@ replaced so none is lived) is dated only on trading days of its lines' venues. T
 reads the rehearsal data, which `desk.venues` itself dates, so it is green today; it is
 the net for a line or world that drifts. A line on an unknown venue is already refused when
 the `Line` is built (`__post_init__`), so the test's break is a venue that loses its
-calendar. Each was driven against a planted break, then the break was removed:
+calendar. Each was driven red against a planted break; git keeps the two messages.
 
-- `CLOCKS["US"]` renamed "XX": "lines on a venue with no calendar in desk.venues (holidays
-  and hours): ['AAPL', 'TSLA', 'NVDA', 'SPCX', 'MSTR', 'AMD', 'MU', 'SPY', 'QQQ']".
-- `simcity._market` made to date its sixth bar 25 December: "world 0: L01 is dated
-  2024-12-25, which is no LSE session" (and every line after it).
+### 2027-01-01 - the gold dip's published figure waits (RB-1119)
+
+Found, not fixed: the held GC=F bars are 31 days off the US share calendar from 2000-08-30 to the
+end of 2024 (27 sessions with no bar, the first 2000-11-24, and 4 bars on no session), so the
+count refuses them, and the figure on file would turn every `bollinger_pullback` verdict into an
+error. It stays off file until gold's own trading days are held.
 
 ## 15 Nov - R-RUNNER-100: the author's figure is handed to the folds
 
@@ -3161,7 +3137,6 @@ Check: tests/guards/test_guards.py::test_each_limit_has_one_home
 Check: drive: drive_flow
 ## 2026-12-08 - Not enough cards: an open box never gains a prose remainder (ops, his 06:4x)
 His words (8 Dec 06:4x): "we keep having the issue of not enough cards. Fix this at root"; 07:0x: "fix at root and not patch or workaround ... avoid doom loops and sprawl and bloat." Measured (the runner's ready.json, 06:10): 74 boxes open, 0 READY in all six lanes, 69 named unstartable. PLAN alone calls 40 of them free: the holds live in the runner, where no card changes. Options: (a) a floor on each lane's free boxes in the check: refused, it turns the runner's own tick pull requests red when a lane runs low (pattern 20); (b) every open box's check must fail in the tree: refused, a session cannot tick in its own claim, so every landing would go red; (c) chosen, the part this repository produces: the runner hands a box out only while its check fails and ticks it only when its note says nothing remains, so work written as `Remains:` in a box is no card: once the box's check passes it is neither handed out nor ticked (money-time-gaps, 163 set-aside lines; rungs-faults-not-answers shut since 28 Nov with two boxes after it). The plan holds 82 such remainders today (23 open boxes say one); the count over the whole plan may fall, never rise, so a box may still be unticked with its remainder: what remains is its own box with its own failing check, which is a card. The runner's part is O371: its briefs told sessions to write `Remains:`, which this guard refuses on a new line, and a set-aside box that named its own lane's file waits for a seat instead of being widened.
-Driven (A7): `Remains: the measured ramp` planted in the open box data-ibkr-streams: "rise from 82 on main to 83", the planted line named; removed, green (a first draft whose pattern was mistyped stayed green on the plant, and was caught by it). Unticking the ticked money-loss-words (it says Remains:) stays green; a second `Remains:` in a box already saying one is red.
 Check: tests/guards/test_ratchets.py::test_the_plans_prose_remainders_never_rise
 
 ## 2026-12-08 - CPCV reports stretch consistency, never a probability of overfitting (RUNGS, rungs-cpcv-honest)
@@ -3558,6 +3533,7 @@ Room: the 29 Nov entry "the unit tests in eight measured shares" is removed: its
 
 ## 2026-12-27 - twenty lines on paper, ten ladder trials
 His words, 27 Dec, to 'raising the desk's paper limit from 5 to 20 holdings': "ok", and "i am happy with a limit of 100 if it helps us mitigate bugs and make a robust desk". On paper only; each line stays at most a fifth of the capital, and open risk, the market cap, the loss limits and real money's five are unchanged.
+Golden run, twenty lines for five: 92 fills (68), 56 trips (42), profit 2,704.84 (1,309.92), costs 438.28 (301.31). The one send holds any broker but the paper ones to five (`book._lines_held`).
 Check: gate: money-paper-holds-twenty-lines-and-ten-trials
 ## 2026-12-27 - The ladder's proof leaves the landing check where a change cannot affect the rungs
 His words, 27 Dec 13:47: "There's a clear cause: one test share, unit 1 of 16, takes 6 to 7.5 minutes while the others take about 3".....remove or swap it out. A change still proves, before it lands, every rung it can affect; the others' proofs are read back once main has kept them. No rung, mark, market or test is dropped.
@@ -3592,3 +3568,16 @@ Also: month-end changes within 2 in 100 of the pot are not traded; no fixed swin
 Room: the 28 Nov tick note on rungs-rows-as-rules is removed; git keeps it.
 Check: gate: money-four-line-holding-is-bought-in-full
 
+His words, 30 Dec: "increase to 45,000": product_lines 40000 -> 45000 (3-money-paper). Room: the 8 Dec drive note on the measured ramp is removed; git keeps it.
+
+## 2026-12-31 - No session started by a count or a clock; done is read where it lands
+Review of 31 Dec (orders O919, O920). His words, 31 Dec 13:55: "when the review is complete, please start building the desk". No session is started by a count or a clock; a fix carries a number, a target, a reading date and an undo rule; done is read where it lands; no desk-wide review before 14 Jan.
+Options: change nothing; keep the lanes and add seven rules; stop building for ten days; two builders, a frozen machine and one page (chosen). Reason: registers/fable-review-2026-12-31.md in the notes, step 5.
+Also checked by the runner's `state/card-writers.hold`, read by cardsagent, and the notes' `hooks/guard.py`.
+Room: the 13 Nov entry "five lanes, and phase 3 begins" is removed, superseded by the later lane rulings; git keeps it.
+Check: tests/guards/test_guards.py::test_every_rule_names_a_check_that_exists
+Check: drive: drive_cardsupply
+
+## 2027-01-01 - The 15 Dec stall scenes go red without the mend of #5754 (RB-903)
+Run on main at 9db474178 and again at dc52628c8, on a scratch copy never committed, with the mend out of the order tests' booking step (`conformance_parts.booked`: shares with no sell stop over them skipped even when the run's own fills account for them). Both timed-out buy tests failed, the order tests' own book left empty: "AssertionError: assert {} == {'AAPL': 486}" and "AssertionError: assert {} == {'NVDA': 486}". With the mend in, both pass. Parked words: `running.LINES_PARKED` messages only.
+Check: tests/unit/test_rehearse_stalls.py::test_shares_a_timed_out_order_test_left_unbooked_go_to_its_own_book_never_the_desks

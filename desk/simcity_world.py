@@ -16,10 +16,10 @@ from typing import Any, NamedTuple
 from unittest.mock import patch
 
 from desk import book, clearance, day, day_money, halt, kill, orders, paper, placing, placing_parts
-from desk.broker import RANDOM_FAULTS, Crash, Fault, Pretend, Report
+from desk.broker import RANDOM_FAULTS, Crash, Fault, Fill, Pretend, Report
 from desk.lines import YARDSTICK, Line
 from desk.listing import Listing
-from desk.orders import HOLDINGS, Order, Sale, Settings, pennies
+from desk.orders import PAPER_LINES, Order, Sale, Settings, pennies
 from desk.running_notes import RECOVERED, _note
 from desk.running_parts import PUT_RIGHT, UNRESTED, recover
 from desk.simcity_census import Census
@@ -139,7 +139,9 @@ class _Life:
         for f in book.fills(self.desk):
             net[f.symbol] += f.quantity * (orders.strategy_of(f.order_id) == "stranger")
         own = len(held.keys() - {s for s, n in net.items() if n > 0})
-        self.promise(f"never more than {HOLDINGS} lines are held", own <= HOLDINGS)
+        self.promise(f"never more than {PAPER_LINES} lines are held", own <= PAPER_LINES)
+        new, most = entered(book.fills(self.desk), on), self.room.new_lines
+        self.promise(f"never more than {most} new lines are entered in a day", len(new) <= most)
         self.promise("no order is left working at a day's end", not self.pretend.working())
         bare = {*held} - {*stopped} - {*record.mismatches}
         self.promise("a line held with no stop at the broker is named that day", not bare)
@@ -209,6 +211,17 @@ class _Wire:
             self.old.discard((x.contract, by.client))
             said[x.contract] = "Cancelled" if ended else "135: no such order"
         return said
+
+
+def entered(fills: Sequence[Fill], on: date) -> set[str]:
+    """The lines the desk newly entered on the day, by its own ledger and not by the gate's count:
+    bought by the desk (no stranger's shares) with none of its side's held before the day."""
+    before, bought = Counter[str](), set[str]()
+    for f in (f for f in fills if book.kind(f.order_id) == "desk"):
+        before[f.symbol] += f.quantity * (f.day < on)
+        if f.day == on and f.quantity > 0 and orders.strategy_of(f.order_id) != "stranger":
+            bought.add(f.symbol)
+    return {s for s in bought if not before[s]}
 
 
 class Planted(NamedTuple):

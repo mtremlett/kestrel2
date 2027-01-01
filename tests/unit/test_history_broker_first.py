@@ -38,7 +38,7 @@ def _listed(number: str, symbol: str) -> str:
     return (
         f"10|{number}|{symbol}|STK||0||SMART|{currency}|{symbol}|NMS|NMS|265598|0.01||MKT,STP|"
         f"NYSE,SMART,NASDAQ|{unit}|0|COCA COLA|{exchange}||Consumer|Food|Drinks|US/Eastern|"
-        "20261112:0400-20261112:2000|20261112:0930-20261112:1600|||1|ISIN|US1912161007|1|||"
+        "20261112:0400-20261112:2000|20261112:0930-20261112:1600|||1|ISIN|ZZ00FAKE0041|1|||"
         "26,4563,26||COMMON|0.0001|0.0001|40"
     )
 
@@ -150,5 +150,5 @@ def test_the_keepers_fallback_keeps_the_brokers_words_too(tmp_path: Path) -> Non
         )
     path = tmp_path / keeper.HOT
     kept = fallbacks.read(path)
-    assert [row["day"] for row in kept] == [str(max(bars.by_day(path, SHARE)))]
+    assert sorted(row["day"] for row in kept) == sorted(map(str, bars.by_day(path, SHARE)))
     assert NONE in json.dumps(kept)

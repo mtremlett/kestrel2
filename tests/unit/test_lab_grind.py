@@ -384,7 +384,7 @@ def test_the_grind_walks_each_waves_whole_neighbourhood_in_the_waves_order(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """RB-1114: each wave whole on every line, in the waves' order, with no three-setting spread."""
-    from lab import grind, history_bars, search_waves
+    from lab import card_london, grind, history_bars, search_waves
 
     asked: list[tuple[tuple[object, ...], set[str]]] = []
 
@@ -393,6 +393,7 @@ def test_the_grind_walks_each_waves_whole_neighbourhood_in_the_waves_order(
         return "walked"
 
     monkeypatch.setattr(grind, "walk", walk)
+    monkeypatch.setattr(card_london, "keep", lambda _: None)
     for name in ("database", "Daily", "reader"):
         monkeypatch.setattr(history_bars, name, lambda *_a, **_k: None)
     assert grind.main(["500"], {"KESTREL2_DATA": str(tmp_path)}) == 0

@@ -405,7 +405,7 @@ def test_a_judged_strategys_share_replays_apart_from_the_desks_and_a_wrong_one_i
 
 #: Each plant: its fills (the id's strategy, the line, the shares), and those named, by place.
 MINE, OTHER, VUAG, RULE = "inc_board blend", "inc_board dual", YARDSTICK.symbol, "inc_rule"
-LINED = [x.symbol for x in list(CLEAN)[:3]]
+LINED = [x.symbol for x in list(CLEAN)[:11]]
 COUNTS: dict[str, tuple[list[tuple[str, str, int]], list[str]]] = {
     "a judged strategy sells what it bought": ([(MINE, VUAG, 1), (MINE, VUAG, -1)], []),
     "and buys again once flat": (
@@ -422,9 +422,9 @@ COUNTS: dict[str, tuple[list[tuple[str, str, int]], list[str]]] = {
         [(MINE, VUAG, 1), (MINE, VUAG, 1), (OTHER, VUAG, 1)],
         ["1 shares", "2 shares"],
     ),
-    "a line past the side's two": (
-        [(MINE, LINED[0], 1), (MINE, LINED[1], 1), (OTHER, LINED[2], 1)],
-        ["2 lines"],
+    "a line past the side's ten": (
+        [*((MINE, at, 1) for at in LINED[:10]), (OTHER, LINED[10], 1)],
+        ["10 lines"],
     ),
     "the zoo sells more than it holds": ([("zoo_x", VUAG, -1)], ["0 shares"]),
     "the zoo's sale is not the desk's": (

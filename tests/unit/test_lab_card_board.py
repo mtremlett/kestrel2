@@ -6,7 +6,7 @@ import runpy
 import sys
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 from desk import venues
-from desk.lines import TAG, Line
+from desk.lines import POUND, TAG, Line
 from desk.store import Bar
 from lab import (
     block_weights,
@@ -790,3 +790,87 @@ def test_a_jump_in_a_fund_a_card_only_reads_is_refused_as_one_in_the_fund_it_hol
         got[jumped] = judge_board._card("g2344", door, RAN, (), None, take)
     assert held["IEF"] < held[""], "the split it only reads changed what it held"
     assert got == {"": (), "IEF": ("IEF" + TAG,), "GLD": ("GLD" + TAG,)}
+
+
+DEARER = date(2003, 6, 2)  #: from here a planted pound buys 1.25 dollars, before it 1.60
+
+
+def _london(store: Store) -> None:
+    """One London fund planted beside the made-up New York funds, on London's own sessions."""
+    days = venues.sessions("LSE", FIRST, LAST)
+    closes = [Decimal(str(round(100 + 8 * np.sin(n / 5), 2))) for n in range(len(days))]
+    opens = [closes[0], *closes[:-1]]
+    store.held["VUSA"] = [
+        Bar(d, o, max(o, c), min(o, c), c, 1000)
+        for d, o, c in zip(days, opens, closes, strict=True)
+    ]
+    store.held["VUSA" + TAG] = store.held["VUSA"]
+    new_york = venues.sessions("US", FIRST - timedelta(5), LAST)
+    each = [Decimal("1.6") if d < DEARER else Decimal("1.25") for d in new_york]
+    store.held[POUND.symbol] = [Bar(d, r, r, r, r, 0) for d, r in zip(new_york, each, strict=True)]
+
+
+def test_a_row_of_london_funds_is_answered_on_london_sessions(cards: Path, store: Store) -> None:
+    """One London fund is judged on London's sessions, its own closes as held, market and cash at
+    New York's last close of an earlier day, in pounds: a 28 in 100 dearer dollar moves those two
+    alone. Both markets, a fill at that close or no rate waits."""
+    _write(cards, "l1", fund="VUSA", fill="next_open")
+    _london(store)
+    fed = card_board.read("l1", store)
+    assert fed.how is not None and fed.how.fills is not None
+    assert np.array_equal(fed.how.fills[:, [0, 2]], fed.closes[:, [0, 2]])  #: never an older open
+    assert fed.days[0] == date(2001, 1, 3)
+    assert fed.days == venues.sessions("LSE", fed.days[0], fed.days[-1])
+    for k, day in enumerate(fed.days):
+        own = [b for b in store.held["VUSA"] if b.day == day][0]
+        assert fed.closes[k, 1] == round(own.close * 100)
+        earlier = [b for b in store.held["SPY" + TAG] if b.day < day][-1]
+        rate = [b for b in store.held[POUND.symbol] if b.day < day][-1].close
+        assert abs(fed.closes[k, 0] - float(earlier.close * 100 / rate)) <= 1
+    with pytest.raises(card_board.Waits, match="two markets"):
+        _write(cards, "mixed", fund='SPY", "VUSA', fill="same_close")
+        card_board.read("mixed", store)
+    with pytest.raises(card_board.Waits, match="cannot trade at that close"):
+        _write(cards, "now", fund="VUSA", fill="same_close")
+        card_board.read("now", store)
+    at = next(k for k, day in enumerate(fed.days) if day > DEARER)
+    assert fed.closes[at, 2] / fed.closes[at - 1, 2] == pytest.approx(1.28, abs=0.002)
+    assert "in pounds" in fed.said
+    del store.held[POUND.symbol][300:320]
+    with pytest.raises(card_board.Waits, match="pound's price in dollars is not held before"):
+        card_board.read("l1", store)
+    del store.held[POUND.symbol]
+    with pytest.raises(card_board.Waits, match="pound's price in dollars is not held"):
+        card_board.read("l1", store)
+
+
+@pytest.mark.parametrize("fund", ["SPY", "SHY"])
+@pytest.mark.parametrize(
+    ("lost", "said"), [(slice(-40, -39), "lacking"), (slice(-9, None), "ends")]
+)
+def test_a_london_row_waits_for_a_new_york_series_with_a_hole(
+    cards: Path, store: Store, fund: str, lost: slice, said: str
+) -> None:
+    """A New York close missing inside the years, or a series that ends early, is refused by name,
+    never filled with the close before it."""
+    _write(cards, "l1", fund="VUSA", fill="next_open")
+    _london(store)
+    card_board.read("l1", store)
+    del store.held[fund + TAG][lost]
+    with pytest.raises(card_board.Waits, match=f"{fund}.*{said}"):
+        card_board.read("l1", store)
+
+
+def test_a_london_fund_whose_rule_reads_new_york_alone_is_answered(
+    cards: Path, store: Store
+) -> None:
+    """A London fund bought on a New York fund's closes is judged on London's sessions, and that
+    fund's own hole is refused too."""
+    _write(cards, "l2", fund="VUSA", fill="next_open", more='signal = "GLD"')
+    _london(store)
+    fed = card_board.read("l2", store)
+    assert fed.days == venues.sessions("LSE", fed.days[0], LAST)
+    assert set(np.unique(fed.decided[:, 1])) == {0, FULL}
+    del store.held["GLD"][-40]
+    with pytest.raises(card_board.Waits, match="GLD"):
+        card_board.read("l2", store)

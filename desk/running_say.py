@@ -14,10 +14,12 @@ from functools import partial
 from pathlib import Path
 
 from desk import (
+    answers_start,
     day,
     gateway,
     messenger,
     order_test_week,
+    paper,
     rsi_alarm,
     running_reviews,
     soak_record,
@@ -45,7 +47,12 @@ ALARMS = (
     "halt",
 )
 DROPPED_LINK = ("Disconnected", "Timeout", "Connection")  #: an error so named: the link dropped
-WHY = ((True, "the broker link dropped or fell silent"), (False, "a step of the desk failed"))
+#: Why a day is not on record, by how its error's name begins: the first that fits. "" fits all.
+WHY = (
+    (paper.SecondLogin.__name__, paper.Kind.SECOND_LOGIN.value),
+    (DROPPED_LINK, "the broker link dropped or fell silent"),
+    ("", "a step of the desk failed"),
+)
 OLDER = "older"  #: the name, before its day, of the one line for alarms of the days before it
 OLDER_SAID = "📭 {} older message{} never delivered, from {:%a %d %b}: see the record"
 
@@ -96,9 +103,10 @@ def _unrecorded(root: Path, now: datetime, post: messenger.Post) -> None:
     if any(r.day == today for r in day.records(root)[-1:]):
         return
     failed = [n.what.split() for n in notes(root) if n.at.date() == now.date()]
-    lost = {w[1].startswith(DROPPED_LINK) for w in failed if w[0] == TROUBLE and w[1][:1].isupper()}
-    if lost:
-        why = " and ".join(said for link, said in WHY if link in lost)
+    errors = [w[1] for w in failed if w[0] == TROUBLE and w[1][:1].isupper()]
+    met = {next(said for begins, said in WHY if error.startswith(begins)) for error in errors}
+    if met:
+        why = " and ".join(said for _, said in WHY if said in met)
         said = f"📅 Why today is not on record: {why}"
         messenger.send(root, now, f"unrecorded {today}", said, post)
 
@@ -128,7 +136,9 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
         partial(messenger.morning, root, now, known, post, desk.room.capital),
         partial(messenger.idle, root, now, post),
         partial(messenger.fills, root, now, post),
-        partial(messenger.evening, root, now, known, post, len(late)),
+        partial(
+            messenger.evening, root, now, known, post, len(late), running_reviews.opening(desk, now)
+        ),
         partial(_unrecorded, root, now, post),
         partial(messenger.lost, root, now, post),
     ]
@@ -154,6 +164,7 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
         _note(root, now, f"{TROUBLE} rsi alarm", f"the RSI alarms were not told: {refused}")
     if desk.mail:
         _mail_summary(root, now, desk.mail, faults)
+    answers_start.evening(desk, now)
     _raise_or_note(root, now, faults)
 
 

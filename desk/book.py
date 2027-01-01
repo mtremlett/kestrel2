@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import csv
 from collections import Counter
-from collections.abc import Callable, Iterable, Iterator, Mapping
-from dataclasses import astuple, dataclass, replace
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from dataclasses import astuple, dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from enum import Enum
@@ -41,6 +41,7 @@ from desk.book_fills import side as side
 from desk.book_fills import side_of as side_of
 from desk.book_fills import summed as summed
 from desk.book_fills import told as told
+from desk.book_held import _five_times, _within_pot
 from desk.book_parts import CANCELS as CANCELS
 from desk.book_parts import RATES as RATES
 from desk.book_parts import SWITCH as SWITCH
@@ -58,20 +59,31 @@ from desk.book_parts2 import COLUMNS as COLUMNS
 from desk.book_parts2 import LEDGER as LEDGER
 from desk.book_parts2 import LEVELS as LEVELS
 from desk.book_parts2 import STOPS as STOPS
-from desk.book_parts2 import _fx, _sizes, at_risk, keep_size, rest
+from desk.book_parts2 import _ledger, _sizes, at_risk, keep_size, rest
 from desk.book_parts2 import _record as _record
 from desk.book_parts2 import _revision as _revision
 from desk.book_parts2 import adopt as adopt
 from desk.book_parts2 import fills as fills
 from desk.book_parts2 import found as found
 from desk.book_parts2 import levels as levels
-from desk.broker import Broker, Crash, Disconnected, Fill, Report
+from desk.broker import Broker, Crash, Disconnected, Fill, Pretend, Report
 from desk.halt import Blocker, Stopped
+from desk.handpark import is_foreign
 from desk.lines import TRADED, Line
-from desk.orders import Leg, Order, Refused, Sale, Settings, charges, cost, gapped, gate, stop_under
-from desk.risk import ORDERS_PER_MINUTE, Exposure, Standing, Unrated, next_send_moment
+from desk.orders import (
+    REAL_MONEY_LINES,
+    Order,
+    Refused,
+    Sale,
+    Settings,
+    gapped,
+    gate,
+    stop_under,
+)
+from desk.risk import ORDERS_PER_MINUTE, Exposure, Standing, next_send_moment
 from desk.rollup import Candle
 from desk.store import Bar
+from desk.store_parts import _hundredfold
 
 LAST_TWO_WITHIN = 10  #: calendar days: a venue's last two sessions are always in them
 GOING = "going.csv"  #: the order at the broker's door, until the desk has its answer
@@ -142,6 +154,7 @@ class Sent:
     reason: str | None  #: why it did not fill completely; None only when it did
     blocker: Blocker | None = None  #: what stood in its way: named with the reason, or neither
     asked: int = 0  #: the shares its order asked for once sized; 0 where it never was
+    sale: Sale | None = field(default=None, compare=False)  #: the sale this send put there (_gone)
 
     def __post_init__(self) -> None:
         if (self.reason is None) != (self.blocker is None):
@@ -161,6 +174,14 @@ class Difference:
 Limits = tuple[
     Standing | None, Exposure | None, Mapping[str, tuple[float, ...]] | None, Decimal | None
 ]
+#: each of the Limits, then the order's price age, in the words a buy without it is refused by
+LIMITS_SAID = (
+    "where the book stands",
+    "the pounds each market controls",
+    "the daily moves",
+    "the pounds the line traded",
+    "how old its price is",
+)
 Tell = Callable[[str, str], None]  #: the door to his phone: a message's name, then its words
 Reckoning = tuple[dict[str, int], tuple[str, ...], set[str], tuple[Difference, ...]]
 
@@ -184,7 +205,8 @@ def send(
     shares agree; every other line trades. Kill switch on: nothing is sent; a halt: no buy. Every
     refusal names its blocker (Stopped). A place that fails unknown pulls the kill switch; one that
     disagrees halts buying and is told (tell). The gate refuses a buy past a limit given (None
-    checks nothing). Ten orders in the last minute, given or kept by the send, hold the next."""
+    checks nothing, save on the desk's own buy by the day's send: _all_given). Ten orders in the
+    last minute, given or kept by the send, hold the next."""
     path = root / "sent_moments.csv"
     held = _held(order, _moments(path) if sent is None and now else sent, now)
     judged = partial(collect, lines=(*TRADED, order.line), settings=settings, tell=tell)
@@ -195,19 +217,27 @@ def send(
         return Sent(order.order_id, 0, str(waits), Blocker.GATE)
     except Disconnected as lost:
         return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
-    if report is None:
+    if new := report is None:
         try:
             report = _place(root, broker, order, tell, judged)
         except Disconnected as lost:  #: never received: stated, and sent again next time
             return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
         if now:  #: a drill's or an order test's send gives no moment, and is never counted
-            _note_moment(path, now)
-    filled, short = sum(abs(f.quantity) for f in report.fills), report.reason is not None
+            with path.open("a", encoding="utf-8") as kept:
+                kept.write(f"{now.isoformat()}\n")
+    filled, why = sum(abs(f.quantity) for f in report.fills), report.reason
+    gone = _gone(order, filled, why or "") if new else None
     try:
         judged(root, broker)  #: a stop sold on its buy's day
     except Disconnected as lost:  #: placed and answered: the next send's collect judges its gap
-        return Sent(order.order_id, filled, str(lost), Blocker.BROKER)
-    return Sent(order.order_id, filled, report.reason, Blocker.BROKER if short else None)
+        why = str(lost)
+    blocker = None if why is None else Blocker.BROKER
+    return Sent(order.order_id, filled, why, blocker, sale=gone)
+
+
+def _gone(order: Order | Sale, filled: int, said: str) -> Sale | None:
+    """The sale the broker took: shares of it done, or its words say it works there; else None."""
+    return order if isinstance(order, Sale) and (filled or _working(said)) else None
 
 
 def _days_fills(root: Path, order: Order | Sale) -> tuple[Fill, ...]:
@@ -229,12 +259,6 @@ def _moments(path: Path) -> tuple[datetime, ...]:
         return ()
     words = path.read_text(encoding="utf-8").split()  # bounded: one line per order sent
     return tuple(datetime.fromisoformat(t) for t in words)
-
-
-def _note_moment(path: Path, now: datetime) -> None:
-    """Keep the moment an order went to the broker, beside the book."""
-    with path.open("a", encoding="utf-8") as kept_file:
-        kept_file.write(f"{now.isoformat()}\n")
 
 
 def _held(
@@ -272,18 +296,32 @@ def _cleared(
             words = f"{order.order_id}: not sent, the book is not the broker's on {list(differ)}"
             raise Stopped(Blocker.BOOK, words)
         if isinstance(order, Order) and not below:  #: a buy-back to flat is asked nothing
+            _all_given(order, settings, limits)
             doubt.ask(root, order, tell or (lambda *_: None))
         try:
             mine = held if isinstance(order, Sale) else side(root, held, order.order_id)
             risk = at_risk(root, mine, order, kind)
             bought = None if limits[0] is None else _days_fills(root, order)
-            gate(order, settings, {**mine, **below}, *limits, risk, bought)
+            at_work = partial(working, root, broker, order.session or datetime.now(UTC).date())
+            five = None if limits[0] is None or below else _five_times(root, order, at_work)
+            at_broker, shares = _lines_held(broker, settings), {**mine, **below}
+            old, bar = (isinstance(order, Order) and order.aged) or (None, None)  #: not told
+            gate(order, at_broker, shares, *limits, risk, bought, old, bar, five)
             if isinstance(order, Order) and not below:
-                _within_pot(root, broker, order, settings)
+                _within_pot(root, order, settings, at_work)
         except Refused as refused:
             raise Stopped(Blocker.GATE, str(refused)) from refused
         _unless_stopped(root, order)  #: read again, at the last moment before it goes
     return order, report
+
+
+def _lines_held(broker: Broker, settings: Settings) -> Settings:
+    """The settings a buy at this broker is gated by: twenty lines are paper's alone (his 27 Dec),
+    so any broker but the pretend one and the paper account's is real money, held to its five."""
+    if isinstance(broker, Pretend):
+        return settings
+    on_paper = isinstance(broker, _placing().Paper)
+    return settings if on_paper else replace(settings, lines=min(settings.lines, REAL_MONEY_LINES))
 
 
 def _working(said: str) -> bool:
@@ -308,63 +346,14 @@ def working(root: Path, broker: Broker, day: date) -> dict[str, Decimal]:
     return at_work
 
 
-def _fee(line: Line | None, buy: Fill, fx: Decimal, row: list[str] | None) -> Decimal:
-    """The commission, conversion and tax a buy paid, a share: by the cost model, or for a line
-    that has left the master by the cost kept as it was sized (row), if it was kept."""
-    if line is not None:
-        paid = charges(line, Leg.BUY, buy.quantity, buy.price, fx)
-        return (paid.commission + paid.currency + paid.uk_taxes) / buy.quantity
-    return Decimal(row[5]) / int(row[1]) - Decimal(row[2]) * Decimal(row[3]) if row else Decimal(0)
-
-
-def _booked(root: Path, lines: tuple[Line, ...], pounds: Callable[[Fill], Decimal]) -> Decimal:
-    """The realised profit or loss, less the price and costs paid for the shares held on all sides
-    (the newest buys': sales close the oldest). A sold line that has left the master stops no
-    other: its loss, costs apart, counts and its gain never. A sale owed its rate is refused."""
-    ledger, listed, held = fills(root), {x.symbol: x for x in lines}, positions(root)
-    sold, owed = {f.symbol for f in ledger if f.quantity < 0}, set(_rate_owed(root, lines))
-    if late := [f.order_id for f in ledger if f.symbol in sold and f.execution_id in owed]:
-        raise ValueError(f"no rate in pounds for {late[0]}")
-    paid, fees, sizes = dict.fromkeys(held, Decimal(0)), Decimal(0), _sizes(root)
-    for buy in (f for f in reversed(ledger) if f.quantity > 0 and held.get(f.symbol)):
-        shares, fx = min(held[buy.symbol], buy.quantity), pounds(buy)
-        held[buy.symbol] -= shares
-        paid[buy.symbol] += shares * buy.price * fx
-        fees += shares * _fee(listed.get(buy.symbol), buy, fx, sizes.get(buy.order_id))
-    made = sum((x.profit for x in round_trips(root, lines, strict=False)), Decimal(0))
-    for symbol in sold - listed.keys():
-        out = fx = Decimal(0)
-        for f in (f for f in ledger if f.symbol == symbol):
-            fx = pounds(f) if f.quantity > 0 else fx
-            out += f.quantity * f.price * fx
-        made -= max(out - paid.get(symbol, Decimal(0)), Decimal(0))
-    return made - fees - sum(paid.values(), Decimal(0))
-
-
-def _within_pot(root: Path, broker: Broker, order: Order, settings: Settings) -> None:
-    """NO BORROWING (his 29 Dec): refuses a buy whose cost, at the dearer of its close and live
-    price, with the cost of all held and working on the three sides, passes the pot: the desk's one
-    capital and its realised profit or loss. A figure that cannot be told refuses it, saying so."""
-    if settings.pot is None:
+def _all_given(order: Order, settings: Settings, limits: Limits) -> None:
+    """Refuses a buy of the desk's own, marked with its one pot by the day's send, that lacks an
+    input a limit needs (RB-789), naming each; one given but empty is given; the other sides' go."""
+    if settings.pot is None or side_of(order.order_id) is not Side.DESK:
         return
-    lines, day = tuple(dict.fromkeys((*TRADED, order.line))), order.session
-    kept, per, money = levels(root), pounds_per(root), {x.symbol: x.currency for x in lines}
-
-    def pounds(buy: Fill) -> Decimal:  #: one not known at its most: no unit is over a pound (Order)
-        fx = _fx(buy, money.get(buy.symbol, "a currency not listed"), kept, per)
-        return Decimal(1) if isinstance(fx, Unrated) else fx
-
-    try:
-        free = settings.pot + _booked(root, lines, pounds)
-    except ValueError as unknown:  #: a rate not kept: never guessed
-        raise Refused(f"{order.order_id}: the pot cannot be counted: {unknown}") from unknown
-    free -= sum(working(root, broker, day or datetime.now(UTC).date()).values())
-    dearer = replace(order, price=max(order.price, order.market or order.price))
-    if (asks := cost(dearer, settings.fees)) > free:
-        raise Refused(
-            f"{order.order_id}: it costs {asks:.2f} pounds and {free:.2f} of the desk's pot is "
-            "free of what every side holds or has working: the desk never borrows"
-        )
+    given = (*limits, order.aged)
+    if left := ", ".join(s for s, x in zip(LIMITS_SAID, given, strict=True) if x is None):
+        raise Stopped(Blocker.GATE, f"{order.order_id}: not sent, the gate was not given {left}")
 
 
 def _asked(root: Path, broker: Broker, order: Order | Sale) -> tuple[Order | Sale, Report | None]:
@@ -490,6 +479,58 @@ def strangers(root: Path, broker: Broker) -> tuple[tuple[str, int], ...]:
     return tuple((name, shares) for name, shares in left if shares > 0)
 
 
+def _level_of(kept: Mapping[str, Decimal], known: Sequence[Fill], fill: Fill) -> Decimal | None:
+    """The stop level kept as a fill's buy went: a buy's own, a stop's sale its buy's, any other
+    sale the line's newest buy's with one kept; None where none is."""
+    level = kept.get(f"{fill.order_id.removesuffix('-stop')}-stop")
+    if level is not None or fill.quantity > 0:
+        return level
+    buys = (f for f in reversed(known) if f.quantity > 0 and f.symbol == fill.symbol)
+    return next((kept[n] for f in buys if (n := f"{f.order_id}-stop") in kept), None)
+
+
+def _in_another_unit(root: Path, held: Sequence[Fill], heard: Sequence[Fill]) -> dict[str, str]:
+    """Named by order, in his words: the fills new to the ledger whose price is in another unit
+    than the stop level kept as the buy went (_level_of), by the store's one rule. Not judged: a
+    fill with no level kept, one that is not the desk's own, a version the broker has corrected
+    since, a correction that leaves the price as it was. Only the new fills are worked on."""
+    seen, had, latest = {f.execution_id for f in held}, _ledger(root), dict[str, Fill]()
+    for f in [f for f in heard if f.execution_id not in seen and not is_foreign(f.order_id)]:
+        name, version = _revision(f.execution_id)
+        before = latest.get(name, had.get(name))
+        if before is None or version > _revision(before.execution_id)[1]:
+            latest[name] = f
+    new = [f for name, f in latest.items() if name not in had or had[name].price != f.price]
+    kept, astray = levels(root) if new else {}, dict[str, str]()
+    for f in new:
+        level = _level_of(kept, (*held, *heard), f)
+        if level and _hundredfold(f.price, level):  #: a level of nought tells no unit
+            astray[f.order_id] = (
+                f"{f.order_id}: the broker told its fill at {f.price}, in another unit than its "
+                "order's price (pence for pounds, or pounds for pence); it is booked as told"
+            )
+    return astray
+
+
+def _gaps(
+    root: Path, held: Iterable[Fill], heard: Iterable[Fill], lines: Iterable[Line], room: Settings
+) -> list[Fill]:
+    """The stops' sales new to the ledger that lost past the gap limit (orders.gapped)."""
+    known = {line.symbol: line for line in lines}
+    buys = {f.order_id: f for f in (*held, *heard) if f.quantity > 0}
+    seen, gaps = {f.execution_id for f in held}, []
+    for sale in (f for f in heard if f.execution_id not in seen and f.quantity < 0):
+        buy, line = buys.get(sale.order_id.removesuffix("-stop")), known.get(sale.symbol)
+        if buy is None or line is None:
+            continue
+        fx = rate(root, line.currency, buy.day)  #: read before the ledger is written
+        stop = stop_under(line, buy.price)
+        priced = Order(buy.order_id, line, -sale.quantity, buy.price, fx, stop)
+        if gapped(priced, sale.price, room):
+            gaps.append(sale)
+    return gaps
+
+
 def collect(
     root: Path,
     broker: Broker,
@@ -499,31 +540,23 @@ def collect(
 ) -> None:
     """Write in the ledger every fill the broker gives that it lacks. Given the lines and the
     settings, a stop's sale newly read that lost past the gap limit (STP-10, orders.gapped) halts
-    buying, once for each, until he lifts it: a gap is held against the limit as it is collected."""
-    held, heard = fills(root), broker.fills()
-    known = {line.symbol: line for line in lines}
-    buys = {f.order_id: f for f in (*held, *heard) if f.quantity > 0}
-    seen, gaps = {f.execution_id for f in held}, []
-    for sale in (f for f in heard if f.execution_id not in seen and f.quantity < 0):
-        buy, line = buys.get(sale.order_id.removesuffix("-stop")), known.get(sale.symbol)
-        if settings is None or buy is None or line is None:
-            continue
-        priced = Order(
-            buy.order_id,
-            line,
-            -sale.quantity,
-            buy.price,
-            rate(root, line.currency, buy.day),  #: read before the ledger is written
-            stop_under(line, buy.price),
-        )
-        if gapped(priced, sale.price, settings):
-            gaps.append(sale)
+    buying, once for each, until he lifts it: a gap is held against the limit as it is collected.
+    Whoever asks, a fill told in another unit than its order's halts buying too, and is booked as
+    told: halted before it is written, so a desk that dies between names it again, never not."""
+    held, heard, say = fills(root), tuple(broker.fills()), tell or (lambda *_: None)
+    gaps = [] if settings is None else _gaps(root, held, heard, lines, settings)
+    astray = _in_another_unit(root, held, heard)
+    for why in astray.values():
+        halt.call(root, datetime.now(UTC), why, by="send path")
     _record(root, heard)
+    for order_id, why in astray.items():
+        say(f"unit {order_id}", f"{why}. Buying is halted until he lifts it.")
     for sale in gaps:
         why = halt.gap_why(sale.order_id, sale.price)
         halt.stop(root, broker, datetime.now(UTC), why, by=halt.GAP_CALLER)
-        if tell:
-            tell(f"gap {sale.order_id}", f"{why}. Buying is halted until he lifts it.")
+        say(f"gap {sale.order_id}", f"{why}. Buying is halted until he lifts it.")
+    if astray:  #: last: a broker that cannot be reached leaves every halt called and told
+        broker.cancel()
 
 
 def reconcile(root: Path, broker: Broker) -> tuple[str, ...]:

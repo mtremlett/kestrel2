@@ -23,6 +23,7 @@ from desk import day, rehearse, streak
 from desk.command import CAPITAL
 from desk.drills import DRILLS, DRILLS_KEPT
 from lab import judge_catalogue, judge_trial
+from lab.feasibility_fills import fill_cost
 from lab.judge_final import VERDICTS, passed_strategies
 from lab.judge_pot import FROZEN_LIST, POT_VERDICTS
 from lab.ladder_table import NL
@@ -35,6 +36,8 @@ GATE_DRILL_DAYS = 30  #: a drill counts for this long (G2 (5))
 POT_RANGE = Path("judge", "pot_range.json")
 #: the cost of every paper fill but the zoo's beside the model's, as lab.slippage keeps it
 POT_COST = Path("desk", "fill_costs_pot.json")
+#: his signature of the six, one line of a day and his words, in his hand alone
+SIGNATURE = Path("a_gate_signature.txt")
 POT_COSTS = 2  #: the pot is judged paying at least this many times the true costs (G2 (3))
 #: the drills the A-GATE asks: those the full night rehearses, and the backup's restore
 GATE_DRILLS = (*(name for name, _ in DRILLS), "restore a backup")
@@ -159,10 +162,11 @@ def gate(
     today: date,
     pot: Criterion,
     predicted: Criterion | None = None,
+    signed: Criterion | None = None,
 ) -> Gate:
     """The six criteria (NORTH_STAR G2), each from its own record: the run of counted days, the
     day each drill was last kept and December's faults the rehearsals live. One with no record to
-    read is never met, and his signature never is."""
+    read is never met."""
     once = first_light.reached or first_light.after > 0  #: ten in a row, now or before
     one = Criterion("FIRST-LIGHT", once, first_light.says())
     sixty = Criterion(
@@ -172,9 +176,40 @@ def gate(
         f"{streak.SIXTY_COUNTED} of {streak.SIXTY} asked, the last {streak.SIXTY_LAST} all",
     )
     predicted = predicted or Criterion("paper as predicted", False, "its records were not read")
-    sign = Criterion("his signature", False, "his alone, no input meets it")
-    criteria = (one, sixty, pot, predicted, _drills(kept, lived, today), sign)
+    signed = signed or Criterion("his signature", False, "its record was not read")
+    criteria = (one, sixty, pot, predicted, _drills(kept, lived, today), signed)
     return Gate(criteria, sum(c.met for c in criteria))
+
+
+def _signature(lines: Sequence[str], today: date) -> tuple[bool, str]:
+    """Whether the record's lines are his signature by `today`, and why or why not."""
+    if len(lines) != 1:
+        return False, f"the record has {len(lines)} lines, one asked"
+    told, _, words = lines[0].partition(" ")
+    try:
+        on = date.fromisoformat(told)
+    except ValueError:
+        return False, f"not a day and his words: {lines[0]!r}"
+    if not words.strip():
+        return False, f"a day ({on}) and no words"
+    if on > today:
+        return False, f"its day ({on}) is still to come"
+    return True, f"signed {on}: {words.strip()}"
+
+
+def _signed(data: Path, today: date) -> Criterion:
+    """Criterion six, only ever read: one line, a day not after today and his words."""
+    met, path = False, data / SIGNATURE
+    try:
+        #: a mark some editors put first is not part of the line
+        text = path.read_text(encoding="utf-8-sig")  # bounded: one line, by hand
+    except FileNotFoundError:
+        why = "no record"
+    except UnicodeDecodeError:
+        why = "the record is not UTF-8 text"
+    else:
+        met, why = _signature(text.splitlines(), today) if text else (met, "the record is empty")
+    return Criterion("his signature", met, f"{why}; only he may write {path.name}")
 
 
 def _pot(listed: PotList | None, spoken: PotVerdict | None) -> Criterion:
@@ -233,13 +268,20 @@ def _weight(row: PotVerdict) -> tuple[bool, bool]:
     return row.times_true_costs >= POT_COSTS, not row.passed
 
 
-def pot_judged(data: Path) -> Criterion:
-    """Criterion three from the kept records; a file that cannot be read is a fault, never met."""
+def _listed(data: Path) -> PotList | None:
+    """The frozen list and its day; None when none is frozen, and a bad file is a fault."""
     path = data / FROZEN_LIST
     if not path.exists():
-        return _pot(None, None)
+        return None
     text = path.read_text(encoding="utf-8")  # bounded: one list, frozen once
     frozen, books, _ = _record(text, "frozen", path.name)
+    return PotList(frozen, books)
+
+
+def pot_judged(data: Path) -> Criterion:
+    """Criterion three from the kept records; a file that cannot be read is a fault, never met."""
+    if (listed := _listed(data)) is None:
+        return _pot(None, None)
     spoken: PotVerdict | None = None  #: judged once (G2 (3)): a dear failure stands
     if (kept := data / POT_VERDICTS).exists():
         with kept.open(encoding="utf-8") as record:  #: it only grows: a line at a time
@@ -247,26 +289,27 @@ def pot_judged(data: Path) -> Criterion:
                 row = _verdict(line, f"{kept.name}:{number}")
                 if spoken is None or _weight(row) > _weight(spoken):
                     spoken = row
-    return _pot(PotList(frozen, books), spoken)
+    return _pot(listed, spoken)
 
 
-def _range(data: Path) -> tuple[Decimal, Decimal, date] | None:
-    """The written range and its day; None when none is written, and a bad file is a fault."""
+def _range(data: Path) -> tuple[Decimal, Decimal, date, tuple[str, ...]] | None:
+    """The written range, its day and its list's names; None when unwritten, a bad file a fault."""
     path = data / POT_RANGE
     if not path.exists():
         return None
     text = path.read_text(encoding="utf-8")  # bounded: one range, written once
     try:
-        row = json.loads(text)
-        low, high = Decimal(row["low_percent"]), Decimal(row["high_percent"])
-        return low, high, date.fromisoformat(row["written"])
+        written, books, row = _record(text, "written", path.name)
+        low, high = Decimal(str(row["low_percent"])), Decimal(str(row["high_percent"]))
+        return low, high, written, books
     except (ValueError, KeyError, TypeError, InvalidOperation) as bad:
         raise ValueError(f"{path.name}: not a range: {bad!r}") from bad
 
 
 def _predicted(data: Path, run: streak.Streak, records: Sequence[day.Record]) -> Criterion:
     """Criterion four: the sixty done, the pot's gain over them inside the range written before
-    the first, and the fills' cost within the model's limit; all that is wanting is named."""
+    the first, and the fills' cost, measured by fills that reach into them, within the model's
+    limit; all that is wanting is named."""
     wants: list[str] = []
     told = _range(data)
     #: the sessions after FIRST-LIGHT, the latest sixty at most, end the records
@@ -275,7 +318,10 @@ def _predicted(data: Path, run: streak.Streak, records: Sequence[day.Record]) ->
         said = "no range is written"
         wants.append("a written range")
     else:
-        low, high, written = told
+        low, high, written, books = told
+        listed = _listed(data)
+        if listed is None or sorted(listed.books) != sorted(books):
+            wants.append("a range for the frozen list")
         said = f"range {low} to {high} per cent of the capital, written {written}"
         if sessions and written >= sessions[0].day:
             wants.append(f"a range written before the first session, {sessions[0].day}")
@@ -288,19 +334,16 @@ def _predicted(data: Path, run: streak.Streak, records: Sequence[day.Record]) ->
         said += f", gain {gain:.4f}"
         if not told[0] <= gain <= told[1]:
             wants.append("a gain inside the range")
-    path = data / POT_COST
-    text = path.read_text(encoding="utf-8") if path.exists() else None  # bounded: one record
-    verdict = None if text is None else json.loads(text)["verdict"]
-    said += f", fill cost {verdict or 'has no verdict'}"
-    if verdict != "within":
-        wants.append("a measured cost within 1.25 times the model's")
+    cost_said, cost_wants = fill_cost(data / POT_COST, sessions[0].day if sessions else None)
+    said += cost_said
+    wants += cost_wants
     why = said + (f"; wanting {', '.join(wants)}" if wants else "")
     return Criterion("paper as predicted", not wants, why)
 
 
 def write_range(data: Path, low: str | Decimal, high: str | Decimal, today: date) -> None:
-    """Keep the gain expected of the pot over the sixty sessions, in per cent of `CAPITAL`,
-    once, before any of them has counted."""
+    """Keep the gain expected of the frozen list's pot over the sixty sessions, in per cent of
+    `CAPITAL`, with the list's names, once, before any of them has counted."""
     try:
         ends = Decimal(low), Decimal(high)
     except InvalidOperation as bad:
@@ -309,9 +352,12 @@ def write_range(data: Path, low: str | Decimal, high: str | Decimal, today: date
         raise ValueError(f"the low must not be over the high, got {low} {high}")
     if streak.count(day.records(data / "desk")).after_counted:
         raise ValueError("a session after FIRST-LIGHT has counted: too late to write a range")
+    if (listed := _listed(data)) is None:
+        raise ValueError("no list is frozen: freeze the pot's list before its range")
     path = data / POT_RANGE
     path.parent.mkdir(parents=True, exist_ok=True)
-    row = {"low_percent": str(ends[0]), "high_percent": str(ends[1]), "written": f"{today}"}
+    row: dict[str, object] = {"low_percent": str(ends[0]), "high_percent": str(ends[1])}
+    row |= {"written": f"{today}", "books": list(listed.books)}
     try:
         with path.open("x", encoding="utf-8") as record:
             record.write(json.dumps(row) + NL)
@@ -356,7 +402,8 @@ def gate_now(data: Path, today: date) -> Gate:
     records = day.records(data / "desk")
     run = streak.count(records)
     fourth = _predicted(data, run, records)
-    return gate(run, drills_kept(data), lived, today, pot_judged(data), fourth)
+    kept, sixth = drills_kept(data), _signed(data, today)
+    return gate(run, kept, lived, today, pot_judged(data), fourth, sixth)
 
 
 def _say(head: str, passed: Sequence[str], cleared: frozenset[str], named: Sequence[str]) -> str:
@@ -369,9 +416,9 @@ def _say(head: str, passed: Sequence[str], cleared: frozenset[str], named: Seque
 
 
 def main(env: Mapping[str, str], argv: Sequence[str]) -> int:
-    """The count line, then the A-GATE line. `range LOW HIGH` writes the gain expected of the pot
-    over the sixty sessions, in per cent of the capital; 2 when that is refused, or given any
-    other argument."""
+    """The count line, then the A-GATE line. `range LOW HIGH` writes the gain expected of the
+    frozen list's pot over the sixty sessions, in per cent of the capital; 2 when that is refused,
+    or given any other argument."""
     if argv and (argv[0] != "range" or len(argv) != 3):
         sys.stderr.write(f"takes nothing or range LOW HIGH, got: {' '.join(argv)}" + NL)
         return 2

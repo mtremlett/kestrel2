@@ -5,29 +5,34 @@ NOT EVIDENCE OF AN EDGE (CANON B6, his 22 Nov ruling); and the zoo's hour for hi
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+import sqlite3
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
 
-from desk import book, day, intraday, placing, restop, trend, venues
+from desk import bars as five_bars
+from desk import book, day, day_parts, intraday, placing, restop, trend, venues, watch
 from desk.halt import Blocker
 from desk.lines import LINES, TRADED, Line
 from desk.orders import (
     QUOTED,
     ZOO_DAY,
+    Aged,
     Order,
     Refused,
     Sale,
     Settings,
+    _stale,
     is_zoo,
     size,
     traded_value,
     zoo_level,
 )
-from desk.risk import Exposure
+from desk.risk import Exposure, Restart
 from desk.rollup import Candle
 from desk.running_notes import (
     DAY,
@@ -44,6 +49,59 @@ from desk.running_notes import (
 )
 from desk.store import Bar
 from desk.strategy import Action, Decision
+
+#: what the gate is given when the restart rule cannot be read: a record it always refuses
+RULE_UNREAD = Restart(0, Decimal(0), Decimal(0), cause_written=False)
+
+
+def _live(
+    hot: Path, lines: Collection[Line], now: datetime
+) -> tuple[dict[str, Decimal], dict[str, Aged]]:
+    """Each line's live price (R-MONEY-74): the close of its latest five-minute bar of today's
+    session in the fast store, so a gap-down open is sized and stopped by it; and how old
+    each is at now, from the end of its bar (RB-789). A line the store never held, or with no
+    bar yet today, has neither."""
+    out, aged = dict[str, Decimal](), dict[str, Aged]()
+    for line in lines:
+        try:
+            held = five_bars.five(hot, line, venues.hours(line.venue, now.date()).open, now)
+        except LookupError:  # the store never held this line: no live price, never a guess
+            continue
+        if ended := [b for b in held if b.start + watch.BAR <= now]:  #: never one still forming
+            out[line.symbol] = ended[-1].close
+            aged[line.symbol] = now - (ended[-1].start + watch.BAR), watch.BAR
+    return out, aged
+
+
+@contextmanager
+def stale_told(desk: Desk, now: datetime, placed: Sequence[book.Sent]) -> Iterator[None]:
+    """A SALE THAT WENT ON A STALE PRICE IS TOLD (RB-888), whichever seller sent it: once the work
+    within is over, or has failed, each sale it added to `placed` whose line's live price was more
+    than two bars old at now is noted once a day in the gate's own words, the zoo's under its own
+    name. A fault in the telling is itself told, and stops no order."""
+    first = len(placed)
+    try:
+        yield
+    finally:
+        sales = [s.sale for s in placed[first:] if s.sale is not None]
+        try:
+            _tell_stale(desk, now, sales)
+        except (sqlite3.Error, OSError, LookupError, ValueError) as fault:  #: the store's own
+            ids = ", ".join(sale.order_id for sale in sales)
+            words = f"How old the prices of these sales were could not be told: {ids}: {fault!r}."
+            _note(desk.root, now, f"{TROUBLE} sale price ages {sales[0].order_id}", words)
+
+
+def _tell_stale(desk: Desk, now: datetime, sales: Sequence[Sale]) -> None:
+    """Note each sale whose live price was stale by the gate's own rule (orders._stale); a line
+    with no live bar today has no age to tell."""
+    aged = _live(desk.hot, {sale.line for sale in sales}, now)[1] if sales else {}
+    for sale in sales:
+        if words := _stale(sale, *aged.get(sale.line.symbol, (None, None))):
+            front = f"{ZOO_NOTE} counts " * is_zoo(sale.order_id)
+            what = f"{front}stale-sale {sale.order_id}"
+            if not any((n.what, n.at.date()) == (what, now.date()) for n in notes(desk.root)):
+                _note(desk.root, now, what, f"A sale went on an old price: {words}.")
 
 
 def _latest(
@@ -155,7 +213,8 @@ def stops_first(
     if desk.fresh is None:
         return
     for venue in live:
-        answers = _stops(desk, broker, venue, now, placed)
+        with stale_told(desk, now, placed):
+            answers = _stops(desk, broker, venue, now, placed)
         said = {n.what for n in notes(desk.root) if n.at.date() == now.date()} if answers else set()
         for s in answers:
             if (what := f"stops-first {s.order_id}") not in said:
@@ -205,14 +264,15 @@ def _intraday(
     if not (open_ := _trading(desk, venue, now)):
         what = f"{ZOO_NOTE} counts {venue} {now:%H%M} shut"
         _note(desk.root, now, what, f"{VENUES[venue]} shut before this bar was judged: no order.")
-    for name, make in _rules(desk).items() if open_ else ():
-        machine = name in intraday.ZOO_RULES
-        said[machine] += _rule_round(desk, broker, venue, now, name, make, placed, at)
-    if said[False] or said[True]:
-        answers = _stops(desk, broker, venue, now, placed)  #: for this round's own fills
-        said[False] += [
-            f"{s.order_id}, {s.filled} shares done ({s.reason or 'sent'})" for s in answers
-        ]
+    with stale_told(desk, at, placed):
+        for name, make in _rules(desk).items() if open_ else ():
+            machine = name in intraday.ZOO_RULES
+            said[machine] += _rule_round(desk, broker, venue, now, name, make, placed, at)
+        if said[False] or said[True]:
+            answers = _stops(desk, broker, venue, now, placed)  #: for this round's own fills
+            said[False] += [
+                f"{s.order_id}, {s.filled} shares done ({s.reason or 'sent'})" for s in answers
+            ]
     _bar_notes(desk.root, now, venue, said)
 
 
@@ -269,7 +329,9 @@ def _sent(
     """One intraday order put to the broker by the one send path, its chain kept and its answer in
     words; none goes once its market has shut. One the broker has not seen counts in `placed`;
     past MAX_ORDERS it is carried to the next round. The desk's buy meets the daily one's
-    underlying and correlation caps (day._watch)."""
+    underlying and correlation caps (day._watch) and, after a big fall, the restart rule (_back);
+    one that cannot be read buys nothing, and a buy the broker has is still asked after. A sale,
+    or the zoo's share, never asks it."""
     root, today, oid, venue = desk.root, now.date(), order.order_id, order.line.venue
     machine = d.strategy in intraday.ZOO_RULES
     if not _trading(desk, venue, now):
@@ -277,17 +339,34 @@ def _sent(
     new = broker.report(oid) is None
     stand = day.standing(root, today, machine)
     caps: tuple[Exposure | None, Mapping[str, tuple[float, ...]] | None] = (None, None)
+    again: Restart | str | None = None
     if not machine and isinstance(order, Order):  #: the daily buy's exposure and moves (Q4)
         caps = day._watch(root, desk.held(today)[0], desk.rates(today), d.symbol)
+        again = _back(desk, today)
     made = book.intend(root, oid, (d.strategy, d.symbol, today), bar) if new else None
     traded = _traded(desk, today, order) if isinstance(order, Order) else None
     room = ZOO_DAY if machine else desk.room
-    sent = day._send(root, broker, order, room, None, stand, *caps, placed, traded)
+    unread = f"{oid}: no buy after a big fall, {again}" if isinstance(again, str) else None
+    if new and unread:
+        sent = book.Sent(oid, 0, unread, Blocker.GATE)
+    else:
+        stand = replace(stand, restart=RULE_UNREAD if isinstance(again, str) else again)
+        sent = day._send(root, broker, order, room, None, stand, *caps, placed, traded)
+        if unread and sent.blocker is Blocker.GATE:  #: its re-send (`-r1`), a new buy
+            sent = replace(sent, reason=unread)
     if made is not None:
         book.chain(root, made, sent)
-    placed += [sent] * new
+    placed += [sent] * (new or sent.sale is not None)  #: a sale sent again (`-r1`) is new
     tag = f" ({MACHINERY})" * machine
     return f"{sent.order_id}, {sent.filled} shares done ({sent.reason or 'sent'}){tag}"
+
+
+def _back(desk: Desk, today: date) -> Restart | str | None:
+    """What the restart rule reads before a desk rule's buy (day_parts.restart), as the daily buys
+    ask it: on the bars saved before today, a parked line's left out."""
+    saved, parked = desk.held(today)
+    fit = {line.symbol: bars for line, bars in saved.items() if line.symbol not in parked}
+    return day_parts.restart(desk.root, desk.room, today, fit)
 
 
 def _rule_round(
@@ -302,7 +381,7 @@ def _rule_round(
 ) -> list[str]:
     """One rule's orders at the bar latest `at` a moment (default now), each said (_sent), the
     book read afresh. A zoo rule decides on the zoo's lines and buys one share on ZOO_DAY, its
-    total within day._zoo_full's pounds."""
+    total within day._zoo_full's pounds. The desk's own buy says how old its bar's close is."""
     root, today, said = desk.root, now.date(), list[str]()
     machine, held = name in intraday.ZOO_RULES, book.positions(desk.root)
     lines = _lines(name, venue)
@@ -321,6 +400,10 @@ def _rule_round(
         if machine and isinstance(order, Order):  #: tiny: one share, never the room
             order = replace(order, quantity=1)
             order = day._zoo_full(root, order, desk.rates(today)) or order
+        elif isinstance(order, Order):
+            length = timedelta(minutes=make().span.value)
+            age = (at or now) - (bars[d.symbol][-1].start + length)
+            order = replace(order, aged=(age, length))
         if isinstance(order, str):
             said.append(order)
         else:

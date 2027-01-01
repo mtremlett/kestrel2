@@ -100,7 +100,7 @@ def test_a_dear_paper_account_is_stopped_for_good(
     assert _handed(root) == []
 
 
-def test_a_tickets_own_buy_is_told_by_its_fall_alone_never_its_costs_or_a_doubted_price(
+def test_a_tickets_own_buy_is_stopped_by_its_fall_alone_never_its_costs_or_a_doubted_price(
     home: Path,  # noqa: F811 - the fixture above
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -115,6 +115,7 @@ def test_a_tickets_own_buy_is_told_by_its_fall_alone_never_its_costs_or_a_doubte
         kill_board.CostLine(1e-9, 8e-10, WROTE),
         kill_board.TurnoverLine(1e-9, 5e-10, WROTE),
         kill_board.IndexLine(-1.0, -1.0, WROTE),
+        kill_board.Deaths(0.001, 0.0006, WROTE),
     )
     _lines(root, WIDE, tight)
 
@@ -134,7 +135,7 @@ def test_a_tickets_own_buy_is_told_by_its_fall_alone_never_its_costs_or_a_doubte
     order = f"{DAY:%Y%m%d}-{tickets.FRONT}{DUAL}-VUSA"
     book._record(root, [Fill("VUSA2.01", order, "VUSA", 1, Decimal(100), DAY)])
     assert judge_handoff.main(home, _door, AFTER) == 0
-    named = f"{DUAL}: bought on its ticket, and no death line stops those buys yet"
+    named = f"{DUAL}: bought on its ticket: its fall line at one share stops those buys"
     assert named in capsys.readouterr().out
     assert "no fill yet" not in judge_top.paper(root, DUAL)
 
@@ -146,4 +147,13 @@ def test_a_tickets_own_buy_is_told_by_its_fall_alone_never_its_costs_or_a_doubte
     assert f"fall line, {DUAL}: broken: paper fell 30.0%, past the line 0.1%" in fell
     assert judge_handoff.main(home, at("0.7"), AFTER) == 0
     assert named in capsys.readouterr().out
-    assert _handed(root) == [DUAL], "stopped, while its words say that nothing stops it yet"
+    assert _handed(root) == [], "a ticket's own buy past its fall line kept its ticket"
+
+    #: its own order beside the ticket's keeps all its lines, and the ticket's fall is still told
+    own = f"{DAY:%Y%m%d}-{tickets.said(DUAL)}-ISF"
+    book._record(root, [Fill("ISF1.01", own, "ISF", 1, Decimal(100), DAY)])
+    both = death_watch.told(root, [DUAL], at("0.7"))
+    assert any(said.startswith(f"cost line, {DUAL}: broken: paper paid") for said in both), both
+    assert fell in both
+    (root / kill_board.DEATH_LINES_FILE).unlink()
+    assert len(death_watch.told(root, [DUAL], _door)) == 2, "one reason told once an account"

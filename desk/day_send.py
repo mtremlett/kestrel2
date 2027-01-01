@@ -11,7 +11,7 @@ from decimal import Decimal
 from itertools import pairwise
 from pathlib import Path
 
-from desk import book, halt, handpark, paper, placing, risk, trend
+from desk import book, halt, handpark, notices, order_times, paper, placing, risk, trend
 from desk.book import _working as _working
 from desk.book_parts import retry_id
 from desk.broker import Broker, Report
@@ -85,9 +85,10 @@ def rule_refusal(
     """A buy's refusals with no trend or market filter, as the five daily strategies are run (his
     18 Dec: "The index filter is the desk's own addition too"; a rule whose published text names
     a 200-day filter, Connors' RSI-2, applies it in its own signal): a line no ISA can hold
-    (line.isa no) or no retail customer may buy (line.retail no), one parked by hand, one held
-    already, or one whose newest close is WRONG_UNIT_TIMES times or more from the one before
-    (pence read as pounds); each said with its blocker. None: the buy may be sized."""
+    (line.isa no) or no retail customer may buy (line.retail no), one with a published notice
+    (notices.refusal), one parked by hand, one held already, or one whose newest close is
+    WRONG_UNIT_TIMES times or more from the one before (pence read as pounds); each said with its
+    blocker. None: the buy may be sized."""
     if line.isa is False or line.retail is False:
         why = (
             "is recorded as a line no stocks and shares ISA can hold"
@@ -95,8 +96,8 @@ def rule_refusal(
             else "is recorded as a line no UK retail customer may buy"
         )
         return f"{name}: not sent, {line.symbol} {why}", Blocker.GATE
-    if hand := handpark.parked(root).get(line.symbol):
-        return f"{name}: not sent, parked by hand: {line.symbol} ({hand})", Blocker.GATE
+    if named := notices.refusal(root, line.symbol) or _by_hand(root, line.symbol):
+        return f"{name}: not sent, {named}", Blocker.GATE
     if held.get(line.symbol):
         return f"{name}: not sent, {line.symbol} is held already", Blocker.HELD
     last = [bar.close for bar in bars[-2:]]
@@ -110,6 +111,12 @@ def rule_refusal(
             said = f"{name}: not sent, {line.symbol} five times needs a clear trend: {murk}"
             return said, Blocker.GATE
     return None
+
+
+def _by_hand(root: Path, symbol: str) -> str | None:
+    """Why a line parked by hand is not bought (handpark), or None when it is not parked."""
+    hand = handpark.parked(root).get(symbol)
+    return f"parked by hand: {symbol} ({hand})" if hand else None
 
 
 def _wild_market(line: Line, bars: Sequence[Bar]) -> str | None:
@@ -136,6 +143,18 @@ def _unclear_trend(bars: Sequence[Bar]) -> str | None:
     return None
 
 
+def _minute(root: Path, order_id: str) -> tuple[tuple[datetime, ...] | None, datetime | None]:
+    """The moments the desk's own record gives for its orders sent, and now, for the send's order
+    rate; neither where no record is kept (a rehearsal). One not readable holds the order."""
+    try:
+        kept = (root / order_times.TIMES).exists()
+        went = tuple(order_times._firsts(root, "sent")["sent"].values()) if kept else None
+    except (OSError, ValueError) as unread:
+        words = f"{order_id}: not sent, the orders sent this minute cannot be counted: {unread}"
+        raise Stopped(Blocker.CARRIED, words) from unread
+    return went, None if went is None else datetime.now(UTC)
+
+
 def _send(
     root: Path,
     broker: Broker,
@@ -150,18 +169,22 @@ def _send(
 ) -> book.Sent:
     """Send through the one door; its refusal is the order's answer, kept with the day's
     under the blocker the send path names, else the broker door's. So is a broker's word that did
-    not agree on a line then read again as the book has it (book._disagreed, no one to tell): its
-    fills are the answer's, under the id it went by (book_parts.retry_id, which says an -r1 for
-    one the desk cancelled today), and the round's other lines go on. THE ROUND'S ONE CAP: once its
-    answers asked the broker MAX_ORDERS times (_asked), the order is CARRIED."""
+    not agree on a line read again as the book has it (book._disagreed, no one to tell): its fills
+    are the answer's, under the id it went by (book_parts.retry_id), and the round goes on. THE
+    ROUND'S ONE CAP: once its answers asked the broker MAX_ORDERS times (_asked), the order is
+    CARRIED; so is one the minute's order rate holds (_minute)."""
     if _asked(round_) >= paper.MAX_ORDERS:
         words = f"{order.order_id}: not sent today, the round's {paper.MAX_ORDERS} orders spent"
         return book.Sent(order.order_id, 0, f"{words} (the step's time)", Blocker.CARRIED)
+    from desk.balanced import switched_on  #: balanced imports this module
     from desk.command import CAPITAL  #: command imports this
 
-    settings = replace(settings, pot=CAPITAL)  #: never the capital of the side's own settings
+    settings = replace(settings, pot=CAPITAL, apart=switched_on(root))  #: never the side's own pot
     try:
-        sent = book.send(root, broker, order, settings, tell, held, pounds, moves, traded)
+        rate = _minute(root, order.order_id)
+        sent = book.send(root, broker, order, settings, tell, held, pounds, moves, traded, *rate)
+        if sent.blocker is Blocker.GATE:  #: answered, not raised: the minute's rate alone
+            sent = replace(sent, blocker=Blocker.CARRIED)
     except Stopped as stopped:
         sent = book.Sent(order.order_id, 0, str(stopped), stopped.blocker)
     except Refused as refused:
@@ -170,7 +193,8 @@ def _send(
         cut, today = Report(order.order_id, (), None), datetime.now(UTC).date()
         went = retry_id(root, order.order_id, cut, today) or order.order_id
         filled = sum(abs(f.quantity) for f in book.fills(root) if f.order_id == went)
-        sent = book.Sent(went, filled, str(odd), Blocker.BROKER)
+        gone = book._gone(replace(order, order_id=went), filled, str(odd))
+        sent = book.Sent(went, filled, str(odd), Blocker.BROKER, sale=gone)
     if isinstance(order, Order) and sent.filled:
         _park_if_bought_again(root, order.line.symbol)
     return replace(sent, asked=order.quantity)

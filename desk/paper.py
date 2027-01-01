@@ -87,6 +87,34 @@ BARS = "17"  #: the answer to a question of bars: one message, the bars all in i
 UNASKED = "-1"  #: the number a fill carries when no question of the desk's asked for it
 
 
+class SecondLogin(ConnectionError):
+    """Another login has taken the broker session: the link itself has not dropped."""
+
+
+#: the words of the refusal (code 162) a price question meets while another login holds the session
+OTHER_ADDRESS = "connected from a different IP address"
+#: the second-login refusal the last price question met, none once one is answered. It is the
+#: whole process's: the session is the account's, whichever door asked.
+_PRICES_REFUSED: list[str] = []
+
+
+def prices_refused() -> str | None:
+    """The broker's words if it is refusing prices because another login holds the session."""
+    return _PRICES_REFUSED[0] if _PRICES_REFUSED else None
+
+
+def _asked_price(talk: Slow[T]) -> T:
+    """Ask a price question, keeping whether it was refused for a second login. Any other
+    failure says nothing of the login, and leaves what was known."""
+    try:
+        answer = dial(talk)
+    except SecondLogin as refused:
+        _PRICES_REFUSED[:] = [str(refused)]
+        raise
+    _PRICES_REFUSED.clear()
+    return answer
+
+
 class Kind(Enum):
     """What a gateway code means to the door, and so what the door does with it."""
 
@@ -96,6 +124,7 @@ class Kind(Enum):
     CANCELLED = "an order was cancelled: news of an order, and no fault"
     NO_LISTING = "the gateway lists nothing under a name: the listing's own answer"
     NO_DATA = "the gateway has no data for the question: a refusal, named"
+    SECOND_LOGIN = "another login has taken the broker session: close the other login"
     REFUSED = "the gateway refused an order or its cancel: a refusal, named"
 
 
@@ -108,7 +137,8 @@ ANSWERS = {
     **dict.fromkeys(("1101", "1102", "2157"), Kind.LINK_BACK),
     "202": Kind.CANCELLED,
     "200": Kind.NO_LISTING,
-    **dict.fromkeys(("162", "10197"), Kind.NO_DATA),
+    "162": Kind.NO_DATA,
+    "10197": Kind.SECOND_LOGIN,
     **dict.fromkeys(("201", "10147"), Kind.REFUSED),
 }
 FEED_UNTOLD = frozenset(("2103", "2104", "2105", "2106", "2107", "2108", "2119", "2158"))
@@ -262,6 +292,8 @@ def _news(fields: list[str], sent: bool) -> None:
     meant = ANSWERS.get(code)
     if meant is None and code == "399" and words.lower().startswith("warning"):
         meant = Kind.FEED  # IBKR's own order warning, told by its words
+    if code == "162" and OTHER_ADDRESS in words:
+        meant = Kind.SECOND_LOGIN  # no data only because another login holds the session
     if meant is Kind.FEED and code not in FEED_UNTOLD:
         sys.stderr.write(f"the gateway warns {code}: {words}; read past\n")
     if meant in (Kind.FEED, Kind.CANCELLED):
@@ -272,7 +304,8 @@ def _news(fields: list[str], sent: bool) -> None:
         raise Disconnected(f"the gateway says {code}: {words}")
     else:
         what = "a code the desk's table lacks" if meant is None else meant.value
-        raise ConnectionError(f"the gateway says {code}: {words} ({what})")
+        fault = SecondLogin if meant is Kind.SECOND_LOGIN else ConnectionError
+        raise fault(f"the gateway says {code}: {words} ({what})")
 
 
 def other(fields: list[str], sent: bool = True) -> str:
@@ -574,7 +607,7 @@ def bars(
         return tuple(read(fields[n : n + 6]) for n in range(5, len(fields), 8))
 
     try:
-        return dial(Slow(talk, HISTORY_SECONDS if within is None else within))
+        return _asked_price(Slow(talk, HISTORY_SECONDS if within is None else within))
     except TimeoutError as silent:
         ended = Spent if isinstance(silent, Spent) else TimeoutError
         raise ended(f"{line.symbol}: no bars answer: {silent}") from silent
@@ -633,7 +666,7 @@ def quote(
                 other(fields)
         return got
 
-    if not (got := dial(Slow(talk, SECONDS))):
+    if not (got := _asked_price(Slow(talk, SECONDS))):
         raise ValueError(f"{line.symbol}: the paper broker gave no live price")
     return Live(got.get("bid"), got.get("ask"), got.get("last"), clock(), "IBKR paper broker")
 
@@ -679,17 +712,6 @@ def differences(
             f"the broker's entries under the name: {', '.join(entries) or 'none'}"
             for symbol, entries in lost.items()
         ),
-    )
-
-
-def stops_of(account: Account, symbol: str, client: int) -> tuple[Resting, ...]:
-    """THE STOPS ONE SIDE RESTS ON A TICKER: the account's resting stops on symbol that the
-    client id placed (the desk's own, or the zoo's), so two sides' stops on one ticker are told
-    apart and one side's is never read, moved or cancelled as the other's."""
-    return tuple(
-        o
-        for o in account.orders
-        if o.symbol == symbol and o.kind == "STP" and o.client == str(client)
     )
 
 

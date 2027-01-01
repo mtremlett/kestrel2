@@ -195,16 +195,16 @@ def test_an_intraday_buy_is_refused_naming_its_index_line_when_that_line_is_park
 
 def test_a_zoo_buy_is_sized_on_the_zoos_own_holdings_never_the_desks(tmp_path: Path) -> None:
     desk, at = _desk(tmp_path)[0], venues.hours("LSE", MON.date()).open
-    full = {s: 1 for s in ("A1", "B2", "C3", "D4", "E5")}  # the desk's five: no zoo fill names one
+    full = {f"A{n}": 1 for n in range(20)}  # the desk's twenty: no zoo fill names one
     buy = intraday.IntradayDecision("zoo_flip", "VUAG", at, Action.BUY)
     zoo = bar_rounds._order(
         desk, ZOO_ROOM, buy, YARDSTICK, "1-zoo_flip-VUAG-0805B", Decimal(40), full
     )
-    assert isinstance(zoo, Order)  # 23 Nov: 133 zoo buys refused "5 holdings already" (book.side)
+    assert isinstance(zoo, Order)  # 23 Nov: 133 zoo buys refused "holdings already" (book.side)
     mine = bar_rounds._order(
         desk, desk.room, buy, YARDSTICK, "1-flip-VUAG-0805B", Decimal(40), full
     )
-    assert isinstance(mine, str) and "5 holdings already" in mine  # the desk's own cap holds
+    assert isinstance(mine, str) and "20 holdings already" in mine  # the desk's own cap holds
 
 
 def test_a_zoo_rules_intraday_buy_of_a_line_the_desk_holds_is_never_refused_as_held_already(
@@ -354,7 +354,8 @@ def test_an_intraday_buy_correlated_past_the_cap_with_a_held_line_is_refused(
     kill.drill(tmp_path, at)
     book._record(tmp_path, [Fill("i.1", "20261113-flip-IITU", "IITU", 5, Decimal(40), MON.date())])
     buy = intraday.IntradayDecision("flip", "VUAG", at, Action.BUY)
-    monkeypatch.setattr(bar_rounds, "_latest", lambda *_: {"VUAG": [Mock(close=Decimal(40))]})
+    ended = Mock(close=Decimal(40), start=at - timedelta(minutes=5))
+    monkeypatch.setattr(bar_rounds, "_latest", lambda *_: {"VUAG": [ended]})
     monkeypatch.setattr(intraday, "today", lambda *_: [buy])
     broker = Pretend({YARDSTICK: [Bar(MON.date(), *(Decimal(40),) * 4, 1)]}, {})
     broker.open(MON.date())

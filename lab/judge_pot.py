@@ -9,7 +9,8 @@ the command tells how many different bets the books hold (`real_bets`), which mo
 
 With the data home given, only the list of names frozen there first (`freeze`) is judged, once at
 each level of costs, and its verdict is kept beside the list. The command freezes it too:
-`freeze NAME...`; otherwise it takes the file of books."""
+`freeze NAME...`; `range FILE` tells the gain to expect over the A-GATE's sixty paper sessions, from
+the frozen books at true costs, and writes nothing; otherwise it takes the file of books."""
 
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
+from desk.streak import SIXTY
 from lab import judge_book, judge_luck, judge_rung_luck, judge_survival, judge_together
 from lab.real_bets import real_bets
 
@@ -44,13 +46,26 @@ class Verdict:
     passed: bool
 
 
+def _later(
+    books: list[judge_book.Book], market: NDArray[np.float64], insample: int
+) -> NDArray[np.float64]:
+    """The pot's later days, its weights read from the first `insample` days."""
+    if len(market) != books[0].returns.size or not 0 < insample < len(market) - 2:
+        raise ValueError(f"market {len(market)} days, insample {insample}: no later days to judge")
+    return judge_together.one_book(books, insample).returns[insample:]
+
+
+def _paths(pot: NDArray[np.float64], seed: int) -> NDArray[np.float64]:
+    """What one pound becomes, day by day, in each year of the pot's days drawn again."""
+    drawn = judge_survival.calm(pot)[judge_survival.days_drawn(pot.size, 1, seed)]
+    return np.cumprod(1 + drawn, axis=1)
+
+
 def judge(
     books: list[judge_book.Book], market: NDArray[np.float64], insample: int, seed: int = POT_DRAW
 ) -> Verdict:
     """The pot of `books` (weights from the first `insample` days) judged on the later days."""
-    if len(market) != books[0].returns.size or not 0 < insample < len(market) - 2:
-        raise ValueError(f"market {len(market)} days, insample {insample}: no later days to judge")
-    pot = judge_together.one_book(books, insample).returns[insample:]
+    pot = _later(books, market, insample)
     later = market[insample:]
     mark = dict(judge_rung_luck.LUCK.marks)["mark"]
     read = judge_luck.read(judge_book.Book((), pot), 0.0, judge_luck.FEWEST_TRADES, mark)
@@ -59,8 +74,7 @@ def judge(
     if float(later.std()) == 0.0:
         raise ValueError("the market does not move after the early days")
     gain = pot.mean() - later.mean() * pot.std() / later.std()
-    drawn = judge_survival.calm(pot)[judge_survival.days_drawn(pot.size, 1, seed)]
-    path = np.cumprod(1 + drawn, axis=1)
+    path = _paths(pot, seed)
     peak = np.maximum(np.maximum.accumulate(path, axis=1), 1.0)
     inside = float(np.mean(np.max(1 - path / peak, axis=1) <= POT_FALL))
     over = float(gain) * judge_survival.YEAR
@@ -84,14 +98,20 @@ def freeze(data: Path, names: list[str], day: date) -> None:
     file.write_text(json.dumps({"frozen": str(day), "books": books}), encoding="utf-8")
 
 
-def _unjudged(data: Path, books: list[str], costs: float) -> None:
-    """Refuse books that are not the frozen list, or that list already judged at these costs."""
-    file, kept = data / FROZEN_LIST, data / POT_VERDICTS
+def _frozen(data: Path, books: list[str]) -> None:
+    """Refuse books that are not the frozen list."""
+    file = data / FROZEN_LIST
     if not file.exists():
         raise ValueError(f"no list is frozen in {file}: freeze it before judging")
     listed = json.loads(file.read_text(encoding="utf-8"))  # bounded: one frozen list
     if books != listed["books"]:
         raise ValueError(f"not the list frozen on {listed['frozen']}: {listed['books']}")
+
+
+def _unjudged(data: Path, books: list[str], costs: float) -> None:
+    """Refuse books that are not the frozen list, or that list already judged at these costs."""
+    _frozen(data, books)
+    kept = data / POT_VERDICTS
     rows = kept.read_text(encoding="utf-8") if kept.exists() else ""  # bounded: a row a cost level
     for row in map(json.loads, rows.splitlines()):
         if row["books"] == books and row["times_true_costs"] == costs:
@@ -123,11 +143,46 @@ def main(file: Path, data: Path | None = None) -> int:
     return 0 if got.passed else 1
 
 
-def command(argv: Sequence[str], env: Mapping[str, str]) -> int:
-    """`freeze NAME...` keeps the pot's list with today's day; a file of books is judged by `main`.
+def expected(file: Path, data: Path) -> tuple[float, float]:
+    """The ends of the middle `POT_INSIDE` of the frozen pot's gains over the sixty sessions, in
+    per cent of the capital, from its file of books at the true costs."""
+    said = json.loads(file.read_text(encoding="utf-8"))  # bounded: one named file of books
+    names = sorted(said["books"])
+    _frozen(data, names)
+    if (costs := said.get("times_true_costs")) != 1:
+        raise ValueError(f"paper pays the true costs once, {file} says times_true_costs {costs}")
+    books = [judge_book.Book((), np.array(said["books"][name])) for name in names]
+    pot = _later(books, np.array(said["market"]), int(said["insample"]))
+    if pot.size < SIXTY or not np.isfinite(pot).all():
+        raise ValueError(f"{file}: {pot.size} later days, {SIXTY} asked, each gain a number")
+    gains = (_paths(pot, POT_DRAW)[:, SIXTY - 1] - 1) * 100
+    low, high = np.quantile(gains, [(1 - POT_INSIDE) / 2, (1 + POT_INSIDE) / 2])
+    return float(low), float(high)
 
-    A refused freeze is 2, and so is one with no data home to keep it in."""
+
+def _tell_range(files: Sequence[str], home: str | None) -> int:
+    """Say the range as the command that writes it down; 2 with the reason when refused."""
+    try:
+        if not home:
+            raise ValueError("KESTREL2_DATA names no data home")
+        if len(files) != 1:
+            raise ValueError(f"takes one file of books, got {len(files)}")
+        low, high = expected(Path(files[0]), Path(home))
+    except (ValueError, OSError) as refused:
+        sys.stderr.write(f"range refused: {refused}\n")
+        return 2
+    sys.stdout.write(f"python -m lab.feasibility range {low:.2f} {high:.2f}\n")
+    return 0
+
+
+def command(argv: Sequence[str], env: Mapping[str, str]) -> int:
+    """`freeze NAME...` keeps the pot's list with today's day; `range FILE` tells the
+    gain to expect over the sixty sessions; a file of books is judged by `main`.
+
+    A refused freeze or range is 2, and so is either with no data home."""
     home = env.get("KESTREL2_DATA")
+    if argv[0] == "range":
+        return _tell_range(argv[1:], home)
     if argv[0] != "freeze":
         return main(Path(argv[0]), Path(home) if home else None)
     if not home:

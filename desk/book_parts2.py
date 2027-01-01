@@ -15,7 +15,8 @@ from desk.book_parts import Rows, add, keep, pounds_per, read_once
 from desk.broker import Fill
 from desk.handpark import is_foreign
 from desk.lines import TRADED, Line
-from desk.orders import Order, Sale, cost, pennies
+from desk.orders import BALANCED_WORD, Order, Sale, cost, pennies
+from desk.orders_size import FIVE_TIMES
 from desk.risk import AtRisk, Unrated
 
 LEDGER = "ledger.csv"
@@ -159,11 +160,15 @@ def _sizes(root: Path) -> dict[str, list[str]]:
 
 def rest(root: Path, order: Order) -> None:
     """A buy's stop level and the rate it was sized at ("<buy>-fx"), kept once as it goes: the
-    broker may lose the stop, and the rate prices the line's open risk (at_risk)."""
+    broker may lose the stop, and the rate prices the line's open risk (at_risk). A five-times
+    buy's leverage is kept too ("<buy>-five"): the broker's word of one working names no line."""
     name, kept = f"{order.order_id}-stop", levels(root)
     if name not in kept:
         fx = (f"{order.order_id}-fx", order.fx)
-        keep(root / STOPS, [LEVELS, *kept.items(), (name, order.stop), fx])
+        rows = [*kept.items(), (name, order.stop), fx]
+        if order.line.leverage >= FIVE_TIMES:
+            rows.append((f"{order.order_id}-five", Decimal(order.line.leverage)))
+        keep(root / STOPS, [LEVELS, *rows])
 
 
 def at_risk(
@@ -172,9 +177,11 @@ def at_risk(
     """THE POUNDS AT RISK OF EACH LINE THE DESK HOLDS, for a buy's open-risk cap (orders.gate,
     O236 (d)): held is the desk's shares (book.side), each line's at risk its shares x (the price
     of the desk's newest buy of it - the stop kept for that buy; none kept, nothing under it),
-    in pounds (_fx). None for a sale, which adds none, and for the zoo's and the incubation's
-    buys: each side its own room (his 22 Nov ruling), the cap is the desk's own book's."""
-    if isinstance(order, Sale) or kind(order.order_id) != "desk":
+    in pounds (_fx). None for a sale, which adds none, for the zoo's and the incubation's
+    buys: each side its own room (his 22 Nov ruling), the cap is the desk's own book's; and for
+    the holding's own buys (full_pounds), which the cap never sizes or refuses (his 29 Dec). A
+    line whose newest buy is the holding's is left out: its shares are no other buy's risk."""
+    if isinstance(order, Sale) or kind(order.order_id) != "desk" or order.full_pounds is not None:
         return None
     kept, rate = levels(root), pounds_per(root)
     buys = {f.symbol: f for f in fills(root) if f.quantity > 0 and kind(f.order_id) == "desk"}
@@ -182,6 +189,8 @@ def at_risk(
     risk = dict[str, Decimal | Unrated]()
     for symbol, shares in held.items():
         buy = buys.get(symbol)
+        if buy is not None and buy.order_id.split("-")[1:2] == [BALANCED_WORD]:
+            continue
         fx = _fx(buy, money.get(symbol, UNLISTED), kept, rate)
         if buy is None or isinstance(fx, Unrated):
             risk[symbol] = fx if isinstance(fx, Unrated) else Unrated(UNLISTED)

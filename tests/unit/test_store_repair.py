@@ -13,12 +13,25 @@ import pytest
 
 from desk import bars, store_repair
 from desk.bars import Source
+from desk.bars_form import entered
 from desk.lines import POLLED_LINES, POUND, Line, held
 from desk.store import Bar
 
 EWU = Line("EWU", "US", "USD", 1)
 #: ten weekdays from Monday 21 February 2005, the week EWU's old rows begin
 DAYS = [d for d in (date(2005, 2, 21) + timedelta(n) for n in range(14)) if d.weekday() < 5]
+
+
+def planted(
+    store: Path, line: Line, rows: Sequence[Bar], source: Source = Source.STOOQ_DAILY
+) -> None:
+    """Rows held from before the entry check, put straight into the history store."""
+    with bars.writing(store, source) as round_:
+        round_.days(line, [])
+    key = (line.venue, line.symbol, bars.DAILY)
+    with closing(sqlite3.connect(bars.files(store)[bars.DAILY])) as raw, raw:
+        put = [(*key, b.day.toordinal(), *entered(b), source.value) for b in rows]
+        raw.executemany("INSERT INTO bar VALUES (?,?,?,?,?,?,?,?,?,?)", put)
 
 
 def _bar(day: date, close: str) -> Bar:
@@ -188,10 +201,9 @@ def test_a_pound_lines_day_that_moves_by_the_days_pound_rate_is_named_a_dollar_d
     store = tmp_path / "bars.db"
     with bars.writing(store, Source.ARCHIVE) as round_:
         round_.days(POUND, [_bar(d, "1.5100") for d in days])
-    with bars.writing(store, Source.STOOQ_DAILY) as round_:
-        round_.days(dollars, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
-        round_.days(fifth, [_bar(d, "5.00" if n < 4 else "4.00") for n, d in enumerate(days)])
-        round_.days(usd, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+    planted(store, dollars, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+    planted(store, fifth, [_bar(d, "5.00" if n < 4 else "4.00") for n, d in enumerate(days)])
+    planted(store, usd, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
     assert store_repair.dollar_days(store, dollars) == (days[4],)
     assert store_repair.dollar_days(store, fifth) == ()
     assert store_repair.dollar_days(store, usd) == ()
@@ -208,10 +220,9 @@ def test_every_pound_line_in_the_store_is_scanned_for_dollar_days_and_only_those
     store = tmp_path / "bars.db"
     with bars.writing(store, Source.ARCHIVE) as round_:
         round_.days(POUND, [_bar(d, "1.5100") for d in days])
-    with bars.writing(store, Source.STOOQ_DAILY) as round_:
-        round_.days(dollars, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
-        round_.days(fifth, [_bar(d, "5.00" if n < 4 else "4.00") for n, d in enumerate(days)])
-        round_.days(usd, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+    planted(store, dollars, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+    planted(store, fifth, [_bar(d, "5.00" if n < 4 else "4.00") for n, d in enumerate(days)])
+    planted(store, usd, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
     assert store_repair.dollar_lines(store) == {("LSE", "IITU"): (days[4],)}
     assert store_repair.main(store, ["SCAN"], lambda *_: []) == 0
     assert capsys.readouterr().out == f"DOLLAR DAYS LSE IITU: {days[4]}\n"
@@ -236,9 +247,8 @@ def test_the_whole_store_scan_names_a_dollar_stretch_and_not_a_market_move_by_th
         "ICDU": lambda n: "5.0330" if n < 15 else "3.3331",
         "3TSL": lambda n: "6.04" if 3 <= n <= 5 else "4.00",
     }
-    with bars.writing(store, Source.STOOQ_DAILY) as round_:
-        for symbol, shape in shapes.items():
-            round_.days(held("LSE", symbol), [_bar(d, shape(n)) for n, d in enumerate(days)])
+    for symbol, shape in shapes.items():
+        planted(store, held("LSE", symbol), [_bar(d, shape(n)) for n, d in enumerate(days)])
     assert set(store_repair.dollar_lines(store)) == {("LSE", "IITU"), ("LSE", "IUSU")}
     assert store_repair.main(store, ["SCAN"], lambda *_: []) == 0
     told = sorted(line.split(":")[0] for line in capsys.readouterr().out.splitlines())
@@ -257,11 +267,10 @@ def test_a_pound_lines_stretch_kept_in_dollars_is_named_from_its_first_dollar_da
     store = tmp_path / "bars.db"
     with bars.writing(store, Source.ARCHIVE) as round_:
         round_.days(POUND, [_bar(d, "1.5100") for d in days])
-    with bars.writing(store, Source.STOOQ_DAILY) as round_:
-        round_.days(opens, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
-        round_.days(slips, [_bar(d, "6.04" if 3 <= n <= 5 else "4.00") for n, d in enumerate(days)])
-        round_.days(fifth, [_bar(d, "5.00" if n < 4 else "4.00") for n, d in enumerate(days)])
-        round_.days(usd, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+    planted(store, opens, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+    planted(store, slips, [_bar(d, "6.04" if 3 <= n <= 5 else "4.00") for n, d in enumerate(days)])
+    planted(store, fifth, [_bar(d, "5.00" if n < 4 else "4.00") for n, d in enumerate(days)])
+    planted(store, usd, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
     assert store_repair.dollar_stretches(store, opens) == ((days[0], days[3]),)
     assert store_repair.dollar_stretches(store, slips) == ((days[3], days[5]),)
     assert store_repair.dollar_stretches(store, fifth) == ()

@@ -1,26 +1,39 @@
 """tickets - A JUDGED STRATEGY'S PAPER TICKET ON THE DESK'S OWN ROAD (RB-388): after the desk's own
 orders each line wanted (ticket_answers) is bought, one share, and each no longer wanted, or
-overheld (day_hold), is sold. No second road: the incubation's side and limits (incubation.buy: two
-lines open, 250 pounds each), every buyer's refusals, the one send, gate, halts, kill switch, stop
-and ledger. An order's id is its session, strategy and line, so a day's ticket goes once."""
+overheld (day_hold), is sold. No second road: the incubation's side and limits (incubation.buy:
+MOST_OPEN lines open, 250 pounds each), every buyer's refusals, the one send, gate, halts, kill
+switch, stop and ledger. An order's id is its session, strategy and line, so a day's ticket goes
+once."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
+from functools import cache, partial
 from pathlib import Path
 
-from desk import book, incubation, trend
+from desk import book, day_parts, incubation, trend
 from desk import ticket_answers as answers
 from desk.book_parts import add
-from desk.broker import Broker
+from desk.broker import Broker, Pretend
 from desk.day_hold import overheld
 from desk.day_send import _answer, _holders, _send, refusal, sold_refusal
 from desk.halt import Blocker
 from desk.lines import Line
-from desk.orders import Leg, Refused, Sale, Settings, charges, order_id_of, pennies, traded_value
+from desk.orders import (
+    Aged,
+    Leg,
+    Refused,
+    Sale,
+    Settings,
+    charges,
+    order_id_of,
+    pennies,
+    traded_value,
+)
+from desk.risk import Restart
 from desk.store import Bar
 from desk.strategy import Action, Decision
 from desk.ticket_answers import BOARD_KEPT as BOARD_KEPT
@@ -69,15 +82,19 @@ def trade(
     sent: list[book.Sent],
     board: tuple[Handed | None, Settings, Mapping[str, Decimal] | None],
     market: Mapping[str, Sequence[Bar]] | None = None,
+    aged: Mapping[str, Aged] | None = None,
 ) -> None:
     """THE JUDGED STRATEGIES' ROUND, PAPER ONLY, after every other: sales, then each line wanted
-    and not held that is due. board: what was handed (None: unreadable), the room, live prices."""
+    and not held that is due. board: what was handed (None: unreadable), the room, live prices.
+    aged: how old each live price is, for the gate; a line with none is not asked."""
     given, room, live = board
     if given is None:
         return
     _sell(root, broker, told, due, archive, sent, given)
     stop = answers.stopped(root, given, told[0], room)
     by_symbol = trend.by_symbol(archive, market)
+    #: the desk's own buys' reckoning of a big fall (day_parts.restart), under the same room
+    back = cache(partial(day_parts.restart, root, room, told[0], by_symbol))
     for one in given.tickets:
         unfit = answers.unlike(root, given, one, told[0])
         for symbol in one.symbols:
@@ -95,8 +112,9 @@ def trade(
             no = no and (f"{name}: not sent, {no[0]}", no[1])
             no = no or refusal(root, name, line, book.positions(root), archive[line], by_symbol)
             no = no or sold_refusal(root, name, symbol, told[0], ("zoo", "inc", "desk"))
-            args = root, broker, told, own, line, price, sent, archive[line], one
-            answer = book.Sent(name, 0, *no) if no else _buy(*args)
+            args = root, broker, told, own, line, price, sent, archive[line], one, back
+            old = (aged or {}).get(symbol)
+            answer = book.Sent(name, 0, *no) if no else _buy(*args, old)
             book.chain(root, made, answer)
             sent.append(_answer(root, told[0], answer))
 
@@ -111,20 +129,34 @@ def _buy(
     round_: Sequence[book.Sent],
     bars: Sequence[Bar],
     one: Ticket,
+    back: Callable[[], Restart | str | None],
+    aged: Aged | None,
 ) -> book.Sent:
     """One share, sized and refused as an incubating rule's buy, through the one send and its gate
-    (a line of unknown trade is refused). Kept first, once an order, with its cost (SENT_ON)."""
+    (a line of unknown trade is refused). Kept first, once an order, with its cost (SENT_ON).
+    After a big fall it waits for his restart rule, as the desk's own buys do,
+    and its live price's age (aged) goes to the gate as theirs does."""
     plain = replace(own, strategy=own.strategy.removeprefix(book.INC))  #: buy puts INC before it
     try:
-        order = replace(incubation.buy(root, plain, line, *price), quantity=TICKET_SHARES)
+        close = one.fills_at == answers.FILL_MOMENTS[1]
+        if close and not isinstance(broker, Pretend):  #: desk.placing would send it at once
+            name = order_id_of(own)
+            why = f"{name}: not sent, this account cannot yet send an order for the close"
+            return book.Sent(name, 0, why, Blocker.GATE)
+        order = incubation.buy(root, plain, line, *price)
+        order = replace(order, quantity=TICKET_SHARES, at_close=close, aged=aged)
     except Refused as refused:
         return book.Sent(order_id_of(own), 0, str(refused), Blocker.GATE)
+    if isinstance(again := back(), str):
+        why = f"{order.order_id}: no buy after a big fall, {again}"
+        return book.Sent(order.order_id, 0, why, Blocker.GATE)
     kept = root / SENT_ON
     rows = kept.read_text(encoding="utf-8") if kept.exists() else ""  # bounded: a row an order
     if f"\n{order.order_id}," not in rows:
         cost = pennies(charges(line, Leg.BUY, TICKET_SHARES, price[0], price[1]).currency)
         add(kept, SENT_HEADER, [(order.order_id, one.strategy, one.tier, one.judged, cost)])
-    limits = incubation.standing(root, told[0]), None, None, round_, traded_value(bars, price[1])
+    stands = replace(incubation.standing(root, told[0]), restart=again)
+    limits = stands, None, None, round_, traded_value(bars, price[1])
     return _send(root, broker, order, incubation.SMALL, told[1], *limits)
 
 

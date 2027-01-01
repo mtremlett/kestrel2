@@ -156,20 +156,22 @@ def _refresh(
 def _keep_fallbacks(
     hot: Path, answers: Mapping[Line, object], first: Mapping[Line, object]
 ) -> None:
-    """Each line's newest archive day now held from a lower source, though the broker was asked
-    for it, kept with the broker's words (RB-1181: no fallback loses the broker's reason)."""
+    """Each archive day held from a lower source, though the broker was asked for its line, kept
+    with the broker's words (RB-1181): every day of a refused line, else the newest alone."""
     for line, ibkr in first.items():
         theirs = answers.get(line)
         if not isinstance(theirs, tuple) or not theirs:
             continue
-        day = theirs[-1].day
         try:
-            source = bars.by_day(hot, line).get(day)
+            held = bars.by_day(hot, line)
         except (LookupError, FileNotFoundError):  # a line never written holds nothing
             continue
-        if source is not None and source != bars.Source.IBKR:
-            said = ibkr.reason if isinstance(ibkr, Refused) else "it gave no bar for the day"
-            fallbacks.keep(hot, line, day, source, [f"ibkr: {said}"])
+        asked = theirs if isinstance(ibkr, Refused) else theirs[-1:]
+        said = ibkr.reason if isinstance(ibkr, Refused) else "it gave no bar for the day"
+        for bar in asked:
+            source = held.get(bar.day)
+            if source is not None and source != bars.Source.IBKR:
+                fallbacks.keep(hot, line, bar.day, source, [f"ibkr: {said}"])
 
 
 def _both(
@@ -429,9 +431,11 @@ def _weathered(home: Path) -> tuple[str, bool]:
         return f"weather: no {weather.INDEX} daily bars held, none recorded", False
     try:
         weather.main(home)
+        lacks = weather.blanks(home / weather.FOLDER)
     except (ValueError, KeyError, OSError) as why:  # told as a miss: the roll's copying stands
         return f"weather: the command failed, nothing recorded: {why!r}", True
-    return "weather: recorded the market weather of every day not yet held", False
+    said = "weather: recorded the market weather of every day not yet held"
+    return (f"{said}; {lacks}" if lacks else said), False
 
 
 def _fed(hot: Path, now: datetime) -> list[str]:

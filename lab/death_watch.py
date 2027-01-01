@@ -6,8 +6,9 @@ young trial is told only for what it has traded already. It sells nothing, sends
 moves no mark. All it writes is a stop: the hand-off (`judge_handoff`) asks `stopped`, and a
 strategy once past a line is kept with its day and why, and no program lifts it.
 
-A strategy that bought on its ticket, under `tickets.FRONT`, is told past its fall line alone, its
-account read before costs; the hand-off does NOT YET stop it. NOT YET JUDGED, and named
+What a strategy bought on its ticket, under `tickets.FRONT`, is an account of its own, stopped
+past its ticket's fall line alone, read before costs: that line is made at one share a line, wholly
+invested, in the dollar prices the strategy was judged in. NOT JUDGED, and named
 (`unjudged`): its cost, for one share of a London twin costs up to two thirds of itself and the
 line was made at the United States funds' prices; its turnover, for the first buy alone is a
 year's; and its likeness to the index, which a sound strategy passes by chance in its first month
@@ -147,35 +148,44 @@ def _against(root: Path, name: str, fills: Sequence[Fill], door: Door) -> list[s
     board = kill_board.kept(root, name)
     if board is None:
         return None
-    lines = kill_board.DeathFile(
-        name, board.fall.written, board.fall, board.cost, board.turnover, board.index
-    )
+    ticket = any(_on_ticket(f) for f in fills)
+    if (fall := board.ticket if ticket else board.fall) is None:
+        raise ValueError("no fall line at one share kept for it")
+    lines = kill_board.DeathFile(name, fall.written, fall, board.cost, board.turnover, board.index)
     paper = record(root, fills, door)
-    if any(_on_ticket(f) for f in fills):
+    if ticket:
         paper = replace(paper, costs=[], yearly_turnover=0.0, moves=[], index_moves=[])
     return list(kill_board.lines_broken(lines, paper))
 
 
 def _bought(
-    root: Path, names: Iterable[str], door: Door, on_tickets: bool = True
-) -> Iterator[tuple[str, list[str] | None | Exception]]:
+    root: Path, names: Iterable[str], door: Door
+) -> Iterator[tuple[str, bool, list[str] | None | Exception]]:
     """THE ONE READING: each named strategy that has bought on paper, against its own lines;
-    one's fault is given as its own and ends no other's. Its tickets' buys only if `on_tickets`."""
+    one's fault is given as its own and ends no other's. Its tickets' buys are an account apart,
+    so that its other buys keep all four lines; the flag says which."""
     for name in sorted(names):
-        fills = [f for f in filled(root, name) if on_tickets or not _on_ticket(f)]
-        if any(f.quantity > 0 for f in fills):
-            yield name, batch.attempt(partial(_against, root, name, fills, door))
+        for ticket in (False, True):
+            fills = [f for f in filled(root, name) if _on_ticket(f) is ticket]
+            if any(f.quantity > 0 for f in fills):
+                got = batch.attempt(partial(_against, root, name, fills, door))
+                yield name, ticket, got
+
+
+def ticket_buyers(root: Path, names: Iterable[str]) -> list[str]:
+    """Each named strategy that has bought on its own ticket."""
+    bought = {strategy_of(f.order_id) for f in book.fills(root) if f.quantity > 0}
+    return [n for n in sorted(names) if tickets.FRONT + tickets.said(n) in bought]
 
 
 def unjudged(root: Path, names: Iterable[str]) -> list[str]:
-    """Each named strategy that bought on its own ticket, said so: only its fall line is
-    read, and nothing stops it yet."""
-    bought = {strategy_of(f.order_id) for f in book.fills(root) if f.quantity > 0}
+    """Each named strategy that bought on its own ticket, said so, with what stops those buys and
+    what is not judged."""
     return [
-        f"{name}: bought on its ticket, and no death line stops those buys yet: the nightly note "
-        "reads its fall line alone, before costs"
-        for name in sorted(names)
-        if tickets.FRONT + tickets.said(name) in bought
+        f"{name}: bought on its ticket: its fall line at one share stops those buys, read before "
+        "costs and made in the dollar prices it was judged on, so the pound's own move is not in "
+        "it; their cost, turnover and likeness to the index are not judged"
+        for name in ticket_buyers(root, names)
     ]
 
 
@@ -183,31 +193,34 @@ def told(root: Path, names: Iterable[str], door: Door) -> list[str]:
     """What the nightly note says of each: a line broken, no lines kept, or why not judged."""
     names = tuple(names)
     said = unjudged(root, names)
-    for name, got in _bought(root, names, door):
+    for name, _, got in _bought(root, names, door):
         if isinstance(got, Exception):
             said.append(f"{name}: not set beside its death lines: {got}")
         elif got is None:
             said.append(f"{name}: no death lines kept for it, so its paper trial is not judged")
         else:
             said.extend(got)
-    return said
+    return list(dict.fromkeys(said))  #: its two accounts may say the same
 
 
 def stopped(
     root: Path, names: Iterable[str], door: Door, day: date
-) -> tuple[dict[str, str], dict[str, str]]:
-    """Every strategy stopped, tonight or before, with the words of its stop; and each that could
-    not be judged tonight, with why. A stop is kept on `day` and never read again. A ticket's own
-    buys stop nothing yet (`unjudged`)."""
+) -> tuple[dict[str, str], dict[str, str], dict[str, str]]:
+    """Every strategy stopped, tonight or before, with the words of its stop; each whose other buys
+    could not be judged tonight, with why; and each whose tickets' buys could not. A stop is kept
+    on `day` and never read again."""
     file = root / DEATH_STOPS
     kept: dict[str, dict[str, str]] = {}
     if file.exists():
         kept = json.loads(file.read_text(encoding="utf-8"))  # bounded: a row a stop
-    unread = dict[str, str]()
-    for name, got in _bought(root, set(names) - set(kept), door, on_tickets=False):
-        if isinstance(got, Exception):
+    unread, doubted = dict[str, str](), dict[str, str]()
+    for name, ticket, got in _bought(root, set(names) - set(kept), door):
+        if isinstance(got, Exception) and ticket:
+            doubted[name] = f"nothing bought, its ticket's buys not set beside their line: {got}"
+        elif isinstance(got, Exception):
             unread[name] = f"not stopped, not set beside its death lines: {got}"
         elif got:
             kept[name] = {"day": day.isoformat(), "why": "; ".join(got)}
             _keep(file, json.dumps(kept, indent=1))
-    return {n: f"stopped on {k['day']}: {k['why']}" for n, k in kept.items()}, unread
+    stops = {n: f"stopped on {k['day']}: {k['why']}" for n, k in kept.items()}
+    return stops, unread, doubted

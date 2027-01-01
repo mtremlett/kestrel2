@@ -27,7 +27,7 @@ from lab.cell import Cell, Record
 
 CLOCK = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
 BOOK = {VUSA: EDGE, ISF: NOISE}
-RULES = ("breakout_20_10", "trend_50_200")
+RULES = ("breakout_20_10", "williams_r")
 TODO = [Cell(rule, line, ladder.START, ladder.END) for rule in RULES for line in BOOK]
 
 

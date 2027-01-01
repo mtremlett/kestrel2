@@ -22,13 +22,15 @@ from pathlib import Path
 from typing import Any
 
 from desk import bars_read
-from desk.bars_form import HOLDING, entered, marked, restated, unlifted
-from desk.bars_parts import CLOSES, OTHERS, drifted, far_off, named
+from desk.bars_form import HOLDING, Key, entered, form, marked, restated, unlifted
+from desk.bars_outnumbered import withdraw
+from desk.bars_parts import CLOSES, OTHERS, Written, drifted, far_off, named, over_given
 from desk.bars_parts import READ as READ
 from desk.bars_parts import StoreWait as StoreWait
 from desk.bars_parts import checked as checked
 from desk.bars_parts import holder as holder
 from desk.bars_parts import holding as holding
+from desk.bars_pound import in_dollars
 from desk.bars_read import HISTORY as HISTORY
 from desk.bars_read import LIVE as LIVE
 from desk.bars_read import OFF_IBKR as OFF_IBKR
@@ -194,18 +196,31 @@ class Round:
         return landed + given - len(rows)
 
     def _in_unit(
-        self, held: sqlite3.Connection, line: Line, key: tuple[str, ...], given: list[Any]
+        self, held: sqlite3.Connection, line: Line, key: Key, given: list[Any]
     ) -> list[Any]:
-        """The daily bars whose close is not over three times, nor under a third, of every day
-        held either side of them; the others are named in `astray`, never kept. A recorded split,
-        move or change of quote, and a day with no neighbour held, are not judged."""
+        """The daily bars whose close is not over three times, nor under a third, of the days
+        held either side: the others are named in `astray`, never kept. A recorded split, move or
+        change of quote, and a day with no neighbour held, are not judged."""
         kept: list[Any] = []
         known = {d for d, _ in line.splits} | {d for d, _ in line.real_moves} | line.requoted
-        order = sorted((at, b.close, b.day in known) for at, b in given)
+        order = Written(sorted((at, b.close, b.day in known) for at, b in given))
         ats = frozenset(at for at, _ in given)
+        units = [
+            (at, Decimal(form(close)), excused)
+            for at, close, excused in order
+            if excused or not over_given(order, at, close)
+        ]
+        self.astray += withdraw(held, line, key, self._source, units)
+        dollars = in_dollars(held, line, key, self._source, units)
         for at, bar in given:
             row = held.execute(HOLDING, (*key, at, at)).fetchone()
             why, again = judged(held, line, key, at, bar, self._source, ats, order, row)
+            if not why and at in dollars and bar.day not in known:
+                why = (
+                    f"{line.symbol} on {line.venue}: {bar.day} from {self._source.value} is in"
+                    " dollars, or in doubt by the pound's own rate: not kept"
+                )
+                again = row is not None and form(Decimal(row[4])) == form(bar.close)
             if not why:
                 kept.append((at, bar))
                 continue
@@ -214,9 +229,7 @@ class Round:
         return kept
 
     @staticmethod
-    def _landed(
-        held: sqlite3.Connection, put: str, key: tuple[str, ...], rows: list[Any], mark: bool
-    ) -> int:
+    def _landed(held: sqlite3.Connection, put: str, key: Key, rows: list[Any], mark: bool) -> int:
         """How many rows landed; in the short database (mark) each day a row landed in is
         marked changed, the day the roll copies (keeper_live.roll), never a date guessed."""
         if not mark:
@@ -240,13 +253,12 @@ class Round:
         restored: Iterable[date] = (),
         over_broker: Iterable[date] = (),
     ) -> None:
-        """A line's daily bars from this source, joined by day into what the store holds, and
-        none held is ever deleted (B3): a fresh source's bar takes the day of another's, the old
-        value kept in `correction` if it differs. A day in `withdrawn` was judged untrue: its row
-        stays, marked, unread until a bar of the broker's for it lands, or another source's with
-        other prices or volume than held (the same answer again leaves the mark), or it is
-        `restored`: its mark lifted, its bar and source as held. A day given twice is refused.
-        The archive takes a day of the broker's only when named in `over_broker`."""
+        """A line's daily bars from this source, joined by day into what the store holds; none held
+        is ever deleted (B3): a fresh source's bar takes a day's place, the old value kept in
+        `correction` if it differs. A day in `withdrawn` was judged untrue: its row stays, marked,
+        until a broker's bar or another source's other prices lands (the same answer leaves the
+        mark). `restored` lifts its mark, bar and source as held. A day given twice is refused;
+        the archive takes a broker day only when named in `over_broker`."""
         if not self._source.fresh:
             raise ValueError(f"{self._source.value} is no fresh source: it restates nothing")
         over = {day.toordinal() for day in over_broker}

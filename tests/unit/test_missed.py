@@ -1,5 +1,6 @@
 """The signals the desk did not take, with what their lines did after (R-PAPER-41, MSG-13)."""
 
+import ast
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -62,9 +63,8 @@ def test_a_refused_signal_whose_line_has_no_bar_after_its_session_is_left_out(
 def test_the_weeks_refused_signals_are_counted_by_rule_with_how_each_rules_lines_then_did(
     tmp_path: Path,
 ) -> None:
-    """Two buys the gate refused (+10% and +30%) and one refused for no bar (-10%): each rule
-    has its count and average move, and the one that is a data fault is named as that. A signal
-    with no later bar is still counted, and said to be outside its rule's average."""
+    """Two buys the gate refused (+10% and +30%) and one refused for want of a price (-10%):
+    the list of missed signals gives each rule its count and average move."""
     for oid, symbol, blocker in (
         ("a", "A", Blocker.GATE),
         ("b", "B", Blocker.GATE),
@@ -75,14 +75,37 @@ def test_the_weeks_refused_signals_are_counted_by_rule_with_how_each_rules_lines
         Line(s, "LSE", "GBP", 1): [_bar(MON, "10"), _bar(FRI, c)]
         for s, c in (("A", "11"), ("B", "13"), ("C", "9"))
     }
-    told = missed.by_rule(tmp_path, (TUE,), archive, FRI)
-    assert told == (
-        "UNREAD (a data fault): 1 refused, their lines then moved -10.0%",
-        "GATE: 2 refused, their lines then moved +20.0%",
-    )
-    _signal(tmp_path, "d", "GONE", TUE, "10", Sent("d", 0, "no", Blocker.GATE, 5))
-    _signal(tmp_path, "e", "GONE", TUE, "10", Sent("e", 0, "no", Blocker.HALT))
-    assert missed.by_rule(tmp_path, (TUE,), archive, FRI)[1:] == (
-        "HALT: 1 refused, no later bar to measure",
-        "GATE: 3 refused, their lines then moved +20.0% (2 of 3 measured)",
-    )
+    moves: dict[Blocker, list[Decimal]] = {}
+    for m in missed.missed(tmp_path, TUE, archive, FRI):
+        moves.setdefault(m.blocker, []).append(m.move)
+    assert {rule: (len(got), sum(got) / len(got)) for rule, got in moves.items()} == {
+        Blocker.GATE: (2, Decimal(20)),
+        Blocker.UNREAD: (1, Decimal(-10)),
+    }
+
+
+def test_every_part_of_the_missed_signals_is_asked_for_by_the_desk_or_the_lab() -> None:
+    """Each function the module offers is called by a module of the desk or the lab, never by a
+    test alone; the proof a ticked card names keeps its name (Part of RB-1208)."""
+    home = Path(missed.__file__)
+    code = home.read_text(encoding="utf-8")
+    offered = {
+        part.name
+        for part in ast.parse(code).body
+        if isinstance(part, ast.FunctionDef) and not part.name.startswith("_")
+    }
+    root = home.parents[1]
+    others = [p for name in ("desk", "lab") for p in (root / name).rglob("*.py") if p != home]
+    asked = {
+        part.attr
+        for path in others
+        for part in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(part, ast.Attribute)
+        and isinstance(part.value, ast.Name)
+        and part.value.id == "missed"
+    }
+    assert "missed" in offered
+    assert offered - asked == set(), "offered by the missed signals, asked for by no module"
+    assert len(code.splitlines()) <= 68
+    old = "test_the_weeks_refused_signals_are_counted_by_rule_with_how_each_rules_lines_then_did"
+    assert f"def {old}(" in Path(__file__).read_text(encoding="utf-8")

@@ -62,9 +62,22 @@ def message(one: One, age: tuple[str, str]) -> str:
 def _short(one: One, stop: Decimal, facts: list[str]) -> str:
     """The stop that counts and his own, in one short line."""
     own = facts[1].removeprefix("Your own stop: ").removesuffix(".")
-    lose = (one.seen.price - stop) * one.seen.held.shares  #: store prices are pounds, any unit
-    cost = f", losing £{lose:,.2f} from the price" if lose > 0 else ""
+    cost = _sums(one, stop, "")
     return f"Stop {shown(stop, one.seen.held.unit)}{cost}; yours {own}."
+
+
+def _sums(one: One, stop: Decimal, whole: str) -> str:
+    """What a sale at the stop loses from today's price, and brings against what he paid; a price
+    under the stop sells at the price. One sum serves where today's price is what he paid."""
+    price, held = one.seen.price, one.seen.held
+    lose = (price - stop) * held.shares  #: store prices are pounds in every unit
+    told = f", losing £{lose:,.2f} from the price{whole}" if lose > 0 else ""
+    if told and price == held.cost:
+        return told
+    made = round((min(stop, price) - held.cost) * held.shares, 2)
+    if not made:
+        return f"{told}, what you paid"
+    return f"{told}, £{abs(made):,.2f} {'more' if made > 0 else 'less'} than you paid"
 
 
 def _happened(events: Sequence[tuple[datetime, str]], at: datetime) -> list[str]:
@@ -101,8 +114,7 @@ def _facts(one: One) -> list[str]:
     out = []
     if now.stop is not None:
         kind = "trailing the price since its gap up" if now.trails else "the agreed one"
-        lose = (s.price - now.stop) * s.held.shares  #: store prices are pounds in every unit
-        cost = f", losing £{lose:,.2f} from the price if it sold all held" if lose > 0 else ""
+        cost = _sums(one, now.stop, " if it sold all held")
         out.append(f"Its stop: {shown(now.stop, unit)}, {kind}{cost}.")
     if s.stops is None:
         own = "cannot be read from here"

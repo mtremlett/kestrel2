@@ -17,8 +17,13 @@ from desk.command import EVERY  #: how often the runner asks the desk for a step
 from desk.day_parts import records
 from desk.running_notes import VENUES, Desk
 
+PARKING = running.LINES_PARKED.split("{}")[1]  #: the words of its message parking lines
 GATE_FAULTS = 15  #: the faults of December's eighteen the A-GATE asks the rehearsals to live
 _STEP = "tests/unit/test_running"  #: where the scenes of the desk's own step stand
+_DARK = (  #: the zoo's order with no gateway to take it, lived both ways the link is lost
+    "tests/unit/test_rehearse_december_zoo.py::test_a_zoo_order_the_gateway_cannot_take_is_"
+    "told_and_goes_at_the_next_round"
+)
 _LEDGER = (  #: one scene lives both ledger faults, 7 and 10
     "tests/unit/test_rehearse_december_ledger.py::test_a_ledger_sold_short_and_a_day_with_no_"
     "profit_are_told_and_the_other_line_still_trades"
@@ -33,6 +38,14 @@ _NO_BAR = f"{_FIVE}a_line_with_no_bar_is_named_and_a_read_that_times_out_costs_o
 _UNBOOKED = f"{_FIVE}an_order_tests_unbooked_shares_are_booked_once_over_three_mornings"
 _ZOO = f"{_FIVE}a_zoo_rule_with_no_fresh_bar_says_it_judged_none"
 _INDEX = f"{_FIVE}an_index_far_under_its_average_refuses_no_daily_buy_of_the_desks"
+_PENCE = (
+    "tests/unit/test_rehearse_december_prices.py::test_a_close_told_in_pence_is_no_false_red_"
+    "and_a_store_a_hundred_times_out_still_is_red"
+)
+_SESSION = (
+    "tests/unit/test_rehearse_december_prices.py::test_prices_are_collected_for_the_session_"
+    "just_ended_and_the_monday_check_reads_them"
+)
 
 
 @dataclass(frozen=True)
@@ -45,7 +58,7 @@ class Fault:
 
 
 DECEMBER = (
-    Fault(1, "1 Dec: a zoo order failed, the gateway unable to connect"),
+    Fault(1, "1 Dec: a zoo order failed, the gateway unable to connect", _DARK),
     Fault(2, "4 Dec: two stops on one line stopped the rounds", _STOPS),
     Fault(
         3,
@@ -65,7 +78,7 @@ DECEMBER = (
     ),
     Fault(9, "16 to 18 Dec: unbooked order-test shares left three mornings not clean", _UNBOOKED),
     Fault(10, "18 to 21 Dec: the loss limit could not be judged after a withheld day", _LEDGER),
-    Fault(11, "21 Dec: a price check went falsely red, pence set against pounds"),
+    Fault(11, "21 Dec: a price check went falsely red, pence set against pounds", _PENCE),
     Fault(
         12,
         "21 Dec: a sale was accepted and never filled, and London's order tests stopped",
@@ -79,7 +92,7 @@ DECEMBER = (
         "tests/unit/test_rehearse.py::test_a_rehearsal_counts_the_rounds_lost_while_the_"
         "price_store_is_locked_and_the_market_open",
     ),
-    Fault(15, "22 Dec: prices were collected for the wrong session"),
+    Fault(15, "22 Dec: prices were collected for the wrong session", _SESSION),
     Fault(
         16,
         "22 Dec: one undelivered phone message failed a round",
@@ -107,6 +120,7 @@ class Lived:
     told: tuple[str, ...]  #: every message the desk sent him in the stretch, in order
     booked: dict[str, int]  #: the shares its book holds by line once the stretch is over
     stopped: tuple[str, ...]  #: the reason of each halt the desk's record holds in force at the end
+    parked: tuple[str, ...]  #: the messages of told that park lines, whole
     uncounted: str  #: why the start's day did not count, or that it has no record; "" if it counts
 
     @property
@@ -141,8 +155,8 @@ def lived(desk: Desk, start: datetime, end: datetime) -> Lived:
     stopped = tuple(h.why for h in halt.in_force(desk.root))
     counts = bool(kept) and kept[-1].counts
     why = day_told.lost(desk.root, kept[-1]) if kept else f"{start:%a %d %b} has no record"
-    held = positions(desk.root)
-    return Lived(steps, tuple(faults), sent, counts, tuple(told), held, stopped, why)
+    held, parked = positions(desk.root), tuple(w for w in told if PARKING in w)
+    return Lived(steps, tuple(faults), sent, counts, tuple(told), held, stopped, parked, why)
 
 
 def main() -> int:

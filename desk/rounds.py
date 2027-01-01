@@ -8,8 +8,8 @@ from __future__ import annotations
 import csv
 import re
 from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import replace
 from datetime import date, datetime
-from decimal import Decimal
 from functools import partial
 from pathlib import Path
 from typing import TypeVar
@@ -17,7 +17,6 @@ from typing import TypeVar
 from desk import (
     balanced,
     bar_rounds,
-    bars,
     book,
     conformance_tape,
     day,
@@ -31,6 +30,7 @@ from desk import (
     watch,
 )
 from desk.bar_rounds import _fit as _fit
+from desk.bar_rounds import _live as _live
 from desk.lines import TRADED, YARDSTICK, Line
 from desk.orders import is_zoo
 from desk.running_notes import (
@@ -121,21 +121,6 @@ def _again(root: Path, now: datetime, seen: watch.Look | None) -> dict[str, set[
     return out
 
 
-def _live(hot: Path, lines: Collection[Line], now: datetime) -> dict[str, Decimal]:
-    """Each line's live price (R-MONEY-74): the close of its latest five-minute bar of today's
-    session in the fast store, so a gap-down open is sized and stopped by it. A line the store
-    never held, or with no bar yet today, has none."""
-    out = dict[str, Decimal]()
-    for line in lines:
-        try:
-            held = bars.five(hot, line, venues.hours(line.venue, now.date()).open, now)
-        except LookupError:  # the store never held this line: no live price, never a guess
-            continue
-        if ended := [b for b in held if b.start + watch.BAR <= now]:  #: never one still forming
-            out[line.symbol] = ended[-1].close
-    return out
-
-
 def _trade(
     desk: Desk,
     broker: placing.Paper,
@@ -146,14 +131,16 @@ def _trade(
     market: Mapping[str, Sequence[Bar]] | None = None,
     judged: list[day.Judged] | None = None,
 ) -> Sequence[book.Sent]:
-    """The money path's day on the saved bars, each line's live price handed to it (R-MONEY-74),
+    """The money path's day on the saved bars, each line's live price and its age handed to it,
     the rules the INCUBATE file names (incubation.handed; no file: none, the switch off) and the
-    strategies the KILLED file names (_killed: none buys; a name no rule bears is told)."""
-    today, live, root = now.date(), _live(desk.hot, saved, now), desk.root
+    strategies the KILLED file names (_killed: none buys, incubating or not; a name no
+    rule bears is told)."""
+    today, root, (live, aged) = now.date(), desk.root, _live(desk.hot, saved, now)
     rates, held_back = desk.rates(today), "no strategy is held back as killed this round"
     on, after = incubation.INCUBATE_ON, "nothing incubates today"
     incubating = _read(root, tell, on, incubation.handed, tuple[incubation.Incubated, ...](), after)
     killed = _read(root, tell, KILLED_ON, _killed, frozenset[str](), held_back)
+    incubating = tuple(replace(one, killed=one.name in killed) for one in incubating)
     on, after = tickets.TICKETS_ON, "no judged strategy trades this round"
     handed = _read(root, tell, on, tickets.handed, None, after)
     if stray := sorted(killed - incubation.rules().keys()):  #: misnamed: told, the rest held back
@@ -175,6 +162,7 @@ def _trade(
         market=market,
         judged=judged,
         handed=handed,
+        aged=aged,
     )
 
 
@@ -254,14 +242,30 @@ def _round(
     only: Collection[str] = (),
     step: list[book.Sent] | None = None,
 ) -> None:
+    """A venue's round (_orders), or with only RESTOP its pass over the stops (_stops); then each
+    sale it sent on a stale price is told, even when the round failed after it. step is the desk
+    step's one round list (R-RUNNER-576)."""
+    placed = [] if step is None else step
+    with bar_rounds.stale_told(desk, now, placed):
+        if set(only) == {RESTOP}:
+            _stops(desk, broker, venue, now, placed)
+        else:
+            _orders(desk, broker, venue, now, only, placed)
+
+
+def _orders(
+    desk: Desk,
+    broker: placing.Paper,
+    venue: str,
+    now: datetime,
+    only: Collection[str],
+    placed: list[book.Sent],
+) -> None:
     """A venue's orders for today, by the money path's own day, on the bars saved before today;
     the round goes on the record with the answer to each order. A line parked by the store, or
     with no bar of the session before, is left out and named. Then each held line's stop is
-    moved to 10% under its fill once (restop). A desk that dies in it runs it again. step is the
-    desk step's one round list (R-RUNNER-576), handed to day.trade."""
-    if set(only) == {RESTOP}:
-        _stops(desk, broker, venue, now, [] if step is None else step)
-        return
+    moved to 10% under its fill once (restop). A desk that dies in it runs it again. placed is the
+    step's orders, handed to day.trade: the one cap."""
     today = now.date()
     kept = desk.held(today)
     whole, out, last = _fit(kept, venue, today)  #: every held line's stop is judged by `whole`
@@ -270,8 +274,7 @@ def _round(
     out = [] if only else out  #: the round again: just the lines whose orders the desk cancelled
     tell = partial(_note, desk.root, now)  #: told at his next step until delivered
     judged = list[day.Judged]()
-    sent = _trade(desk, broker, saved, now, tell, step, market, judged)
-    placed = list(sent) if step is None else step  #: the step's orders: the one cap
+    sent = _trade(desk, broker, saved, now, tell, placed, market, judged)
     sent = (*sent, *_four(desk, broker, saved, (now, "" if only else venue), placed))
     #: each held line's stop under its fill (R-RUNNER-220), then its thirds at 1R and 2R
     stops = bar_rounds._restop(desk, broker, venue, now, whole, last, placed, tell)

@@ -190,7 +190,7 @@ DRILLED = dict.fromkeys(("go flat", "restart", "lost broker link", "restore a ba
 
 def test_the_a_gate_is_told_as_criteria_met_of_six_and_first_light_meets_only_its_own() -> None:
     """The A-GATE's six criteria (G2): each measured one is met by its own record and by no other,
-    an unmeasured one never is, and his signature never is."""
+    and one whose record was not read never is."""
     none = feasibility.gate(Streak(3, date(2026, 12, 23)), {}, 15, TODAY, UNJUDGED)
     lit = feasibility.gate(Streak(10, None), {}, 15, TODAY, UNJUDGED)
     sixty = feasibility.gate(Streak(10, None, 60, 60, True), {}, 15, TODAY, UNJUDGED)
@@ -288,13 +288,15 @@ def test_criterion_four_refuses_a_range_written_after_the_sessions_began(
     def cost(data: Path, verdict: str) -> None:
         path = data / feasibility.POT_COST
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"verdict": verdict}), encoding="utf-8")
+        kept = {"verdict": verdict, "through": str(first + timedelta(69))}
+        path.write_text(json.dumps(kept), encoding="utf-8")
 
     def short(data: Path, why: str) -> bool:
         told = feasibility.gate_now(data, today).criteria[3]
         return not told.met and why in told.why.partition("; wanting ")[2]
 
     low, high, begun = Decimal(0), Decimal("0.6"), first + timedelta(10)
+    judge_pot.freeze(tmp_path, ["one"], first)
     kept(11)
     with pytest.raises(ValueError, match="session"):
         feasibility.write_range(tmp_path, low, high, begun)
@@ -317,6 +319,7 @@ def test_criterion_four_refuses_a_range_written_after_the_sessions_began(
         kept(70, wrong)
         assert short(tmp_path, "a gain inside the range")
     late = tmp_path / "late"
+    judge_pot.freeze(late, ["one"], first)
     cost(late, "within")
     kept(10)
     feasibility.write_range(late, low, high, begun)

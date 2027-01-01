@@ -6,10 +6,12 @@ from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
+
 from desk import bars, fallbacks, history, venues
 from desk.lines import Line
 from desk.store import Answer, Bar, Refused
-from lab import universe, universe_broker
+from lab import night_final, universe, universe_broker
 
 DAY = date(2026, 11, 13)
 HELD, UNHEARD = universe.SP500[:2]
@@ -133,3 +135,53 @@ def test_the_retry_asks_only_in_what_the_first_pass_left_and_reaches_the_unheard
     assert not asked and not kept, "no asking time left: nothing is asked"
     universe_broker.retried(DAY, top, broker, lambda ln, _: kept.append(ln), 60.0)
     assert kept == [HELD], "a line never heard is asked again"
+
+
+def test_the_night_asks_the_tickets_own_lines_first_and_says_they_are_final(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A desk line listed last is asked, kept and said final before any other line is asked;
+    one with no bar for the last session, or parked for an earlier one, is said not to be."""
+    listed = {line.symbol: line for line in universe.SP500}
+    other, mine = universe.SP500[0], listed["AAPL"]
+    monkeypatch.setattr(night_final, "TICKET_LINES", {("AAPL", "US"): mine})  # no other
+    printed: list[str] = []
+    before_other: list[tuple[str, bool]] = []
+    answers = {line: _bars(line, DAY, 100) for line in (other, mine)}
+
+    def seen(line: Line) -> None:
+        printed.append(capsys.readouterr().out)
+        if line == other:
+            try:
+                held = bool(_sources(tmp_path, mine))
+            except FileNotFoundError:
+                held = False
+            before_other.append(("".join(printed), held))
+
+    def broker(lines: Sequence[Line], _day: date) -> dict[Line, Answer]:
+        for line in lines:
+            seen(line)
+        return {line: answers[line] for line in lines}
+
+    def archive(line: Line, _day: date) -> tuple[Bar, ...]:
+        seen(line)
+        return answers.get(line, _bars(line, DAY, 100))
+
+    universe.nightly(tmp_path, DAY, (other, mine), archive, broker=broker)
+    said, kept = before_other[0]
+    assert kept, "the desk's own line is kept before any other line is asked"
+    assert "tickets' lines final: 1 of 2 lines of the night\n" in said
+    unfinished = "tickets' lines final: 0 of 2 lines of the night; not final: AAPL"
+    whole = answers[mine]
+    for lost, cut in (("last", whole[:-1]), ("earlier", whole[:-4] + whole[-3:])):
+        answers[mine] = cut
+        printed.clear()
+        before_other.clear()
+        universe.nightly(tmp_path / lost, DAY, (other, mine), archive, broker=broker)
+        assert unfinished in before_other[0][0], f"the {lost} session missing"
+
+
+def test_the_broad_funds_and_their_london_twins_are_tickets_lines() -> None:
+    """A fund the desk only reads for its rules, and its London twin, are among the first."""
+    broad = [ln for ln in universe.UNIVERSE if ln.symbol in ("VTI", "CMOD")]
+    assert {ln.symbol for ln in universe_broker.tickets((HELD, *broad))} == {"VTI", "CMOD"}

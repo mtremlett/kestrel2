@@ -7,7 +7,6 @@ other lane's pull request touches these lines. Held to a size a session reads wh
 settled entries into one short summary entry; git keeps every word.
 
 ## Decisions
-
 ### 2026-11-13 — the paper account is read, never written, and only if it is a paper one
 
 **Decided**, by the lane as the desk's mentor (no one watching), for the first box of its
@@ -38,9 +37,8 @@ gateway four things and no others: a greeting, a start, and two questions.
   book. Every order resting at the broker is a difference, whoever placed it, the desk's
   own client included: the desk rests none on paper yet. When the desk's own stops rest
   there (the next box), the check must be taught to know them, and only them.
-- *What the check gives back.* The differences, in words (`paper.differences`,
-  `paper.mismatches`); none means quiet. It was first called "quiet", which a caller could
-  read backwards and trade exactly when the account was not; the review caught the name.
+- *What the check gives back.* The differences in words, none meaning quiet: a bare
+  "quiet" could be read backwards and trade when the account was not (the review's catch).
 - *The gateway's news.* It sends notices that its price feeds are up or down, which this
   door does not use: those nine codes are passed over. Any other notice or error (the
   client id taken, the link to the broker lost) stops the reading, as does a kind of message
@@ -68,7 +66,6 @@ other order, and reading the connection as text). One lesson for every lane's br
 break written less than a second after the last, to a file of the same size, can run the
 old code from Python's cache and report the wrong result; the breaks were run again with
 the cache off before these numbers were written.
-
 ### 2026-11-13 — each line as the broker lists it: asked each time, pence and pounds, and a line it does not list
 
 **Decided**, by the lane as the desk's mentor (no one watching), for the next box of its
@@ -166,7 +163,6 @@ band taken to begin just above its edge, which differs only on a rule whose edge
 step below it, and none of the twelve real rules is; a pairing check behind a length check
 that already forces it; and two that pick the last of exactly one. The fifth adds New York
 to the US exchanges, which no test forbids: adding an exchange is a deliberate edit.
-
 ### 2026-11-13 — the paper lane's book ordered: read-only first, placing last, one new module per box
 
 Options and choices (from #68):
@@ -407,10 +403,7 @@ Options: `move_stop`; `restop`, matching the pretend broker already in flight (#
 
 Options: by ref prefix; by client id (rejected, the held stops are the desk's client too). Chosen the id at the start; the rehearsal beside a held account is GO only if holdings and working orders are as found.
 
-### 2026-11-17 — conformance restores its client for the run (R-RUNNER-256, #623)
-
-The leak was fixed at the source with try/finally; `history.py` and `live.py` set the client the same way but run as their own processes, so the claim was left narrow (superseded by the Door, #651).
-
+### 2026-11-17 — conformance restores its client for the run by try/finally (R-RUNNER-256, #623; the Door, #651, since)
 ### 2026-11-17 — the pretend rests a stop when the real one rested (paper-conformance, #610)
 
 Options: change `Pretend` for LSE lines; price the pretend side from the real result as #512 does. Chosen the latter, smaller and already the pattern.
@@ -655,11 +648,9 @@ Options: a default collect for `recover` (a caller could forget it and a gapped 
 ### 2026-11-29 — the seven-days test is renamed, not duplicated (#2550)
 The box paper-supervised waited on its own named test, not on more code: the ledger test (seven days counted from the ledger, the Gateway login no break, a dead desk proves nothing) already existed. Options: add a second test (rejected: test-line ceiling); rename the existing one to the box's check name (taken). No behaviour change; the real seven days run on the PC.
 
-### 2026-11-29 — a side's client id is the desk's plus one (#2606)
-Options: a new named constant in `desk/paper.py` (outside the card's claim) or the desk's id plus one, as `paper.stops_of` and its test already do. Plus one chosen; R-PAPER-47 asks for the one named constant. Known risk: 223 is also `conformance.CLIENT`.
-
-### 2026-11-29 — the zoo's stops rest under client id 224 (#2640)
-Options: move conformance's id instead (rejected: it is pinned in clearance and its folder); 224 as the free id beside 222 desk, 223 conformance, 225 history, 226 live (chosen, one owned constant `paper.ZOO_CLIENT`). Supersedes the 2026-11-29 desk-plus-one entry. Remains: no production code rests a zoo stop under 224 yet; R-PAPER-48.
+### 2026-11-29 — the zoo's stops rest under client id 224 (#2640, over #2606's desk plus one)
+224 is free beside 222 desk, 223 conformance, 225 history, 226 live (`paper.ZOO_CLIENT`); moving
+conformance's id was rejected (pinned in clearance and its folder).
 
 ### 2026-11-29 — the rehearsal's stop is a typed third tuple element (#2666)
 Options: a third element of `command._live`'s result (smallest change, chosen) or a new result class (rejected: more code). `_tally` no longer finds a stop by matching " stopped, " in text. Remains: the FAILURE_PATTERNS twin, R-PAPER-49.
@@ -783,18 +774,27 @@ gateway down) is not named here. Option: name each line (too long for a phone). 
   Geared lines are offered only beside a free plain one, so "no plain line" stays the fault it was.
 
 ## The week's kept and broken trades (29 Dec 2026, RB-795)
-Its own message after the evening's on the week's last trading day, so a holiday Friday still tells
-it (option: inside the evening's five phone lines, which would push causes out). A trade is a line
-from held to none, as the daily review counts it; one with no kept size or day is said as not
-judged, never as kept. Check: `tests/unit/test_trade_review_week.py`.
-
-## A part-filled buy whose cancel is refused (29 Dec 2026, RB-249)
-Its shares are put under the buy's stop before the refusal goes on; the larger stop waiting on the
-buy is then cancelled, as the card says (option: keep it for the rest, which could leave stops for
-more shares than are held). The rest is cancelled at the next step. None filled, or a line not long:
-no stop is sent. Check: `tests/unit/test_placing_part_fill.py`.
-
+Its own message after the evening's on the week's last trading day (a holiday Friday too); one with
+no kept size or day is said as not judged, never as kept. Check: `test_trade_review_week.py`.
+## A part-filled buy that fails once sent (29 Dec 2026, widened 1 Jan 2027, RB-249)
+Link lost or silent, answer unread, cancel refused: its shares go under its stop, then the failure
+is raised; the buy's waiting stop is cancelled (option: keep it for the rest; stops could exceed
+shares). Not `Unprotected` (account and fills disagree). The rest is cancelled at the next step,
+not on a lost link. None filled, or a line not long: no stop. Check: `test_placing_part_*.py`.
 ### 2026-12-29 — London fills found at one look are one line (his "too many messages")
-Each fill keeps its rule and author credit (RB-489), not cut for length; New York stays one a
-fill. Named `fill <id> <id>`, so a line not taken goes again under its own name.
+Each keeps its rule and author (RB-489); New York one a fill; named `fill <id> <id>`, told again.
 ### 2026-12-29 — untried London kinds (RB-1115): a line is one: geared, dollars, else plain
+### 2026-12-31 — old test share sold at the open, under an id apart from the close sale's
+### 2026-12-31 (answers start, RB-1241): 06:00-08:00 UK, not 21:05, once; a failed one retried
+### 2026-12-31 — no buy on a second login: kept per process, not on file (no stale halt)
+### 2027-01-01 (lines held, RB-795): a desk buy is judged by the limit of its own day: five before
+his 27 Dec ruling, twenty from it (option: five always, which would call allowed trades broken).
+### 2026-12-31 — a late close: a review waits a week, read to its own sale's day (RB-795)
+### 2027-01-01 — a sale's cost (RB-795): each leg is judged alone (option: added, where a cheap buy
+hides a dear sale); only the sale's price known, the message says the buy's cost is not checked.
+### 2027-01-01 — go flat beside the order tests' shares (RB-1003): flat, and the shares named
+Options on a ledger that cannot be read: call it none, or never flat and say so. Chosen: the second.
+### 2027-01-01 — the soak's late sale on a stale price is told by the rounds' own rule (RB-888)
+A sale the broker never answered for is on the record as silent, not as stale: whether it went is
+not known (option: call it gone, a guess). Check: `test_running_parts_stale_sale.py`.
+### 2027-01-01 — two clean order tests a market a day (RB-1115); the late alarm: first only

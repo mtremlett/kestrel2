@@ -30,11 +30,22 @@ def test_each_rule_on_file_is_proven_on_its_cases_and_names_its_source() -> None
     for name in EPONYMOUS_PUBLISHED:
         assert published.proven(name) is EPONYMOUS_PUBLISHED[name]
         assert name not in published.PUBLISHED and EPONYMOUS_PUBLISHED[name].source.strip()
-    assert set(TESTED) == set(EPONYMOUS_PUBLISHED)  #: each one's published test, or where looked
+    assert set(TESTED) == {
+        *EPONYMOUS_PUBLISHED,
+        "trend_50_200",
+        "rsi2_pullback",
+        "supertrend_10_3",
+        "bollinger_pullback",
+    }  #: each one's published test, or where looked
     assert [n for n, t in TESTED.items() if t.candidate] == [
+        "donchian_channel_breakout",
         "connors_rsi2",
+        "rsi2_pullback",
         "connors_double_7",
         "faber_tactical",
+        "trend_50_200",  #: a rule of the desk's five, its author's test found
+        "supertrend_10_3",
+        "bollinger_pullback",  #: another of the desk's five
     ]
     assert TESTED["darvas_box"].said().startswith("no numbers found free (looked: web search")
     with pytest.raises(ValueError, match="no page read and nowhere looked"):
@@ -94,11 +105,15 @@ def test_a_rule_off_file_or_with_other_trades_or_other_code_is_refused_by_name(
 def test_a_secondary_figure_names_its_source_and_reproduction_lands_inside_the_range(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    markets = {"connors_rsi2": "SPY", "rsi2_pullback": "S&P 500 index"}  #: each its own market
+    markets["supertrend_10_3"] = "S&P 500 index"
+    markets["bollinger_pullback"] = markets["donchian_channel_breakout"] = "gold"
     seconds = {n for n, t in TESTED.items() if t.found is Search.SECOND}
-    assert seconds == set(SECONDARY) == {"connors_rsi2"}  #: RSI-2 first, each with its figures
+    assert seconds == set(SECONDARY) == set(markets)  #: RSI-2 twice, each with its figures
     for name in seconds:
         assert TESTED[name].page in {one.page for one in SECONDARY[name]}
-        assert TESTED[name].said().startswith("a secondary replication of the rule as coded: SPY")
+        said = TESTED[name].said()
+        assert said.startswith(f"a secondary replication of the rule as coded: {markets[name]}")
     measures = {m.name for m in reproduce.Measure}
     assert all(set(one.figures) <= measures for ones in SECONDARY.values() for one in ones)
     assert published_epon.span("connors_rsi2", "CAGR") == (Decimal("5.0"), Decimal("5.0"))

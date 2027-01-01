@@ -38,10 +38,11 @@ def test_a_line_takes_its_in_sample_winner_and_a_losing_line_takes_none() -> Non
 
 
 def test_an_epon_survivor_is_a_candidate_and_counted_a_trial() -> None:
-    rules = hand_choice.candidates(RULES, RULES[1:])
-    assert rules == (*RULES[1:], "breakout_20_10"), "his first, then EPON's, each once"
-    assert hand_choice.candidates((), RULES[1:]) == RULES[1:], "no EPON rule: his alone"
-    alone = hand_choice.choose(VUSA, EARNS, POUND, EARNS[-1].day, RULES[1:])
+    his = ("breakout_20_10", "williams_r")  #: the golden cross awaits its figure
+    rules = hand_choice.candidates(his, his[1:])
+    assert rules == (*his[1:], "breakout_20_10"), "his first, then EPON's, each once"
+    assert hand_choice.candidates((), his[1:]) == his[1:], "no EPON rule: his alone"
+    alone = hand_choice.choose(VUSA, EARNS, POUND, EARNS[-1].day, his[1:])
     tried = hand_choice.choose(VUSA, EARNS, POUND, EARNS[-1].day, rules)
     assert tried.tried == alone.tried + 1 and tried.rule == "breakout_20_10" != alone.rule
     owed = ("connors_double_7", "mansfield_rs_momentum")  #: a figure owed; ratio bars unserved

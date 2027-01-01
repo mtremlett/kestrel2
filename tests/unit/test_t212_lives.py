@@ -57,8 +57,8 @@ class Life:
         risk = max(held.cost - self.first, held.cost / 50)
         tps = (held.cost + risk, held.cost + 2 * risk, held.cost + 3 * risk)
         hit, last = sum(self.high >= tp for tp in tps), Bar(day, *(self.price,) * 4, 1)
-        #: The function is to read the last field, `swing`, and never the stop as lifted.
-        return Plan(held, last, risk, tps[2], risk, tps, hit, D(0), D(0), self.swing())
+        #: The function is to read the last field, `swing`, and never a stop as lifted.
+        return Plan(held, last, risk, tps, hit, self.swing())
 
     def swing(self) -> Decimal:
         return max(self.first, self.high * D("0.8"))
