@@ -1,0 +1,36 @@
+card = "../kaufman/kaufman_gustafson_four_down.toml"
+card_sha256 = "28b81103a0a91674e4ffa81f2afbd21dfd52e6974a24b440daee3e2c1ffdee88"
+# Kaufman 6th ed., PDF pages 1027-1028: buy at the next open when the down count is 4; sell at the
+# next open when the up count is 5, or when the days from entry are 8. The day bought is day 0 of
+# those, as the sheet's desk says (the day after is 1), so time_stop, which counts that day as 1,
+# is 9. His figures are on the S&P from 1988; this is SPY, its closes with dividends in.
+variant = "our SPY form of Gustafson's four lower closes, long only"
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "with_dividends"
+entry = "down_closes_reach"
+exit = "up_closes_in_a_row"
+stop = "time_stop"
+filter = "no_filter"
+params = { entry = { n = 4 }, exit = { n = 5 }, stop = { n = 9 } }
+
+[[cases]] # the sheet's: four down buys; no five up, so the eighth day after the day bought sells
+closes = [100, 99, 98, 97, 96, 96.5, 96.4, 96.6, 96.5, 96.7, 96.6, 96.8, 96.7, 96.9, 96.8]
+wants = [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0]
+
+[[cases]] # ours: the fifth higher close running sells
+closes = [100, 99, 98, 97, 96, 97, 98, 99, 100, 101]
+wants = [0, 0, 0, 0, 1, 1, 1, 1, 1, 0]
+
+[[cases]] # ours: an equal close puts the up count to nothing
+closes = [100, 99, 98, 97, 96, 97, 98, 98, 99, 100, 101]
+wants = [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1]
+
+[[cases]] # ours: an equal close puts the down count to nothing
+closes = [100, 99, 98, 98, 97, 96, 95]
+wants = [0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # ours: one long fall buys once, on the fourth close, never again after the sale
+closes = [100, 99, 98, 97, 96, 95, 94, 93, 92, 91, 90, 89, 88, 87, 86, 85]
+wants = [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0]
