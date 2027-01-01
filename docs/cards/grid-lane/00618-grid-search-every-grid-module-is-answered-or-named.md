@@ -1,4 +1,4 @@
-- [ ] **URGENT A grid module the search's table leaves out is named, with why**
+- [x] **URGENT A grid module the search's table leaves out is named, with why**
   Row RB-956.
   Must be true: every grid module of the fast engine is either imported by the cell, or stands with its reason on one list kept in the search's module. A module added later and put in neither place turns the test red and is named. The list names nothing the cell imports and nothing that is gone.
   Seen failing: 1 January 2027, the test beside the table compares family names alone, so the daily rule shown to hourly bars, the hourly pairing, the opening-range breakout and the ADX filter go unnamed, with the searches, the judging and the search's own module.

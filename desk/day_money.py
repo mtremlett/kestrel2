@@ -9,8 +9,9 @@ from decimal import Decimal
 from pathlib import Path
 
 from desk import book, book_fills, store_parts, venues
+from desk.book_parts2 import UNLISTED
 from desk.broker import Fill
-from desk.lines import LINES, YARDSTICK, Line
+from desk.lines import TRADED, YARDSTICK, Line
 from desk.orders import pennies
 from desk.risk import Unrated
 from desk.store import Bar
@@ -137,12 +138,11 @@ def exposure(
     """THE POUNDS THE BOOK CONTROLS PER UNDERLYING MARKET (risk.underlying_limit): each held
     line's shares at its last close and the day's rate, counted at its leverage; one with no bars
     in the round (another venue's) at its newest fill's price (RB-1004). A market holding a line
-    whose currency has no rate today is Unrated, never counted at a guessed rate. A line that has
-    left LINES is not looked up: the day's record names it (LEFT_LINES)."""
-    held, total = book.positions(root), dict[str, Decimal | Unrated]()
-    known = {x.symbol: x for x in (*LINES, *archive)}  #: the round's own Line over LINES'
+    with no rate today is Unrated, never guessed; one not TRADED nor in the round, by its symbol."""
+    held, known = book.positions(root), {x.symbol: x for x in (*TRADED, *archive)}
+    total: dict[str, Decimal | Unrated] = {s: Unrated(UNLISTED) for s in held if s not in known}
     paid = {f.symbol: f.price for f in sorted(book.fills(root), key=lambda f: f.day)}
-    for line in (known[s] for s in held if s in known):
+    for line in (known[s] for s in held if s in known):  #: the round's own Line over TRADED's
         key, bars = line.underlying or line.symbol, archive.get(line)
         if line.currency not in rates:
             total[key] = Unrated(line.currency)
