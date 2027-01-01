@@ -106,7 +106,7 @@ def whole(
 def counts(got: tuple[judge_final.Final, ...]) -> tuple[int, int, int]:
     """Passed, the paper trial or better, and how many were asked: every figure told is these."""
     passed = sum(f.verdict is judge_final.Verdict.PASSED for f in got)
-    return passed, sum(f.verdict in judge_final.OPENS for f in got), len(got)
+    return passed, sum(f.verdict is not judge_final.Verdict.REFUSED for f in got), len(got)
 
 
 def told(run: Run) -> list[str]:

@@ -582,7 +582,7 @@ NOT_YET, EVERY = "; no verdict yet", "; passes every rung"  #: the cells' own cl
 FINAL = "; final: "  #: taken by the final judge's one answer, said last before the day
 #: a row's final words: one of these, or "refused by" and each refusing rung named
 PASSED, TRIAL, NONE_YET = "passed", "paper trial", "no answer yet, still to come: "
-UNPROVEN = "UNPROVEN"  #: said when rates are uncounted, or prices refused
+UNPROVEN = "UNPROVEN"  #: said for any answer of a ladder whose rates are not counted as it is now
 
 
 class Answered(NamedTuple):
@@ -629,7 +629,7 @@ def answered(
     said = {r.name: _said(name, r, cells[r.name].answer, closes, days) for r in up}
     owed = (set(judge.OWNER.values()) | {r.name for r in judge.WRITTEN}) - set(said)
     got = judge_final.final(said, said)
-    if owed and got.verdict in judge_final.OPENS:  #: any other answer is kept at once
+    if owed and got.verdict is not judge_final.Verdict.REFUSED:
         return Answered(None, said, tuple(sorted(owed)))
     return Answered(got, said, tuple(sorted(owed)))
 

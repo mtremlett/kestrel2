@@ -41,7 +41,7 @@ from lab import (
     judge_rung_crash,
     judge_strategies,
 )
-from lab.judge_final import OPENS, Final, Verdict
+from lab.judge_final import Final, Verdict
 from lab.judge_planted import FIRST_CLOSE, PERIOD, PLANTED_YEARS, planted_market
 from lab.worlds import LAST_YEAR, SWING, YEAR
 
@@ -164,7 +164,7 @@ def missed(finals: judge.Finals, bands: dict[str, tuple[Band, Band]] = BANDS) ->
     for kind, ((plo, phi), (tlo, thi)) in bands.items():
         got = finals.get(kind, ())
         passed = sum(f.verdict is Verdict.PASSED for f in got)
-        better = sum(f.verdict in OPENS for f in got)
+        better = sum(f.verdict is not Verdict.REFUSED for f in got)
         if len(got) != PER_KIND or not (plo <= passed <= phi and tlo <= better <= thi):
             out.append(
                 f"{kind} misses its bands: passed {passed} (frozen {plo}-{phi}), trial or better "
