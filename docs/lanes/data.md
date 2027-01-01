@@ -796,3 +796,5 @@ Blind reviews (BLOCK on ccde4b3, then 87204f4): held days inside a write's span 
 Count alone picked the side, so a longer dollar write withdrew true pound days. Decided on his
 standing ruling: a held day is withdrawn only where its close is above the nearest given close (a
 pound buys more than one dollar, so dollar figures are the higher); else judged as before.
+
+A store read cut at its time (`desk/store_fill.py`, 1 Jan 27): said by name as a FAULT, what was held before stands, a kept hole stays owed; the first look cut asks nothing. Options: end the pass with the error (rejected: the batch landed is lost); taken: name and go on. His words: "always go with recommended".

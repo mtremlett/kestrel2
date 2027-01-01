@@ -577,19 +577,10 @@ is never a lane's file (the train sends it back), so neither step is within a la
 
 - 27 Dec 2026: the fast opening range breakout now sells under the range low as the lab rule does (RB-1065). The grid-week restart is runner ops outside this lane's files; his "always go with recommended" ruling stands, left to the runner.
 
-27 Dec: the runner-ops ruling (restart grid week, re-date its wait in PLAN) is outside a lane's
-claim (runner folder, PLAN); his words "always go with recommended": left to the runner, not done here.
-
 ### 2026-12-27 - superseded or unasked pieces of lab/ go, for room under its ceiling (RB-1089)
 Decided on the 25 Dec entry of docs/DECISIONS.md ("code nothing calls still goes"); the ceiling is not moved. (1) The old search's pass in `lab/sweep.py` and `rulebook.held_cells`, which only it called: its job stands held since 22 Dec, when he said "yes remove it" of the old search (RB-621); `lab/grind.py`, `lab/grid_search.py` and `lab/pooled_run.py` search in its place. Its store reader, journals and lock stay for Monte Carlo, the transfer study and the smoke test. (2) `lab/longrun_kinds.py`: no words of his asked for it, nothing fills or reads it. Option refused: `lab/tune.py` too, since he asked for it on 13 Nov. Lost: the pass's hourly week and its log. No mark, rung, guard or kept result changes. **28 Dec, the same ground:** (3) `lab/calibration.py`: nothing calls it; its noise worlds live on in its own test, which still holds each old rung to its rate, and only the printed line is lost (the new ladder's rates are `lab/judge_rates.py`'s). (4) `slippage.by_strategy`, a second home of `judge` with `say`. Kept: `lab/judge_trawl.py`, the one code that puts a single line's own rule to every rung, still owed (RB-611); set INTRADAY, `lab/montecarlo.py` and `lab/meta_label.py`, which he asked for.
 
-## 27 Dec: grid-week restart (standing ruling, "always go with recommended")
-Options: restart the week job now and re-date its wait to 3 Jan, or leave it held. Recommended: the
-restart is runner ops and PLAN is not this lane's; this session did not restart it and says so.
-### 2026-12-28 — grid-week's held wait (his standing ruling)
-- *Restart the week job, re-date its wait.* Chosen "please always go with recommended": restart; the job and PLAN are the runner's, not done here.
-
-## 28 Dec: grid-week restart left to the runner (ruling "always go with recommended"); PLAN not ours. The combination search counts its picking looks (picked_from).
+28 Dec: the combination search counts its picking looks (picked_from).
 
 ### 2026-12-28 — the page command takes every time frame the grind searches (RB-912)
 His "always go with recommended": the grid-week restart and its re-dating in docs/PLAN.md are
@@ -798,3 +789,12 @@ trades nothing on the others. Chosen: a line whose market is shut on a decision 
 next one (over carrying the order to its next open day); with fixed sums, a decision day brings each
 line back to its part of the starting capital. No card says decision days yet: before one does,
 `judge_traded._in_dollars` must slice them and `judge_parity` follow them.
+
+### 2027-01-01 — grid modules the cell does not import are named (RB-956); grid-week closed
+`grid_search.ELSEWHERE` names each with why. The hourly pairing and the opening range are named
+with the command that searches them, not added to the cell: it reads one series of prices, and
+they need two series, or each bar's day and minute. The card lists both among those to name.
+grid-week's restart, his words "always go with recommended": nothing is left to restart. The old
+search's job is held since 22 Dec ("yes remove it", RB-621) and its pass left `lab/sweep.py` on
+27 Dec. Chosen: drop the wait (over restarting a removed job); `docs/STATUS.md` still shows it.
+The 27 and 28 Dec notes that only left it to the runner are folded into this one.

@@ -13,7 +13,7 @@ from pathlib import Path
 from desk import book, book_fills, intraday, keeper, messenger, trade_review, venues
 from desk.book_fills import _priced
 from desk.broker import Fill
-from desk.lines import Line
+from desk.lines import POLLED_LINES
 from desk.orders import pennies
 from desk.running_notes import DAY, SOAK_ON, VENUES, Desk
 from desk.soak_record import SOAK
@@ -132,21 +132,22 @@ def _unsold(net: Mapping[tuple[str, str], int], room: int) -> str:
     return words
 
 
-def _held_to(desk: Desk, sold: date) -> dict[str, tuple[Line, Sequence[Bar]]]:
-    """Each line's saved bars to the day of a sale, by symbol; none while that day's closes are not
-    yet held (the day's record notes it). A later day's close still missing holds up no review."""
+def _held_to(desk: Desk, now: datetime, sold: date, symbol: str) -> Sequence[Bar] | None:
+    """Saved bars to a sale's day: None while its closes are not due, unlisted or not held."""
+    line = next((x for x in POLLED_LINES if x.symbol == symbol), None)
+    if line is None or now < venues.hours(line.venue, sold).auction + keeper.HELD:
+        return None
     try:  #: the door gives the days before the one it is asked
-        return {k.symbol: (k, v) for k, v in desk.held(sold + DAY)[0].items()}
+        held = desk.held(sold + DAY)[0]
     except keeper.Stale:
-        return {}
+        return None
+    return next((v for k, v in held.items() if k.symbol == symbol), None)
 
 
-def opening(desk: Desk) -> trade_review.Opening:
+def opening(desk: Desk, now: datetime) -> trade_review.Opening:
     """A line's opening price on a day, off the bars the review reads; None for a bar not held."""
-    held = cache(partial(_held_to, desk))
-    return lambda symbol, day: next(
-        (b.open for k, (_, v) in held(day).items() if k == symbol for b in v if b.day == day), None
-    )
+    held = cache(partial(_held_to, desk, now))
+    return lambda symbol, day: next((b.open for b in held(day, symbol) or () if b.day == day), None)
 
 
 def closed_review(desk: Desk, now: datetime, post: messenger.Post) -> None:
@@ -154,16 +155,14 @@ def closed_review(desk: Desk, now: datetime, post: messenger.Post) -> None:
     stood at while held, read once its venue has shut and the sale's day's bar is in, that day or
     later, and its review. Each goes under its own name (the sale's id), so once."""
     today = venues.uk_time(now).date()
-    held, first = cache(partial(_held_to, desk)), opening(desk)
+    held, first = cache(partial(_held_to, desk, now)), opening(desk, now)
     for fill, buy, start in trade_review.closed(book.fills(desk.root)):
         if not today - REVIEW_WAIT <= fill.day <= today:
             continue
-        if fill.symbol not in (lines := held(fill.day)):
-            continue  #: no saved bars for it, or not yet held: nothing to review from yet
-        line, series = lines[fill.symbol]
+        if (series := held(fill.day, fill.symbol)) is None:
+            continue  #: no saved bars, its market not shut, or not yet held: nothing to review yet
         seen = [b for b in series if start <= b.day <= fill.day]
-        shut = now >= venues.hours(line.venue, fill.day).auction + keeper.HELD
-        if not shut or not any(b.day == fill.day for b in seen):
+        if not any(b.day == fill.day for b in seen):
             continue  #: waits at a later step for that day's whole bar: told once, never revised
         words = f"lowest {min(b.low for b in seen)}, highest {max(b.high for b in seen)}"
         words += f"; {trade_review.said(trade_review.judged(desk.root, fill, buy, first))}"
