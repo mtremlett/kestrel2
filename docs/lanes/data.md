@@ -644,3 +644,15 @@ folder of its own, `archive/again/<moment>` (chosen). A copy refused at the firs
 no last session is asked once more too. The ruling handed again under his standing ruling "always
 go with recommended" ("held back: data-quality-broker-silence waits on operator"): already met on
 main (pattern 15 names `desk/backfill.py`); nothing reopened.
+
+## 1 Jan: an ask the broker never heard is no refusal (data-audit-takes-an-unheard-ask-for-no-refusal)
+The store audit reads the kept words: "not asked" or "not heard" clears no day; a true refusal kept
+for the same day, before or since, still does. Left out: copies with dividends in (the desk's own
+tag) and the reference series. Options for the series: read the archive's names for them, as the
+card says (refused on the train: UNI-06, a fact is never read from a ticker's name); import the
+research list (refused: desk/ may not import lab/); record them in the master,
+`lines.ARCHIVE_SERIES` (chosen). Found, not fixed: `lab/universe.py` still types the same list; a
+test holds the two equal until it reads the master's (the file was held by another session).
+The ruling handed again under his standing ruling "always go with recommended" ("held back:
+data-quality-broker-silence waits on operator"): already met on main (pattern 15 names
+`desk/backfill.py`); nothing reopened.

@@ -22,7 +22,17 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from desk import bars, bars_parts, fallbacks, lines, store, store_parts, store_scope, venues
+from desk import (
+    bars,
+    bars_parts,
+    fallbacks,
+    history,
+    lines,
+    store,
+    store_parts,
+    store_scope,
+    venues,
+)
 from desk.bars import DAILY, EPOCH, FIVE, LIVE, WAIT, checked, daily, files, five
 from desk.bars_parts import named as store_wait
 from desk.collector import prices
@@ -120,9 +130,12 @@ def _unasked(
     path: Path, line: Line, held: Sequence[store.Bar], refused: Collection[str]
 ) -> list[str]:
     """Each day from `BROKER_FIRST` on that a share or fund of either market holds from a free
-    source with no refusal of the broker kept for it. Nothing is changed."""
-    exempt = (lines.POUND, *lines.REFERENCE, *lines.ADJUSTED)
-    if (line.venue, line.symbol) in {(x.venue, x.symbol) for x in exempt}:
+    source with no refusal of the broker kept for it. Nothing is changed. Left out, as the
+    archive's by rule: each series the master records so, and a copy with dividends in, known by
+    the tag the desk itself writes."""
+    by_rule = {(x.venue, x.symbol) for x in (lines.POUND, *lines.REFERENCE, *lines.ARCHIVE_SERIES)}
+    copied = line.symbol.removesuffix(lines.TAG) != line.symbol
+    if copied or (line.venue, line.symbol) in by_rule:
         return []
     source = bars.by_day(path, line)
     return [
@@ -136,10 +149,15 @@ def _unasked(
 
 def _refusals(path: Path) -> dict[tuple[str, str], set[str]]:
     """Each line's days the broker was asked for and did not give, in its own words, as kept
-    beside the database; no file is no refusal."""
+    beside the database; no file is no refusal, nor are words that it was not asked or heard."""
     found: dict[tuple[str, str], set[str]] = {}
     for row in fallbacks.read(path):
-        if any(why.lower().startswith("ibkr") for why in row["why"]):
+        if any(
+            why.lower().startswith("ibkr")
+            and history.GATEWAY_AWAY not in why
+            and history.HISTORY_SILENCE not in why
+            for why in row["why"]
+        ):
             found.setdefault((row["venue"], row["symbol"]), set()).add(row["day"])
     return found
 
@@ -253,6 +271,7 @@ def _rules() -> str:
     )
     digest = hashlib.sha256(_judging_code(_JUDGED, judging).encode())
     digest.update(f"{AGREE}{SPLICE}{BROKERS}{store_parts.POUND_DAY}{BROKER_FIRST}".encode())
+    digest.update(f"{[x.symbol for x in lines.ARCHIVE_SERIES]}".encode())
     return digest.hexdigest()
 
 
