@@ -27,6 +27,8 @@ from desk.store import Refused
 from lab.folds import YEARS
 
 DEPTH_FILE = "depth.json"
+#: a kept answer older than this is asked again by the night
+DEPTH_DAYS = 30
 DEPTH_INTRADAY = ("1m", "5m", "15m", "30m", "1h")
 DEPTH_SPANS = (*DEPTH_INTRADAY, archive.DAILY)
 #: what the waiting pages name that neither of the two sources here is asked for
@@ -178,6 +180,32 @@ def main(home: Path, now: datetime, clock: Callable[[], datetime]) -> int:
     (home / DEPTH_FILE).write_text(json.dumps(record, indent=1), "utf-8")
     sys.stdout.write(_told(answers, _opens(now).year))
     return 0
+
+
+def _fresh(kept: Path, day: date) -> bool:
+    """Whether an answer is kept, not too old, in which the broker, if asked, told a first day.
+    One that cannot be read is not kept."""
+    try:
+        record = json.loads(kept.read_text("utf-8"))  # bounded: one asking
+        asked = datetime.fromisoformat(record["asked"]).date()
+        broker = [a["first"] for a in record.get("answers", []) if a["source"] == "ibkr"]
+    except (FileNotFoundError, ValueError, KeyError, TypeError):
+        return False
+    return (day - asked).days <= DEPTH_DAYS and (not broker or any(broker))
+
+
+def nightly(home: Path, day: date, ask: Callable[[Path], int] | None) -> str:
+    """The night's question, only when no fresh answer is kept; what could not be asked is said
+    in the night's words and stops nothing."""
+    kept, missed = home / DEPTH_FILE, "; how far back prices go: "
+    try:
+        if ask is None or _fresh(kept, day):
+            return ""
+        if ask(home):
+            return f"{missed}not asked tonight: a desk round runs"
+        return "" if _fresh(kept, day) else f"{missed}the broker told no first day"
+    except (OSError, HTTPException, LookupError, RuntimeError, ValueError) as fault:
+        return f"{missed}not asked tonight: {fault}"
 
 
 if __name__ == "__main__":

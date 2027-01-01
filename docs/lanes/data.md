@@ -731,3 +731,10 @@ exclusion and the rule that a stretch stands further from the line's middle clos
 (no store the test fixture builds reaches it); both stay in the code as the box states them. His
 words, the box: "One step withdraws every short hundredfold that leaves and comes back in a pound
 line, and counts the other jumps for a person".
+
+## 1 Jan: the night asks how far back the free prices go (RB-1035)
+The night asks when depth.json is absent, unreadable or over 30 days old. A kept answer in which
+the broker told no first day at all is asked again the next night and said in the night's words.
+Options: keep it 30 days (a gateway down one night would mark pages short for a month) or ask
+again; took the second, by his words "please always go with recommended to avoid waiting for me
+to attend". The gap of data-quality-broker-silence is already recorded closed above.

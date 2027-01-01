@@ -45,6 +45,7 @@ from desk.lines import (
 )
 from desk.lines import REFERENCE as _KEPT_ELSEWHERE
 from desk.store import Bar, Parked
+from lab import depth as price_depth
 from lab import (
     source_audit,
     universe_broker,
@@ -724,6 +725,9 @@ def _closing(
     return mended + "; " + _timed("the source audit", lambda: audit()[1])
 
 
+Depth = Callable[[Path], int]  #: asks how far back prices go
+
+
 def nightly(
     data: Path,
     day: date,
@@ -734,6 +738,7 @@ def nightly(
     listed: Callable[[date], str] | None = None,
     whole: Callable[..., tuple[Bar, ...]] | None = None,
     broker: universe_broker.Broker | None = None,
+    depth: Depth | None = None,
 ) -> str:
     """The night's work, the broker asked first when given (history.daily): refresh every line's
     daily bars, the tickets' lines first and said final, into the history database (beside the
@@ -770,7 +775,9 @@ def nightly(
     said += _leavers_told(home, day, names)
     (home / "REFLECTS.txt").write_text(chr(10).join((*held, "")), encoding="utf-8")
     last = functools.partial(_noon_and_members, data / bars.LIVE, day, noon, listed)
-    return said + _timed("noon rates and members", last)
+    said += _timed("noon rates and members", last)
+    deep = functools.partial(price_depth.nightly, data, day, depth)
+    return said + _timed("price depth", deep)
 
 
 #: A page's note lacking only named funds' dividend-added series (RB-857), around their names.
@@ -846,6 +853,7 @@ if __name__ == "__main__":
             listed=members_feed.drift,
             whole=archive.fetch,
             broker=history.daily(datetime.now(UTC), home=DATA),
+            depth=lambda home: price_depth.main(home, datetime.now(UTC), lambda: datetime.now(UTC)),
         )
         sys.stdout.write(said + chr(10))
     elif sys.argv[1:] == ["broad"]:
