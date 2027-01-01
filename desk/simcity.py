@@ -395,41 +395,40 @@ def _past_limits(
     life: _Life, fills: Sequence[broker.Fill]
 ) -> tuple[list[str], list[str], list[str]]:
     """The desk's buys that took a holding past its line's room, those that took the book past
-    the open risk cap, and those that could not be judged, each from the fills, sizes and stops
-    the desk kept, never by the gate. A buy in parts is judged once; the holding's never."""
+    the open risk cap, and those that could not be judged, each by what the desk kept, never the
+    gate. A buy in parts is judged once, the holding's and a stranger's never; a sale takes the
+    shares of its id's side (a stranger's, or the desk's) first."""
     sizes, stops = book_parts2._sizes(life.desk), book_parts2.levels(life.desk)
-    lines = {line.symbol: line for line in life.market}
     todo = Counter[str]()  #: each buy's shares, all its parts, until it is judged
     for fill in fills:
         todo[fill.order_id] += max(fill.quantity, 0)
     roomy, capped, unknown = list[str](), list[str](), list[str]()
-    held, newest = Counter[str](), dict[str, broker.Fill]()  #: shares by line, its newest buy
-    ours = [f for f in fills if book.kind(f.order_id) == "desk"]
-    ours = [f for f in ours if orders.strategy_of(f.order_id) != "stranger"]
+    held, newest = Counter[tuple[str, bool]](), dict[str, tuple[broker.Fill, ...]]()
+    ours = [f for f in book.fills(life.desk) if book.kind(f.order_id) == "desk"]
     for fill in sorted(ours, key=lambda f: f.day):
-        name, symbol = fill.order_id, fill.symbol
+        name, symbol, rule = fill.order_id, fill.symbol, orders.strategy_of(fill.order_id)
+        mine, other = (symbol, rule == "stranger"), (symbol, rule != "stranger")  #: whose shares
         if fill.quantity <= 0:
-            held[symbol] = max(held[symbol] + fill.quantity, 0)
+            left = held[mine] + fill.quantity
+            held[mine], held[other] = max(left, 0), max(held[other] + min(left, 0), 0)
             continue
-        unsized = (orders.BALANCED_WORD, orders.BUYBACK)
-        if orders.strategy_of(name) not in unsized and name in todo:
+        if rule not in (orders.BALANCED_WORD, orders.BUYBACK, "stranger") and name in todo:
             shares, row = todo.pop(name), sizes.get(name)
             if row is None:
                 unknown.append(name)
             else:
-                line = lines[symbol]  #: the stop as sized: the level kept may be trailed
-                price, fx, stop = (Decimal(x) for x in row[2:5])
-                whole = orders.Order(name, line, held[symbol] + shares, price, fx, stop)
+                line = next(x for x in life.market if x.symbol == symbol)
+                price, fx, stop = (Decimal(x) for x in row[2:5])  #: as sized, never trailed
+                whole = orders.Order(name, line, held[mine] + shares, price, fx, stop)
                 if orders.cost(whole, life.room.fees) > orders_size.room(line, life.room):
                     roomy.append(name)
-                added = shares * (price - stop) * fx
-                others = {x: n for x, n in held.items() if n and x != symbol}
+                others = {x: n for (x, his), n in held.items() if n and not his and x != symbol}
                 risk, lost = _kept_risk(others, newest, stops)
                 unknown += lost
-                if added + risk > life.room.capital * life.room.open_risk:
+                if shares * (price - stop) * fx + risk > life.room.capital * life.room.open_risk:
                     capped.append(name)
-        held[symbol] += fill.quantity
-        newest[symbol] = fill
+        held[mine] += fill.quantity
+        newest[symbol] = (*newest.get(symbol, ()), fill) if rule == "stranger" else (fill,)
     return roomy, capped, unknown
 
 
@@ -453,20 +452,21 @@ def _past_loss(life: _Life, fills: Sequence[broker.Fill]) -> list[date]:
 
 
 def _kept_risk(
-    held: Mapping[str, int], newest: Mapping[str, broker.Fill], stops: Mapping[str, Decimal]
+    held: Mapping[str, int], buys: Mapping[str, Sequence[broker.Fill]], stops: Mapping[str, Decimal]
 ) -> tuple[Decimal, list[str]]:
-    """The pounds the held lines would lose down to their newest buys' kept stops, the holding's
-    left out, and the buys with no stop or rate kept."""
+    """The pounds the held lines would lose from the desk's newest buy, first of each line's buys,
+    down to the stop kept under the last of them, a stranger's too; the holding's left out; and
+    the buys with no stop or rate kept."""
     risk, lost = Decimal(0), list[str]()
     for symbol, shares in held.items():
-        buy = newest[symbol]
+        buy, rate = buys[symbol][0], stops.get(f"{buys[symbol][0].order_id}-fx")
         if orders.strategy_of(buy.order_id) == orders.BALANCED_WORD:
             continue
-        level, rate = stops.get(f"{buy.order_id}-stop"), stops.get(f"{buy.order_id}-fx")
-        if level is None or rate is None:
+        kept = [stops[i] for f in buys[symbol] if (i := f"{f.order_id}-stop") in stops]
+        if not kept or rate is None:
             lost.append(buy.order_id)
         else:
-            risk += max(shares * (buy.price - level) * rate, Decimal(0))
+            risk += max(shares * (buy.price - kept[-1]) * rate, Decimal(0))
     return risk, lost
 
 
@@ -540,9 +540,8 @@ def _broken(lives: Sequence[Account]) -> tuple[list[str], dict[str, Finding]]:
         for r, cause in zip(life.records, life.caused, strict=True)
         if r.profit is None and cause in ("", DAY)
     ]
-    broken += [
-        f"{k} ({f.count} days, first world {f.first})" for k, f in rows.items() if k == NO_FAULT
-    ]
+    if apart := rows.get(NO_FAULT):
+        broken.append(f"{NO_FAULT} ({apart.count} days, first world {apart.first})")
     return broken, rows
 
 
