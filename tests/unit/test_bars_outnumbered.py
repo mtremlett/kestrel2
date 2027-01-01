@@ -70,3 +70,33 @@ def test_bars_outnumbered_a_recorded_split_changes_nothing(
     with bars.writing(live, bars.Source.ARCHIVE) as round_:
         round_.days(split, _bars(DAYS[3:10], "100"))
     assert "withdrawn, still stored" not in capsys.readouterr().err
+
+
+def test_bars_outnumbered_a_dollar_day_inside_the_write_is_withdrawn(tmp_path: Path) -> None:
+    """A dollar day held between the pound days a write gives is outnumbered too: withdrawn,
+    the pound days kept, nothing of the write refused for it."""
+    live = tmp_path / bars.LIVE
+    with bars.writing(live, bars.Source.IBKR) as round_:
+        round_.days(POUND, _bars(DAYS, "1.5"))
+    with bars.writing(live, bars.Source.ARCHIVE) as round_:
+        round_.days(FUND, _bars(DAYS[:3], "150"))
+        round_.days(FUND, _bars([DAYS[5]], "150"))
+    given = DAYS[3:5] + DAYS[6:10]
+    with bars.writing(live, bars.Source.ARCHIVE) as round_:
+        round_.days(FUND, _bars(given, "100"))
+    assert [b.day for b in bars.daily(live, FUND)] == given
+
+
+def test_bars_outnumbered_a_held_split_day_changes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A dollar day on record as a split is judged as now: no held day is withdrawn for it."""
+    split = replace(FUND, splits=frozenset({(DAYS[1], Decimal(2))}))
+    live = tmp_path / bars.LIVE
+    with bars.writing(live, bars.Source.IBKR) as round_:
+        round_.days(POUND, _bars(DAYS, "1.5"))
+    with bars.writing(live, bars.Source.ARCHIVE) as round_:
+        round_.days(split, _bars(DAYS[:3], "150"))
+    with bars.writing(live, bars.Source.ARCHIVE) as round_:
+        round_.days(split, _bars(DAYS[3:10], "100"))
+    assert "withdrawn, still stored" not in capsys.readouterr().err

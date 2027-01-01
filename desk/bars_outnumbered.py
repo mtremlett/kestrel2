@@ -25,8 +25,31 @@ NEAREST = (
     " AND at NOT IN (SELECT at FROM withdrawn WHERE venue = ? AND symbol = ? AND span = ?)"
     " ORDER BY at {} LIMIT ?"
 )
+#: The held days, not withdrawn, strictly between two days: those a write's span covers.
+INSIDE = (
+    "SELECT at, close, source FROM bar WHERE venue = ? AND symbol = ? AND span = ?"
+    " AND at > ? AND at < ?"
+    " AND at NOT IN (SELECT at FROM withdrawn WHERE venue = ? AND symbol = ? AND span = ?)"
+)
 #: The sources that are the broker's own: a day of theirs is never outnumbered.
 BROKER_DAYS = frozenset({Source.IBKR, Source.IBKR_STORE, Source.IBKR_DAILY})
+
+
+def _held_near(
+    held: sqlite3.Connection, key: Key, given: Sequence[tuple[int, Decimal, bool]]
+) -> dict[int, tuple[Decimal, Source]]:
+    """The held days, none withdrawn, that a write's days are judged against: the nearest few
+    either side, and every one between its first and last day; a day the write gives is not one."""
+    first, last = given[0][0], given[-1][0]
+    given_at = {at for at, _, _ in given}
+    near = [
+        *held.execute(NEAREST.format("<", "DESC"), (*key, first, *key, BLIP + 1)),
+        *held.execute(NEAREST.format(">", "ASC"), (*key, last, *key, BLIP + 1)),
+        *held.execute(INSIDE, (*key, first, last, *key)),
+    ]
+    return {
+        at: (Decimal(c), Source(s)) for at, c, s in near if Decimal(c) > 0 and at not in given_at
+    }
 
 
 def outnumbered(
@@ -45,11 +68,7 @@ def outnumbered(
     known = {d for d, _ in line.splits} | {d for d, _ in line.real_moves} | line.requoted
     if any(excused for _, _, excused in given):
         return {}
-    near = [
-        *held.execute(NEAREST.format("<", "DESC"), (*key, given[0][0], *key, BLIP + 1)),
-        *held.execute(NEAREST.format(">", "ASC"), (*key, given[-1][0], *key, BLIP + 1)),
-    ]
-    stored = {at: (Decimal(c), Source(s)) for at, c, s in near if Decimal(c) > 0}
+    stored = _held_near(held, key, given)
     if any(date.fromordinal(at) in known for at in stored):
         return {}
     held_days = [Day(at, close, False, False) for at, (close, _) in stored.items()]
@@ -62,8 +81,8 @@ def outnumbered(
     rates = {at: Decimal(c) for at, c in held.execute(BETWEEN, (*pound, *pound, *span))}
     out = apart(sorted([*held_days, *gives], key=lambda day: day.at), rates)
     standing = [day for day in held_days if day.at in out]
-    given_at = {day.at for day in gives}
-    if not standing or out & given_at:  # the given days outnumber, and agree, or nothing
+    given_days = {day.at for day in gives}
+    if not standing or out & given_days:  # the given days outnumber, and agree, or nothing
         return {}
     if any(stored[day.at][1] in BROKER_DAYS for day in standing):
         return {}
