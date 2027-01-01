@@ -18,8 +18,9 @@ def _lived(patch: pytest.MonkeyPatch, root: Path, wrote: bytes | None) -> tuple[
     """London's open with that switch file: what ran, in order, and what he is told of it."""
     ran: list[object] = []
 
-    def trade(*_: object, **__: object) -> tuple[book.Sent, ...]:
+    def trade(*_: object, step: list[book.Sent], **__: object) -> tuple[book.Sent, ...]:
         ran.append("day")
+        step.append(OWN)  #: as the real day does
         return (OWN,)
 
     patch.setattr(day, "trade", trade)
