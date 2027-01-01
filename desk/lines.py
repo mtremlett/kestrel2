@@ -208,19 +208,18 @@ MOVES = {
     "AAPL": ((2000, 9, 29, "0.4598209857940674"),),  # fell 52% on a profit warning
     "NVDA": ((2000, 4, 5, "0.19101600348949432"), (2004, 8, 6, "0.0785830020904541")),
     "AMD": ((2008, 9, 29, "4.289999961853027"), (2008, 9, 30, "5.25")),  # range 3 to 6, then up
-    # RB-1281 (1 January 2027): the same move each day in Stooq's bars and, in the same direction,
-    # in the Nasdaq-100 index as the Federal Reserve's FRED gives it: 5.7, 10.0, 10.1, 18.8, 9.5%.
+    # RB-1281 (1 January 2027): the same move each day in Stooq's bars and, beside it, in the
+    # Nasdaq-100 index as the Federal Reserve's FRED gives it: 10.0, 10.1, 18.8 and 9.5%. Not
+    # 7 January 2000: the fund rose 12.4% and the index 5.7%, so the second series settles nothing.
     "QQQ": (
-        (2000, 1, 7, "90.0"),  # +12.4%, the fund at its high of the day; next open 91.0
         (2000, 4, 17, "89.625"),
         (2000, 5, 30, "85.5625"),
         (2001, 1, 3, "62.4375"),  # the Federal Reserve cut its rate between meetings
         (2001, 4, 18, "45.54999923706055"),  # and again
     ),
-    # RB-1281 too, funds of the research list (lab/universe.py reads them here). XLK +16.1%: the
-    # Nasdaq-100 +18.8% that day. GLD +11.3%: Stooq's close is the same to the penny, and gold's
-    # record one-day gain was in the news. IYR -14.4%: Stooq's move is the same, and VNQ, RWR and
-    # ICF, three other funds of property shares, fell 14.3 to 15.7%.
+    # RB-1281 too, funds of the research list, each beside a second fund of its market. XLK +16.1%:
+    # IYW +17.8%. GLD +11.3%: IAU +11.7%, and Stooq's close the same to the penny. IYR -14.4%:
+    # VNQ -14.3%, and Stooq's move the same.
     "XLK": ((2001, 1, 3, "17.125"),),
     "GLD": ((2008, 9, 17, "85.46"),),
     "IYR": ((2008, 12, 11, "31.5"),),
@@ -505,7 +504,7 @@ CURRENCY = {"LSE": "GBP", "US": "USD"}  #: each venue's own currency, the master
 
 def held(venue: str, symbol: str) -> Line:
     """The polled line a held ticker is, else the master's plain one in its venue's currency."""
-    plain = Line(symbol, venue, CURRENCY[venue], 1)
+    plain = Line(symbol, venue, CURRENCY[venue], 1, real_moves=moves_of(symbol))
     return next((x for x in POLLED_LINES if (x.venue, x.symbol) == (venue, symbol)), plain)
 
 
