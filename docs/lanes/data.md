@@ -699,11 +699,6 @@ already held.
 The runs are found once per write (`Written.stretched`): judging each day by walking its run again
 was quadratic, and the deep store test took 538 s on this PC against a 200 s ceiling.
 
-## 1 Jan: data-quality-broker-silence, handed again
-Decided on his standing ruling ("always go with recommended"). The pattern-15 twin line naming
-`desk/backfill.py` is on main and `test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it`
-passes, so the reopening from 1b68873b has nothing left to build.
-
 ## 1 Jan: one word withdraws the hundredfold days in pounds (data-hundredfold-there-and-back-is-withdrawn-by-one-step, RB-854)
 `store_repair.py HUNDREDFOLD [WRITE]` reads every line the store holds, asks no source, and withdraws
 from each pound line the stretches of at most five days that stand 80 to 125 times off both sides,
@@ -798,3 +793,8 @@ last two mends missed a step each); taken: one place. `test_store_fill_cut_reads
 `test_store_fill_every_cut.py`, its checks kept. A cut page still counts as `silent`, as before.
 The broker-silence ruling above was checked again today: nothing further to change.
 His words: "always go with recommended". RB-854: a sound bar given later for a moment marked in pence does not lift the mark.
+
+## 1 Jan 2027: repair told ARCHIVE asks the archive (data-repair-told-archive-puts-back-a-whole-stretch)
+Wrong days go back in one round, marked withdrawn first so they do not judge each other, old rows
+kept; a large move the archive agrees with is left. No limit changed. data-quality-broker-silence,
+handed again under his "always go with recommended": already on main, nothing to change.
