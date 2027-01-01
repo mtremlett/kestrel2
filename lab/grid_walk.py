@@ -23,7 +23,7 @@ def told(folder: Path) -> str:
     on the most lines first. It reads the kept files alone, a time frame's
     counted apart: it is no further line."""
     held: dict[str, list[str]] = {}
-    searched = keeping = tried = framed = 0
+    searched = keeping = tried = framed = early = 0
     for file in sorted(folder.glob("combinations-*.json")):
         if file.stem.rsplit("-", 1)[-1] in history_bars.READS:
             framed += 1
@@ -32,12 +32,14 @@ def told(folder: Path) -> str:
         searched += 1
         keeping += bool(found["kept"])
         tried += found["tried"]
+        early += found.get("gains") != grid_combo_search.AFTER_COSTS
         for families in found["kept"]:
             name = " + ".join(sorted(families))
             held.setdefault(name, []).append(file.stem.removeprefix("combinations-"))
+    costs = f"{early} of them judged before costs" if early else "gains are after costs"
     said = [
         f"{searched} lines searched, {keeping} kept a combination, {tried} combinations tried;"
-        " gains are before costs, nothing judged"
+        f" {costs}, nothing judged"
     ]
     if framed:
         many = "search" if framed == 1 else "searches"
