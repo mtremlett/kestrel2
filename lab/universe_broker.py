@@ -14,21 +14,21 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from desk import bars, fallbacks, history, store, venues
+from desk.audit import BROKERS
 from desk.bars import Source
 from desk.lines import Line
 from desk.store import Bar, Parked, Refused
 from lab import night_final
 from lab.night_final import last_session
 from lab.night_final import tickets as tickets
+from lab.source_audit import _sources as sources_of
 
 Broker = Callable[[Sequence[Line], date], dict[Line, store.Answer]]  #: history.daily's shape
 Top = dict[Line, store.Answer]  #: the broker's answer for each line it was asked
 Ask = Callable[[Line, date], tuple[Bar, ...]]  #: the free archive's ask of one line
 COUNT_EVERY = 300  #: seconds between counts, so a line of under five minutes leaves no gap of ten
 SILENT_RUN = 3  #: conversations running that reach nothing, after which the pass stops asking
-ASK_SECONDS = (
-    3600  #: the longest a night asks, both passes: of its six hours the archive needs five
-)
+ASK_SECONDS = 3600  #: the longest a night asks: of its six hours the archive needs five
 
 
 def say(words: str) -> None:
@@ -111,10 +111,7 @@ def asked(
     with dividends in are the archive's (the indexes and currencies are kept apart). A line given up
     on is refused as not reached, so it is asked again and its reason is on record. After each
     conversation the log says how many of this asking's lines are done."""
-    want = sorted(
-        (x for x in lines if not x.adjusted),
-        key=lambda x: x.venue,
-    )
+    want = sorted((x for x in lines if not x.adjusted), key=lambda x: x.venue)
     batches = [
         lot[at : at + history.MOST]
         for _, venue in itertools.groupby(want, key=lambda x: x.venue)
@@ -264,12 +261,7 @@ def timed(broker: Broker, spent: list[float]) -> Broker:
 def write(path: Path, line: Line, theirs: Sequence[Bar], held: Sequence[Bar]) -> None:
     """The broker's bars written as its own, over a free one; a day already held as the broker's
     at the same prices is not written again, so a night that changes nothing takes no lock."""
-    if not theirs:
-        return
-    try:
-        sources = bars.by_day(path, line)
-    except (LookupError, FileNotFoundError):  # a line never written holds nothing
-        sources = {}
+    sources = sources_of(path, line) if theirs else {}
     stood = {bar.day: bar for bar in held}
     new = [b for b in theirs if sources.get(b.day) != Source.IBKR or stood.get(b.day) != b]
     if new:
@@ -280,11 +272,14 @@ def write(path: Path, line: Line, theirs: Sequence[Bar], held: Sequence[Bar]) ->
 def unfilled(
     path: Path, line: Line, day: date, theirs: set[date], broker: store.Answer | None
 ) -> None:
-    """The last session before day, asked of the broker and not held as its own: its words kept,
-    whether the archive filled the day or no source did."""
+    """The broker's words kept for the last session before day when it is not held as its own,
+    filled or not; and, when it was heard, for each earlier day it was asked for held as free."""
     if broker is None:
         return
-    session = last_session(line, day)
-    if session not in theirs:
-        said = broker.reason if isinstance(broker, Refused) else "no bar of its stood"
-        fallbacks.keep(path, line, session, Source.ARCHIVE, [f"ibkr: {said}"])
+    session, since = last_session(line, day), day - history.RECENT
+    held = {} if history.unreached(broker) else sources_of(path, line)
+    free = {d: s for d, s in held.items() if since <= d < session and s not in BROKERS}
+    free |= {} if session in theirs else {session: Source.ARCHIVE}
+    said = broker.reason if isinstance(broker, Refused) else "no bar of its stood"
+    for one, source in sorted(free.items()):
+        fallbacks.keep(path, line, one, source, [f"ibkr: {said}"])
