@@ -6,8 +6,8 @@ stays filtered); its sales and his three stops are unchanged. Trades and gains a
 grid search's own (`grid_search.row`), no second engine. Each family setting by filter setting by
 stop is one try, and the count is told; a setting floating point cannot call is counted and named,
 never scored. Holding the line over the same days is said, with how many rows made more a year.
-The setting, filter and stop that gained most a year on the first two thirds of the days (RB-1207)
-are told on the last third, which they were not chosen on.
+The setting, filter and stop that gained most on the trades bought and sold before the day two
+thirds through the bars (RB-1207) are told on the trades bought from it, beside holding the line.
 A bar of the sealed last year is refused by its day. A time frame may be named; one
 the desk does not read, or with no bar to search, is refused by name."""
 
@@ -28,7 +28,6 @@ from lab import cell, grid_search, history_bars, search_waves, universe
 from lab.grid_combo import PHASE_CAP
 from lab.grid_search import WHOLE_RANGES, Priced, Trade, day_of
 from lab.presets import STOP_BLOCKS
-from lab.worlds import YEAR
 
 #: His filter settings: ADX lengths 7, 14 and 28 by levels 10, 15, 20 and 25 per cent.
 FILTERS = tuple((n, level) for n in (7, 14, 28) for level in (10, 15, 20, 25))
@@ -85,32 +84,33 @@ def later_told(
     settings: Sequence[tuple[int, ...]],
     filters: Sequence[tuple[int, int]],
 ) -> str:
-    """The try that gained most a year on the first two thirds of the days, chosen from those bars
-    alone, and what it made on the days after. Its averages run on from the earlier days."""
-    days = sorted({day_of(bar) for bar in bars})
-    if len(days) < 2:
-        return "best not chosen: one day of bars leaves no later day to tell it on"
-    cut = len(days) * 2 // 3
-    early = tuple(bar for bar in bars if day_of(bar) < days[cut])
-    scored = [r for r in search(family, early, settings, filters).rows if r.yearly is not None]
-    if not scored:
-        return f"best not chosen on the days to {days[cut - 1]}: floating point refused every try"
-    best = max(scored, key=lambda r: r.yearly or 0.0)
+    """The row that gained most on the trades bought and sold before the cut, chosen from those
+    bars alone, what it made on the trades bought from then on, and what holding made."""
+    at = len(bars) * 2 // 3
+    cut = day_of(bars[at])
+    early = tuple(bar for bar in bars if day_of(bar) < cut)
+    rows = search(family, early, settings, filters).rows if early else ()
+    traded = [r for r in rows if any(sold is not None for _, sold, _, _ in r.trades)]
+    if not traded:
+        unknown = sum(bool(r.refused) for r in rows)
+        refused = f" Floating point refused {unknown} tries, not known." if unknown else ""
+        return f"No row traded on the days before {cut}: none is named.{refused}"
+    best = max(traded, key=lambda r: r.gain or 0.0)
     chosen = (
-        f"best chosen on the days to {days[cut - 1]}: setting {best.setting}, "
-        f"ADX {best.filter[0]} over {best.filter[1]}%, stop {best.stop}, {best.yearly:.1%} a year"
+        f"Best row, chosen on the days before {cut}: ADX {best.filter[0]} over {best.filter[1]}%, "
+        f"setting {best.setting}, under the {best.stop} stop."
     )
-    start = f"on the later days from {days[cut]}"
     stops = cell.family(family, bars, [best.setting], best.filter)[0]
     decided = next(made for stop, made in stops.items() if stop.value == best.stop)
     if isinstance(decided, str):
-        return f"{chosen}; {start} it could not be told: {decided}"
+        return f"{chosen} From {cut} it could not be told: {decided}"
     trades = grid_search.trades_of(decided, [bar.open for bar in bars])
-    gains = grid_search.daily_gains(trades, bars)[len(early) :]
-    yearly = float((gains + 1).prod()) ** (YEAR / (len(days) - cut)) - 1
-    sold = sum(t[1] is not None and t[1] >= len(early) for t in trades)
-    unsold = sum(t[1] is None for t in trades)
-    return f"{chosen}; {start} {yearly:.1%} a year, {sold} trades sold, {unsold} open not counted"
+    later = [t for t in trades if day_of(bars[t[0]]) >= cut]
+    made = float((grid_search.daily_gains(later, bars) + 1).prod()) - 1
+    held = float(bars[-1].close) / float(bars[at].open) * (1 - grid_search.LEG) ** 2 - 1
+    unsold = sum(t[1] is None for t in later)
+    still = f" Trades still open, not counted: {unsold}." if unsold else ""
+    return f"{chosen} From {cut} it made {made:.1%}; holding the line made {held:.1%}.{still}"
 
 
 def frame_bars(home: Path, line: Line, frame: str) -> Sequence[Priced]:

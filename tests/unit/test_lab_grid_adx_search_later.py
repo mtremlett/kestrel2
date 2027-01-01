@@ -1,13 +1,19 @@
-"""The filtered search tells its best setting on days it was not chosen on."""
+"""The filtered search's best row is chosen on earlier years and told on later ones."""
 
+import re
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+import numpy as np
 import pytest
 
+from desk import bars as store
+from desk import venues
+from desk.bars import Source
 from desk.store import Bar
-from lab import grid_adx_search
+from lab import grid_adx_search, history_bars, universe
+from lab.grid_search import LEG
 
 START = date(2020, 1, 6)
 
@@ -34,9 +40,54 @@ def test_the_best_filtered_setting_is_chosen_early_and_told_on_the_later_days(
         monkeypatch.setattr(grid_adx_search, "frame_bars", lambda *_, held=bars: held)
         grid_adx_search.main(["ema_cross", "VUSA"], {"KESTREL2_DATA": str(tmp_path)})
         said = capsys.readouterr().out
-        best = [line for line in said.splitlines() if line.startswith("best chosen on the days to")]
-        assert len(best) == 1 and str(bars[199].day) in best[0].split(";")[0]
-        assert f"on the later days from {bars[200].day}" in best[0]
-        chosen.append(best[0].split(";")[0])
-        told.append(best[0].split(";")[1])
+        before = f"Best row, chosen on the days before {bars[200].day}: "
+        best = [line for line in said.splitlines() if line.startswith(before)]
+        assert len(best) == 1, said
+        row, after = best[0].split(". From ")
+        chosen.append(row)
+        told.append(after.split(";")[0])
     assert chosen[0] == chosen[1] and told[0] != told[1]
+
+    monkeypatch.setattr(grid_adx_search, "FILTERS", ((7, 100),))
+    grid_adx_search.main(["ema_cross", "VUSA"], {"KESTREL2_DATA": str(tmp_path)})
+    said = capsys.readouterr().out
+    assert f"No row traded on the days before {bars[200].day}: none is named." in said
+    assert "Best row" not in said
+
+
+def test_the_filtered_searchs_best_row_is_chosen_on_earlier_years_and_told_on_later_ones(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two made-up stores alike before the cut and unlike after it choose the same row."""
+    line = {each.symbol: each for each in universe.UNIVERSE}["VUSA"]
+    end = history_bars.SEALED_TO
+    days = venues.sessions(line.venue, end - timedelta(500), end)
+    at = len(days) * 2 // 3
+    moves = np.random.default_rng(3).normal(0.0, 0.015, len(days))
+    monkeypatch.setattr(grid_adx_search, "spaced", lambda *_: ((5, 20), (10, 50)))
+
+    chosen = []
+    for name, drift in (("rise", 0.01), ("fall", -0.01)):
+        later = np.where(np.arange(len(days)) < at, moves, moves + drift)
+        bars = []
+        for day, close in zip(days, 50 * np.cumprod(1 + later), strict=True):
+            c = Decimal(f"{close:.4f}")
+            bars.append(Bar(day, c, c + Decimal("0.2"), c - Decimal("0.2"), c, 1000))
+        home = tmp_path / name
+        home.mkdir()
+        with store.writing(history_bars.database(home), Source.ARCHIVE) as opened:
+            opened.days(line, bars)
+
+        assert grid_adx_search.main(["ema_cross", "VUSA"], {"KESTREL2_DATA": str(home)}) == 0
+
+        said = capsys.readouterr().out
+        found = re.search(
+            rf"Best row, chosen on the days before {days[at]}: (.+?)\. From {days[at]} it made "
+            r"-?[\d,.]+%; holding the line made (-?[\d,.]+%)\.",
+            said,
+        )
+        assert found, said
+        held = float(bars[-1].close) / float(bars[at].open) * (1 - LEG) ** 2 - 1
+        assert found[2] == f"{held:.1%}"
+        chosen.append(found[1])
+    assert chosen[0] == chosen[1]
