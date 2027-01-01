@@ -3,9 +3,14 @@ researched, through London's own round; one on a line nobody knows raises nothin
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 
+import pytest
 from test_day_send_closing_line import HEAD, _morning, _named, _round
+
+from desk import book
+from desk import notices as listing
 
 LISTED = (
     f"{HEAD}CMOD,issuer closure,2027-01-29,the issuer's notice\n"
@@ -29,3 +34,16 @@ def test_notices_name_a_researched_line_being_closed_once_a_day_as_researched(
     assert moved["SGLN"] > 0 and moved["VUAG"] < 0, "a notice on another line stops no trade"
     _round(desk, broker)
     assert "\n".join(_named(root)) == said, "once a day, not once a round"
+
+
+def test_a_held_line_the_master_does_not_know_is_still_told_as_held(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / listing.NOTICES_ON).write_text(HEAD + "GONE,issuer closure,2027-01-29,the issuer\n")
+    monkeypatch.setattr(book, "positions", lambda _root: {"GONE": 1})
+    told: list[str] = []
+    listing.tell_held(tmp_path, {}, date(2027, 1, 1), lambda _, words: told.append(words))
+    assert told == [
+        "LIFECYCLE GONE (held): issuer closure on 2027-01-29, per the issuer. "
+        "No more of it is bought."
+    ], told

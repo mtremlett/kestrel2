@@ -47,11 +47,13 @@ def _notice(path: Path, row: list[str]) -> Notice:
 
 
 def _held_lines(root: Path, archive: Mapping[Line, Sequence[Bar]]) -> tuple[list[Line], set[str]]:
-    """The lines the ledger holds that the master knows (the round's own last), and the symbols
-    it holds, so a held line with no master entry is named by its symbol alone."""
+    """The lines the ledger holds (the round's own archive last, the master's over the polled
+    lists), and the symbols it holds. A held symbol the master does not know gets a stand-in line:
+    `lifecycle.alerts` reads only a line's symbol, so its notice is told as held all the same."""
     held = {symbol for symbol, shares in book.positions(root).items() if shares}
     known = {line.symbol: line for line in (*POLLED_LINES, *archive)}
-    return [known[s] for s in held if s in known], held
+    stand_in = [Line(s, "LSE", "GBP", 1) for s in sorted(held - known.keys())]
+    return [known[s] for s in held if s in known] + stand_in, held
 
 
 def _said(alert: str) -> str:
