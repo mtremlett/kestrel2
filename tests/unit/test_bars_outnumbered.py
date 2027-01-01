@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -10,7 +11,9 @@ from pathlib import Path
 import pytest
 
 from desk import bars
+from desk.bars_outnumbered import outnumbered
 from desk.lines import LINES, POUND
+from desk.spans import DAILY
 from desk.store import Bar
 
 FUND = next(line for line in LINES if line.symbol == "IITU")
@@ -100,3 +103,27 @@ def test_bars_outnumbered_a_held_split_day_changes_nothing(
     with bars.writing(live, bars.Source.ARCHIVE) as round_:
         round_.days(split, _bars(DAYS[3:10], "100"))
     assert "withdrawn, still stored" not in capsys.readouterr().err
+
+
+def test_bars_outnumbered_one_day_given_never_outnumbers_two_held(tmp_path: Path) -> None:
+    """Two dollar days held and three broker pound days held, then one pound day given: the one
+    day outnumbers neither the two dollar days nor anything, so nothing is withdrawn."""
+    live = tmp_path / bars.LIVE
+    with bars.writing(live, bars.Source.IBKR) as round_:
+        round_.days(POUND, _bars(DAYS, "1.5"))
+    with sqlite3.connect(bars.files(live)[DAILY]) as conn:
+        rows = [(d.toordinal(), "150", bars.Source.ARCHIVE.value) for d in DAYS[:2]]
+        rows += [(d.toordinal(), "100", bars.Source.IBKR.value) for d in DAYS[2:5]]
+        conn.executemany(
+            "INSERT INTO bar (venue, symbol, span, at, open, high, low, close, volume, source)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1000, ?)",
+            [(FUND.venue, FUND.symbol, DAILY, at, c, c, c, c, src) for at, c, src in rows],
+        )
+        got = outnumbered(
+            conn,
+            FUND,
+            (FUND.venue, FUND.symbol, DAILY),
+            bars.Source.ARCHIVE,
+            [(DAYS[5].toordinal(), Decimal("100"), False)],
+        )
+    assert got == {}

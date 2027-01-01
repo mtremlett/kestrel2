@@ -82,7 +82,7 @@ def outnumbered(
     out = apart(sorted([*held_days, *gives], key=lambda day: day.at), rates)
     standing = [day for day in held_days if day.at in out]
     given_days = {day.at for day in gives}
-    if not standing or out & given_days:  # the given days outnumber, and agree, or nothing
+    if not standing or out & given_days or len(gives) <= len(standing):
         return {}
     if any(stored[day.at][1] in BROKER_DAYS for day in standing):
         return {}
