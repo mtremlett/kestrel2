@@ -73,13 +73,9 @@ def _side(order_id: str) -> Side:
 
 
 Parts = tuple[tuple[Side, int], ...]  #: whose shares one fill moves: each side's, signed
-_Held = tuple[
-    dict[str, Side],
-    Counter[tuple[str, Side]],
-    list[tuple[Fill, Side]],
-    Counter[tuple[str, Side]],
-    list[tuple[Fill, Parts]],
-]
+_Held = tuple[dict[str, Side], Counter[tuple[str, Side]], list[tuple[Fill, Side]]]
+#: the holders' state, beside it the day's money and worth: each side's shares, each fill's parts
+_Days = tuple[_Held, Counter[tuple[str, Side]], list[tuple[Fill, Parts]]]
 
 
 def _take(shares: Counter[tuple[str, Side]], f: Fill, own: Side) -> Parts:
@@ -99,21 +95,27 @@ def _take(shares: Counter[tuple[str, Side]], f: Fill, own: Side) -> Parts:
 
 def _hold(state: _Held, new: Sequence[Fill]) -> _Held:
     """The holders' state carried on over fills: each line's side, each side's own shares of it (a
-    fill's by its id, a stop's sale by its buy's; _take), each fill's line's side, and the same
-    for the day's money and worth, where a stranger's shares adopted onto a held line are the
-    holder's: whose part of each fill that is."""
-    held, shares, out, days, parts = state
+    fill's by its id, a stop's sale by its buy's; _take), and each fill's line's side."""
+    held, shares, out = state
     for f in new:
         if f.quantity > 0 and sum(shares[f.symbol, s] for s in Side) <= 0:
             held[f.symbol] = side_of(f.order_id)
+        _take(shares, f, side_of(f.order_id))
+        out.append((f, held.setdefault(f.symbol, Side.DESK)))
+    return state
+
+
+def _carry(state: _Days, new: Sequence[Fill]) -> _Days:
+    """_hold, and beside it whose part of each fill the day's money and worth are: _take's, save
+    that a stranger's shares adopted onto a held line are the holder's."""
+    holding, days, parts = state
+    for f in new:
+        _hold(holding, [f])
         own = side_of(f.order_id)
-        _take(shares, f, own)
         if f.order_id.split("-")[1:2] == ["stranger"]:  #: book_parts2.adopt's
-            first = held.get(f.symbol, own)
-            owning = (s for s in (first, *Side) if days[f.symbol, s] > 0)
+            owning = (s for s in (holding[0][f.symbol], *Side) if days[f.symbol, s] > 0)
             own = next(owning, own)
         parts.append((f, _take(days, f, own)))
-        out.append((f, held.setdefault(f.symbol, Side.DESK)))
     return state
 
 
@@ -122,22 +124,22 @@ def holders(root: Path) -> Sequence[tuple[Fill, Side]]:
     zoo's yield, go flat, a stop) the side whose shares it sells, so a side's cash and its
     holdings' worth always split by one key. One sale of two sides' shares comes once for each.
     Shares a stranger's buy adds to a held line are its holder's."""
-    return [(f, s) for f, parts in _holding(root)[4] for s, _ in parts]
+    return [(f, s) for f, parts in _holding(root)[2] for s, _ in parts]
 
 
-def _holding(root: Path) -> _Held:
-    """The holders' state over the whole ledger (_hold), carried on from its last asking."""
+def _holding(root: Path) -> _Days:
+    """The holders' state over the whole ledger (_carry), carried on from its last asking."""
 
-    def fresh(ledger: tuple[Fill, ...]) -> _Held:
-        return _hold(({}, Counter(), [], Counter(), []), ledger)
+    def fresh(ledger: tuple[Fill, ...]) -> _Days:
+        return _carry((({}, Counter(), []), Counter(), []), ledger)
 
-    return _summed(("holders", root), fills(root), fresh, _hold)
+    return _summed(("holders", root), fills(root), fresh, _carry)
 
 
 def owners(root: Path, upto: date = date.max, counted: int | None = None) -> dict[str, Side]:
     """The side of each line, by the last buy's that opened it, among the fills dated by upto (the
     first counted of them, if given): the one owner a holding gap is named by."""
-    seen = [(f, s) for f, s in _holding(root)[2] if f.day <= upto][:counted]
+    seen = [(f, s) for f, s in _holding(root)[0][2] if f.day <= upto][:counted]
     return {f.symbol: s for f, s in seen}
 
 
@@ -147,8 +149,10 @@ def shares_of(
     """One side's own shares of each line at a day's end (of counted, the first fills), by the
     same parts its money is made of, so the sides add up to the whole."""
     held = Counter[str]()
-    for f, parts in [p for p in _holding(root)[4] if p[0].day <= upto][:counted]:
-        held[f.symbol] += dict(parts).get(one, 0)
+    for f, parts in [p for p in _holding(root)[2] if p[0].day <= upto][:counted]:
+        for s, n in parts:  #: no call for each old fill: a day's work stays flat
+            if s is one:
+                held[f.symbol] += n
     return held
 
 
@@ -164,7 +168,7 @@ def side(root: Path, held: Mapping[str, int], order_id: str) -> dict[str, int]:
 def own(root: Path, held: Mapping[str, int], one: Side) -> dict[str, int]:
     """Of the lines held, each one side's own shares (_hold); shares no fill gives a side are the
     desk's (side)."""
-    shares = _holding(root)[1]
+    shares = _holding(root)[0][1]
     unowned = {s: n - sum(shares[s, on] for on in Side) for s, n in held.items()}
     mine = {s: shares[s, one] + (unowned[s] if one is Side.DESK else 0) for s in held}
     return {symbol: n for symbol, n in mine.items() if n > 0}
@@ -209,9 +213,9 @@ def dealt(
     if len(old) < counted:
         raise ValueError(f"the ledger holds {len(old)} fills by {last}, fewer than the {counted}")
     fresh = old[counted:] + [fill for fill in ledger if last < fill.day <= day]
-    sided = {f.execution_id: dict(parts) for f, parts in _holding(root)[4]}
+    sided = {(f.execution_id, s): n for f, parts in _holding(root)[2] for s, n in parts}
     mine = [
-        (f, f.quantity if only is None else sided[f.execution_id].get(only, 0))
+        (f, f.quantity if only is None else sided.get((f.execution_id, only), 0))
         for f in fresh
         if f.symbol not in gone
     ]
