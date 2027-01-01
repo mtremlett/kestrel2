@@ -3,14 +3,17 @@ asked about it; its price takes the day, or the day is no longer read."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import contextlib
+import io
+import sqlite3
+from collections.abc import Callable, Sequence
 from datetime import date, timedelta
 from pathlib import Path
 
 from desk import audit, bars, history, store_parts, store_repair
 from desk.bars import Source
 from desk.lines import POLLED_LINES, POUND, Line, held
-from desk.store import Refused
+from desk.store import Bar, Refused
 from lab.universe_broker import Broker, staged
 
 
@@ -89,13 +92,40 @@ def _mend_line(
     return gone, stayed
 
 
+def _never_asked(*_: object) -> Sequence[Bar]:
+    """The hundredfold step takes no price from any source: asking one is a fault, said loudly."""
+    raise AssertionError("the hundredfold step asks no price source")
+
+
+def _hundredfold(path: Path) -> str:
+    """The repair command's own HUNDREDFOLD WRITE step over every line the store holds, its
+    printed lines kept out of the night's output: how many days it withdrew, its closing count of
+    the moves over three times still read, or its refusal with the reason."""
+    said, failed = io.StringIO(), io.StringIO()
+    try:
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(failed):
+            refused = store_repair.main(path, ["HUNDREDFOLD", "WRITE"], _never_asked)
+    except (OSError, ValueError, LookupError, sqlite3.Error) as why:
+        return f"; days a hundredfold not withdrawn: {why}"  # the night goes on, said here
+    if refused:
+        reason = failed.getvalue().strip() or "no reason said"
+        return f"; days a hundredfold not withdrawn: {reason}"
+    lines = said.getvalue().splitlines()
+    withdrawn = sum(1 for line in lines if line.startswith("WITHDRAWN "))
+    closing = [line for line in lines if line.startswith("LEFT FOR A PERSON:")]
+    count = closing[-1] if closing else "could not tell how many moves are left"
+    return f"; {withdrawn} days a hundredfold; {count}"
+
+
 def mend(path: Path, broker: Broker) -> str:
     """Ask the broker about each day of the desk's pound lines that nobody traded and stands in
     dollars. Its price takes the day; where it answers from before the day and has none for it,
     the day is marked unread (the row kept); refused or not heard, it stays and is named.
     Then every plain pound line the store holds that the repair module's judge finds kept in
     dollars (a fund the desk does not trade too), in the same way, with an unpriced day withdrawn
-    (the row kept, no longer read)."""
+    (the row kept, no longer read). First the repair command's hundredfold step, asking no source,
+    takes out each day held a hundredfold out of its unit (the row kept, no longer read)."""
+    withdrawn = _hundredfold(path)
     traded = [x for x in POLLED_LINES if x.currency == "GBP"]
     further = [held(*name) for name in store_repair.dollar_lines(path)]
     lines = [(x, _in_dollars, False) for x in traded] + [(x, _stretch_days, True) for x in further]
@@ -105,4 +135,7 @@ def mend(path: Path, broker: Broker) -> str:
             gone, named = _mend_line(path, line, judge, broker, gone, unpriced)
             stayed += named
             done()
-    return f"; days in dollars the broker did not settle: {', '.join(stayed)}" if stayed else ""
+    unsettled = ""
+    if stayed:
+        unsettled = f"; days in dollars the broker did not settle: {', '.join(stayed)}"
+    return withdrawn + unsettled
