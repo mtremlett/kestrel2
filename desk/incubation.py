@@ -5,15 +5,16 @@ day trades the rules it is handed (trade); the send path's gate and stops are th
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
+from functools import cache, partial
 from importlib import import_module
 from pathlib import Path
 
 import desk
-from desk import book, goflat, strategy, trend, venues
+from desk import book, day_parts, goflat, strategy, trend, venues
 from desk.book import INC as INC  # noqa: PLC0414 - the one home is book.INC; given from here
 from desk.broker import Broker
 from desk.day_parts import _barred
@@ -21,7 +22,7 @@ from desk.day_send import _answer, _holders, _send, refusal, sold_refusal
 from desk.halt import Blocker
 from desk.lines import TRADED, Line
 from desk.orders import Order, Refused, Sale, Settings, order_id_of, size, traded_value
-from desk.risk import Standing
+from desk.risk import Restart, Standing
 from desk.store import Bar
 from desk.strategy import Action, Decision, Rule
 
@@ -130,14 +131,16 @@ def trade(
     rates: Mapping[str, Decimal],
     sent: list[book.Sent],
     rules: Sequence[Incubated],
+    room: Settings,
     market: Mapping[str, Sequence[Bar]] | None = None,
 ) -> None:
     """THE INCUBATION ROUND, PAPER ONLY, NEVER EVIDENCE OF AN EDGE (B6): after the desk's and the
     zoo's orders each rule handed decides on each of its lines due today, holding what it bought
     on the incubation line: a sale sells it, a buy is refused as the desk's are (_bought), a
     killed rule's always (_barred). Each answer is intended, chained and added to the round's
-    (sent), under the round's one cap."""
+    (sent), under the round's one cap. room: the desk's pot, for a big fall (back)."""
     by_symbol = trend.by_symbol(archive, market)
+    back = cache(partial(day_parts.restart, root, room, told[0], by_symbol))
     for mine in rules:
         for symbol in sorted(mine.symbols & due.keys()):
             line, held = due[symbol], book.positions(root)
@@ -157,7 +160,9 @@ def trade(
                 answer = _barred(own)
             else:
                 price = archive[line][-1].close, rates[line.currency]
-                answer = _bought(root, broker, told, d, line, price, sent, archive[line], by_symbol)
+                answer = _bought(
+                    root, broker, told, d, line, price, sent, archive[line], by_symbol, back
+                )
             book.chain(root, made, answer)
             sent.append(_answer(root, told[0], answer))
 
@@ -172,11 +177,12 @@ def _bought(
     round_: Sequence[book.Sent],
     bars: Sequence[Bar],
     by_symbol: Mapping[str, Sequence[Bar]],
+    back: Callable[[], Restart | str | None],
 ) -> book.Sent:
     """An incubating rule's buy at the line's last close: refused as the desk's own buy is (a line
     held, parked, sold this morning, or against the trend or market filters), sized by buy, and
     sent through the one gate at SMALL under its own standing (none of the desk's loss, only
-    its new lines)."""
+    its new lines). After a big fall it waits for his restart rule, as the desk's buys do."""
     (day, tell), name = told, order_id_of(replace(d, strategy=INC + d.strategy))
     no = refusal(root, name, line, book.positions(root), bars, by_symbol)
     if no := no or sold_refusal(root, name, d.symbol, day, ("zoo", "inc", "desk")):
@@ -185,5 +191,8 @@ def _bought(
         order = buy(root, d, line, *price, None)
     except Refused as refused:
         return book.Sent(name, 0, str(refused), Blocker.GATE)
-    limits = standing(root, day), None, None, round_, traded_value(bars, price[1])
+    if isinstance(again := back(), str):
+        return book.Sent(name, 0, f"{name}: no buy after a big fall, {again}", Blocker.GATE)
+    stands = replace(standing(root, day), restart=again)
+    limits = stands, None, None, round_, traded_value(bars, price[1])
     return _send(root, broker, order, SMALL, tell, *limits)
