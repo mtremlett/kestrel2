@@ -191,6 +191,7 @@ def _run_on_the_last_year(home: Path, store: Store, fall: float) -> tuple[str, s
     """The planted strategy judged on the sealed prices, then on its year opened: both rows."""
     judge_path.plant(home, fall)
     judge_counted.keep(home, judge_counted.mark(), judge_rates.MEASURED, (), AT)
+    judge_counted.attacked(home, (), AT)  #: RB-1270: a whole run of the attacks beside it
     who, on = judge_path.STRATEGY, judge_path.JUDGED
     sealed = history_bars.reader(home, sealed=True)
     before = judge_board.command(sealed, on, only=who, store=store, keep=home)

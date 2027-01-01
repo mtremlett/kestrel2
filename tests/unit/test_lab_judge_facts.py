@@ -55,6 +55,7 @@ def test_a_rule_is_judged_on_the_mix_only_when_its_facts_are_whole_and_name_the_
     def written(**changed: str) -> None:
         monkeypatch.setattr(judge_facts, "RULE_FACTS", {RULE: WHOLE | changed})
 
+    monkeypatch.setattr(judge_facts, "RULE_FACTS", {})
     assert "lacks market, fill, figures" in _asks(RULE, tmp_path)
     for fact in judge_facts.FACT_KEYS:
         written(**{fact: ""})

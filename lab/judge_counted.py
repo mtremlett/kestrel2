@@ -16,11 +16,12 @@ from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime
 from functools import cache
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from lab import judge_book, judge_rung
 
 KEPT_COUNTS = Path("judge", "rates.jsonl")  #: the kept counts, under KESTREL2_DATA
+ATTACKS = Path("judge", "attacks.jsonl")  #: each run of the attack tests, under KESTREL2_DATA
 FOLLOWED = ("lab", "desk")  #: the packages a proof's making is followed through
 MARK_SHOWN = 12  #: the characters of a mark said in a row
 JOIN_FILES = ("lab.judge_final", "lab.judge_board_crash")  #: the join, and the board's crash rung
@@ -193,19 +194,29 @@ def mark() -> str:
 
 
 class Standing(NamedTuple):
-    """The ladder an answer came from, and why its answers are not proven; proven with no why."""
+    """The ladder an answer came from, why its pass rates are not counted, and why its attack tests
+    are not whole (`unvalidated`, RB-1270); proven with neither."""
 
     ladder: str
     why: str = ""
+    unvalidated: str = ""
 
     @property
     def proven(self) -> bool:
         """Its pass rates were counted since a rung last changed, inside every frozen band."""
         return not self.why
 
+    @property
+    def validated(self) -> bool:
+        """Proven, and every attack on this judge was refused by its newest run: the only standing
+        a real-money door reads (RB-1270)."""
+        return self.proven and not self.unvalidated
+
     def words(self) -> str:
-        """The row's words for its ladder."""
-        return f"; ladder {self.ladder[:MARK_SHOWN]} " + (self.why or "counted inside its bands")
+        """The row's words for its ladder, and UNVALIDATED with the why while an attack got through
+        or was never run."""
+        text = f"; ladder {self.ladder[:MARK_SHOWN]} " + (self.why or "counted inside its bands")
+        return text + (f"; UNVALIDATED: {self.unvalidated}" if self.unvalidated else "")
 
 
 def keep(
@@ -227,7 +238,58 @@ def keep(
         out.write(json.dumps(row) + "\n")
 
 
+@cache
+def judge_files() -> str:
+    """The mark of every judge file in `lab` and of the A-GATE's command and its promotion, read as
+    bytes: what an attack run is a digest of, so a change to any one of them voids the run."""
+    lab = Path(__file__).parent
+    paths = [*sorted(lab.glob("judge*.py")), lab / "feasibility.py", lab / "promotion.py"]
+    whole = hashlib.sha256()
+    for path in paths:
+        with path.open("rb") as raw:
+            whole.update(f"{path.name} {hashlib.file_digest(raw, 'sha256').hexdigest()}".encode())
+    return whole.hexdigest()
+
+
+def attacked(data: Path, failed: Iterable[str], at: datetime) -> None:
+    """THE ONE WRITER of a run of the attack tests on this ladder and these judge files: the names
+    of the attacks that got through, none when all were refused, one line under `data`."""
+    path = data / ATTACKS
+    path.parent.mkdir(parents=True, exist_ok=True)
+    row = {"ladder": mark(), "judge": judge_files(), "failed": sorted(failed)}
+    row["ran"] = at.isoformat()
+    with path.open("a", encoding="utf-8") as out:
+        out.write(json.dumps(row) + "\n")
+
+
+def _runs(data: Path) -> list[dict[str, Any]]:
+    """The runs kept under `data` for this ladder and these judge files, oldest first."""
+    path = data / ATTACKS
+    if not path.exists():
+        return []
+    with path.open(encoding="utf-8") as lines:
+        rows = [json.loads(line) for line in lines]
+    return [r for r in rows if r["ladder"] == mark() and r["judge"] == judge_files()]
+
+
+def _unvalidated(data: Path | None) -> str:
+    """Why the attack tests are not whole on the ladder as it is now; none if the newest run is."""
+    if data is None:
+        return "no folder to keep a run of the attack tests in"
+    runs = _runs(data)
+    if not runs:
+        return "no run of the attack tests kept for this ladder and these judge files"
+    got_through = runs[-1]["failed"]
+    return f"attacks got through: {'; '.join(got_through)}" if got_through else ""
+
+
 def standing(data: Path | None) -> Standing:
+    """The ladder as it is now: its pass rates counted under `data` (`proven`), and its attack
+    tests whole on these judge files (`validated`); the words say UNVALIDATED until they are."""
+    return _counted(data)._replace(unvalidated=_unvalidated(data))
+
+
+def _counted(data: Path | None) -> Standing:
     """Whether the ladder as it is now is proven by the newest count of it kept under `data`; with
     no folder no count can be read, so it is not."""
     ladder, last = mark(), None
