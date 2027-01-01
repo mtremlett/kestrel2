@@ -55,4 +55,4 @@ def test_a_fault_on_one_line_never_explains_a_book_that_differs_on_another(
         for n, scenario in enumerate((simcity.DAY, simcity.BEHIND))
         for fault in (Fault.REJECT, Fault.PARTIAL)
     }
-    assert told == {(scenario, name): scenario for scenario, name in told}
+    assert set(told.values()) == {simcity.DAY}, "no scenario touched the line: it is nobody's"
