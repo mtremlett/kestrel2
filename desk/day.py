@@ -175,8 +175,7 @@ def _kept(root: Path, archive: Mapping[Line, Sequence[Bar]], day: date) -> tuple
     own, from the day of the ledger's first fill. A session the desk missed gets its record
     from publish alone, its rates kept first (book.record_rates), never from a day run again."""
     kept = records(root)
-    first = min((fill.day for fill in book.fills(root)), default=day)
-    since = kept[-1].day if kept else min(first, day) - timedelta(days=1)
+    since = day_parts.recorded_to(root, kept, day)
     if day <= since:
         raise ValueError(f"{day}: the records run to {since}, and one is never rewritten")
     traded = {on for line in archive for on in venues.sessions(line.venue, since, day)}

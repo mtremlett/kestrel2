@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
+from test_balanced import quiet
 from test_day_standing import _keep, _rec
 from test_tickets import DAYS, Home, _bar, _ready, _refused
 
@@ -23,6 +24,7 @@ def _fallen(folder: Path, lost: int) -> Home:
     rising = [_bar(on, f"{60 + n / 10:.2f}") for n, on in enumerate(sessions)]
     made.prices[YARDSTICK] = rising + [_bar(on, "100") for on in DAYS]
     _keep(made.root, _rec(FELL, -lost), _rec(WON, 20_000))
+    quiet(made.root, DAYS[1])
     return _ready(made)
 
 

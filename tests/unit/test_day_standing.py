@@ -13,6 +13,7 @@ from typing import Any
 from unittest.mock import Mock
 
 import pytest
+from test_balanced import quiet
 from test_running import MON as RUN
 from test_running import _desk
 
@@ -370,6 +371,7 @@ def test_the_daily_zoo_buys_one_share_a_rule_only_when_on_and_yields_the_desks_l
     )
     monkeypatch.setattr(strategy, "STRATEGIES", {"desk_in": _In})
     broker.open(wed)
+    quiet(tmp_path, wed)
     sessions, place = list[date | None](), broker.place
 
     def placed(order: Order | orders.Sale) -> Report:  # the session each order is dated
@@ -483,6 +485,7 @@ def test_a_round_sends_only_what_the_steps_time_allows_and_carries_the_rest(
         for line in lines[-2:] if seeded else ():
             broker.inject(line.symbol, 1)
         broker.open(TUE)
+        quiet(root, TUE)
         answers = day.trade(
             root, first, broker, room, TUE, rates, killed=killed, strangers=True, zoo=True
         )
