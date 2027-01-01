@@ -787,11 +787,11 @@ Each keeps its rule and author (RB-489); New York one a fill; named `fill <id> <
 ### 2026-12-31 — old test share sold at the open, under an id apart from the close sale's
 ### 2026-12-31 (answers start, RB-1241): 06:00-08:00 UK, not 21:05, once; a failed one retried
 ### 2026-12-31 — no buy on a second login: kept per process, not on file (no stale halt)
-### 2027-01-01 — closed trades' reviews (RB-795), folded: a buy is held to its own day's
-lines limit (five before his 27 Dec ruling); each leg's cost is judged alone; a late close waits one.
-A daily order is due its market's next session after the day in its name; a short's buy-back and a
-stranger's sale (named for the day sent) that day. 31 Dec's count is put right once, from a recount
-that judged a trade (option: a fixed sentence). Check: `test_trade_review_due_day.py`.
+### 2027-01-01 — closed trades' reviews (RB-795, RB-1257), folded: a buy is held to its day's lines
+limit (five before 27 Dec); each leg's cost is judged alone, a next open's against that open; a late
+close waits. A daily order is due its market's next session after its name's day; a buy-back and a
+stranger's sale that day. A sale's price at sending is its decision close (option: not told). 31
+Dec's count is put right once. Checks: `test_trade_review_due_day.py`, `..._fill_price.py`.
 ### 2027-01-01 — go flat beside the order tests' shares (RB-1003): flat, and the shares named
 Options on a ledger that cannot be read: call it none, or never flat and say so. Chosen: the second.
 ### 2027-01-01 — the soak's late sale on a stale price is told by the rounds' own rule (RB-888)

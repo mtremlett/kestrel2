@@ -57,8 +57,9 @@ class ReviewLine:
     symbol: str
     broken: bool
     causes: tuple[str, ...]
-    buy_cost_checked: bool = True  #: False: the price the buy was sized at is not known
+    buy_cost_checked: bool = True  #: False: the price the buy was due at is not known
     sale_cost_checked: bool = True  #: False: the price the sale was due at is not known
+    nights: tuple[str, ...] = ()  #: each next-open leg's night, told and never judged
 
 
 @dataclass(frozen=True)
@@ -118,7 +119,8 @@ def said(line: ReviewLine | None) -> str:
         (False, True): "the buy's cost, ",
         (False, False): "cost, ",
     }[line.buy_cost_checked, line.sale_cost_checked]
-    return f"{told(line).split(': ', 1)[1]}; not checked: {owed}{LIMITS_NOT_JUDGED}"
+    words = f"{told(line).split(': ', 1)[1]}; not checked: {owed}{LIMITS_NOT_JUDGED}"
+    return "; ".join((words, *line.nights))
 
 
 def _tally(week: str, counts: WeekCounts) -> str:
@@ -214,9 +216,10 @@ def _over(parts: list[Fill], due: list[Decimal | None]) -> tuple[Decimal, Decima
 
 
 def _sale_due(root: Path, sale: Fill, buy: Fill, opening: Opening) -> Decimal | None:
-    """The price a closing fill was due at: a stop's the level kept for it, a rule's the close it
-    was decided on (the desk's story). One that stood overnight is due the lower of that and the
-    day's opening price, so a gap is no cost. None when a price it needs is not kept."""
+    """The price a closing fill was due at. A stop's: the level kept for it, or the day's opening
+    price if lower and it stood overnight. A rule's: the close it was decided on (the desk's
+    story) when it filled that day, else the opening price of the day it filled. None when a
+    price it needs is not kept."""
     if sale.order_id.endswith("-stop"):
         price, since = book_parts2.levels(root).get(sale.order_id), buy.day
     else:
@@ -224,12 +227,43 @@ def _sale_due(root: Path, sale: Fill, buy: Fill, opening: Opening) -> Decimal | 
         if made is None:
             return None
         price, since = made.bar_close, made.bar_day
-        if orders.is_intraday(sale.order_id):
-            return price  #: its own bar's close alone
+        if orders.is_intraday(sale.order_id) or since >= sale.day:
+            return price
+        return opening(sale.symbol, sale.day)  #: filled at a later open
     if price is None or since >= sale.day:
         return price
     first = opening(sale.symbol, sale.day)
     return None if first is None else min(price, first)
+
+
+def _next_open(buy: Fill) -> bool:
+    """A daily buy that filled after the day in its name: its rule buys at the next open."""
+    name = buy.order_id
+    if orders.is_intraday(name) or orders.strategy_of(name) in SAME_DAY:
+        return False
+    return buy.day > datetime.strptime(name[:8], "%Y%m%d").date()
+
+
+def _night(root: Path, parts: list[Fill], opening: Opening, sent: Decimal | None = None) -> str:
+    """A next-open leg's night (decision close to the open) and what its fills lost against the
+    price at sending: a buy's the price its size was counted at (sent), a sale's the decision
+    close. Each is said to be not known where its price is not kept."""
+    first = parts[0]
+    leg, sign = ("buy", 1) if first.quantity > 0 else ("sale", -1)
+    made = next((x for x in book.chains(root) if x.order_id == first.order_id), None)
+    shut, opened = made.bar_close if made else None, opening(first.symbol, first.day)
+    night = "not known"
+    if shut and opened is not None:
+        night = f"{shut} to the open {opened}, {(opened / shut - 1) * 100:+.2f}%"
+    sent = sent if leg == "buy" else shut
+    lost = "the loss on the price at sending not known"
+    if sent:
+        got = sum((f.quantity * f.price for f in parts), Decimal(0)) / sum(
+            f.quantity for f in parts
+        )
+        move = sign * (got / sent - 1) * 100
+        lost = f"{'gained' if move < 0 else 'lost'} {abs(move):.2f}% on {sent} at sending"
+    return f"{leg}'s night: {night}; {lost}"
 
 
 def _past_lines(before: Iterable[Fill], buy: Fill) -> tuple[str, ...]:
@@ -261,7 +295,8 @@ def judged(root: Path, sale: Fill, buy: Fill, opening: Opening = unread) -> Revi
     )
     shares = sum(f.quantity for f in parts)
     sized = Decimal(row[-1]) if len(row) == len(book_parts2.SIZE_COLUMNS) else None
-    bought = _over(parts, [sized] * len(parts))
+    late = _next_open(buy)
+    bought = _over(parts, [opening(f.symbol, f.day) if late else sized for f in parts])
     left = _over(sold, [_sale_due(root, f, buy, opening) for f in sold])
     zero = Decimal(0)  #: the risk is not judged here
     #: the leg further over its model: a cheap buy never excuses a dear sale
@@ -271,8 +306,15 @@ def judged(root: Path, sale: Fill, buy: Fill, opening: Opening = unread) -> Revi
         *worst, zero, zero, zero,
         _past_lines(takewhile(lambda f: f != buy, fills), buy),
     )  # fmt: skip
+    nights = [_night(root, parts, opening, sized)] if late else []
+    made = next((x for x in book.chains(root) if x.order_id == sale.order_id), None)
+    if made and not orders.is_intraday(sale.order_id) and sale.day > made.bar_day:
+        nights.append(_night(root, sold, opening))
     return replace(
-        review(trade), buy_cost_checked=bought is not None, sale_cost_checked=left is not None
+        review(trade),
+        buy_cost_checked=bought is not None,
+        sale_cost_checked=left is not None,
+        nights=tuple(nights),
     )
 
 
