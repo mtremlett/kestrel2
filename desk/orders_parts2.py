@@ -67,11 +67,13 @@ def _within_restart_size(
 
 
 def _within_underlying(order: Order, settings: Settings, exposure: Exposure) -> None:
-    """Refuses a buy that takes its underlying market past the cap, counted at its leverage."""
+    """Refuses a buy that takes its underlying market past the cap, counted at its leverage:
+    a share of the capital, or of the desk's own where the settings name it (market_capital)."""
     line = order.line
+    capital = settings.capital if settings.market_capital is None else settings.market_capital
     added = order.quantity * order.price * order.fx * line.leverage
     key = line.underlying or line.symbol
-    over = underlying_limit(exposure, key, added, settings.capital, settings.underlying)
+    over = underlying_limit(exposure, key, added, capital, settings.underlying)
     if over is not None:
         raise Refused(f"{order.order_id}: {over}")
 
