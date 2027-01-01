@@ -38,6 +38,7 @@ def test_each_rule_on_file_is_proven_on_its_cases_and_names_its_source() -> None
         "bollinger_pullback",
     }  #: each one's published test, or where looked
     assert [n for n, t in TESTED.items() if t.candidate] == [
+        "donchian_channel_breakout",
         "connors_rsi2",
         "rsi2_pullback",
         "connors_double_7",
@@ -106,7 +107,7 @@ def test_a_secondary_figure_names_its_source_and_reproduction_lands_inside_the_r
 ) -> None:
     markets = {"connors_rsi2": "SPY", "rsi2_pullback": "S&P 500 index"}  #: each its own market
     markets["supertrend_10_3"] = "S&P 500 index"
-    markets["bollinger_pullback"] = "gold"
+    markets["bollinger_pullback"] = markets["donchian_channel_breakout"] = "gold"
     seconds = {n for n, t in TESTED.items() if t.found is Search.SECOND}
     assert seconds == set(SECONDARY) == set(markets)  #: RSI-2 twice, each with its figures
     for name in seconds:
