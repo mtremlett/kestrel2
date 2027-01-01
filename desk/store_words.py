@@ -13,23 +13,25 @@ from desk.spans import DAILY, FIVE
 
 SEEN = ("1m", "2m", FIVE, "10m", "15m", "30m", "1h", "4h", "1wk", DAILY)
 Key = tuple[str, str]  #: a line's venue and symbol
+#: the two ways the store reports a step out of its time: a timed-out read, and its own wait
+STORE_CUT = (TimeoutError, StoreWait)
 
 
 @contextmanager
 def named(cut: list[str], name: str) -> Iterator[None]:
-    """A store read cut at its time (a timed-out read, or the store's own wait) is named in `cut`,
-    to be said; what was held before stands."""
+    """A store step, read or write, cut at its time in either way is named in `cut`, to be said;
+    what was held before stands."""
     try:
         yield
-    except (TimeoutError, StoreWait):  # reason: kept by name and said by `unread`
+    except STORE_CUT:  # reason: kept by name and said by `unread`
         cut.append(name)
 
 
 def unread(cut: Sequence[str]) -> str:
-    """The reads cut at their time, as a fault: what they would have told is not known."""
+    """The store steps cut at their time, as a fault: what they would have told is not known."""
     names = ", ".join(dict.fromkeys(cut))
     return (
-        f"; FAULT: read cut at its time, figures not known or from before it: {names}"
+        f"; FAULT: store step cut at its time, figures not known or from before it: {names}"
         if cut
         else ""
     )
