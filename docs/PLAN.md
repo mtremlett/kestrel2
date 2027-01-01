@@ -2140,6 +2140,7 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
   {id: rungs-four-week-breakout-held-to-its-published-trades; outcome: ag; goal: AG; files: lab/reproduce.py, lab/published_epon.py, tests/unit/test_lab_reproduce_donchian.py, tests/unit/test_lab_published_epon.py; evidence: his-2026-12-25; check: tests/unit/test_lab_reproduce_donchian.py::test_the_four_week_rule_waits_for_the_figure_counted_from_its_published_trades}
 
 ### The library lane's book
+<!-- cards: library -->
 
 - [x] **The library lane has its book, its files and its decisions (O898)**
 
