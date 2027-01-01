@@ -118,7 +118,7 @@ def last_years(data: Path) -> dict[str, str]:
 def seen_whole(data: Path, names: Iterable[str]) -> tuple[str, ...]:
     """THE LOCK on every door to real money: the names whose last year was opened and passed by the
     ladder as it is now, its pass rates counted; none while they are not."""
-    years = last_years(data) if judge_counted.standing(data).proven else {}
+    years = last_years(data) if judge_counted.standing(data).validated else {}  #: RB-1270
     return tuple(name for name in names if years.get(name) == PASSED)
 
 
