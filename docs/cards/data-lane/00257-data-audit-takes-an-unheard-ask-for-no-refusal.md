@@ -1,4 +1,4 @@
-- [ ] **URGENT The store audit takes a broker that was not asked for no refusal, and leaves the reference series out**
+- [x] **URGENT The store audit takes a broker that was not asked for no refusal, and leaves the reference series out**
   Root-blocker row RB-1181. Its fifth step: the nightly source audit goes red on a free bar with no recorded refusal of the broker's, with the adjusted copies and the reference series excluded.
   Must be true: words kept for a day that say the broker was not asked, or was not heard, are no refusal, so the day is still named. The research list's reference series and its copies with dividends in, which are the archive's by rule and never asked of the broker, are not named: a copy ends in the copies' tag, and a reference series is an index, a currency rate, a future or the dollar index by the name the archive gives it. Every share and fund is still named exactly as now.
   Seen failing: on main at acc997618 the named test finds the audit naming the reference series' days as never refused, and passing over the last session of a share whose ask never reached the broker.

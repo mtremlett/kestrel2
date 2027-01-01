@@ -1,4 +1,4 @@
-- [ ] **A closed trade whose closing price arrives the next day still gets its one line of review** Part of RB-795. It takes the place of the set-aside paper-review-waits-past-midnight, whose run ended on the record of repeated failures, which this lane may not change; anything to be recorded there is left under found, not fixed in the pull request.
+- [x] **A closed trade whose closing price arrives the next day still gets its one line of review** Part of RB-795. It takes the place of the set-aside paper-review-waits-past-midnight, whose run ended on the record of repeated failures, which this lane may not change; anything to be recorded there is left under found, not fixed in the pull request.
   Must be true: every closed paper trade is told its one line of review once, even when the closing price of the day of the sale is not held until the next day.
   Seen failing: read on main on 31 December 2026, a review is only tried on the day of the sale, so one that has to wait for the price is never told.
   Done when: the named test shows a trade sold on Monday, with no Monday price until Tuesday, not reviewed on Monday, reviewed once on Tuesday and not again.
