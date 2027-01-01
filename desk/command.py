@@ -74,6 +74,7 @@ from desk.trading_hours import HOUR, trading
 
 STORE, REHEARSALS = "store", "rehearsals"  #: folders, each inside the one before
 FIRST, LAST, EVERY = time(5, 30), time(22), timedelta(minutes=5)  #: the runner's day, UK clock
+TICKETS_DUE = time(7)  #: the London hour the night's hand-over should have written the tickets by
 NAMED = (
     audit.Unknown,
     OSError,
@@ -408,10 +409,18 @@ def _tested(root: Path, today: date) -> str:
     return " and ".join(taken)
 
 
+def _due_hour(today: date) -> datetime | None:
+    """The hour the night's hand-over should have written the tickets by: seven in London, on a
+    day either market trades; None on a day neither does, when nothing is due."""
+    if not (venues.sessions("LSE", today, today) or venues.sessions("US", today, today)):
+        return None
+    return datetime.combine(today, TICKETS_DUE, venues.zone("LSE", today)).astimezone(UTC)
+
+
 def _tickets(root: Path, now: datetime) -> str:
     """Whether the judged strategies' tickets can buy today, by the tickets' own rule: a file of
-    the board's last close and no no-buys reason; yesterday's missing before London opens is still
-    due. Else Stale (never a halt) with both days."""
+    the board's last close and no no-buys reason; yesterday's missing until the due hour is still
+    due, and from it not ready (the hand-over failed). Else Stale (never a halt) with both days."""
     today = now.date()
     before, wanted = tickets._closes(today)[-2:]
     try:
@@ -420,8 +429,14 @@ def _tickets(root: Path, now: datetime) -> str:
         raise Stale(f"the file cannot be read, the close wanted {wanted}: {why}") from why
     if given.day is None:
         return "none handed"
-    if (given.day, wanted) == (before, today - DAY) and now < venues.hours("LSE", today).open:
-        return f"still due: on file {given.day}, wanted {wanted}: none buys till it arrives"
+    if (given.day, wanted) == (before, today - DAY):
+        due = _due_hour(today)
+        if due is None or now < due:
+            return f"still due: on file {given.day}, wanted {wanted}: none buys till it arrives"
+        raise Stale(
+            f"the hand-over had not written the close of {wanted} by {TICKETS_DUE:%H:%M} London,"
+            f" on file {given.day}: none buys"
+        )
     if given.day != wanted:
         raise Stale(f"decided on the close of {given.day}, the close wanted {wanted}: none buys")
     if given.no_buys:
