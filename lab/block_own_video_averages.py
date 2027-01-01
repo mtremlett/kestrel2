@@ -8,6 +8,7 @@ other file of parts, whose lines a frozen row's mark would leave out (`lab.card_
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Sequence
 from decimal import Decimal
 from fractions import Fraction
 from functools import partial
@@ -21,7 +22,7 @@ HULL_AGAINST = 2  #: the Hull average is read against itself this many days befo
 JAW_LATE, LIPS_LATE = 8, 3  #: the days before as which the jaw and the lips stood
 
 
-def _weighted(values: deque[Fraction], last: int) -> Fraction:
+def _weighted(values: Sequence[Fraction], last: int) -> Fraction:
     """The linearly weighted average of the `last` newest of these, the newest the heaviest."""
     newest_first = zip(range(last, 0, -1), reversed(values), strict=False)
     return sum((w * v for w, v in newest_first), Fraction(0)) * 2 / (last * (last + 1))
@@ -53,10 +54,8 @@ class ZeroLagTurn(_StateTurns):
 
     def _state(self, bar: Bar) -> bool | None:
         e = self._plain.add(bar.close)
-        if e is None:
-            return None
-        z = self._ahead.add(bar.close + bar.close - e)
-        return None if z is None else z > e
+        z = None if e is None else self._ahead.add(bar.close + bar.close - e)
+        return None if e is None or z is None else z > e
 
 
 class HullTwoBackTurn(_StateTurns):
@@ -67,8 +66,7 @@ class HullTwoBackTurn(_StateTurns):
         super().__init__(down)
         self._n, self._root = n, isqrt(n)
         self._closes: deque[Fraction] = deque(maxlen=n)
-        self._raws: deque[Fraction] = deque(maxlen=self._root)
-        self._averages: deque[Fraction] = deque(maxlen=HULL_AGAINST + 1)
+        self._raws: deque[Fraction] = deque(maxlen=self._root + HULL_AGAINST)
 
     def _state(self, bar: Bar) -> bool | None:
         self._closes.append(Fraction(bar.close))
@@ -76,12 +74,10 @@ class HullTwoBackTurn(_StateTurns):
             return None
         half, whole = (_weighted(self._closes, last) for last in (self._n // 2, self._n))
         self._raws.append(2 * half - whole)
-        if len(self._raws) < self._root:
+        if len(self._raws) < self._root + HULL_AGAINST:
             return None
-        self._averages.append(_weighted(self._raws, self._root))
-        if len(self._averages) <= HULL_AGAINST:
-            return None
-        return self._averages[-1] > self._averages[0]
+        before = list(self._raws)[: self._root]
+        return _weighted(self._raws, self._root) > _weighted(before, self._root)
 
 
 class AlligatorOpens(_StateTurns):
@@ -90,15 +86,13 @@ class AlligatorOpens(_StateTurns):
     def __init__(self, jaw: int, lips: int, down: bool = False) -> None:
         super().__init__(down)
         self._jaw, self._lips = _Wilder(jaw), _Wilder(lips)
-        self._jaws: deque[Decimal | None] = deque(maxlen=JAW_LATE + 1)
-        self._lipses: deque[Decimal | None] = deque(maxlen=LIPS_LATE + 1)
+        self._jaws: deque[Decimal | None] = deque([None] * JAW_LATE, JAW_LATE + 1)
+        self._lipses: deque[Decimal | None] = deque([None] * LIPS_LATE, LIPS_LATE + 1)
 
     def _state(self, bar: Bar) -> bool | None:
         middle = (bar.high + bar.low) / 2
         self._jaws.append(self._jaw.add(middle))
         self._lipses.append(self._lips.add(middle))
-        if len(self._jaws) <= JAW_LATE or len(self._lipses) <= LIPS_LATE:
-            return None
         jaw, lips = self._jaws[0], self._lipses[0]
         return None if jaw is None or lips is None else lips > jaw
 
