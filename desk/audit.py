@@ -22,7 +22,17 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from desk import bars, bars_parts, fallbacks, lines, store, store_parts, store_scope, venues
+from desk import (
+    bars,
+    bars_parts,
+    fallbacks,
+    history,
+    lines,
+    store,
+    store_parts,
+    store_scope,
+    venues,
+)
 from desk.bars import DAILY, EPOCH, FIVE, LIVE, WAIT, checked, daily, files, five
 from desk.bars_parts import named as store_wait
 from desk.collector import prices
@@ -120,9 +130,12 @@ def _unasked(
     path: Path, line: Line, held: Sequence[store.Bar], refused: Collection[str]
 ) -> list[str]:
     """Each day from `BROKER_FIRST` on that a share or fund of either market holds from a free
-    source with no refusal of the broker kept for it. Nothing is changed."""
-    exempt = (lines.POUND, *lines.REFERENCE, *lines.ADJUSTED)
-    if (line.venue, line.symbol) in {(x.venue, x.symbol) for x in exempt}:
+    source with no refusal of the broker kept for it. Nothing is changed. Left out, as the
+    archive's by rule: a copy with dividends in, and a reference series by the archive's name
+    for it (^ an index, =X a currency rate, =F a future, DX-Y.NYB the dollar index)."""
+    by_rule = line.symbol.startswith("^") or line.symbol.endswith((lines.TAG, "=X", "=F"))
+    kept_so = {(x.venue, x.symbol) for x in lines.REFERENCE}
+    if by_rule or line.symbol == "DX-Y.NYB" or (line.venue, line.symbol) in kept_so:
         return []
     source = bars.by_day(path, line)
     return [
@@ -136,10 +149,15 @@ def _unasked(
 
 def _refusals(path: Path) -> dict[tuple[str, str], set[str]]:
     """Each line's days the broker was asked for and did not give, in its own words, as kept
-    beside the database; no file is no refusal."""
+    beside the database; no file is no refusal, nor are words that it was not asked or heard."""
     found: dict[tuple[str, str], set[str]] = {}
     for row in fallbacks.read(path):
-        if any(why.lower().startswith("ibkr") for why in row["why"]):
+        if any(
+            why.lower().startswith("ibkr")
+            and history.GATEWAY_AWAY not in why
+            and history.HISTORY_SILENCE not in why
+            for why in row["why"]
+        ):
             found.setdefault((row["venue"], row["symbol"]), set()).add(row["day"])
     return found
 

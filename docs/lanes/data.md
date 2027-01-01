@@ -644,3 +644,12 @@ folder of its own, `archive/again/<moment>` (chosen). A copy refused at the firs
 no last session is asked once more too. The ruling handed again under his standing ruling "always
 go with recommended" ("held back: data-quality-broker-silence waits on operator"): already met on
 main (pattern 15 names `desk/backfill.py`); nothing reopened.
+
+## 1 Jan: an ask the broker never heard is no refusal (data-audit-takes-an-unheard-ask-for-no-refusal)
+The store audit reads the kept words: "not asked" or "not heard" clears no day; a true refusal kept
+for the same day, before or since, still does. Left out by name: copies with dividends in, indexes,
+currency rates, futures, the dollar index. Options: read the research list's own series (refused:
+desk/ may not import lab/), or know them by the archive's names (chosen, as the card says).
+The ruling handed again under his standing ruling "always go with recommended" ("held back:
+data-quality-broker-silence waits on operator"): already met on main (pattern 15 names
+`desk/backfill.py`); nothing reopened.
