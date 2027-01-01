@@ -263,6 +263,10 @@ def _unread(root: Path, lines: Sequence[Line], due: Mapping[str, Line], day: dat
     halt.note(root, day, unread, (line.symbol for line in lines))
 
 
+#: said in a buy's refusal when the restart rule could not be answered: the holding owes a top-up
+RULE_UNANSWERED = "the restart rule could not be answered"
+
+
 def _unrecorded(root: Path, kept: Sequence[Record], day: date) -> str | None:
     """The past sessions of either market with no record, in words; None if each has its own. They
     run unbroken from the last record, so the first and the last name them all. Today owes none."""

@@ -1,4 +1,4 @@
-- [ ] **URGENT A frozen strategy that now trades at another time, price or sum is told as moved, and a swap of fund never stops the others being compared** Row RB-984, its clauses 2 and 3.
+- [x] **URGENT A frozen strategy that now trades at another time, price or sum is told as moved, and a swap of fund never stops the others being compared** Row RB-984, its clauses 2 and 3.
   Why: the record kept of each strategy digests its days, its funds and their weights alone. A change of fill time, of fixed sum or of warm-up therefore reads as the same, and a reader would mark it again as no new try.
   Must be true:
   - the digest of each session also holds how the strategy trades it: at that close or not, the price its trades are filled at, its closes, whether it trades a fixed sum, which days it may trade where its rule says so, and whether it has warmed up by then. A change of any of them reads as moved from its first session that differs, a new try, for that row alone;

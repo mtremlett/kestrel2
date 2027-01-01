@@ -35,6 +35,7 @@ from desk import (
     keeper,
     kill,
     listing,
+    messenger,
     placing,
     rounds,
     soak_record,
@@ -266,9 +267,9 @@ def _where(fault: BaseException) -> str:
 
 def step(desk: Desk, now: datetime) -> None:
     """ONE STEP OF THE DESK UNATTENDED, at a moment in UTC: of a gateway that says it is ready,
-    whatever is owed is done (_work). A step that fails goes on the record, the day's first,
-    and the error is raised all the same. Done or failed, he is then told all he is owed (_say),
-    the look's own among them."""
+    whatever is owed is done (_work) and kept as a round made. A step that fails
+    goes on the record, the day's first, and the error is raised all the same. Done or failed, he
+    is then told all he is owed (_say), the look's own among them."""
     if now.utcoffset() != timedelta(0):
         raise ValueError(f"{now} is no moment in UTC: the desk's day is kept in UTC alone")
     known, seen, unseen = UNASKED, None, None  #: the look, or the error that it failed with
@@ -287,6 +288,7 @@ def step(desk: Desk, now: datetime) -> None:
             unseen = failed
         if known:
             _work(desk, now, seen)
+            messenger.rounded(desk.root, now)
         if unseen:
             raise unseen
     except Exception as fault:
