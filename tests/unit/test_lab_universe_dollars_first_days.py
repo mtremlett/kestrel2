@@ -6,6 +6,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_store_repair import planted
 
 from desk import bars, store
 from desk.lines import POUND, Line, held
@@ -30,8 +31,8 @@ def test_the_night_leaves_out_an_untraded_funds_first_days_kept_in_dollars(
     live.parent.mkdir(parents=True, exist_ok=True)
     with bars.writing(live, bars.Source.ARCHIVE) as opened:
         opened.days(POUND, [_bar(day, "1.51") for day in (*DOLLAR, *POUNDS)])
-        history = [_bar(day, "5.04") for day in DOLLAR] + [_bar(day, "3.33") for day in POUNDS]
-        opened.days(line, history)
+    history = [_bar(day, "5.04") for day in DOLLAR] + [_bar(day, "3.33") for day in POUNDS]
+    planted(live, line, history, bars.Source.ARCHIVE)
     assert [bar.day for bar in bars.daily(live, line)] == [*DOLLAR, *POUNDS]
 
     def broker(lines: Sequence[Line], _: date) -> dict[Line, store.Answer]:

@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from test_store_repair import planted
 
 from desk import (
     audit,
@@ -522,9 +523,8 @@ def test_the_audit_names_a_pound_lines_day_that_moves_by_the_days_pound_rate(
     store = tmp_path / "bars.db"
     with bars.writing(store, bars.Source.ARCHIVE) as round_:
         round_.days(POUND, [bar(d, "1.5100") for d in days])
-    with bars.writing(store, bars.Source.STOOQ_DAILY) as round_:
-        round_.days(dollars, [bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
-        round_.days(fifth, [bar(d, "5.00" if n < 4 else "4.00") for n, d in enumerate(days)])
+    planted(store, dollars, [bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+    planted(store, fifth, [bar(d, "5.00" if n < 4 else "4.00") for n, d in enumerate(days)])
     _, found, _ = audit._audited(store, "LSE", "ZZDL", bars.DAILY)
     named = [w for w in found if days[4].isoformat() in w and "pound" in w.lower()]
     assert len(named) == 1, found
@@ -549,8 +549,7 @@ def test_the_audit_names_dollar_days_by_the_stores_one_rule_and_its_number_moves
     store = tmp_path / "bars.db"
     with bars.writing(store, bars.Source.ARCHIVE) as round_:
         round_.days(POUND, [bar(d, "1.5100") for d in days])
-    with bars.writing(store, bars.Source.STOOQ_DAILY) as round_:
-        round_.days(plain, [bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+    planted(store, plain, [bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
     on_day = days[4].isoformat()
 
     monkeypatch.setattr(audit, "line_of", lambda *_: plain)
