@@ -43,11 +43,14 @@ from desk.ticket_answers import LAPSE as LAPSE
 from desk.ticket_answers import NONE_HANDED as NONE_HANDED
 from desk.ticket_answers import TICKETS_ON as TICKETS_ON
 from desk.ticket_answers import TIERS as TIERS
+from desk.ticket_answers import WIRING as WIRING
+from desk.ticket_answers import WIRING_TEST as WIRING_TEST
 from desk.ticket_answers import Handed as Handed
 from desk.ticket_answers import Ticket as Ticket
 from desk.ticket_answers import _closes as _closes
 from desk.ticket_answers import _unready as _unready
 from desk.ticket_answers import handed as handed
+from desk.ticket_answers import is_wiring as is_wiring
 from desk.ticket_answers import said as said
 
 DOLLARS = "judged in dollars only"  #: said on a ticket until its London pound figure is asked

@@ -34,7 +34,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import bars, book, day_parts, keeper, order_times, orders, streak
+from desk import bars, book, day_parts, keeper, order_times, orders, streak, tickets
 from desk.bars_read import NeverHeld
 from desk.broker import Fill
 from desk.lines import TRADED, Line
@@ -153,10 +153,11 @@ def report(rows: Sequence[Slip], waiting: int, untimed: Sequence[str] = ()) -> s
 
 def earned(trips: Sequence[book.RoundTrip], owed: int) -> str:
     """The closed trades' pounds after every cost, cut by the opening order's strategy and by
-    line, each cut beside the whole, the zoo's trades told apart on a line of their own; a fill
-    owed its day's rate is said to be left out."""
+    line, each cut beside the whole, the zoo's trades and the wiring tests' each told apart on a
+    line of their own; a fill owed its day's rate is said to be left out."""
     zoo = [t for t in trips if orders.is_zoo(t.buy.order_id)]
-    trips = [t for t in trips if not orders.is_zoo(t.buy.order_id)]
+    wiring = [t for t in trips if tickets.is_wiring(t.buy.order_id)]
+    trips = [t for t in trips if t not in zoo and t not in wiring]
     whole = sum((t.profit for t in trips), Decimal(0))
     told = []
     for cut, named in (
@@ -170,12 +171,14 @@ def earned(trips: Sequence[book.RoundTrip], owed: int) -> str:
         sums = f"{each}; whole £{whole:+.2f} over {len(trips)} closed trades"
         said = sums if trips else "none, no closed trade"
         told.append(f"earned by {cut}, after every cost: {said}")
-    if zoo:
-        pounds = sum((t.profit for t in zoo), Decimal(0))
-        told.append(
-            f"the zoo's, a machinery test and no evidence: £{pounds:+.2f} "
-            f"over {len(zoo)} closed trades"
-        )
+    for apart, whose in (
+        (zoo, "the zoo's, a machinery test"),
+        (wiring, "the wiring tests' tickets, a test of the desk"),
+    ):
+        if apart:
+            pounds = sum((t.profit for t in apart), Decimal(0))
+            over = f"over {len(apart)} closed trades"
+            told.append(f"{whose} and no evidence: £{pounds:+.2f} {over}")
     if owed:
         told.append(f"earned: {owed} fills await their day's rate, their trades are not counted")
     return "\n".join(told)
@@ -315,9 +318,11 @@ def stop_targets(home: Path) -> list[tuple[Fill, Decimal | None]]:
 def _pot(
     home: Path, fills: Sequence[Fill], moments: Mapping[str, datetime], since: date = date.min
 ) -> Verdict:
-    """The one verdict over every fill but the zoo's dated since or later: a stop's sale against
+    """The one verdict over every fill but the zoo's and the wiring tests' dated since or later,
+    for the A-GATE reads it: a stop's sale against
     its target and only the desk's own, once, every other fill against the market at its moment."""
-    own = [f for f in fills if f.day >= since and not orders.is_zoo(f.order_id)]
+    tests = orders.is_zoo, tickets.is_wiring
+    own = [f for f in fills if f.day >= since and not any(made(f.order_id) for made in tests)]
     if not own:
         return Verdict(0, "unjudged", None, None)
     others = [f for f in own if orders.leg_of(f.order_id, f.quantity) is not orders.Leg.STOP]

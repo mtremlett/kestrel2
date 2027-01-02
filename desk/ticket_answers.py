@@ -14,7 +14,7 @@ from typing import Any
 from desk import book, day_parts, venues
 from desk.halt import Blocked, Blocker, note
 from desk.lines import TRADED
-from desk.orders import Settings, order_id_of
+from desk.orders import Settings, order_id_of, strategy_of
 from desk.risk import fall_limit, loss_limit
 from desk.strategy import Action, Decision
 
@@ -22,6 +22,9 @@ TICKETS_ON = "TICKETS.json"  #: in the desk's root beside INCUBATE; without it n
 BOARD_KEPT = Path("judge", "rungs.jsonl")  #: the board's kept answers, beside the desk's root
 FRONT = f"{book.INC}board "  #: the front of a judged strategy's name on every order of its own
 TIERS = ("passed", "paper trial", "top five")
+#: A WIRING TEST (O982): a ticket on a strategy's last kept answer, no proof of any strategy. Its
+#: tier is none of TIERS, and its orders carry a name of their own, so no count reads them as its
+WIRING_TEST, WIRING = "wiring test", "wiring "
 JUDGED_AT = "US"  #: the board decides on its United States funds' closes
 LAPSE = 5  #: sessions after which a file no one wrote again gives no strategy its standing
 FILL_MOMENTS = ("next open", "close")  #: the moments a strategy buys at that the desk can meet
@@ -58,11 +61,18 @@ def said(strategy: str) -> str:
     return strategy.replace("-", " ")
 
 
+def is_wiring(order_id: str) -> bool:
+    """Whether a wiring test's ticket made the order."""
+    return strategy_of(order_id).startswith(FRONT + WIRING)
+
+
 def _ticket(row: Mapping[str, object]) -> Ticket:
     """One strategy's row, refused unless each part of it is what a ticket needs."""
     name, tier, symbols, answer = (row[k] for k in ("strategy", "tier", "symbols", "answer"))
-    if not isinstance(name, str) or not name.strip() or tier not in TIERS:
+    if not isinstance(name, str) or not name.strip() or tier not in (*TIERS, WIRING_TEST):
         raise ValueError(f"{name!r} on {tier!r} is no ticket")
+    if name.startswith(WIRING) is not (tier == WIRING_TEST):
+        raise ValueError(f"{name!r} on {tier!r}: a wiring test says so in its name and its tier")
     if not isinstance(symbols, list) or not isinstance(answer, dict):
         raise TypeError(f"{name!r} names no list of lines or no answer")
     if any(not isinstance(s, str) or not s or "-" in s for s in symbols):
@@ -78,10 +88,12 @@ def _ticket(row: Mapping[str, object]) -> Ticket:
 
 
 def _newest(root: Path, names: set[str]) -> dict[str, Mapping[str, Any]]:
-    """The last answer the board kept of each named strategy, read as this round begins."""
+    """The last answer the board kept of each named strategy, a wiring test's its strategy's, read
+    as this round begins."""
     path = root.parent / BOARD_KEPT
     with path.open(encoding="utf-8") if path.exists() else StringIO() as rows:
-        return {n: r for r in map(json.loads, rows) if (n := said(r["strategy"])) in names}
+        kept = [(said(row["strategy"]), row) for row in map(json.loads, rows)]
+    return {n: row for name, row in kept for n in (name, WIRING + name) if n in names}
 
 
 def handed(root: Path) -> Handed:

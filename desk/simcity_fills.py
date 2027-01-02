@@ -306,6 +306,8 @@ class _Board:
             return _differs(f, "rule", name, "no ticket kept for its order")
         passed, trial, top = tickets.TIERS
         allowing = {passed: {passed}, trial: {trial, passed}}  #: a pass, its last year unseen
+        if tickets.is_wiring(f.order_id):  #: its strategy's answer allows it, and no other tier
+            allowing, name = {tickets.WIRING_TEST: {trial, passed}}, name[len(tickets.WIRING) :]
         if tier not in (*allowing, top):
             return _differs(f, "rule", f"{name} on {tier}", "no tier the desk knows")
         eve = datetime.strptime(f.order_id[:8], "%Y%m%d").replace(tzinfo=UTC).date()
