@@ -199,8 +199,9 @@ def at_risk(
         if buy is None or isinstance(fx, Unrated):
             risk[symbol] = fx if isinstance(fx, Unrated) else Unrated(UNLISTED)
             continue
-        newest = shares * (buy.price - kept.get(f"{buy.order_id}-stop", Decimal(0))) * fx
-        each = _over_buys(shares, unsold[symbol], currency, kept, rate)
+        stop = kept.get(f"{buy.order_id}-stop")
+        newest = shares * (buy.price - (stop or Decimal(0))) * fx
+        each = _over_buys(shares, unsold[symbol], stop, currency, kept, rate)
         risk[symbol] = each if isinstance(each, Unrated) else max(newest, each)
     return risk
 
@@ -224,19 +225,23 @@ def _since_flat(done: Iterable[Fill]) -> dict[str, list[Fill]]:
 def _over_buys(
     shares: int,
     bought: Iterable[Fill],
+    stop: Decimal | None,
     currency: str,
     kept: Mapping[str, Decimal],
     rate: Callable[[str, date], Decimal],
 ) -> Decimal | Unrated:
-    """The held shares' pounds at risk, each buy's from its own price to its own stop at its own
-    rate. Which shares were sold is not known: those with the most at risk are taken as held, and
-    any no buy accounts for are counted as the most. Unrated if any buy's rate is not known."""
+    """The held shares' pounds at risk, each buy's from its own price, at its own rate, down to
+    the line's one stop: it rests for every share at the newest buy's level, trailed or not (None:
+    none is kept for that buy, and each counts to its own). Which shares were sold is not known:
+    those with the most at risk are taken as held, and any no buy accounts for are counted as the
+    most. Unrated if any buy's rate is not known."""
     each: list[tuple[Decimal, int]] = []
     for buy in bought:
         fx = _fx(buy, currency, kept, rate)
         if isinstance(fx, Unrated):
             return fx
-        under = buy.price - kept.get(f"{buy.order_id}-stop", Decimal(0))
+        own = kept.get(f"{buy.order_id}-stop", Decimal(0))
+        under = buy.price - (own if stop is None else stop)
         each.append((max(under, Decimal(0)) * fx, buy.quantity))
     each.sort(reverse=True)
     total, left = Decimal(0), shares

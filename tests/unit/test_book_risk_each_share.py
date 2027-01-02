@@ -45,7 +45,9 @@ def test_open_risk_counts_each_held_share_from_its_own_price(tmp_path: Path) -> 
     assert _risk(tmp_path / "bare", OWN, (STRANGER, 2, 3, None)) >= alone
     assert _risk(tmp_path / "dearer", OWN, (STRANGER, 2, 60, 45)) == 180, "a count came down"
     again = _risk(tmp_path / "again", OWN, ("20251110-rule-H", 10, 40, 36))
-    assert again >= 90, "the desk's own second buy hid the first's risk"
+    assert again == 180, "the first buy's shares were not counted down to the stop that now rests"
+    raised = _risk(tmp_path / "raised", OWN, (STRANGER, 2, 60, 58))
+    assert raised == 24, "shares bought under the line's one stop were counted to an older one"
     part = _risk(tmp_path / "part", OWN, (STRANGER, 2, 46, 45), ("20251110-goflat-H", -2, 46, None))
     assert part == 50, "which shares were sold is not known: the dearest are still held"
     rebought = _risk(tmp_path / "flat", OWN, FLAT, ("20251110-rule-H2", 10, 40, 36))
