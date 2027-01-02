@@ -2,6 +2,7 @@
 # branches edit this file, and only its module lines (tests/guards/test_lanes.py).
 [modules]
 "lab/judge_london.py" = "how the judge reads a London row's funds: dividends by the London rule, the words for one that pays nothing, true moves asked of New York funds alone"
+"lab/wiring_tickets.py" = "the paper tickets that test the desk while the ladder is being proved: one share a line on a strategy's last kept answer, marked as no proof, asking no rung, ended by a proved ladder"
 "lab/real_bets.py" = "how many different bets a pot of books holds from their pairwise correlation, today and in a crash, told and never a vote; and that count of the paper book each night"
 "lab/judge_pot.py" = "a named set of books judged as one pot on its later days: its luck against the ladder's mark, its gain over cash and its share of the market in errors, and the share of drawn years inside a 20 per cent fall against 95 in 100"
 "lab/pot_books.py" = "the file of books the whole-pot test judges: the four-line holding's kept days beside the yardstick's moves over the same days, dividends in, the first half to weigh by, at true costs or twice, kept once"
