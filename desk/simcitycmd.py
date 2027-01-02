@@ -35,15 +35,15 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from functools import partial
-from itertools import pairwise
+from itertools import chain, pairwise
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TypeVar
 
-from desk import command, day, drills, keeper, simcity, supervisor
+from desk import command, day, drills, keeper, orders, simcity, supervisor
 from desk.broker import Pretend
 from desk.lines import TRADED, YARDSTICK, Line
-from desk.orders import Order, Sale, Settings
+from desk.orders import PROMISES_JUDGE, UNJUDGED_HEAD, Order, Sale, Settings
 from desk.simcity_checks import HALTS, RECORDED, SELLS_AT_OPEN, Archive
 from desk.store import Bar
 
@@ -380,18 +380,18 @@ def _lived(argv: Sequence[str], root: Path, now: datetime, found: list[str]) -> 
     print(night.words() + block)  # noqa: T201 - the command's answer to whoever asked
     if argv == []:
         return not night.green, night.words()
-    causes = [f"no scenario for {part}" for part in night.bare]
-    causes += [*night.broken, *night.alarms]
+    causes = [*(f"no scenario for {part}" for part in night.bare), *night.broken, *night.alarms]
     tell, found[:] = found.append, causes
     deep, census = within(LIMIT, "the stress replay", lambda: stress(saved, room, rates, tell))
-    found += [deep] * ("BROKEN" in deep)
-    found += [f"{census.stuck} orders stuck working"] * bool(census.stuck)
+    stuck = [f"{census.stuck} orders stuck working"] * bool(census.stuck)
+    found += [deep] * ("BROKEN" in deep) + stuck
     breaks = breaks_told(saved, room, rates, now, tell) if now.weekday() >= 5 else OFF_DAY
     trip = round_trip(saved, tell)
-    causes += [line for line in (deep, trip, breaks) if "BROKEN" in line]
-    causes += [f"{census.stuck} orders stuck working"] if census.stuck else []
-    lines: tuple[str, ...] = (deep, NO_CALIBRATION, trip, breaks, census.words())
+    causes += [line for line in (deep, trip, breaks) if "BROKEN" in line] + stuck
+    limits = dict.fromkeys(chain(*orders.BUY_LIMITS.values()))  #: the gate's list, read now
+    left = ", ".join(limit for limit in limits if limit not in PROMISES_JUDGE)
+    lines = [deep, NO_CALIBRATION, trip, breaks, census.words(), f"{UNJUDGED_HEAD}{left}."]
     if causes:  #: the last line of a red run
-        lines += (f"Red because: {' '.join('; '.join(causes).split())}.",)
+        lines += [f"Red because: {' '.join('; '.join(causes).split())}."]
     print(*lines, sep="\n")  # noqa: T201 - the deep run's last lines
     return bool(causes), " ".join((night.words() + block, *lines))
