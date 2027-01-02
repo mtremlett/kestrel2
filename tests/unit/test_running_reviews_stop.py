@@ -42,6 +42,6 @@ def _told(root: Path, ruled: date) -> str:
 def test_a_trade_sold_by_its_stop_on_a_later_day_is_not_told_as_left_late(tmp_path: Path) -> None:
     thursday = MON.date() - timedelta(days=4)
     kept = _told(tmp_path / "kept", thursday)
-    assert "rules kept" in kept and "left late" not in kept, kept
+    assert "; its stop, exit not judged;" in kept and "left late" not in kept, kept
     late = _told(tmp_path / "late", thursday - timedelta(days=1))
     assert "entered late" in late and "left late" not in late, late

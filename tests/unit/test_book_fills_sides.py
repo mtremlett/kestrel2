@@ -53,7 +53,7 @@ def _lived(root: Path, zoo: bool) -> tuple[list[Parts], list[Parts], int]:
         broker.open(on)
         if zoo:
             due, seen = {"A": LINE}, {LINE: BARS[:n]}
-            day_zoo._zoo(root, broker, on, None, due, seen, RATES, sent)
+            day_zoo._zoo(root, broker, on, None, due, seen, RATES, sent, Decimal(10_000))
         for side, parts in ((book.Side.DESK, desks), (book.Side.ZOO, zoos)):
             parts.append(day_parts.side_profit(root, {LINE: BARS}, on, (), side))
     assert [s.filled for s in sent] == [1, 1] * zoo, "the zoo did not buy and sell its share"
