@@ -1,0 +1,60 @@
+card = "../kaufman/kaufman_bollinger_break.toml"
+card_sha256 = "06da2ebfd0ebddab6ee5dff46c8827826befff3527bbb122aab796adfd59714c"
+# Kaufman's rule for using a band, PDF page 307: "Buy (go long) when prices close above the upper
+# band. Close out longs when prices reverse and close below the moving average trendline (the
+# center of the band)." The band is page 304's: a 20-day average and 2 standard deviations.
+# Ours: the deviation is of the closes themselves, as Bollinger's own band is drawn, where page 304
+# says of the price changes; all 20 closes are the divisor; today's close is in the band, where
+# page 303 advises yesterday's; SPY, for the page's picture is Ford; long or cash; no stop but
+# the exit. Closes that never move have no band to break.
+variant = "SPY over its 20-day 2-deviation band of closes, today's in; out under the centre line"
+copies = "near: the squeeze rows, which wait for a narrow band first"
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "with_dividends" # ours: the desk's bars, dividends in
+entry = "close_over_upper_band"
+exit = "close_below_average"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { n = 20, z = 2 }, exit = { n = 20 } }
+
+[[cases]] # ours: 20 closes are enough, and a close over a flat 19 is over the band
+before = { bars = 19, close = 100, beyond = 1 }
+bars = [[103, 99, 102]]
+wants = [1]
+
+[[cases]] # ours: 19 closes are too few
+before = { bars = 18, close = 100, beyond = 1 }
+bars = [[103, 99, 102]]
+wants = [0]
+
+[[cases]] # ours: closes that never move have no band to break
+before = { bars = 25, close = 100, beyond = 1 }
+bars = [[101, 99, 100]]
+wants = [0]
+
+[[cases]] # the page: kept over the centre line (100.11), sold under it (100.115)
+before = { bars = 25, close = 100, beyond = 1 }
+bars = [[103, 99, 102], [101, 99, 100.2], [101, 99, 100.1]]
+wants = [1, 1, 0]
+
+[[cases]] # ours: after five closes of 99, 101 is 2.35 deviations over, and buys
+before = { bars = 14, close = 100, beyond = 1 }
+bars = [[100,98,99], [100,98,99], [100,98,99], [100,98,99], [100,98,99], [102,99,101]]
+wants = [0, 0, 0, 0, 0, 1]
+
+[[cases]] # ours: 100.5 there is 1.42 over, and does not
+before = { bars = 14, close = 100, beyond = 1 }
+bars = [[100,98,99], [100,98,99], [100,98,99], [100,98,99], [100,98,99], [102,99,100.5]]
+wants = [0, 0, 0, 0, 0, 0]
+
+[[cases]] # ours: 100.108 is over the 20-day line (100.1054), under a 19-day one
+before = { bars = 25, close = 100, beyond = 1 }
+bars = [[103, 99, 102], [101, 99, 100.108]]
+wants = [1, 1]
+
+[[cases]] # ours: 100.103 is under the 20-day line (100.1052), over a 21-day one
+before = { bars = 25, close = 100, beyond = 1 }
+bars = [[103, 99, 102], [101, 99, 100.103]]
+wants = [1, 0]
