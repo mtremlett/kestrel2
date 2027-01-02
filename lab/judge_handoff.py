@@ -19,7 +19,8 @@ whose paper account cannot be set beside its death lines; one past a line is sto
 A ticket's own buys are stopped by a fall line of their own, made at one share a line; where they
 cannot be read nothing is bought for the strategy, and what it no longer wants is still sold.
 Every night, refused or not, each of the desk's own five with no death lines or no predicted range
-is named (RB-1277)."""
+is named (RB-1277).
+After the tickets, the different bets paper holds are counted (`real_bets.night`): told only."""
 
 from __future__ import annotations
 
@@ -60,6 +61,7 @@ from lab import (
     judge_top,
     judge_trial,
     kill_board,
+    real_bets,
 )
 from lab.judge_counted import MARK_SHOWN
 from lab.judge_final import Verdict
@@ -470,6 +472,10 @@ def main(data: Path, door: Door, now: datetime) -> int:
     told += news + failed + [f"{name}: {why}" for name, why in doubts.items()]
     told += death_watch.unjudged(data / ROOT, judge_results.newest(data))
     told += _lacking(data / ROOT)
+    bets = batch.attempt(partial(real_bets.night, data / ROOT, door, given.day or now.date()))
+    if isinstance(bets, Exception):
+        bets = [f"paper book: no count of bets: {type(bets).__name__}: {bets}"]
+    told += bets
     told += [f"no buy of these goes: {given.no_buys}"] * bool(given.no_buys)
     sys.stdout.write("\n".join((head, *told)) + "\n")
     return 0
