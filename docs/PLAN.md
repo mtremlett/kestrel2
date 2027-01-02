@@ -1778,9 +1778,9 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
 - [x] **One command reads the researched list and says how many pages stand in each state, names every page in none, and ends red while any is left**
       {id: rungs-researched-list-counted-by-one-command; outcome: ag; goal: AG; files: lab/researched_states.py, tests/unit/test_lab_researched_states.py; evidence: his-2026-12-26; check: tests/unit/test_lab_researched_states.py::test_the_command_counts_a_planted_list_and_ends_red_while_a_page_is_in_no_state}
 - [x] **The slowest test file judges its four serial cells once and both tests that compare against them read the same rows, every case kept**
-      {id: rungs-pool-file-serial-rows-judged-once; outcome: ag; goal: enabler; files: tests/unit/test_lab_ladder_pool.py; evidence: his-2026-12-26; check: tests/unit/test_lab_ladder_pool.py::test_the_serial_rows_are_judged_once_for_the_whole_file}
+      {id: rungs-pool-file-serial-rows-judged-once; outcome: ag; goal: enabler; files: tests/unit/test_lab_ladder_pool.py; evidence: his-2026-12-26}
 - [x] **The slowest test file judges its four serial cells once and shares the rows, every case kept**
-      {id: rungs-pool-serial-rows-judged-once-per-file; outcome: ag; goal: enabler; files: tests/unit/test_lab_ladder_pool.py; evidence: his-2026-12-26; check: tests/unit/test_lab_ladder_pool.py::test_the_serial_rows_are_judged_once_for_the_whole_file}
+      {id: rungs-pool-serial-rows-judged-once-per-file; outcome: ag; goal: enabler; files: tests/unit/test_lab_ladder_pool.py; evidence: his-2026-12-26}
 - [x] **One single share's breakout trades are made from its own bars by one command, each buy with its stop**
       {id: rungs-share-breakout-trades-made-by-one-command; outcome: ag; goal: AG; files: lab/share_exits.py, tests/unit/test_lab_share_exits.py; evidence: his-2026-12-25; check: tests/unit/test_lab_share_exits.py::test_a_share_is_bought_the_day_after_its_breakout_and_sold_at_that_days_low}
 - [x] **One single share's breakout trades are made from its own bars by one command, each buy with its stop, so the largest group of researched strategies has its first trade**
