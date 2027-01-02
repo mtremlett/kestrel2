@@ -1,6 +1,7 @@
 # THE LIBRARY LANE'S MODULES - each with the one thing it owns. Only library lane
 # branches edit this file, and only its module lines (tests/guards/test_lanes.py).
 [modules]
+"lab/block_own_slope.py" = "Kaufman's least squares line, in a file of its own: a buy while the line through the last n closes slopes up, a sale while it slopes down"
 "lab/block_own_average_cross.py" = "Kaufman's crossings of two plain averages: a buy as the short crosses over the long, a sale as it crosses under, equal being no crossing"
 "lab/block_own_price_persistency.py" = "Gustafson's runs of closes, in a file of its own: a buy on the bar the lower closes in a row are exactly n, and a sell while the higher ones in a row are n or more"
 "lab/block_own_calendar_weeks.py" = "Donchian's 4-Week Rule, in a file of its own: a buy on a high over, and a sale on a low under, those of the whole calendar weeks before this one"
