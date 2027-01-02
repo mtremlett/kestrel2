@@ -79,13 +79,18 @@ def _interest(
     """BIC-03: what the capital's idle cash earned from the first fill to this day, each stretch
     at the Bank Rate in force then, told once a day beside the profit, not in it (day_parts
     reconcile: neither the ledger nor the broker holds it). Days before the first kept rate earn
-    none told; with no Bank Rate kept, no pounds are told, only that."""
+    none told; with no Bank Rate kept, no pounds are told, only that, once (RB-1146)."""
     if tell is None or not (fills := book.fills(root)):
         return  #: nobody to tell, or nothing has traded: the sum is not made
     first, kept = min(f.day for f in fills), bank_rates(root, day)
+    told = root / "no-rate-told"
     if not kept:
-        tell(f"interest {day}", f"INTEREST: no Bank Rate is kept, so none is told since {first}.")
+        if not told.exists():  #: kept only once tell returns, so a failed telling is told again
+            words = f"INTEREST: no Bank Rate is kept, so none is told since {first}."
+            tell(f"interest {day}", words)
+            told.write_text(f"{day}\n", "utf-8")
         return
+    told.unlink(missing_ok=True)  #: a rate lost later is told again
     earned = day_money.kept_interest(
         root, archive, day, book.pounds_per(root), settings.capital, kept
     )
