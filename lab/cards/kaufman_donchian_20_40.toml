@@ -1,0 +1,47 @@
+card = "../kaufman/kaufman_donchian_20_40.toml"
+card_sha256 = "d69e43625f56a5ac39cac5c1c1eb2f147cf84bb4508bee481d94291d625b59db"
+# Donchian's rule as Kaufman prints it, PDF page 331: "Buy when today's high > high of the past 40
+# days" and "Exit longs when today's low < low of the past 20 days", today left out of both. Ours,
+# not his: SPY, for the page names no market; filled at the next open, where he trades inside the
+# day; long or cash, his short side never taken; no stop but the exit; prices as traded.
+variant = "our SPY form of Donchian's 40 day high in, 20 day low out, long only, next open"
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "high_over_days"
+exit = "low_under_days"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { n = 40 }, exit = { n = 20 } }
+
+[[cases]] # the page: over the 40 days' high buys; a low under the 20 days' low sells
+before = { bars = 40, close = 100, beyond = 1 }
+bars = [[101.01,99.5,100.5],[101,98.99,100]]
+wants = [1, 0]
+
+[[cases]] # the page: a high that only meets 101 buys nothing
+before = { bars = 40, close = 100, beyond = 1 }
+bars = [[101,99,100]]
+wants = [0]
+
+[[cases]] # ours: with only 39 days before it, nothing
+before = { bars = 39, close = 100, beyond = 1 }
+bars = [[101.01,99,100]]
+wants = [0]
+
+[[cases]] # ours: a low of 98 twenty-one days back is forgotten
+before = { bars = 20, close = 100, beyond = 1 }
+bars = [[101,98,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],
+    [101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],
+    [101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],
+    [101.01,99,100],[101,98.5,100]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+
+[[cases]] # ours: twenty days back it is not
+before = { bars = 21, close = 100, beyond = 1 }
+bars = [[101,98,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],
+    [101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],
+    [101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],
+    [101.01,99,100],[101,98.5,100]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1]
