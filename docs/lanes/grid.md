@@ -784,3 +784,12 @@ Files kept earlier were judged before costs: `grid_walk told` counts them rather
 after costs. grid-week's restart ("always go with recommended"): nothing left to restart (above).
 1 Jan, daily line: grid-week restart ("always go with recommended"): none to do (27 Dec).
 Walk: `daily` is the days, never searched twice; `walk-frames-done.json` marks the other frames.
+
+### 2027-01-02 - one call of the grind reads each line's prices once (RB-829)
+A call holds what it has read, up to `grind.KEPT_BARS` (2,000,000 bars, about 1.4 GB at a measured
+689 bytes a daily bar); a line past that is read again, as before. Options: hold every line (3,621
+lines by eight frames would outgrow the PC); change the walk's order (the card forbids it).
+Chosen: the bound. grid-week's restart, handed over again, his words "always go with recommended":
+not done, the job was removed and nothing is left to restart (27 Dec, above).
+Target: every family's walk after the first reads no line it already holds; read on 9 January from
+the grind's day lines; if settings tried a call have not risen, this cache comes out.
