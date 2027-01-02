@@ -1,0 +1,13 @@
+- [ ] **URGENT The search tries his own Bollinger band reversion, with its EMA, at three band widths**
+  Part of RB-879. Re-cut of the set-aside grid-search-tries-his-bollinger-reversion-with-its-ema. The grid lane's next step on the plan page after his Williams levels.
+  Must be true: the search tries his Bollinger band reversion, bought only over its EMA, at every band length from 10 to 30, every EMA length from 5 to 201, and band widths of 1.5, 1.7 and 2.0 deviations, beside the per-cent-of-band rule there now and never in its place. That is 12,411 settings, each a counted try under each of his three stops. 1.7 is added to his two widths because the search in waves cannot judge a setting's neighbours with only two values.
+  Seen failing: 1 January 2027, the search's one Bollinger family has no EMA and no width of 1.5, so not one of his settings is tried; the first card for it ended blocked that day on the two widths.
+  Done when: the named test finds all his settings listed, a counted row for each setting under each stop, the same buy and stay answers as a bar-by-bar reading of his rule, and three or more values of every number in the family's wave.
+  Readings, from his old desk's code of the same name: buy on the first bar the close is both under the lower band (the average less the width in population deviations) and over the EMA; a next bar where both still hold is no second signal; sell on a close over the middle band. The old code's skipping of the first 120 bars is not copied.
+  For the builder: add a family named bbands_ema_revert, its setting (band length, width in tenths, EMA length), in the Bollinger reversion's own file, the cell's table and the search's table. The EMA starts from the plain mean of its first closes. A bar floating point cannot call is marked unsure, never guessed. The family needs its few written pooled settings with their mark, and its wave (widths 15, 17, 20) declared beside the rule and merged where the Connors waves are, so the existing wave tests pass unchanged. Say the added width and why in the search module's opening words. Title the change feat(grid). Start no search, grind, ladder or judge run.
+  {id: grid-bollinger-reversion-over-ema-three-widths; outcome: ag; goal: AG; files: lab/grid_search.py, lab/grid_bands_revert.py, lab/cell.py, lab/pooled_sets.py, lab/search_waves.py, tests/unit/test_lab_grid_search_bands.py; evidence: his-2026-12-22; check: tests/unit/test_lab_grid_search_bands.py::test_lab_grid_search_tries_his_bollinger_reversion_over_the_ema;
+      row: RB-879;
+      priority: urgent;
+      risk: code;
+      size: L;
+      model: haiku}
