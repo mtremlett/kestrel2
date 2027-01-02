@@ -14,7 +14,7 @@ from desk.broker import Fill
 from desk.store_parts import Bar
 
 DECIDED, EVE, TUESDAY = date(2026, 12, 23), date(2026, 12, 24), date(2026, 12, 29)
-LIMITS = ("room", "open risk", "one-market cap", "loss limits", "risk a trade", "not checked")
+LIMITS = ("room", "open risk", "underlying market", "loss limits", "risk a trade", "not checked")
 TOLD = "📋 This week 0 kept their rules and 2 broke them; the cause that most often came first: "
 
 patient = pytest.fixture(autouse=True)(unhurried)
@@ -91,13 +91,15 @@ def test_trade_review_due_day_is_the_markets_next_session_and_unchecked_limits_a
     ("symbol", "sale", "causes"),
     [
         ("IITU", "20261224-goflat-IITU-1", ()),
-        ("IITU", "20261223-goflat-IITU", ("left late",)),
+        ("IITU", "20261223-goflat-IITU", ()),  #: go flat: its exit is not judged
+        ("IITU", "20261223-rsi2-IITU-sale", ("left late",)),
         ("IITU", "20261229-rsi2-IITU-sale", ("left early",)),
         ("IITU", "20261229-buyback-IITU", ()),
         ("IITU", "20261229-stranger-IITU", ()),
         ("IITU", "20261229-rsi2-IITU-1500S", ()),
         ("NOSUCH", "20261224-rsi2-NOSUCH-sale", None),
         ("IITU", "20991224-rsi2-IITU-sale", None),
+        ("IITU", "byhand", None),  #: no strategy in the name: not judged, never a crash
     ],
 )
 def test_each_kind_of_order_has_its_own_due_day_and_an_unknown_line_none(
