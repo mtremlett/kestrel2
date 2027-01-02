@@ -1,0 +1,47 @@
+card = "../kaufman/kaufman_three_day_trade.toml"
+card_sha256 = "532d661bb87b2b7f9e5464981e7e14cb0e6deaf6e169d25cd3ac6eb6ecc456a5"
+# Kaufman 6th ed., PDF page 748: "Buy on the third lower close. Exit on the close after 2 days."
+# and "Only take trades in the direction of the 100-day moving average." Both at the close, long
+# or cash, no other stop. Ours: SPY, the book's own market; in the average's direction is a close
+# over it; his short side is never taken; prices have dividends in. A longer fall buys once.
+# One setting, one counted try. Near kin: g601, three lower highs and lows.
+variant = "our SPY form of Kaufman's three-day trade, long only, over the 100-day average"
+lines = ["SPY"]
+when = "every_close"
+fill = "same_close"
+prices = "with_dividends"
+entry = "down_closes_reach"
+exit = "no_exit"
+stop = "time_stop"
+filter = "close_above_average"
+params = { entry = { n = 3 }, stop = { n = 2 }, filter = { n = 100 } }
+
+[[cases]] # the sheet's: in at 107, out at the close two days later
+before = { bars = 99, close = 90 }
+closes = [110, 109, 108, 107, 108, 109, 110]
+wants = [0, 0, 0, 1, 1, 0, 0]
+
+[[cases]] # ours: a fall that goes on buys once
+before = { bars = 99, close = 90 }
+closes = [110, 109, 108, 107, 106, 105, 104]
+wants = [0, 0, 0, 1, 1, 0, 0]
+
+[[cases]] # ours: an equal close starts the count again
+before = { bars = 99, close = 90 }
+closes = [110, 109, 108, 108, 107, 106, 107]
+wants = [0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # ours: 99 closes known at the third lower close, so no average yet
+before = { bars = 95, close = 90 }
+closes = [110, 109, 108, 107, 108]
+wants = [0, 0, 0, 0, 0]
+
+[[cases]] # ours: 100 closes known at the third lower close, the first with an average
+before = { bars = 96, close = 90 }
+closes = [110, 109, 108, 107, 108]
+wants = [0, 0, 0, 1, 1]
+
+[[cases]] # ours: under the average
+before = { bars = 99, close = 120 }
+closes = [110, 109, 108, 107, 108]
+wants = [0, 0, 0, 0, 0]
