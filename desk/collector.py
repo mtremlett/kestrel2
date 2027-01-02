@@ -81,7 +81,8 @@ SERIES = (
     " THREEFF6 THREEFF7 THREEFF8 THREEFF9 THREEFF10 IUDSOIA DGS6MO DGS20 DGS30"  # SONIA
     " CBBTCUSD DEXBZUS DEXMXUS IRLTLT01JPM156N IR3TIB01MXM156N"  # bitcoin, Brazil, Mexico, Japan
     " RBAUBIS RBBRBIS RBCABIS RBCHBIS RBXMBIS RBGBBIS RBJPBIS RBMXBIS RBUSBIS"  # real FX indexes
-    " IRSTCI01BRM156N CSCICP03USM665S PCOPPUSDM"  # Brazil overnight, US confidence, copper
+    " IRSTCI01BRM156N PCOPPUSDM"  # Brazil overnight (not 3-month), copper (monthly)
+    " CSCICP03USM665S"  # OECD US confidence: history only, it ends January 2024
 ).split()
 FROM_ITS_FIRST_YEARS = timedelta(
     days=365
