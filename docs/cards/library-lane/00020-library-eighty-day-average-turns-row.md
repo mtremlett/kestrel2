@@ -1,0 +1,13 @@
+- [ ] **QQQ held while its 80 day average rises, and sold when it falls, becomes a ladder row** Part of RB-1267, his order O949; the plan page's order of work, item 4, library rows, coded and unit-tested only. It can start now. Called by: lab.card_rows
+  Must be true: the single trend Kaufman trades by the direction of its trendline, PDF page 297, rule on page 316. "Buy when MAt > MAt-1. Sell when MAt < MAt-1." The average is a plain one of 80 closes, today's in; he chose 80 days "because it represents a typical macrotrend system". An average that stands still changes nothing. The 80 days are his, and so is the market, NASDAQ 100 futures. Ours, and the row says so: QQQ for those futures, where the sheet lists SPY; the sale goes to cash, never short; the next open; prices as traded; no stop but the exit. His long side alone, 1998 to June 2018, made 101 trades, 46.53 per cent of them profitable, with a profit factor of 2.22: written in the row as his, never a target. One setting, one counted try.
+  The sheet kaufman_single_trend_ma, its digest c7b2bd3ed0813645f26e4aa3e79a564472fb0fc84bbc48f75abf50affd8a855d, read against its pages on 2 Jan 2027: its rule and its 80 days are the page's. It is outside this repository; all a builder needs is here. On main: no_stop, no_filter. New, in one file of parts: the entry and the exit, each with 80 days. The average rises exactly when today's close is over that of 80 days ago, so nothing need be divided. Tried that way on 2 Jan, the named test passes.
+  The row lands with its known-answer cases; its ladder answer waits for the hold of O953 to be lifted and a seat to freeze the row. The builder starts no ladder run, reads no result, and changes no rung, mark or ladder rule.
+  Seen failing: 2 Jan 2027, on main: no row of this sheet exists, so the named test fails saying so.
+  Measured on main: 0 of its rows stand at 452a109e3.
+  Done when: the test works these by hand: after eighty closes of 100, one of 101 buys on day 81, the row stays in while the average stands still, and is out on day 161 as that close leaves the average; the same close on day 80 buys nothing, for there is no average before it; closes that fall while the average still rises keep the row in; two hundred equal closes buy nothing.
+  {id: library-eighty-day-average-turns-row; outcome: ag; goal: AG; files: lab/block_own_average_turn.py, lab/cards/kaufman_single_trend_ma.toml, manifest/library.toml, tests/unit/test_lab_row_library_average_turn.py; evidence: his-2027-01-01; check: tests/unit/test_lab_row_library_average_turn.py::test_qqq_is_held_while_its_eighty_day_average_rises_and_sold_as_it_falls;
+      row: RB-1267;
+      priority: normal;
+      risk: code;
+      size: M;
+      model: sonnet}
