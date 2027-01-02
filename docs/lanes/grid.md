@@ -8,17 +8,10 @@ settled entries into one short summary entry; git keeps every word.
 
 ## Decisions
 
-### 2026-11-13 — the fast grid engine (folded)
-
-The fast engine (`lab/grid.py`) is a second implementation of the five rules: it stays only while a
-parity test shows it holds what the desk's engine holds, and raises `TooClose` where unsure. Git has the full entry.
-
-### 2026-11-13 — the unit of work on the grid: one record, whichever engine answered (folded)
-
-A cell's trades come from the grid engine, and from the desk's own engine only on a refusal
-(`TooClose`); any other error fails the cell loudly. The record does not say which engine
-answered. A change to the grid's file changes every key; numpy's version is pinned, not in the
-key. Git has the full entry.
+### 2026-11-13 — the fast grid engine, and one record whichever engine answered (folded)
+`lab/grid.py` is a second implementation: it stays only while a parity test holds it to the
+desk's engine, which alone answers a refusal (`TooClose`); any other error fails the cell loudly.
+A change to the grid's file changes every key; numpy's version is pinned. Git has the entries.
 
 ### 2026-11-13 — a cell names its line and venue (R-DATA-1, folded)
 
@@ -798,3 +791,10 @@ charging one never made). Each part's own drop-one test stays before costs, as t
 Files kept earlier were judged before costs: `grid_walk told` counts them rather than call them
 after costs. grid-week's restart ("always go with recommended"): nothing left to restart (above).
 Walk: `daily` is the days, never searched twice; `walk-frames-done.json` marks the other frames.
+
+### 2027-01-02 - the search tries his Bollinger reversion over its EMA (RB-879)
+Handed over again: "runner ops: restart the grid week job with its clone brought up to date ...
+then re-date grid-week's wait in docs/PLAN.md" (his "always go with recommended"). **Not done:** a
+session starts no job, the runner's folder and PLAN are not this lane's, and nothing is left to
+restart (above). Chosen for the family: widths 1.5, 1.7, 2.0 (over his two alone, which a wave
+cannot judge); a sale on a close over the middle band; no skipping of the first 120 bars.
