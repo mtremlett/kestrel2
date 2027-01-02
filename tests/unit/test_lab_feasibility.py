@@ -12,7 +12,7 @@ import pytest
 from last_year import answered
 from test_lab_judge_pot import DAYS, EARLY, EDGE, _books
 
-from desk import day, drills
+from desk import day, drills, keeper
 from desk.command import CAPITAL
 from desk.streak import Streak
 from lab import feasibility, judge_final, judge_pot, ladder, ladder_sets
@@ -282,14 +282,25 @@ def test_criterion_four_refuses_a_range_written_after_the_sessions_began(
 ) -> None:
     """Met on sixty sessions inside a range written before them, their fills' cost within."""
     first, today = date(2027, 1, 4), date(2027, 6, 1)
-    each = CAPITAL * Decimal("0.0001")  #: sixty of them make 0.6 per cent of the capital
+    order = f"{first:%Y%m%d}-one-VUAG,VUAG,{int(CAPITAL / 100)},100,{first}"
+    ledger = tmp_path / "desk" / "ledger.csv"
+    ledger.parent.mkdir()
+    ledger.write_text(f"execution_id,order_id,symbol,quantity,price,day\n1,{order}\n", "utf-8")
 
-    def kept(count: int, profit: Decimal = each) -> None:
+    def kept(count: int, end: str = "100.6") -> None:
+        """The records, and the list's line closing at 100 before the sixty and at `end` in them."""
         rows = [
-            SimpleNamespace(day=first + timedelta(n), counts=True, profit=profit, mismatches=())
+            SimpleNamespace(day=first + timedelta(n), counts=True, profit=0, mismatches=())
             for n in range(count)
         ]
         monkeypatch.setattr(day, "records", lambda _root: rows)
+        bars = [
+            SimpleNamespace(day=on, close=Decimal(100 if on < begun else end))
+            for on in (first + timedelta(n) for n in range(70))
+        ]
+        monkeypatch.setattr(
+            keeper, "saved", lambda _h, _b, lines: (dict.fromkeys(lines, bars), frozenset())
+        )
 
     def cost(data: Path, verdict: str) -> None:
         path = data / feasibility.POT_COST
@@ -321,7 +332,7 @@ def test_criterion_four_refuses_a_range_written_after_the_sessions_began(
     assert feasibility.gate_now(tmp_path, today).criteria[3].met, "0.6 is the range's own end"
     kept(69)
     assert short(tmp_path, "the sixty sessions")
-    for wrong in (each * 2, -each):
+    for wrong in ("101.2", "99.4"):
         kept(70, wrong)
         assert short(tmp_path, "a gain inside the range")
     late = tmp_path / "late"
