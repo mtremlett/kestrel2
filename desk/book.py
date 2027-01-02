@@ -45,7 +45,7 @@ from desk.book_held import _five_times, _within_pot
 from desk.book_parts import CANCELS as CANCELS
 from desk.book_parts import RATES as RATES
 from desk.book_parts import SWITCH as SWITCH
-from desk.book_parts import TURNS, entry, keep_cancelled, retry_id
+from desk.book_parts import TURNS, buy_stopped, entry, keep_cancelled, retry_id
 from desk.book_parts import Switch as Switch
 from desk.book_parts import keep as keep
 from desk.book_parts import killed as killed
@@ -521,7 +521,7 @@ def _gaps(
     buys = {f.order_id: f for f in (*held, *heard) if f.quantity > 0}
     seen, gaps = {f.execution_id for f in held}, []
     for sale in (f for f in heard if f.execution_id not in seen and f.quantity < 0):
-        buy, line = buys.get(sale.order_id.removesuffix("-stop")), known.get(sale.symbol)
+        buy, line = buy_stopped(buys, sale), known.get(sale.symbol)
         if buy is None or line is None:
             continue
         fx = rate(root, line.currency, buy.day)  #: read before the ledger is written
