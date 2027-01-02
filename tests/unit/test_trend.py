@@ -80,7 +80,7 @@ def test_the_zoo_refuses_a_filtered_buy_too(
         broker = Pretend(archive, {})
         day_zoo._zoo(
             tmp_path / str(n), broker, days[-1], None, {line.symbol: line}, archive,
-            {"GBP": Decimal(1)}, sent,
+            {"GBP": Decimal(1)}, sent, Decimal(10_000),
         )  # fmt: skip
         assert (n == 0) == any("200-day" in str(s.reason) for s in sent)
 
@@ -117,6 +117,6 @@ def test_a_buy_by_the_five_under_a_falling_index_is_sent(
     (tmp_path / "zoo").mkdir()
     day_zoo._zoo(
         tmp_path / "zoo", Pretend(archive, {}), zoo_days[-1], None, {held.symbol: held}, archive,
-        {"GBP": Decimal(1)}, sent,
+        {"GBP": Decimal(1)}, sent, Decimal(10_000),
     )  # fmt: skip
     assert any("ISF, the LSE index line, closed under" in str(s.reason) for s in sent)

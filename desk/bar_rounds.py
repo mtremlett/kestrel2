@@ -340,12 +340,13 @@ def _sent(
     stand = day.standing(root, today, machine)
     caps: tuple[Exposure | None, Mapping[str, tuple[float, ...]] | None] = (None, None)
     again: Restart | str | None = None
-    if not machine and isinstance(order, Order):  #: the daily buy's exposure and moves (Q4)
+    if isinstance(order, Order):  #: a buy's exposure and moves (Q4), the zoo's as the desk's
         caps = day._watch(root, desk.held(today)[0], desk.rates(today), d.symbol)
+    if not machine and isinstance(order, Order):  #: the desk's buy alone waits on the restart
         again = _back(desk, today)
     made = book.intend(root, oid, (d.strategy, d.symbol, today), bar) if new else None
     traded = _traded(desk, today, order) if isinstance(order, Order) else None
-    room = ZOO_DAY if machine else desk.room
+    room = replace(ZOO_DAY, market_capital=desk.room.capital) if machine else desk.room
     unread = f"{oid}: no buy after a big fall, {again}" if isinstance(again, str) else None
     if new and unread:
         sent = book.Sent(oid, 0, unread, Blocker.GATE)
@@ -397,13 +398,13 @@ def _rule_round(
         order = _order(
             desk, room, d, lines[d.symbol], oid, bars[d.symbol][-1].close, held, bars[d.symbol]
         )
-        if machine and isinstance(order, Order):  #: tiny: one share, never the room
-            order = replace(order, quantity=1)
-            order = day._zoo_full(root, order, desk.rates(today)) or order
-        elif isinstance(order, Order):
+        if isinstance(order, Order):  #: how old its bar's close is, for the gate (zoo alike)
             length = timedelta(minutes=make().span.value)
             age = (at or now) - (bars[d.symbol][-1].start + length)
             order = replace(order, aged=(age, length))
+            if machine:  #: tiny: one share, never the room
+                order = replace(order, quantity=1)
+                order = day._zoo_full(root, order, desk.rates(today)) or order
         if isinstance(order, str):
             said.append(order)
         else:
