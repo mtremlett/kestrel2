@@ -12,7 +12,8 @@ crash and costs, and the market rung, for a strategy that only rides the market 
 three (measured, DECISIONS); nor an UNPROVEN answer, one of another ladder, or one with a rung
 unanswered. Fewer than five eligible are fewer than five. Each run adds one row to `TOP_KEPT` with
 every strategy's figures or the reason it is out, and no row is ever changed. The note ends with the
-rule sheets (`lab.rule_sheet`). Nothing here sends."""
+rule sheets (`lab.rule_sheet`). A run that gets that far swaps in `CHOICE_KEPT`, the choice by
+weather for the desk to read (RB-1118); nothing reads it yet. Nothing here sends."""
 
 from __future__ import annotations
 
@@ -45,11 +46,13 @@ from lab import (
     judge_strategies,
     judge_trial,
     rule_sheet,
+    verdict_parts,
     weather,
 )
 from lab.judge_holdings import AT_MONTH_ENDS_TAIL, Holdings
 
 TOP_KEPT = Path("judge", "top_five.jsonl")  #: a row a run, under KESTREL2_DATA
+CHOICE_KEPT = "weather_choice.json"  #: the newest run's choice, in the desk's folder
 PLACES, NEAREST = 5, 10  #: the places a weather has; the strategies told as nearest to one
 WEATHERS = (weather.UP, weather.DOWN, weather.CHOPPY, weather.HIGH_SWING)
 NEVER_WAIVED = (
@@ -229,6 +232,18 @@ def told(
     return head, *said, "NEAREST TO A PLACE:", *_nearest(rows, row["out"])
 
 
+def _hand_desk(data: Path, row: Mapping[str, Any]) -> None:
+    """THE ONE WRITER of the desk's file of the choice: whole, then swapped in. `proved` is the
+    ladder's whole standing, counted and attacked."""
+    said = {key: row[key] for key in ("day", "weather")}
+    said["best"] = row["in"]
+    said["needs"] = {name: PLACES - len(row["in"][name]) for name in WEATHERS}
+    said["proved"] = judge_counted.standing(data).validated
+    path = data / ROOT / CHOICE_KEPT
+    path.parent.mkdir(parents=True, exist_ok=True)
+    verdict_parts._keep(path, json.dumps(said))
+
+
 def main(data: Path, door: Door, at: datetime, fresh: Door | None = None) -> int:
     """Rank, keep the run and print the note, each paper trial beside its death lines."""
     last = (judge_final._rows(data / TOP_KEPT) or [{}])[-1]
@@ -238,6 +253,7 @@ def main(data: Path, door: Door, at: datetime, fresh: Door | None = None) -> int
     watched = death_watch.told(data / ROOT, answered, fresh or door)
     sheets = rule_sheet.told(card_board.names() & set(answered))
     sys.stdout.write("\n".join((*note, *watched, *sheets)) + "\n")
+    _hand_desk(data, row)
     return 0
 
 
