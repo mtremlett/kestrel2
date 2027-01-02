@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from desk.store import Bar
 from lab import card_rows
-from lab.block_own_trix import TRIX_BLOCKS
+from lab.block_own_crossings import CROSSING_BLOCKS
 
 NAME = "kaufman_trix_signal"
 
@@ -24,7 +24,7 @@ def _held(closes: list[int]) -> list[int]:
 def test_spy_is_bought_as_trix_crosses_over_its_signal_and_sold_as_it_crosses_under() -> None:
     """Closes of 100, then of 101: the change of the third smoothing swells, then fades."""
     assert NAME in {path.stem for path in card_rows.CARDS.glob("*.toml")}, "no row of the sheet"
-    assert list(TRIX_BLOCKS) == ["trix_crosses_over_signal", "trix_crosses_under_signal"]
+    assert set(["trix_crosses_over_signal", "trix_crosses_under_signal"]) <= CROSSING_BLOCKS.keys()
     row = card_rows.one(NAME)
     assert (row.lines, row.fill, row.says["prices"]) == (("SPY",), "next_open", "as_traded")
     flat, up = [100], [101]

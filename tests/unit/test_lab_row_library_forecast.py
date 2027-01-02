@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from desk.store import Bar
 from lab import card_rows
-from lab.block_own_forecast import FORECAST_BLOCKS
+from lab.block_own_crossings import CROSSING_BLOCKS
 
 NAME = "kaufman_residual_cross"
 
@@ -27,7 +27,7 @@ def test_spy_is_bought_as_the_average_gap_from_its_line_crosses_over_zero_and_so
     row = card_rows.one(NAME)
     assert (row.lines, row.fill, row.says["prices"]) == (("SPY",), "next_open", "as_traded")
     parts = ["forecast_gap_crosses_over_zero", "forecast_gap_crosses_under_zero"]
-    assert list(FORECAST_BLOCKS) == parts
+    assert set(parts) <= CROSSING_BLOCKS.keys()
     flat, up = [100], [101]
     assert _held([*flat * 20, *up * 10]) == [21, 22, 23], "gaps of 2, 0, -1 and -1 fifths"
     assert _held([*flat * 7, *up * 10]) == [8, 9, 10], "day 7 is known, so day 8 can cross"

@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from desk.store import Bar
 from lab import card_rows
-from lab.block_own_vigor import VIGOR_BLOCKS
+from lab.block_own_crossings import CROSSING_BLOCKS
 
 NAME = "kaufman_rvi_signal_cross"
 Day = tuple[int, int]  #: the body, and the high less the low; every day closes at 100
@@ -28,7 +28,7 @@ def test_qqq_is_bought_as_vigor_crosses_over_its_signal_and_sold_as_it_crosses_u
     """Thirteen days make the first reading and sixteen the first signal."""
     assert NAME in {path.stem for path in card_rows.CARDS.glob("*.toml")}, "no row of the sheet"
     parts = ["vigor_crosses_over_signal", "vigor_crosses_under_signal"]
-    assert list(VIGOR_BLOCKS) == parts
+    assert set(parts) <= CROSSING_BLOCKS.keys()
     row = card_rows.one(NAME)
     assert (row.lines, row.fill, row.says["prices"]) == (("QQQ",), "next_open", "as_traded")
     down, up = [(-1, 4)], [(1, 4)]

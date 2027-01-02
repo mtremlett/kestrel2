@@ -6,7 +6,7 @@ from decimal import Decimal
 from desk.store import Bar
 from lab import card_rows
 from lab.block_own import own_parts
-from lab.block_own_volume_macd import VOLUME_MACD_BLOCKS
+from lab.block_own_crossings import CROSSING_BLOCKS
 
 NAME = "kaufman_vwmacd"
 
@@ -25,7 +25,7 @@ def _held(closes: list[int], volumes: dict[int, int]) -> list[int]:
 def test_spy_is_bought_as_the_volume_line_crosses_over_its_signal_and_sold_under_it() -> None:
     """Closes of 100, then of 101, on even volume, on three times it and on none."""
     assert NAME in {path.stem for path in card_rows.CARDS.glob("*.toml")}, "no row of the sheet"
-    assert VOLUME_MACD_BLOCKS.keys() <= own_parts().keys(), "the one list lacks its parts"
+    assert CROSSING_BLOCKS.keys() <= own_parts().keys(), "the one list lacks its parts"
     row = card_rows.one(NAME)
     assert (row.lines, row.fill, row.says["prices"]) == (("SPY",), "next_open", "as_traded")
     flat, up = [100], [101]

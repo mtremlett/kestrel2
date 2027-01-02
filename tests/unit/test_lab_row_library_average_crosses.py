@@ -7,7 +7,7 @@ import pytest
 
 from desk.store import Bar
 from lab import blocks, card_rows
-from lab.block_own_average_cross import AVERAGE_CROSS_BLOCKS
+from lab.block_own_crossings import CROSSING_BLOCKS
 
 
 def _held(name: str, closes: list[float]) -> list[int]:
@@ -29,7 +29,7 @@ def test_spy_is_bought_as_the_short_average_crosses_over_the_long_and_sold_as_it
 ) -> None:
     """Flat at 100, one odd day tells when each average takes it in and lets it go."""
     assert name in {path.stem for path in card_rows.CARDS.glob("*.toml")}, "no row of the sheet"
-    assert AVERAGE_CROSS_BLOCKS.items() <= blocks.BLOCKS.items(), "its parts never joined"
+    assert CROSSING_BLOCKS.items() <= blocks.BLOCKS.items(), "its parts never joined"
     row = card_rows.one(name)
     assert (row.lines, row.fill) == (("SPY",), "next_open")
     flat = [100.0]

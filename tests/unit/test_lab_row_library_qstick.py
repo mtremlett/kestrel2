@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from desk.store import Bar
 from lab import card_rows
-from lab.block_own_qstick import QSTICK_BLOCKS
+from lab.block_own_crossings import CROSSING_BLOCKS
 
 NAME = "kaufman_qstick_cross"
 
@@ -27,7 +27,7 @@ def test_spy_is_bought_as_qstick_crosses_over_its_average_and_sold_as_it_crosses
     """Falling bodies of 1, then rising ones: eight days in Qstick and eight in its average."""
     assert NAME in {path.stem for path in card_rows.CARDS.glob("*.toml")}, "no row of the sheet"
     parts = ["qstick_crosses_over_average", "qstick_crosses_under_average"]
-    assert list(QSTICK_BLOCKS) == parts
+    assert set(parts) <= CROSSING_BLOCKS.keys()
     row = card_rows.one(NAME)
     assert (row.lines, row.fill, row.says["prices"]) == (("SPY",), "next_open", "as_traded")
     down, up = [-1], [1]
