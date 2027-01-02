@@ -20,6 +20,7 @@ from typing import TypeVar
 
 from desk import (
     archive,
+    bank_rate,
     bars,
     carry,
     fallbacks,
@@ -453,9 +454,9 @@ def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | N
     missed: list[str] = []
     if args == ["--roll"]:
         done = [keeper_live.roll(home / HOT)]
-        said, failed = _weathered(home)
-        done.append(said)
-        missed += [said] * failed
+        for said, failed in (_weathered(home), bank_rate.roll(home, now)):
+            done.append(said)
+            missed += [said] * failed
     elif args == ["--live"]:
         ask = live.minutes(home, home / HOT)
         words, missed = keeper_live.minute_round(home / HOT, TRADED, now, ask)
