@@ -1,0 +1,45 @@
+card = "../kaufman/kaufman_force_index.toml"
+card_sha256 = "b9cd4d268cf0e5c33f15a3739668b952d246a9e4b5d93512ae534432aa9e0612"
+# Elder's Force Index as Kaufman prints it, PDF page 527: a day's force is its close less
+# yesterday's, times its volume, smoothed over 13 days by 2 over the days plus one, which he prints
+# as 0.1428. "The 13-day value is treated as a trend, giving a buy signal when it crosses above
+# zero and a sell when it crosses below zero. Signals remain in effect until the smoothed Force
+# Index crosses the zero line in the other direction." The 13 days are his; his 2 day version
+# prints no level and is no part of this row. Ours, not his: the smoothing begins as the plain
+# average of the first 13 forces, as the desk's MACD row does; exactly zero has not crossed; one
+# already over when first known is no crossing; SPY, for the page names no market; the sale goes to
+# cash, never short; next open; prices and volume as traded; no stop but the exit. One counted try.
+variant = "our SPY form of Elder's 13 day Force Index crossing zero, long or cash, next open"
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "force_crosses_over_zero"
+exit = "force_crosses_under_zero"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { days = 13 }, exit = { days = 13 } }
+
+# a case's bars are [open, high, low, close, volume]
+
+[[cases]] # ours: a rise on 1,000 buys, and five days on a fall on 480 sells
+before = { bars = 30, close = 100 }
+bars = [[101,101,101,101,1000],[101,101,101,101,1000],[101,101,101,101,1000],
+    [101,101,101,101,1000],[101,101,101,101,1000],[100,100,100,100,480]]
+wants = [1, 1, 1, 1, 1, 0]
+
+[[cases]] # ours: four days on, a fall on 530 does not sell
+before = { bars = 30, close = 100 }
+bars = [[101,101,101,101,1000],[101,101,101,101,1000],[101,101,101,101,1000],
+    [101,101,101,101,1000],[100,100,100,100,530]]
+wants = [1, 1, 1, 1, 1]
+
+[[cases]] # ours: known on day 14, so a rise on day 15 buys
+before = { bars = 14, close = 100 }
+bars = [[101,101,101,101,1000]]
+wants = [1]
+
+[[cases]] # ours: over on day 14, the first day it is known, is no crossing
+before = { bars = 13, close = 100 }
+bars = [[101,101,101,101,1000]]
+wants = [0]
