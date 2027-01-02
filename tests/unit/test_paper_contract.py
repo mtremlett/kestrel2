@@ -88,7 +88,7 @@ def test_gateway_news_of_a_broken_link_after_an_order_is_unknown_and_the_kill_sw
         _account([]),
         ("4", "2", "-1", "2157", "farm broken", ""),
     )
-    _gateway(monkeypatch, none, [("102",)], [END], [END], none, none, [], tp.EMPTY, [link])
+    _gateway(monkeypatch, none, [("102",)], [END], [END], none, none, [], tp.EMPTY, [link], none)
     sent = book.send(root, tp._paper(root), tp.BUY_IT, Settings(Decimal(10_000)))
     assert "2157" in str(sent.reason) and sent.filled == 0
     assert (root / book.GOING).exists()  # the note stays: the next step's recover settles it
@@ -107,13 +107,14 @@ def test_a_cancel_the_broker_is_silent_on_is_settled_by_the_account_and_the_kill
     # gone: among the day's ended ones, the send goes on as for any cancelled buy
     _gateway(monkeypatch, *start, idle, ended, idle, ended, [END], idle, [tp.ENDED_42], silent=True)
     assert "withdrawn by the desk" in str(paper_.place(tp.BUY_IT).reason)
+    # unsettled, the account is read once more for a part filled: none was, so no stop is sent
     # still working: Disconnected, which the send path keeps its note for, never the switch
     working = _account([tp.HELD], *_order("41", "BUY MKT", tp.ID, "Submitted"))
-    _gateway(monkeypatch, *start, working, silent=True)
+    _gateway(monkeypatch, *start, working, working, silent=True)
     with pytest.raises(Disconnected, match=r"still lists it working; it is cancelled at the next"):
         paper_.place(tp.BUY_IT)
     # known nowhere: the silence itself, an unknown the switch is pulled for
-    _gateway(monkeypatch, *start, idle, [("102",)], silent=True)
+    _gateway(monkeypatch, *start, idle, [("102",)], idle, silent=True)
     with pytest.raises(TimeoutError):
         paper_.place(tp.BUY_IT)
 

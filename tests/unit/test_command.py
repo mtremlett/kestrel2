@@ -5,6 +5,7 @@ the day's pounds per dollar, with the archive and the Gateway played at their ow
 from __future__ import annotations
 
 import inspect
+import subprocess
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import replace
@@ -12,7 +13,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from itertools import count
 from pathlib import Path
-from typing import BinaryIO
+from typing import Any, BinaryIO
 from unittest.mock import Mock, call
 
 import pytest
@@ -113,6 +114,12 @@ def _world(
 
     patch.setattr(messenger, "telegram", phone)
     patch.setattr(command, "_git", _git_says())
+    real_start = subprocess.Popen  #: the evening's known answers played, never run
+
+    def popen(args: Sequence[str], *rest: Any, **kw: Any) -> Any:
+        return Mock() if "lab.known_answers" in args else real_start(args, *rest, **kw)
+
+    patch.setattr(subprocess, "Popen", popen)
     patch.setattr(command, "_rungs", lambda _root, _now: "run, every planted answer right")
     return answers
 
@@ -172,10 +179,10 @@ def _run(root: Path, now: datetime, *argv: str, **env: str) -> int:
 
 
 def _bare(root: Path, now: datetime, *argv: str, **env: str) -> int:
-    runs = root / "conformance"  #: today's order test made, unless a test keeps London's own
-    if argv == ("--preflight",) and not [*runs.glob("trades-london-*")]:
-        runs.mkdir(exist_ok=True)
-        (runs / f"trades-us-{now:%Y%m%d}-0000.csv").write_text("at,step\n", encoding="utf-8")
+    for market in conformance_tape.MARKETS if argv == ("--preflight",) else ():
+        (runs := root / "conformance").mkdir(exist_ok=True)
+        if not [*runs.glob(f"trades-{market}-*-1*")]:  #: today's made, unless a test keeps its own
+            (runs / f"trades-{market}-{now:%Y%m%d}-0000.csv").write_text("at,step\n", "utf-8")
     return command.main(argv, {"KESTREL2_DATA": str(root)} | env, lambda: now)
 
 
@@ -247,9 +254,9 @@ def test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_chec
         "email: no SMTP_ setting, his phone alone; the Gateway: it answered; the kill switch: off, "
         "and drilled today; the paper account: it is the desk's book; prices: 26 lines to trade on;"
         " the pound: a dollar is £0.800000, kept for the day from the price store; the order test: "
-        "the newest conformance run is 0 days old, of Mon 16 Nov; the tickets: none handed; "
-        "halts: none in force; the code: "
-        "commit abcdef0123 is on main, no file changed; "
+        "the newest conformance run is 0 days old, of Mon 16 Nov in London and the newest "
+        "conformance run is 0 days old, of Mon 16 Nov in New York; the tickets: none handed; "
+        "halts: none in force; the code: commit abcdef0123 is on main, no file changed; "
         "the last deep run: SIMCITY GREEN, 2026-11-16 07:15 UTC; "
         "the quality record: ok at 2026-11-16T07:15Z; "
         "the lines' checksums: 2 price databases whole; a canary bar across two sources: "
@@ -508,11 +515,12 @@ def test_a_real_step_is_followed_by_the_hourly_pnl_once_an_hour(
     told, post = Mock(return_value="the day so far"), Mock(side_effect=range(1, 9))
     monkeypatch.setattr(pnl, "told", told)
     monkeypatch.setattr(conformance_tape, "told", lambda *_: "")  #: its own test: progress's
+    monkeypatch.setattr(pnl, "spans_told", lambda *_: ", spans")
     _world(monkeypatch)
     desk, open_london = command._desk(tmp_path, post, tmp_path), MON.replace(hour=9, minute=0)
     for moment in (open_london, open_london + timedelta(minutes=5), open_london.replace(hour=10)):
         command.hourly(desk, moment)
-    assert [call.args[0] for call in post.call_args_list] == ["the day so far"] * 2
+    assert [call.args[0] for call in post.call_args_list] == ["the day so far, spans"] * 2
     assert told.call_args.args[-1] == open_london.replace(hour=10)
     post = Mock(side_effect=range(1, 9))
     monkeypatch.setattr(pnl, "told", Mock(side_effect=AssertionError("profit told while down")))

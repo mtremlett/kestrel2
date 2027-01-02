@@ -33,6 +33,7 @@ from desk import (
     messenger,
     paper,
     quality,
+    quality_due,
     restop,
     rounds,
     running,
@@ -297,7 +298,7 @@ def test_a_line_the_broker_only_refused_is_not_named_and_one_whose_held_price_is
     )
     on, desk = date(2026, 11, 13), tmp_path / "desk"
     hot, bar = tmp_path / "hot.db", replace(BAR, day=on)
-    monkeypatch.setattr(quality, "_last_session", lambda *_: on)
+    monkeypatch.setattr(quality_due, "last_session", lambda *_: on)
 
     def check(answers: dict[Line, Sequence[Bar] | Refusal]) -> None:
         red = quality.check_records(hot, answers, lambda line, _: answers[line], tc.MON)

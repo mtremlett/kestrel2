@@ -2,16 +2,20 @@
 
 import json
 from dataclasses import replace
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 
+import numpy as np
 import pytest
 from last_year import answered
+from test_lab_judge_pot import DAYS, EARLY, EDGE, _books
 
+from desk import day, drills, keeper
 from desk.command import CAPITAL
 from desk.streak import Streak
-from lab import feasibility, judge_final, ladder, ladder_sets
+from lab import feasibility, judge_final, judge_pot, ladder, ladder_sets
 from lab.feasibility import Earned
 
 
@@ -179,16 +183,162 @@ def counted_as_written(data: Path, capsys: pytest.CaptureFixture[str]) -> str:
     return capsys.readouterr().out
 
 
+TODAY = date(2026, 12, 29)
+UNJUDGED = feasibility.Criterion("whole-pot judgement", False, "no list is frozen")
+DRILLED = dict.fromkeys(("go flat", "restart", "lost broker link", "restore a backup"), TODAY)
+
+
 def test_the_a_gate_is_told_as_criteria_met_of_six_and_first_light_meets_only_its_own() -> None:
-    """The A-GATE's six criteria (G2): FIRST-LIGHT reached meets the first alone, none unmeasured
-    is met, and his signature never is."""
-    short = feasibility.gate(Streak(3, date(2026, 12, 23)))
-    lit = feasibility.gate(Streak(10, None))
-    assert (short.met, lit.met) == (0, 1)
-    assert len(short.criteria) == len(lit.criteria) == 6
-    assert lit.criteria[0].met and not short.criteria[0].met
-    assert not any(one.met for one in lit.criteria[1:])
-    assert all(one.why for one in (*short.criteria, *lit.criteria))
-    assert "signature" in lit.criteria[-1].name
-    assert short.says().startswith("A-GATE: 0 of 6")
-    assert lit.says().startswith("A-GATE: 1 of 6")
+    """The A-GATE's six criteria (G2): each measured one is met by its own record and by no other,
+    and one whose record was not read never is."""
+    none = feasibility.gate(Streak(3, date(2026, 12, 23)), {}, 15, TODAY, UNJUDGED)
+    lit = feasibility.gate(Streak(10, None), {}, 15, TODAY, UNJUDGED)
+    sixty = feasibility.gate(Streak(10, None, 60, 60, True), {}, 15, TODAY, UNJUDGED)
+    drilled = feasibility.gate(Streak(3, None), DRILLED, 15, TODAY, UNJUDGED)
+    assert (none.met, lit.met, sixty.met, drilled.met) == (0, 1, 2, 1)
+    assert [c.met for c in sixty.criteria] == [True, True, False, False, False, False]
+    assert [c.met for c in drilled.criteria] == [False, False, False, False, True, False]
+    assert all(c.why for c in none.criteria)
+    assert "signature" in none.criteria[-1].name
+    assert none.says().startswith("A-GATE: 0 of 6")
+    assert sixty.says().startswith("A-GATE: 2 of 6")
+    missed = feasibility.gate(Streak(0, TODAY, 3, 2), {}, 15, TODAY, UNJUDGED).criteria[0]
+    assert missed.met, "ten in a row once reached stays reached: the sessions after it are the next"
+
+
+@pytest.mark.parametrize("name", sorted(DRILLED))
+def test_one_drill_older_than_thirty_days_leaves_the_drills_unmet(name: str) -> None:
+    """Drills count only inside the last 30 days, and each of the four must be there."""
+    edge = DRILLED | {name: TODAY - timedelta(days=30)}
+    stale = DRILLED | {name: TODAY - timedelta(days=31)}
+    absent = {k: v for k, v in DRILLED.items() if k != name}
+    assert feasibility.gate(Streak(0, None), edge, 15, TODAY, UNJUDGED).met == 1
+    for kept in (stale, absent):
+        told = feasibility.gate(Streak(0, None), kept, 15, TODAY, UNJUDGED).criteria[4]
+        assert not told.met and name in told.why
+
+
+def test_too_few_rehearsed_faults_leave_the_drills_unmet() -> None:
+    """GROUNDHOG catches at least 15 of December's 18 faults."""
+    told = feasibility.gate(Streak(0, None), DRILLED, 14, TODAY, UNJUDGED).criteria[4]
+    assert not told.met and "14" in told.why
+
+
+def test_the_gate_reads_the_latest_day_each_drill_was_kept(tmp_path: Path) -> None:
+    """The record only grows, so the latest line of a drill is its day; no record is no drill."""
+    assert feasibility.gate_now(tmp_path, TODAY).met == 0
+    kept = tmp_path / "desk" / drills.DRILLS_KEPT
+    kept.parent.mkdir()
+    lines = [f"2026-10-01,{name}" for name in DRILLED] + [f"2026-12-29,{n}" for n in DRILLED]
+    kept.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    assert "all drills fresh" in feasibility.gate_now(tmp_path, TODAY).criteria[4].why
+    kept.write_text("yesterday,restart\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="drills_kept"):
+        feasibility.gate_now(tmp_path, TODAY)
+
+
+def test_the_gate_reads_the_days_from_the_desks_own_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The day records stand in the data folder's `desk`: read from the data folder itself there
+    are none, and FIRST-LIGHT read 0 for ever."""
+    asked: list[Path] = []
+
+    def none_kept(root: Path) -> list[day.Record]:
+        asked.append(root)
+        return []
+
+    monkeypatch.setattr(day, "records", none_kept)
+    feasibility.gate_now(tmp_path, TODAY)
+    assert asked == [tmp_path / "desk"]
+
+
+def test_criterion_three_reads_the_frozen_lists_kept_verdict(tmp_path: Path) -> None:
+    """RB-1175: the list frozen from the command line, judged once, and its verdict read."""
+    home, env = tmp_path / "data", {"KESTREL2_DATA": str(tmp_path / "data")}
+    names = [f"book-{n}" for n in range(6)]
+    market = np.random.default_rng(3).normal(0.0002, 0.01, DAYS).tolist()
+    books = {n: b.returns.tolist() for n, b in zip(names, _books(EDGE, 1.0, 9), strict=True)}
+    said = {
+        "insample": EARLY,
+        "market": market,
+        "books": books,
+        "times_true_costs": 2,
+        "cash": [0.0] * DAYS,
+    }
+    file = tmp_path / "handed.json"
+    file.write_text(json.dumps(said), encoding="utf-8")
+    assert judge_pot.command(["freeze", *names], {}) == 2, "no data home to keep the list in"
+    assert judge_pot.command(["freeze", *names], env) == 0
+    assert judge_pot.command(["freeze", *names, "late"], env) == 2
+    today = datetime.now(UTC).date()
+    assert "no verdict" in feasibility.gate_now(home, today).criteria[2].why
+    assert judge_pot.command([str(file)], env) == 0
+    assert feasibility.gate_now(home, today).criteria[2].met
+
+
+def test_criterion_four_refuses_a_range_written_after_the_sessions_began(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Met on sixty sessions inside a range written before them, their fills' cost within."""
+    first, today = date(2027, 1, 4), date(2027, 6, 1)
+    order = f"{first:%Y%m%d}-one-VUAG,VUAG,{int(CAPITAL / 100)},100,{first}"
+    ledger = tmp_path / "desk" / "ledger.csv"
+    ledger.parent.mkdir()
+    ledger.write_text(f"execution_id,order_id,symbol,quantity,price,day\n1,{order}\n", "utf-8")
+
+    def kept(count: int, end: str = "100.6") -> None:
+        """The records, and the list's line closing at 100 before the sixty and at `end` in them."""
+        rows = [
+            SimpleNamespace(day=first + timedelta(n), counts=True, profit=0, mismatches=())
+            for n in range(count)
+        ]
+        monkeypatch.setattr(day, "records", lambda _root: rows)
+        bars = [
+            SimpleNamespace(day=on, close=Decimal(100 if on < begun else end))
+            for on in (first + timedelta(n) for n in range(70))
+        ]
+        monkeypatch.setattr(
+            keeper, "saved", lambda _h, _b, lines: (dict.fromkeys(lines, bars), frozenset())
+        )
+
+    def cost(data: Path, verdict: str) -> None:
+        path = data / feasibility.POT_COST
+        path.parent.mkdir(parents=True, exist_ok=True)
+        kept = {"verdict": verdict, "through": str(first + timedelta(69))}
+        path.write_text(json.dumps(kept), encoding="utf-8")
+
+    def short(data: Path, why: str) -> bool:
+        told = feasibility.gate_now(data, today).criteria[3]
+        return not told.met and why in told.why.partition("; wanting ")[2]
+
+    low, high, begun = Decimal(0), Decimal("0.6"), first + timedelta(10)
+    judge_pot.freeze(tmp_path, ["one"], first)
+    kept(11)
+    with pytest.raises(ValueError, match="session"):
+        feasibility.write_range(tmp_path, low, high, begun)
+    kept(10)
+    assert short(tmp_path, "a written range")
+    with pytest.raises(ValueError, match="low"):
+        feasibility.write_range(tmp_path, high, low, first)
+    feasibility.write_range(tmp_path, low, high, begun - timedelta(1))
+    with pytest.raises(ValueError, match="already"):
+        feasibility.write_range(tmp_path, low, Decimal(9), begun - timedelta(1))
+    kept(70)
+    assert short(tmp_path, "a measured cost"), "no cost verdict is kept"
+    cost(tmp_path, "over")
+    assert short(tmp_path, "a measured cost")
+    cost(tmp_path, "within")
+    assert feasibility.gate_now(tmp_path, today).criteria[3].met, "0.6 is the range's own end"
+    kept(69)
+    assert short(tmp_path, "the sixty sessions")
+    for wrong in ("101.2", "99.4"):
+        kept(70, wrong)
+        assert short(tmp_path, "a gain inside the range")
+    late = tmp_path / "late"
+    judge_pot.freeze(late, ["one"], first)
+    cost(late, "within")
+    kept(10)
+    feasibility.write_range(late, low, high, begun)
+    kept(70)
+    assert short(late, "a range written before"), "written on the first session's own day"

@@ -43,6 +43,7 @@ PARIS = datetime(2026, 11, 14, 12, tzinfo=timezone(timedelta(hours=1)))  #: a Sa
 CAP = Decimal(10_000)
 READY = Known(State.READY, gateway.ANSWERED)
 GONE = gateway.known(MON, Mock(side_effect=ConnectionRefusedError))  #: his to look at
+ROUND_GAP = "⏱️ Longest gap between rounds: not known, no round kept\n"
 OFF = "🔌 Kill: off · halts: none"
 NOTHING = "📒 Held: nothing\n📅 No day on the desk's record yet"
 STOPPED = "⛔ NOT ready: the desk would send NO order today"
@@ -313,7 +314,7 @@ def test_the_evening_message_never_goes_within_five_minutes_of_a_close(tmp_path:
 
 
 def test_the_evening_message_tells_the_fills_the_holdings_and_last_record(tmp_path: Path) -> None:
-    said = f"🌙 Evening Mon 16 Nov 21:05 UK\n🧾 Fills today: none\n{OFF}\n{NOTHING}"
+    said = f"🌙 Evening Mon 16 Nov 21:05 UK\n🧾 Fills today: none\n{ROUND_GAP}{OFF}\n{NOTHING}"
     quiet = Delivery(NINE, "evening 2026-11-16", 1, said)
     assert messenger.evening(tmp_path / "new" / "desk", NINE, READY, _posts()) == quiet
     traded, fills = tmp_path / "traded", (("VUSA", 10, 13), ("AAPL", 9, 13), ("VUSA", 2, 16))
@@ -323,7 +324,8 @@ def test_the_evening_message_tells_the_fills_the_holdings_and_last_record(tmp_pa
     said = (
         f"🌙 Evening Mon 16 Nov 21:05 UK\n⚠️ Paper Gateway not ready just now: ledger as last "
         f"read ({GONE.words[:-1]})\n🧾 Fills today\n🟢 bought 2 VUSA\n🔴 sold 4 AAPL\n"
-        f"💷 Costs, last 7 days: £2,004.00\n🔴 Net profit lost £1,234.50 in them\n{OFF}\n"
+        f"💷 Costs, last 7 days: £2,004.00\n🔴 Net profit lost £1,234.50 in them\n"
+        f"{ROUND_GAP}{OFF}\n"
         "📒 Held: AAPL 5, VUSA 12\n📅 Today Mon 16 Nov is not yet recorded\n"
         "📅 Last day on record Thu 12 Nov (withheld days "
         f"before it)\n🔴 Book lost £1,234.50 after £1,002.00 costs\n🟢 Holding the market "
@@ -553,7 +555,9 @@ def test_the_evening_message_tells_a_stops_fill_with_its_buy_and_result_after_co
     )
 
 
-def test_each_fill_of_today_is_told_once_in_one_line_zoo_and_desk_alike(tmp_path: Path) -> None:
+def test_each_fill_of_today_is_told_once_london_in_one_line_zoo_and_desk_alike(
+    tmp_path: Path,
+) -> None:
     monday, post = date(2026, 11, 30), _posts()
     book._record(
         tmp_path,
@@ -567,12 +571,14 @@ def test_each_fill_of_today_is_told_once_in_one_line_zoo_and_desk_alike(tmp_path
     first = _at("2026-11-30 08:05")
     told = messenger.fills(tmp_path, first, post)
     assert [(d.name, d.text) for d in told] == [
-        ("fill E1", "08:05 UK · 3LGO · zoo_gap_and_go_5m · BUY · 1 share · 41.25"),
-        ("fill E2", "08:05 UK · VUSA · ma_cross · SELL · 2 shares · 80.5"),
-        ("fill E3", "08:05 UK · ISF · ma_cross · SELL · 3 shares · 8.12"),
+        (
+            "fill E1 E2 E3",
+            "08:05 UK · 3LGO · zoo_gap_and_go_5m · BUY · 1 share · 41.25; "
+            "VUSA · ma_cross · SELL · 2 shares · 80.5; ISF · ma_cross · SELL · 3 shares · 8.12",
+        )
     ]
     assert messenger.fills(tmp_path, first + timedelta(minutes=5), post) == told
-    assert post.call_count == 3  #: never twice, and the 27th's fill never told on the 30th
+    assert post.call_count == 1  #: never twice, and the 27th's fill never told on the 30th
 
 
 def test_a_fill_the_broker_corrects_is_never_told_again(tmp_path: Path) -> None:
@@ -582,3 +588,13 @@ def test_a_fill_the_broker_corrects_is_never_told_again(tmp_path: Path) -> None:
     book._record(tmp_path, [Fill("0001.02", "20261130-ma_cross-ISF", "ISF", 3, Decimal(9), monday)])
     assert messenger.fills(tmp_path, at.replace(hour=10), post) == (first,)
     assert first.name == "fill 0001" and post.call_count == 1
+
+
+def test_the_evening_on_his_phone_never_says_no_day_when_an_older_one_is_kept(
+    tmp_path: Path,
+) -> None:
+    """28 Dec 21:07: records to the 24th, told as none at all."""
+    _keep(tmp_path, ("8", "1", ()))
+    head = "evening Mon 16 Nov 21:05 UK"
+    told = messenger._brief(tmp_path, MON.date(), head, READY, "")
+    assert "Today not on record yet; last Wed 11 Nov" in told and "No day on" not in told

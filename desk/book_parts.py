@@ -17,7 +17,7 @@ from shutil import copyfile
 from typing import Generic, TypeVar, cast
 from uuid import uuid4
 
-from desk.broker import Report
+from desk.broker import Fill, Report
 from desk.carry import carried
 from desk.halt import Blocker, Stopped
 
@@ -236,6 +236,12 @@ def keep_cancelled(root: Path, ids: Iterable[str], day: date) -> None:
         with path.open(newline="", encoding="utf-8") as rows:
             kept = list(csv.reader(rows))
     keep(path, [*kept, *((i, day.isoformat()) for i in ids if not i.endswith("-stop"))])
+
+
+def buy_stopped(buys: Mapping[str, Fill], sale: Fill) -> Fill | None:
+    """The buy a stop's sale sold out, known by the end of the sale's order name; else None."""
+    name = sale.order_id
+    return buys.get(name.removesuffix("-stop")) if name.endswith("-stop") else None
 
 
 def retry_id(root: Path, order_id: str, report: Report | None, day: date) -> str | None:

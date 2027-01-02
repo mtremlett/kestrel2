@@ -4,10 +4,12 @@
 its figure against that rung's mark, then each it passed; `python -m lab.judge_results "<name>"`
 one strategy alone. The board keeps a row here as it answers each strategy; an answer kept before
 this file reads its yes and no from the final judge's own rows, its figures said as not kept.
-A figure is what the rung itself compares, read again and told: it judges nothing."""
+A figure is what the rung itself compares, read again and told: it judges nothing. A catalogue
+rule was judged on the ten-fund mix, so its answer is told and counted as unproven (RB-1159)."""
 
 from __future__ import annotations
 
+import calendar
 import json
 import os
 import sys
@@ -28,6 +30,7 @@ from lab import (
     judge_catalogue,
     judge_catalogue_tries,
     judge_costs,
+    judge_counted,
     judge_final,
     judge_rung_alive,
     judge_rung_chance,
@@ -43,6 +46,7 @@ from lab.judge_final import MARKET
 from lab.judge_holdings import Holdings
 from lab.judge_rung import BOOK_PENCE, Rung
 from lab.judge_rung_survival import MIN_GAIN
+from lab.judge_strategies import OTHER_FOUR
 
 RESULTS = Path("judge", "rungs.jsonl")  #: each answer with its figures, under KESTREL2_DATA
 Marks = Mapping[str, float]
@@ -88,7 +92,7 @@ def _chance(h: Holdings, marks: Marks) -> Figure:
 def _market(h: Holdings, marks: Marks) -> Figure:
     """What is left after SPY and every fund it held, in errors from nothing."""
     got = judge_rung_market.left(h)
-    return None if got is None else got[0], max(marks["left"], judge_rung_market.BATCH_MARK)
+    return None if got is None else got[0], max(marks["left"], judge_rung_market.REAL_MONEY)
 
 
 def _crash(h: Holdings, marks: Marks) -> Figure:
@@ -166,6 +170,13 @@ def told(h: Holdings) -> dict[str, float]:
     }
 
 
+def aged(judged: str, day: date) -> bool:
+    """Whether an answer of `judged` was given more than three calendar months before `day`."""
+    year, month = divmod(day.year * 12 + day.month - 4, 12)
+    last = calendar.monthrange(year, month + 1)[1]
+    return date.fromisoformat(judged[:10]) < date(year, month + 1, min(day.day, last))
+
+
 def keep(
     data: Path,
     strategy: str,
@@ -173,11 +184,12 @@ def keep(
     rungs: dict[str, list[object]],
     judged: date,
     code: str,
-    gain: Mapping[str, float] | None = None,
+    gain: Mapping[str, object] | None = None,
 ) -> bool:
     """THE ONE WRITER of `RESULTS`: one line a strategy's answer under the ladder's `code` mark,
-    written only when it says something new; True when written. A faithful card's row is kept with
-    its own mark, so an answer is never read for a row changed since."""
+    written only when it says something new or the one kept has `aged`; True when written. A
+    faithful card's row is kept with its own mark, so an answer is never read for a row
+    changed since."""
     path = data / RESULTS
     row = {"strategy": strategy, "verdict": verdict, "rungs": rungs, "ladder": code}
     if gain is not None:
@@ -185,7 +197,8 @@ def keep(
     if strategy in card_board.names():
         row["row"] = card_freeze.mark(strategy)
     mine = [old for old in judge_final._rows(path) if old["strategy"] == strategy]
-    if mine and {k: mine[-1].get(k) for k in row} == row:
+    same = bool(mine) and {k: mine[-1].get(k) for k in row} == row
+    if same and not aged(str(mine[-1]["judged"]), judged):
         return False
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as out:
@@ -223,25 +236,55 @@ def _gain(row: Mapping[str, Any]) -> str:
         return "gain not kept"
     return (
         f"gain a year {one['gain']:.1%}, half {one['half']:.1%}, "
-        f"holding its funds {one['holding']:.1%}"
+        f"holding its funds {one['holding']:.1%}" + f"; {one.get('evidence', '')}".rstrip("; ")
     )
 
 
-def line(row: Mapping[str, Any]) -> str:
+def _from_mix(name: str) -> bool:
+    """Whether a kept answer is a catalogue rule's: judged on the ten funds, not its own market.
+    A machinery test is none of the book's: its own label says it is not evidence."""
+    ours = name in OTHER_FOUR or judge_catalogue.machinery_test(name)
+    return not ours and judge_catalogue.lacks(name) is None
+
+
+def _verdict(row: Mapping[str, Any]) -> str:
+    """The verdict as told; the kept row, which the paper desk reads, is left as it is."""
+    unproven = judge_final.Verdict.UNPROVEN.value
+    return unproven if _from_mix(str(row["strategy"])) else str(row["verdict"])
+
+
+def _doubt(row: Mapping[str, Any], ladder: judge_counted.Standing) -> str:
+    """Why a kept pass or trial is not told as it was given (RB-1270); "" when it is, or is
+    neither."""
+    given = (judge_final.Verdict.PASSED.value, judge_final.Verdict.PAPER_TRIAL.value)
+    if _verdict(row) not in given:
+        return ""
+    if row.get("ladder") != ladder.ladder:
+        return "given by another ladder"
+    return "; ".join(filter(None, (ladder.why, ladder.unvalidated)))
+
+
+def line(row: Mapping[str, Any], ladder: judge_counted.Standing) -> str:
     """One strategy's plain line: its verdict, the rungs it failed on, then those it passed."""
     failed = [_rung(n, a) for n, a in row["rungs"].items() if not a[0]]
     passed = [_rung(n, a) for n, a in row["rungs"].items() if a[0]]
+    said = _verdict(row).upper()
+    if doubt := _doubt(row, ladder):
+        said = f"UNVALIDATED, answered {said} then: {doubt}"
+    mix = " (judged on the ten-fund mix, not on its author's market)"
     return (
-        f"{row['strategy']}: {str(row['verdict']).upper()}"
+        f"{row['strategy']}: {said}{mix * _from_mix(str(row['strategy']))}"
         f"; FAILED ON {', '.join(failed) or 'no rung'}; passed {', '.join(passed) or 'no rung'}"
         f"; {_gain(row)}; judged {str(row['judged'])[:10]}"
         f", ladder {str(row.get('ladder') or 'not kept')[:12]}"
     ) + judge_catalogue.label(str(row["strategy"]))
 
 
-def table(rows: Mapping[str, Mapping[str, Any]]) -> tuple[str, ...]:
+def table(rows: Mapping[str, Mapping[str, Any]], ladder: judge_counted.Standing) -> tuple[str, ...]:
     """A line a strategy, then how many got each verdict and how each rung answered them."""
-    verdicts = Counter(str(r["verdict"]) for r in rows.values())
+    verdicts = Counter(
+        "unvalidated" if _doubt(row, ladder) else _verdict(row) for row in rows.values()
+    )
     yes, no = Counter[str](), Counter[str]()
     for row in rows.values():
         for name, answer in row["rungs"].items():
@@ -249,7 +292,7 @@ def table(rows: Mapping[str, Mapping[str, Any]]) -> tuple[str, ...]:
     counts = ", ".join(f"{n} {v}" for v, n in sorted(verdicts.items())) or "none"
     rungs = ", ".join(f"{n} {yes[n]} yes {no[n]} no" for n in sorted(yes | no))
     return (
-        *map(line, rows.values()),
+        *(line(row, ladder) for row in rows.values()),
         f"RESULTS {len(rows)} strategies: {counts}",
         f"RUNGS {rungs or 'none asked'}",
     )
@@ -259,10 +302,10 @@ def candidates(rows: Mapping[str, Mapping[str, Any]], tries: int) -> tuple[float
     """The false discovery mark over every strategy tried (`judge_tries.found`), never under the
     market rung's least, and the strategies picked by it, best first: what each has left beyond the
     market clears it and is worth having, and no other rung that votes refused it. A pick opens no
-    door: real money asks the strictest mark, paper its own (his 27 Dec, O835)."""
+    door and a miss shuts none: real money asks one fixed bar, whatever was tried (O835, O860)."""
     left = {n: r["rungs"][MARKET][1] for n, r in rows.items() if r["rungs"].get(MARKET)}
     read = {n: float(figure) for n, figure in left.items() if figure is not None}
-    mark = max(judge_rung_market.BATCH_MARK, judge_tries.found(read.values(), tries))
+    mark = max(judge_rung_market.REAL_MONEY, judge_tries.found(read.values(), tries))
     quiet = {*judge_final.LABELS, judge_final.SURVIVAL, MARKET}
 
     def stands(name: str) -> bool:
@@ -276,13 +319,14 @@ def candidates(rows: Mapping[str, Mapping[str, Any]], tries: int) -> tuple[float
     return mark, tuple(name for name in best if read[name] >= mark and stands(name))
 
 
-def picked(rows: Mapping[str, Mapping[str, Any]]) -> str:
-    """The candidates in words, with the two marks and the count of tries both are read from."""
+def picked(rows: Mapping[str, Mapping[str, Any]], ladder: judge_counted.Standing) -> str:
+    """The candidates in words, with their mark, the count of tries it is read from, and the bar."""
     tries = max(judge_catalogue_tries.ledger(), len(rows))
-    mark, names = candidates(rows, tries)
+    mark, best = candidates(rows, tries)
+    names = [name for name in best if not _doubt(rows[name], ladder)]
     return (
         f"CANDIDATES {len(names)} at {mark:.2f} errors beyond the market (false discovery over "
-        f"{tries} tried; real money asks {judge_catalogue_tries.real_money():.2f}): "
+        f"{tries} tried; real money asks {judge_rung_market.REAL_MONEY:.2f}, whatever was tried): "
         + (", ".join(names) or "none")
     )
 
@@ -293,7 +337,9 @@ def main(argv: list[str], data: Path) -> int:
     if argv and argv[0] not in rows:
         sys.stdout.write(f"refused: {argv[0]} has no answer kept\n")
         return 1
-    said = (line(rows[argv[0]]),) if argv else (*table(rows), picked(rows))
+    ladder = judge_counted.standing(data)
+    one = [line(rows[name], ladder) for name in argv[:1]]
+    said = one or (*table(rows, ladder), picked(rows, ladder))
     sys.stdout.write("\n".join(said) + "\n")
     return 0
 

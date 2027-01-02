@@ -19,15 +19,16 @@ and of a line's stop before a sale; by `settle`, of a stop only once its replace
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import BinaryIO
 
-from desk import clearance, day_parts, gateway, kill, order_times, paper, reports, venues
+from desk import buy_hold, clearance, gateway, kill, order_times, paper, reports, venues
 from desk import placing_parts as parts
+from desk.book_parts2 import _revision
 from desk.broker import Disconnected, Fill, Report
 from desk.listing import Listing, Unlisted
 from desk.orders import Order, Refused, Sale, is_zoo
@@ -46,6 +47,13 @@ class Shut(paper.Door):
     """The door of a rehearsal, the markets shut: an order sent through it is given SHUT_SECONDS
     to fill, not paper.FILL_SECONDS (the one wait for each door, here)."""
 
+    old: frozenset[str] = frozenset()  #: the fills on the account as it began, by execution id
+
+    def since(self, made: Iterable[reports.Execution]) -> tuple[reports.Execution, ...]:
+        """The fills made since it began: not one it found, nor the broker's correction of one."""
+        found = {_revision(name)[0] for name in self.old}
+        return tuple(e for e in made if _revision(e.execution_id)[0] not in found)
+
 
 class Unprotected(Exception):
     """The desk cannot say a line is under the stop due on it: the broker ended a stop sent to
@@ -55,23 +63,6 @@ class Unprotected(Exception):
 #: how leaving one line under its one stop can fail, that line's fault alone (pattern 20): the link
 #: lost or the broker silent (OSError), no level to rest at (ValueError), refused either way
 UNMOVED = (OSError, ValueError, NotCancelled, Unprotected)
-
-
-def _unfigured(root: Path, today: date, order: Order) -> date | None:
-    """The day of this week's last record when it has no profit figure for the side that orders
-    (RB-409): the week's loss limit is then judged on incomplete figures. None: it has one, or no
-    record of this week stands (an earlier week's never stops a buy)."""
-    kept = day_parts.records(root)
-    last = kept[-1] if kept else None
-    if last is None or last.day.isocalendar()[:2] != today.isocalendar()[:2]:
-        return None
-    if last.own is None and last.zoo is None:
-        figure = last.profit
-    elif is_zoo(order.order_id):
-        figure = last.zoo
-    else:
-        figure = last.profit if last.own is None else last.own
-    return last.day if figure is None else None
 
 
 def _working(order: Resting) -> bool:
@@ -252,10 +243,9 @@ class Paper:
         reports it (report), with its notices. A buy goes with its stop, and the line is left
         under the one stop due (_due, settle), only once the account's shares have moved by the
         order's fills (a filled buy: at least them), a filled order having fills for all its
-        shares; else Unprotected, the stops left as they are. Nothing is sent unless cleared
-        (_cleared) and settled (_before): Refused, or Disconnected. A sale that errs after its
-        stop was cancelled puts it back, for the shares held. A ZOO RULE'S order (orders.is_zoo)
-        goes under paper.ZOO_CLIENT, its stop on the zoo's side (restop, cancel_stop)."""
+        shares; else Unprotected. Nothing is sent unless cleared (_cleared) and settled (_before):
+        Refused, or Disconnected. An error puts a sale's stop back, or stops a sent buy's part.
+        A ZOO RULE'S order (is_zoo) goes under paper.ZOO_CLIENT, its stop on the zoo's side."""
         if is_zoo(order.order_id) and self._door.client == paper.DESK:
             return self._side(True)[0].place(order)
         listed, new = self._cleared(order)
@@ -286,9 +276,11 @@ class Paper:
                     f"shares, and the account's {listed.line.symbol} went from {was} to {held}: "
                     "these do not agree, and the line's stops are left as they are"
                 )
-        except Exception:  #: a sale cancelled its stop: put it back for what is held, re-raise
+        except Exception as failed:  #: put a sale's stop back, or stop a sent buy's part
             if isinstance(order, Sale) and before:
                 self._putback(listed, before)
+            sent = any(event == "sent" for event, _, _ in times.rows)
+            self._stop_the_part(listed, was, new if sent else None, failed)
             raise
         finally:
             times.keep(self._root, ref)
@@ -304,6 +296,28 @@ class Paper:
             return self._ended({number: order.order_id}).require()[number]
         except TimeoutError as unanswered:
             return self._settled_by_account(order, unanswered)
+
+    def _stop_the_part(
+        self, listed: Listing, was: Decimal, new: Stop | None, unsettled: Exception
+    ) -> None:
+        """A buy that failed once sent (the link lost or silent, an answer unread, its cancel
+        refused or unanswered): the shares it got are left under its stop before that goes on.
+        None got, or the line not long (a short
+        bought back in part): no stop is sent, and the one waiting on the buy is left as it is.
+        A stop that cannot be left is said with the failure, its kind kept. Unprotected (the account
+        and the fills disagree) leaves the stops as they are."""
+        if not new or not isinstance(unsettled, OSError | ValueError | NotCancelled):
+            return
+        try:
+            held, stops = on(paper.read(self._door, paper.FILL_SECONDS), listed, self._door)
+            if held > max(was, Decimal(0)):
+                self.settle(listed, held, stops, new._replace(shares=held))
+        except UNMOVED as failed:
+            why = f"{unsettled}; the stop for the shares filled is not settled: {failed}"
+            if isinstance(unsettled, NotCancelled):
+                raise NotCancelled(why, unsettled.cancelled, unsettled.refused) from failed
+            kind = ValueError if isinstance(unsettled, ValueError) else type(unsettled)
+            raise kind(why) from failed
 
     def _settled_by_account(self, order: Order | Sale, silence: TimeoutError) -> str:
         """A cancel the broker gave no answer to, settled by reading the account again: the
@@ -332,9 +346,10 @@ class Paper:
     def _cleared(self, order: Order | Sale) -> tuple[Listing, Stop | None]:
         """The line as the broker lists it, and the stop a buy goes with (_with), for an order
         cleared to go: the broker lists the line and its price is above the buy's stop (an error
-        raised), the order is DUE today (dated the venue's session before today's; within a bar's
-        round, today's), the kill switch was drilled within its month and today's check came back
-        clean (Refused, all), and the gateway says it is ready: Disconnected."""
+        raised), a BUY only while no price is refused for a second login, the order is DUE today
+        (dated the venue's session before today's; within a bar's round, today's), the kill switch
+        was drilled within its month and today's check came back clean (Refused, all), and the
+        gateway says it is ready: Disconnected."""
         symbol, now = order.line.symbol, self._clock()
         listed = self._listings.get(symbol)
         if not isinstance(listed, Listing):
@@ -351,8 +366,8 @@ class Paper:
             why = f"the kill switch was not drilled in the last {kill.DRILL_DAYS} days"
             raise Refused(f"{order.order_id}: not sent, {why}")
         clearance.require(self._root, now, order.order_id, order.line.symbol)
-        if isinstance(order, Order) and (bare := _unfigured(self._root, now.date(), order)):
-            raise Refused(f"{order.order_id}: not sent, {bare} has no profit figure for its side")
+        if isinstance(order, Order) and (no := buy_hold.why(self._root, order)):
+            raise Refused(f"{order.order_id}: not sent, {no}")
         if not (known := gateway.known(now, door=self._door)):
             raise Disconnected(f"{order.order_id}: not sent, {known.words}")
         return listed, new
@@ -533,8 +548,11 @@ class Paper:
         return listed
 
     def fills(self, seconds: float | None = None) -> tuple[Fill, ...]:
-        """The desk's own fills of today and the zoo's, as its ledger keeps them (reports.fills)."""
+        """The desk's own fills of today and the zoo's, as its ledger keeps them (reports.fills);
+        in a rehearsal, those made since it began alone (Shut.since)."""
         executions = reports.read(self._door, seconds)
+        if isinstance(self._door, Shut):
+            executions = self._door.since(executions)
         return reports.fills(executions, self._listings, self._door, True).ours
 
     def holdings(self) -> tuple[tuple[str, Decimal], ...]:

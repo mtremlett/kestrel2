@@ -125,6 +125,51 @@ def drawdown(bars: Sequence[Bar]) -> dict[date, str]:
     return named
 
 
+#: The chop layer: the sessions looked back over, and the share of the distance travelled
+#: that the net move must cover for the market to be getting somewhere.
+CHOP_WINDOW, CHOP_LIMIT = 20, Decimal("0.3")
+CHOPPY, TRENDING = "choppy", "trending"
+
+
+def chop(bars: Sequence[Bar]) -> dict[date, str]:
+    """Each bar's day as `choppy` when the net move over the last CHOP_WINDOW sessions, up or
+    down, is under CHOP_LIMIT of the sum of the daily moves (or nothing moved), else `trending`;
+    `warming` until that many moves exist. Day T reads closes up to T only (canon B3). Told
+    beside the trend label and gating no trade."""
+    trend(bars)  # the one check that bars are one per day, oldest first
+    closes = [bar.close for bar in bars]
+    named: dict[date, str] = {}
+    for n, bar in enumerate(bars):
+        if n < CHOP_WINDOW:
+            named[bar.day] = WARMING
+            continue
+        run = closes[n - CHOP_WINDOW : n + 1]
+        path = sum(abs(b - a) for a, b in zip(run, run[1:], strict=False))
+        got = path and abs(run[-1] - run[0]) >= CHOP_LIMIT * path
+        named[bar.day] = TRENDING if got else CHOPPY
+    return named
+
+
+#: The fourth kind of day: the swing layer's stormy, said before chop and trend.
+HIGH_SWING = "high swing"
+
+
+def four_kinds(bars: Sequence[Bar]) -> dict[date, str]:
+    """Each bar's day as one kind: HIGH_SWING when `volatility` says stormy, else CHOPPY when
+    `chop` says so, else the `trend`'s UP or DOWN; `warming` while any of the three is. Day T
+    reads closes up to T only (canon B3). A name for ranking by weather: it gates no trade."""
+    swing, path = volatility(bars), chop(bars)
+    kinds: dict[date, str] = {}
+    for day, way in trend(bars).items():
+        if WARMING in (way, swing[day], path[day]):
+            kinds[day] = WARMING
+        elif swing[day] == STORMY:
+            kinds[day] = HIGH_SWING
+        else:
+            kinds[day] = CHOPPY if path[day] == CHOPPY else way
+    return kinds
+
+
 #: The layers that won on database long (canon B6), by name; empty until a recorded win, and a
 #: layer is added only with its DECISIONS entry and trial count. Only the layers read from a
 #: line's own bars may be named; breadth and macro are market-wide and are handed in, never

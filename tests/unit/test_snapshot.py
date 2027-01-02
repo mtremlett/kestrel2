@@ -9,7 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from desk.snapshot import restored_whole, snapshot
+from desk import drills
+from desk.day_parts import FALL_CAUSE, FALL_RELEASE, FALL_SIGNED
+from desk.snapshot import restore_drill, restored_whole, snapshot
 
 START = datetime(2026, 11, 15, 1, 30, tzinfo=UTC)
 
@@ -132,3 +134,34 @@ def test_the_nightly_copy_holds_the_order_tests_own_book_and_every_message_sent(
     assert (made / "ledger.csv").read_text(encoding="utf-8") == "a,b\n1,2\n"
     assert not (made / "rehearsals").exists()
     assert restored_whole(made) == []
+
+
+def test_a_restore_that_counts_whole_is_kept_as_a_drill_and_a_broken_one_is_not(
+    tmp_path: Path,
+) -> None:
+    """The A-GATE's restore drill (G2 (5)): the night's copy restored and counted, dated on the
+    desk's record; a copy that will not restore leaves no line."""
+    data = _data(tmp_path)
+    made = snapshot(data, START)
+    record = data / "desk" / drills.DRILLS_KEPT
+    assert restore_drill(made, data / "desk", START) == []
+    assert record.read_text(encoding="utf-8") == "2026-11-15,restore a backup\n"
+    (made / "bars.db").write_bytes(b"not a database")
+    assert restore_drill(made, data / "desk", START + timedelta(days=1))
+    assert record.read_text(encoding="utf-8") == "2026-11-15,restore a backup\n"
+
+
+def test_the_nightly_snapshot_holds_the_cause_the_signature_and_the_release_of_a_fall(
+    tmp_path: Path,
+) -> None:
+    data = _data(tmp_path)
+    words = {
+        FALL_CAUSE: "2026-12-15 a bad week\n",
+        FALL_SIGNED: "2027-01-04\n",
+        FALL_RELEASE: "2027-01-05\n",
+    }
+    for name, said in words.items():
+        (data / "desk" / name).write_text(said, encoding="utf-8")
+    made = snapshot(data, START)
+    held = {n: (made / n).read_text("utf-8") for n in words if (made / n).is_file()}
+    assert held == words

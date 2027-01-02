@@ -1,0 +1,14 @@
+- [x] **URGENT An answer from a ladder that is not proved now is told as UNVALIDATED, with what was answered then and why it does not stand** Part of RB-1270, its second and third clauses; the plan page's order of work, step 2, the ladder proved. Replaces rungs-kept-pass-of-an-unproved-ladder-reads-unvalidated, set aside because its card left out a kept test that holds the old words.
+  Must be true: a kept pass or paper trial is told as it was given only when the ladder that gave it is the one that runs now, its pass rates are counted inside their bands and every attack on it was refused. Any other opens with UNVALIDATED, then what was answered then and why it does not stand: given by another ladder, or the standing ladder's own words for what it lacks. The count of verdicts counts it as unvalidated and never as a pass or a trial, and the list of candidates leaves it out. The nightly note of the best five in each weather tells the same words. A refusal stays a refusal, and a rule judged away from its author's market stays told as unproven.
+  Left alone: the kept rows, which the paper desk reads; every rung, mark and figure; who has a ticket.
+  The ladder's mark: does not move. The mark of the judge's files does, so the attacks are tried again after it lands.
+  Seen failing: 2 January 2027, on main at 2f8ba3ce8, by the results command: a pass kept from an older ladder is printed as passed.
+  Past faults: 2 January 2027, the box before this one ended unbuilt: the kept test of the ten machinery tests says the command opens with passed or paper trial on a ladder no attack was tried on, and its file was not on the card. It is now.
+  Done when: the named test keeps a pass of an older ladder, a pass and a trial of this one with its count outside a band, and a refusal, and reads the command's own lines: three UNVALIDATED, each with its reason, one refused, no candidate. Counted well but never attacked, this ladder's pass is still UNVALIDATED; once every attack is refused its pass and trial are told as given and the older ladder's is not.
+  For the builder: the title starts with feat. In the kept test of the machinery tests only the opening words change, to UNVALIDATED with the old answer after it; its label at the end and every refusal there stay.
+  {id: rungs-answer-of-an-unproved-ladder-told-as-unvalidated; outcome: ag; goal: AG; files: lab/judge_results.py, lab/judge_top.py, tests/unit/test_lab_judge_results.py, tests/unit/test_lab_judge_trial.py, tests/unit/test_lab_judge_top.py, tests/unit/test_lab_judge_results_unvalidated.py; evidence: his-2027-01-01; check: tests/unit/test_lab_judge_results_unvalidated.py::test_a_pass_or_trial_reads_unvalidated_until_the_ladder_that_gave_it_is_proved;
+      row: RB-1270;
+      priority: urgent;
+      risk: code;
+      size: M;
+      model: haiku}

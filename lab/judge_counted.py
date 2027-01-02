@@ -1,9 +1,10 @@
 """judge_counted - WHICH LADDER GAVE AN ANSWER, AND WHETHER THAT LADDER'S PASS RATES WERE COUNTED.
 
-The mark is a digest of what the ladder's own files do: every rung's, the final judge's and what
-they judge by, never the strategies judged nor the count itself, nor a word, a comment or a part
-that only tells, keeps or prints (`TELLS`, RB-1051), so an answer stands while all that makes it
-does. `judge_rates` keeps each count here under the mark it counted; the board reads the newest one
+The mark is a digest of what the ladder's own files do: every rung's, the final judge's, what they
+judge by and the road from the store to the answer (`ROAD`, RB-1270), never the count itself, nor a
+word, a comment or a part that only tells, keeps or prints (`TELLS`, RB-1051), so an answer stands
+while all that makes it does. A catalogue rule's own file is not covered. `judge_rates`
+keeps each count here under the mark it counted; the board reads the newest one
 of its own mark. A ladder with no count since a rung last changed, or whose newest count missed a
 frozen band, is not proven."""
 
@@ -16,11 +17,13 @@ from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime
 from functools import cache
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from lab import judge_book, judge_rung
+from lab.universe_parts import SEALED_TO, VAULT
 
 KEPT_COUNTS = Path("judge", "rates.jsonl")  #: the kept counts, under KESTREL2_DATA
+KEPT_ATTACKS = Path("judge", "attacks.jsonl")  #: each run of the attack tests, under KESTREL2_DATA
 FOLLOWED = ("lab", "desk")  #: the packages a proof's making is followed through
 MARK_SHOWN = 12  #: the characters of a mark said in a row
 JOIN_FILES = ("lab.judge_final", "lab.judge_board_crash")  #: the join, and the board's crash rung
@@ -29,12 +32,21 @@ LADDER_STEMS = (
     "worlds",
     "stress",
 )  #: a ladder file's name starts so: `stress` names the crashes
-NOT_LADDER = frozenset(  #: the strategies judged and the count: a change to these moves no rung
+ROAD = (  #: the files on an answer's road: in the mark, their imports not followed from here
+    *("judge_board", "judge_strategies", "judge_catalogue", "judge_again", "judge_london"),
+    *("judge_facts", "card_board", "card_rows", "card_dates", "card_anchors", "card_pairs"),
+    *("card_london", "history_bars"),
+)
+NOT_LADDER = frozenset(  #: never followed to: the strategies judged and the count
     {"judge_strategies", "judge_sources", "judge_rates", "judge_counted"}
 )
 
 
 TELLS: Mapping[str, frozenset[str]] = {  #: by file, the parts that make no answer, each by name
+    "judge_board": frozenset(  #: the row's told figures and cells, and the lists of names
+        {"_costed", "_figures", "compounded", "_holding", "_luck_figure", "_cells"}
+        | {"_kept_answer", "askable", "rules", "beside_traded", "NOT_TRADED", "KEPT_APART"}
+    ),
     "judge": frozenset(  #: the command, and the short planted run it alone asks and tells
         {"main", "tell", "told", "render", "show", "go", "whole", "missed", "short_answer"}
         | {"SHORT_KINDS", "Run", "Finals", "Ask", "counts", "most_refusing"}
@@ -96,7 +108,8 @@ def _own(stem: str) -> bool:
 def files() -> tuple[Path, ...]:
     """The ladder's own files, each once: what the mark is a digest of."""
     start = (*(m.__name__ for m in judge_rung.modules()), *JOIN_FILES)
-    return tuple(sorted(set(sources(start, _own))))
+    road = {Path(__file__).parent / f"{stem}.py" for stem in ROAD}
+    return tuple(sorted(road | set(sources(start, _own))))
 
 
 Part = tuple[str, str]  #: a file, and a name it gives
@@ -164,9 +177,10 @@ def _imports_read(body: Iterable[ast.stmt]) -> list[str]:
 
 
 def digest(paths: Iterable[Path]) -> str:
-    """What the files do, by name, with the costs every rung charges. A part `TELLS` names is left
-    out only while nothing that stays in reads it, and an import while nothing that stays in does;
-    anything else a file does moves the mark."""
+    """What the files do, by name, with the costs every rung charges and the sealed year's dates.
+    A part `TELLS` names is left out only while nothing that stays in reads it, a `ROAD` file's
+    call apart, which pulls none in, and an import while nothing that stays in does; anything else
+    a file does moves the mark."""
     files = {path.stem: _unsaid(path) for path in paths}
     out = {(stem, name) for stem in files for name in TELLS.get(stem, ())}
     while True:  #: a part read by one that stays in stays in too, and so does what it reads
@@ -174,12 +188,13 @@ def digest(paths: Iterable[Path]) -> str:
             stem: [n for n in body if not {(stem, name) for name in _gives(n)} & out]
             for stem, body in files.items()
         }
-        read = set[Part]().union(*(_reads(stem, body) for stem, body in kept.items()))
+        pulls = (_reads(stem, body) for stem, body in kept.items() if stem not in ROAD)
+        read = set[Part]().union(*pulls)
         needed = {(stem, name) for stem, name in out if {(stem, name), (ANY_FILE, name)} & read}
         if not needed:
             break
         out -= needed
-    whole = hashlib.sha256(repr(judge_book.Costs()).encode())
+    whole = hashlib.sha256(repr((judge_book.Costs(), SEALED_TO, VAULT)).encode())
     for stem, body in sorted(kept.items()):
         does = [ast.dump(n) for n in body if not isinstance(n, ast.Import | ast.ImportFrom)]
         whole.update("\n".join((stem, *_imports_read(body), *does, "\0")).encode())
@@ -193,19 +208,29 @@ def mark() -> str:
 
 
 class Standing(NamedTuple):
-    """The ladder an answer came from, and why its answers are not proven; proven with no why."""
+    """The ladder an answer came from, why its pass rates are not counted, and why its attack tests
+    are not whole (`unvalidated`, RB-1270); proven with neither."""
 
     ladder: str
     why: str = ""
+    unvalidated: str = ""
 
     @property
     def proven(self) -> bool:
         """Its pass rates were counted since a rung last changed, inside every frozen band."""
         return not self.why
 
+    @property
+    def validated(self) -> bool:
+        """Proven, and every attack on this judge was refused by its newest run: the only standing
+        a real-money door reads (RB-1270)."""
+        return self.proven and not self.unvalidated
+
     def words(self) -> str:
-        """The row's words for its ladder."""
-        return f"; ladder {self.ladder[:MARK_SHOWN]} " + (self.why or "counted inside its bands")
+        """The row's words for its ladder, and UNVALIDATED with the why while an attack got through
+        or was never run."""
+        text = f"; ladder {self.ladder[:MARK_SHOWN]} " + (self.why or "counted inside its bands")
+        return text + (f"; UNVALIDATED: {self.unvalidated}" if self.unvalidated else "")
 
 
 def keep(
@@ -227,7 +252,58 @@ def keep(
         out.write(json.dumps(row) + "\n")
 
 
+@cache
+def judge_files() -> str:
+    """The mark of every judge file in `lab` and of the A-GATE's command and its promotion, read as
+    bytes: what an attack run is a digest of, so a change to any one of them voids the run."""
+    lab = Path(__file__).parent
+    paths = [*sorted(lab.glob("judge*.py")), lab / "feasibility.py", lab / "promotion.py"]
+    whole = hashlib.sha256()
+    for path in paths:
+        with path.open("rb") as raw:
+            whole.update(f"{path.name} {hashlib.file_digest(raw, 'sha256').hexdigest()}".encode())
+    return whole.hexdigest()
+
+
+def attacked(data: Path, failed: Iterable[str], at: datetime) -> None:
+    """THE ONE WRITER of a run of the attack tests on this ladder and these judge files: the names
+    of the attacks that got through, none when all were refused, one line under `data`."""
+    path = data / KEPT_ATTACKS
+    path.parent.mkdir(parents=True, exist_ok=True)
+    row = {"ladder": mark(), "judge": judge_files(), "failed": sorted(failed)}
+    row["ran"] = at.isoformat()
+    with path.open("a", encoding="utf-8") as out:
+        out.write(json.dumps(row) + "\n")
+
+
+def _runs(data: Path) -> list[dict[str, Any]]:
+    """The runs kept under `data` for this ladder and these judge files, oldest first."""
+    path = data / KEPT_ATTACKS
+    if not path.exists():
+        return []
+    with path.open(encoding="utf-8") as lines:
+        rows = [json.loads(line) for line in lines]
+    return [r for r in rows if r["ladder"] == mark() and r["judge"] == judge_files()]
+
+
+def _unvalidated(data: Path | None) -> str:
+    """Why the attack tests are not whole on the ladder as it is now; none if the newest run is."""
+    if data is None:
+        return "no folder to keep a run of the attack tests in"
+    runs = _runs(data)
+    if not runs:
+        return "no run of the attack tests kept for this ladder and these judge files"
+    got_through = runs[-1]["failed"]
+    return f"attacks got through: {'; '.join(got_through)}" if got_through else ""
+
+
 def standing(data: Path | None) -> Standing:
+    """The ladder as it is now: its pass rates counted under `data` (`proven`), and its attack
+    tests whole on these judge files (`validated`); the words say UNVALIDATED until they are."""
+    return _counted(data)._replace(unvalidated=_unvalidated(data))
+
+
+def _counted(data: Path | None) -> Standing:
     """Whether the ladder as it is now is proven by the newest count of it kept under `data`; with
     no folder no count can be read, so it is not."""
     ladder, last = mark(), None

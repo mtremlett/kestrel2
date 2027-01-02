@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, time, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -9,10 +10,11 @@ from test_lab_grid_search import _hours
 from test_strategy import _walk
 
 from desk import bars as desk_bars
+from desk import venues
 from desk.lines import Line
 from desk.spans import Timed
 from desk.store import Bar
-from lab import grid_search, history_bars, ticker_page
+from lab import grid_search, history_bars, search_waves, ticker_page
 from lab.worlds import YEAR
 
 SETTINGS = ((5, 21), (9, 21), (12, 50), (20, 100), (30, 150))
@@ -143,7 +145,7 @@ def test_the_page_command_finds_his_own_lines_and_tells_london_from_new_york(
             return _walk(3, 600)
 
     monkeypatch.setattr(history_bars, "Daily", Held)
-    monkeypatch.setattr(grid_search, "WHOLE_RANGES", {"ema_cross": ((5, 21), (9, 21))})
+    monkeypatch.setattr(search_waves, "settings", lambda _: ((5, 21), (9, 21)))
     env = {"KESTREL2_DATA": str(tmp_path)}
     written = []
     for name in ("3lgo.l", "AEP", "AEP.L"):
@@ -157,10 +159,10 @@ def test_the_page_command_finds_his_own_lines_and_tells_london_from_new_york(
         ticker_page.main(["ema_cross", "ZZZQ"], env)
 
 
-def test_the_page_command_gives_a_tickers_page_over_its_hours_in_a_file_named_for_the_hour(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def _page_over(
+    bar: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """`main([family, ticker, "1h"])` reads the line's hours from the store, none after the
+    """`main([family, ticker, "1h"|"4h"])` reads those bars from the store, none after the
     sealed year and never its daily bars; it writes a page file named for the hour whose top
     three are the search's own on the earlier two thirds of the days, holding counted in days."""
     hours = _hours()
@@ -174,20 +176,20 @@ def test_the_page_command_gives_a_tickers_page_over_its_hours_in_a_file_named_fo
 
     class Never:
         def __init__(self, *_: object, **__: object) -> None:
-            raise AssertionError("an hourly page read the line's daily bars")
+            raise AssertionError("an intraday page read the line's daily bars")
 
     settings = ((5, 21), (9, 21), (12, 50), (20, 100))
     monkeypatch.setattr(desk_bars, "timed", timed)
     monkeypatch.setattr(history_bars, "Daily", Never)
-    monkeypatch.setattr(grid_search, "WHOLE_RANGES", {"ema_cross": settings})
+    monkeypatch.setattr(search_waves, "settings", lambda _: settings)
     env = {"KESTREL2_DATA": str(tmp_path)}
     capsys.readouterr()
-    assert ticker_page.main(["ema_cross", "3lgo.l", "1h"], env) == 0
+    assert ticker_page.main(["ema_cross", "3lgo.l", bar], env) == 0
     written = Path(capsys.readouterr().out.strip().splitlines()[-1])
     assert written.is_file()
-    assert "1h" in written.name
+    assert bar in written.name
     sealed = datetime.combine(history_bars.SEALED_TO + timedelta(1), time(), UTC)
-    assert asked == [("3LGO", "LSE", "1h", sealed)]
+    assert asked == [("3LGO", "LSE", bar, sealed)]
     days: list[date] = sorted({h.start.date() for h in hours})
     first = days[len(days) * 2 // 3]
     early = [h for h in hours if h.start.date() < first]
@@ -201,6 +203,20 @@ def test_the_page_command_gives_a_tickers_page_over_its_hours_in_a_file_named_fo
     hold = float(early[-1].close) / float(early[0].open) * (1 - grid_search.LEG) ** 2
     covered = len({h.start.date() for h in early})
     assert f"holding the line {hold ** (YEAR / covered) - 1:.1%} a year" in text
+
+
+def test_the_page_command_gives_a_tickers_page_over_its_hours_in_a_file_named_for_the_hour(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The page command asked for 1h bars gives their page (`_page_over`)."""
+    _page_over("1h", tmp_path, monkeypatch, capsys)
+
+
+def test_the_page_command_gives_a_tickers_page_over_its_four_hour_bars_in_a_file_named_for_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The page command asked for 4h bars gives their page (`_page_over`)."""
+    _page_over("4h", tmp_path, monkeypatch, capsys)
 
 
 def test_the_every_family_page_opens_with_the_tickers_top_three_across_all_families(
@@ -236,47 +252,32 @@ def test_the_every_family_page_opens_with_the_tickers_top_three_across_all_famil
         assert f"best of {total} tries" in line, line
 
 
-def test_the_page_command_gives_a_tickers_page_over_its_four_hour_bars_in_a_file_named_for_them(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def test_the_best_three_across_families_stand_beside_holding_the_line_and_their_fall(
+    tmp_path: Path,
 ) -> None:
-    """`main([family, ticker, "4h"])` reads the line's four-hour bars from the store, none after
-    the sealed year and never its daily bars, and writes a page file named for four hours whose
-    top three are the search's own on the earlier two thirds of the days."""
-    bars = _hours()
-    asked: list[tuple[str, str, str, datetime]] = []
-
-    def timed(*given: object) -> Sequence[Timed]:
-        _, line, span, _, end = given
-        assert isinstance(line, Line) and isinstance(span, str) and isinstance(end, datetime)
-        asked.append((line.symbol, line.venue, span, end))
-        return bars
-
-    class Never:
-        def __init__(self, *_: object, **__: object) -> None:
-            raise AssertionError("a four-hour page read the line's daily bars")
-
-    settings = ((5, 21), (9, 21), (12, 50), (20, 100))
-    monkeypatch.setattr(desk_bars, "timed", timed)
-    monkeypatch.setattr(history_bars, "Daily", Never)
-    monkeypatch.setattr(grid_search, "WHOLE_RANGES", {"ema_cross": settings})
-    env = {"KESTREL2_DATA": str(tmp_path)}
-    capsys.readouterr()
-    assert ticker_page.main(["ema_cross", "3lgo.l", "4h"], env) == 0
-    written = Path(capsys.readouterr().out.strip().splitlines()[-1])
-    assert written.is_file()
-    assert "4h" in written.name
-    sealed = datetime.combine(history_bars.SEALED_TO + timedelta(1), time(), UTC)
-    assert asked == [("3LGO", "LSE", "4h", sealed)]
-    days: list[date] = sorted({b.start.date() for b in bars})
-    first = days[len(days) * 2 // 3]
-    early = [b for b in bars if b.start.date() < first]
-    found = grid_search.search("ema_cross", early, settings, tmp_path / "own.jsonl")
-    figured = [r for r in found.rows if r.yearly is not None and r.fall is not None]
-    ranked = sorted(figured, key=lambda r: r.yearly or 0.0, reverse=True)[:3]
-    assert len(ranked) == 3
-    text = written.read_text(encoding="utf-8")
-    for r in ranked:
-        assert f"{r.setting} stop {r.stop}: {r.yearly:.1%} a year" in text, r
+    """A return alone says nothing: the opening three show what he needs to judge it."""
+    families = {"ema_cross": ((5, 21), (9, 21), (12, 50)), "roc": ((10, 0), (20, 5), (50, 10))}
+    bars = _walk(3, 1000)
+    early = bars[:800]
+    beside = {}
+    for family, settings in families.items():
+        found = grid_search.search(family, early, settings, tmp_path / f"{family}.jsonl")
+        for b in ticker_page.best(found, early, len(found.rows)):
+            beside[f"{family} {b.setting} stop {b.stop}:"] = (
+                f"worst fall {b.fall:.1%}",
+                f"{b.trades} trades",
+                f"in the market {b.held:.0%} of days",
+                f"holding the line {b.holding:.1%} a year",
+            )
+    written = ticker_page.write_every("XYZ", bars, families, tmp_path / "pages", bars[800].day)
+    opening = written.read_text(encoding="utf-8").split("\n\n")[0]
+    assert "none was tested on unseen years" in opening, opening
+    tops = [ln for ln in opening.splitlines() if ln[:3] in ("1. ", "2. ", "3. ")]
+    assert len(tops) == 3, opening
+    for line in tops:
+        (words,) = [v for k, v in beside.items() if f" {k}" in line]
+        for each in words:
+            assert each in line, line
 
 
 def test_each_settings_later_years_stand_beside_holding_the_line_over_those_same_years(
@@ -295,3 +296,31 @@ def test_each_settings_later_years_stand_beside_holding_the_line_over_those_same
     for row in rows:
         after = row.split("on later unused years ")[1]
         assert after.endswith(f"holding the line {yearly:.1%} a year"), row
+
+
+def test_the_page_command_tries_each_waves_neighbourhood_in_the_waves_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-1114: a page reads the waves' neighbourhoods, never an indicator's whole range."""
+    end = history_bars.SEALED_TO
+    days = venues.sessions("LSE", end - timedelta(200), end)
+    prices = [Decimal(50 + n % 7) for n in range(len(days))]
+    held = [Bar(d, p, p + 1, p - 1, p, 1000) for d, p in zip(days, prices, strict=True)]
+    store = history_bars.database(tmp_path)
+    with desk_bars.writing(store, desk_bars.Source.ARCHIVE) as opened:
+        opened.days(ticker_page.find("VUSA.L"), held)
+    asked: dict[str, list[tuple[int, ...]]] = {}
+
+    def search(family: str, _: object, settings: list[tuple[int, ...]], *__: object) -> object:
+        asked[family] = list(settings)
+        return grid_search.Searched((), 0)
+
+    monkeypatch.setattr(grid_search, "search", search)
+    env = {"KESTREL2_DATA": str(tmp_path)}
+    assert ticker_page.main(["VUSA.L"], env) == 0
+    assert list(asked) == list(search_waves.WAVES), "the waves' own order, price first"
+    assert asked == {family: search_waves.settings(family) for family in search_waves.WAVES}
+
+    asked.clear()
+    assert ticker_page.main(["ema_cross", "VUSA.L"], env) == 0
+    assert asked == {"ema_cross": search_waves.settings("ema_cross")}

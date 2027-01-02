@@ -12,10 +12,13 @@ from __future__ import annotations
 import json
 import os
 import sys
+from collections import deque
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
+from enum import StrEnum
 from pathlib import Path
+from statistics import median
 from typing import NamedTuple
 
 from desk import bars, collector
@@ -33,6 +36,41 @@ MACRO = ("T10Y2Y", "BAMLH0A0HYM2", "VIXCLS", "VXVCLS")
 VOL_DAYS = 20
 #: Closes in the mean an index or line is judged above or below: about ten trading weeks.
 TREND_DAYS = 50
+
+#: The four kinds: closes in the long mean, earlier swings a day's swing is ranked among, closes
+#: moves in the path looked back over, and the share of that path a market getting somewhere nets.
+KIND_TREND_DAYS, KIND_RANK_DAYS, KIND_PATH_DAYS = 200, 252, 20
+KIND_NET_SHARE = Decimal("0.3")
+
+
+class Kind(StrEnum):
+    """A market's weather at one moment, or not yet enough history to name it."""
+
+    UP = "up"
+    DOWN = "down"
+    CHOPPY = "choppy"
+    HIGH_SWING = "high swing"
+    WARMING = "warming"
+
+
+def kind_at(bars: Sequence[Bar], day: date, price: Decimal) -> Kind:
+    """The weather at `price` on `day`, from the daily closes dated before `day` (canon B3):
+    high swing when the last VOL_DAYS returns swing more than the median of the KIND_RANK_DAYS
+    swings before; else choppy when the last KIND_PATH_DAYS moves net under KIND_NET_SHARE of
+    their path; else up above the mean of KIND_TREND_DAYS closes, down at or below it."""
+    closes = [bar.close for bar in bars if bar.day < day] + [price]
+    if len(closes) <= VOL_DAYS + KIND_RANK_DAYS:
+        return Kind.WARMING
+    recent = [float(close) for close in closes[-(VOL_DAYS + KIND_RANK_DAYS + 1) :]]
+    returns = [after / before - 1 for before, after in zip(recent, recent[1:], strict=False)]
+    swings = [volatility(tuple(returns[n : n + VOL_DAYS])) for n in range(KIND_RANK_DAYS + 1)]
+    if swings[-1] > median(swings[:-1]):
+        return Kind.HIGH_SWING
+    run = closes[-(KIND_PATH_DAYS + 1) :]
+    path = sum(abs(after - before) for before, after in zip(run, run[1:], strict=False))
+    if not path or abs(run[-1] - run[0]) < KIND_NET_SHARE * path:
+        return Kind.CHOPPY
+    return Kind.UP if price * KIND_TREND_DAYS > sum(closes[-KIND_TREND_DAYS:]) else Kind.DOWN
 
 
 def realised_volatility(bars: Sequence[Bar]) -> dict[date, Decimal]:
@@ -143,11 +181,33 @@ def record_market(folder: Path, root: Path, index: str, lines: Mapping[str, Sequ
 
 
 def _macro_at(root: Path, day: date) -> dict[str, str]:
-    """Each MACRO series' value dated `day`, as known by its close; blank when none."""
+    """Each MACRO series' value dated `day` as known by its close, blank when none; beside it the
+    newest value known by that close and the day it is of (`<series>_known`, `<series>_day`)."""
     close = datetime.combine(day, time.max, UTC)
-    return {
-        series: str(dict(collector.macro(root, series, close)).get(day, "")) for series in MACRO
-    }
+    row: dict[str, str] = {}
+    for series in MACRO:
+        known = collector.macro(root, series, close)
+        row[series] = str(dict(known).get(day, ""))
+        newest = known[-1] if known else None
+        row[f"{series}_known"] = str(newest[1]) if newest else ""
+        row[f"{series}_day"] = newest[0].isoformat() if newest else ""
+    return row
+
+
+def blanks(folder: Path) -> str:
+    """What the newest recorded day lacks, said: how many of the MACRO values are blank, and which;
+    empty when no day is recorded yet."""
+    path = folder / "market.jsonl"
+    if not path.exists():
+        return ""
+    with path.open() as lines:
+        newest = deque(lines, maxlen=1)  # streamed: the file grows a day at a time
+    if not newest:
+        return ""
+    row = json.loads(newest[0])
+    missing = [series for series in MACRO if row[series] == ""]
+    named = f": {' '.join(missing)}" if missing else ""
+    return f"{len(missing)} of {len(MACRO)} values of {row['day']} blank{named}"
 
 
 def main(home: Path) -> int:
@@ -164,6 +224,10 @@ def main(home: Path) -> int:
     added = sum(record(folder, symbol, days) for symbol, days in held.items())
     market = record_market(folder, home, INDEX, held)
     sys.stdout.write(f"weather: {added} volatility days and {market} market days recorded\n")
+    now = []
+    for s, b in held.items():
+        now.append(f"{s} {kind_at(b, b[-1].day, b[-1].close) if b else 'no close'}")
+    sys.stdout.write(f"weather: at the latest close: {', '.join(now)}\n")
     sys.stdout.write(f"weather: never held, not read: {' '.join(never)}\n" * bool(never))
     return 0
 

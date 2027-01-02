@@ -3,7 +3,7 @@
 **Read this first, then `docs/PLAN.md`, then run `python check.py`.**
 
 **Progress is two numbers** (his 10 Dec): FIRST-LIGHT, live paper days counted of 10 (`desk/streak.py`), and the
-A-GATE, strategies through the ladder of 3 (`lab.feasibility`); on Thu 10 Dec 0 of 10 and 0 of 3. The runner's hourly
+A-GATE, its criteria met of 6 (`lab.feasibility`); on Tue 29 Dec 1 of 10 and 0 of 6. The runner's hourly
 prints both live. MONEY, PAPER, RUNGS build one session each, DATA for FIRST-LIGHT's faults, GRID for the A-GATE's; RUNNER stands down.
 Each lane writes only in its own section; a lane's section says where it is, its
 next step, what it found and did not fix, and any question it holds for the operator.

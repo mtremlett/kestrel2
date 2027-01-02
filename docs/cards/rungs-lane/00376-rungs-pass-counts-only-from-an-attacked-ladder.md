@@ -1,0 +1,14 @@
+- [x] **URGENT A pass counts only while every attack on this very judge has been tried and refused, and until then the ladder's own words say UNVALIDATED** Root-blocker row RB-1270, its second and third clauses.
+  Why: today a pass opens the gate to real money once the ladder's pass rates are counted. Nobody has to have tried a rule that sees the future or a cost left out. And the ladder's own mark covers the rungs and what they judge by, not the board, the peeking check, the last-year door or the card reader: a change to any of those leaves every pass standing.
+  Must be true: a run of the attack tests is kept beside the ladder's counts, a line a run: the ladder's mark, a mark of the judge's own files, the names of the attacks that got through, and when. The second mark is of every judge file in the lab together with the files that read a card row and the day's prices for it, so a change to any one of them voids the run. The ladder is validated only when its pass rates are counted and the last line kept is of this ladder, of these files and names nothing that got through. The one lock on every door to real money, which the gate's count, promotion and the full-size ticket already ask, opens only then. The ladder's words, said in every answer's row, say UNVALIDATED until then and why: no run kept, changed since it was attacked, or the attacks that got through by name.
+  Left alone: every rung, mark, band and answer; the ladder's own mark; and the paper trial's one share, which asks the counted rates as it does today, so no ticket is lost by this.
+  Not in this card: the attacks themselves and the nightly run that keeps their line. Until they land every ladder reads UNVALIDATED, which is meant.
+  Seen failing: 1 January 2027, on main at 28b3820e0: a planted strategy passed by a counted ladder is named as passed by the gate's own command, with no attack ever run.
+  Done when: the named test asks the gate's command with no run kept, with a whole one, with one that let an attack through, with one of another ladder and after a judge's file changed: it counts the pass in the second case alone.
+  For the builder: the title starts with feat. The planted road from the board to a ticket, and the tests' one helper that opens a last year, each plant a counted ladder: they plant a whole attack run beside it. Fold an old entry of the lane's notes when adding one.
+  {id: rungs-pass-counts-only-from-an-attacked-ladder; outcome: ag; goal: AG; files: lab/judge_counted.py, lab/judge_trial.py, lab/judge_path.py, tests/unit/last_year.py, tests/unit/test_lab_last_year_required.py, tests/unit/test_lab_judge_counted.py, tests/unit/test_lab_judge_counted_attacks.py; evidence: his-2027-01-01; check: tests/unit/test_lab_judge_counted_attacks.py::test_a_pass_counts_only_while_every_attack_on_this_very_judge_was_refused;
+      row: RB-1270;
+      priority: urgent;
+      risk: money;
+      size: M;
+      model: sonnet}

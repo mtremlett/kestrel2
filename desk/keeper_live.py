@@ -26,20 +26,13 @@ Ask = Callable[[Line, datetime], tuple[Five, ...]]
 Bars = TypeVar("Bars", Five, Timed)  #: what a line's request answers with
 MINUTES = live.MINUTES  #: the span of the live keeper's bars: the one-minute bars
 PER_RUN = 2  #: lines asked each minute: twenty lines, each once in ten, inside IBKR's pacing
-MINUTE_ROUND_SECONDS = (
-    45.0  #: how long the one-minute round waits for answers: inside the job's 55 s
-)
-FIVE_ROUND_SECONDS = (
-    75.0  #: how long a venue's five-minute round waits for answers: half the keeper's call
-)
-ROUND_ASK_SECONDS = (
-    20.0  #: how long an intraday round waits for its bars, its stops moved after (90% come in 6 s)
-)
-POLLED_ROUND_SECONDS = (
-    1500.0  #: how long a polled round waits for answers: inside the runner's 1800 s
-)
+MINUTE_ROUND_SECONDS = 45.0  #: the one-minute round's wait: inside the job's 55 s
+FIVE_ROUND_SECONDS = 75.0  #: a venue's five-minute wait: half the keeper's call
+ROUND_ASK_SECONDS = 20.0  #: an intraday round's wait, then stops move (90% come in 6 s)
+POLLED_ROUND_SECONDS = 1500.0  #: a polled round's wait: inside the runner's 1800 s
 UNANSWERED = "IBKR history unanswered within"  #: how a line the deadline cut off is refused
 LATE = timedelta(minutes=2)  #: how stale a due line's newest bar may be
+NO_TRADE = "query returned no data"  #: the broker's words for a line with no bar in the minutes
 Minutes = Callable[[Line, datetime], tuple[Timed, ...]]
 Wait = Callable[[Sequence[threading.Thread], float | None], None]  #: how a round waits for workers
 
@@ -55,9 +48,7 @@ NONE = live.Untradeable.__name__ + ":"  #: how a refusal begins for a line the b
 STREAMS = 90  #: lines streamed live at once: inside IBKR's 100 market-data lines, ten kept spare
 Quote = tuple[datetime, Decimal, int]  #: a trade: moment, price (the line's own unit), size
 STRAGGLE = timedelta(seconds=5)  #: how long after its end a minute waits for its late trades
-SESSION_SECONDS = (
-    18 * 3600.0
-)  #: the resident stream's one overall limit: a whole US session and its margins
+SESSION_SECONDS = 18 * 3600.0  #: the resident stream's limit: a US session and margins
 Stream = Callable[[Line, datetime], tuple[Quote, ...]]  #: a line's streamed trades from a moment on
 
 
@@ -234,17 +225,16 @@ def _answered(
 OWED_MINUTES = "owed_minutes.json"  #: beside the hot store: symbols whose minute failed
 
 
+def _noted(path: Path) -> Any:
+    """A note beside the hot store; none when absent or torn (the next call rewrites it whole)."""
+    with suppress(FileNotFoundError, ValueError):
+        return json.loads(path.read_text(encoding="utf-8"))  # bounded: a few symbols or venues
+    return None
+
+
 def _owed(hot: Path) -> list[str]:
     """The symbols a call's broker refused or left unanswered, to be asked first next call."""
-    path = hot.parent / OWED_MINUTES
-    if not path.is_file():
-        return []
-    text = path.read_text(encoding="utf-8")  # bounded: the lines asked, a few symbols
-    try:
-        owed: list[str] = json.loads(text)
-    except ValueError:  # a torn file: nothing is known owed, and the next call rewrites it whole
-        return []
-    return owed
+    return _noted(hot.parent / OWED_MINUTES) or []
 
 
 def _owe(hot: Path, answers: dict[Line, tuple[Bars, ...] | Refused]) -> None:
@@ -262,6 +252,31 @@ def _owe(hot: Path, answers: dict[Line, tuple[Bars, ...] | Refused]) -> None:
     (hot.parent / OWED_MINUTES).write_text(json.dumps(owed), encoding="utf-8")  # locked: _asked
 
 
+def _fresh(hot: Path, given: dict[Line, list[Timed]], now: datetime) -> set[str]:
+    """Each market's newest minute noted beside the store; the markets with one inside LATE."""
+    path = hot.parent / "traded_minutes.json"
+    newest = {v: datetime.fromisoformat(t) for v, t in (_noted(path) or {}).items()}
+    for line, minutes in given.items():
+        for bar in minutes:
+            newest[line.venue] = max(bar.start, newest.get(line.venue, bar.start))
+    path.write_text(json.dumps({v: t.isoformat() for v, t in newest.items()}), encoding="utf-8")
+    return {v for v, t in newest.items() if now - t - live.MINUTE <= LATE}
+
+
+def _untraded(
+    answers: dict[Line, tuple[Bars, ...] | Refused], fresh: set[str], quiet: list[str] | None
+) -> set[Line]:
+    """The lines the broker has no data for while their market still gives minutes: each named
+    in `quiet` as no trade and made an empty answer, so it is not owed. None named: none."""
+    if quiet is None:
+        return set()
+    down = {ln: a.reason for ln, a in answers.items() if isinstance(a, Refused)}
+    silent = {ln for ln, why in down.items() if ln.venue in fresh and NO_TRADE in why}
+    quiet += sorted(line.symbol for line in silent)
+    answers |= dict.fromkeys(silent, ())
+    return silent
+
+
 def _asked(
     hot: Path,
     mine: Sequence[Line],
@@ -270,9 +285,11 @@ def _asked(
     side: int = 1,
     seconds: float | None = None,
     wait: Wait = wall,
+    quiet: list[str] | None = None,
 ) -> tuple[list[str], list[str]]:
     """The lines asked for their one-minute bars and kept as IBKR's; each one refused, or whose
-    newest bar is later than LATE, in words; and apart, each the broker has no definition for."""
+    newest bar is later than LATE, in words; and apart, each the broker has no definition for.
+    Given `quiet`, a line not traded (`_untraded`) is named there and is neither stale nor owed."""
     with bars.writing(hot, bars.Source.IBKR) as started:  # a line with no history is started
         for line in mine:
             started.timed(line, MINUTES, ())
@@ -281,6 +298,7 @@ def _asked(
     with bars.writing(hot, bars.Source.IBKR) as kept:
         for line, minutes in judged.items():
             kept.timed(line, MINUTES, minutes)
+        silent = _untraded(answers, _fresh(hot, judged, now), quiet)
         if answers:  # under the store's one write lock: two jobs' notes never cross
             _owe(hot, answers)
     none: list[str] = []
@@ -289,7 +307,7 @@ def _asked(
             none.append(line.symbol)
         elif isinstance(answer, Refused):
             stale.append(f"{line.symbol}: {answer.reason}")
-        elif _missed(judged[line], now):
+        elif line not in silent and _missed(judged[line], now):
             stale.append(f"{line.symbol}: no bar within {LATE.seconds // 60} minutes")
     return stale, none
 
@@ -302,8 +320,7 @@ def _missed(answer: Sequence[Timed], now: datetime) -> bool:
 
 
 def _thin(answer: Sequence[Timed]) -> bool:
-    """Whether the line's own held minutes show it trading less often than every two minutes
-    (two or more bars, their average spacing LATE or more): quiet, never a missed bar."""
+    """Whether its held minutes are two or more, spaced LATE or more on average: quiet."""
     starts = sorted(b.start for b in answer)
     return len(starts) >= 2 and (starts[-1] - starts[0]) / (len(starts) - 1) >= LATE
 
@@ -316,12 +333,15 @@ def minute_round(
     owed = [line for s in _owed(hot)[:PER_RUN] for line in lines if line.symbol == s]
     asked = dict.fromkeys(owed + list(due(lines, now)))  # owed lines first, then the rota's
     mine = [line for line in asked if venues.open_at(line.venue, now)]
-    stale, none = _asked(hot, mine, now, ask, len(live.MINUTE_CLIENTS), MINUTE_ROUND_SECONDS, wait)
+    quiet: list[str] = []
+    side = len(live.MINUTE_CLIENTS)
+    stale, none = _asked(hot, mine, now, ask, side, MINUTE_ROUND_SECONDS, wait, quiet)
     paced = sum("pacing" in words.lower() for words in stale)
     untradeable = f", untradeable: {' '.join(none)}" if none else ""
+    untraded = f", no trade: {' '.join(quiet)}" if quiet else ""
     return (
         f"live: one-minute bars asked for {len(mine)} lines, {len(stale)} stale, "
-        f"pacing {paced}{untradeable}",
+        f"pacing {paced}{untradeable}{untraded}",
         stale,
     )
 

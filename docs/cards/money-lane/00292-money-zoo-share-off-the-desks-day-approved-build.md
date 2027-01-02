@@ -1,0 +1,12 @@
+- [x] **A share the zoo buys of a line the desk holds stays out of the desk's own day, from the build already approved**
+  root-blocker row 737 (RB-737). The plan page's MONEY piece 5, the limits on the order path: a zoo share stays out of the desk's own day. Replaces money-zoo-share-stays-out-of-the-desks-own-day.
+  Must be true: each side's day is made of its own fills and its own shares, by the one rule that already says how many shares each side holds. A buy falls on the side that sent it, whoever held the line first; a sale falls on the side whose shares it sells, and a sale of two sides' shares is split between them. So a zoo share bought beside the desk's never touches the desk's profit, costs or worth for the day, nor the loss the desk's limits read from them. The fill stays in the one ledger, and its money stays on the zoo's side. A stranger's shares adopted onto a held line stay with the side that held it, as today. The sides still add up to the whole. No order, size, stop or limit changes.
+  Seen failing: 31 December 2026, on main at 019ff3f17: the desk holds ten shares and the zoo's round buys one more. The desk's day reads 386.82 pounds and a worth of 990; without the zoo's share it reads 398.13 and 900. The zoo's own day reads nothing. It happened once on paper, on VHYG from 7 to 11 December.
+  Past faults: the first card's build was finished and approved by the blind review on 31 December as commit 0404b0842905, then stopped at its push: it is the third fix to one file, and the reason that file keeps breaking was not yet written down. Request 9405 writes it; begin once that is on main. The first card also left out one file the build had to change, for a sale of two sides' shares owed its rate; it is named here. Start from that commit, brought up to date, not from nothing.
+  Done when: the named test lives two days with the zoo's share bought then sold, and the same two days without it: the desk's two days are the same to the penny, the zoo's loss is on the zoo's side, and the zoo's fills are still in the ledger.
+  {id: money-zoo-share-off-the-desks-day-approved-build; outcome: fl; goal: FL; files: desk/book_fills.py, desk/day_money.py, desk/day_parts.py, tests/unit/test_book_fills_sides.py; evidence: his-2026-12-31; check: tests/unit/test_book_fills_sides.py::test_a_zoo_share_of_the_desks_line_never_enters_the_desks_own_day;
+      row: RB-737;
+      priority: normal;
+      risk: money;
+      size: M;
+      model: sonnet}

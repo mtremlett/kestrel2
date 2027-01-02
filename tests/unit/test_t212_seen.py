@@ -223,7 +223,7 @@ def test_a_split_shown_in_his_account_and_recorded_later_ends_its_doubt_without_
 def test_with_no_bars_a_price_far_from_its_last_daily_close_is_a_doubt() -> None:
     last = Bar(BEFORE[-1], *(D(100),) * 4, 1)
     tps = (D(110), D(120), D(130))
-    plan = Plan(HELD, last, D(2), D(90), D(10), tps, 0, D(0), D(0), D(90))
+    plan = Plan(HELD, last, D(10), tps, 0, D(90))
 
     def at(price: str, was: Mind | None) -> One:
         return decide(seen(HELD, D(price), LINE, (), (), plan, was, AT), was)

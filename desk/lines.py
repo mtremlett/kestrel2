@@ -101,7 +101,7 @@ class Line:
         return self.factor < 0
 
     def __post_init__(self) -> None:
-        if self.venue not in venues.RULES:
+        if not venues.known(self.venue):
             raise ValueError(f"{self.symbol}: no calendar for venue {self.venue!r}")
         if self.currency not in ("GBP", "USD"):
             raise ValueError(f"{self.symbol}: no price is quoted in {self.currency!r}")
@@ -208,7 +208,29 @@ MOVES = {
     "AAPL": ((2000, 9, 29, "0.4598209857940674"),),  # fell 52% on a profit warning
     "NVDA": ((2000, 4, 5, "0.19101600348949432"), (2004, 8, 6, "0.0785830020904541")),
     "AMD": ((2008, 9, 29, "4.289999961853027"), (2008, 9, 30, "5.25")),  # range 3 to 6, then up
+    # RB-1281 (1 January 2027): the same move each day in Stooq's bars and, beside it, in the
+    # Nasdaq-100 index as the Federal Reserve's FRED gives it: 10.0, 10.1, 18.8 and 9.5%. Not
+    # 7 January 2000: the fund rose 12.4% and the index 5.7%, so the second series settles nothing.
+    "QQQ": (
+        (2000, 4, 17, "89.625"),
+        (2000, 5, 30, "85.5625"),
+        (2001, 1, 3, "62.4375"),  # the Federal Reserve cut its rate between meetings
+        (2001, 4, 18, "45.54999923706055"),  # and again
+    ),
+    # RB-1281 too, funds of the research list, each beside a second fund of its market. XLK +16.1%:
+    # IYW +17.8%. GLD +11.3%: IAU +11.7%, and Stooq's close the same to the penny. IYR -14.4%:
+    # VNQ -14.3%, and Stooq's move the same.
+    "XLK": ((2001, 1, 3, "17.125"),),
+    "GLD": ((2008, 9, 17, "85.46"),),
+    "IYR": ((2008, 12, 11, "31.5"),),
 }
+
+
+def moves_of(symbol: str) -> frozenset[tuple[date, Decimal]]:
+    """The moves on record for a symbol, as a line holds them: each day and its close as traded."""
+    return frozenset((date(*day), Decimal(close)) for *day, close in MOVES.get(symbol, ()))
+
+
 #: Each line's ISIN, as the broker's contract details give it (the conformance tapes of 14
 #: November 2026); IDTL's as IBKR lists it (23 November: IE00BSKRJX20 is E20Y).
 ISINS = dict(
@@ -261,7 +283,7 @@ LINES = tuple(
         NO_TAX,
         isa,
         retail,
-        frozenset((date(*day), Decimal(close)) for *day, close in MOVES.get(symbol, ())),
+        moves_of(symbol),
         frozenset(),
         frozenset(),
         *UNDERLYING[symbol],
@@ -295,6 +317,18 @@ WATCHED = tuple(
         ("AVGO", "Broadcom Inc.", "US11135F1012"),
     )
 )
+#: The four funds the Kaufman sheets read beside SPY and QQQ (RB-1171), watched the same way. Facts
+#: from each issuer's page; HYG's shows the CUSIP 464288513 alone, its ISIN is that under US.
+WATCHED += tuple(
+    Line(symbol, "US", "USD", 1, NO_TAX, None, None, moves_of(symbol), underlying=what,
+         source=f"{page} page, read 1 Jan 2027", isin=isin)
+    for symbol, what, page, isin in (
+        ("DIA", "DOW JONES INDUSTRIAL AVERAGE", "State Street DIA", "US78467X1090"),
+        ("GLD", "GOLD", "State Street GLD", "US78463V1070"),
+        ("HYG", "IBOXX USD LIQUID HIGH YIELD", "iShares US 239565", "US4642885135"),
+        ("JNK", "BLOOMBERG HIGH YIELD VERY LIQUID", "State Street JNK", "US78468R6229"),
+    )
+)  # fmt: skip
 #: Ten London lines he named (his 12:4x, 29 Nov) and 3ANT (his 3 Dec),
 #: studied and never traded (not in LINES): each
 #: in pounds, ISIN from the broker's contract details (29 Nov, client 241), leverage and underlying
@@ -477,13 +511,15 @@ def one_each(*lists: tuple[Line, ...]) -> tuple[Line, ...]:
 #: Every line the keeper's polled rounds ask: the traded lines, the watched, the studied, each once
 #: (his 30 Nov, "add the other ten into the zoo"); `keeper.POLLED`'s floors count them.
 POLLED_LINES = one_each(TRADED, WATCHED, STUDIED)
-CURRENCY = {"LSE": "GBP", "US": "USD"}  #: each venue's own currency, the master's fact
+CURRENCY = {"LSE": "GBP", "US": "USD", venues.NONSTOP: "USD"}  #: the master's fact, each venue's
 
 
 def held(venue: str, symbol: str) -> Line:
-    """The polled line a held ticker is, else the master's plain one in its venue's currency."""
-    plain = Line(symbol, venue, CURRENCY[venue], 1)
-    return next((x for x in POLLED_LINES if (x.venue, x.symbol) == (venue, symbol)), plain)
+    """The polled or named line a held ticker is, else the master's plain one in its venue's
+    currency. The plain line is made first, so a market no longer known is refused at once."""
+    plain = Line(symbol, venue, CURRENCY[venue], 1, real_moves=moves_of(symbol))
+    named = (*POLLED_LINES, *EVERY_DAY_SERIES)
+    return next((x for x in named if (x.venue, x.symbol) == (venue, symbol)), plain)
 
 
 _BY_SYMBOL = {line.symbol: line for line in POLLED_LINES}
@@ -516,12 +552,32 @@ if _UNNAMED:
 #: in 2007 (the archive's own closes), so the band is one to three: a pence figure or the dollar's
 #: own inverse still lies outside it.
 POUND, DOLLARS = Line("GBPUSD=X", "US", "USD", 1), (Decimal(1), Decimal(3))
+#: The series the archive gives by rule, never asked of the broker, recorded one by one and never
+#: told by their names: the research list's (`lab.universe.REFERENCE_SERIES`, held equal by test):
+#: currency rates, indexes, futures, yields and the dollar index. A new one is added here too.
+ARCHIVE_SERIES = tuple(
+    Line(symbol, "US", "USD", 1)
+    for symbol in (
+        "EURUSD=X JPYUSD=X CHFUSD=X AUDUSD=X CADUSD=X NZDUSD=X SEKUSD=X NOKUSD=X"
+        " ^VIX ^VIX3M ^VVIX ^GSPC ^IXIC ^NDX ^DJI ^RUT ES=F ZN=F GC=F ZS=F 6A=F 6B=F 6C=F 6E=F 6S=F"
+        " ^IRX ^FVX ^TNX ^TYX BZ=F DX-Y.NYB ^MOVE ^VIX9D"
+    ).split()
+)
 
+
+#: Bitcoin's dollar price, which trades every day of the week: kept nightly by the archive for a
+#: known answer (the Turtles' test), never traded, watched or studied, so on no list above. The
+#: archive gives it by rule, so the audit reads it as the archive's (`audit._unasked`).
+EVERY_DAY_SERIES = (Line("BTC-USD", venues.NONSTOP, "USD", 1),)
 
 TAG = "-ADJUSTED"  #: ends the symbol of a reference series' dividend-adjusted twin (R-RUNGS-9)
 #: Each reference series again, its prices adjusted for dividends and splits by the archive, kept
 #: beside the as-traded series under its own name, never in place of it.
-ADJUSTED = tuple(replace(line, symbol=line.symbol + TAG, adjusted=True) for line in REFERENCE)
+#: The moves on record are closes as traded, never the twin's own, so the twin carries none.
+ADJUSTED = tuple(
+    replace(line, symbol=line.symbol + TAG, adjusted=True, real_moves=frozenset())
+    for line in REFERENCE
+)
 
 
 #: What "simply holding the market" means, the one yardstick the desk's profit is set beside

@@ -44,14 +44,15 @@ def _finals(short: int = 0) -> judge.Finals:
 
 def test_the_ladders_mark_moves_with_every_rungs_file_and_with_no_strategys(tmp_path: Path) -> None:
     """Every landed rung's file, the final judge, the crash rung and the one book are in the mark,
-    and one thing more that any of them does moves it; the strategies judged and the count are not
-    in it."""
+    and one thing more that any of them does moves it, as the road from the store to the answer
+    does (the strategies' files among it); the count is not in it."""
     files = judge_counted.files()
     names = {f.stem for f in files}
     rungs = {m.__name__.removeprefix("lab.") for m in judge_rung.modules()}
     assert len(rungs) >= 12 and names >= rungs
     assert names >= {"judge", "judge_final", "judge_board_crash", "judge_book", "judge_luck"}
-    assert not names & {"judge_strategies", "judge_catalogue", "judge_rates", "rulebook", "cell"}
+    assert names >= {"judge_strategies", "judge_catalogue", "judge_board", "history_bars"}
+    assert not names & {"judge_rates", "judge_told", "rulebook", "cell"}
     assert judge_counted.mark() == judge_counted.digest(files)
     for i, file in enumerate(files):
         changed = tmp_path / file.name
@@ -125,10 +126,12 @@ def test_a_strategy_every_rung_passes_reads_unproven_until_the_ladder_as_it_is_n
     monkeypatch.setattr(jb, "_up", lambda: jb.BOARD_RUNGS)
     judge_path.plant(tmp_path)
     ladder, rates = judge_counted.mark(), judge_rates.MEASURED
+    judge_counted.attacked(tmp_path, (), AT)  #: RB-1270: the attacks whole, the count is asked
 
     def row() -> str:
         read = history_bars.reader(tmp_path, sealed=True)
-        got = jb.command(read, judge_path.JUDGED, only=judge_path.STRATEGY, keep=tmp_path)[0]
+        with judge_path.facts_planted():  #: its own facts whole, as the path check plants them
+            got = jb.command(read, judge_path.JUDGED, only=judge_path.STRATEGY, keep=tmp_path)[0]
         assert f"; ladder {ladder[:12]} " in got
         return got.removesuffix(f"; judged {judge_path.JUDGED}")
 
@@ -165,6 +168,7 @@ def test_the_deep_count_is_kept_for_the_ladder_it_asked_red_or_green_and_the_mea
     prove nothing; the rungs it asked are said and kept."""
     monkeypatch.setenv("KESTREL2_DATA", str(tmp_path))
     monkeypatch.setattr(judge_rates, "counted", lambda *_, **__: _finals())
+    monkeypatch.setattr(judge_rates, "keep_rungs", lambda *_: "")  #: counted in its own test
     assert (
         judge_rates.main(["measured"]) == 0 and not (tmp_path / judge_counted.KEPT_COUNTS).exists()
     )
@@ -179,11 +183,11 @@ def test_the_deep_count_is_kept_for_the_ladder_it_asked_red_or_green_and_the_mea
     assert f"kept for ladder {judge_counted.mark()[:12]}" in said
     monkeypatch.setattr(judge_rates, "counted", lambda *_, **__: _finals(short=20))
     assert judge_rates.main([]) == 1
-    assert "edge-1.0 misses its bands: passed 112" in judge_counted.standing(tmp_path).why
+    assert "edge-1.0 misses its bands: passed 160" in judge_counted.standing(tmp_path).why
     row = json.loads(
         (tmp_path / judge_counted.KEPT_COUNTS).read_text(encoding="utf-8").splitlines()[0]
     )
-    assert row["rates"]["edge-0.7"] == [28, 197] and row["faults"] == []
+    assert row["rates"]["edge-0.7"] == [92, 197] and row["faults"] == []
     assert row["asked"] == sorted(judge_counted.landed())
 
 
@@ -204,6 +208,7 @@ def test_a_count_that_asked_fewer_rungs_than_stand_proves_no_ladder(
     assert judge_counted.standing(tmp_path).proven
     monkeypatch.setenv("KESTREL2_DATA", str(tmp_path))
     monkeypatch.setattr(judge_rates, "counted", lambda *_, **__: _finals())
+    monkeypatch.setattr(judge_rates, "keep_rungs", lambda *_: "")  #: counted in its own test
     said = {n: judge_final.Said(True) for n in six}
     part = jb.Answered(Final(Verdict.PASSED, (), 0.3), said, ())
     monkeypatch.setattr(judge_rates, "answered", lambda *_: part)

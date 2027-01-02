@@ -13,21 +13,22 @@ from __future__ import annotations
 import os
 import sqlite3
 import sys
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import closing, contextmanager, suppress
 from dataclasses import replace
 from datetime import datetime
 from decimal import Decimal
+from functools import cached_property
 from pathlib import Path
 from statistics import median_low
 from typing import TypeVar
 
 from desk import venues
-from desk.bars_schema import SCHEMA
+from desk.bars_schema import SCHEMA, Source
 from desk.bars_units import LEAP
 from desk.lines import Line
-from desk.spans import Five, Timed
+from desk.spans import DAILY, FIVE, SPANS, Five, Timed
 from desk.store import FAR, JUMP, STRETCH
 
 B = TypeVar("B", bound=Five | Timed)  #: a bar of the five-minute kind or of any other span
@@ -133,12 +134,49 @@ NEWEST = (
     " ORDER BY at DESC LIMIT 1"
 )
 CLOSES = "SELECT close FROM bar WHERE venue = ? AND symbol = ? AND span = ? AND at >= ?"
+ON_DAY = (
+    "SELECT close, source FROM bar WHERE venue = ? AND symbol = ? AND span = ?"
+    " AND at >= ? AND at < ?"
+)
+#: The sources whose five-minute bars are the broker's own, or folded from them (keeper_live).
+BROKER_FIVES = frozenset({Source.IBKR, Source.IBKR_STORE, Source.ROLLUP_1M})
 READ = (
     "SELECT at, open, high, low, close, volume FROM bar"
     " WHERE venue = ? AND symbol = ? AND span = ? AND at >= ? AND at < ?"
     " AND NOT EXISTS (SELECT 1 FROM withdrawn w WHERE w.venue = bar.venue AND"
     " w.symbol = bar.symbol AND w.span = bar.span AND w.at = bar.at) ORDER BY at"
 )
+
+
+def far_off(
+    held: sqlite3.Connection, days: sqlite3.Connection, source: Source, line: Line, bars: list[B]
+) -> tuple[list[B], list[str]]:
+    """The bars within three times of their day's reference, and the others named: not to be
+    kept. The reference is the middle of the broker's closes held for the day, or with none the
+    newest daily close held before it: a free bar never sets it (RB-703). The broker's bars, a
+    day with a split or real move on record and a day with no reference are not judged."""
+    excused = {d for d, _ in line.splits} | {d for d, _ in line.real_moves}
+    kept: list[B] = []
+    told: list[str] = []
+    length = SPANS[DAILY].seconds
+    key = (line.venue, line.symbol)
+    for bar in bars:
+        day = bar.start.date()
+        start = int(bar.start.timestamp()) // length * length
+        closes: list[Decimal] = []
+        if source not in BROKER_FIVES and day not in excused:
+            rows = held.execute(ON_DAY, (*key, FIVE, start, start + length))
+            closes = [Decimal(close) for close, by in rows if Source(by) in BROKER_FIVES]
+            if not closes:
+                last = (*key, DAILY, day.toordinal(), *key, DAILY)
+                closes = [Decimal(c) for (c,) in days.execute(NEXT.format("<", "DESC"), last)]
+        middle = median_low(closes) if closes else None
+        if middle and not middle / LEAP <= bar.low <= bar.high <= middle * LEAP:
+            at = f"{bar.start:%Y-%m-%d %H:%M}"
+            told.append(f"{line.symbol} on {line.venue}: {at} is over three times off: not kept")
+        else:
+            kept.append(bar)
+    return kept, told
 
 
 class StoreWait(sqlite3.OperationalError):
@@ -200,12 +238,56 @@ def named(file: Path, seconds: float) -> Iterator[None]:
         ) from refusal
 
 
-def over_given(order: Sequence[tuple[int, Decimal, bool]], at: int, close: Decimal) -> bool:
+class Written(tuple[tuple[int, Decimal, bool], ...]):
+    """One write's days, ascending (day, close, excused), its stretches found once."""
+
+    @cached_property
+    def stretched(self) -> frozenset[int]:
+        """The days of each run in one unit (each within three times of the next) that leaves
+        the day before it by over three times, comes back to within three times of that day, and
+        whose level has fewer days in the write than the level it leaves. Excused days and closes
+        of zero or less end a run, and a run with no day either side of it is not judged."""
+        runs: list[list[int]] = [[]]
+        for i, (_, close, excused) in enumerate(self):
+            if excused or close <= 0:
+                runs += [[], []]  # the first stays empty: no run reaches across this day
+                continue
+            if runs[-1] and not _alike(self[runs[-1][-1]][1], close):
+                runs.append([])
+            runs[-1].append(i)
+        levels = sorted(c for _, c, excused in self if not excused and c > 0)
+
+        def days(level: Decimal) -> int:
+            return bisect_right(levels, level * LEAP) - bisect_left(levels, level / LEAP)
+
+        found: set[int] = set()
+        for before, run, after in zip(runs, runs[1:], runs[2:], strict=False):
+            if not (before and run and after):
+                continue
+            was = self[before[-1]][1]
+            if (
+                not any(_alike(self[i][1], was) for i in run)
+                and _alike(self[after[0]][1], was)
+                and days(was) > days(self[run[0]][1])
+            ):
+                found.update(self[i][0] for i in run)
+        return frozenset(found)
+
+
+def _alike(close: Decimal, other: Decimal) -> bool:
+    """Is `close` within three times of `other`?"""
+    return other / LEAP <= close <= other * LEAP
+
+
+def over_given(order: Written, at: int, close: Decimal) -> bool:
     """Is `close` over three times, or under a third, of every day given either side of `at`
-    in the same write (ascending (day, close, excused))? A close of zero or less is another
-    fault's. A neighbour that is excused (a split, move or requote day) is not counted, nor is
-    any day beyond it. None counted: not judged."""
+    in the same write? A close of zero or less is another fault's. A neighbour that is excused
+    (a split, move or requote day) is not counted, nor is any day beyond it. None counted: not
+    judged. Or the day is in a stretch given whole (RB-854)."""
     i = bisect_left(order, (at,))
-    after = i + 1 if i < len(order) and order[i][0] == at else i
+    found = i < len(order) and order[i][0] == at
+    after = i + 1 if found else i
     beside = [order[j][1] for j in (i - 1, after) if 0 <= j < len(order) and not order[j][2]]
-    return close > 0 and bool(beside) and all(not c / LEAP <= close <= c * LEAP for c in beside)
+    if close > 0 and beside and all(not _alike(close, c) for c in beside):
+        return True
+    return at in order.stretched

@@ -1,0 +1,43 @@
+card = "volatility/g1518-vix-versus-its-average-timing.md"
+card_sha256 = "3c5e6ace9dfe212c06b7a14785b04a46354640ac45583f274ac20cb1df7357b3"
+variant = "SPY timed by the VIX, our form: bought in calm, no stop"
+family = "VIX against its own average"
+lines = ["SPY"]
+signal = "^VIX"
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "vix_calm_run"
+exit = "vix_calm_over"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { n = 50, run = 5 }, exit = { n = 50, run = 5 } }
+
+[[cases]] # ours: the buy is the 5th close past a mean of 50, none counted before the 50th
+before = { bars = 45, close = 20 }
+closes = [19, 19, 19, 19, 19, 19, 19, 19, 19]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 1]
+
+[[cases]] # ours: the sale is the 5th close back; a mean of 51 still holds the first day's close
+before = { bars = 4, close = 20 }
+closes = [
+    39, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 19,
+    19, 19, 19, 19, 20, 20, 20, 20, 20,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0,
+]
+
+[[cases]] # ours: the sale needs the 10th day's close in its mean, which a mean of 49 has lost
+before = { bars = 9, close = 20 }
+closes = [
+    2, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 19, 19, 19, 19, 19,
+    19.75, 19.75, 19.75, 19.75, 19.75,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0,
+]

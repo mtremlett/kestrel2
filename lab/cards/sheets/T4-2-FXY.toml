@@ -1,0 +1,33 @@
+source = "Curtis Faith, The Original Turtle Trading Rules, OriginalTurtles.org, 2003"
+
+[entry]
+whose = "author"
+page = "p.19"
+prints = "one tick over the 55 days' high, inside the day (the row: next open), every breakout taken"
+row = { entry = "high_over_days", "params.entry.n" = 55, filter = "no_filter" }
+
+[exit]
+whose = "author"
+page = "p.26"
+prints = "the whole position at a low under the 20 days' low, inside the day (the row: next open)"
+row = { exit = "low_under_days", "params.exit.n" = 20 }
+
+[stop]
+whose = "author"
+page = "p.22"
+prints = "two N from the entry"
+row = { stop = "two_n_under_breakout", "params.stop.k" = 2 }
+
+# A fund row holds one fund, long only: it cannot hold this.
+[universe]
+whose = "author"
+page = "p.10"
+prints = "21 US futures, long and short"
+row = { lines = "21 US futures, long and short" }
+
+# No row part sizes from N or adds units: the row holds one whole position.
+[size]
+whose = "author"
+page = "p.14, p.19"
+prints = "a unit is one per cent of the account over N, one more each half N up to four"
+row = { "each.unit_over_n" = 0.01, "each.units" = 4 }

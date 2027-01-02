@@ -2,9 +2,10 @@
 
 A try is one rule with its settings. The line it was run on, the fold and the window never make
 another: a rule run on ten lines is one try, and the same rule recorded twice is one. The mark is
-3.16, or the figure that leaves a 5% chance over every rule tried when that is higher. That is the
-strictest count, kept for real money; candidates are picked by the fairer one, the false discovery
-count, `found` (his 27 Dec, O835). It sees what it is handed and nothing else of the desk. The stop
+3.16, or the figure that leaves a 5% chance over every rule tried when that is higher. No count bars
+a strategy of the board from real money or paper (his 28 Dec, O860): it is told beside luck, and
+candidates are listed by the false discovery count, `found` (his 27 Dec, O835). It sees what it is
+handed and nothing else of the desk. The stop
 on a figure too good and the pass are another card's."""
 
 from __future__ import annotations

@@ -29,15 +29,14 @@ def _load(path: Path) -> ModuleType:
 
 
 def _tables(module: ModuleType) -> dict[str, Spot]:
-    """Every part of the module's tables: each mapping of its names whose values are all parts."""
+    """Every part of the module's tables: each mapping of its names whose values are all parts;
+    two different parts under one name are refused by that name and the file."""
     found: dict[str, Spot] = {}
     for value in vars(module).values():
-        if (
-            isinstance(value, Mapping)
-            and value
-            and all(isinstance(v, Spot) for v in value.values())
-        ):
-            found.update(value)
+        if isinstance(value, Mapping) and all(isinstance(v, Spot) for v in value.values()):
+            for name, spot in value.items():
+                if found.setdefault(name, spot) != spot:
+                    raise ValueError(f"{name}: given twice in {module.__name__}")
     return found
 
 

@@ -1,20 +1,23 @@
 """judge_rates - THE WHOLE LADDER'S FROZEN BANDS, `python -m lab.judge_rates`: how often the one
 final answer of every rung the board asks (`judge_board.asked_whole`) passes, and reaches the paper
 trial or better, on 200 planted markets of 25 years of each kind. The bands are two binomial spreads
-either side of what seeds 0-199 and 400-599 gave, never moved without his words (O701, O716, O718,
-O719). These are of 28 Dec, for the rung mends, whose stricter market mark lets fewer true edges
-through to real money: he said yes to them (docs/DECISIONS.md). Paper's are those of 24 Dec (O757):
-fakes 39 of 400. The ride's alone is his ruling of 22 Dec (none, since O742). Those of
-18 Dec (O460) were measured on six rungs asked of the planted book alone; since RB-377 the planted
-strategy is put on the board's ten lines and every rung is asked, one try made, by the board's own
-path. Span, alive, command and stress read whole live lines
+either side of what was counted, never moved without his words (O701, O716, O718, O719). Real
+money's are of 28 Dec (O860), for the one fixed bar: seeds 3000-3599. Paper's are those of 24 Dec
+(O757), of seeds 0-199 and 400-599: fakes 39 of 400. The ride's alone is his ruling of 22 Dec (none,
+since O742). Since RB-377 the planted strategy is put on the board's ten lines and every rung is
+asked, one try made, by the board's own path. Span, alive, command and stress read whole live lines
 here, so a right one refuses none. The deep count asks seeds 200-399 afresh, every one, never fewer,
 and a miss names the rung that refused most; `measured` counts seeds 0-199 again. The deep count is
 kept under KESTREL2_DATA beside the ladder's code mark (`judge_counted`), so the board knows which
-ladder it proves. Never cut to fit a fast check."""
+ladder it proves. Never cut to fit a fast check.
+
+`python -m lab.judge_rates rungs` asks each rung ALONE of its own planted markets, on the seeds its
+frozen answers name, and keeps one row a rung: how many it refused of those it must refuse, and
+passed of those it must pass. The deep count keeps the same rows first."""
 
 from __future__ import annotations
 
+import json
 import math
 import os
 import sys
@@ -29,11 +32,20 @@ import numpy as np
 from numpy.typing import NDArray
 
 from desk import venues
-from lab import judge, judge_board, judge_board_crash, judge_counted, judge_final, judge_strategies
-from lab.judge_final import Final, Verdict
+from lab import (
+    judge,
+    judge_board,
+    judge_board_crash,
+    judge_counted,
+    judge_final,
+    judge_rung_crash,
+    judge_strategies,
+)
+from lab.judge_final import OPENS, Final, Verdict
 from lab.judge_planted import FIRST_CLOSE, PERIOD, PLANTED_YEARS, planted_market
 from lab.worlds import LAST_YEAR, SWING, YEAR
 
+KEPT_RUNGS = Path("judge", "rung_rates.jsonl")  #: one row a rung, under KESTREL2_DATA
 ON_BOARD = "planted strategy"  #: the name its holdings are asked under, no strategy's or rule's
 
 RATE_KINDS = {  #: a planted strategy's kind -> its yearly Sharpe after costs; a ride of the market
@@ -45,14 +57,14 @@ RATE_KINDS = {  #: a planted strategy's kind -> its yearly Sharpe after costs; a
 }
 PER_KIND = 200  #: planted markets a kind, each its own seed
 FRESH_SEEDS = range(PER_KIND, 2 * PER_KIND)  #: the deep count's seeds, never those measured
-OF_400 = {  #: of seeds 0-199 and 400-599, 28 Dec (RB-1118): (PASSED, paper or better)
-    "edge-1.0": (264, 400),
-    "edge-0.7": (57, 395),
-    "edge-0.4": (5, 287),
+COUNTED = {  #: (PASSED of 600, seeds 3000-3599, 28 Dec, O860; paper or better of 400, 24 Dec)
+    "edge-1.0": (542, 400),
+    "edge-0.7": (278, 395),
+    "edge-0.4": (32, 287),
     "none": (0, 39),
     "ride": (0, 0),
 }
-MEASURED = {kind: (p // 2, t // 2) for kind, (p, t) in OF_400.items()}  #: the same, of `PER_KIND`
+MEASURED = {kind: (p // 3, t // 2) for kind, (p, t) in COUNTED.items()}  #: the same, of `PER_KIND`
 Band = tuple[int, int]  #: the fewest and the most of `PER_KIND`
 
 
@@ -62,7 +74,7 @@ def band(count: float, of: int = PER_KIND) -> Band:
     return max(0, math.floor(count - spread)), min(of, math.ceil(count + spread))
 
 
-BANDS = {kind: (band(p / 2), band(t / 2)) for kind, (p, t) in OF_400.items()}  #: (PASSED, trial+)
+BANDS = {kind: (band(p / 3), band(t / 2)) for kind, (p, t) in COUNTED.items()}  #: (PASSED, trial+)
 BANDS["ride"] = ((0, 0), (0, 0))  #: a ride passing real money is red (O742), and none reaches paper
 
 
@@ -152,7 +164,7 @@ def missed(finals: judge.Finals, bands: dict[str, tuple[Band, Band]] = BANDS) ->
     for kind, ((plo, phi), (tlo, thi)) in bands.items():
         got = finals.get(kind, ())
         passed = sum(f.verdict is Verdict.PASSED for f in got)
-        better = sum(f.verdict is not Verdict.REFUSED for f in got)
+        better = sum(f.verdict in OPENS for f in got)
         if len(got) != PER_KIND or not (plo <= passed <= phi and tlo <= better <= thi):
             out.append(
                 f"{kind} misses its bands: passed {passed} (frozen {plo}-{phi}), trial or better "
@@ -192,14 +204,50 @@ def kept(
     return f"kept for ladder {ladder[: judge_counted.MARK_SHOWN]}"
 
 
+def alone(rung: judge.Rung) -> dict[str, list[int]]:
+    """One rung asked of its own planted markets, the crash rung of its planted accounts: how many
+    it refused of those it must refuse, and passed of those it must pass, each [right, asked]."""
+    got = {"refuse": [0, 0], "pass": [0, 0]}
+    for world, frozen in judge.DOOR_COLUMNS[rung.name][1].items():
+        seeds = range(frozen.markets)
+        if rung.name == "crash":  #: the share of the fall taken is 1, as `proved` asks it
+            passed = judge_rung_crash.passes(world, seeds, 1.0)
+        else:
+            plant = (rung.asked or judge.PLANTED)[world]
+            passed = sum(rung.judge(judge.lived(plant, s), dict(rung.marks)) for s in seeds)
+        side = got["pass" if frozen.passes else "refuse"]
+        side[0] += passed if frozen.passes else frozen.markets - passed
+        side[1] += frozen.markets
+    return got
+
+
+def keep_rungs(data: Path, ladder: str) -> str:
+    """Every rung the board asks counted alone, in this process, and the rows put in place of the
+    old ones whole; nothing is kept when a ladder file was changed while they were counted."""
+    rows = [{"ladder": ladder, "rung": r.name, **alone(r)} for r in judge_board.BOARD_RUNGS]
+    if judge_counted.digest(judge_counted.files()) != ladder:
+        raise SystemExit("not kept: a file of the ladder changed while it was counted")
+    path = data / KEPT_RUNGS
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    return chr(10).join(json.dumps(row) for row in rows)
+
+
 def main(argv: list[str]) -> int:
-    """The deep count on every core (`measured`: on the seeds the bands were measured on, never
-    kept): each kind's counts told, each miss named, the count kept; exits 1 on any miss."""
-    if argv not in ([], ["measured"]):
-        raise SystemExit(f"python -m lab.judge_rates [measured], not {' '.join(argv)}")
+    """`rungs`: each rung counted alone and kept (`keep_rungs`). Else the deep count on every
+    core (`measured`: on seeds paper's bands were measured on, never kept): each kind's counts
+    told, each miss named, the count kept; exits 1 on any miss."""
+    if argv not in ([], ["measured"], ["rungs"]):
+        raise SystemExit(f"python -m lab.judge_rates [measured | rungs], not {' '.join(argv)}")
+    if argv == ["rungs"]:
+        said = keep_rungs(Path(os.environ["KESTREL2_DATA"]), judge_counted.mark())
+        sys.stdout.write(said + chr(10))
+        return 0
     seeds = range(PER_KIND) if argv else FRESH_SEEDS
     data = None if argv else Path(os.environ["KESTREL2_DATA"])  #: a count with no home is refused
     ladder = judge_counted.mark()
+    if data is not None:  #: first, so a night cut off later still has them
+        sys.stdout.write(keep_rungs(data, ladder) + chr(10))
     with ProcessPoolExecutor(mp_context=get_context("spawn")) as pool:
         finals = counted(seeds, mapper=lambda ask, jobs: pool.map(ask, jobs, chunksize=4))
     asked = tuple(answered("none", seeds[0]).said)  #: read off a planted answer, never listed

@@ -8,7 +8,9 @@ under the highest price since. It is known only once a message with it was DELIV
 rises only to a level 1% under the price (but for the very first look), by 1% or more. A buy never
 takes it away (22 Dec): only a split, or a buy at it or under it, begins it anew, and highs from
 before a buy then lift nothing. A sale asked for stands until it is made, a half or a third for its
-own day only. The desk never asks him to lower a stop. No broker, clock or file is asked here."""
+own day only. A take-profit reached lifts the stop by however little, and a stop of his under that
+level covers nothing. The desk never asks him to lower a stop. No broker, clock or file is asked
+here."""
 
 from __future__ import annotations
 
@@ -71,6 +73,15 @@ class Ask:
 
 
 @dataclass(frozen=True)
+class Hit:
+    """The price that reached a take-profit: of a look at its moment, or a daily bar's high."""
+
+    price: Decimal
+    day: date
+    at: datetime | None = None  #: None: the high of that day's bar
+
+
+@dataclass(frozen=True)
 class Seen:
     """A holding's whole state at one look; prices in the store's units."""
 
@@ -116,6 +127,7 @@ class Mind:
     base: Decimal = ZERO  #: the shares held at the first one, that a third is reckoned on
     ended: bool = False  #: the third take-profit was reached: the rest is to go
     ask: Ask | None = None
+    hit: Hit | None = None  #: what reached the last of `taken`; with none it does not stand
     order: Order | None = None  #: the last instruction he was told
     marks: tuple[str, ...] = ()  #: the standing troubles he was told of
     own: Decimal | None = None  #: his own highest stop when last looked at, and
@@ -195,9 +207,33 @@ def reached(plan: Plan, price: Decimal, now: Mind) -> int:
     return max(before, now.taken or 0, sum(price >= tp for tp in plan.tps))
 
 
-def bare(s: Seen, stop: Decimal) -> Decimal:
-    """The shares no pending stop of his covers at a level, within PER_CENT of it, or above."""
-    covered = sum((n for at, n in s.stops or () if at * (1 + PER_CENT) > stop), ZERO)
+def _lifted(s: Seen, now: Mind) -> Decimal:
+    """The level the take-profits reached lift its stop to, by its plan's rule; zero with none
+    reached. With no plan the first alone is known: what he paid."""
+    plan = s.plan
+    if isinstance(plan, str):
+        return tick(s.held.cost, s.held.unit) or ZERO if now.taken else ZERO
+    n = reached(plan, s.price, now)
+    lift = plan.lift(n) if n else ZERO
+    return tick(lift, s.held.unit) or ZERO
+
+
+def _floor(s: Seen, now: Mind, goal: Decimal) -> Decimal:
+    """The level under which a stop of his covers nothing: the lift, once the level asked for is at
+    it or over it."""
+    lift = _lifted(s, now)
+    return lift if lift <= goal else ZERO
+
+
+def covers(at: Decimal, goal: Decimal, floor: Decimal) -> bool:
+    """Whether a stop of his stands for a level: within PER_CENT of it or above, and not under the
+    floor."""
+    return at * (1 + PER_CENT) > goal and at >= floor
+
+
+def bare(s: Seen, stop: Decimal, floor: Decimal = ZERO) -> Decimal:
+    """The shares no pending stop of his covers at a level."""
+    covered = sum((n for at, n in s.stops or () if covers(at, stop, floor)), ZERO)
     left = s.held.shares - covered
     return left if left > PER_CENT * s.held.shares else ZERO
 
@@ -211,7 +247,15 @@ class _Look:
 
     def worked(self) -> tuple[Mind, Order, list[tuple[datetime, str]]]:
         """The look worked out, step by step: the mind, the one instruction, what happened."""
-        for step in (self.gapped, self.hit, self.levelled, self.asked, self.targets, self.kept):
+        for step in (
+            self.proved,
+            self.gapped,
+            self.hit,
+            self.levelled,
+            self.asked,
+            self.targets,
+            self.kept,
+        ):
             step()
         order = self.order()
         if order.kind is Kind.ALL:  #: no word of a call that ended beside one that stands
@@ -251,6 +295,62 @@ class _Look:
             now = replace(now, past=now.gap, gap=None)
         return replace(now, stop=None, out=False, sold=ZERO, trails=False, top=ZERO)
 
+    def proved(self) -> None:
+        """A count kept with no price behind it (RB-1147) is worked out again from the prices; what
+        was asked for on a level none reached is withdrawn. With no plan it cannot be told."""
+        s, now, plan = self.s, self.now, self.s.plan
+        if not now.taken or now.hit or isinstance(plan, str):
+            return
+        n = min(reached(plan, s.price, replace(now, taken=None)), now.taken)
+        if n < now.taken:
+            ask, ended = now.ask, now.ended and n == len(plan.tps)
+            part = ask is not None and ask.kind is not Kind.HALF
+            if part or now.ended and not ended:  #: a part, or all of it, was asked for
+                self.note(
+                    "A sale was asked for with no price at its take-profit: that is put right"
+                )
+            else:
+                self.note(f"Take-profit {now.taken} was counted with no price at it: put right")
+            if ask is not None and part:
+                least = ask.base * (3 - n) / 3
+                leaves = max(ask.leaves, least)
+                kind = _kind_of(s.held.shares - leaves, ask.base)
+                ask = replace(ask, kind=kind, leaves=leaves) if n else None
+            now = replace(now, taken=n, ask=ask, ended=ended)  #: the base stays: he may have sold
+            if self.now.ended and n:
+                now = self._still_due(now, n)
+        self.now = replace(now, hit=self._proof(n))
+
+    def _still_due(self, now: Mind, n: int) -> Mind:
+        """All was to go, and only `n` take-profits are proved: their thirds are still to be
+        sold, where he still holds them."""
+        s = self.s
+        base = now.base or s.held.shares
+        leaves = base * (3 - n) / 3
+        if s.held.shares <= leaves + PER_CENT * base:
+            return now
+        by = self._by(self._proof(n))
+        self.note(f"It did reach take-profit {n}{by}: that sale stands")
+        kind = _kind_of(s.held.shares - leaves, base)
+        return replace(now, base=base, ask=Ask(kind, leaves, base, s.until or s.day))
+
+    def _proof(self, n: int) -> Hit | None:
+        """What reached the n-th take-profit: the price of this look, else a bar since the buy."""
+        s, plan = self.s, self.s.plan
+        if not n or isinstance(plan, str):
+            return None
+        if s.price >= plan.tps[n - 1]:
+            return Hit(s.price, s.at.date(), s.at)
+        return Hit(*plan.hits[n - 1]) if len(plan.hits) >= n else None
+
+    def _by(self, hit: Hit | None) -> str:
+        """The words of what reached a take-profit."""
+        if hit is None:
+            return ""
+        if hit.at is None:
+            return f": the high of {hit.day:%a %d %b} was {shown(hit.price, self.unit)}"
+        return f": the price was {shown(hit.price, self.unit)} at {clock(hit.at)} UK"
+
     def gapped(self) -> None:
         """A newer gap up taken up: half is asked for on its own day, once."""
         s, now, gap = self.s, self.now, self.s.gap
@@ -277,15 +377,14 @@ class _Look:
         s, plan = self.s, self.s.plan
         if isinstance(plan, str):
             return None
-        hits = reached(plan, s.price, self.now)
-        lift = (ZERO, s.held.cost, plan.tps[0], plan.tps[1])[hits]
+        lift = _lifted(s, self.now)
         if self.now.order and lift * (1 + PER_CENT) > s.price:
             lift = ZERO
         return tick(max(plan.swing, lift), self.unit)
 
     def levelled(self) -> None:
-        """THE ONE STOP: raised by 1% or more to a level 1% under the price; after a gap up it
-        trails, and only a new high raises it, never a dip measured anew."""
+        """THE ONE STOP: raised by 1% or more, or by any amount when a take-profit lifts it, to a
+        level 1% under the price; after a gap up it trails, and only a new high raises it."""
         s, now, stop = self.s, self.now, self.now.stop
         if stop is None:
             self._begin()
@@ -297,7 +396,12 @@ class _Look:
         if trail is not None and not now.trails:
             self.note(FOLLOWS)
         now = replace(now, trails=trail is not None, top=now.high if room else now.top)
-        if to is not None and stop * (1 + PER_CENT) <= to <= s.price / (1 + PER_CENT):
+        lift = _lifted(s, now) if trail is None else ZERO
+        cap = s.price / (1 + PER_CENT)
+        if to is not None and to > cap and stop < lift <= cap:
+            to = lift  #: the daily stop is too near the price: the take-profit's lift still counts
+        due = to is not None and (stop * (1 + PER_CENT) <= to or stop < lift <= to)
+        if to is not None and due and to <= cap:
             now = replace(now, stop=to)
         self.now = now
 
@@ -354,23 +458,32 @@ class _Look:
         if isinstance(plan, str) or now.trails:
             return
         hits, was = reached(plan, s.price, now), now.taken
+        hit = self._proof(max(hits, was or 0)) or now.hit
         if was is None:  #: reached before the desk followed it, or before he bought: no sale
             was = hits
             if hits and not now.bought:
                 nth = ("first", "second", "third")[hits - 1]
-                self.note(f"It passed its {nth} take-profit before the desk followed it")
-        now = replace(now, taken=max(hits, was))
+                said = f"It passed its {nth} take-profit before the desk followed it"
+                self.note(said + self._by(hit))
+        now = replace(now, taken=max(hits, was), hit=hit)
         if hits > was:
-            self.note(f"It reached take-profit {hits}, {shown(plan.tps[hits - 1], self.unit)}")
+            level = shown(plan.tps[hits - 1], self.unit)
+            self.note(f"It reached take-profit {hits}, {level}{self._by(hit)}")
             half = now.ask is not None and now.ask.kind is Kind.HALF
             if hits == len(plan.tps):
                 now = replace(now, ended=True, ask=None)
             elif not half:
                 base, held = now.base or s.held.shares, s.held.shares
                 left = min(now.ask.leaves, held) if now.ask else held
-                leaves = max(left - (hits - was) * base / 3, ZERO)
-                kind = Kind.TWO if held - leaves > base / 2 else Kind.THIRD
-                now = replace(now, base=base, ask=Ask(kind, leaves, base, s.until or s.day))
+                #: never more than a third a take-profit, what he sold on a count since
+                #: withdrawn counted in
+                leaves = max(left - (hits - was) * base / 3, base * (3 - hits) / 3)
+                kind = _kind_of(held - leaves, base)
+                due: Ask | None = Ask(kind, leaves, base, s.until or s.day)
+                if held <= leaves + PER_CENT * base:
+                    due = None
+                    self.note("That part is sold already: no more of it is asked")
+                now = replace(now, base=base, ask=due)
         self.now = now
 
     def asked(self) -> None:
@@ -415,11 +528,12 @@ class _Look:
             return Order(Kind.LOOK, why="none")
         if s.stops is None:
             return Order(Kind.SET, held, goal, "unread", None)
-        left = bare(s, goal)
+        floor = _floor(s, now, goal)
+        left = bare(s, goal, floor)
         if not left:
             return Order(Kind.NOTHING)
-        lower = tuple(sorted(at for at, _ in s.stops if at * (1 + PER_CENT) <= goal))
-        stays = sum((n for at, n in s.stops if at * (1 + PER_CENT) > goal), ZERO)
+        lower = tuple(sorted(at for at, _ in s.stops if not covers(at, goal, floor)))
+        stays = sum((n for at, n in s.stops if covers(at, goal, floor)), ZERO)
         limits = self._limits() if stays + left + self._waiting() > held else ()
         return Order(Kind.SET, left, goal, "", lower, limits)
 
@@ -440,12 +554,17 @@ class _Look:
         return levels, self._limits()
 
 
+def _kind_of(part: Decimal, base: Decimal) -> Kind:
+    """A sale at a take-profit by its size: over half of what it was reckoned on is two thirds."""
+    return Kind.TWO if part > base / 2 else Kind.THIRD
+
+
 def _plan_anew(now: Mind) -> Mind:
     """The mind after a buy: a third asked for goes, half is half of what he holds now."""
     half = now.ask if now.ask and now.ask.kind is Kind.HALF else None
     if half and now.shares > half.base:
         half = replace(half, base=now.shares, leaves=now.shares / 2)
-    return replace(now, ask=half, taken=None, base=ZERO, ended=False, bought=True)
+    return replace(now, ask=half, taken=None, hit=None, base=ZERO, ended=False, bought=True)
 
 
 def _split(was: Mind, s: Seen) -> Mind:
@@ -461,6 +580,7 @@ def _split(was: Mind, s: Seen) -> Mind:
     now = replace(now, ask=ask, base=was.base * up, high=was.high / up, top=ZERO, to=s.at, owed=())
     now = replace(now, stop=None, out=False, sold=ZERO, trails=False, own=None, near=False)
     now = replace(now, keep=was.keep and tick(was.keep / up, h.unit))
+    now = replace(now, hit=was.hit and replace(was.hit, price=was.hit.price / up))
     return _plan_anew(now) if h.shares > was.shares * up * (1 + PER_CENT) else now
 
 
@@ -636,10 +756,11 @@ def _part(one: One, first: list[str], look: bool) -> list[str]:
         sale = [head, *first, f"sell by hand what {rest}"]
     left, goal = s.held.shares - o.shares, o.level or ZERO
     stays = () if first else tuple(s.stops or ())
-    good = sum((n for at, n in stays if at * (1 + PER_CENT) > goal), ZERO)
+    floor = _floor(s, one.mind, goal)
+    good = sum((n for at, n in stays if covers(at, goal, floor)), ZERO)
     if left - good <= PER_CENT * s.held.shares:
         return sale
-    low = " and ".join(shown(at, unit) for at, _ in sorted(stays) if at * (1 + PER_CENT) <= goal)
+    low = " and ".join(shown(at, unit) for at, _ in sorted(stays) if not covers(at, goal, floor))
     what = f"the {count(left - good)} " + ("no stop then covers" if good else "left")
     higher = ", or where yours was if that is higher" if o.cancel is None and not look else ""
     new = f"set a new stop yourself for {what}: the desk knows no level for it"

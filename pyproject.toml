@@ -39,6 +39,7 @@ python_version = "3.11"
 strict = true
 warn_unreachable = true
 files = ["desk", "lab", "tests", "check.py"]
+mypy_path = "$MYPY_CONFIG_FILE_DIR/tests/scenes"  # the unit tests' `rehearsal`, for one file alone
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

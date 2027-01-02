@@ -12,6 +12,7 @@ A faithful card's row is decided by `card_board.read`, as the board judged it, o
 prices. One the desk cannot trade as it was judged (`barred`) is refused by name."""
 
 import json
+import sqlite3
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime
@@ -32,6 +33,7 @@ from lab import (
     card_freeze,
     card_rows,
     judge_catalogue,
+    judge_facts,
     judge_final,
     judge_fresh,
     judge_inputs,
@@ -131,13 +133,28 @@ def _jumped(door: Door, fund: Line) -> tuple[str, Door]:
     return why, lambda asked: made if asked.symbol == line.symbol else door(asked)
 
 
+def _card_doubt(name: str, door: Door) -> Wait:
+    """A card's wait: on any such jump in a fund it holds or reads, for its decision cannot be
+    trusted; every other fund it may hold is kept."""
+    row = card_rows.one(name, card_rows.CARDS)
+    read = dict.fromkeys((card_board.MARKET, *row.lines, *row.reads))
+    funds = [card_board._listed(f) for f in read if f not in card_board._published()]
+    try:
+        found = {fund.symbol: why for fund in funds if (why := _jumped(door, fund)[0])}
+    except (LookupError, ValueError, OSError, sqlite3.Error) as lost:  #: its lines are kept
+        raise Late(f"{name}: no paper ticket, its prices cannot be read now: {lost}") from lost
+    kept = sorted(TWIN[f] for f in row.lines if found and f not in found and f in TWIN)
+    return Wait(next(iter(found.values()), ""), tuple(kept))
+
+
 def doubt(name: str, door: Door) -> Wait:
     """Whether a strategy of the board waits for a jump nobody checked: in a fund it holds or ever
     held, or in one it only reads, told by its decision being another with the jump taken out. It
     buys nothing, and what it would still hold without the jump is not sold; but a fund's own fall
-    never keeps that fund from its sale. A jump that moves none of its decisions stops nothing."""
+    never keeps that fund from its sale. A jump that moves none of its decisions stops nothing.
+    A card's row is told by `_card_doubt`."""
     if name in card_board.names():
-        return Wait("", ())
+        return _card_doubt(name, door)
     funds, tries, whole = jb.funds(), list[tuple[set[str], str, Door]](), door
     for fund in funds:
         why, without = _jumped(door, fund)
@@ -236,7 +253,7 @@ def _stopped(root: Path, strategy: str) -> str | None:
     return "the last pre-flight is NO-GO" if ": NO-GO" in newest[:NO_GO_WITHIN] else None
 
 
-def _keep(root: Path, made: Sequence[orders.Order], tier: dict[str, str]) -> None:
+def _keep(root: Path, made: Sequence[orders.Order], tier: Mapping[str, object]) -> None:
     """Add each order to the tickets kept in `root`, with its tier; one already there is left."""
     path = root / TICKETS
     kept: set[str] = set()
@@ -246,7 +263,7 @@ def _keep(root: Path, made: Sequence[orders.Order], tier: dict[str, str]) -> Non
     with path.open("a", encoding="utf-8") as out:
         for order in made:
             if order.order_id not in kept:
-                row = {"order": order.order_id, "shares": order.quantity} | tier
+                row = {"order": order.order_id, "shares": order.quantity, **tier}
                 out.write(json.dumps(row) + "\n")
 
 
@@ -275,7 +292,7 @@ def make(
         raise ValueError(
             f"{strategy}: no paper ticket, its newest answer from the board is no pass and no trial"
         )
-    if jumped := doubt(strategy, door).why:
+    if jumped := barred(strategy) or doubt(strategy, door).why:
         raise ValueError(f"{strategy}: no paper ticket, {jumped}")
     size = judge_final.judged_size(data / judge_final.VERDICTS, strategy)
     if not size > 0:  #: never bigger than it was judged at, and never a size guessed (O738)
@@ -294,5 +311,6 @@ def make(
     )
     if not passed:
         made = tuple(replace(order, quantity=TRIAL_SHARES) for order in made)
-    _keep(root, made, {} if passed else {"tier": "paper trial"})
+    beside = judge_facts.mark(judge_facts.soak(strategy, data))
+    _keep(root, made, beside | ({} if passed else {"tier": "paper trial"}))
     return made

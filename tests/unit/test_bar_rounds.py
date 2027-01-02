@@ -195,16 +195,16 @@ def test_an_intraday_buy_is_refused_naming_its_index_line_when_that_line_is_park
 
 def test_a_zoo_buy_is_sized_on_the_zoos_own_holdings_never_the_desks(tmp_path: Path) -> None:
     desk, at = _desk(tmp_path)[0], venues.hours("LSE", MON.date()).open
-    full = {s: 1 for s in ("A1", "B2", "C3", "D4", "E5")}  # the desk's five: no zoo fill names one
+    full = {f"A{n}": 1 for n in range(20)}  # the desk's twenty: no zoo fill names one
     buy = intraday.IntradayDecision("zoo_flip", "VUAG", at, Action.BUY)
     zoo = bar_rounds._order(
         desk, ZOO_ROOM, buy, YARDSTICK, "1-zoo_flip-VUAG-0805B", Decimal(40), full
     )
-    assert isinstance(zoo, Order)  # 23 Nov: 133 zoo buys refused "5 holdings already" (book.side)
+    assert isinstance(zoo, Order)  # 23 Nov: 133 zoo buys refused "holdings already" (book.side)
     mine = bar_rounds._order(
         desk, desk.room, buy, YARDSTICK, "1-flip-VUAG-0805B", Decimal(40), full
     )
-    assert isinstance(mine, str) and "5 holdings already" in mine  # the desk's own cap holds
+    assert isinstance(mine, str) and "20 holdings already" in mine  # the desk's own cap holds
 
 
 def test_a_zoo_rules_intraday_buy_of_a_line_the_desk_holds_is_never_refused_as_held_already(
@@ -269,7 +269,11 @@ def test_a_dear_zoo_buy_is_judged_by_the_zoo_day_and_its_total_never_passes_the_
         bar_rounds._order(desk, ZOO_DAY, buy, YARDSTICK, "1-zoo_flip-VUAG-0805B", dear, {}), Order
     )
     monkeypatch.setattr(intraday, "ZOO_RULES", {"zoo_flip": _Flip})
-    monkeypatch.setattr(bar_rounds, "_latest", lambda *_: {"VUAG": [Mock(close=dear)]})
+    monkeypatch.setattr(
+        bar_rounds,
+        "_latest",
+        lambda *_: {"VUAG": [Mock(close=dear, start=at - timedelta(minutes=5))]},
+    )
     monkeypatch.setattr(intraday, "today", lambda *_: [buy])
     monkeypatch.setattr(day, "_zoo_full", lambda *_: "over the zoo's pounds")
     sent = Mock()
@@ -285,7 +289,7 @@ def test_rounds_send_the_cap_each_round_until_all_twenty_are_sent_at_any_cap(
     desk, at = replace(_desk(tmp_path)[0], zoo=True), venues.hours("LSE", MON.date()).open
     lines = tuple(replace(YARDSTICK, symbol=f"Z{i}") for i in range(20))
     placed: list[str] = []  # R-RUNNER-507: 20 zoo buys at one bar, each waiting up to 120 s
-    candle = Mock(close=Decimal(40))
+    candle = Mock(close=Decimal(40), start=at - timedelta(minutes=5))
     monkeypatch.setattr(intraday, "ZOO_RULES", {"zoo_flip": _Flip})
     monkeypatch.setattr(intraday, "zoo_lines", lambda: lines)
     monkeypatch.setattr(bar_rounds, "_latest", lambda *_: {ln.symbol: [candle] for ln in lines})
@@ -336,7 +340,7 @@ def test_an_intraday_buy_on_a_line_with_no_rate_today_is_refused_by_name_and_the
     buys = [intraday.IntradayDecision("zoo_flip", s, at, Action.BUY) for s in ("Z", "VUAG")]
     monkeypatch.setattr(intraday, "ZOO_RULES", {"zoo_flip": _Flip})
     monkeypatch.setattr(intraday, "zoo_lines", lambda: (usd, YARDSTICK))
-    bar = [Mock(close=Decimal(40))]
+    bar = [Mock(close=Decimal(40), start=at - timedelta(minutes=5))]
     monkeypatch.setattr(bar_rounds, "_latest", lambda *_: dict.fromkeys(("Z", "VUAG"), bar))
     monkeypatch.setattr(intraday, "today", lambda *_: buys)
     monkeypatch.setattr(day, "_send", sent)
@@ -354,7 +358,8 @@ def test_an_intraday_buy_correlated_past_the_cap_with_a_held_line_is_refused(
     kill.drill(tmp_path, at)
     book._record(tmp_path, [Fill("i.1", "20261113-flip-IITU", "IITU", 5, Decimal(40), MON.date())])
     buy = intraday.IntradayDecision("flip", "VUAG", at, Action.BUY)
-    monkeypatch.setattr(bar_rounds, "_latest", lambda *_: {"VUAG": [Mock(close=Decimal(40))]})
+    ended = Mock(close=Decimal(40), start=at - timedelta(minutes=5))
+    monkeypatch.setattr(bar_rounds, "_latest", lambda *_: {"VUAG": [ended]})
     monkeypatch.setattr(intraday, "today", lambda *_: [buy])
     broker = Pretend({YARDSTICK: [Bar(MON.date(), *(Decimal(40),) * 4, 1)]}, {})
     broker.open(MON.date())

@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from test_lab_judge_board import Built, _given, built  # noqa: F401 - the one board, built once
 
-from lab import judge, judge_catalogue_tries, known_answers
+from lab import judge, judge_rung_market, known_answers
 from lab import judge_board as jb
 from lab.judge_kept import Store
 
@@ -17,11 +17,10 @@ def test_the_board_asks_what_is_left_of_each_strategy_after_the_market(
 ) -> None:
     #: "strong" is one strong fund simply held: well past the shares, but past its own share of that
     #: fund it has nothing but its costs, so less than nothing is left
-    #: asked at real money's mark, 5% shared over every strategy tried (RB-1057)
-    least = judge_catalogue_tries.real_money()  #: the made-up four's own names are tries too
+    #: asked at real money's one fixed mark (O860)
     for name in ("strong", "chance", "idle"):
         mark = built.rows[name].partition("market no (left ")[2].partition(")")[0]
-        assert least <= float(mark) < least + 0.01, name
+        assert float(mark) == judge_rung_market.REAL_MONEY == 3.0, name
 
 
 def test_a_planted_strategy_is_counted_at_the_mark_the_desk_asks_a_real_one(
@@ -43,7 +42,7 @@ def test_a_planted_strategy_is_counted_at_the_mark_the_desk_asks_a_real_one(
         jb.asked_whole("planted", closes, days)
     with pytest.raises(jb.Hung):
         known_answers.ask(known_answers.Prices(closes, days), 3.16, ("no-skill", 0))
-    assert asked == [judge_catalogue_tries.real_money()] * 2
+    assert asked == [judge_rung_market.REAL_MONEY] * 2
 
 
 @pytest.fixture

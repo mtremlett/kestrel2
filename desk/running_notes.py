@@ -25,8 +25,14 @@ ORDERS, RECOVERED, UNCLEAN, TROUBLE = "orders {}", "recovered", "unclean", "trou
 ONCE = (UNCLEAN, TROUBLE)  #: told once a day, the first: of a failure, the first of its kind
 ZOO_NOTE = "zoo"  #: the name the zoo's notes are kept under: told in the hourly message alone
 MACHINERY = "MACHINERY TEST, NOT EVIDENCE OF AN EDGE"  #: said of every zoo order, never a verdict
+SOAK_ON = "intraday-soak-on-paper"  #: this file in the desk's root: the intraday soak runs
 Rules = Mapping[str, Callable[[], intraday.IntradayRule]]
 Saved = tuple[Mapping[Line, Sequence[Bar]], Collection[str]]  #: bars by line; who is parked
+
+
+def soaking(root: Path, rules: Rules) -> Rules:
+    """The rules given, and the intraday soak's machinery tests if its own switch is on."""
+    return {**rules, **intraday.ZOO_RULES} if (root / SOAK_ON).exists() else rules
 
 
 @dataclass(frozen=True)

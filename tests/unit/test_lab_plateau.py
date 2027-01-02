@@ -51,7 +51,9 @@ def _verdict(edge: str, rule: str = "r", symbol: str = "VUSA", days: Days = (0, 
         Priced(Trade(DAY, DAY), 1, Decimal(1), 1 + g, FREE, (DAY, DAY), None) for g in gains
     )
     start, end = (DAY + timedelta(days=n) for n in days)
-    return rung.verdict(Key(Cell(rule, line_of(symbol), start, end), "code", "data"), priced)
+    cell_of = Cell("planted", line_of(symbol), start, end)  #: no author's figure waits on it
+    made = rung.verdict(Key(cell_of, "code", "data"), priced)
+    return replace(made, key=replace(made.key, cell=replace(cell_of, strategy=rule)))
 
 
 def _surface(edge: Edge | str, *axes: tuple[int, ...]) -> dict[Setting, Verdict]:

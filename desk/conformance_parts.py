@@ -10,21 +10,22 @@ import re
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Protocol, cast
 
+from desk import bar_rounds, book, day, keeper, listing, order_times, paper, venues
 from desk import bars as hot_bars
-from desk import book, day, keeper, listing, order_times, paper, venues
 from desk.book_parts2 import swap
 from desk.broker import Broker, Crash, Disconnected, Fill, Pretend, Restopping
 from desk.command import CAPITAL
 from desk.command import ROOT as DESK
+from desk.conformance_tape import ROTA_FROM
 from desk.halt import Blocker, Stopped
 from desk.lines import LINES, REFERENCE, Line
-from desk.orders import Order, Refused, Sale, Settings, order_id_of, size
+from desk.orders import Aged, Order, Refused, Sale, Settings, _stale, order_id_of, size
 from desk.placing_parts import OVER, cancel
 from desk.running_notes import DAY
 from desk.store import Bar
@@ -43,7 +44,7 @@ SKIPPED = "SKIPPED, the link dropped: "  #: a step cut short by link news
 NO_FILL, NO_FILL_UNTRIED = "no fill", "not tried: no fill"  #: a buy left unfilled, its sale
 FIRST, SALE = "a market buy at the open, its stop resting", "a sale, the stop cancelled first"
 ZOO, MOVED = "a zoo buy under its stop", "its stop moved, then the share sold"
-UNFILLED_LIMIT = "a limit that cannot fill, cancelled and seen gone"  #: a seed's own step
+UNFILLED_LIMIT = "a limit that cannot fill, cancelled and seen gone"  #: slot 4
 RESTORED = "a stop gone missing, put back by the desk's own recovery"
 NEEDS = {
     RESTORED: FIRST,
@@ -59,8 +60,8 @@ SILENCE_AT = " (the broker did not answer in time; the question was '{}', on {})
 BARE = "STAND UNDER NO STOP"
 PUT_BACK = "nothing to put back"  #: what the last step answers when it found the account as it was
 
-#: the refusal, then each buy and the step that needs its fill
-DEFAULT_DRAW: tuple[int, ...] = (0, 1, 1, 1, 2, 2, 3, 3)
+DEFAULT_DRAW: tuple[int, ...] = (0, 1, 1, 1, 2, 2, 3, 3)  #: the refusal, each buy and its step
+CANCEL_DRAW = (*DEFAULT_DRAW[:-2], 4, 3, 3)  #: from ROTA_FROM the limit is cancelled too (RB-1115)
 
 
 @dataclass(frozen=True)
@@ -81,6 +82,56 @@ class Plan:
     rates: Mapping[str, Decimal] = field(default_factory=dict)  #: pounds per unit it was sized with
 
 
+#: seconds between two reads of the store for a newer price, and the most a run waits in all: one
+#: round of the desk's watch, and less than the minutes before a desk round in which
+#: no run begins (conformance_tape.LEAD), so its waiting alone never carries a run into one
+POLL, PATIENCE = 5, 300
+
+
+@dataclass
+class Fresh:
+    """How old a run's prices are (RB-888): the run's clock, what lets seconds pass, the store's
+    home, and the seconds the run may still wait, its later buys out of the same ones."""
+
+    clock: Callable[[], datetime]
+    wait: Callable[[float], None]
+    home: Path
+    left: int = PATIENCE
+
+    def read(self, line: Line) -> tuple[Decimal, Aged]:
+        """The line's price now and its age, as the desk's rounds read them: never a bar forming."""
+        now = self.clock()
+        prices, ages = bar_rounds._live(self.home / keeper.HOT, [line], now)
+        if line.symbol not in prices:
+            raise Unpriced(f"{line.symbol}: the store holds no price of today, {now.date()}")
+        return prices[line.symbol], ages[line.symbol]
+
+    def waited(self, line: Line) -> bool:
+        """Returns once the line's price is one the gate takes, or no waiting time is left, and
+        whether it waited at all."""
+        before = self.left
+        while self.left > 0 and _old(line, self.read(line)[1]):
+            self.wait(POLL)
+            self.left -= POLL
+        return self.left < before
+
+    def priced(self, order: Order) -> Order:
+        """The buy on the store's price of this moment, told its age; its stop is the plan's."""
+        price, aged = self.read(order.line)
+        limit = None if order.limit is None else _never(price)
+        return replace(order, market=price, aged=aged, limit=limit)
+
+
+def _old(line: Line, aged: Aged | None) -> str | None:
+    """The gate's own words (orders._stale) for a price it would call stale, else None."""
+    return _stale(Sale("a buy of the run", line, 1), *(aged or (None, None)))
+
+
+def _never(price: Decimal) -> Decimal:
+    """Half the market: a buy's limit there cannot fill."""
+    return (price / 2).quantize(Decimal("0.01"))
+
+
 @dataclass(frozen=True)
 class Side:
     """One broker a run trades at, on a record of its own, and its two doors."""
@@ -90,6 +141,8 @@ class Side:
     check: Callable[[], Sequence[str] | None]  #: the day's check, run now: what it names
     fall: Fall
     out: frozenset[str] = frozenset()  #: lines sat out: a leftover whose sale went unfilled
+    door: paper.Door | None = None  #: whom a listing is asked as
+    fresh: Fresh | None = None  #: none (the pretend's run, a drill): a buy goes as it was planned
 
 
 class Recovering(Restopping, Protocol):
@@ -319,16 +372,24 @@ def _sold(root: Path, broker: Broker, door: paper.Door, order: Sale, now: dateti
     if sold.filled or left <= 0:
         return said
     try:
-        at = _live(line, now.date(), root.parent) * RETRY_UNDER
+        retry = _retry(root, door, order, left, now, f"conf8{line.venue.lower()}lmt{now:%H%M}")
     except Unpriced as e:
         return [*said, f"{line.symbol}: no limit sale tried, {e}"]
-    listed = listing.kept(root.parent, now, [line], door).get(line.symbol)
+    return [*said, _said(retry, book.send(root, broker, retry, ROOM))]
+
+
+def _retry(
+    root: Path, door: paper.Door | None, order: Sale, left: int, now: datetime, name: str
+) -> Sale:
+    """An unfilled sale's one limit retry: the shares still held, never more than it asked."""
+    line = order.line
+    at = _live(line, now.date(), root.parent) * RETRY_UNDER
+    #: no door, no broker to ask (the pretend's run): the price goes as it is
+    listed = listing.kept(root.parent, now, [line], door).get(line.symbol) if door else None
     if isinstance(listed, listing.Listing):
         at = listed.floor(at) / listed.magnifier
-    name = _named(line, now.date(), f"conf8{line.venue.lower()}lmt{now:%H%M}")
-    retry = replace(order, order_id=order_id_of(name), quantity=min(left, order.quantity))
-    retry = replace(retry, limit=at)
-    return [*said, _said(retry, book.send(root, broker, retry, ROOM))]
+    ref = order_id_of(_named(line, now.date(), name))
+    return replace(order, order_id=ref, quantity=min(left, order.quantity), limit=at)
 
 
 def _said(order: Sale, sold: book.Sent) -> str:
@@ -365,6 +426,14 @@ class Unpriced(Refused):
     """A line with no price of today: left out; every line so, the run does nothing (O380)."""
 
 
+class Old(Unpriced):
+    """A line whose newest price the gate would call stale."""
+
+    def __init__(self, line: Line, words: str) -> None:
+        super().__init__(words)
+        self.line = line
+
+
 def _live(line: Line, today: date, home: Path) -> Decimal:
     """The latest price the store holds of today's session (its last five-minute bar), the live
     price orders.size takes as its market; none held, the line is refused: a stop sized from an
@@ -379,30 +448,45 @@ def _live(line: Line, today: date, home: Path) -> Decimal:
     return today_bars[-1].close
 
 
-def _drawable(line: Line, today: date, fx: Decimal, home: Path) -> tuple[Bar, Decimal]:
+Found = tuple[Bar, Decimal, Aged | None]  #: a line's last bar, its live price, that one's age
+
+
+def _drawable(line: Line, today: date, fx: Decimal, home: Path, fresh: Fresh | None) -> Found:
     """A line's bar of the session before and its live price, once the desk's own sizer has
     sized a buy of it: a line with no price of today, or trading at or under the stop sized from
-    its last close (or whose share outgrows its room), is refused here, never drawn."""
-    bar, live = _last(line, today, home), _live(line, today, home)
+    its last close (or whose share outgrows its room), is refused here, never drawn. One whose
+    price is old stands unsized while it may be waited on, and is refused once it may not."""
+    bar = _last(line, today, home)
+    live, aged = (_live(line, today, home), None) if fresh is None else fresh.read(line)
+    if fresh and (words := _old(line, aged)):
+        if fresh.left > 0:
+            return bar, live, aged
+        raise Old(line, words)
     size(_named(line, today, "conf"), line, bar.close, fx, ROOM, {}, live)
-    return bar, live
+    return bar, live, aged
 
 
 def _found(
-    lines: Sequence[Line], today: date, fx: Mapping[str, Decimal], home: Path
-) -> dict[Line, tuple[Bar, Decimal]]:
+    lines: Sequence[Line],
+    today: date,
+    fx: Mapping[str, Decimal],
+    home: Path,
+    fresh: Fresh | None,
+) -> dict[Line, Found]:
     """Each line the plan can use, with its bar of the session before and its live price; a line
-    left out is the plan made of the rest, and none left raises the first fault."""
-    found, gaps = dict[Line, tuple[Bar, Decimal]](), list[Barless | Refused]()
+    left out is the plan made of the rest, and none left raises the first fault, or, where an old
+    price is among them, every line's: an old price is always named."""
+    found, gaps = dict[Line, Found](), list[Barless | Refused]()
     for each in lines:  #: a line left out is the plan made of the rest
         try:
-            found[each] = _drawable(each, today, fx[each.currency], home)
+            found[each] = _drawable(each, today, fx[each.currency], home, fresh)
         except (Barless, Refused) as e:
             gaps.append(e)
     if not found:  #: any fault but an outage of today's prices is the run's, whatever the order
         faults = [gap for gap in gaps if not isinstance(gap, Unpriced)]
         none = Unpriced(f"no line has a price of today: {'; '.join(map(str, gaps))}")
-        raise faults[0] if faults else none
+        old = any(isinstance(gap, Old) for gap in gaps)
+        raise faults[0] if faults and not old else none
     return found
 
 
@@ -419,6 +503,29 @@ def _draw(rng: random.Random) -> tuple[tuple[int, ...], int]:
     return (*slots, 3, 3), moves
 
 
+def _turn(bars: Mapping[Line, Bar], fx: Mapping[str, Decimal], today: date) -> Line:
+    """The session's line, by a written rota of the market's sessions, never by chance: of the
+    plain lines the one that traded the most money, the dearest share in pounds, the cheapest,
+    a dollar-priced one where pound-priced ones are listed too, and the geared line that traded
+    the most (RB-1115). No line of a turn's kind, or before the rota: the busiest."""
+
+    def money(x: Line) -> Decimal:
+        return bars[x].close * bars[x].volume * fx[x.currency]
+
+    def price(x: Line) -> Decimal:
+        return bars[x].close * fx[x.currency]
+
+    plain = [x for x in bars if x.leverage == 1] or list(bars)
+    geared = [x for x in bars if x.leverage > 1]
+    busiest = max(plain, key=money)
+    dollar = [x for x in plain if x.currency == "USD"]
+    other = max(dollar, key=money) if dollar else busiest  #: all dollar: that is the busiest
+    turns = [busiest, max(plain, key=price), min(plain, key=price), other]
+    turns.append(max(geared, key=money) if geared else busiest)
+    held = venues.sessions(busiest.venue, ROTA_FROM, today)
+    return turns[max(len(held) - 1, 0) % len(turns)]
+
+
 def plan(
     lines: Sequence[Line],
     refused: Line,
@@ -427,47 +534,63 @@ def plan(
     stamp: str,
     home: Path,
     seed: int | None = None,
+    fresh: Fresh | None = None,
 ) -> Plan:
-    """The run's orders: on the line given that traded the most money in its last session (or,
-    given a seed, the line that seed draws of them, the same line for the same seed and lines),
+    """The run's orders: on the line given whose turn the session is (_turn) (or, given a seed,
+    the line that seed draws of them, the same line for the same seed and lines),
     sized at its close by the desk's own sizer (a line with no bar of the session before, or one
     with no price of today or one the sizer refuses (trading under its stop) is left out; none left,
     the first refusal that is no outage is raised, or every line's when none has a price of today);
     and one share of the line to be refused. Every order id carries the stamp: book.send answers an
     id the broker already knows from the broker's word of it, so a second run of a day on the
-    first's ids would send nothing."""
+    first's ids would send nothing. Given the run's clock (fresh), each buy tells its price's age,
+    and a drawn line whose price is old is raised (Old) while it may still be waited on."""
     if not lines:
         raise ValueError("the broker lists no plain line of the market for the run to trade")
-    found = _found(lines, today, fx, home)
-    bars = {line: bar for line, (bar, _) in found.items()}
-    line = max(bars, key=lambda line: bars[line].close * bars[line].volume * fx[line.currency])
+    found = _found(lines, today, fx, home, fresh)
+    bars = {line: bar for line, (bar, _, _) in found.items()}
+    line = _turn(bars, fx, today)
     rng = random.Random(seed)  # noqa: S311 - a drawn line and order, no secret
-    if seed is not None:  #: a soak's round, drawn so the rounds reach every plain line
+    if seed is not None:  #: a soak's round, drawn so the rounds reach every line
         line = rng.choice(sorted(bars, key=lambda line: line.symbol))
-    draw, moves = _draw(rng) if seed is not None else (DEFAULT_DRAW, 1)
+    _, live, aged = found[line]
+    if words := _old(line, aged):
+        raise Old(line, words)
+    draw, moves = (
+        _draw(rng) if seed is not None else (DEFAULT_DRAW if today < ROTA_FROM else CANCEL_DRAW, 1)
+    )
     its = line.venue.lower() + stamp  #: each run names its orders its own: the refusal's too
 
     def sized(name: str) -> Order:
         decision = _named(line, today, name + its)
-        return size(decision, line, bars[line].close, fx[line.currency], ROOM, {}, found[line][1])
+        order = size(decision, line, bars[line].close, fx[line.currency], ROOM, {}, live)
+        return replace(order, quantity=1, aged=aged)
 
-    first = replace(sized("conf1"), quantity=1)  #: ONE SHARE each, never the desk's size (O661)
+    first = sized("conf1")  #: ONE SHARE each, never the desk's size (O661)
     named = _named(line, today, f"conf2{its}")
     sale = Sale(order_id_of(named), line, 1, session=named.day)
     refusal = _named(refused, today, "conf0" + its)
     gone = _named(line, today, f"zoo_conf5{its}")
     zoo_sale = Sale(order_id_of(gone), line, 1, session=gone.day)
-    zoo = replace(sized("zoo_conf4"), quantity=1)
-    second = replace(sized("conf3"), quantity=1)
-    never = (found[line][1] / 2).quantize(Decimal("0.01"))  #: half the market: it cannot fill
-    rest = replace(sized("conf6"), quantity=1, limit=never) if 4 in draw else None
+    zoo = sized("zoo_conf4")
+    second = sized("conf3")
+    rest = replace(sized("conf6"), limit=_never(live)) if 4 in draw else None
     return Plan(today, refusal, first, sale, second, stamp, zoo, zoo_sale, draw, moves, rest, fx)
 
 
 def _send(side: Side, order: Order | Sale) -> str:
-    """An order through the desk's send path, only on a clean check; and its answer."""
-    if found := side.check():
+    """An order through the desk's send path, only on a clean check; and its answer. A buy goes
+    on the store's price of that moment, an old one waited on first; still old, the gate refuses."""
+    fresh = side.fresh if isinstance(order, Order) else None
+    if fresh:
+        fresh.waited(order.line)
+    found = side.check()
+    while fresh and not found and fresh.waited(order.line):  #: the check took its own seconds
+        found = side.check()
+    if found:
         raise Refused(f"{order.order_id}: not sent, the day's check named: {'; '.join(found)}")
+    if fresh and isinstance(order, Order):
+        order = fresh.priced(order)
     sent = book.send(side.root, side.broker, order, ROOM)
     done = f"{order.order_id}: {sent.filled} of {order.quantity} shares done"
     return done + f" ({sent.reason})" * bool(sent.reason)
@@ -568,9 +691,8 @@ def _leave(side: Side, run: Plan) -> str:
         line = lines.get(symbol)
         if line is None or line.venue != run.second.line.venue or symbol in side.out:
             continue  #: unknown, named below; the other market's, or sat out: left, named
-        name = _named(line, run.today, f"conf9{run.second.line.venue.lower()}{run.stamp}")
         try:
-            did.append(_send(side, Sale(order_id_of(name), line, shares, session=name.day)))
+            did += _closed_out(side, run, line, shares)
         except (Crash, TimeoutError, book.Alarm) as silent:
             side.broker.cancel()  #: the sale left working is pulled, a fill of it booked
             book.collect(side.root, side.broker)
@@ -589,9 +711,30 @@ def _leave(side: Side, run: Plan) -> str:
     if found or held or unsold or resting:
         raise ValueError(
             f"the account is not as found: the book holds {held}; the check: {found}; "
-            f"left working: {unsold}; stops still resting: {resting}"
+            f"left working: {unsold}; stops still resting: {resting}; done: {did}"
         )
     return "; ".join(did) or PUT_BACK
+
+
+def _closed_out(side: Side, run: Plan, line: Line, shares: int) -> list[str]:
+    """One line's closing sale, said; one that fills nothing is pulled and tried ONCE more as a
+    limit just under the line's last price (29 Dec 15:12: 2MU accepted, never filled)."""
+    venue = run.second.line.venue.lower()
+    name = _named(line, run.today, f"conf9{venue}{run.stamp}")
+    order = Sale(order_id_of(name), line, shares, session=name.day)
+    said = [_send(side, order)]
+    if book.positions(side.root).get(line.symbol, 0) < shares:
+        return said
+    side.broker.cancel()  #: never two sales of the same shares at work
+    book.collect(side.root, side.broker)
+    if (left := book.positions(side.root).get(line.symbol, 0)) <= 0:
+        return said
+    now = datetime.combine(run.today, time(12), UTC)  #: only its day is read
+    try:
+        retry = _retry(side.root, side.door, order, left, now, f"conf9{venue}lmt{run.stamp}")
+    except Unpriced as e:
+        return [*said, f"{line.symbol}: no limit sale tried, {e}"]
+    return [*said, _send(side, retry)]
 
 
 def _unstop(side: Side, venue: Collection[str]) -> list[str]:

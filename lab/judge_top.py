@@ -1,17 +1,18 @@
-"""judge_top - THE BEST FIVE OF EACH MARKET WEATHER, `python -m lab.judge_top` (RB-384, his 21 Dec
+"""judge_top - THE BEST FIVE OF EACH KIND OF WEATHER, `python -m lab.judge_top` (RB-384, his 21 Dec
 words in docs/DECISIONS.md): who is in, who entered or left since the last run, each one's rungs and
 figures, and its paper result so far.
 
-The weather is the desk's own first layer (`lab.weather.trend`: US shares over their
-200-day mean, or not, a day under the label known at the close before it). The weather now, which
-says whose turn it is, is read at the last finished session (`judge_fresh`); every figure stays on
-the board's own frozen prices. A strategy is ranked in a
-weather by its own luck figure there: its own daily book over that weather's days alone. Luck under
-its mark keeps nobody out, a figure at or under nothing does. `NEVER_WAIVED`: survival,
+The weather is one of the four kinds of `lab.weather.four_kinds` (US shares: high swing, else
+choppy, else up or down; a day under the label known at the close before it). The weather now,
+which says whose turn, is read at the last finished session (`judge_fresh`), and while it is
+warming it is nobody's; every figure stays on the board's own frozen prices. A strategy is ranked
+in a weather by its own luck figure there: its own daily book over that weather's days alone. Luck
+under its mark keeps nobody out, a figure at or under nothing does. `NEVER_WAIVED`: survival,
 crash and costs, and the market rung, for a strategy that only rides the market clears the other
 three (measured, DECISIONS); nor an UNPROVEN answer, one of another ladder, or one with a rung
 unanswered. Fewer than five eligible are fewer than five. Each run adds one row to `TOP_KEPT` with
-every strategy's figures or the reason it is out, and no row is ever changed. Nothing here sends."""
+every strategy's figures or the reason it is out, and no row is ever changed. The note ends with the
+rule sheets (`lab.rule_sheet`). Nothing here sends."""
 
 from __future__ import annotations
 
@@ -30,10 +31,10 @@ import numpy as np
 from desk import book
 from desk.command import ROOT
 from desk.lines import TAG, TRADED, Line
-from desk.orders import strategy_of
 from desk.store import Bar
 from lab import (
     card_board,
+    death_watch,
     history_bars,
     judge_board,
     judge_counted,
@@ -43,13 +44,14 @@ from lab import (
     judge_results,
     judge_strategies,
     judge_trial,
+    rule_sheet,
     weather,
 )
 from lab.judge_holdings import AT_MONTH_ENDS_TAIL, Holdings
 
 TOP_KEPT = Path("judge", "top_five.jsonl")  #: a row a run, under KESTREL2_DATA
 PLACES, NEAREST = 5, 10  #: the places a weather has; the strategies told as nearest to one
-WEATHERS = (weather.UP, weather.DOWN)
+WEATHERS = (weather.UP, weather.DOWN, weather.CHOPPY, weather.HIGH_SWING)
 NEVER_WAIVED = (
     "survival",
     "crash",
@@ -134,10 +136,10 @@ def rank(data: Path, door: Door, at: datetime, fresh: Door | None = None) -> dic
     out |= {name: form for name in out if name.endswith(AT_MONTH_ENDS_TAIL)}
     own = "a card's row trades its own funds and is not ranked among the ten kinds yet"
     out |= {name: own for name in card_board.names() & set(out)}
-    day, now, figures = ranked([n for n, why in out.items() if not why], door, weather.trend)
+    day, now, figures = ranked([n for n, why in out.items() if not why], door, weather.four_kinds)
     if fresh:
         shares = judge_board.funds()[0]
-        said = weather.trend(fresh(replace(shares, symbol=shares.symbol + TAG)))
+        said = weather.four_kinds(fresh(replace(shares, symbol=shares.symbol + TAG)))
         day = max(said)
         now = said[day]
     row = {
@@ -170,11 +172,9 @@ def on_trial(data: Path, day: date) -> tuple[str, ...]:
 
 def paper(root: Path, name: str) -> str:
     """The strategy's paper result so far on the desk's own ledger, after every cost."""
-    said = name.replace("-", " ")  #: as its order's id carries it
-    bought = [f for f in book.fills(root) if strategy_of(f.order_id) == said]
-    if not bought:
+    if not death_watch.filled(root, name):
         return "paper result: no fill yet"
-    trips = [t for t in book.round_trips(root, TRADED) if strategy_of(t.buy.order_id) == said]
+    trips = [t for t in book.round_trips(root, TRADED) if death_watch.own(t.buy.order_id, name)]
     made = sum((t.profit for t in trips), Decimal(0))
     return f"paper result: {made:+.2f} pounds after costs on {len(trips)} closed trades"
 
@@ -200,11 +200,19 @@ def _nearest(rows: Mapping[str, Mapping[str, Any]], out: Mapping[str, str]) -> l
     return told
 
 
+def short(places: Mapping[str, Sequence[str]]) -> str:
+    """How many kinds of weather hold fewer than `PLACES`, and what each of them still needs."""
+    needs = [f"{n} needs {PLACES - len(places[n])}" for n in WEATHERS if len(places[n]) < PLACES]
+    said = f"{len(needs)} of {len(WEATHERS)} kinds of weather short of five"
+    return f"{said}: {', '.join(needs)}" if needs else said
+
+
 def told(
     row: Mapping[str, Any], last: Mapping[str, Any], data: Path, root: Path
 ) -> tuple[str, ...]:
     """The nightly note: each weather's five, who came and went, then the nearest to a place."""
     rows, said = judge_results.newest(data), []
+    ladder = judge_counted.standing(data)
     for name in WEATHERS:
         now, was = row["in"][name], last.get("in", {}).get(name, [])
         here = "the weather now" if name == row["weather"] else "not the weather now"
@@ -212,19 +220,24 @@ def told(
         for who in now:
             figure = row["figures"][who][name]
             said.append(f"  {who}: own luck in {name} {figure:.2f}; {paper(root, who)}")
-            said.append(f"    {judge_results.line(rows[who])}")
+            said.append(f"    {judge_results.line(rows[who], ladder)}")
         said.append(f"  entered: {', '.join(n for n in now if n not in was) or 'none'}")
         said.append(f"  left: {', '.join(n for n in was if n not in now) or 'none'}")
-    head = f"BEST FIVE A WEATHER, prices to {row['day']}, one share a line, paper only"
-    head += judge_counted.standing(data).words()
+    head = f"BEST FIVE A WEATHER: {short(row['in'])}; prices to {row['day']}"
+    head += ", one share a line, paper only"
+    head += ladder.words()
     return head, *said, "NEAREST TO A PLACE:", *_nearest(rows, row["out"])
 
 
 def main(data: Path, door: Door, at: datetime, fresh: Door | None = None) -> int:
-    """Rank, keep the run and print the note."""
+    """Rank, keep the run and print the note, each paper trial beside its death lines."""
     last = (judge_final._rows(data / TOP_KEPT) or [{}])[-1]
     row = rank(data, door, at, fresh)
-    sys.stdout.write("\n".join(told(row, last, data, data / ROOT)) + "\n")
+    note = told(row, last, data, data / ROOT)
+    answered = judge_results.newest(data)
+    watched = death_watch.told(data / ROOT, answered, fresh or door)
+    sheets = rule_sheet.told(card_board.names() & set(answered))
+    sys.stdout.write("\n".join((*note, *watched, *sheets)) + "\n")
     return 0
 
 

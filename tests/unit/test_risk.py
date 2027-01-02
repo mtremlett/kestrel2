@@ -282,3 +282,55 @@ def test_a_book_back_inside_the_fall_limit_is_refused_a_buy_until_the_restart_ru
     ready = replace(waiting, restart=risk.Restart(20, above, average, cause_written=True))
     orders.gate(_buy("A"), TEN_K, {}, ready)
     orders.gate(_buy("A"), TEN_K, {}, _standing(fall=100))
+
+
+def test_buying_after_a_big_fall_is_at_half_size_until_sixty_days_have_passed_and_the_pot_is_up() -> (  # noqa: E501 - the check is named by the card
+    None
+):
+    """His 22 Dec rule: half size from the restart; full after 60 trading days with the pot up."""
+    began, half, whole = Decimal(180_000), Decimal("0.5"), Decimal(1)
+    cases = ((0, 1, half), (59, 1, half), (60, 1, whole), (60, 0, half), (200, 0, half),
+             (60, -1, half))  # fmt: skip
+    for days, up, share in cases:
+        got = risk.restart_size(days_since_restart=days, worth=began + up, restarted_at=began)
+        assert got == share, (days, up)
+    with pytest.raises(ValueError, match="days since"):
+        risk.restart_size(days_since_restart=-1, worth=began, restarted_at=began)
+
+
+def test_the_gate_refuses_a_buy_over_half_its_room_while_buying_is_new_after_a_big_fall() -> None:
+    """A line's room is 2,000 pounds of the 10,000, so half is 1,000: twenty shares at 50."""
+    line = _buy("A").line
+
+    def ask(shares: int, held: int, days: int, up: int) -> None:
+        back = risk.Resumed(days, TEN_K.capital + up, TEN_K.capital)
+        buy = replace(_buy("A"), quantity=shares)
+        orders.gate(buy, TEN_K, {"A": held} if held else {}, replace(_standing(), resumed=back))
+
+    ask(20, 0, 59, 1)
+    ask(10, 10, 59, 1)
+    for shares, held, days, up in ((21, 0, 59, 1), (11, 10, 59, 1), (21, 0, 60, 0)):
+        with pytest.raises(Refused, match="1000.0 pounds allowed .* after buying began again"):
+            ask(shares, held, days, up)
+    ask(21, 0, 60, 1)
+    orders.gate(replace(_buy("A"), quantity=21), TEN_K, {}, _standing())
+    behind = replace(_standing(), resumed=risk.Resumed(0, Decimal(1), TEN_K.capital))
+    orders.gate(Sale("s-A", line, 30), TEN_K, {"A": 30}, behind)
+
+
+def test_a_second_big_fall_inside_twelve_months_refuses_every_buy_until_he_signs() -> None:
+    first, second = date(2026, 3, 2), date(2027, 3, 1)
+    ready = risk.Restart(20, Decimal("5100"), Decimal("5000"), cause_written=True)
+    twice = replace(ready, falls=(first, second))
+    for unsigned in (None, date(2027, 2, 28)):
+        refused = risk.restart_refused(replace(twice, signed=unsigned))
+        assert refused is not None and "signature" in refused
+    signed = replace(twice, signed=second)
+    for allowed in (
+        signed,
+        replace(ready, falls=(first, date(2027, 3, 2))),
+        replace(ready, falls=(second,)),
+    ):
+        assert risk.restart_refused(allowed) is None
+    uncaused = risk.restart_refused(replace(signed, cause_written=False))
+    assert uncaused is not None and "cause" in uncaused
