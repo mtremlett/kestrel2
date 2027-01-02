@@ -57,6 +57,12 @@ from lab.worlds import YEAR
 #: -80, -70 and -30, -20, -10 are 10, 20, 30, added to the 3,146 before); stochastic RSI two
 #: lengths, RSI 7 to 21, buy 10, 20, 30, sell 70, 80, 90 and stochastic length 7 to 21 (2,025).
 _WILLIAMS_LEVELS = (*range(5, 16), 20, 30)
+#: RB-956: the MACD line over its signal in waves (`lab.search_waves`), a sparse neighbourhood
+MACD_SIGNAL_WAVES = {
+    "macd_signal_cross": {
+        "values": [[5, 7, 9, 12], [20, 30, 40, 60], [5, 7, 9, 12], [5, 25, 53, 101, 149, 201]]
+    },
+}
 WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
     "ema_cross": tuple((f, s) for f in range(5, 202) for s in range(f + 1, 202)),
     "roc": tuple((n, level) for n in range(1, 251) for level in range(21)),

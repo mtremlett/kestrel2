@@ -8,9 +8,11 @@ from itertools import product
 from pathlib import Path
 
 import numpy as np
+import pytest
+from numpy.typing import NDArray
 
 from desk.store import Bar
-from lab import cell, grid_search
+from lab import cell, grid, grid_search
 from lab.block_own_macd_signal import MacdSignal
 
 FAMILY = "macd_signal_cross"
@@ -33,7 +35,7 @@ def _bars(seed: int, days: int) -> tuple[Bar, ...]:
 
 def _slow(
     bars: tuple[Bar, ...], fast: int, slow: int, signal: int, trend: int
-) -> tuple[np.ndarray, np.ndarray]:
+) -> tuple[NDArray[np.bool_], NDArray[np.bool_]]:
     """His rule a bar at a time, the lines read by the lab's own signal-line block."""
     closes = [b.close for b in bars]
     over, under = MacdSignal(fast, slow, signal), MacdSignal(fast, slow, signal, down=True)
@@ -54,7 +56,9 @@ def _slow(
 def test_lab_grid_search_tries_his_macd_signal_lengths(tmp_path: Path) -> None:
     """Fast 5 to 12, signal 5 to 12, slow 20 to 60 by 5 and EMA 5 to 201 by 4, each a counted
     try; the fast engine's trades are the slow rule's, trade for trade, under each stop."""
-    his = set(product(range(5, 13), range(20, 61, 5), range(5, 13), range(5, 202, 4)))
+    his: set[tuple[int, ...]] = set(
+        product(range(5, 13), range(20, 61, 5), range(5, 13), range(5, 202, 4))
+    )
     listed = set(grid_search.WHOLE_RANGES.get(FAMILY, ()))
     assert listed == his, f"{len(his - listed)} of his MACD signal settings are never tried"
     bars = _bars(7, 900)
@@ -64,3 +68,10 @@ def test_lab_grid_search_tries_his_macd_signal_lengths(tmp_path: Path) -> None:
     slow = cell.under_stops(bars, [_slow(bars, *s) for s in settings])
     assert cell.family(FAMILY, bars, settings) == slow
     assert all(any(answer.values()) for answer in slow), "a setting made no trade to compare"
+    #: a steady climb, where the line meets its signal, and a high line after one step, where the
+    #: averages' own rounding is larger than the gap between line and signal
+    for closes in (range(1000, 301_000, 1000), [10_000_000] * 100 + [10_000_001] * 200):
+        made = enumerate(map(Decimal, closes))
+        hard = tuple(Bar(date(2010, 1, 4) + timedelta(n), c, c, c, c, 1) for n, c in made)
+        with pytest.raises(grid.TooClose):
+            grid.macd_signal_cross(grid.prices(hard), ((12, 25, 9, 201),))

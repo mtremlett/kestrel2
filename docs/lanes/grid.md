@@ -787,6 +787,9 @@ grid-week's restart, handed over again ("always go with recommended"): not done,
 to restart (27 Dec). Chosen: widths 1.5, 1.7, 2.0 (over two, which a wave cannot judge); sold on a
 close over the middle band; the first 120 bars are not skipped.
 
-### 2 Jan 2027 - the search tries his MACD signal lengths (RB-956, his "always go with recommended")
-Grid-week restart ruling (13 Nov, his "please always go with recommended"): not done by this lane. Options: restart here or runner ops. Taken: runner ops, the job and docs/PLAN.md being outside the claim.
-Options for the rule: zero cross (no signal length, so his lengths add nothing); MACD line over its signal (chosen, the one rule where his length acts). Sell on a bar under its signal, the lab's block's reading. Gap under a millionth of the currency is nothing (NO_GAP). Wave: sparse neighbourhood, 384 settings.
+### 2027-01-02 - the search tries his MACD signal lengths (RB-956)
+grid-week's restart, handed over again, his words "always go with recommended": not done, the job
+was removed and nothing is left to restart (27 Dec). Rule options: the zero cross (reads no signal
+line, so his lengths add nothing); the MACD line over its signal (chosen). Sold on a bar under the
+signal, as the lab's block reads it; a gap under NO_GAP is nothing; one too close to call is
+refused, whole prices or not. The wave takes a sparse neighbourhood of 384 settings.

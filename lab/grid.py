@@ -515,15 +515,6 @@ def _signal_lines(line: Floats, signal: Sequence[int]) -> Floats:
     return out
 
 
-#: The search in waves (`lab.search_waves`) of the MACD line over its signal: his fast 5 to 12,
-#: slow 20 to 60, signal 5 to 12 and EMA 5 to 201 by four, a sparse neighbourhood of each.
-MACD_SIGNAL_WAVES = {
-    "macd_signal_cross": {
-        "values": [[5, 7, 9, 12], [20, 30, 40, 60], [5, 7, 9, 12], [5, 25, 53, 101, 149, 201]]
-    },
-}
-
-
 def macd_signal_cross(p: Prices, settings: Sequence[tuple[int, ...]]) -> tuple[Bools, Bools]:
     """Enter as the MACD line (the `fast` average less the `slow`) goes over its `signal` line
     (the `signal`-bar average of the line) with the close over its `trend` average; stay until
@@ -537,9 +528,9 @@ def macd_signal_cross(p: Prices, settings: Sequence[tuple[int, ...]]) -> tuple[B
     signal = _signal_lines(line, [s for _, _, s, _ in settings])
     gap = line - signal
     thr = float(NO_GAP) * p.place
-    size = np.abs(line) + np.abs(signal) + thr
-    above = _sure(p, gap - thr, size, p.largest) > 0
-    below = _sure(p, gap + thr, size, p.largest) < 0
+    size = 2 * p.largest + thr  #: the two averages: rounding grows with them, not with the line
+    above = _sure(p, gap - thr, size, np.inf) > 0  #: averages are never exact, whole prices or not
+    below = _sure(p, gap + thr, size, np.inf) < 0
     known = ~np.isnan(gap)
     prior = np.c_[np.zeros(len(settings), dtype=np.bool_), known[:, :-1]]
     crossed = above & prior & ~np.c_[np.zeros((len(settings), 1), dtype=np.bool_), above[:, :-1]]

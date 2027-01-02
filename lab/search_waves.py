@@ -20,13 +20,13 @@ from typing import NamedTuple
 from desk import bars
 from desk.spans import Timed
 from desk.store import Bar
-from lab import grid, grid_bands_revert, grid_connors, grid_stoch_rsi, history_bars, universe
-from lab.grid_search import LEG, Priced, day_of
+from lab import grid_bands_revert, grid_connors, grid_stoch_rsi, history_bars, universe
+from lab.grid_search import LEG, MACD_SIGNAL_WAVES, Priced, day_of
 from lab.worlds import YEAR
 
 _TABLE = Path(__file__).with_suffix(".toml")
 _BESIDE_RULES = grid_connors.CONNORS_WAVES | grid_stoch_rsi.STOCHASTIC_WAVES
-_BESIDE_RULES |= grid_bands_revert.EMA_BAND_WAVES | grid.MACD_SIGNAL_WAVES
+_BESIDE_RULES |= grid_bands_revert.EMA_BAND_WAVES | MACD_SIGNAL_WAVES
 WAVES = tomllib.loads(_TABLE.read_text("utf-8")) | _BESIDE_RULES  # bounded: one table
 GRIDS = {f: tuple(map(tuple, wave["values"])) for f, wave in WAVES.items()}
 
