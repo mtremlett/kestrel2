@@ -1,4 +1,4 @@
-- [ ] **The evening collection also keeps fourteen free public series that listed strategies wait on: bitcoin's daily price, nine real exchange-rate indexes, Japan's ten-year yield, Brazil's and Mexico's dollar rates and Mexico's three-month rate** Part of RB-917.
+- [x] **The evening collection also keeps fourteen free public series that listed strategies wait on: bitcoin's daily price, nine real exchange-rate indexes, Japan's ten-year yield, Brazil's and Mexico's dollar rates and Mexico's three-month rate** Part of RB-917.
   Why: the plan page's data step for the QS strategies. Of the series its list marks not held or partly held, these are free on the economic service the desk already asks, with the key it already has.
   Must be true: each of the fourteen is asked whole on the first evening it is wanted and only its newest figures after, and is read back from the store like every other series.
   Seen failing: 1 January 2027, on main: none of the fourteen is asked.
