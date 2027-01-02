@@ -1,0 +1,10 @@
+- [ ] **The search tries his two volume-weighted average price families, with all five anchors** His backtest order of 2 January 2027 (the whole specification is in the notes, his-backtest-spec-2027-01-02). Sixth of eleven; called by the grind job.
+      Must be true: VWAP mean reversion: buy a close 0.2, 0.5, 1, 1.5 or 2 per cent under the session's volume-weighted average, sell at a close back on it. Anchored VWAP mean reversion: the same five distances with the average begun at the session, the week, the last swing high or low of 5, 10, 20, 30 or 40 bars, or the last earnings day: 65 settings. Each setting is a counted try under his three stops, equal bar for bar to the lab's slow rule where it has one. The session anchor is tried on bars under a day only, since on days it is the bar itself. An earnings day counts from the day after it was told; a line with none held is named and its earnings settings left out, never guessed. A bar with no volume adds nothing.
+      Seen failing: 2 January 2027: the fast engine has no volume-average family, so neither of the two on his list has ever been tried; the slow rule has four anchors and no earnings one. Told earnings days are held for two companies.
+      Done when: on made-up half-hour and daily bars every setting of both families gets the slow rule's trades; the earnings anchor starts the day after a planted earnings day; a line with no such day is named.
+      {id: grid-volume-average-families-with-five-anchors; outcome: ag; goal: AG; files: lab/grid_vwap.py, lab/cell.py, lab/grid_search.py, lab/search_waves.py, lab/pooled_sets.py, manifest/grid.toml, tests/unit/test_lab_grid_vwap.py, tests/unit/test_lab_grid_search.py, tests/unit/test_lab_search_waves.py, tests/unit/test_lab_pooled_sets.py; after: grid-no-setting-lost-to-one-close-call; evidence: his-2027-01-02; check: tests/unit/test_lab_grid_vwap.py::test_both_volume_average_families_answer_at_every_anchor_and_distance;
+      row: RB-611;
+      priority: normal;
+      risk: code;
+      size: L;
+      model: sonnet}

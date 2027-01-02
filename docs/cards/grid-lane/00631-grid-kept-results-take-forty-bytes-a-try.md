@@ -1,0 +1,10 @@
+- [ ] **The search keeps each try in at most 40 bytes, so a whole search fits on the disk** His backtest order of 2 January 2027 (the whole specification is in the notes, his-backtest-spec-2027-01-02). First of eleven; called by the grind job.
+      Must be true: every setting under every stop still leaves its own counted answer: the figures the judge, the wave report and the ticker page need for the years that pick and the later years apart (closed trades, their mean and spread, yearly gain, worst fall, Sharpe), or why it was refused. It takes at most 40 bytes a try on average. A try's trades are not kept; they are worked out again from the line's bars for the few settings shown or listed. Results kept in today's form are still read, still counted and never deleted or searched twice. A stopped run carries on, and a result cut short or for other prices is handled as now.
+      Seen failing: 2 January 2027: kept results take about 5,000 bytes a try, because every trade's prices are written out. 2.4 million tries fill 11.8 GB, and the PC's disk has 55 GB free. One pass of today's waves over every line and time frame is about 400 million tries, which is 2,000 GB.
+      Done when: on a made-up line the judge names the same find, with the same counts in each part of the years, from the small form as from the old; the file holds at most 40 bytes a try; an old file beside it still adds its tries.
+      {id: grid-kept-results-take-forty-bytes-a-try; outcome: ag; goal: AG; files: lab/grid_kept.py, lab/grid_search.py, lab/grid_judge.py, lab/search_waves.py, lab/ticker_page.py, lab/grid_queue.py, lab/grind.py, manifest/grid.toml, tests/unit/test_lab_grid_kept.py, tests/unit/test_lab_grid_search.py, tests/unit/test_lab_grid_judge.py, tests/unit/test_lab_grid_queue.py, tests/unit/test_lab_grind.py, tests/unit/test_lab_search_waves.py, tests/unit/test_lab_ticker_page.py; evidence: his-2027-01-02; check: tests/unit/test_lab_grid_kept.py::test_a_try_is_kept_in_forty_bytes_and_the_judge_names_the_same_find;
+      row: RB-611;
+      priority: high;
+      risk: code;
+      size: L;
+      model: opus}
