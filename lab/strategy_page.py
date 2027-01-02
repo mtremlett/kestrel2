@@ -17,7 +17,7 @@ from typing import Any
 from desk import ticket_answers
 from desk.command_names import ROOT
 from desk.strategy import STRATEGIES
-from lab import card_board, death_watch, judge_board, judge_results
+from lab import card_board, death_watch, judge_board, judge_results, ladder_limits
 from lab.verdict_parts import _keep
 
 PAGE = judge_results.RESULTS.with_name("strategies.md")
@@ -58,6 +58,7 @@ def main(env: Mapping[str, str]) -> int:
         f"Paper tickets: {tickets}. {handed.no_buys}".rstrip(),
         "Not covered: the rule sheets not yet coded. They are not in this repository.",
         "",
+        *ladder_limits.told(len(answers)),
     ]
     (data / PAGE).parent.mkdir(parents=True, exist_ok=True)
     _keep(data / PAGE, "\n".join(head + lines) + "\n")
