@@ -38,6 +38,34 @@ LIMITS = {
         "Eight in a hundred books of no skill reached a paper trial: 16 of 200, measured "
         "on 1 January 2027."
     ),
+    "own market": (
+        "Rules written for single shares were judged on a mix of 10 funds, so a refusal there "
+        "says little about the author's rule, as read on 1 January 2027."
+    ),
+    "setting picked": (
+        "A variant is judged as if its setting had been the only one tried, and one rule, the "
+        "50 and 200 day trend, stood on paper 3 times, as read on 1 January 2027."
+    ),
+    "marks moved": (
+        "The real-money mark was moved 2 times after results were on file, 2.97 to 3.97 to "
+        "3.0, and the gold at Christmas strategy's market answer went pass, fail, pass, as "
+        "read on 1 January 2027."
+    ),
+    "paper days": (
+        "60 days on paper cannot prove an edge: a true one of yearly Sharpe 1.0 shows a "
+        "figure of about 0.5 in them, measured 1 January 2027."
+    ),
+    "one cost table": (
+        "1 London table of costs prices every American fund too, as read on 1 January 2027."
+    ),
+    "worst years": (
+        "The worst stretch of years is kept beside an answer and votes on nothing, and 0 rows "
+        "show the years a rule was chosen on beside the years after, as read on 1 January 2027."
+    ),
+    "search tries": (
+        "The ladder does not count how many settings the grid search picked a find from: 0 of "
+        "them, as read on 1 January 2027."
+    ),
 }
 
 
