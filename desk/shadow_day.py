@@ -6,12 +6,14 @@ refusal as the day's record: what it could not do is named, never passed as done
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, date, datetime, time
 from pathlib import Path
 
 from desk import paper
 from desk.running import _drill
 from desk.running_notes import _note
+from desk.shadow_broker import Price, Rate, Shadow
 
 FOLDER, BOOK = "shadow", "book"  #: the shadow's folder under a root, and its book within it
 SHADOW_NOTE = "shadow day: the account was not read, the shadow's door never dials: {}"
@@ -33,3 +35,8 @@ def live(root: Path, on: date) -> Path:
     else:
         raise RuntimeError("the shadow desk's door read the paper account: it must never")
     return folder
+
+
+def broker(root: Path, price: Price, rate: Rate, clock: Callable[[], datetime]) -> Shadow:
+    """The shadow desk's own pretend broker, its record in the shadow's folder under `root`."""
+    return Shadow(root / FOLDER, price, rate, clock)
