@@ -239,20 +239,52 @@ def ticket_refused(file: DeathFile | None, strategy: str, day: date) -> str:
     return ""
 
 
-_Line = TypeVar("_Line", Deaths, CostLine, TurnoverLine, IndexLine)
+RANGE_SESSIONS = 60
+RANGE_TAIL = 0.05  #: one stretch in twenty falls under the range, and one in twenty rises over it
+
+
+@dataclass(frozen=True)
+class Range:
+    """What a strategy's own history predicts of so many sessions: the gain or loss one stretch in
+    twenty falls under, the one as many rise above, the day written. Told; it stops nothing."""
+
+    low: float
+    high: float
+    sessions: int
+    written: date
+
+
+def range_written(backtest: Sequence[float], on: date) -> Range:
+    """The range over every stretch of sixty sessions of a backtest's closes. ValueError on fewer
+    than twenty stretches, where one in twenty is none, or an account no gain can be read from."""
+    fewest = RANGE_SESSIONS + round(1 / RANGE_TAIL)
+    if len(backtest) < fewest:
+        raise ValueError(f"history too short: {len(backtest)} closes, {fewest} needed")
+    worth = np.array(backtest, dtype=float)
+    if not (np.isfinite(worth) & (worth > 0)).all():
+        raise ValueError("backtest has a close that is no positive number")
+    gains = worth[RANGE_SESSIONS:] / worth[:-RANGE_SESSIONS] - 1
+    low, high = np.quantile(gains, (RANGE_TAIL, 1 - RANGE_TAIL))
+    return Range(float(low), float(high), RANGE_SESSIONS, on)
+
+
+_Line = TypeVar("_Line", Deaths, CostLine, TurnoverLine, IndexLine, Range)
 DEATH_LINES_FILE = "death_lines.json"
 
 
 @dataclass(frozen=True)
 class Board:
-    """A strategy's four death lines, each carrying the day it was written, and its tickets' fall
-    line, None until made."""
+    """A strategy's four death lines, each carrying the day it was written, its tickets' fall line,
+    None until made, its predicted range, None where none was made with the lines, and its
+    tickets' range at one share a line, None until made."""
 
     fall: Deaths
     cost: CostLine
     turnover: TurnoverLine
     index: IndexLine
     ticket: Deaths | None = None
+    range: Range | None = None
+    ticket_range: Range | None = None
 
 
 def _stored(board: Board) -> dict[str, dict[str, object]]:
@@ -293,16 +325,24 @@ def kept(folder: Path, strategy: str) -> Board | None:
         _line(TurnoverLine, data["turnover"]),
         _line(IndexLine, data["index"]),
         _line(Deaths, data["ticket"]) if "ticket" in data else None,
+        _line(Range, data["range"]) if "range" in data else None,
+        _line(Range, data["ticket_range"]) if "ticket_range" in data else None,
     )
 
 
-def keep_ticket(folder: Path, strategy: str, line: Deaths) -> None:
-    """Keep the tickets' fall line beside the strategy's four, once: one kept is never
-    replaced."""
+def keep_ticket(folder: Path, strategy: str, line: Deaths | None, span: Range | None) -> None:
+    """Keep the tickets' fall line and range beside the strategy's four, each once: one kept is
+    never replaced, and one not made is not written."""
     path = folder / DEATH_LINES_FILE
     everything = _read(path)
-    if "ticket" not in everything[strategy]:
-        everything[strategy]["ticket"] = {**asdict(line), "written": line.written.isoformat()}
+    mine = everything[strategy]
+    new = {
+        name: {**asdict(made), "written": made.written.isoformat()}
+        for name, made in (("ticket", line), ("ticket_range", span))
+        if made is not None and name not in mine
+    }
+    if new:
+        mine.update(new)
         _keep(path, json.dumps(everything, indent=1, sort_keys=True))
 
 

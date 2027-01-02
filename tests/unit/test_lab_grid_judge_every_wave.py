@@ -25,7 +25,7 @@ def test_every_waves_kept_results_are_judged_and_a_find_is_listed_under_its_own_
     tmp_path: Path,
 ) -> None:
     """One file a wave, rate of change holding its whole neighbourhood, the others three
-    settings of theirs: none is refused, and the rate of change find is listed with its tries."""
+    settings of theirs: none is refused, and the rate of change find is listed with every try."""
     flat = Decimal(100)
     bars = [Bar(d, flat, flat, flat, flat, 1000) for d in _days(1500)]
     folder, path = tmp_path / "grind", tmp_path / grid_queue.WAITING_FILE
@@ -36,6 +36,7 @@ def test_every_waves_kept_results_are_judged_and_a_find_is_listed_under_its_own_
 
     assert grid_queue.judge_kept(folder, lambda _: bars, path) == {}
     found = [entry for entry in grid_queue.waiting(path) if entry.family == "roc"]
+    tries = len(search_waves.settings("roc")) + 3 * (len(search_waves.WAVES) - 1)
     assert [(e.line, e.timeframe, e.stop, e.tries) for e in found] == [
-        ("LSE-VUSA", "daily", "fixed", len(search_waves.settings("roc")))
+        ("LSE-VUSA", "daily", "fixed", tries)
     ]

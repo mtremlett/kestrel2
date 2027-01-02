@@ -76,6 +76,7 @@ _WRITTEN = {
     "bb_squeeze_breakout": ("10,1.5d 10,2d 10,2.5d 25,1.5d 25,2d 25,2.5d 40,1.5d 40,2d 40,2.5d"),
     "super_trend": ("7,2d 7,2.5d 7,3d 14,2d 14,2.5d 14,3d 21,2d 21,2.5d 21,3d"),
     "macd_zero_cross": ("5,20 5,40 5,60 9,20 9,40 9,60 12,20 12,40 12,60"),
+    "macd_signal_cross": ("5,20,5,5 5,40,9,53 9,25,7,101 9,50,12,149 12,30,5,201 12,60,12,201"),
     "cci_mean_revert": ("100,50 100,75 100,100 125,50 125,75 125,100 150,50 150,75 150,100"),
     "cci_trend": ("5,50 5,75 5,100 103,50 103,75 103,100 201,50 201,75 201,100"),
     "ema_distance_revert": ("5,0.5d 5,1d 5,1.5d 103,0.5d 103,1d 103,1.5d 201,0.5d 201,1d 201,1.5d"),
@@ -105,6 +106,9 @@ _WRITTEN = {
         "21,30,70,14"
     ),
     "mfi_revert": ("7,20,60 7,40,80 14,20,80 14,30,70 14,40,60 21,20,70 21,30,60 21,40,80"),
+    "bbands_ema_revert": (
+        "10,15,20 10,17,100 10,20,201 20,15,100 20,17,201 20,20,50 30,15,201 30,17,20 30,20,100"
+    ),
     "bbands_mean_revert": (
         "10,10,1,60 10,30,4,90 20,10,2,70 20,20,3,80 20,30,1,60 30,10,4,80 "
         "30,20,1,90 30,30,2,70 40,15,3,75 40,25,2,85"
@@ -154,6 +158,7 @@ POOLED_MARKS = {
     "bb_squeeze_breakout": "4605a535e2618267",
     "super_trend": "b8824c51d3a49eb7",
     "macd_zero_cross": "add1e84d89cfaaea",
+    "macd_signal_cross": "ecda7467ca829467",
     "cci_mean_revert": "4b1b0ebc71e11779",
     "cci_trend": "1431d4a947edbf72",
     "ema_distance_revert": "15bcb3ac3dc442f6",
@@ -172,6 +177,7 @@ POOLED_MARKS = {
     "stoch_rsi_two_lengths": "bcdd4fe9df911fef",
     "mfi_revert": "4e7dbb91f5b2157d",
     "bbands_mean_revert": "b97c3b57b9812b39",
+    "bbands_ema_revert": "e0ed00e933a24126",
 }
 
 

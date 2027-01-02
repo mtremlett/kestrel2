@@ -1,0 +1,44 @@
+card = "../kaufman/kaufman_golden_cross.toml"
+card_sha256 = "b1bab163ca1b97117c9938e0d42f7222156cccae3b94a27fc524cfb92fdcdf28"
+# Kaufman 6th ed., PDF page 332: the Golden Cross is "the point at which the 50-day average
+# crosses above the 200-day average", sold at the cross under. Plain averages of closes, no stop,
+# no filter. Ours, not his: long or cash; filled at the next open; dividends in.
+variant = "our SPY form of the Golden Cross, 50 over 200 days, long or cash, next open"
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "with_dividends"
+entry = "short_average_crosses_over"
+exit = "short_average_crosses_under"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { short = 50, long = 200 }, exit = { short = 50, long = 200 } }
+
+[[cases]] # ours: a day of 101 buys; as it leaves the 50 day average the short one is under
+before = { bars = 200, close = 100 }
+closes = [101, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+wants = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]
+
+[[cases]] # ours: bought as a day of 70 leaves the short average; 89.97 then takes it under
+before = { bars = 200, close = 100 }
+closes = [70, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 89.97]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+
+[[cases]] # ours: 90.03 is not low enough to take it under 200 days, so it holds
+before = { bars = 200, close = 100 }
+closes = [70, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 90.03]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1]
+
+[[cases]] # ours: already over when both are first known is no crossing
+before = { bars = 199, close = 100 }
+closes = [200, 200]
+wants = [0, 0]

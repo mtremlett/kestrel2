@@ -1,0 +1,38 @@
+card = "../kaufman/kaufman_four_week_rule.toml"
+card_sha256 = "e0fa158b6c11542ae6b80033cb345e344d531787f381765d8d4d0d78f7695b09"
+# Donchian's 4-Week Rule as Kaufman prints it, PDF page 216: go long "when the current price
+# exceeds the highs of the previous four calendar weeks", liquidate longs "when the current price
+# falls below the lows of the previous four calendar weeks". Ours, not his: SPY, for he names
+# futures; filled at the next open, where he trades inside the day; long or cash; prices as traded;
+# no stop but the exit. The four weeks are given as 28 days, so the row warms long enough.
+variant = "our SPY form of Donchian's four calendar week rule, long only, next open"
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "high_over_calendar_weeks"
+exit = "low_under_calendar_weeks"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { days = 28 }, exit = { days = 28 } }
+
+# The cases' days run one a calendar day from Wednesday 1 January 2020: the 27th is a Monday.
+[[cases]] # the sheet's: a high over 50 buys; a low under 45 sells
+before = { bars = 26, close = 47.5, beyond = 2.5 }
+bars = [[50.1,46,48],[50,46,48],[49,44.9,46]]
+wants = [1, 1, 0]
+
+[[cases]] # ours: a high that only meets 50 buys nothing
+before = { bars = 26, close = 47.5, beyond = 2.5 }
+bars = [[50,45,47]]
+wants = [0]
+
+[[cases]] # ours: on the Sunday the fourth week is not yet over
+before = { bars = 25, close = 47.5, beyond = 2.5 }
+bars = [[50.1,46,48]]
+wants = [0]
+
+[[cases]] # ours: this week's own low of 40 does not move the line
+before = { bars = 26, close = 47.5, beyond = 2.5 }
+bars = [[50.1,40,48],[49,44,46]]
+wants = [1, 0]

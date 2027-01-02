@@ -4,13 +4,14 @@ on its lines, one share a buy, within the zoo's own pounds."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal, localcontext
+from functools import partial
 from pathlib import Path
 
-from desk import book, intraday, strategy, trend
+from desk import book, day_parts, intraday, strategy, trend
 from desk.broker import Broker
 from desk.day_parts import standing
 from desk.day_send import _answer, _holders, _send, refusal, sold_refusal
@@ -28,6 +29,7 @@ from desk.orders import (
     traded_value,
     zoo_level,
 )
+from desk.risk import Exposure
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
@@ -101,6 +103,7 @@ def _zoo(
     archive: Mapping[Line, Sequence[Bar]],
     rates: Mapping[str, Decimal],
     sent: list[book.Sent],
+    capital: Decimal,
     market: Mapping[str, Sequence[Bar]] | None = None,
 ) -> None:
     """THE ZOO'S DAILY ROUND, A MACHINERY TEST, NOT EVIDENCE OF AN EDGE (his 22 Nov ruling): after
@@ -108,10 +111,13 @@ def _zoo(
     today, holding what it bought; a sale sells the zoo's own shares (book.side), a buy is one
     share, refused as the desk's are, through the one gate on the zoo's own allowance (ZOO_DAY,
     standing of the zoo alone). Each answer is added to the round's (sent), after the desk's,
-    under the round's one cap (_send)."""
+    under the round's one cap (_send). capital: the desk's, whose share one market may control."""
     lines = sorted({ln.symbol for ln in intraday.zoo_lines()} & due.keys())
     held, holders = book.positions(root), _holders(root, book.Side.ZOO)
     by_symbol = trend.by_symbol(archive, market)
+    watch = partial(day_parts._watch, root, archive, rates)
+    pot = replace(ZOO_DAY, market_capital=capital)
+    buy = partial(_zoo_buy, root, broker)
     for name, rule in intraday.ZOO_DAILY.items():
         for symbol in lines:
             own = book.side(root, held, order_id_of(Decision(name, symbol, day, Action.HOLD)))
@@ -128,8 +134,8 @@ def _zoo(
                 answer = _send(root, broker, sale, ZOO_DAY, tell, None, round_=sent)
             else:
                 close = archive[line][-1].close, rates[line.currency]
-                answer = _zoo_buy(
-                    root, broker, d, line, close, archive[line], day, tell, sent, rates, by_symbol
+                answer = buy(
+                    d, line, close, archive[line], day, tell, sent, rates, by_symbol, watch, pot
                 )
             book.chain(root, made, answer)
             sent.append(_answer(root, day, answer))
@@ -172,10 +178,13 @@ def _zoo_buy(
     round_: Sequence[book.Sent],
     rates: Mapping[str, Decimal],
     by_symbol: Mapping[str, Sequence[Bar]],
+    watch: Callable[[str], tuple[Exposure, dict[str, tuple[float, ...]]]],
+    pot: Settings,
 ) -> book.Sent:
     """A zoo rule's buy: one share, refused as the desk's own buy is, 'held already' read on the
     zoo's own side (zoo-own-side: a line the desk holds is bought beside it, each side's shares,
-    holder and stop apart), sized on the zoo's side, within its pounds."""
+    holder and stop apart), sized on the zoo's side, within its pounds; the gate is given the
+    pounds, moves (watch, asked now) and close's age; pot caps one market."""
     held, name = book.positions(root), order_id_of(d)
     mine = book.side(root, held, name)
     no = refusal(root, name, line, mine, bars, by_symbol)
@@ -188,5 +197,7 @@ def _zoo_buy(
             raise Refused(full)
     except Refused as refused:
         return book.Sent(name, 0, str(refused), Blocker.GATE)
-    limits = standing(root, day, True), None, None, round_, traded_value(bars, price[1])
-    return _send(root, broker, order, ZOO_DAY, tell, *limits)
+    pounds, moves = watch(d.symbol)
+    order = replace(order, aged=day_parts.closed_age(line, bars[-1].day, day))
+    limits = standing(root, day, True), pounds, moves, round_, traded_value(bars, price[1])
+    return _send(root, broker, order, pot, tell, *limits)
