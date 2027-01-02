@@ -39,3 +39,6 @@ def test_spy_is_bought_as_body_momentum_crosses_over_seventy_and_sold_under_twen
     assert _held([*at_twenty, *none]) == list(range(24, 47)), "20 is not under 20; 1 of 9 is"
     assert _held(up * 20) == [], "over when it is first known is no crossing"
     assert _held(none * 20) == [], "no bodies at all give no reading"
+    gap = [*none * 14, *up]
+    assert _held([*up * 14, *gap]) == [], "no reading leaves the last one, over, standing"
+    assert _held([*down * 14, *gap]) == [29], "or not over: it is not forgotten"
