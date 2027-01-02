@@ -1,4 +1,4 @@
-"""The day's one send refuses, by name, a buy of the desk's own book that comes without an input a
+"""The day's one send refuses, by name, any side's buy that comes without an input a
 limit of the gate needs (root-blocker row 789; canon B1)."""
 
 from __future__ import annotations
@@ -65,7 +65,9 @@ def test_a_buy_of_the_desks_own_without_an_input_a_limit_needs_is_refused_by_nam
 
 
 @pytest.mark.parametrize("name", ["zoo_x", "inc_x"])
-def test_a_machinery_buy_that_leaves_two_out_on_purpose_goes_as_today(
+def test_a_machinery_buy_that_leaves_two_out_is_refused_naming_both(
     tmp_path: Path, name: str
 ) -> None:
-    assert _sent(tmp_path / name, name, "pounds", "moves")[0].filled == 10
+    answer, reached = _sent(tmp_path / name, name, "pounds", "moves")
+    assert reached == () and answer.blocker is Blocker.GATE, answer
+    assert str(answer.reason).endswith(f"{NAMED['pounds']}, {NAMED['moves']}"), answer
