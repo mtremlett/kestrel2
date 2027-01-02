@@ -796,3 +796,5 @@ ruling ("always go with recommended"): its pattern-15 line for `desk/backfill.py
 - A refused archive answer, or an unknown name, writes nothing and ends red: every answer is in hand before the first write.
 - Not covered: the named path takes the archive's bars as given, without `adopt`'s pence and dollar handling; the two named funds are USD.
 - His words: "always go with recommended" (13 Nov). The seat runs it by hand for UUP and XLK, told first, after this lands.
+
+## data-night-keeps-bitcoin-on-all-seven-days (RB-1119): bitcoin's daily bars asked nightly on all seven days (venue NONSTOP, lines.EVERY_DAY_SERIES, lab/night_series.py), never traded or studied; a separate venue and list, not REFERENCE_SERIES (standing ruling, always recommended)

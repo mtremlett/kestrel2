@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from desk import venues
-from desk.lines import Line
+from desk.lines import EVERY_DAY_SERIES, Line
 from desk.store import Bar
 from lab import universe
 
@@ -34,7 +34,7 @@ def test_the_night_names_each_stage_counts_its_lines_and_says_how_long_it_took(
     ticks = itertools.count(0, 601)
     monkeypatch.setattr(time, "monotonic", lambda: float(next(ticks)))
     lines = universe.SP500[:3]
-    series = universe.REFERENCE_SERIES
+    series = (*universe.REFERENCE_SERIES, *EVERY_DAY_SERIES)
     log: list[str] = []
     seen: dict[str, str] = {}
 
@@ -54,7 +54,7 @@ def test_the_night_names_each_stage_counts_its_lines_and_says_how_long_it_took(
     log.append(capsys.readouterr().out)
     out = "".join(log)
     assert "3 lines refreshed" in said
-    for stage, total in (("refresh", 3), ("with dividends", 2), ("reference series", 2)):
+    for stage, total in (("refresh", 3), ("with dividends", 2), ("reference series", 3)):
         assert f"night: {stage} begins\n" in seen[stage], f"{stage} is named before its first ask"
         for done in range(1, total + 1):
             assert f"night: {stage}: {done} of {total} lines done\n" in out
