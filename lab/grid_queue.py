@@ -1,12 +1,14 @@
 """grid_queue - THE LADDER'S WAITING_FILE LIST OF THE SEARCH'S FINDS, KEPT IN A FILE (RB-828).
 
 A find, and only a find, is put on the list with its family, setting, line, bar size, stop and the
-count of tries it was picked from. The same find put on twice is kept once; a lead or a refusal is
+count of tries it was picked from. The same find put on twice is kept once, its count
+rising to the search's `tries` as more is searched; a lead or a refusal is
 refused by name, and a find with no tries is refused, since its luck could not be judged. The file
-holds one line a find, in the order put on, and reading it back gives exactly what was put on.
+gains a line when a find is put on or its count rises; read back, each find is there once.
 
 `judge_kept` is the one caller from the per-ticker grind: each line's kept file is judged by
-`lab/grid_judge.py`, and each find goes on the list with the count of every row the file holds.
+`lab/grid_judge.py`, and each find goes on the list with the count of every row of every
+kept file.
 A line's file of another frame (`-1h`, `-4h`, `-1wk`) is judged alike on that frame's sealed
 bars, named for the frame; a find on bars under an hour is a lead only, never listed.
 `python -m lab.grid_queue` judges the data folder's grind on sealed prices; a file it cannot judge
@@ -23,10 +25,11 @@ import os
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
+from functools import cache, partial
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from desk.lines import Line
 from desk.spans import DAILY, Timed
@@ -40,6 +43,7 @@ from lab.plateau import Setting, Value
 
 #: The waiting list's file name in the data folder.
 WAITING_FILE = "ladder_waiting.jsonl"
+ASIDE = "stale"  #: the folder inside the grind's for files of prices since changed
 
 
 @dataclass(frozen=True)
@@ -70,19 +74,35 @@ def add(
     if tries < 1:
         raise ValueError(f"{family} {line}: tries {tries} - a find's luck cannot be judged")
     entry = Entry(family, found.setting, line, timeframe, stop, tries)
-    if entry in waiting(path):
-        return
-    with path.open("a", encoding="utf-8") as kept:
-        kept.write(json.dumps(_row_of(entry)) + "\n")
+    _put(path, (entry,), _searched(path.parent / "grind"))
+
+
+def _put(path: Path, new: Sequence[Entry], least: int = 0) -> None:
+    """Add a line for each find in `new` or listed that is not on the list yet or whose count
+    rises: the most it was given, never under `least`."""
+    held = {replace(e, tries=0): e for e in waiting(path)}
+    rows = []
+    for entry in (*held.values(), *new):
+        name = replace(entry, tries=0)
+        was = held.get(name)
+        count = max(entry.tries, least)
+        if was is None or count > was.tries:
+            held[name] = replace(entry, tries=count)
+            rows.append(json.dumps(_row_of(held[name])) + "\n")
+    if rows:
+        with path.open("a", encoding="utf-8") as kept:
+            kept.writelines(rows)
 
 
 def waiting(path: Path) -> tuple[Entry, ...]:
-    """The list read back from its file, in order; no file is an empty list."""
+    """The list read back from its file, each find once with its latest count, in the order first
+    put on; no file is an empty list."""
     if not path.exists():
         return ()
     with path.open(encoding="utf-8") as kept:
         rows = [json.loads(r) for r in kept]
-    return tuple(map(_entry, rows))
+    #: a find's later line is only ever written with a higher count
+    return tuple({replace(e, tries=0): e for e in map(_entry, rows)}.values())
 
 
 def _row_of(entry: Entry) -> list[object]:
@@ -102,6 +122,52 @@ def _value_back(values: list[Value | str]) -> Setting:
     return tuple(Decimal(v) if isinstance(v, str) else v for v in values)
 
 
+class Note(NamedTuple):
+    """What a finished line's note keeps of one asking."""
+
+    held: int  #: settings the file holds
+    full: bool  #: every setting of the range tried
+    sampled: bool  #: all it was asked tried, the range not
+    tries: int  #: rows the file holds, each setting under each stop
+    size: int  #: the file's size in bytes when the note was written
+    found: bool  #: some setting under some stop earned above nothing after costs
+
+
+def tries(folder: Path) -> int:
+    """RB-827: every try the folder's files hold, each setting under each stop, on every line of
+    every family, counted once; the number the ladder's luck rung reads."""
+    total = 0
+    for file in (*folder.glob("*.jsonl"), *folder.glob(f"{ASIDE}/*.jsonl")):
+        if notes := notes_of(file, older=True):
+            total += next(iter(notes.values())).tries
+            continue
+        kept = grid_search.whole_lines(file)
+        next(kept, None)
+        total += sum(len(json.loads(text)) for text in kept)
+    return total
+
+
+def notes_of(file: Path, older: bool = False) -> dict[str, Note]:
+    """The line's notes still true of its file, each by its asking; none where either is missing.
+
+    A note of five figures (written before finds were counted) is taken only `older`: it answers
+    the count of tries, but cannot say whether there was a find, so a day never rests on it."""
+    note = file.with_suffix(".note")
+    if not (file.is_file() and note.is_file()):
+        return {}
+    size = file.stat().st_size
+    read = json.loads(note.read_text(encoding="utf-8"))  # bounded: askings at one size
+    return {
+        k: n
+        for k, v in read.items()
+        if len(v) == 6 or (older and len(v) == 5)
+        if (n := Note(*v, *([False] * (6 - len(v))))).size == size
+    }
+
+
+_searched = tries  #: the count, for `add`, whose own argument is `tries`
+
+
 def _noted(record: Path) -> dict[str, tuple[str, list[list[object]]]]:
     """Each file judged before, with what it was judged on and its finds; a later note wins. A
     line cut short by a stopped run notes nothing, so its file is judged again."""
@@ -117,25 +183,22 @@ def _noted(record: Path) -> dict[str, tuple[str, list[list[object]]]]:
 
 
 def _judge_file(
-    file: Path, line: Line, bars: Sequence[Priced], path: Path, timeframe: str
+    file: Path,
+    line: Line,
+    bars: Sequence[Priced],
+    path: Path,
+    timeframe: str,
+    total: Callable[[], int],
 ) -> list[Entry]:
     """Judge one line's kept file, put each find on the list once and give the finds back."""
     family = file.stem.split("-")[0]
-    tries, found = grid_judge.judge(file, line, bars, timeframe)
+    _, found = grid_judge.judge(file, line, bars, timeframe)
     where = f"{line.venue}-{line.symbol}"
     finds: list[Entry] = []
     for stop, find in found:
         if find.kind is Kind.FIND and find.setting is not None:
-            finds.append(Entry(family, find.setting, where, timeframe, stop, tries))
-            add(
-                path,
-                find,
-                family=family,
-                line=where,
-                timeframe=timeframe,
-                stop=stop,
-                tries=tries,
-            )
+            finds.append(Entry(family, find.setting, where, timeframe, stop, total()))
+    _put(path, finds)
     return finds
 
 
@@ -148,15 +211,16 @@ def _judge_new(
     judged_on: str,
     note: tuple[str, list[list[object]]] | None,
     listed: set[Entry],
+    total: Callable[[], int],
 ) -> None:
     """Judge a file unless it, what it is judged on and its finds on the list all stand as noted;
     a file judged is noted, a refused one never."""
     size, changed = file.stat().st_size, file.stat().st_mtime_ns
     wave = search_waves.WAVES.get(file.stem.split("-")[0])
     stamp = f"{size} {changed} {judged_on} {wave}"
-    if note and note[0] == stamp and {_entry(row) for row in note[1]} <= listed:
+    if note and note[0] == stamp and {replace(_entry(r), tries=0) for r in note[1]} <= listed:
         return
-    finds = _judge_file(file, line, bars, path, timeframe)
+    finds = _judge_file(file, line, bars, path, timeframe, total)
     done = [file.name, stamp, [_row_of(f) for f in finds]]
     with _record(path).open("a", encoding="utf-8") as notes:
         notes.write(f"\n{json.dumps(done)}\n")  # its own line, past a torn one
@@ -178,7 +242,8 @@ def judge_kept(
     refused by name with its reason, and the files after it are judged."""
     lines = {(ln.venue, ln.symbol): ln for ln in (*universe.UNIVERSE, *universe.WATCHLIST)}
     refused: dict[str, str] = {}
-    noted, listed = _noted(_record(path)), set(waiting(path))
+    noted, total = _noted(_record(path)), cache(partial(tries, folder))  # counted if needed
+    listed = {replace(e, tries=0) for e in waiting(path)}
     code = f"{RUNGS['lab.grid_queue']} {grid_search.LEG}"  #: every file the verdict reaches
     prices: dict[tuple[Line, str], str] = {}
     for file, where in search_waves.kept_files(folder):
@@ -194,9 +259,11 @@ def judge_kept(
             if (line, span) not in prices:
                 prices[line, span] = grid_judge.key_of("", bars)
             judged_on = f"{prices[line, span]} {code}"
-            _judge_new(file, line, bars, path, span, judged_on, noted.get(file.name), listed)
+            _judge_new(file, line, bars, path, span, judged_on, noted.get(file.name), listed, total)
         except ValueError as fault:  # told by name below and in main's red end, never dropped
             refused[file.name] = str(fault)
+    if waiting(path):  # finds listed before rise with the search
+        _put(path, (), total())
     return refused
 
 
