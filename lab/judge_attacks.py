@@ -118,9 +118,9 @@ async def _pytest(test: str, data: str) -> tuple[int | None, str]:
     """pytest run as a program on one test, with `data` as the desk's data folder: how it ended
     and what it said."""
     alone = await asyncio.create_subprocess_exec(
-        *(sys.executable, "-m", "pytest", test, "-q", "-pno:cacheprovider"),
+        *(sys.executable, "-m", "pytest", test, "-pno:cacheprovider"),
         cwd=Path(__file__).parents[1],  #: a listed test's id is from the desk's own folder
-        env={**os.environ, "KESTREL2_DATA": data},
+        env={**os.environ, "KESTREL2_DATA": data, "PY_COLORS": "0"},  #: a count read plain
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.STDOUT,
     )

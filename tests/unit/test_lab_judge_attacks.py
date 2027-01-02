@@ -118,6 +118,9 @@ def test_one_command_tries_every_attack_and_one_that_got_through_stops_the_ladde
     assert _runs(data)[1]["failed"] == []
     assert "UNVALIDATED" not in judge_counted.standing(data).words()
 
+    #: as the list names one: from the desk's folder, under the desk's own quiet settings
+    ours = "tests/unit/test_lab_judge_counted_attacks.py::test_a_paper_trial_keeps_its_one_share"
+    assert judge_attacks.refused(ours + "_with_no_attack_run"), "the command reads no pass"
     listed = set(judge_attacks.ATTACKS.values())
     there, to_come = ({f"tests/unit/test_lab_{x}" for x in part} for part in (ON_MAIN, TO_COME))
     assert there | to_come <= listed, "an audit's breach is on no list"
