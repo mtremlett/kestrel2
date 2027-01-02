@@ -101,7 +101,7 @@ class Line:
         return self.factor < 0
 
     def __post_init__(self) -> None:
-        if self.venue not in venues.RULES:
+        if not venues.known(self.venue):
             raise ValueError(f"{self.symbol}: no calendar for venue {self.venue!r}")
         if self.currency not in ("GBP", "USD"):
             raise ValueError(f"{self.symbol}: no price is quoted in {self.currency!r}")
@@ -511,13 +511,15 @@ def one_each(*lists: tuple[Line, ...]) -> tuple[Line, ...]:
 #: Every line the keeper's polled rounds ask: the traded lines, the watched, the studied, each once
 #: (his 30 Nov, "add the other ten into the zoo"); `keeper.POLLED`'s floors count them.
 POLLED_LINES = one_each(TRADED, WATCHED, STUDIED)
-CURRENCY = {"LSE": "GBP", "US": "USD"}  #: each venue's own currency, the master's fact
+CURRENCY = {"LSE": "GBP", "US": "USD", venues.NONSTOP: "USD"}  #: the master's fact, each venue's
 
 
 def held(venue: str, symbol: str) -> Line:
-    """The polled line a held ticker is, else the master's plain one in its venue's currency."""
+    """The polled or named line a held ticker is, else the master's plain one in its venue's
+    currency. The plain line is made first, so a market no longer known is refused at once."""
     plain = Line(symbol, venue, CURRENCY[venue], 1, real_moves=moves_of(symbol))
-    return next((x for x in POLLED_LINES if (x.venue, x.symbol) == (venue, symbol)), plain)
+    named = (*POLLED_LINES, *EVERY_DAY_SERIES)
+    return next((x for x in named if (x.venue, x.symbol) == (venue, symbol)), plain)
 
 
 _BY_SYMBOL = {line.symbol: line for line in POLLED_LINES}
@@ -562,6 +564,11 @@ ARCHIVE_SERIES = tuple(
     ).split()
 )
 
+
+#: Bitcoin's dollar price, which trades every day of the week: kept nightly by the archive for a
+#: known answer (the Turtles' test), never traded, watched or studied, so on no list above. The
+#: archive gives it by rule, so the audit reads it as the archive's (`audit._unasked`).
+EVERY_DAY_SERIES = (Line("BTC-USD", venues.NONSTOP, "USD", 1),)
 
 TAG = "-ADJUSTED"  #: ends the symbol of a reference series' dividend-adjusted twin (R-RUNGS-9)
 #: Each reference series again, its prices adjusted for dividends and splits by the archive, kept
