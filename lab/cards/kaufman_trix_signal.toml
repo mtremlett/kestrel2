@@ -1,5 +1,5 @@
 card = "../kaufman/kaufman_trix_signal.toml"
-card_sha256 = "19360f3ed303b5aa5c9d06125a5bb5a5178e622f84fa4ea238351b6db417f09a"
+card_sha256 = "9360f3ed303b5aa5c9d06125a5bb5a5178e622f84fa4ea238351b6db417f09aa"
 # TRIX against its signal, the later form Kaufman prints on PDF page 314: the close smoothed three
 # times by 2 over 6 days plus one (6 is the number he says is recommended), TRIX the third one's
 # change since yesterday in per cent, the signal the average of the last 3 TRIX, today's in. "A buy
