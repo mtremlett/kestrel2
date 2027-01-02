@@ -51,6 +51,7 @@ from desk.lines import REFERENCE as _KEPT_ELSEWHERE
 from desk.store import Bar, Parked
 from lab import (
     depth_due,
+    night_series,
     source_audit,
     universe_broker,
     universe_dollars,
@@ -442,15 +443,11 @@ REFERENCE_SERIES += _lines("US", "BZ=F DX-Y.NYB ^MOVE ^VIX9D")
 
 
 def keep_series(root: Path, day: date, ask: Callable[[Line, date], tuple[Bar, ...]]) -> str:
-    """Ask the archive for each reference series and keep its daily bars at root through the one
-    checked writer under its own name. A series the archive refuses is named; the rest are kept."""
-    refused = []
-    for line, answer in archive.gather(REFERENCE_SERIES, day, ask).items():
-        if isinstance(answer, store.Refused):
-            refused.append(f"{line.symbol} ({answer.reason})")
-        else:
-            archive.keep_reference(root / bars.LIVE, line, answer)
-    return f"; reference series refused: {', '.join(refused)}" if refused else ""
+    """The night's reference series and bitcoin's dollar price, each asked and kept whole."""
+    series = night_series.wanted(REFERENCE_SERIES)
+    with universe_broker.asking("reference series", len(series), ask) as one:
+        answers = archive.gather(series, day, one)
+    return night_series.keep(root, answers)
 
 
 def _older(path: Path, line: Line) -> tuple[Bar, ...]:
@@ -764,8 +761,7 @@ def nightly(
     counted = universe_broker.counted(ordered, len(lines), ask)
     said = refresh(data / bars.LIVE, day, *counted, second, top, parked) + dividends()
     series = functools.partial(whole, since=archive.REFERENCE_SINCE) if whole else ask
-    with universe_broker.asking("reference series", len(REFERENCE_SERIES), series) as one:
-        said += keep_series(data, day, one)
+    said += keep_series(data, day, series)
     if broker:
         late = functools.partial(_late, data / bars.LIVE, day)
         said += universe_broker.retried(day, top, broker, late, left - spent[0])
