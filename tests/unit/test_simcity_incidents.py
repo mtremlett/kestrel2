@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from test_halt import DROPPED, STORE_FAULTED, dropped, one_line_store
 from test_simcity import LATE, MARKET, NOW, RATES, SHORT, WIDE, begun
 
 from desk import (
@@ -48,7 +49,6 @@ from desk.incidents import one_line_prices as one_line_prices_module
 from desk.incidents.beside import LEFT, SOLD, beside
 from desk.incidents.cancelled import CANCELLED, NAMED, cancelled
 from desk.incidents.deaf import DEAF, deaf
-from desk.incidents.dropped import DROPPED, dropped
 from desk.incidents.gateway_silent import STOP_SILENT, gateway_silent
 from desk.incidents.halted import HALTED, STILL, halted
 from desk.incidents.hole import HOLE, PROMISE, hole
@@ -57,7 +57,6 @@ from desk.incidents.minutes import LIVE, minutes
 from desk.incidents.one_line_orders import FAULT_NIGHTS, FAULTED, fault_of, one_line_orders
 from desk.incidents.one_line_prices import NO_BAR, NO_PRICE, NO_RATE, ONE_LINE, one_line_prices
 from desk.incidents.one_line_stops import STOPS_FAULTED, one_line_stops
-from desk.incidents.one_line_store import STORE_FAULTED, one_line_store
 from desk.incidents.outside import OUTSIDE, outside
 from desk.incidents.parked import PARKED, parked
 from desk.incidents.silent import SILENT, silent

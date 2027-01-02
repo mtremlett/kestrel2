@@ -166,6 +166,7 @@ def board(home: Path) -> None:
     plant(home)
     ladder = judge_counted.mark()  #: the path is asked here, not the ladder's rates: count planted
     judge_counted.keep(home, ladder, judge_rates.MEASURED, (), datetime.now())
+    judge_counted.attacked(home, (), datetime.now())  #: RB-1270: every attack refused, whole
     try:
         sealed = history_bars.reader(home, sealed=True)
         row = jb.command(sealed, JUDGED, only=STRATEGY, keep=home)[0]

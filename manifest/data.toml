@@ -2,8 +2,9 @@
 # branches edit this file, and only its module lines (tests/guards/test_lanes.py).
 [modules]
 "desk/lines.py" = "the instrument master: the facts about each line"
+"desk/lines_wanted.py" = "the American shares wanted on paper, listed with broker facts, none tradable"
 "desk/venues.py" = "the one calendar: the days each venue trades, its own holidays and no other's"
-"desk/spreads.py" = "a line's half spread measured from its minute bid and ask quotes: the median and the worst tenth, per cent of the middle, at the open, the close and over the day; a crossed quote refused by line and minute"
+"desk/spreads.py" = "a line's half spread measured from its minute bid and ask quotes: the median and the worst tenth, per cent of the middle, at the open, the close and over the day; a crossed quote refused by line and minute; thirteen weeks of it for the judged London and American funds"
 "desk/archive.py" = "the one client for the free price archive: a line's daily bars, checked on entry"
 "desk/history.py" = "the one client for the broker's historical bars: a line's daily bars asked of the paper gateway read-only as its own client, paced inside the broker's limit, never in a desk round"
 "desk/broker_kinds.py" = "the broker's own words for what is no share: a currency pair, gold or a share-index contract, with what to show and its currency"

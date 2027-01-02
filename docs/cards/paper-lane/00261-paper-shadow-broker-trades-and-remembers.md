@@ -1,0 +1,13 @@
+- [x] **URGENT The shadow desk gets a pretend broker of its own, which fills, rests stops, remembers, and cannot reach a real one**
+  Part of RB-892, the first of its six steps: his words of 22 December, strategies should run as if trading, to show what breaks. This re-cuts the set-aside paper-shadow-broker-fills-and-remembers, which named no running program that would call it: the shadow desk's day makes this broker, in the shadow desk's own folder.
+  Called by: desk.shadow_day, the shadow desk's day.
+  The builder: the shadow desk's day module gains a function named broker, taking the root folder, a price reader, a rate reader and a clock, and giving the Shadow class of the new module shadow_broker over the shadow folder under root. price takes a symbol and gives its latest price or nothing; rate takes a line and gives pounds per unit of its currency; clock gives the moment. Its method named look tests the stops and its method named costs gives each fill's cost by its execution id. The new module imports no door, gateway, price feed, account or messenger, directly or through another. Add its one line to the lane's list of modules, folding an old entry if the list needs the room. The title starts with feat.
+  Must be true: the shadow desk can make a broker that answers everything the desk asks of any broker, moving and cancelling a stop among them. A buy fills at the latest price, never at the price it was sized at, and rests one stop for the shares held. A look tests each resting stop against the latest price and sells once, at that price, when it is at or under the stop. A sale never sells more than is held, and a line with no price is not filled and says so. Each fill's cost is the desk's own cost model's, kept beside the fill and not hidden in its price. A later process finds every order, fill, stop and cost. It takes no door, port or account, and opens no connection.
+  Seen failing: 1 January 2027: the shadow desk has no broker to trade, and its day only runs the stop-all drill and has its door refused.
+  Done when: the named test buys, moves a stop, sells on a stop and cancels one through the broker the shadow desk makes, finds it all again from a fresh one, and finds no way to a real broker.
+  {id: paper-shadow-broker-trades-and-remembers; outcome: fl; goal: enabler; files: desk/shadow_broker.py, desk/shadow_day.py, manifest/paper.toml, tests/unit/test_shadow_broker.py; evidence: his-2026-12-22; check: tests/unit/test_shadow_broker.py::test_the_shadow_desks_broker_fills_rests_stops_remembers_and_reaches_no_broker;
+      row: RB-892;
+      priority: urgent;
+      risk: money;
+      size: M;
+      model: haiku}
