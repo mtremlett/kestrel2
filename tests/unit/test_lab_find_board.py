@@ -31,12 +31,12 @@ def _bars() -> list[Bar]:
 def test_a_find_is_judged_on_days_after_its_search_alone_and_under_every_try(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A find stands with few tries, the same on another line is refused for luck with 10**30, and
-    it waits when no day after its search is held; a pooled list's find is named, never judged."""
+    """The same find stands with one try, is refused for luck with a thousand million million, and
+    waits when no day after its search is held; a pooled list's find is named, never judged."""
     bars, few, many = _bars(), 15, 10**30
     find = Found(Kind.FIND, (10,), "(10,) 2 deep and earns on later years")
     where = {"family": "price_vs_ema_vs_time", "timeframe": "daily", "stop": "fixed"}
-    for tries, line in ((few, "LSE-VUSA"), (many, "LSE-ISF"), (few, "funds")):
+    for tries, line in ((few, "LSE-VUSA"), (many, "LSE-VUSA"), (few, "funds")):
         path = tmp_path / grid_queue.WAITING_FILE
         grid_queue.add(path, find, tries=tries, line=line, **where)
     lucky, picked, pooled = grid_queue.waiting(path)

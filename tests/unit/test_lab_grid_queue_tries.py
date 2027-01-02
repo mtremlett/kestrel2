@@ -30,3 +30,10 @@ def test_a_listed_find_carries_every_try_of_the_search_and_its_count_rises(
     pooled = {"family": "ema_cross", "line": "pooled uk", "timeframe": "daily", "stop": "trail"}
     grid_queue.add(path, Found(Kind.FIND, (5, 25), "pooled"), tries=9, **pooled)
     assert [e.tries for e in grid_queue.waiting(path)] == [30, 30]
+    #: a count above the search's own stands beside it, and both become one when the search passes
+    alone = {"family": FAMILY, "line": "LSE-VUSA", "timeframe": "daily", "stop": "fixed"}
+    grid_queue.add(path, Found(Kind.FIND, (21,), "again"), tries=40, **alone)
+    assert [e.tries for e in grid_queue.waiting(path)] == [30, 40, 30]
+    _plant(folder, bars, later_21_earns=False, line="VUKE")
+    grid_queue.judge_kept(folder, lambda _line: bars, path)
+    assert [e.tries for e in grid_queue.waiting(path)] == [45, 45]

@@ -1,10 +1,11 @@
 """grid_queue - THE LADDER'S WAITING_FILE LIST OF THE SEARCH'S FINDS, KEPT IN A FILE (RB-828).
 
 A find, and only a find, is put on the list with its family, setting, line, bar size, stop and the
-count of tries it was picked from. The same find put on twice is kept once, its count
-rising to the search's `tries` as more is searched; a lead or a refusal is
+count of tries it was picked from. The same find is kept once, its count
+rising to the search's `tries` as more is searched, or beside itself where a caller's own count is
+above both, until the search passes it; a lead or a refusal is
 refused by name, and a find with no tries is refused, since its luck could not be judged. The file
-gains a line when a find is put on or its count rises; read back, each find is there once.
+only gains lines: a find put on, or its risen count, which takes the place of those before it.
 
 `judge_kept` is the one caller from the per-ticker grind: each line's kept file is judged by
 `lab/grid_judge.py`, and each find goes on the list with the count of every row of every
@@ -43,6 +44,7 @@ from lab.plateau import Setting, Value
 
 #: The waiting list's file name in the data folder.
 WAITING_FILE = "ladder_waiting.jsonl"
+RISEN = "risen"  #: ends a line that takes the place of its find's lines before it
 ASIDE = "stale"  #: the folder inside the grind's for files of prices since changed
 
 
@@ -78,31 +80,43 @@ def add(
 
 
 def _put(path: Path, new: Sequence[Entry], least: int = 0) -> None:
-    """Add a line for each find in `new` or listed that is not on the list yet or whose count
-    rises: the most it was given, never under `least`."""
-    held = {replace(e, tries=0): e for e in waiting(path)}
-    rows = []
-    for entry in (*held.values(), *new):
-        name = replace(entry, tries=0)
-        was = held.get(name)
+    """Raise every find held under `least` tries to it, then put on each of `new`, at no fewer
+    than `least`, unless it is held with as many tries."""
+    held = _held(path)
+    rows: list[list[object]] = []
+    for name, counts in held.items():
+        if min(counts) < least:
+            counts[:] = [max(least, *counts)]
+            rows.append([*_row_of(replace(name, tries=counts[0])), RISEN])
+    for entry in new:
+        counts = held.setdefault(replace(entry, tries=0), [])
         count = max(entry.tries, least)
-        if was is None or count > was.tries:
-            held[name] = replace(entry, tries=count)
-            rows.append(json.dumps(_row_of(held[name])) + "\n")
+        if all(had < count for had in counts):
+            counts.append(count)
+            rows.append(_row_of(replace(entry, tries=count)))
     if rows:
         with path.open("a", encoding="utf-8") as kept:
-            kept.writelines(rows)
+            kept.writelines(json.dumps(row) + "\n" for row in rows)
+
+
+def _held(path: Path) -> dict[Entry, list[int]]:
+    """Each find in the file, its tries left at nought, with the counts it stands under: a risen
+    line takes the place of the find's lines before it."""
+    held: dict[Entry, list[int]] = {}
+    if path.exists():
+        with path.open(encoding="utf-8") as kept:
+            for row in map(json.loads, kept):
+                entry = _entry(row[:6])
+                counts = held.setdefault(replace(entry, tries=0), [])
+                if row[6:] == [RISEN]:
+                    counts.clear()
+                counts.append(entry.tries)
+    return held
 
 
 def waiting(path: Path) -> tuple[Entry, ...]:
-    """The list read back from its file, each find once with its latest count, in the order first
-    put on; no file is an empty list."""
-    if not path.exists():
-        return ()
-    with path.open(encoding="utf-8") as kept:
-        rows = [json.loads(r) for r in kept]
-    #: a find's later line is only ever written with a higher count
-    return tuple({replace(e, tries=0): e for e in map(_entry, rows)}.values())
+    """The list read back from its file, in the order first put on; no file is an empty list."""
+    return tuple(replace(e, tries=n) for e, counts in _held(path).items() for n in counts)
 
 
 def _row_of(entry: Entry) -> list[object]:
@@ -198,7 +212,8 @@ def _judge_file(
     for stop, find in found:
         if find.kind is Kind.FIND and find.setting is not None:
             finds.append(Entry(family, find.setting, where, timeframe, stop, total()))
-    _put(path, finds)
+    if finds:
+        _put(path, finds, total())
     return finds
 
 

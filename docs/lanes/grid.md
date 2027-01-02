@@ -789,6 +789,7 @@ the grind's day lines; if settings tried a call have not risen, this cache comes
 
 ### 2027-01-02 - a listed find carries every try of the search (RB-827)
 `grid_queue.tries` is the one count; a pooled find is raised to it too, and a count never falls.
+A caller's own higher count stands beside, as RUNGS' find board test holds, until passed.
 grid-week restart ("always go with recommended"): nothing to restart, job removed (27 Dec).
 
 ### 2027-01-02 - the search tries his Bollinger reversion over its EMA (RB-879)
