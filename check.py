@@ -8,7 +8,8 @@
                               unit tests of the modules changed against origin/main, ended at
                               the first red: a lane's inner loop, in seconds
     python check.py --ship "<title>" --claim <path or glob> ...
-                              the changed files put in format, their types, the fast check,
+                              the changed files put in format, the quick guards, its turn
+                              taken, then the files' types, the fast check,
                               the change's own test files, the tests that past reds link to the
                               files changed, then commit the changed paths, push and open
                               the pull request, Claim, title, Ticks (--ticks <id>, or
@@ -1461,11 +1462,21 @@ def _share_the_pc() -> None:
         os.environ.setdefault("PYTEST_XDIST_AUTO_NUM_WORKERS", "3")
 
 
+#: the ratchets that refuse the most first ships: 8 s, against 38 s for their whole file (2 January)
+QUICK_GUARDS = [
+    f"tests/guards/test_ratchets.py::test_{rule}_never_rise"
+    for rule in ("unused_definitions", "constants_with_two_homes")
+]
+
+
 def _quick() -> int:
     """The rules one process answers in seconds, asked before a ship waits its turn: SimCity's
-    waited 40 minutes on 25 December with a function one line over its limit (RB-849)."""
+    waited 40 minutes on 25 December with a function one line over its limit (RB-849). The
+    two ratchets too: 33 of the 107 first ships refused in the day to 2 January had an unused name
+    or a constant with two homes, told only after the line and the types (RB-1308)."""
     steps = [*(s for s in FAST if s[0] in ("format", "lint"))]
     steps.append(("rules", ["pytest", "tests/guards/test_guards.py", "-q"]))
+    steps.append(("quick guards", ["pytest", "-q", *QUICK_GUARDS]))
     results: list[tuple[str, int, float]] = []
     _until_red(steps, results)
     return _report(results) if any(code for _, code, _ in results) else 0
@@ -1474,6 +1485,7 @@ def _quick() -> int:
 def _in_turn(steps: list[Step]) -> int:
     """The shipping check, which waits its turn like the full one, its quick rules asked first."""
     if red := _quick():
+        print(f"its turn was not taken; not run: {', '.join(name for name, _ in steps)}")
         return red
     with turn():
         return _check(steps)
