@@ -276,22 +276,22 @@ def _in_turn(
     listed: set[Entry],
     code: str,
     reached: Path,
-) -> list[tuple[bool, Path, list[str]]]:
+) -> list[tuple[bool, Path, str, str]]:
     """The kept files in the order a call takes them, each with whether it is fresh (never judged,
     or changed since, as far as is told without its prices): fresh ones first, then in the waves'
     order from past the file the last call reached, so a refused one holds none back for ever."""
     last = ""
     with suppress(FileNotFoundError, json.JSONDecodeError):  # no mark: from the start
         last = json.loads(reached.read_text(encoding="utf-8"))  # bounded: one name
-    kept: list[tuple[bool, Path, list[str]]] = []
-    for file, where in search_waves.kept_files(folder):
+    kept: list[tuple[bool, Path, str, str]] = []
+    for file, line, span in search_waves.kept_files(folder):
         note = noted.get(file.name)
         fresh = True
         if note and _all_listed(note, listed):
             before, after = _stamp(file, "\n").split("\n")  # all but the prices' key
             fresh = not (note[0].startswith(before) and note[0].endswith(f" {code}{after}"))
-        kept.append((fresh, file, where))
-    at = next((i + 1 for i, (_, file, _) in enumerate(kept) if file.name == last), 0)
+        kept.append((fresh, file, line, span))
+    at = next((i + 1 for i, (_, file, *_) in enumerate(kept) if file.name == last), 0)
     return sorted(kept[at:] + kept[:at], key=lambda each: not each[0])
 
 
@@ -300,10 +300,10 @@ def _record(path: Path) -> Path:
     return path.with_name(f"{path.stem}_judged.jsonl")
 
 
-def _say_left(left: Sequence[tuple[bool, Path, list[str]]]) -> None:
+def _say_left(left: Sequence[tuple[bool, Path, str, str]]) -> None:
     """Say how many files a call's stretch left unopened; nothing when none."""
     if left:
-        fresh = sum(new for new, _, _ in left)
+        fresh = sum(new for new, *_ in left)
         sys.stdout.write(
             f"{fresh} kept files left to judge, {len(left) - fresh} judged before not yet "
             "checked against their prices: the next call carries on\n"
@@ -321,7 +321,7 @@ def judge_kept(
     cannot be judged (one of a frame with no bars given too) is refused by name with its reason,
     and the files after it are judged."""
     ends = time.monotonic() + JUDGE_STRETCH
-    lines = {(ln.venue, ln.symbol): ln for ln in (*universe.UNIVERSE, *universe.WATCHLIST)}
+    lines = {f"{ln.venue}-{ln.symbol}": ln for ln in (*universe.UNIVERSE, *universe.WATCHLIST)}
     refused: dict[str, str] = {}
     noted, total = _noted(_record(path)), cache(partial(tries, folder))  # counted if needed
     listed = {replace(e, tries=0) for e in waiting(path)}
@@ -331,16 +331,14 @@ def judge_kept(
     #: each line's prices and what they are judged on, read once a call; the stretch bounds how many
     held: dict[tuple[Line, str], tuple[Sequence[Bar | Timed], str]] = {}
     opened = 0
-    for _, file, where in turn:
+    for _, file, name, span in turn:
         if opened and time.monotonic() >= ends:
             break
         opened += 1
-        venue, *rest = where  # a symbol may hold a hyphen; only a span read is a frame
-        span = rest.pop() if rest[-1] in history_bars.READS else DAILY
         try:
-            if (venue_symbol := (venue, "-".join(rest))) not in lines:
-                raise ValueError(f"{file}: {venue_symbol} is no researched or held line")
-            line = lines[venue_symbol]
+            if name not in lines:
+                raise ValueError(f"{file}: {name} is no researched or held line")
+            line = lines[name]
             read = bars_of if span == DAILY else (frames or {}).get(span)
             if read is None:
                 raise ValueError(f"{file}: no {span} bars were given to judge it on")

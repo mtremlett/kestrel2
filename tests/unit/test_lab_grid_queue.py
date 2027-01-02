@@ -345,14 +345,19 @@ def test_the_kept_results_are_judged_in_the_waves_order_the_first_wave_first(
     assert list(refused) == waves
 
 
-def test_a_kept_result_written_for_earlier_prices_is_passed_over_and_is_no_red(
+def test_hyphen_names_are_judged_whole_and_a_result_for_earlier_prices_is_no_red(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A result for earlier prices is passed over, said, kept and still counted; a damaged one is
-    refused, and so is the earlier one when there are no bars to tell by."""
+    """BRK-B and BT-A by day and BF-A by the hour are judged; a result for earlier prices is passed
+    over, said, kept and still counted; a name on no line, a damaged result and, with no bars to
+    tell by, the earlier one are refused."""
     flat = Decimal(100)
     days = [Bar(d, flat, flat, flat, flat, 1000) for d in _days(1500)]
+    hours = _hours(1500)
     folder, path = tmp_path / "grind", tmp_path / grid_queue.WAITING_FILE
+    for name in ("US-BRK-B", "LSE-BT-A", "US-BRK", "US-BF-A-1h", "US-BF-1h"):
+        _plant(folder, hours if name.endswith("-1h") else days, line="planted")
+        (folder / f"{FAMILY}-LSE-planted.jsonl").rename(folder / f"{FAMILY}-{name}.jsonl")
     _plant(folder, [Bar(d, flat, flat, flat, flat, 999) for d in _days(1500)], line="ISF")
     earlier = folder / f"{FAMILY}-LSE-ISF.jsonl"
     old = earlier.read_bytes()
@@ -360,7 +365,16 @@ def test_a_kept_result_written_for_earlier_prices_is_passed_over_and_is_no_red(
     damaged.write_text(json.dumps("damaged") + "\n", encoding="utf-8")
     counted = grid_queue.tries(folder)
 
-    assert list(grid_queue.judge_kept(folder, lambda _line: days, path)) == [damaged.name]
+    refused = grid_queue.judge_kept(folder, lambda _line: days, path, {"1h": lambda _line: hours})
+
+    nameless = [f"{FAMILY}-US-BF-1h.jsonl", f"{FAMILY}-US-BRK.jsonl"]
+    assert sorted(refused) == [damaged.name, *nameless]
+    assert all("no researched or held line" in refused[name] for name in nameless)
+    assert {(e.line, e.timeframe) for e in grid_queue.waiting(path)} == {
+        ("US-BRK-B", "daily"),
+        ("LSE-BT-A", "daily"),
+        ("US-BF-A", "1h"),
+    }
     assert earlier.read_bytes() == old and grid_queue.tries(folder) == counted
     assert f"passed over {earlier.name}: written for earlier prices" in capsys.readouterr().out
     assert earlier.name in grid_queue.judge_kept(folder, lambda _line: [], path)

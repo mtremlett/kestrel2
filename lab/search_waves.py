@@ -67,14 +67,24 @@ def _kept(file: Path) -> tuple[Got, int]:
     return got, tries
 
 
-def kept_files(folder: Path) -> list[tuple[Path, list[str]]]:
+def named(file: Path) -> tuple[str, str, str]:
+    """A kept file's family, its line as VENUE-SYMBOL and its frame. A symbol may hold a hyphen,
+    so the last part is a frame only where it is one that is read; named for none, it is daily."""
+    family, _, name = file.stem.partition("-")
+    line, _, span = name.rpartition("-")
+    if "-" in line and span in history_bars.READS:
+        return family, line, span
+    return family, name, bars.DAILY
+
+
+def kept_files(folder: Path) -> list[tuple[Path, str, str]]:
     """A folder's kept files in the waves' order, a family that is no wave after them all and
-    each family's by name, each with its venue, symbol and any frame as named; a file named for
-    no line is none."""
+    each family's by name, each with its line and frame as `named`; a file named for no line
+    is none."""
     turn = {family: at for at, family in enumerate(WAVES)}
-    named = [(file, file.stem.split("-")) for file in sorted(folder.glob("*.jsonl"))]
-    named.sort(key=lambda each: turn.get(each[1][0], len(turn)))
-    return [(file, where) for file, (_, *where) in named if len(where) in (2, 3)]
+    kept = [(file, *named(file)) for file in sorted(folder.glob("*.jsonl"))]
+    kept.sort(key=lambda each: turn.get(each[1], len(turn)))
+    return [(file, line, span) for file, _, line, span in kept if "-" in line]
 
 
 def holding(held: Sequence[Priced]) -> float:
@@ -178,10 +188,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     tries: dict[str, int] = {}
     home = Path(env["KESTREL2_DATA"])
     for file in sorted((home / "grind").glob(f"{family}-*.jsonl")):
-        name = file.stem.removeprefix(f"{family}-")
-        ticker, _, span = name.rpartition("-")
-        if span not in history_bars.READS:
-            ticker, span = name, bars.DAILY
+        _, ticker, span = named(file)
         got, tried = _kept(file)
         if tried:
             frames.setdefault(span, {})[ticker] = got
