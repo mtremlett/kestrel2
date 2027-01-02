@@ -9,6 +9,7 @@ which the pot, as held, cash and all, falls no more than 20 per cent, against 95
 only when all stand and the luck rung's own stop does not call it too good to be true. No rung,
 mark or ticket reads it. Beside it the command tells how many different bets the books hold
 (`real_bets`), which moves no answer.
+Nor does the count, kept with the verdict, of judged days that came after the list was frozen.
 
 With the data home given, only the list of names frozen there first (`freeze`) is judged, once at
 each level of costs, and its verdict is kept beside the list. The command freezes it too:
@@ -120,24 +121,35 @@ def freeze(data: Path, names: list[str], day: date) -> None:
     file.write_text(json.dumps({"frozen": str(day), "books": books}), encoding="utf-8")
 
 
-def _frozen(data: Path, books: list[str]) -> None:
-    """Refuse books that are not the frozen list."""
+def _frozen(data: Path, books: list[str]) -> date:
+    """The day the list was frozen; books that are not that list are refused."""
     file = data / FROZEN_LIST
     if not file.exists():
         raise ValueError(f"no list is frozen in {file}: freeze it before judging")
     listed = json.loads(file.read_text(encoding="utf-8"))  # bounded: one frozen list
     if books != listed["books"]:
         raise ValueError(f"not the list frozen on {listed['frozen']}: {listed['books']}")
+    return date.fromisoformat(listed["frozen"])
 
 
-def _unjudged(data: Path, books: list[str], costs: float) -> None:
-    """Refuse books that are not the frozen list, or that list already judged at these costs."""
-    _frozen(data, books)
+def _unjudged(data: Path, books: list[str], costs: float) -> date:
+    """The list's frozen day; refused as `_frozen` does, or once judged at these costs."""
+    frozen = _frozen(data, books)
     kept = data / POT_VERDICTS
     rows = kept.read_text(encoding="utf-8") if kept.exists() else ""  # bounded: a row a cost level
     for row in map(json.loads, rows.splitlines()):
         if row["books"] == books and row["times_true_costs"] == costs:
             raise ValueError(f"the list is judged once: it was on {row['day']}, in {kept}")
+    return frozen
+
+
+def _unseen(days: list[str], judged: int, frozen: date) -> tuple[int, str]:
+    """How many of the last `judged` days came after the list was frozen, and the line saying so;
+    a file naming no days counts none."""
+    count = sum(date.fromisoformat(day) > frozen for day in days[-judged:])
+    none = "" if count else ": no unseen evidence" + ("" if days else " (the file names no days)")
+    told = f"{count} of the {judged} judged days came after the list was frozen on {frozen}"
+    return count, f"{told}{none}\n"
 
 
 def main(file: Path, data: Path | None = None) -> int:
@@ -148,17 +160,21 @@ def main(file: Path, data: Path | None = None) -> int:
     if "cash" not in said:
         raise ValueError(f"{file} says nothing of cash, what it paid each day: it is not judged")
     names = sorted(said["books"])
-    if data is not None:
-        _unjudged(data, names, said["times_true_costs"])
+    frozen = None if data is None else _unjudged(data, names, said["times_true_costs"])
     market, cash = np.array(said["market"]), np.array(said["cash"])
     held = {name: np.array(said["books"][name]) for name in names}
     real_bets(held)  #: a book that never moves is refused before cash, taken off, makes it move
     today, crash = real_bets({name: days - cash for name, days in held.items()})
     books = [judge_book.Book((), days) for days in held.values()]
-    got = judge(books, market, cash, int(said["insample"]))
-    if data is not None:
+    insample, days = int(said["insample"]), said.get("days", [])
+    if days and len(days) != len(market):
+        raise ValueError(f"{file}: {len(days)} days named for {len(market)} gains")
+    got = judge(books, market, cash, insample)
+    unseen = ""
+    if data is not None and frozen is not None:
+        count, unseen = _unseen(days, len(market) - insample, frozen)
         row = {"day": str(datetime.now(UTC).date()), "books": names}
-        row |= {"times_true_costs": said["times_true_costs"]} | asdict(got)
+        row |= {"times_true_costs": said["times_true_costs"]} | asdict(got) | {"unseen_days": count}
         with (data / POT_VERDICTS).open("a", encoding="utf-8") as kept:
             kept.write(json.dumps(row) + "\n")
     sys.stdout.write(
@@ -167,6 +183,7 @@ def main(file: Path, data: Path | None = None) -> int:
         f"years inside {POT_FALL:.0%} fall {got.inside:.1%} (need {POT_INSIDE:.0%}): "
         f"{'PASS' if got.passed else 'FAIL'}\n"
         f"real bets {today:.2f} of {len(books)}, {crash:.2f} in a crash\n"
+        f"{unseen}"
     )
     return 0 if got.passed else 1
 

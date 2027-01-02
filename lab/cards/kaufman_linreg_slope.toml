@@ -1,0 +1,53 @@
+card = "../kaufman/kaufman_linreg_slope.toml"
+card_sha256 = "4ba0e71d040b14c27d213bfbe55df83babe1c0836bfbed83c9a24cf8438f95c2"
+# The slope of a least squares line as Kaufman trades it, PDF page 260, and again in his list of
+# trend rules on page 316: "Buy when the slope > 0. Sell when the slope < 0." The line is fitted to
+# the last 60 closes, today's in; 60 days is the length of his chart on page 260, and his later
+# tests run every length from 10 to 150 and pick none. A level line changes nothing. Ours: SPY; the
+# sale goes to cash, never short; next open; prices as traded; no stop but the exit. His faster
+# rule, on the change of the slope, is another try and is not built here. One setting, one counted
+# try.
+variant = "our SPY form of the 60 day regression line slope, long or cash, next open"
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "line_slopes_up"
+exit = "line_slopes_down"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { days = 60 }, exit = { days = 60 } }
+
+# a case's bars are [open, high, low, close, volume]
+
+[[cases]] # ours: one higher close after 59 level ones is sixty, and buys
+before = { bars = 59, close = 100 }
+bars = [[101,105,95,101,1000]]
+wants = [1]
+
+[[cases]] # ours: after 58 level ones it is only fifty-nine
+before = { bars = 58, close = 100 }
+bars = [[101,105,95,101,1000]]
+wants = [0]
+
+[[cases]] # ours: a lower close tips the line down, and level closes after it buy nothing
+before = { bars = 60, close = 100 }
+bars = [[99,105,95,99,1000],[100,105,95,100,1000]]
+wants = [0, 0]
+
+[[cases]] # ours: thirty days in while the higher close is in the later half, out on the next
+before = { bars = 60, close = 100 }
+bars = [[101,105,95,101,1000],[100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],
+    [100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],
+    [100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],
+    [100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],
+    [100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],
+    [100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],
+    [100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],
+    [100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000]]
+wants = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]
+
+[[cases]] # ours: a fall the 60 day line just outweighs, where a 59 day one would sell
+before = { bars = 59, close = 100000 }
+bars = [[101000,105000,95000,101000,1000],[99034,105000,95000,99034,1000]]
+wants = [1, 1]
