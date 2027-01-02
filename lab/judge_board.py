@@ -488,6 +488,7 @@ def _card(
     try:
         command = RUNG_FILES["command"]
         fed = judge_again.stand(name, door, card_board.read(name, door), command)
+        refused = command.told(Holdings(name, fed.closes, fed.days))
         return (take or _rows)(
             (name,),
             fed.closes,
@@ -495,7 +496,7 @@ def _card(
             judged,
             tries,
             keep=keep,
-            said=fed.said + judge_london.words(name),
+            said=fed.said + judge_london.words(name) + refused,
             volumes=judge_told.card_volumes(name, door, fed.days),
         )
     except card_board.Waits as lacks:

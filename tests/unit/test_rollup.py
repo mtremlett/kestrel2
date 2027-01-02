@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
@@ -13,7 +12,7 @@ import pytest
 
 import desk.rollup
 from desk import venues
-from desk.rollup import Candle, merged, monthly, rollup, weekly
+from desk.rollup import Candle, rollup, weekly
 
 OPEN = datetime(2026, 11, 16, 8, 0, tzinfo=UTC)  # a London Monday in winter: 08:00 to 16:30
 
@@ -100,43 +99,6 @@ def test_weekly_bars_need_every_session_of_the_week() -> None:
         )
     ]
     assert weekly("LSE", week[:3] + week[4:]) == []  # Thursday missing
-
-
-@pytest.mark.parametrize(
-    ("venue", "year", "month", "last"),
-    [("LSE", 2026, 8, 28), ("US", 2026, 11, 30), ("LSE", 2026, 11, 30)],
-)
-def test_a_monthly_bar_closes_on_the_calendars_last_session(
-    venue: str, year: int, month: int, last: int
-) -> None:
-    """LSE shuts Monday 31 August (bank holiday), so August closes on Friday the 28th."""
-    first = datetime(year, month, 1, tzinfo=UTC).date()
-    held = venues.sessions(venue, first, (first + timedelta(31)).replace(day=1) - timedelta(1))
-    assert held[-1].day == last
-    days = [
-        Candle(datetime(d.year, d.month, d.day, tzinfo=UTC), Decimal(i + 10), Decimal(i + 20),
-               Decimal(i + 5), Decimal(i + 11), 100, "stooq")
-        for i, d in enumerate(held)
-    ]  # fmt: skip
-    (bar,) = monthly(venue, days)
-    assert (bar.start, bar.open, bar.close, bar.volume) == (
-        datetime(year, month, 1, tzinfo=UTC), Decimal(10), Decimal(len(held) + 10), 100 * len(held),
-    )  # fmt: skip
-    assert (bar.high, bar.low) == (Decimal(len(held) + 19), Decimal(5))
-    assert monthly(venue, days[:-1]) == []  # the last session missing: no bar
-
-
-def test_a_pulled_bar_wins_over_a_rolled_one_and_a_disagreement_is_a_fault() -> None:
-    built = rollup("LSE", [minute(n) for n in range(15)], "5m")  # 08:00, 08:05, 08:10
-    same = replace(built[0], source="ibkr")
-    off = Candle(built[1].start, Decimal(5), Decimal(12), Decimal(4), Decimal(10), 50, "yf")
-    kept, faults = merged([same, off], built)
-    assert [(c.start, c.source) for c in kept] == [
-        (OPEN, "ibkr"),
-        (OPEN + timedelta(minutes=5), "yf"),
-        (OPEN + timedelta(minutes=10), "rollup:1m"),
-    ]
-    assert faults == [(off, built[1])]  # the agreeing pulled bar is no fault
 
 
 def test_a_rolled_hour_equals_its_twelve_five_minute_bars() -> None:

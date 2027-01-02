@@ -31,38 +31,8 @@ class Repaired:
 MOST_SILENT = 5
 SPLICE_GAP = Decimal("0.25")  #: a join whose price moves more than this fraction is a splice
 FEW_SESSIONS = 5  #: a stretch in dollars closes, or opens, within this many sessions
-OLD_DESK = "old desk"  #: every source the old desk's stores gave starts so
 FOLD_LOW = Decimal(80)  #: a stretch this many times off both sides, or more, is a hundredfold
 FOLD_HIGH = Decimal(125)  #: and not more than this many times off
-
-
-def spliced(store: Path, line: Line) -> tuple[tuple[date, date], ...]:
-    """Each stretch, first old row to last, where the old desk's rows lie among another source's,
-    or end beside a traded row over a quarter away in price; a clean join names none."""
-    key = (line.venue, line.symbol, bars.DAILY, 0, date.max.toordinal())
-    with closing(bars.opened(bars.files(store)[bars.DAILY], reader=True)) as one:
-        rows = sorted(one.execute(HOLDING, key))
-    runs: list[list[int]] = []  #: each run of old rows, as indexes into rows
-    for at, row in enumerate(rows):
-        if row[6].startswith(OLD_DESK):
-            if runs and runs[-1][-1] == at - 1:
-                runs[-1].append(at)
-            else:
-                runs.append([at])
-    if len(runs) > 1:
-        return ((date.fromordinal(rows[runs[0][0]][0]), date.fromordinal(rows[runs[-1][-1]][0])),)
-
-    def far(old: int, near: int) -> bool:
-        """Whether the traded row at `near` stands over a quarter from the old close at `old`."""
-        return 0 <= near < len(rows) and abs(Decimal(rows[near][4]) - Decimal(rows[old][4])) > (
-            SPLICE_GAP * Decimal(rows[old][4])
-        )
-
-    return tuple(
-        (date.fromordinal(rows[run[0]][0]), date.fromordinal(rows[run[-1]][0]))
-        for run in runs
-        if far(run[0], run[0] - 1) or far(run[-1], run[-1] + 1)
-    )
 
 
 def _closes(store: Path, line: Line) -> dict[date, Decimal]:

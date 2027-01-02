@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import os
 import sys
-from collections import deque
+from collections import Counter, deque
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -25,6 +25,7 @@ from lab import (
     card_board,
     death_watch,
     judge_board,
+    judge_facts,
     judge_final,
     judge_results,
     judge_top,
@@ -116,6 +117,14 @@ def _ranking(data: Path) -> tuple[str, Mapping[str, Sequence[str]] | None]:
     return f"Weather at the close of {last['day']}: {last['weather']}.", last["in"]
 
 
+def _one_rule(tickets: Sequence[ticket_answers.Ticket]) -> list[str]:
+    """The line naming each rule with more than one paper ticket; no line where none has."""
+    held = Counter(judge_facts._base(ticket.strategy) for ticket in tickets)
+    many = ", ".join(f"{rule} ({count})" for rule, count in sorted(held.items()) if count > 1)
+    said = "One rule, more than one paper ticket, each judged as if it were the only one tried"
+    return [f"{said}: {many}."] if many else []
+
+
 def main(env: Mapping[str, str]) -> int:
     """Write the page; a kept file that cannot be read stops it, by name."""
     data = Path(env["KESTREL2_DATA"])
@@ -145,6 +154,7 @@ def main(env: Mapping[str, str]) -> int:
     head = [
         f"# {len(lines)} strategies, page made {datetime.now(UTC):%Y-%m-%d %H:%M} UTC",
         f"Paper tickets: {tickets}. {handed.no_buys}".rstrip(),
+        *_one_rule(handed.tickets),
         weather,
         "Not covered: the rule sheets not yet coded. They are not in this repository.",
         "",
