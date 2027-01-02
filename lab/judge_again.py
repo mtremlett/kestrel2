@@ -1,12 +1,19 @@
 """judge_again - A RULE DECIDED AGAIN: on its first sessions alone, so one that peeks at a later day
 answers otherwise and is caught; and at every other setting it was searched over, so the walk can
 choose its setting anew each year (RB-1059). It holds the one answer to what a name decides
-(`decide`), read by the board, the ranking, the ticket and the traded lines alike."""
+(`decide`), read by the board, the ranking, the ticket and the traded lines alike. And A CARD
+THAT DECIDES FROM A CLOSE is judged at that close and at the next open, the worse kept
+(`stand`)."""
 
 from __future__ import annotations
 
+import tomllib
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from datetime import date
+from math import inf
+from pathlib import Path
+from types import ModuleType
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -19,11 +26,14 @@ from lab import (
     card_rows,
     judge_book,
     judge_catalogue,
+    judge_final,
+    judge_london,
     judge_strategies,
     rulebook,
     search_door,
     variants,
 )
+from lab.card_dates import Window
 from lab.judge_strategies import Again
 
 if TYPE_CHECKING:
@@ -32,6 +42,17 @@ if TYPE_CHECKING:
 Grid = NDArray[np.int64]
 Door = Callable[[Line], Sequence[Bar]]
 FEWEST_SETTINGS = 3  #: under this many there is no stretch to choose the middle of
+#: the cards whose authors trade the close they decide on; no file, none is on it
+AT_ITS_CLOSE = Path(__file__).with_name("cards_at_close.toml")
+AT_BOTH = "; judged at its own close and at the next open, the worse kept"
+#: a card's two answers, the worst first
+WORST_FIRST = (
+    judge_final.Verdict.REFUSED,
+    judge_final.Verdict.UNPROVEN,
+    None,  #: no answer yet
+    judge_final.Verdict.PAPER_TRIAL,
+    judge_final.Verdict.PASSED,
+)
 
 
 def _decisions(
@@ -128,3 +149,65 @@ def card(name: str, door: Door, days: Sequence[date]) -> Again:
         return card_board.read(name, Cut(once, days[sessions - 1], cash)).decided
 
     return Again(cut)
+
+
+def _at_own_close_alone(row: card_rows.Row) -> bool:
+    """Whether a card is judged at its own close only: it does not trade there at all, or its days
+    are the calendar's, known beforehand, or the list holds its author's words for this very card."""
+    calendar = isinstance(row.when, Window) and row.rule is None and row.pair is None
+    if row.fill != "same_close" or calendar:
+        return True
+    if not AT_ITS_CLOSE.is_file():
+        return False
+    listed = tomllib.loads(AT_ITS_CLOSE.read_text(encoding="utf-8"))  # bounded: a short list
+    said = listed.get(row.name, {})
+    raw = (card_rows.CARDS / f"{row.name}.toml").read_text(encoding="utf-8")  # bounded: one row
+    return bool(said.get("says")) and said.get("card_sha256") == tomllib.loads(raw)["card_sha256"]
+
+
+def _at_next_open(row: card_rows.Row, door: Door, fed: card_board.Fed) -> card_board.Fed:
+    """The same decisions filled at the next open; `Waits` for an open that cannot be believed. It
+    reads the row's prices by `card_board`'s own hands: that file is in every frozen card's mark, so
+    it is used and not changed."""
+    whole = fed.whole or fed
+    market, cash = card_board.MARKET, card_board.CASH
+    lines = [market, *(f for f in row.lines if f not in (market, cash)), cash]
+    held = {f: card_board._bars(door, f, True) for f in lines}
+    for fund in lines:
+        card_board._opens(fund, held[fund], card_board._bars(door, fund, False))
+    opens = card_board._priced(held, lines, whole.days, door, card_board._market(row))[1]
+    later = replace(row, fill="next_open")
+    said = card_board._said(later, whole.days)
+    how = card_board._how(later, opens)
+    return card_board._judged(later, replace(whole, same_close=False, how=how, said=said))
+
+
+def stand(name: str, door: Door, fed: card_board.Fed, command: ModuleType) -> card_board.Fed:
+    """Put a card where every rung reads it, and give what it is judged on: its own close's fill,
+    or, for a card that decides from a close, the worse of that and the next open's, by the ladder's
+    answer and then the luck figure."""
+    from lab import judge_board  #: it reads this file
+
+    again = card(name, door, fed.days)
+    read = judge_london.read_by(name, door, command)
+
+    def put(one: card_board.Fed) -> card_board.Fed:
+        one.register(name)
+        judge_strategies.told_again(name, again, read)
+        return one
+
+    def worth(one: card_board.Fed) -> tuple[int, float]:
+        put(one)
+        try:
+            got = judge_board.asked_whole(name, one.closes, one.days)
+        except judge_board.Hung:  #: the row then says it hung, and is given no answer
+            return -1, -inf
+        luck = got.said.get(judge_final.LUCK)
+        figure = -inf if luck is None or luck.figure is None else luck.figure
+        return WORST_FIRST.index(got.final and got.final.verdict), figure
+
+    row = card_rows.one(name, card_rows.CARDS)
+    if _at_own_close_alone(row):
+        return put(fed)
+    worse = min((fed, _at_next_open(row, door, fed)), key=worth)
+    return put(replace(worse, said=worse.said + AT_BOTH))
