@@ -21,6 +21,7 @@ def test_an_incubating_buy_is_held_while_its_own_figure_is_blank(
     assert _sent(root, AT, order, GOOD) == "goes", "a Friday with the figure"
     before = replace(GOOD, inc=None)
     assert _sent(root, AT, order, before) == "goes", "a record from before the figure was kept"
+    assert _sent(root, AT, order, replace(BLANK, own=NIL, zoo=NIL, inc=NIL)) == "goes", "its own"
     unpriced = replace(before, inc_worth=Decimal(5))
     withheld = replace(BLANK, own=NIL, zoo=NIL, inc=None)
     for kept in (unpriced, withheld):
