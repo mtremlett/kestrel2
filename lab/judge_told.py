@@ -8,6 +8,7 @@ before costs alone is from the same holdings booked at none."""
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date
@@ -68,6 +69,7 @@ class Told(NamedTuple):
     random: str = ""  #: how often random buys did as well, in `random_entry`'s words
     gains: tuple[float, float] | None = None  #: a year's over cash, before costs and after
     named: bool = False  #: its row names the last day its author saw (`judged_from`)
+    prices: str = ""  #: one digest of the closes, fills and days of its whole book
 
     def words(self) -> str:
         """The figures as the board's row says them, each fault named."""
@@ -120,11 +122,11 @@ def card_volumes(name: str, door: card_board.Door, days: Sequence[date]) -> Grid
 
 def told(h: Holdings, traded: Grid | None) -> Told:
     """Both figures of one strategy's own book, `traded` the day's volume of each of its lines."""
-    named = names_day(h.name)
+    named, prices = names_day(h.name), _prices(h.whole)
     try:
         book, _ = h.own_book()
     except ValueError as fault:  #: figures only told never stop the board: the fault is named
-        return Told(None, None, (f"no book: {fault}",), named=named)
+        return Told(None, None, (f"no book: {fault}",), named=named, prices=prices)
     worst, capacity = _worst_fold(book), None if traded is None else _capacity(book, traded)
     faults = ["folds: too few days held"] if worst is None else []
     if capacity is None:
@@ -140,7 +142,17 @@ def told(h: Holdings, traded: Grid | None) -> Told:
     fills = None if h.how is None else h.how.fills
     random = random_entry.said(np.array(book.held), h.closes, fills)
     printed, gains = _printed(h, book), _gains(h, book)
-    return Told(worst, capacity, tuple(faults), edge, market, walked, printed, random, gains, named)
+    figures = (worst, capacity, tuple(faults), edge, market, walked, printed, random, gains)
+    return Told(*figures, named, prices)
+
+
+def _prices(h: Holdings) -> str:
+    """The one name of the prices a book is made on: other closes, fills or days, another name."""
+    fills = None if h.how is None else h.how.fills
+    whole = hashlib.sha256(repr((h.days, h.closes.shape, fills is None)).encode())
+    whole.update(h.closes.tobytes())
+    whole.update(b"" if fills is None else fills.tobytes())
+    return whole.hexdigest()
 
 
 def names_day(name: str) -> bool:
