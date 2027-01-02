@@ -1,0 +1,42 @@
+card = "reversal/QS-what-happens-when-stock-markets-are-oversold.md"
+card_sha256 = "0a448ae63323ff2abc24fe9babd8b675731f19dc6efed5024f7ded3fb3010380"
+# QuantifiedStrategies' page on oversold markets: "buying at the close when the 3-day RSI is below
+# 20 and selling at the close when the current close is higher than yesterday's high." The three
+# days, the level, the sale and the fill at that close are the page's; the ladder's second look at
+# the next open stays. Ours, not the page's: SPY, for the page tests the index, which nobody can
+# buy; Wilder's RSI, for it names none; exactly 20 is not under it, and a close at the high is not
+# over it; long or cash; prices as traded; no stop but the exit. The page prints 484 trades since
+# 1985, 0.64 per cent a trade before dividends: its figures, never a target. One setting, one
+# counted try.
+variant = "our SPY form: in with the 3 day RSI under 20, out on a close over the high before"
+lines = ["SPY"]
+when = "every_close"
+fill = "same_close"
+prices = "as_traded"
+entry = "rsi_under"
+exit = "close_over_prior_high"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { n = 3, pct = 20 } }
+
+# a case's bars are [high, low, close]; those before are flat at 100, their highs 100.5
+
+[[cases]] # ours: after a rise of 1, a fall of 2.6 leaves the RSI at 20.4 and buys nothing
+before = { bars = 30, close = 100, beyond = 0.5 }
+bars = [[101.5, 100.5, 101], [98.9, 97.9, 98.4], [99.5, 98.5, 99]]
+wants = [0, 0, 0]
+
+[[cases]] # ours: a fall of 2.7 leaves it at 19.8 and buys; the next close is over that high
+before = { bars = 30, close = 100, beyond = 0.5 }
+bars = [[101.5, 100.5, 101], [98.8, 97.8, 98.3], [99.5, 98.5, 99]]
+wants = [0, 1, 0]
+
+[[cases]] # ours: a close exactly at the day before's high holds, and one over it sells
+before = { bars = 30, close = 100, beyond = 0.5 }
+bars = [[99.5, 98.5, 99], [100, 99, 99.5], [100, 99, 99.5], [100.6, 99.6, 100.1]]
+wants = [1, 1, 1, 0]
+
+[[cases]] # ours: a small rise under the day before's high holds
+before = { bars = 30, close = 100, beyond = 0.5 }
+bars = [[99.5, 98.5, 99], [98.5, 97.5, 98], [97.5, 96.5, 97], [97.9, 96.9, 97.4]]
+wants = [1, 1, 1, 1]
