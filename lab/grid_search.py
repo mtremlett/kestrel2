@@ -10,6 +10,9 @@ A last line cut short (RB-1239) is not read, and is cut off before the next is w
 A bar of the sealed last year (`history_bars.SEALED_TO`) is refused, and no bar of it is read.
 Hourly bars are searched alike (RB-995), an hour by the day it starts; a year is counted in the
 days the bars cover, its Sharpe in the bars those days make.
+His MACD is tried two ways: the zero cross, and the MACD line over its signal line (RB-956), which
+takes his signal lengths of 5 to 12 as 28,800 settings of fast 5 to 12, slow 20 to 60 by 5,
+signal 5 to 12 and trend EMA 5 to 201 by 4, each a try under his three stops.
 His Bollinger reversion over its EMA is tried at widths of 1.5, 1.7 and 2.0 deviations: 1.7 is
 added to his two, because a wave cannot judge a setting's neighbours with only two values."""
 
@@ -97,6 +100,13 @@ WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
     ),
     "macd_zero_cross": tuple(
         (f, s, t) for f in range(5, 13) for s in range(20, 61) for t in range(5, 202)
+    ),
+    "macd_signal_cross": tuple(
+        (f, s, g, t)
+        for f in range(5, 13)
+        for s in range(20, 61, 5)
+        for g in range(5, 13)
+        for t in range(5, 202, 4)
     ),
     "cci_trend": tuple(
         (n, level, avg)
