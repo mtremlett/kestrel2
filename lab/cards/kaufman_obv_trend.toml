@@ -1,0 +1,64 @@
+card = "../kaufman/kaufman_obv_trend.toml"
+card_sha256 = "80cb01823ad264c67db5588fd37b1d50adf634559656f525d33f05a6dbe70008"
+# The 40 day average of On-Balance Volume, Kaufman PDF page 530: the balance adds the day's volume
+# on a higher close, takes it away on a lower, and stands on an equal one. "We can use the OBV
+# instead of price to find trend signals", with a 40 day average on his chart of the S&P. The 40
+# days are his. He gives no order in words, only that the signals come from that average, so the
+# reading is ours, the trend's own: in while the average is over yesterday's, out when it is under,
+# and one that stands still changes nothing. Ours too: SPY for his S&P futures; long or cash; the
+# next open; prices and volume as traded; no stop but the exit. He says the S&P is not the best
+# market for it and that interest rates did better. One setting, one counted try.
+variant = "our SPY form, long or cash, of his 40 day OBV average (better on rates, he says)"
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "balance_volume_average_rises"
+exit = "balance_volume_average_falls"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { days = 40 }, exit = { days = 40 } }
+
+# a case's bars are [open, high, low, close, volume]
+
+[[cases]] # ours: a rise buys, a standing average keeps it, more sold than bought sells it
+before = { bars = 45, close = 100 }
+bars = [[101,101,101,101,1000],[101,101,101,101,1000],[100,100,100,100,2000]]
+wants = [1, 1, 0]
+
+[[cases]] # ours: equal closes add nothing, whatever the volume
+before = { bars = 45, close = 100 }
+bars = [[100,100,100,100,9000]]
+wants = [0]
+
+[[cases]] # ours: a rise on day 2 is first read on day 41, a day either side would differ
+before = { bars = 1, close = 100 }
+bars = [[101,101,101,101,1000],[101,101,101,101,1000],[101,101,101,101,1000],
+    [101,101,101,101,1000],[101,101,101,101,1000],[101,101,101,101,1000],[101,101,101,101,1000],
+    [101,101,101,101,1000],[101,101,101,101,1000],[101,101,101,101,1000],[101,101,101,101,1000],
+    [101,101,101,101,1000],[101,101,101,101,1000],[101,101,101,101,1000],[101,101,101,101,1000],
+    [101,101,101,101,1000],[101,101,101,101,1000],[101,101,101,101,1000],[101,101,101,101,1000],
+    [101,101,101,101,1000],[101,101,101,101,1000],[101,101,101,101,1000],[101,101,101,101,1000],
+    [101,101,101,101,1000],[101,101,101,101,1000],[101,101,101,101,1000],[101,101,101,101,1000],
+    [101,101,101,101,1000],[101,101,101,101,1000],[101,101,101,101,1000],[101,101,101,101,1000],
+    [101,101,101,101,1000],[101,101,101,101,1000],[101,101,101,101,1000],[101,101,101,101,1000],
+    [101,101,101,101,1000],[101,101,101,101,1000],[101,101,101,101,1000],[101,101,101,101,1000],
+    [101,101,101,101,1000]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+
+[[cases]] # ours: sold the day the greater rise leaves the 40 days, and only the fall is left
+before = { bars = 45, close = 100 }
+bars = [[101,101,101,101,2000],[100,100,100,100,1000],[100,100,100,100,1000],
+    [100,100,100,100,1000],[100,100,100,100,1000],[100,100,100,100,1000],[100,100,100,100,1000],
+    [100,100,100,100,1000],[100,100,100,100,1000],[100,100,100,100,1000],[100,100,100,100,1000],
+    [100,100,100,100,1000],[100,100,100,100,1000],[100,100,100,100,1000],[100,100,100,100,1000],
+    [100,100,100,100,1000],[100,100,100,100,1000],[100,100,100,100,1000],[100,100,100,100,1000],
+    [100,100,100,100,1000],[100,100,100,100,1000],[100,100,100,100,1000],[100,100,100,100,1000],
+    [100,100,100,100,1000],[100,100,100,100,1000],[100,100,100,100,1000],[100,100,100,100,1000],
+    [100,100,100,100,1000],[100,100,100,100,1000],[100,100,100,100,1000],[100,100,100,100,1000],
+    [100,100,100,100,1000],[100,100,100,100,1000],[100,100,100,100,1000],[100,100,100,100,1000],
+    [100,100,100,100,1000],[100,100,100,100,1000],[100,100,100,100,1000],[100,100,100,100,1000],
+    [100,100,100,100,1000],[100,100,100,100,1000]]
+wants = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]
