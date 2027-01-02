@@ -1,0 +1,12 @@
+- [x] **The page of every strategy also says what each has made on paper, the weather it suits and the weather now**
+  Part of RB-1276. The plan page's checked gaps, goal O2, second step: the first step's page is on main and says only whether a strategy is on paper and how the ladder answered it.
+  Must be true: each strategy's entry says how many of its paper trades are closed and what they made or lost in pounds after every cost, and whether it still holds something; one that never traded says so. A closed trade belongs to the strategy that opened it, whoever closed it. A trade whose day has no exchange rate kept is said to be left out of the sum, never counted as nothing. Each entry also names the kinds of weather the last nightly ranking gave it a place in, or none. The top of the page names the weather at the last ranked close, with that day; with no ranking kept it says the weather is not known. The page still judges nothing, asks for no price and changes no other file. No rung, mark, answer or stop line moves, and no ladder run is needed.
+  Seen failing: 2 January 2027, on main the page is written with a closed paper trade and a ranking both kept beside it, and says nothing of either.
+  Done when: the test named in check: writes the page from a made-up record of one strategy with a closed trade, one still holding, one sold on a day with no rate kept and the rest never traded, and reads each one's paper result, to the penny the desk's own sum, the one with no rate said to be left out; reads the weather and its day at the top and each strategy's places; then takes the ranking away and reads that the weather is not known.
+  For the builder: the file is held by #9841, which adds the ladder's limits to the same page; start from main once it lands and keep its lines. The pounds are desk.book_fills.round_trips over desk.lines.TRADED, not strict; the days with no rate are book_fills._rate_owed; whose a fill is, is death_watch.own on the leg filled first. The ranking is the last row of judge_top.TOP_KEPT: its day, weather and in. Edit no judge file: they are in the ladder's mark.
+  {id: rungs-strategy-page-tells-paper-result-and-weather; outcome: ag; goal: AG; files: lab/strategy_page.py, tests/unit/test_lab_strategy_page_paper.py; evidence: his-2027-01-01; check: tests/unit/test_lab_strategy_page_paper.py::test_the_page_tells_each_strategys_paper_result_its_weather_and_the_weather_now;
+      row: RB-1276;
+      priority: normal;
+      risk: code;
+      size: S;
+      model: sonnet}

@@ -12,6 +12,7 @@ from numpy.typing import NDArray
 
 from lab import judge_board as jb
 from lab import (
+    judge_counted,
     judge_final,
     judge_path,
     judge_results,
@@ -119,9 +120,10 @@ def test_each_answer_tells_its_gain_beside_half_of_it_and_beside_holding_its_fun
     assert told["half"] == pytest.approx(told["gain"] / 2)
     assert told["holding"] > 0
     row = {"strategy": "trend blend", "verdict": "refused", "rungs": {}, "judged": "2026-12-25"}
-    words = judge_results.line(row | {"told": told})
+    ladder = judge_counted.standing(None)
+    words = judge_results.line(row | {"told": told}, ladder)
     assert "gain a year" in words and "half" in words and "holding its funds" in words
-    assert "gain not kept" in judge_results.line(row)
+    assert "gain not kept" in judge_results.line(row, ladder)
     assert date(2026, 12, 25).isoformat() in words
 
 
@@ -142,7 +144,7 @@ def test_a_strategy_holding_only_cash_or_nothing_holds_the_cash_fund(
 
 def test_the_table_picks_candidates_by_the_false_discovery_count_and_passes_none_by_it() -> None:
     """O835: thirty strategies with 3.4 errors beyond the market, of 1,300 tried, are each picked,
-    though the strictest mark, real money's, refuses all of them; one alone is not. Never picked:
+    though 5% shared over them all refuses every one; one alone is not. Never picked:
     one whose other rung refused it, one whose luck was unread or too good, one with under 1% a year
     of its own, one with no figure. What a label or survival said keeps none out."""
     market = [False, 3.4, 3.95]
@@ -157,7 +159,8 @@ def test_the_table_picks_candidates_by_the_false_discovery_count_and_passes_none
         "too good": row(luck=[False, None, 3.16]),
         "tiny": row(own=0.005),
         "blank": row(market=[False, None, 3.95]),
-        "a label": row(chance=[False, 0.5, 0.99], years=[False, 0.1, 0.0]),
+        "a label": row(years=[False, 0.1, 0.0]),
+        "by chance": row(chance=[False, 0.5, 0.99]),
         "weak": row(market=[False, 1.0, 3.95]),
     }
     mark, names = judge_results.candidates(good | odd, 1300)

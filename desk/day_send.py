@@ -6,11 +6,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from decimal import Decimal
+from itertools import pairwise
 from pathlib import Path
 
-from desk import book, halt, handpark, paper, placing, trend
+from desk import book, halt, handpark, notices, order_times, paper, placing, risk, trend
+from desk.book import _working as _working
 from desk.book_parts import retry_id
 from desk.broker import Broker, Report
 from desk.halt import Blocker, Stopped
@@ -19,49 +21,22 @@ from desk.orders import Order, Refused, Sale, Settings, strategy_of
 from desk.risk import Exposure, Standing
 from desk.store import Bar
 
-MAX_BUYS = 3  #: filled buys of one line in a day, past which the desk parks it
 PARKER = "desk"  #: the parker's name on the desk's own parking
 WRONG_UNIT_TIMES = 50  #: a newest close this many times from the one before: a wrong unit
-RESTS = timedelta(days=14)  #: how far back an unfilled buy is asked after
-STILL_WORKING = ("working", "still to be done")  #: the pretend's and the paper door's words
 
 
 def resting(root: Path, broker: Broker, day: date) -> dict[str, int]:
-    """Each line with a desk buy sent, unfilled and still working at the broker, at no shares: the
-    gate counts it among the lines held (orders.gate), however late it fills. Read from the last
-    RESTS of the morning's lists, so a day's work stays flat."""
-    found: dict[str, int] = {}
-    for on in (day - timedelta(days=n) for n in range(RESTS.days)):
-        if not _lists_one(root / halt.BLOCKED / f"{on}.csv"):
-            continue
-        for x in halt.morning(root, on)[Blocker.BROKER]:
-            parts = x.order_id.split("-")
-            if x.filled or len(parts) < 3 or not _working(x.reason):
-                continue
-            desks = book.side_of(x.order_id) is book.Side.DESK
-            told = broker.report(x.order_id) if desks else None
-            if told and not told.fills and _working(told.reason or ""):
-                found[parts[2]] = 0
-    return found
+    """Each line with a desk buy sent, unfilled and still working at the broker (book.working), at
+    no shares: the gate counts it among the lines held (orders.gate), however late it fills."""
+    filled = {f.order_id for f in book.fills(root)}
+    left = (i for i in book.working(root, broker, day) if i not in filled)
+    return {i.split("-")[2]: 0 for i in left if book.side_of(i) is book.Side.DESK}
 
 
 def resting_since(round_: Sequence[book.Sent]) -> dict[str, int]:
     """The lines the round's own desk answers left working at the broker, at no shares."""
     left = (a.order_id for a in round_ if not a.filled and _working(a.reason or ""))
     return {i.split("-")[2]: 0 for i in left if book.side_of(i) is book.Side.DESK}
-
-
-def _lists_one(path: Path) -> bool:
-    """Whether a day's list is there and says an order works: only then is it parsed."""
-    if not path.exists():
-        return False
-    with path.open(encoding="utf-8") as kept:
-        return any(_working(row) for row in kept)
-
-
-def _working(said: str) -> bool:
-    """Whether the broker's words say an order still works there."""
-    return any(word in said for word in STILL_WORKING)
 
 
 def _holders(root: Path, side: book.Side) -> dict[str, tuple[str, date]]:
@@ -110,9 +85,10 @@ def rule_refusal(
     """A buy's refusals with no trend or market filter, as the five daily strategies are run (his
     18 Dec: "The index filter is the desk's own addition too"; a rule whose published text names
     a 200-day filter, Connors' RSI-2, applies it in its own signal): a line no ISA can hold
-    (line.isa no) or no retail customer may buy (line.retail no), one parked by hand, one held
-    already, or one whose newest close is WRONG_UNIT_TIMES times or more from the one before
-    (pence read as pounds); each said with its blocker. None: the buy may be sized."""
+    (line.isa no) or no retail customer may buy (line.retail no), one with a published notice
+    (notices.refusal), one parked by hand, one held already, or one whose newest close is
+    WRONG_UNIT_TIMES times or more from the one before (pence read as pounds); each said with its
+    blocker. None: the buy may be sized."""
     if line.isa is False or line.retail is False:
         why = (
             "is recorded as a line no stocks and shares ISA can hold"
@@ -120,18 +96,37 @@ def rule_refusal(
             else "is recorded as a line no UK retail customer may buy"
         )
         return f"{name}: not sent, {line.symbol} {why}", Blocker.GATE
-    if hand := handpark.parked(root).get(line.symbol):
-        return f"{name}: not sent, parked by hand: {line.symbol} ({hand})", Blocker.GATE
+    if named := notices.refusal(root, line.symbol) or _by_hand(root, line.symbol):
+        return f"{name}: not sent, {named}", Blocker.GATE
     if held.get(line.symbol):
         return f"{name}: not sent, {line.symbol} is held already", Blocker.HELD
     last = [bar.close for bar in bars[-2:]]
     if last and max(last) >= WRONG_UNIT_TIMES * min(last):
         why = f"its newest price is {last[-1]} after {last[0]}: its unit looks wrong"
         return f"{name}: not sent, {line.symbol} {why}", Blocker.GATE
-    if line.leverage == 5 and (murk := _unclear_trend(bars)):
-        said = f"{name}: not sent, {line.symbol} five times needs a clear trend: {murk}"
-        return said, Blocker.GATE
+    if line.leverage == 5:
+        if wild := _wild_market(line, bars):
+            return f"{name}: not sent, {line.symbol}: {wild}", Blocker.GATE
+        if murk := _unclear_trend(bars):
+            said = f"{name}: not sent, {line.symbol} five times needs a clear trend: {murk}"
+            return said, Blocker.GATE
     return None
+
+
+def _by_hand(root: Path, symbol: str) -> str | None:
+    """Why a line parked by hand is not bought (handpark), or None when it is not parked."""
+    hand = handpark.parked(root).get(symbol)
+    return f"parked by hand: {symbol} ({hand})" if hand else None
+
+
+def _wild_market(line: Line, bars: Sequence[Bar]) -> str | None:
+    """Why a five-times line's market (its latest moves over its leverage) swings too much for a
+    buy, by the one swing rule (risk.five_times_refusal), or cannot be judged; None: calm."""
+    closes = [float(bar.close) for bar in bars[-risk.SWING_DAYS - 1 :]]
+    moves = tuple((b / a - 1) / line.leverage for a, b in pairwise(closes))
+    if len(moves) < risk.SWING_DAYS:
+        return f"{len(moves)} daily moves, under {risk.SWING_DAYS}: its swing cannot be judged"
+    return risk.five_times_refusal(Decimal(line.leverage), moves)
 
 
 def _unclear_trend(bars: Sequence[Bar]) -> str | None:
@@ -148,6 +143,18 @@ def _unclear_trend(bars: Sequence[Bar]) -> str | None:
     return None
 
 
+def _minute(root: Path, order_id: str) -> tuple[tuple[datetime, ...] | None, datetime | None]:
+    """The moments the desk's own record gives for its orders sent, and now, for the send's order
+    rate; neither where no record is kept (a rehearsal). One not readable holds the order."""
+    try:
+        kept = (root / order_times.TIMES).exists()
+        went = tuple(order_times._firsts(root, "sent")["sent"].values()) if kept else None
+    except (OSError, ValueError) as unread:
+        words = f"{order_id}: not sent, the orders sent this minute cannot be counted: {unread}"
+        raise Stopped(Blocker.CARRIED, words) from unread
+    return went, None if went is None else datetime.now(UTC)
+
+
 def _send(
     root: Path,
     broker: Broker,
@@ -162,15 +169,22 @@ def _send(
 ) -> book.Sent:
     """Send through the one door; its refusal is the order's answer, kept with the day's
     under the blocker the send path names, else the broker door's. So is a broker's word that did
-    not agree on a line then read again as the book has it (book._disagreed, no one to tell): its
-    fills are the answer's, under the id it went by (book_parts.retry_id, which says an -r1 for
-    one the desk cancelled today), and the round's other lines go on. THE ROUND'S ONE CAP: once its
-    answers asked the broker MAX_ORDERS times (_asked), the order is CARRIED."""
+    not agree on a line read again as the book has it (book._disagreed, no one to tell): its fills
+    are the answer's, under the id it went by (book_parts.retry_id), and the round goes on. THE
+    ROUND'S ONE CAP: once its answers asked the broker MAX_ORDERS times (_asked), the order is
+    CARRIED; so is one the minute's order rate holds (_minute)."""
     if _asked(round_) >= paper.MAX_ORDERS:
         words = f"{order.order_id}: not sent today, the round's {paper.MAX_ORDERS} orders spent"
         return book.Sent(order.order_id, 0, f"{words} (the step's time)", Blocker.CARRIED)
+    from desk.balanced import switched_on  #: balanced imports this module
+    from desk.command import CAPITAL  #: command imports this
+
+    settings = replace(settings, pot=CAPITAL, apart=switched_on(root))  #: never the side's own pot
     try:
-        sent = book.send(root, broker, order, settings, tell, held, pounds, moves, traded)
+        rate = _minute(root, order.order_id)
+        sent = book.send(root, broker, order, settings, tell, held, pounds, moves, traded, *rate)
+        if sent.blocker is Blocker.GATE:  #: answered, not raised: the minute's rate alone
+            sent = replace(sent, blocker=Blocker.CARRIED)
     except Stopped as stopped:
         sent = book.Sent(order.order_id, 0, str(stopped), stopped.blocker)
     except Refused as refused:
@@ -179,22 +193,25 @@ def _send(
         cut, today = Report(order.order_id, (), None), datetime.now(UTC).date()
         went = retry_id(root, order.order_id, cut, today) or order.order_id
         filled = sum(abs(f.quantity) for f in book.fills(root) if f.order_id == went)
-        sent = book.Sent(went, filled, str(odd), Blocker.BROKER)
+        gone = book._gone(replace(order, order_id=went), filled, str(odd))
+        sent = book.Sent(went, filled, str(odd), Blocker.BROKER, sale=gone)
     if isinstance(order, Order) and sent.filled:
         _park_if_bought_again(root, order.line.symbol)
     return replace(sent, asked=order.quantity)
 
 
 def _park_if_bought_again(root: Path, symbol: str) -> None:
-    """THE PARKER'S OWN PARKING: when a line's filled buys of the day pass MAX_BUYS, park it under
-    the desk's name (handpark), so the next buy is refused by name; its sales and stops go on."""
+    """THE PARKER'S OWN PARKING: when a line's filled buys of the day pass the one limit
+    (risk.lines_bought_too_often), park it under the desk's name (handpark), so the next buy is
+    refused by name; its sales and stops go on."""
     buys = [f for f in book.fills(root) if f.symbol == symbol and f.quantity > 0]
     if not buys:
         return
     today = max(f.day for f in buys)
-    bought = {f.order_id for f in buys if f.day == today}
-    if len(bought) > MAX_BUYS:
-        why = f"{len(bought)} buys filled on {today}, more than {MAX_BUYS}"
+    bought = tuple(f for f in buys if f.day == today)
+    if risk.lines_bought_too_often(bought):
+        said = len({f.order_id for f in bought})  # for the words only; risk decides
+        why = f"{said} buys filled on {today}, more than {risk.BUYS_PER_LINE_PER_DAY}"
         handpark.park(root, symbol, PARKER, why)
 
 

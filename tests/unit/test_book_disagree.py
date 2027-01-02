@@ -9,6 +9,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_day_send_untold import AGE, GIVEN
 
 from desk import book, day_send, halt
 from desk.book_parts import keep
@@ -132,8 +133,9 @@ def test_a_stop_sold_at_a_gap_as_its_buy_disagreed_halts_buying_and_the_id_sent_
     ended = Report("o-1", (), "o-1: Cancelled")
     broker.report = lambda order_id: ended if order_id == "o-1" else report(order_id)  # type: ignore[method-assign]
     _gone_then(broker, lambda: broker.open(gap.day))
-    buy, room = Order("o-1", A, 39, *map(Decimal, (50, 1, 45))), Settings(Decimal(10_000))
-    sent = day_send._send(tmp_path, broker, buy, room, None, None)
+    buy = Order("o-1", A, 39, *map(Decimal, (50, 1, 45)), aged=AGE)
+    room = Settings(Decimal(10_000))
+    sent = day_send._send(tmp_path, broker, buy, room, None, **GIVEN)
     assert (sent.order_id, sent.filled, sent.asked) == ("o-1-r1", 39, 39)
     assert sent.blocker is Blocker.BROKER and "do not agree" in str(sent.reason)
     assert bool(halt.in_force(tmp_path)) is halted and book.killed(tmp_path) is None

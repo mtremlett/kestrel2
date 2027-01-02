@@ -1,0 +1,45 @@
+card = "trend/sp500_drawdown20_recover200.md"
+card_sha256 = "dd9b5a96fbfafeb9df923529e8e892a564105a906a2df9a486ff403c78d8fac8"
+# Ours, not the page's: the fund is SPY; the prices are as traded; the buy back is made on any
+# close from the eighteenth of the run on, which closes made while still held count towards (a
+# fresh run after each sale was the other reading; not taken, his 13 Nov "go with recommended").
+variant = "SPY held, sold 20% under its closing high, back after 18 closes over its 200-day average"
+lines = ["SPY"] # ours
+when = "every_close"
+fill = "same_close"
+prices = "as_traded"
+entry = "first_close_or_run_over_average"
+exit = "close_fall_since_buy"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { n = 200, days = 18 }, exit = { pct = 20 } }
+
+[[cases]] # bought at the first close; 80.01 is short of a fifth off 100, 80 sells
+closes = [100, 80.01, 80]
+wants = [1, 1, 0]
+[[cases]] # the high is the highest close since the buy: 120, so 96.01 holds and 96 sells
+closes = [100, 120, 96.01, 96]
+wants = [1, 1, 1, 0]
+[[cases]] # the 200th close is the first with an average: seventeen over it are short,
+# the eighteenth buys; the close over 80 before it counts nothing
+closes = [
+    100, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80,
+    80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80,
+    80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80,
+    80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80,
+    80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80,
+    80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80,
+    80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80,
+    80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80,
+    80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 90, 90, 90, 90, 90, 90, 90, 90, 90,
+    90, 90, 90, 90, 90, 90, 90, 90, 90, 90,
+]
+wants = [
+    1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+]

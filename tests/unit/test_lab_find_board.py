@@ -36,7 +36,7 @@ def test_a_find_is_judged_on_days_after_its_search_alone_and_under_every_try(
     bars, few, many = _bars(), 15, 10**30
     find = Found(Kind.FIND, (10,), "(10,) 2 deep and earns on later years")
     where = {"family": "price_vs_ema_vs_time", "timeframe": "daily", "stop": "fixed"}
-    for tries, line in ((few, "LSE-VUSA"), (many, "LSE-ISF"), (few, "funds")):
+    for tries, line in ((few, "LSE-VUSA"), (many, "LSE-VUSA"), (few, "funds")):
         path = tmp_path / grid_queue.WAITING_FILE
         grid_queue.add(path, find, tries=tries, line=line, **where)
     lucky, picked, pooled = grid_queue.waiting(path)
@@ -69,11 +69,3 @@ def test_a_find_is_judged_on_days_after_its_search_alone_and_under_every_try(
     assert len(said) == 3
     assert "LSE-VUSA" in said[0] and "15 tries" in said[0] and "waits" in said[0]
     assert pooled.line in said[2] and "not judged" in said[2]
-
-    def lacks(line: Line) -> Sequence[Bar]:
-        raise ValueError(f"{line.symbol} is not held")
-
-    monkeypatch.setattr("lab.history_bars.Daily", lambda *_, **__: lacks)
-    assert find_board.main([], {"KESTREL2_DATA": str(tmp_path)}) == 0
-    said = capsys.readouterr().out.splitlines()  #: a line not held stops no other
-    assert len(said) == 3 and "not judged, VUSA is not held" in said[0]

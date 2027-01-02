@@ -5,10 +5,12 @@ records, what is not is done by the next, so a desk that died restarts by a step
 
 What a step owes, in this order, and only of a gateway that says it is ready:
 - THE LEDGER takes the broker's fills; THE KILL SWITCH'S DRILL (`_drill`) runs once a day.
+  A new fill it takes has the account checked in that step, or at the next until one is made.
 - THE DAY'S CHECK (clearance.check) before each round, put right by `recover`: unclean, no order.
 - THE DAY'S ORDERS (desk/rounds.py), a round for each venue while it trades; the send path asks
   the broker of every order first, so a round begun twice sends nothing twice. THE INTRADAY
   ROUNDS (desk/bar_rounds.py) follow; ZOO_ON adds the zoo's: a MACHINERY TEST, NOT EVIDENCE.
+  Near a close, a share an intraday test still holds is then sold, bar or none (sell_soak).
 - THE DAY'S RECORD (day.publish), once each market that traded has its closes kept.
 - HIS MESSAGES (desk/running_say.py), last: no trading waits on one, none untaken fails a step.
 """
@@ -33,8 +35,10 @@ from desk import (
     keeper,
     kill,
     listing,
+    messenger,
     placing,
     rounds,
+    soak_record,
     venues,
     watch,
 )
@@ -51,7 +55,13 @@ from desk.running_notes import (
     Desk,
     _note,
 )
-from desk.running_parts import PUT_RIGHT, order_test_leftovers, unrested
+from desk.running_parts import (
+    PUT_RIGHT,
+    order_test_leftovers,
+    sell_soak,
+    soak_held,
+    unrested,
+)
 from desk.running_parts import recover as recover
 from desk.running_say import _say as _say
 
@@ -71,6 +81,7 @@ UNDRILLED = (
 )
 ZOO_ON = "zoo-on-paper"  #: the one paper switch: this file in the desk's root turns the zoo on
 DOWN_MARK = "gateway_down"  #: the file at root holding when the Gateway was first found down
+FRESH_FILL = "unchecked_fill"  #: the file at root while a new fill awaits its check
 NOT_READIED = (
     "today's record waits: the price store has not readied the day yet, so the rounds run and "
     "the record is made at the first step after it does: {}"
@@ -202,19 +213,28 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
         live = rounds._pending(root, now, seen, False) if bar_rounds._rules(desk) else []
         again = rounds._again(root, now, seen)
         awake = venues.uk_time(now).time() >= gateway.WAKES
-        check = bool(due or owed or live or again) or (awake and not checked)
-        if not (check or owed or any(venues.open_at(venue, now) for venue in VENUES)):
+        flat = bool(soak_held(root, now))
+        fresh = root / FRESH_FILL
+        check = bool(due or owed or live or again or flat) or (awake and not checked)
+        if not (check or fresh.exists() or any(venues.open_at(venue, now) for venue in VENUES)):
             return
         listings = _listed(desk, now)
     broker = _paper(desk, listings, now)
     bar = placing.Paper(listings, root, lambda: now, desk.door, within=True)  #: R-RUNNER-468
     sound = False  #: a step whose record or drill failed halts buying but sells nothing
     try:
-        _collect(desk, broker, now)
+        had = len(book.fills(root))
+        try:
+            _collect(desk, broker, now)
+        finally:  #: a fill kept by a collect that then failed is still to be checked
+            if len(book.fills(root)) > had:
+                fresh.touch()
         _stand(root, broker, now)
         sound = True
-        if check and not _clean(desk, broker, listings, now):
-            due, live, again = [], [], {}
+        if check or fresh.exists():
+            if not _clean(desk, broker, listings, now):
+                due, live, again, flat = [], [], {}, False
+            fresh.unlink(missing_ok=True)
     finally:  #: a check that raises never holds back go flat's halt; its sales are refused
         if sold := goflat.step(root, broker, desk.room, now, sell=sound):
             _note(root, now, "go flat", f"{goflat.state(root)}: {'; '.join(sold)}")
@@ -224,6 +244,8 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
         + [partial(rounds._round, desk, broker, v, now, s, placed) for v, s in again.items()]
         + [partial(bar_rounds.stops_first, desk, bar, live, now, placed)] * bool(live)
         + [partial(bar_rounds._intraday, desk, bar, v, now, placed) for v in live]
+        + [partial(soak_record.record, desk, v, now) for v in live]
+        + [partial(sell_soak, desk, bar, now, placed)] * flat
     )
     for on in owed:  #: a missed session's rates are kept first, as its own day would have
         book.record_rates(root, on, desk.rates(on))
@@ -245,9 +267,9 @@ def _where(fault: BaseException) -> str:
 
 def step(desk: Desk, now: datetime) -> None:
     """ONE STEP OF THE DESK UNATTENDED, at a moment in UTC: of a gateway that says it is ready,
-    whatever is owed is done (_work). A step that fails goes on the record, the day's first,
-    and the error is raised all the same. Done or failed, he is then told all he is owed (_say),
-    the look's own among them."""
+    whatever is owed is done (_work) and kept as a round made. A step that fails
+    goes on the record, the day's first, and the error is raised all the same. Done or failed, he
+    is then told all he is owed (_say), the look's own among them."""
     if now.utcoffset() != timedelta(0):
         raise ValueError(f"{now} is no moment in UTC: the desk's day is kept in UTC alone")
     known, seen, unseen = UNASKED, None, None  #: the look, or the error that it failed with
@@ -266,6 +288,7 @@ def step(desk: Desk, now: datetime) -> None:
             unseen = failed
         if known:
             _work(desk, now, seen)
+            messenger.rounded(desk.root, now)
         if unseen:
             raise unseen
     except Exception as fault:

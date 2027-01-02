@@ -30,7 +30,11 @@ def rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Rig:
 def test_a_write_that_holds_the_writer_over_two_seconds_ends_the_batch_and_no_roll_follows(
     rig: Rig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    real, written = history_write.keeper, []
+    real, roll, written = history_write.keeper, history_write.roll, list[str]()
+
+    def noted(path: Path, ln: Line, now: datetime, since: datetime) -> int:
+        written.append("roll")
+        return roll(path, ln, now, since)
 
     def slow(path: Path, units: Any) -> Any:
         inner = real(path, units)
@@ -44,9 +48,11 @@ def test_a_write_that_holds_the_writer_over_two_seconds_ends_the_batch_and_no_ro
         return keep
 
     monkeypatch.setattr(history_write, "keeper", slow)
+    monkeypatch.setattr(history_write, "roll", noted)
     said = rig.run()
     row = rig.rows[-1]
-    assert len(written) == 1 and row["rolled"] == 0 and "2.5 s" in row["ended"] and "ENDED" in said
+    assert len(written) - written.count("roll") == 1 and written[-1] != "roll"  # none follows
+    assert "2.5 s" in row["ended"] and "ENDED" in said
     assert row["slowest_page"] == 2.5
 
 

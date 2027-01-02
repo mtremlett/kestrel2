@@ -5,27 +5,88 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
 
-from desk import book, clearance, kill, listing, paper, placing, reports
+from desk import (
+    bar_rounds,
+    book,
+    clearance,
+    day_send,
+    intraday,
+    kill,
+    listing,
+    paper,
+    placing,
+    reports,
+    venues,
+)
 from desk import conformance_tape as tape
 from desk.broker import Fill
 from desk.clearance import Check
 from desk.lines import TRADED
 from desk.listing import Listing, Unlisted
-from desk.orders import is_zoo
+from desk.orders import ZOO_DAY, Sale, is_zoo
 from desk.paper import Resting
 from desk.reports import HELD
-from desk.running_notes import RECOVERED, notes
+from desk.running_notes import MACHINERY, RECOVERED, VENUES, ZOO_NOTE, Desk, _note, notes
 
 PUT_RIGHT = "The desk put right what a desk that stopped part-way left at the paper broker: {}."
 #: how a line recovery could not leave under its one stop is told (unrested)
 UNRESTED = "NOT left under its one stop, tried again at the next step"
 
 ANSWER = 10.0  #: the seconds of silence a round gives the broker on the order tests' fills
+
+
+FLAT_BY = timedelta(minutes=10)  #: before the close, an intraday test's share is sold, bar or none
+
+
+def soak_held(root: Path, now: datetime) -> list[Sale]:
+    """The sale owed of each share an intraday machinery test still holds on an open market: one
+    bought an earlier day at once, today's within FLAT_BY of the close. One id a day for each
+    of the two, so neither is sent twice and the morning's never stands for the close's."""
+    held = book.own(root, book.positions(root), book.Side.ZOO)
+    names = day_send._holders(root, book.Side.ZOO)
+    owed = list[Sale]()
+    for line in TRADED:
+        name, bought = names.get(line.symbol, ("", now.date()))
+        hours = venues.open_at(line.venue, now)
+        if name not in intraday.ZOO_RULES or held[line.symbol] <= 0 or hours is None:
+            continue
+        late = hours.close - FLAT_BY <= now
+        if now < hours.close and (late or bought < now.date()):
+            at = hours.close if late else hours.open
+            oid = f"{now:%Y%m%d}-{name}-{line.symbol}-{at:%H%M}S"
+            owed.append(Sale(oid, line, held[line.symbol], session=now.date()))
+    return owed
+
+
+def sell_soak(desk: Desk, broker: placing.Paper, now: datetime, placed: list[book.Sent]) -> None:
+    """Each sale owed once the step's rounds are done (soak_held, read now) put to the broker by
+    the one send path, its answer on the record; one refused or not answered holds back no other.
+    A share its own rule has sent a sale for in this step is left to the next. One that went on a
+    stale price is told as every round's is, once the last has gone (bar_rounds.stale_told)."""
+    root, told = desk.root, partial(_note, desk.root, now)
+    tried = {tuple(s.order_id.split("-")[1:3]) for s in placed if s.order_id.endswith("S")}
+    with bar_rounds.stale_told(desk, now, placed):
+        for sale in soak_held(root, now):
+            venue = sale.line.venue
+            if tuple(sale.order_id.split("-")[1:3]) in tried:
+                continue
+            if not bar_rounds._trading(desk, venue, now):
+                said = f"{sale.order_id}: not sent, {VENUES[venue]} shut before the order"
+            else:
+                try:
+                    new = broker.report(sale.order_id) is None
+                    sent = day_send._send(root, broker, sale, ZOO_DAY, told, None, round_=placed)
+                    placed += [sent] * (new or sent.sale is not None)  #: one sent again too
+                    said = f"{sent.order_id}, {sent.filled} shares done ({sent.reason or 'sent'})"
+                except (TimeoutError, book.Alarm) as silent:
+                    said = f"{sale.order_id}, 0 shares done (the broker did not answer: {silent})"
+            what = f"{ZOO_NOTE} {venue} {now:%H%M} flat {sale.line.symbol}"
+            told(what, f"{VENUES[venue]}, sold before the close: {said} ({MACHINERY}).")
 
 
 class NotAsked(TimeoutError):
@@ -72,7 +133,7 @@ def _going(beside: Path, now: datetime) -> bool:
         now - datetime.strptime("".join(t.stem.split("-")[2:]), "%Y%m%d%H%M").replace(tzinfo=UTC)
         <= tape.RUN_LONGEST
         and not tape.tape_end(t).exists()
-        for t in beside.glob("trades-*-*-*.csv")
+        for t in tape.tapes(beside)
     )
 
 

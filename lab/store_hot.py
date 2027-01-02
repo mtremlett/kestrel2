@@ -16,10 +16,11 @@ from contextlib import closing
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from desk import audit, bars, keeper, quality, store_depth, store_fill, venues
+from desk import audit, bars, keeper, lines, quality, store_depth, store_fill, venues
 from desk.lines import TRADED, WATCHED
 from desk.quality_kinds import GOLDEN, UNPRICED_SESSIONS, Finding, Kind
 from desk.spans import DAILY
+from lab.source_audit import BROKER_SHARE
 
 FILL_NOTES = "greenkeeper-store.json"  #: what the store fill kept of each ask, beside the store
 
@@ -120,6 +121,55 @@ def _middle(live: Path) -> str:
     return f"; {n} of {total} short spans with sessions missing mid-history ({counts}): {shown}"
 
 
+def _brokers(live: Path, now: datetime, held: list[tuple[str, str, str]]) -> str:
+    """When a held daily bar of its venue's last ended session is not the broker's: how many are,
+    of how many, and the first few that are not. The archive's by rule are not counted."""
+    file = bars.files(live)[DAILY]
+    sql = "SELECT venue, symbol, at, source FROM bar WHERE span = ? AND at >= ?"
+    since = (now.date() - timedelta(30)).toordinal()
+    with closing(sqlite3.connect(f"{file.as_uri()}?mode=ro", uri=True, timeout=bars.WAIT)) as db:
+        got = {(v, y, at): source for v, y, at, source in db.execute(sql, (DAILY, since))}
+    ruled = {(x.venue, x.symbol) for x in (lines.POUND, *lines.ADJUSTED)}
+    brokers = {source.value for source in audit.BROKERS}
+    of, rest = 0, []
+    for venue, symbol, span in held:
+        if span != DAILY or venue not in venues.RULES or (venue, symbol) in ruled:
+            continue
+        if source := got.get((venue, symbol, _session(venue, symbol, now).toordinal())):
+            of += 1
+            if source not in brokers:
+                rest.append(symbol)
+    if not rest:
+        return ""
+    return (
+        f"; broker gave {of - len(rest)} of {of} daily bars of the last session"
+        f" ({BROKER_SHARE} in 100 wanted), not the broker's: {', '.join(rest[:5])}"
+    )
+
+
+def _no_trade(live: Path) -> str:
+    """The daily bars not from the broker with no trade while the days held either side both
+    traded, counted and the first few named with their dates; told, never a failure."""
+    file = bars.files(live)[DAILY]
+    sql = (
+        "SELECT venue, symbol, at, source FROM (SELECT venue, symbol, at, source, volume,"
+        " lag(volume) OVER line AS before, lead(volume) OVER line AS after FROM bar WHERE span = ?"
+        " WINDOW line AS (PARTITION BY venue, symbol ORDER BY at))"
+        " WHERE volume = 0 AND before > 0 AND after > 0 ORDER BY symbol, venue, at"
+    )
+    brokers = {source.value for source in audit.BROKERS}
+    with closing(sqlite3.connect(f"{file.as_uri()}?mode=ro", uri=True, timeout=bars.WAIT)) as db:
+        found = [
+            f"{symbol} {date.fromordinal(at)}"
+            for venue, symbol, at, source in db.execute(sql, (DAILY,))
+            if source not in brokers and venue in venues.RULES  # no closing time: left out
+        ]
+    if not found:
+        return ""
+    shown = ", ".join(found[:5])
+    return f"; {len(found)} free-source days with no trade between traded days: {shown}"
+
+
 def report(live: Path, now: datetime) -> tuple[str, bool]:
     """The store's one line and whether it is hot: cells short by span, the first few named with
     what the store fill last did about each, the lines listed apart with their reasons."""
@@ -130,9 +180,9 @@ def report(live: Path, now: datetime) -> tuple[str, bool]:
         notes = {}  # the fill has not run: every short cell reads 'not asked'
     cells, empty, short = 0, 0, defaultdict[tuple[str, str], dict[str, Finding]](dict)
     apart: dict[str, str] = {}
-    held = _held(live)
+    held = [row for row in _held(live) if row[0] != venues.NONSTOP]  # no closing time: left out
     for venue, symbol, span in held:
-        if venue not in venues.RULES:
+        if not venues.known(venue):
             apart[symbol] = f"no calendar for venue {venue}"
             continue
         cells += 1
@@ -157,8 +207,10 @@ def report(live: Path, now: datetime) -> tuple[str, bool]:
         + (f" ({', '.join(f'{s} {n}' for s, n in sorted(by_span.items()))})" if by_span else "")
         + (f"; first: {', '.join(first)}" if first else "")
         + (f"; {empty} empty" if empty else "")
+        + _brokers(live, now, held)
         + _shallow(live, now)
         + _middle(live)
+        + _no_trade(live)
         + "".join(f"; apart: {y}, {w}" for y, w in sorted(apart.items()))
     )
     return said, not by_span

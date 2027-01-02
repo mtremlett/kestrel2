@@ -24,7 +24,7 @@ from lab import (
     grid_queue,
     grid_search,
     judge_board,
-    judge_catalogue_tries,
+    judge_counted,
     judge_results,
     judge_rung_command,
     judge_strategies,
@@ -32,7 +32,6 @@ from lab import (
     judge_top,
     judge_traded,
     judge_trial,
-    judge_tries,
     universe,
 )
 from lab.grid_finds import Found, Kind
@@ -95,7 +94,7 @@ def test_a_planted_find_ends_as_a_ladder_answer_and_is_never_asked_twice(
     folder.mkdir()
     settings = [(n,) for n in (24, 27, 30, 33, 37)]
     grid_search.search(FAMILY, HELD["GLD"], settings, folder / f"{FAMILY}-US-GLD.jsonl")
-    refused, _ = grid_queue.judge_kept(folder, door, tmp_path / grid_queue.WAITING_FILE)
+    refused = grid_queue.judge_kept(folder, door, tmp_path / grid_queue.WAITING_FILE)
     asked = [n for n in _names(tmp_path, capsys, monkeypatch) if n.startswith("find-")]
     assert not refused and asked and all(name.endswith("-15") for name in asked)
     monkeypatch.setattr(judge_board, "_up", lambda: judge_board.BOARD_RUNGS)  #: proven elsewhere
@@ -112,9 +111,8 @@ def test_a_planted_find_ends_as_a_ladder_answer_and_is_never_asked_twice(
     assert left == asked[1:]
 
 
-def test_a_finds_row_trades_as_the_search_did_and_counts_every_try_it_was_picked_from() -> None:
-    """Its book buys and sells at the opens the search did; luck's mark, the real-money mark and the
-    final judge's count are those of 900,000 tries and all the desk's rules, never of one."""
+def test_a_finds_row_trades_as_the_search_did_and_tells_the_tries_it_was_picked_from() -> None:
+    """Its book buys and sells at the opens the search did, and its words say the tries."""
     told: dict[str, object] = {}
 
     def take(*_given: object, **more: object) -> tuple[str, ...]:
@@ -132,10 +130,7 @@ def test_a_finds_row_trades_as_the_search_did_and_counts_every_try_it_was_picked
     assert rule.how.fills[:, 1].tolist() == [round(bar.open * 100) for bar in bars]
     for sessions in (400, 700):  #: decided again on its first sessions alone, it says the same
         assert (rule.again.cut(sessions) == rule.decided[:sessions]).all()
-    searched = 900_000 + judge_catalogue_tries.ledger()
-    assert told["searched"] == searched
-    assert judge_catalogue_tries.real_money((), searched) == judge_tries.shared(searched) > 5
-    assert judge_catalogue_tries.real_money((), 7) == judge_catalogue_tries.real_money()
+    assert "one of 900000 tries" in str(told["said"])
 
 
 def _decided(bars: Sequence[Bar]) -> list[tuple[int, int | None]]:
@@ -252,19 +247,18 @@ def test_a_kept_answer_of_a_find_the_search_no_longer_makes_stops_no_other(
     assert judge_board._lacking(stale, door) == find_row.SEALED
 
 
-def test_every_find_listed_is_one_the_board_accepts_and_an_odd_line_stops_no_other(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+def test_every_find_listed_is_one_the_board_accepts_and_a_gone_one_stops_no_other(
+    tmp_path: Path,
 ) -> None:
     """A setting off the range, below nothing or not whole, and a family gone, are on the list and
-    never among the names; a line that is no find is said and passed over; the good one is named."""
+    never among the names; the good one is named."""
     where = ["US-GLD", "daily", FIND.stop, 9]
     gone = [[FAMILY, s, *where] for s in ([300], [-1], ["30.5"], [30, 30])]
-    odd = [7, {"a": 1}, [FAMILY, [30]], [FAMILY, ["x"], *where], [[], [30], *where]]
-    lines = [*gone, ["gone", [30], *where], *odd, [FAMILY, [30], *where]]
+    lines = [*gone, ["gone", [30], *where], [FAMILY, [30], *where]]
     file = tmp_path / grid_queue.WAITING_FILE
     file.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
     entries = grid_queue.waiting(file)
-    assert len(entries) == 6 and capsys.readouterr().err.count("no find") == len(odd)
+    assert len(entries) == 6
     assert all("none the search walks" in find_row.unasked(entry) for entry in entries[:-1])
     names = find_row.names({"KESTREL2_DATA": str(tmp_path)})
     assert names == (entries[-1].name,) and find_row.named(names[0]) == entries[-1]
@@ -274,11 +268,13 @@ def test_a_find_never_joins_the_candidates_nor_moves_the_mark_the_others_are_pic
     """Its figure of 4.5 was the best of 900,000 tries, not of the 1,400 the list counts."""
     rungs = {"luck": [True, 3.5, 3.16], "market": [False, 3.9, 3.97]}
     row = {"rungs": rungs, "told": {"beyond": 0.02}, "verdict": "refused"}
-    others = {"a rule": row, "another": row}
-    best = row | {"rungs": rungs | {"market": [False, 4.5, 3.97]}}
-    alone = judge_results.picked(others)
+    others = {name: row | {"strategy": name} for name in ("a rule", "another")}
+    best = row | {"strategy": FIND.name, "rungs": rungs | {"market": [False, 4.5, 3.97]}}
+    ladder = judge_counted.Standing("abc")
+    alone = judge_results.picked(others, ladder)
     assert (
-        alone.startswith("CANDIDATES") and judge_results.picked(others | {FIND.name: best}) == alone
+        alone.startswith("CANDIDATES")
+        and judge_results.picked({**others, FIND.name: best}, ladder) == alone
     )
 
 

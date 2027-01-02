@@ -36,6 +36,13 @@ rungs = [
     "lab/cards/*.toml",  # RB-869: a strategy row is a new file here; one frozen or confirmed on main is refused
     "tests/unit/test_lab_row_*.py",  # each new row's own worked examples, a file a row
 ]
+library = [  # O898, 29 Dec: the strategy libraries' own rows, a file each; the lane's modules in manifest/library.toml
+    "lab/cards/kaufman_*.toml",
+    "lab/cards/QS-*.toml",
+    "lab/cards/PWB*.toml",
+    "lab/cards/luk_*.toml",
+    "tests/unit/test_lab_row_library_*.py",
+]
 runner = []  # its boxes change the runner's repository only (design item 8)
 
 # Every module, with the one thing it owns: here only the package markers; each lane's

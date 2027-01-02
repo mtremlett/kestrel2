@@ -1,0 +1,14 @@
+- [x] **The night keeps bitcoin's daily price in dollars on all seven days, to check one published test, and nothing can trade it** Root-blocker row RB-1119, goal LADDER.
+  Why: the Turtles' system 1, which the desk has coded, has a published test on bitcoin with every trade listed. Setting the desk's code beside it needs bitcoin's prices, and the store holds none. The free archive has them: read on 1 January 2027, every one of 3,760 days from 17 September 2014, and 107 of the page's own prices agreed with its closes.
+  Must be true: each night the one series BTC-USD is asked of the free archive with the other reference series and kept whole, Saturdays and Sundays too. Its calendar is every day of the week, and a missing Saturday is a hole. A refusal is named and stops nothing else.
+  Never a traded line: it is on a list of its own, kept for a known answer. It is not among the lines traded, watched, polled or studied, nor among the series a strategy's row may read.
+  No other line's days move: the week-long market is not one of the exchanges, which stay London and New York alone, because the keeper asks whether any exchange is open today and bitcoin would never let it rest. A line on a market nobody knows is still refused, by the audit too.
+  For the builder: the title starts with feat. The day count gains one early answer for a market that never shuts, known from 2014 to 2029; the line check, the archive's names, the store's weekend rule and the audit admit it; the audit knows it as the archive's by rule; the store's freshness report leaves it out, having no closing time for it. Look the series up by name before the plain line is made, or a market taken away is no longer refused. Two older tests of the night count one series more: nothing in them is loosened. A trial did this in about thirty lines.
+  Seen failing: 1 January 2027, on main at 220cddfbe: the night does not ask for bitcoin's dollar price.
+  Done when: the named test keeps a made-up night of it whole, finds a missing Saturday as a hole and no fault in the audit, sees another series' weekends still dropped and 2024's days in London and New York as they were, and finds it on no list of lines.
+  {id: data-night-keeps-bitcoin-on-all-seven-days; outcome: ag; goal: AG; files: desk/venues.py, desk/lines.py, desk/archive.py, desk/audit.py, lab/universe.py, lab/store_hot.py, tests/unit/test_archive_every_day_series.py, tests/unit/test_lab_universe.py, tests/unit/test_lab_universe_night_stages.py; after: data-audit-tells-a-fault-once-and-names-its-databases, data-four-funds-the-kaufman-sheets-read-are-polled; evidence: his-2026-12-28; check: tests/unit/test_archive_every_day_series.py::test_the_night_keeps_bitcoin_on_all_seven_days_and_no_strategy_can_trade_it;
+      row: RB-1119;
+      priority: urgent;
+      risk: code;
+      size: S;
+      model: sonnet}

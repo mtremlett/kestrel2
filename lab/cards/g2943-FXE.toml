@@ -1,0 +1,25 @@
+card = "trend/g2943-currency-trend-global-factor-premiums.md"
+card_sha256 = "7f1042637594cbbaab557222263f44aefc572fb05f0b9d707b028323d530e9fc"
+variant = "our 12-month form of the page's currency trend: the euro fund, long only"
+tried = []
+family = "currency funds over their own year"
+lines = ["FXE"]
+when = "month_end"
+each = { over_average = 12, share = 1.0, equal = "keep" } # the months are ours: a full year
+fill = "next_open"
+prices = "with_dividends" # a currency's interest is part of its return
+
+[[cases]] # ours: nothing on eleven month ends; over the mean, under it, over it
+first = "2019-01"
+closes.FXE = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 101, 99, 101]
+wants = ["", "FXE", "", "FXE"]
+
+[[cases]] # ours: the 130 is among the twelve at the twelfth month end, not at the thirteenth
+first = "2019-01"
+closes.FXE = [130, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 101, 101]
+wants = ["", "FXE"]
+
+[[cases]] # ours: twelve equal month ends buy nothing
+first = "2019-01"
+closes.FXE = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+wants = [""]

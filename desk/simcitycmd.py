@@ -2,18 +2,18 @@
 
     python -m desk.simcity          a night of the first TWENTY worlds
     python -m desk.simcity --full   a night of all the hundred (the weekends')
-    python -m desk.simcity --more   fresh seeds as --soak draws them; each that breaks a promise
-                                    is kept in KESTREL2_DATA/simcity/failing.jsonl alone
-    python -m desk.simcity --soak   the NEXT unused block of a hundred fresh seeds, logged
-                                    in KESTREL2_DATA/simcity/seeds.jsonl before it starts
+    python -m desk.simcity --more   the NEXT unused thousand fresh seeds, logged before they start
+        in KESTREL2_DATA/simcity/seeds.jsonl; each that breaks a promise is kept in failing.jsonl
 
 It lives the saved lines of the desk's price store (the keeper's door), in the folder the
 environment names (KESTREL2_DATA), with the desk's own capital and the pound's rate of the day, and
 adds the night's one record to the desk's folder, red or green. Its answer is the night in words,
 and the code is 0 for a green night, 1 for a red one. A deep run appends its words as one line to
 the deep record the pre-flight reads (`DEEP_RECORD`), `RED: ` first when it is red.
+A --full night first rehearses the restart, lost broker link and go-flat drills (desk.drills):
+a broken one is named in its words and makes it red.
 
-THE DEEP RUN (--full, --soak) ends in named lines more, none left out (`DEEP`). STRESS: the saved
+THE DEEP RUN (--full) ends in named lines more, none left out (`DEEP`). STRESS: the saved
 history lived once in its true order through the money path, and the yardstick's worst days told,
 each with the book the broker's and no order left working. CALIBRATION: the rungs' pass rate on the
 night's noise worlds, which is lab/ work the desk may not import: the line says it was not run.
@@ -35,22 +35,22 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from functools import partial
-from itertools import pairwise
+from itertools import chain, pairwise
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TypeVar
 
-from desk import command, day, keeper, simcity, supervisor
+from desk import command, day, drills, keeper, orders, simcity, supervisor
 from desk.broker import Pretend
 from desk.lines import TRADED, YARDSTICK, Line
-from desk.orders import Order, Sale, Settings
-from desk.simcity_checks import HALTS, RECORDED, SELLS_AT_OPEN
+from desk.orders import PROMISES_JUDGE, UNJUDGED_HEAD, Order, Sale, Settings
+from desk.simcity_checks import HALTS, RECORDED, SELLS_AT_OPEN, Archive
 from desk.store import Bar
 
-USAGE = "python -m desk.simcity [--full | --soak | --more]"
+USAGE = "python -m desk.simcity [--full | --more]"
 FAILING = Path("simcity") / "failing.jsonl"  #: under KESTREL2_DATA: one line per failing seed
 SOAKED = Path("simcity") / "seeds.jsonl"  #: under KESTREL2_DATA: one line per block lived
-FIRST, BLOCK = 100, 1000  #: the first seed a soak may use (0-99 are the nights'), and a block
+FIRST, BLOCK = 100, 1000  #: the first fresh seed (0-99 are the nights'), and a block
 QUICK = range(20)  #: the weekdays' night: a fifth of the worlds
 LIMIT = 7200.0  #: seconds the store read and the stress replay may take; a hang took six hours
 PER_WORLD = 360.0  #: seconds each world may take: the 20 worlds of a night keep their 7200
@@ -294,20 +294,23 @@ def main(
 ) -> int:
     """THE COMMAND LINE (USAGE): the night's words printed, and 0 only if it is green. A deep run
     keeps one line on the deep record, red and naming the error if it dies."""
-    if argv not in ([], ["--full"], ["--soak"], ["--more"]):
+    if argv not in ([], ["--full"], ["--more"]):
         raise SystemExit(USAGE)
     root, now = Path(env["KESTREL2_DATA"]) / command.ROOT, clock()
     if not root.is_absolute():
         raise SystemExit(f"KESTREL2_DATA names no whole path to a folder: {root.parent}")
     if argv == ["--more"]:
-        return _more(env, now)
+        return _more(root.parent, now)
     found = list[str]()  #: what the night finds broken, as it finds it: kept though it dies
+    broken = list[str]()  #: the drills' broken promises, apart from what the worlds find
     try:
-        red, said = _lived(argv, env, root, now, found)
+        broken += _drilled(argv, root, now)  #: before the worlds, so they cannot take them too
+        red, said = _lived(argv, root, now, found)
     except Exception as died:
         late = isinstance(died, OutOfTime)
         if argv:
-            why = f"SIMCITY DIED{' RED' * bool(found)}, {now:%Y-%m-%d %H:%M} UTC: "
+            why = f"SIMCITY DIED{' RED' * bool(found or broken)}, {now:%Y-%m-%d %H:%M} UTC: "
+            why += "".join(f"{words} " for words in broken)
             why += f"BROKEN BEFORE IT DIED: {'; '.join(found)}. " * bool(found)
             why += f"{'TimeoutError' if late else type(died).__name__}: {died}"
             _keep(root, red=True, said=why)
@@ -316,23 +319,31 @@ def main(
             return 1
         raise
     if argv:
-        _keep(root, red=red, said=said)
-    return int(red)
+        _keep(root, red=red or bool(broken), said=" ".join((*broken, said)))
+    return int(red or bool(broken))
+
+
+def _drilled(argv: Sequence[str], root: Path, now: datetime) -> list[str]:
+    """A full night's drills (desk.drills), each broken one printed as it is found."""
+    broken = drills.rehearse(root, now) if argv == ["--full"] else []
+    sys.stdout.write("".join(f"{words}\n" for words in broken))
+    return broken
 
 
 class OutOfTime(TimeoutError):
     """The worlds outlasted the night's limit: no verdict, and how many of them finished."""
 
 
-def _more(env: Mapping[str, str], now: datetime) -> int:
+def _read(data: Path, now: datetime) -> tuple[Archive, Settings, Mapping[str, Decimal]]:
+    """What every run lives on: the saved prices, the desk's capital and the day's rates."""
+    held = partial(keeper.saved, data, now.date(), TRADED)
+    saved, _parked = within(LIMIT, "reading the price store", held)
+    return saved, Settings(command.CAPITAL), command.rates(data, now.date())
+
+
+def _more(data: Path, now: datetime) -> int:
     """The `--more` run: its words to stdout, code 1 if any seed broke a promise; no deep line."""
-    data = Path(env["KESTREL2_DATA"])
-    saved, _parked = within(
-        LIMIT, "reading the price store", lambda: keeper.saved(data, now.date(), TRADED)
-    )
-    seeds, failed = more(
-        data, saved, Settings(command.CAPITAL), command.rates(data, now.date()), now
-    )
+    seeds, failed = more(data, *_read(data, now), now)
     sys.stdout.write(
         f"SimCity more: seeds {seeds[0]}-{seeds[-1]}, {failed} failing, kept in {FAILING}.\n"
     )
@@ -346,21 +357,11 @@ def _keep(root: Path, *, red: bool, said: str) -> None:
         kept.write(f"{'RED: ' if red else ''}{' '.join(said.split())}\n")
 
 
-def _lived(
-    argv: Sequence[str], env: Mapping[str, str], root: Path, now: datetime, found: list[str]
-) -> tuple[bool, str]:
+def _lived(argv: Sequence[str], root: Path, now: datetime, found: list[str]) -> tuple[bool, str]:
     """The night lived and printed: whether it is red, and all its words; `found` as it goes."""
-    saved, _parked = within(
-        LIMIT,
-        "reading the price store",
-        lambda: keeper.saved(Path(env["KESTREL2_DATA"]), now.date(), TRADED),
-    )
-    room = Settings(command.CAPITAL)
-    rates = command.rates(Path(env["KESTREL2_DATA"]), now.date())
-    worlds = soak(Path(env["KESTREL2_DATA"]), now) if argv == ["--soak"] else QUICK
-    cores = os.cpu_count() or 1 if argv == ["--full"] else 1
-    if argv == ["--full"]:
-        worlds = full_block(now)
+    saved, room, rates = _read(root.parent, now)
+    full = argv == ["--full"]
+    worlds, cores = (full_block(now), os.cpu_count() or 1) if full else (QUICK, 1)
     lives = list[simcity.Account]()
     try:
         night = within(
@@ -375,24 +376,22 @@ def _lived(
             told = f"NO VERDICT: {len(lives)} of {len(worlds)} worlds finished in the time limit."
             raise OutOfTime(told) from died
         raise
-    block = f" Soak: seeds {worlds[0]}-{worlds[-1]}." if argv == ["--soak"] else ""
-    if argv == ["--full"]:
-        block = f" Full: seeds {worlds[0]}-{worlds[-1]} of {len(simcity.WORLDS)}."
+    block = f" Full: seeds {worlds[0]}-{worlds[-1]} of {len(simcity.WORLDS)}." if full else ""
     print(night.words() + block)  # noqa: T201 - the command's answer to whoever asked
     if argv == []:
         return not night.green, night.words()
-    causes = [f"no scenario for {part}" for part in night.bare]
-    causes += [*night.broken, *night.alarms]
+    causes = [*(f"no scenario for {part}" for part in night.bare), *night.broken, *night.alarms]
     tell, found[:] = found.append, causes
     deep, census = within(LIMIT, "the stress replay", lambda: stress(saved, room, rates, tell))
-    found += [deep] * ("BROKEN" in deep)
-    found += [f"{census.stuck} orders stuck working"] * bool(census.stuck)
+    stuck = [f"{census.stuck} orders stuck working"] * bool(census.stuck)
+    found += [deep] * ("BROKEN" in deep) + stuck
     breaks = breaks_told(saved, room, rates, now, tell) if now.weekday() >= 5 else OFF_DAY
     trip = round_trip(saved, tell)
-    causes += [line for line in (deep, trip, breaks) if "BROKEN" in line]
-    causes += [f"{census.stuck} orders stuck working"] if census.stuck else []
-    lines: tuple[str, ...] = (deep, NO_CALIBRATION, trip, breaks, census.words())
+    causes += [line for line in (deep, trip, breaks) if "BROKEN" in line] + stuck
+    limits = dict.fromkeys(chain(*orders.BUY_LIMITS.values()))  #: the gate's list, read now
+    left = ", ".join(limit for limit in limits if limit not in PROMISES_JUDGE)
+    lines = [deep, NO_CALIBRATION, trip, breaks, census.words(), f"{UNJUDGED_HEAD}{left}."]
     if causes:  #: the last line of a red run
-        lines += (f"Red because: {' '.join('; '.join(causes).split())}.",)
+        lines += [f"Red because: {' '.join('; '.join(causes).split())}."]
     print(*lines, sep="\n")  # noqa: T201 - the deep run's last lines
     return bool(causes), " ".join((night.words() + block, *lines))

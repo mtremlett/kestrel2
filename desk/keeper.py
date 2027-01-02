@@ -1,11 +1,9 @@
 """keeper - THE STORE'S KEEPER: `python -m desk.keeper` does whatever the store is owed, and ends.
 
-THE DAILY BARS of a venue's lines, cleaned by the one store, at the first call before any open and
-once its session is settled (`target`): IBKR first, ROOM lines a call (`history.daily`); the archive
-fills the rest, each newest bar named by its source, a differing close recorded, the broker's held.
-
-THE FIVE-MINUTE ROUND is IBKR's alone (`live`); THE REFERENCE SERIES are kept daily after the US
-close. A venue with no line answered or a line staler than its last session (`stale`) is a miss."""
+THE DAILY BARS of a venue's lines, cleaned by the store, at the first call before an open and
+once its session is settled (`target`): IBKR first, ROOM lines a call (`history.daily`); the
+archive fills the rest, each newest bar's source named. THE FIVE-MINUTE ROUND is IBKR's alone
+(`live`); THE REFERENCE SERIES follow the US close. No line answered, or a `stale` one: a miss."""
 
 from __future__ import annotations
 
@@ -22,8 +20,10 @@ from typing import TypeVar
 
 from desk import (
     archive,
+    bank_rate,
     bars,
     carry,
+    fallbacks,
     history,
     history_write,
     keeper_live,
@@ -40,6 +40,8 @@ from desk.keeper_rotate import record as _record
 from desk.keeper_round import _due, _held
 from desk.keeper_round import _kept_in as _kept_in  # re-exported: store_scope tests
 from desk.keeper_round import pound_closes as pound_closes  # re-exported: desk.backfill
+from desk.keeper_words import DAY as DAY  # re-exported
+from desk.keeper_words import Stale as Stale  # re-exported: what catches it
 from desk.lines import ADJUSTED, LINES, POLLED_LINES, POUND, REFERENCE, TRADED, YARDSTICK, Line
 from desk.store import Bar, Refused
 
@@ -58,7 +60,6 @@ LATE = timedelta(minutes=15)  #: a line's five-minute bars are late, and it is p
 TIMELY = timedelta(minutes=7)  #: a line's five-minute feed is named LATE from this far behind
 ROOM = 6  #: lines one call asks the broker for, per venue: at its pacing, two venues fit in SPENT
 SPENT = 2 * keeper_live.FIVE_ROUND_SECONDS  #: seconds of a call the archive is asked (runner: 240)
-DAY = timedelta(days=1)
 ANCIENT = partial(archive.fetch, since=archive.REFERENCE_SINCE)  #: the reference series
 #: polled tickers by minutes: (floor, ceiling), the floors from the lines asked (pattern 18)
 POLLED = {
@@ -93,14 +94,6 @@ When = TypeVar("When")
 Read = TypeVar("Read")
 Ask = Callable[[Line, When], Read]
 Broker = Callable[[Sequence[Line], date], Mapping[Line, store.Answer]]  #: the first source
-
-
-class Stale(LookupError):
-    """The daily store lacks what was asked: a venue never refreshed, or a session since."""
-
-    def __init__(self, words: str, missing: tuple[date, ...] = ()) -> None:
-        super().__init__(words)
-        self.missing = missing  #: the venue's sessions since its last ready; none if not a session
 
 
 def target(venue: str, now: datetime) -> date:
@@ -143,9 +136,8 @@ def _refresh(
     refused = {ln.symbol for ln, a in answers.items() if isinstance(a, Refused) and ln not in heard}
     given = {line: answer for line, answer in answers.items() if line.symbol not in refused}
     found, notes = _kept_in(hot, given if same else answers, readied, first, last is not None)
-    parked = {
-        symbol: why for symbol, why in before.items() if symbol not in {ln.symbol for ln in given}
-    }
+    _keep_fallbacks(hot, answers, first)
+    parked = {s: why for s, why in before.items() if s not in {ln.symbol for ln in given}}
     parked |= {line.symbol: line.reason for line in found}
     kept = Kept(
         readied,
@@ -160,6 +152,27 @@ def _refresh(
     )
     _record(folder, kept)
     return kept
+
+
+def _keep_fallbacks(
+    hot: Path, answers: Mapping[Line, object], first: Mapping[Line, object]
+) -> None:
+    """Each archive day held from a lower source, though the broker was asked for its line, kept
+    with the broker's words (RB-1181): every day of a refused line, else the newest alone."""
+    for line, ibkr in first.items():
+        theirs = answers.get(line)
+        if not isinstance(theirs, tuple) or not theirs:
+            continue
+        try:
+            held = bars.by_day(hot, line)
+        except (LookupError, FileNotFoundError):  # a line never written holds nothing
+            continue
+        asked = theirs if isinstance(ibkr, Refused) else theirs[-1:]
+        said = ibkr.reason if isinstance(ibkr, Refused) else "it gave no bar for the day"
+        for bar in asked:
+            source = held.get(bar.day)
+            if source is not None and source != bars.Source.IBKR:
+                fallbacks.keep(hot, line, bar.day, source, [f"ibkr: {said}"])
 
 
 def _both(
@@ -406,9 +419,8 @@ def rolled(hot: Path, lines: Sequence[Line], now: datetime) -> list[str]:
     faults = [f for f in found if f not in known]
     if faults or len(live) < len(seen):
         said.write_text("".join(f"{f}\n" for f in live + faults), "utf-8")
-    return faults + [
-        f"roll-up: {landed} coarser bars built from the five-minute and daily bars"
-    ] * bool(landed)
+    built = f"roll-up: {landed} coarser bars built from the five-minute and daily bars"
+    return faults + [built] * bool(landed)
 
 
 def _weathered(home: Path) -> tuple[str, bool]:
@@ -420,17 +432,20 @@ def _weathered(home: Path) -> tuple[str, bool]:
         return f"weather: no {weather.INDEX} daily bars held, none recorded", False
     try:
         weather.main(home)
+        lacks = weather.blanks(home / weather.FOLDER)
     except (ValueError, KeyError, OSError) as why:  # told as a miss: the roll's copying stands
         return f"weather: the command failed, nothing recorded: {why!r}", True
-    return "weather: recorded the market weather of every day not yet held", False
+    said = "weather: recorded the market weather of every day not yet held"
+    return (f"{said}; {lacks}" if lacks else said), False
 
 
 def _fed(hot: Path, now: datetime) -> list[str]:
     """The traded lines' feed by line, with the once-only alarm; a shut market says nothing."""
     if not (fed := watch(hot, TRADED, now)):
         return []
-    told = "".join(f"; {words}" for words in alarms(hot, TRADED, now))
-    return [f"five-minute feed, by line: {fed}{told}"]
+    return [
+        f"five-minute feed, by line: {fed}{''.join('; ' + a for a in alarms(hot, TRADED, now))}"
+    ]
 
 
 def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | None = None) -> int:
@@ -439,9 +454,9 @@ def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | N
     missed: list[str] = []
     if args == ["--roll"]:
         done = [keeper_live.roll(home / HOT)]
-        said, failed = _weathered(home)
-        done.append(said)
-        missed += [said] * failed
+        for said, failed in (_weathered(home), bank_rate.roll(home, now)):
+            done.append(said)
+            missed += [said] * failed
     elif args == ["--live"]:
         ask = live.minutes(home, home / HOT)
         words, missed = keeper_live.minute_round(home / HOT, TRADED, now, ask)

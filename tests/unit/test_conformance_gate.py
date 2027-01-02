@@ -40,7 +40,7 @@ def test_a_market_the_broker_lists_no_plain_line_of_is_still_a_fault_never_nothi
 ) -> None:
     _world(monkeypatch)
     gone = {
-        k: Unlisted(v.line, "no contract") if k in ("ISF", "VUAG") else v for k, v in LISTED.items()
+        k: Unlisted(v.line, "no contract") if k in ("EQQQ", "ISF") else v for k, v in LISTED.items()
     }
     monkeypatch.setattr(listing, "read", lambda _lines, _door: gone)
     with pytest.raises(ValueError, match="no plain line"):

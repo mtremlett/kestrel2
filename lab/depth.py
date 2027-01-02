@@ -5,28 +5,32 @@ archive for the first day each has of each series the strategy pages wait for, s
 writes the answers with their date to depth.json in KESTREL2_DATA, and prints them. A series
 REACHES when its first day lies in the first week of the oldest of the whole years the ladder's
 folds want (`lab.folds.YEARS`); one no source reaches is named, so its pages are marked. No
-history is fetched: at most a week of bars for a question. Not in a desk round."""
+history is fetched: at most a week of bars for a question. Not in a desk round. It prints too,
+for each line held with daily prices, its first day, that day's source and its missing days."""
 
 from __future__ import annotations
 
 import json
 import os
+import sqlite3
 import sys
 from collections.abc import Callable, Iterator
+from contextlib import closing
 from dataclasses import asdict, dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from http.client import HTTPException
 from pathlib import Path
 from typing import BinaryIO, TypeVar
 
-from desk import archive, history, paper
+from desk import archive, audit, bars, history, paper
 from desk.broker import Disconnected
 from desk.lines import POLLED_LINES
 from desk.store import Refused
+from lab.depth_due import DEPTH_FILE
 from lab.folds import YEARS
+from lab.history_bars import HELD
 
-DEPTH_FILE = "depth.json"
 DEPTH_INTRADAY = ("1m", "5m", "15m", "30m", "1h")
 DEPTH_SPANS = (*DEPTH_INTRADAY, archive.DAILY)
 #: what the waiting pages name that neither of the two sources here is asked for
@@ -165,6 +169,35 @@ def _told(answers: list[Answer], year: int) -> str:
     return "".join(f"{line}\n" for line in lines)
 
 
+def _line_held(live: Path, venue: str, symbol: str) -> str:
+    """One held line's first day, its source, and the sessions missing up to its last day."""
+    try:
+        line = audit.line_of(venue, symbol)
+    except KeyError:
+        return f"{symbol} not known: no venue {venue}"
+    days = [bar.day for bar in bars.daily(live, line)]
+    if not days:
+        return f"{symbol} holds no daily bar now"
+    first, last = days[0], days[-1]
+    said = f"{symbol} held from {first} ({bars.by_day(live, line)[first].value}), "
+    try:
+        gone = len(line.holes(days, first, last - timedelta(1)))
+    except ValueError as unknown:  # a year no calendar covers: said, never counted as none
+        return f"{said}missing days not known: {unknown}"
+    return f"{said}{gone} {'day' if gone == 1 else 'days'} missing to {last}"
+
+
+def _held(home: Path) -> str:
+    """Every line the store keeps daily prices for, a line each; no store is said, not empty."""
+    live = home / bars.LIVE
+    file = bars.files(live)[bars.DAILY]
+    if not file.is_file():
+        return f"HELD not known: no history database at {file}\n"
+    with closing(sqlite3.connect(f"{file.as_uri()}?mode=ro", uri=True, timeout=bars.WAIT)) as db:
+        kept = sorted(db.execute(HELD, (bars.DAILY,)).fetchall())
+    return "".join(f"{_line_held(live, venue, symbol)}\n" for venue, symbol in kept)
+
+
 def main(home: Path, now: datetime, clock: Callable[[], datetime]) -> int:
     """Ask, keep and print; exit 1, nothing kept, when a desk round runs or starts meanwhile."""
     try:
@@ -176,7 +209,7 @@ def main(home: Path, now: datetime, clock: Callable[[], datetime]) -> int:
         return 1
     record = {"asked": now.isoformat(), "years": YEARS, "answers": [asdict(a) for a in answers]}
     (home / DEPTH_FILE).write_text(json.dumps(record, indent=1), "utf-8")
-    sys.stdout.write(_told(answers, _opens(now).year))
+    sys.stdout.write(_told(answers, _opens(now).year) + _held(home))
     return 0
 
 

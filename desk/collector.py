@@ -1,13 +1,17 @@
 """collector - THE FREE COLLECTOR: `python -m desk.collector`, run once a day (R-RUNNER-15). It
 asks the free tiers the desk already holds a key for, a few dozen calls a day, and keeps
 what they say before any use is made of it, because history a free tier does not keep cannot
-be bought back (BIC-06, DAT-01). Four kinds of fact land in the one store (the long database
+be bought back (BIC-06, DAT-01). Seven kinds of fact land in the one store (the long database
 of desk.bars): a PRICE second opinion on each US line's last session (Massive, Tiingo; EODHD one
-London line a day), MACRO series (FRED, BLS, BEA, EIA), EARNINGS dates (Finnhub) and NEWS with
-the moment each was published (Finnhub, Marketaux, GNews). Every answer is also kept raw and
-timestamped, under its source and subject. A PRICE is kept as the vendor told it and, beside
-that, turned once into its line's currency by the unit the broker lists the line in; one whose
-unit is not known is refused by name, and `prices` is the only reader of either (RB-362).
+London line a day), MACRO series (FRED, BLS, BEA, EIA), EARNINGS dates (Finnhub), a company's
+past QUARTERS of earnings (Alpha Vantage, desk.earnings_history), its past DIVIDENDS (the same,
+desk.dividends), NEWS with the moment each was published (Finnhub, Marketaux, GNews) and the
+LISTING status of every American symbol, listed and left (Alpha Vantage; `listed`). Every
+answer is also kept raw and timestamped, under its source and subject; a notice of a limit is
+not one: its question is owed (desk.free_asks) and asked first at the next run. A PRICE is kept
+as the vendor told it and, beside that, turned once into its line's currency by the unit the
+broker lists the line in; one whose unit is not known is refused by name, and `prices` is the
+only reader of either (RB-362).
 
 A key is read from the environment as <NAME>_API_KEY and goes into an address and nowhere
 else: nothing prints or stores an address. A source with no key is skipped, saying which; one
@@ -28,7 +32,7 @@ import os
 import re
 import sqlite3
 import sys
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
@@ -39,14 +43,20 @@ from typing import Any, NamedTuple
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from desk import bars, listing, venues
+from desk import bars, dividends, earnings_history, free_asks, listing, venues
 from desk.bars_parts import holding, named
+from desk.earnings_history import Fact as Fact  # its callers name it here
 from desk.lines import LINES
 
 Ask = Callable[[str], bytes]
 PRICE, MACRO, EARNINGS, NEWS = "price", "macro", "earnings", "news"
+LISTING = "listing"  #: a symbol, listed or left, with the day it left
+LISTING_SOURCE = "alphavantage-listing"
 FIRST_PRINT = "first"  #: a macro figure as first published, kept with its release day
-FIRST_SERIES = "CPIAUCSL"  #: the all-items consumer price index
+FIRST_SERIES = (  #: the figures waiting strategies read as first published
+    "RSAFS INDPRO HOUST PERMIT UNRATE CCSA NFCI HTRUCKSSAAR USCONS TEMPHELPS"
+    " CPIAUCSL CPILFESL PPIACO"  # the last three: consumer prices, core, producer prices
+).split()
 SCHEMA = (
     "CREATE TABLE IF NOT EXISTS raw (source TEXT NOT NULL, subject TEXT NOT NULL,"
     " fetched TEXT NOT NULL, body BLOB NOT NULL)",
@@ -57,6 +67,7 @@ SCHEMA = (
     "CREATE TABLE IF NOT EXISTS price (subject TEXT NOT NULL, source TEXT NOT NULL,"
     " at TEXT NOT NULL, told TEXT NOT NULL, unit INTEGER NOT NULL, close TEXT NOT NULL,"
     " PRIMARY KEY (subject, source, at, told)) WITHOUT ROWID",
+    free_asks.OWED_TABLE,
 )
 SERIES = (
     "DGS10 DGS2 T10Y2Y VIXCLS VXVCLS BAMLH0A0HYM2 FEDFUNDS CPIAUCSL UNRATE CPILFESL T10Y3M TB3MS"
@@ -65,6 +76,12 @@ SERIES = (
     " DGS3 DGS5 DGS7 T5YIE DEXUSEU DEXJPUS DEXUSUK DEXCAUS DEXSZUS DEXUSAL DEXUSNZ"
     " IR3TIB01USM156N IR3TIB01EZM156N IR3TIB01JPM156N IR3TIB01CAM156N IR3TIB01CHM156N"
     " IR3TIB01AUM156N IR3TIB01NZM156N"  # US yields, inflation, dollar rates, interbank rates
+    " INTDSRUSM193N VXOCLS UMCSENT DGS1MO IRSTCI01USM156N"  # discount, old VIX, sentiment
+    " THREEFF1 THREEFF2 THREEFF3 THREEFF4 THREEFF5"  # the fitted forward rates
+    " THREEFF6 THREEFF7 THREEFF8 THREEFF9 THREEFF10 IUDSOIA DGS6MO DGS20 DGS30"  # SONIA
+    " CBBTCUSD DEXBZUS DEXMXUS IRLTLT01JPM156N IR3TIB01MXM156N"  # bitcoin, Brazil, Mexico, Japan
+    " RBAUBIS RBBRBIS RBCABIS RBCHBIS RBXMBIS RBGBBIS RBJPBIS RBMXBIS RBUSBIS"  # real FX indexes
+    " IRSTCI01BRM156N CSCICP03USM665S PCOPPUSDM"  # Brazil overnight, confidence, copper
 ).split()
 FROM_ITS_FIRST_YEARS = timedelta(
     days=365
@@ -80,17 +97,6 @@ HUNDREDFOLD = (Decimal(50), Decimal(200))  #: "about a hundred times": a close i
 AHEAD = timedelta(days=14)  #: how far ahead earnings dates are asked for
 US = tuple(line.symbol for line in LINES if line.venue == "US")
 LONDON = tuple(line.symbol for line in LINES if line.venue == "LSE")
-
-
-@dataclass(frozen=True)
-class Fact:
-    """One thing a vendor said: its kind, what it is about, when (a day or a UTC moment) and
-    the value, the headline's words for news."""
-
-    kind: str
-    subject: str
-    at: str
-    value: str
 
 
 class Price(NamedTuple):
@@ -184,12 +190,12 @@ def _fred_read(series: str, answer: Any, _: date) -> Iterator[Fact]:
 
 
 def _fred_first(key: str, _: date) -> Iterator[tuple[str, str]]:
-    """The all-items price index as first released (FRED's output type 4), from January 1994."""
+    """Each figure as first released (FRED's output type 4), from January 1994: asked over every
+    real-time day, since FRED's own window is today alone."""
     address = "https://api.stlouisfed.org/fred/series/observations?file_type=json&output_type=4"
-    yield (
-        FIRST_SERIES,
-        f"{address}&observation_start=1994-01-01&series_id={FIRST_SERIES}&api_key={key}",
-    )
+    address += "&realtime_start=1776-07-04&realtime_end=9999-12-31&observation_start=1994-01-01"
+    for series in FIRST_SERIES:
+        yield series, f"{address}&series_id={series}&api_key={key}"
 
 
 def _first_read(series: str, answer: Any, _: date) -> Iterator[Fact]:
@@ -244,6 +250,22 @@ def _earnings_read(_: str, answer: Any, _day: date) -> Iterator[Fact]:
             yield Fact(EARNINGS, row["symbol"], row["date"], row.get("hour") or "")
 
 
+def _listing(key: str, _: date) -> Iterator[tuple[str, str]]:
+    address = "https://www.alphavantage.co/query?function=LISTING_STATUS"
+    for state in ("active", "delisted"):
+        yield state, f"{address}&state={state}&apikey={key}"
+
+
+def _listing_read(state: str, answer: Any, _: date) -> Iterator[Fact]:
+    """A left symbol told with no day is in the raw answer only: when it left is not known."""
+    if not answer:  # the whole market is never empty: a fault's words read as no rows
+        raise ValueError("a listing answer with no symbol")
+    for row in answer:
+        left = "" if state == "active" else row["delistingDate"]
+        if state == "active" or left not in (None, "", "null"):
+            yield Fact(LISTING, row["symbol"], left, state)
+
+
 def _page(subject: str, address: str) -> Callable[[str, date], Iterator[tuple[str, str]]]:
     """A question that is the same every day: its subject and its address, the key put last."""
     return lambda key, _day: iter([(subject, address + key)])
@@ -278,8 +300,17 @@ SOURCES = (
     Source("eodhd", "EODHD", PRICE, _eodhd, _tiingo_read, venue="LSE"),
     Source("alphavantage", "ALPHAVANTAGE", PRICE, _alpha, _alpha_read, venue="LSE"),
     Source("fred", "FRED", MACRO, _fred, _fred_read),
+    Source(  # here, well apart from its vendor's other calls
+        "alphavantage-dividends",
+        "ALPHAVANTAGE",
+        dividends.PAST_DIVIDEND,
+        dividends.asks,
+        dividends.facts,
+        bytes,
+    ),
     Source("fred-first", "FRED", FIRST_PRINT, _fred_first, _first_read),
     Source("bls", "BLS", MACRO, _bls, _bls_read),
+    Source(LISTING_SOURCE, "ALPHAVANTAGE", LISTING, _listing, _listing_read, _csv),
     Source("eia", "EIA", MACRO, _eia, _eia_read),
     Source("bea", "BEA", MACRO, _bea, _bea_read),
     Source("finnhub", "FINNHUB", EARNINGS, _earnings, _earnings_read),
@@ -287,6 +318,14 @@ SOURCES = (
     Source("finnhub-news", "FINNHUB", NEWS, _finnhub, _news("finnhub", "datetime", "", "headline")),
     Source("marketaux", "MARKETAUX", NEWS, _market, _news("marketaux", "published_at", "data")),
     Source("gnews", "GNEWS", NEWS, _gnews, _news("gnews", "publishedAt", "articles")),
+    Source(  # last, well apart from its vendor's other calls
+        "alphavantage-quarters",
+        "ALPHAVANTAGE",
+        earnings_history.PAST_QUARTER,
+        earnings_history.asks,
+        earnings_history.facts,
+        bytes,
+    ),
 )
 NAMES = tuple(dict.fromkeys(source.key for source in SOURCES))
 
@@ -315,20 +354,36 @@ def _held(store: sqlite3.Connection, source: Source, day: date) -> set[str]:
 
 
 def _keep(
-    store: sqlite3.Connection, file: Path, source: Source, day: date, key: str, ask: Ask, at: str
-) -> str | None:
-    """Keep a source's answers: raw first, then each fact it reads. A price already told is not
-    asked again: None if none was owed. Returns what a price source has not told, in words."""
+    store: sqlite3.Connection,
+    file: Path,
+    source: Source,
+    day: date,
+    key: str,
+    ask: Ask,
+    at: str,
+    only: set[str] | None,
+    done: set[tuple[str, str, str]],
+) -> tuple[bool, str]:
+    """Keep a source's answers: raw first, then each fact it reads. A price already told, or a
+    question answered earlier in this run (done), is not asked again. Returns whether any answer
+    was kept, and what a price source has not told or was given a notice for, in words."""
     held = _held(store, source, day)
-    asks = [(subject, address) for subject, address in source.asks(key, day) if subject not in held]
+    when = str(day) if source.kind == PRICE else ""  # other questions are the same on any day
+    asks = [
+        (subject, address)
+        for subject, address in source.asks(key, day)
+        if subject not in held
+        and (only is None or subject in only)
+        and (source.name, subject, when) not in done
+    ]
     if source.kind == MACRO:  # a series not yet held from its first years is asked whole, once
         known = {
             row[0] for row in store.execute(*_KNOWN, (source.name, str(day - FROM_ITS_FIRST_YEARS)))
         }
         asks = [(s, a if s in known else a.replace(_NEWEST_FIVE, "")) for s, a in asks]
     if not asks:
-        return None
-    answers = [(subject, ask(address)) for subject, address in asks]
+        return False, ""
+    answers, noticed = free_asks.answers(asks, ask)
     with store:  # owns the rollback from the BEGIN on: one short write, all or none
         store.execute("BEGIN IMMEDIATE")  # a refusal here is the caller's `named` wait
         with holding(file, source.name, bool):  # taken above: the tag only (pid, job, source)
@@ -342,10 +397,12 @@ def _keep(
                         "INSERT OR IGNORE INTO fact VALUES (?, ?, ?, ?, ?)",
                         (fact.kind, source.name, fact.subject, fact.at, fact.value),
                     )
-    silent = {subject for subject, _ in asks} - _held(store, source, day)
-    if source.kind != PRICE or not silent:
-        return ""
-    return f"{source.name}: no close of {day} yet for {', '.join(sorted(silent))}: ask again"
+                free_asks.settle(store, source.name, subject, when)
+                done.add((source.name, subject, when))
+            free_asks.owe(store, source.name, day, noticed)
+    silent = {subject for subject, _ in answers} - _held(store, source, day)
+    missing = silent if source.kind == PRICE else set()
+    return bool(answers), free_asks.words(source.name, day, noticed, missing)
 
 
 def _priced(store: sqlite3.Connection, root: Path, day: date) -> tuple[list[Price], list[str]]:
@@ -420,21 +477,31 @@ def _disagreements(root: Path, now: datetime) -> list[str]:
 
 
 def _collect(
-    store: sqlite3.Connection, file: Path, source: Source, key: str, now: datetime, ask: Ask
+    store: sqlite3.Connection,
+    file: Path,
+    source: Source,
+    key: str,
+    now: datetime,
+    ask: Ask,
+    days: Sequence[date],
+    only: set[str] | None,
+    done: set[tuple[str, str, str]],
 ) -> tuple[bool, list[str]]:
-    """One source asked for its market's last ended session, a price source for the one before
-    it too, each day on its own: whether any was kept, and each fault or silence in words."""
+    """One source asked for each of the days, each on its own: whether any was kept, and each
+    fault or silence in words."""
     kept, said, at = False, list[str](), now.astimezone(UTC).isoformat()
-    for day in _ended(source.venue, now)[: 2 if source.kind == PRICE else 1]:
+    for day in days:
         try:
             with named(file, bars.WAIT):  # one namer per wait, never one inside another
-                silence = _keep(store, file, source, day, key, ask, at)
-            kept |= silence is not None  # nothing owed is neither kept nor a fault
-            said += [silence] if silence else []
+                got, words = _keep(store, file, source, day, key, ask, at, only, done)
+            kept |= got  # nothing to ask is neither kept nor a fault
+            said += [words] if words else []
         except bars.StoreWait as wait:  # its words hold the file and a pid, never the key
             said.append(f"{source.name}: {wait}")
         except HTTPError as refusal:  # its status only: the url holds the key
             said.append(f"{source.name}: HTTP {refusal.code}")
+        except earnings_history.Refused as refused:  # our own words: company and quarter
+            said.append(f"{source.name}: {refused}")
         except (OSError, HTTPException, ValueError, KeyError, TypeError, sqlite3.Error) as err:
             # the fault's words may hold the address, and so the key: only its kind is told
             said.append(f"{source.name}: {type(err).__name__}")
@@ -451,12 +518,22 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
         with named(file, bars.WAIT):  # held at the start: loud, and nothing is asked or kept
             for table in SCHEMA:
                 store.execute(table)
+        done: set[tuple[str, str, str]] = set()
+        by_name = {source.name: source for source in SOURCES}
+        for day, name, subjects in free_asks.owed(store):  # owed first, the oldest day first
+            source = by_name.get(name)
+            key = env.get(f"{source.key}_API_KEY") if source else None
+            if source and key:
+                got, said = _collect(store, file, source, key, now, ask, (day,), subjects, done)
+                kept += got
+                failed += said
         for source in SOURCES:
             key = env.get(f"{source.key}_API_KEY")
             if not key:
                 skipped.append(f"no {source.key}_API_KEY: {source.name} skipped")
                 continue
-            got, said = _collect(store, file, source, key, now, ask)
+            days = _ended(source.venue, now)[: 2 if source.kind == PRICE else 1]
+            got, said = _collect(store, file, source, key, now, ask, days, None, done)
             kept += got
             failed += said
         for day in sorted({day for venue in ("LSE", "US") for day in _ended(venue, now)}):
@@ -529,6 +606,31 @@ def macro(root: Path, series: str, moment: datetime) -> tuple[tuple[date, Decima
             (date.fromisoformat(f"{at}-01" if len(at) == 7 else at), v) for at, v in held.items()
         )
     )
+
+
+def listed(root: Path, moment: datetime) -> dict[str, date | None]:
+    """Every American symbol as the collector knew it at a moment: a listed one with no last
+    day, a left one with the day it left. From the newest run by then that had both lists, never
+    one list of one run beside the other of another; before such a run, none is known."""
+    if moment.tzinfo is None:
+        raise ValueError(f"a moment in no time zone: {moment}")
+    source = next(source for source in SOURCES if source.name == LISTING_SOURCE)
+    address = (root / bars.HISTORY).as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(address, uri=True, timeout=bars.WAIT)) as store:
+        newest = store.execute(  # one run's answers share their fetch time
+            "SELECT subject, body FROM raw WHERE source = ?1 AND fetched = (SELECT fetched"
+            " FROM raw WHERE source = ?1 AND fetched <= ?2 GROUP BY fetched"
+            " HAVING count(DISTINCT subject) = 2 ORDER BY fetched DESC LIMIT 1)"
+            " ORDER BY subject DESC",  # left first: listed again is listed
+            (source.name, moment.astimezone(UTC).isoformat()),
+        ).fetchall()
+    symbols: dict[str, date | None] = {}
+    for state, body in newest:
+        for fact in source.read(state, source.parse(body), moment.date()):
+            last = date.fromisoformat(fact.at) if fact.at else None
+            held = symbols.get(fact.subject)
+            symbols[fact.subject] = max(held, last) if held and last else last
+    return symbols
 
 
 def first_prints(root: Path, series: str, day: date) -> tuple[tuple[date, Decimal, date], ...]:

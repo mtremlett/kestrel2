@@ -1,6 +1,6 @@
 """t212_words - THE MESSAGE AND THE TABLE ROW OF A HOLDING ON TRADING 212 (his 22 Dec 2026). Both
 begin with the one instruction, in the words of desk.t212_one alone; the age of the price comes
-next, said first when LATE; the facts stand below. No fact here tells him to do anything. No
+next; the facts stand below, but none of a stale one. No fact here tells him to do anything. No
 broker, no clock and no file is asked here."""
 
 from __future__ import annotations
@@ -17,28 +17,31 @@ from desk.t212_track import shown
 
 TABLE_HOURS = (("morning", time(7, 40), time(10)), ("afternoon", time(14, 15), time(16, 30)))
 TABLE_ROWS = 4  #: holdings to one Telegram, which cuts a message at 4,096 characters
+OLD_PRICE = "STALE: "  #: heads what is said of a price too old to act on: it carries no instruction
+OLD_AFTER = timedelta(minutes=5)  #: a last trade older than this carries no order (his 29 Dec)
 HIS_CHOICE = "That is your choice; the desk does not ask you to lower a stop."
-PRICE_LATE = timedelta(minutes=5)  #: a price older than this is said LATE (his 22 Dec)
 
 
 def aged(line: Line | None, seen: Sequence[Timed], at: datetime) -> tuple[str, str]:
     """HOW OLD A PRICE IS: the word that heads a message (none when fresh) and its second line.
-    Trading 212 gives its price no time, so the age is that of the newest one the desk holds."""
+    Trading 212 gives its price no time, so the age is that of the last trade the desk holds: a
+    minute with no dealing repeats an old price."""
     shut = "; the market is shut" if line and venues.open_at(line.venue, at) is None else ""
-    if not seen:
-        return "PRICE AGE NOT KNOWN: ", f"Price age not known: the desk holds none of it{shut}."
-    minutes = max(-((seen[-1].start - at) // timedelta(minutes=1)), 0)
+    trade = next((b for b in reversed(seen) if b.volume), None)
+    if trade is None:
+        return OLD_PRICE, f"{OLD_PRICE}last trade not known{shut}."
+    minutes = max(-((trade.start - at) // timedelta(minutes=1)), 0)
     age = f"{minutes} min" if minutes < 120 else f"{minutes // 60} h {minutes % 60} min"
-    trade = next((b for b in reversed(seen) if b.volume), seen[-1])  #: a minute may carry its price
-    dealt = f", last traded {clock(trade.start)} UK" if trade is not seen[-1] else ""
-    if at - seen[-1].start > PRICE_LATE:
-        return "LATE: ", f"LATE: price {age} old{dealt}{shut}."
-    return "", f"Price {age} old{dealt}{shut}."
+    if at - trade.start > OLD_AFTER:
+        return OLD_PRICE, f"{OLD_PRICE}last traded {clock(trade.start)} UK, {age} ago{shut}."
+    return "", f"Price {age} old{shut}."
 
 
 def message(one: One, age: tuple[str, str]) -> str:
     """What he is sent of a holding: the instruction, the age of its price, what happened, what is
     so. What did not reach him before comes with its own time, below what is true now."""
+    if age[0] == OLD_PRICE:
+        return "\n".join([_head(one, OLD_PRICE), age[1]])
     happened = _happened(one.events, one.seen.at)
     facts, stop = _facts(one), one.mind.stop
     if (
@@ -59,9 +62,22 @@ def message(one: One, age: tuple[str, str]) -> str:
 def _short(one: One, stop: Decimal, facts: list[str]) -> str:
     """The stop that counts and his own, in one short line."""
     own = facts[1].removeprefix("Your own stop: ").removesuffix(".")
-    lose = (one.seen.price - stop) * one.seen.held.shares  #: store prices are pounds, any unit
-    cost = f", losing £{lose:,.2f} from the price" if lose > 0 else ""
+    cost = _sums(one, stop, "")
     return f"Stop {shown(stop, one.seen.held.unit)}{cost}; yours {own}."
+
+
+def _sums(one: One, stop: Decimal, whole: str) -> str:
+    """What a sale at the stop loses from today's price, and brings against what he paid; a price
+    under the stop sells at the price. One sum serves where today's price is what he paid."""
+    price, held = one.seen.price, one.seen.held
+    lose = (price - stop) * held.shares  #: store prices are pounds in every unit
+    told = f", losing £{lose:,.2f} from the price{whole}" if lose > 0 else ""
+    if told and price == held.cost:
+        return told
+    made = round((min(stop, price) - held.cost) * held.shares, 2)
+    if not made:
+        return f"{told}, what you paid"
+    return f"{told}, £{abs(made):,.2f} {'more' if made > 0 else 'less'} than you paid"
 
 
 def _happened(events: Sequence[tuple[datetime, str]], at: datetime) -> list[str]:
@@ -73,15 +89,20 @@ def _happened(events: Sequence[tuple[datetime, str]], at: datetime) -> list[str]
 
 
 def row(one: One, age: tuple[str, str]) -> str:
-    """The same holding in the table he is sent twice a day: the same instruction and facts."""
+    """The same holding in the table he is sent twice a day: the same instruction and facts; of an
+    old price, that it is stale and nothing more."""
+    if age[0] == OLD_PRICE:
+        return "\n  ".join([_head(one, OLD_PRICE), age[1]])
     held = f"{count(one.seen.held.shares)} at {shown(one.seen.held.cost, one.seen.held.unit)}"
     facts = [f"Held: {held}.", *_facts(one)]
     return "\n  ".join([_head(one, age[0]), age[1], *facts, *_target(one)])
 
 
-def _head(one: One, late: str) -> str:
+def _head(one: One, stale: str) -> str:
     held = one.seen.held
-    return f"{late}T212 {held.ticker} {shown(one.seen.price, held.unit)}: {utter(one)}"
+    if stale:
+        return f"{stale}T212 {held.ticker}: the price is stale, no instruction"
+    return f"T212 {held.ticker} {shown(one.seen.price, held.unit)}: {utter(one)}"
 
 
 def _facts(one: One) -> list[str]:
@@ -93,8 +114,7 @@ def _facts(one: One) -> list[str]:
     out = []
     if now.stop is not None:
         kind = "trailing the price since its gap up" if now.trails else "the agreed one"
-        lose = (s.price - now.stop) * s.held.shares  #: store prices are pounds in every unit
-        cost = f", losing £{lose:,.2f} from the price if it sold all held" if lose > 0 else ""
+        cost = _sums(one, now.stop, " if it sold all held")
         out.append(f"Its stop: {shown(now.stop, unit)}, {kind}{cost}.")
     if s.stops is None:
         own = "cannot be read from here"

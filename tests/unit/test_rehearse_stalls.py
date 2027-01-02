@@ -19,6 +19,7 @@ from desk.broker import Disconnected
 
 PART = 10  #: the shares of the 26 the scripted broker fills when it fills in part
 
+PARKED = ["AAPL, IITU"]  # the lines of each parking message, where the account differs
 Said = list[Sequence[str]]  # the messages the gateway sends in one conversation
 
 
@@ -31,6 +32,11 @@ def _part_filled(ref: str) -> tuple[Said, tuple[Said, Said], Said]:
     resting = _order("42", "SELL STP 3240.0", f"{ref}-stop", "PreSubmitted", PART)
     stop = _order("41", "SELL STP 3240.0", f"{ref}-stop", "PreSubmitted", PART)[1]
     return [ended], ([got, END], [held, ENDS[0], *resting, ENDS[1]]), [stop]
+
+
+def _parked(lived: rehearse.Lived) -> list[str]:
+    """The lines each of the desk's parking messages names."""
+    return [w.split("book on ")[1].split(":")[0] for w in lived.parked]
 
 
 def scripted(
@@ -112,6 +118,7 @@ def test_an_order_the_broker_accepts_and_never_fills_books_nothing_and_is_told(
     desk, post = _desk(tmp_path, IITU=DIP, AAPL=DIP, SMGB=DIP)
     scripted(monkeypatch, accepts=ID, fills=False)
     lived = rehearse.lived(desk, MON, MON + timedelta(minutes=5))
+    assert (lived.stopped, _parked(lived)) == ((), PARKED)
     assert lived.faults == () and ID in lived.sent
     assert book.fills(tmp_path) == ()
     told = [call.args[0] for call in post.call_args_list]
@@ -124,6 +131,7 @@ def test_an_order_the_broker_rejects_books_nothing_and_tells_him_the_brokers_rea
     desk, _ = _desk(tmp_path, IITU=DIP, AAPL=DIP, SMGB=DIP)
     scripted(monkeypatch, accepts=ID, fills=False, rejects="Order rejected - reason:margin")
     lived = rehearse.lived(desk, MON, MON + timedelta(minutes=5))
+    assert (lived.stopped, _parked(lived)) == ((), [])
     assert lived.faults == () and ID in lived.sent
     assert book.fills(tmp_path) == ()
     told = [w for w in lived.told if f"{ID}, 0 shares done" in w]
@@ -138,6 +146,7 @@ def test_an_order_the_broker_holds_until_the_open_books_nothing_and_is_told_undo
     held = "Warning: your order will not be placed at the exchange until the market opens"
     scripted(monkeypatch, accepts=ID, fills=False, holds=held)
     lived = rehearse.lived(desk, MON, MON + timedelta(minutes=5))
+    assert (lived.stopped, _parked(lived)) == ((), PARKED)
     assert lived.faults == () and ID in lived.sent
     assert book.fills(tmp_path) == () and not any(lived.booked.values())
     told = [w for w in lived.told if f"{ID}, 0 shares done" in w]
@@ -154,6 +163,7 @@ def test_the_order_tests_timed_out_buy_is_booked_to_its_own_book_and_the_desk_st
     desk, _ = _desk(root, IITU=DIP, AAPL=DIP, SMGB=DIP)
     scripted(monkeypatch, accepts=ID, fills=False, orphan=("AAPL", 486))
     lived = rehearse.lived(desk, MON, MON + timedelta(minutes=5))
+    assert (lived.stopped, _parked(lived)) == ((), PARKED)
     assert lived.faults == ()
     assert book.positions(beside) == {"AAPL": 486}
     assert "AAPL" not in lived.booked
@@ -168,6 +178,7 @@ def test_shares_a_timed_out_order_test_left_unbooked_go_to_its_own_book_never_th
     desk, _ = _desk(tmp_path / "desk", IITU=DIP, AAPL=DIP, SMGB=DIP)
     scripted(monkeypatch, accepts=ID, fills=False, orphan=("NVDA", 486))
     lived = rehearse.lived(desk, MON, MON + timedelta(minutes=5))
+    assert (lived.stopped, _parked(lived)) == ((), PARKED)
     assert lived.faults == ()
     assert "NVDA" not in lived.booked
     assert book.positions(tmp_path / clearance.BESIDE) == {"NVDA": 486}
@@ -180,6 +191,7 @@ def test_an_order_whose_link_drops_after_it_went_books_nothing_and_tells_him_the
     desk, _ = _desk(tmp_path, IITU=DIP, AAPL=DIP, SMGB=DIP)
     scripted(monkeypatch, accepts=ID, fills=False, then="the link drops")
     lived = rehearse.lived(desk, MON, MON + timedelta(minutes=15))
+    assert (lived.stopped, _parked(lived)) == ((), PARKED)
     assert lived.faults == () and ID in lived.sent
     assert book.fills(tmp_path) == () and not any(lived.booked.values())
     assert any(f"{ID}, 0 shares done (the link dropped" in w for w in lived.told), "\n".join(
@@ -193,6 +205,7 @@ def test_an_order_the_broker_then_goes_silent_about_books_nothing_and_tells_him_
     desk, _ = _desk(tmp_path, IITU=DIP, AAPL=DIP, SMGB=DIP)
     scripted(monkeypatch, accepts=ID, fills=False, then="the broker goes silent", silent=True)
     lived = rehearse.lived(desk, MON, MON + timedelta(minutes=15))
+    assert (lived.stopped, _parked(lived)) == ((), PARKED)
     assert ID in lived.sent and lived.steps == 3
     assert [kind.split(":")[0] for _, kind in lived.faults] == ["TimeoutError"] * 3
     assert book.fills(tmp_path) == () and not any(lived.booked.values())
@@ -206,6 +219,7 @@ def test_an_order_the_broker_holds_back_books_nothing_and_tells_him_the_brokers_
     desk, _ = _desk(tmp_path, IITU=DIP, AAPL=DIP, SMGB=DIP)
     scripted(monkeypatch, accepts=ID, fills=False, held=True)
     lived = rehearse.lived(desk, MON, MON + timedelta(minutes=5))
+    assert (lived.stopped, _parked(lived)) == ((), PARKED)
     assert lived.faults == () and ID in lived.sent
     assert book.fills(tmp_path) == () and not any(lived.booked.values())
     told = [w for w in lived.told if f"{ID}, 0 shares done" in w]
@@ -218,6 +232,7 @@ def test_an_order_the_broker_fills_in_part_books_only_the_filled_shares_and_tell
     desk, _ = _desk(tmp_path, IITU=DIP, AAPL=DIP, SMGB=DIP)
     scripted(monkeypatch, accepts=ID, fills=True)
     lived = rehearse.lived(desk, MON, MON + timedelta(minutes=5))
+    assert (lived.stopped, _parked(lived)) == ((), [])
     assert lived.faults == () and ID in lived.sent
     assert book.positions(tmp_path) == {"IITU": PART}
     assert any(f"{ID}, {PART} shares done" in w for w in lived.told), "\n".join(lived.told)

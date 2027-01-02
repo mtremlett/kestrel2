@@ -1,59 +1,41 @@
-"""t212_watch - HIS TRADING 212 ACCOUNT WATCHED (his 20 Dec 2026): every few minutes his live
-holdings and his pending stops are read (GET only) and each holding's whole state measured
-(desk.t212_seen). desk.t212_one alone decides THE ONE INSTRUCTION for it; he is sent one Telegram a
-holding, through the desk's one door (desk.messenger), when that changes or something happened,
-and twice a trading day the table of all of them, by the same function. A level counts as told
-only once it was delivered; what was not is told at the next look that can, below what is true
-then, so the last word on his phone is the newest truth. Beside these, Wilder's RSI(14) and
-Lambert's CCI(20) on five spans, as they enter oversold or overbought, and looks that keep failing.
-Plain code, no model, and no order path: what it reads is told to him and never fed to a trading
-decision."""
+"""t212_watch - HIS TRADING 212 ACCOUNT WATCHED (his 20 Dec 2026), GET only: every few minutes
+each holding is measured (desk.t212_seen) and given ONE INSTRUCTION (desk.t212_one), told once
+delivered; a table twice a day; RSI and CCI (desk.t212_readings); failing looks. No model, no
+order path: what it reads never feeds a trade."""
 
 from __future__ import annotations
 
 import csv
 import json
 import os
-import sqlite3
 import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from typing import Any
 
-from desk import bars, messenger, t212, venues
+from desk import bars, messenger, t212, t212_readings
 from desk.book_parts import keep
 from desk.lines import POLLED_LINES, Line
 from desk.paper import Live
-from desk.spans import FIVE, SPANS, Five, Timed
+from desk.spans import FIVE, SPANS, Timed
 from desk.store import Bar
-from desk.strategy_parts import ZERO, _Wilder, rsi
 from desk.t212_kept import packed, unpacked
 from desk.t212_one import Kind, Mind, One, decide
+from desk.t212_readings import UNREAD, Priced, Reader
 from desk.t212_seen import Pending, seen
-from desk.t212_track import PER_UNIT, Holding, Plan, live, plans, shown
-from desk.t212_words import aged, gone, message, tables
+from desk.t212_track import PER_UNIT, Holding, Plan, live, plans
+from desk.t212_words import OLD_PRICE, aged, gone, message, tables
 
-#: The spans he named, shortest first, each with the stored span it is read from.
-TIMEFRAMES = (("5m", FIVE), ("15m", "15m"), ("1h", "1h"), ("4h", "4h"), ("1d", "daily"))
-RSI_PERIOD, CCI_PERIOD = 14, 20
-Priced = Bar | Five | Timed  #: a bar of any span: its high, low and close are read
-RSI_LOW, RSI_HIGH = Decimal(30), Decimal(70)  #: oversold under, overbought over (his 20 Dec)
-CCI_LIMIT = Decimal(100)  #: CCI oversold under -100, overbought over +100
-LAMBERT = Decimal("0.015")  #: Lambert's constant, so most CCI readings fall within 100
-SPAN_STALE = timedelta(days=4)  #: a span whose newest bar is older is stale: a long weekend passes
-BARS_BACK = (
-    2000  #: bars of a span read back, enough for both indicators across weekends and holidays
-)
+BARS_BACK = 2000  #: bars of a span read back: both indicators, across weekends and holidays
 MINUTE, MINUTES_BACK = "1m", timedelta(days=60)  #: read back for the normal dip's 20 sessions
-UNREAD = (LookupError, OSError, sqlite3.Error)  #: a store that has no bars, or is locked
 LOOKS_FAILED, FAILS_TOLD = "watch_failing.csv", 3  #: looks failed in a row before he is told
 MINDS, TRIES = "minds.csv", 3  #: each holding's mind; the refusals after which a look stops asking
 LOST, LOST_OWED = "account record-lost", "account record-lost-owed"
 STOPS_MISSED, STOPS_UNREAD = "account stops-missed", "account stops-unread"
-#: Told when neither copy of the last look's record can be read.
 RECORD_LOST = (
     "T212 DATA: the watch lost its record of the last look: what stands is told again, and a"
     " holding sold since then is not told: your fills are in the app"
@@ -61,100 +43,22 @@ RECORD_LOST = (
 WATCH_HOME = "t212_watch"  #: under the data folder: the delivery record and the last state
 
 
-def rsi_of(closes: Sequence[Decimal]) -> Decimal | None:
-    """Wilder's RSI(14) at the last close, or None short of fifteen closes or on a line that has
-    not moved."""
-    gain, loss = _Wilder(RSI_PERIOD), _Wilder(RSI_PERIOD)
-    up = down = None
-    for prior, close in zip(closes, closes[1:], strict=False):
-        up, down = gain.add(max(close - prior, ZERO)), loss.add(max(prior - close, ZERO))
-    if up is None or down is None or up == down == ZERO:
-        return None
-    return rsi(up, down)
-
-
-def cci_of(seen: Sequence[Priced]) -> Decimal | None:
-    """Lambert's CCI(20) at the last bar: its typical price less their mean, over LAMBERT times
-    their mean deviation; None short of twenty bars or on a flat line."""
-    typical = [(b.high + b.low + b.close) / 3 for b in seen[-CCI_PERIOD:]]
-    if len(typical) < CCI_PERIOD:
-        return None
-    mean = sum(typical, ZERO) / CCI_PERIOD
-    spread = sum((abs(t - mean) for t in typical), ZERO) / CCI_PERIOD
-    return None if spread == 0 else (typical[-1] - mean) / (LAMBERT * spread)
-
-
-def zones(seen: Sequence[Priced]) -> dict[str, tuple[str, Decimal]]:
-    """Each indicator past its line on these bars: name -> (oversold | overbought, its value)."""
-    out = {}
-    index, cci = rsi_of([b.close for b in seen]), cci_of(seen)
-    if index is not None and not RSI_LOW <= index <= RSI_HIGH:
-        out["RSI"] = ("oversold" if index < RSI_LOW else "overbought", index)
-    if cci is not None and not -CCI_LIMIT <= cci <= CCI_LIMIT:
-        out["CCI"] = ("oversold" if cci < 0 else "overbought", cci)
-    return out
-
-
 def store_bars(home: Path, line: Line, stored: str, now: datetime) -> Sequence[Priced]:
     """A line's bars of one stored span up to now, from the one price door."""
     path = home / bars.LIVE
     if stored == "daily":
         return bars.daily(path, line)[-BARS_BACK:]
-    since = now - timedelta(seconds=SPANS[stored].seconds * BARS_BACK)
-    if stored == MINUTE:
-        since = now - MINUTES_BACK
+    back = timedelta(seconds=SPANS[stored].seconds * BARS_BACK)
+    since = now - (MINUTES_BACK if stored == MINUTE else back)
     if stored == FIVE:
         return bars.five(path, line, since, now)
     return bars.timed(path, line, stored, since, now)
 
 
-Reader = Callable[[Line, str], Sequence[Priced]]
-
-
-def _old(line: Line, newest: date, at: datetime) -> bool:
-    """Whether bars of `newest` are over SPAN_STALE old and two sessions of the line's market
-    have ended since: one session missed over a holiday is no fault; no calendar is old."""
-    if at.date() - newest <= SPAN_STALE:
-        return False
-    try:
-        since = venues.sessions(line.venue, newest + timedelta(1), at.date())
-        ended = [d for d in since if venues.hours(line.venue, d).auction <= at]
-    except ValueError:  # reason: no calendar for the venue or year: told as before
-        return True
-    return len(ended) >= 2
-
-
-def crossings(h: Holding, price: Decimal, line: Line, read: Reader, at: datetime) -> dict[str, str]:
-    """A holding's RSI and CCI past their lines on each span he named; a span unread, short of
-    bars or SPAN_STALE days old is a state of its own, told like any other, never read as calm."""
-    out = {}
-    for name, stored in TIMEFRAMES:
-        try:
-            seen, why = read(line, stored), ""
-        except UNREAD as err:  # reason: one span unread is told, the rest go on
-            seen, why = (), str(err)
-        last = seen[-1] if seen else None
-        when = last.day if isinstance(last, Bar) else last.start.date() if last else None
-        if not why and len(seen) < max(RSI_PERIOD + 1, CCI_PERIOD):
-            why = f"{len(seen)} bars, {max(RSI_PERIOD + 1, CCI_PERIOD)} needed"
-        elif not why and when is not None and _old(line, when, at):
-            why = f"the newest bar is of {when}"
-        if why:
-            out[f"{h.isin} {name} unread"] = f"T212 DATA: {h.ticker} {name} RSI/CCI not read: {why}"
-            continue
-        for ind, (zone, value) in zones(seen).items():
-            out[f"{h.isin} {name} {ind} {zone}"] = (
-                f"T212 {ind} {zone.upper()}: {h.ticker} {name} {ind} {value:.1f},"
-                f" price {shown(price, h.unit)}"
-            )
-    return out
-
-
 def quoted(
     line: Line, ask: Callable[[Line], Live], fallback: Decimal, at: datetime
 ) -> tuple[Decimal, str]:
-    """A held line's price from the paper broker's read-only live quote, with its age in seconds
-    and its source; the price it had, and words saying no live quote came, when none does."""
+    """A held line's read-only live quote, its age and source; the old price, said, without."""
     try:
         got = ask(line)
     except (ValueError, OSError) as err:  # reason: told in the words; the price it had stands
@@ -166,8 +70,7 @@ def quoted(
 
 
 def account(why: str, was: Mapping[str, str]) -> dict[str, str]:
-    """That his pending stops cannot be read, for the whole account: told from the second look in a
-    row, so that one refusal is no message."""
+    """That his pending stops cannot be read, for the account: told from the second look on."""
     if not why:
         return {}
     words = (
@@ -180,8 +83,7 @@ def account(why: str, was: Mapping[str, str]) -> dict[str, str]:
 
 
 def new(was: Mapping[str, str], is_: Mapping[str, str]) -> dict[str, str]:
-    """What to tell of the account and of RSI and CCI: each state new since the last look, and his
-    stops read again."""
+    """Each state of account, RSI and CCI new since the last look, and stops read again."""
     told = {k: words for k, words in is_.items() if words and k not in was}
     if STOPS_UNREAD in was and STOPS_UNREAD not in is_:
         told[f"{STOPS_UNREAD} over"] = "T212 DATA: your pending stops are read again"
@@ -189,10 +91,7 @@ def new(was: Mapping[str, str], is_: Mapping[str, str]) -> dict[str, str]:
 
 
 def tell(
-    folder: Path,
-    messages: Iterable[tuple[str, str, str]],
-    post: messenger.Post,
-    at: datetime,
+    folder: Path, messages: Iterable[tuple[str, str, str]], post: messenger.Post, at: datetime
 ) -> tuple[int, list[str]]:
     """Each (key, name, words) through the one door: how many went, and the keys it refused."""
     sent, refused, waiting = 0, list[str](), list(messages)
@@ -201,15 +100,11 @@ def tell(
         try:
             messenger.send(folder, at, name, words, post)
             sent += 1
-        except messenger.Undelivered as err:  # reason: told again at the next look, never lost
+        except (messenger.Undelivered, *UNREAD) as err:  # reason: all told at the next look
             refused.append(key)
             sys.stdout.write(f"{key}: {err}\n")
-        except (
-            UNREAD
-        ) as err:  # reason: the record is locked: one wait, and all told at the next look
-            refused.append(key)
-            sys.stdout.write(f"{key}: {err}\n")
-            break
+            if isinstance(err, UNREAD):  #: the record is locked: one wait is enough
+                break
     return sent, [*refused, *(key for key, _, _ in waiting)]
 
 
@@ -222,13 +117,11 @@ def _found(path: Path) -> list[Path]:
     """The copies held of a record, the newest first; before 22 Dec 2026 it was one JSON file."""
     both = [p for p in (path, _copy(path)) if p.is_file()]
     old = path.with_suffix(".json")
-    ordered = sorted(both, key=lambda p: p.stat().st_mtime_ns, reverse=True)
-    return ordered or [old] * old.is_file()
+    return sorted(both, key=lambda p: p.stat().st_mtime_ns, reverse=True) or [old] * old.is_file()
 
 
 def _held(path: Path) -> dict[str, Any] | None:
-    """A record of the watch's own, a key and its value a row: the newest copy that can be read,
-    None when none can. One of no bytes was cut short: a record of nothing still holds its mark."""
+    """A watch record's newest readable copy, None if none; a file of no bytes was cut short."""
     for one in _found(path):
         try:
             with one.open(encoding="utf-8", newline="") as rows:
@@ -250,8 +143,7 @@ def _kept(path: Path) -> dict[str, Any]:
 
 
 def _keep(path: Path, what: Mapping[str, Any]) -> None:
-    """The record written whole, twice, through the desk's one keeper: one that is open elsewhere
-    leaves the other, so what was told is not told again. Neither written is raised."""
+    """The record written whole, twice, one open elsewhere or not; neither written is raised."""
     marked, failed_ = {"": 1, **what}, list[OSError]()
     rows = [(key, json.dumps(value, default=str)) for key, value in marked.items()]
     for one in (path, _copy(path)):
@@ -265,9 +157,7 @@ def _keep(path: Path, what: Mapping[str, Any]) -> None:
 
 
 def pending(client: t212.Client) -> tuple[dict[str, tuple[Pending, Pending]] | None, str]:
-    """His pending sales by ISIN, those at a stop and those at a limit, each its level in the
-    store's units and its shares. None with the reason when Trading 212 will not give them, so
-    stops unread are never stops missing."""
+    """His pending stop and limit sales by ISIN; None and why when T212 will not give them."""
     try:
         found, names = client.sales(), client.instruments()
     except t212.Refused as err:  # reason: told to him; his prices and fills go on
@@ -283,8 +173,7 @@ def pending(client: t212.Client) -> tuple[dict[str, tuple[Pending, Pending]] | N
 
 
 def minds(path: Path) -> dict[str, tuple[str, Mind]]:
-    """Each holding's ticker and mind as the last look left them, by ISIN; one that does not come
-    back whole is begun again."""
+    """Ticker and mind by ISIN as the last look left them; one not whole is begun again."""
     out = {}
     for isin, row in _kept(path).items():
         try:
@@ -313,11 +202,11 @@ def _planned(
 
 @dataclass(frozen=True)
 class Looked:
-    """What one look found: each holding's one answer and how old its price is, by ISIN; the states
-    of the account and of RSI and CCI; and the holdings that left the account."""
+    """What one look found: the answers by ISIN, the states, and the holdings that left."""
 
     ones: dict[str, tuple[One, tuple[str, str]]]
     states: dict[str, str]
+    readings: tuple[dict[str, str], t212_readings.Send]
     left: dict[str, tuple[str, Mind]]
 
 
@@ -330,12 +219,11 @@ def looked(
     told: Mapping[str, str],
     at: datetime,
 ) -> tuple[Looked, list[str]]:
-    """His account read once and each holding decided, and the lines whose daily bars were not read.
-    His stops come before his holdings: one that fires in between is never a stop missing."""
+    """His account read once, stops before holdings, each decided; and the daily bars unread."""
     sales, why = pending(client)
     held, now = live(client)
     made, unread = _planned(held, lines, daily)
-    ones, states = {}, account(why, told)
+    ones, priced = {}, []
     for h, p in zip(held, made, strict=True):
         line, bars_, price = lines.get(h.isin), [], now[h.isin]
         try:
@@ -346,28 +234,22 @@ def looked(
         mind = was[h.isin][1] if h.isin in was else None
         state = seen(h, price, line, bars_, None if sales is None else stops, p, mind, at)
         one = decide(replace(state, limits=limits), mind)
-        ones[h.isin] = (one, aged(line, bars_, at))
-        states |= crossings(h, price, line, read, at) if line else {}
-    return Looked(ones, states, {k: v for k, v in was.items() if k not in ones}), unread
+        ones[h.isin] = (one, age := aged(line, bars_, at))
+        priced.append((h, price, line, age))
+    readings = t212_readings.at_look(priced, read, told, at)
+    left = {k: v for k, v in was.items() if k not in ones}
+    return Looked(ones, account(why, told), readings, left), unread
 
 
 def _messages(look: Looked, told: Mapping[str, str], at: datetime) -> list[tuple[str, str, str]]:
-    """What he is to be told now, the most urgent first: each holding once, those that left, his
-    stops unread, and the RSI and CCI last. Each is its key, its message's name and its words."""
-    kinds, out = list(Kind), []
-    news = [(isin, *pair) for isin, pair in look.ones.items() if pair[0].news]
-    for isin, one, age in sorted(news, key=lambda n: kinds.index(n[1].order.kind)):
-        out.append((isin, message(one, age)))
+    """What to tell now as (key, name, words), the most urgent first and RSI and CCI last."""
+    news = [(i, o, a) for i, (o, a) in look.ones.items() if o.news and a[0] != OLD_PRICE]
+    news.sort(key=lambda n: list(Kind).index(n[1].order.kind))
+    out = [(isin, message(one, age)) for isin, one, age in news]
     out += [(isin, gone(ticker, mind.owed, at)) for isin, (ticker, mind) in look.left.items()]
-    for key, words in sorted(new(told, look.states).items(), key=lambda k: k[0][:7] != "account"):
-        out.append((key, _dated(key, words, look)))
+    out += new(told, look.states).items()
+    out += [(key, words) for key, (words, _) in look.readings[1].items()]
     return [(key, f"t212 {key} {at:%Y%m%d%H%M}", words) for key, words in out]
-
-
-def _dated(key: str, words: str, look: Looked) -> str:
-    """The words of an RSI or a CCI with how old the price is, first when LATE."""
-    pair = look.ones.get(key.split()[0])
-    return f"{pair[1][0]}{words}\n{pair[1][1]}" if pair else words
 
 
 def watch(
@@ -390,15 +272,20 @@ def watch(
     if lost or LOST_OWED in told:
         look.states[LOST] = RECORD_LOST
     sent, refused = tell(folder, _messages(look, told, at), post, at)
+    #: A message of readings refused: every reading in it is told at the next look.
+    untold = {k for r in refused for k in look.readings[1].get(r, ("", (r,)))[1]}
     due = tables([*look.ones.values()], at)
     owed = len(refused) + len(tell(folder, [(n, n, w) for n, w in due.items()], post, at)[1])
+    #: Of an old price he was told nothing to do, so what he holds as told stays as it was.
     after = {
         isin: (one.seen.held.ticker, one.after(isin not in refused))
-        for isin, (one, _) in look.ones.items()
+        for isin, (one, age) in look.ones.items()
+        if age[0] != OLD_PRICE
     }
+    after |= {isin: was[isin] for isin in look.ones if isin in was and isin not in after}
     after |= {isin: pair for isin, pair in look.left.items() if isin in refused}
     _keep(record, {isin: [ticker, packed(mind)] for isin, (ticker, mind) in after.items()})
-    states = {k: w for k, w in look.states.items() if k not in refused}
+    states = {k: w for k, w in (look.states | look.readings[0]).items() if k not in untold}
     states.pop(LOST, None)
     states |= {LOST_OWED: ""} if LOST in refused else {}
     if f"{STOPS_UNREAD} over" in refused:
@@ -417,25 +304,22 @@ def watch(
 
 
 def begun(folder: Path, post: messenger.Post, at: datetime) -> None:
-    """A look counts as failed until it ends well, so one killed at its time limit counts too: after
-    FAILS_TOLD in a row he is told, once an hour, that no signal comes: silence is never calm."""
+    """A look counts as failed till it ends well; after FAILS_TOLD he is told, once an hour."""
     was = _kept(folder / LOOKS_FAILED)
     count, since = int(was.get("count", 0)), str(was.get("since") or at.isoformat())
-    why = str(was.get("why", "")) or "it did not end"
     now = {"count": count + 1, "since": since, "why": "", "back": was.get("back", False)}
     _keep(folder / LOOKS_FAILED, now)
     if count >= FAILS_TOLD:
         words = (
             f"T212 WATCH FAILED {count} looks running, so do NOT count on its signals: watch your"
-            f" stops in the app. The last one: {why}"
+            f" stops in the app. The last one: {was.get('why') or 'it did not end'}"
         )
         name = f"t212 watch failed since {since}, {at:%Y%m%d%H}"  #: each run of failures its own
         tell(folder, [("watch failed", name, words)], post, at)
 
 
 def ended(folder: Path, post: messenger.Post, at: datetime) -> None:
-    """The look begun ended well; after an alarm he is told that signals are back, and is told
-    again at the next good look when that was not delivered."""
+    """The look ended well; after an alarm he is told signals are back, again if undelivered."""
     was, refused = _kept(folder / LOOKS_FAILED), list[str]()
     if int(was.get("count", 0)) > FAILS_TOLD or was.get("back"):
         words = "T212 WATCH BACK: your account is read again and signals reach you"
@@ -450,24 +334,18 @@ def failed(folder: Path, why: str) -> None:
 
 
 def main(home: Path, env: Mapping[str, str]) -> int:
-    """THE COMMAND, `python -m desk.t212_watch`, run every few minutes by his scheduled task."""
-    now, folder, post = datetime.now(UTC), home / WATCH_HOME, messenger.telegram(env)
+    """THE COMMAND, `python -m desk.t212_watch`: one look at his account."""
     lines = {ln.isin: ln for ln in POLLED_LINES if ln.isin}
+    daily = partial(bars.daily, home / bars.LIVE)
+    now, folder, post = datetime.now(UTC), home / WATCH_HOME, messenger.telegram(env)
     try:
         begun(folder, post, now)
     except UNREAD as err:  # reason: a count or a message locked never stops the look itself
         sys.stdout.write(f"{LOOKS_FAILED}: {err}\n")
     try:
         client = t212.Client(t212.Side.LIVE, t212.keys(env, home / t212.KEY_FILE))
-        unplanned = watch(
-            folder,
-            client,
-            lines,
-            lambda ln, span: store_bars(home, ln, span, now),
-            lambda ln: bars.daily(home / bars.LIVE, ln),
-            post,
-            now,
-        )
+        read = partial(store_bars, home, now=now)
+        unplanned = watch(folder, client, lines, read, daily, post, now)
     except (t212.Refused, ValueError, *UNREAD) as err:
         failed(folder, str(err))
         raise

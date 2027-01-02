@@ -2,8 +2,8 @@
 gain on a market passes only when what it holds beats the same holdings on the market's days in
 shuffled order, so a market with no edge is refused. The days are shuffled in runs, each day's moves
 measured in the swings of the days just before it: shuffled one by one and in plain moves, two
-crashes let 14 no-edge markets in 200 through where 1 in 100 is chance (RB-1062). A label, told and
-never voting (O742). Its column is frozen in `placed()`."""
+crashes let 14 no-edge markets in 200 through where 1 in 100 is chance (RB-1062). It votes for
+real money, never for paper (RB-1092). Its column is frozen in `placed()`."""
 
 from __future__ import annotations
 

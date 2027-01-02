@@ -1,9 +1,11 @@
 """judge_final - the new ladder's one answer for one strategy, joined from all its rungs.
 
-PASSED, for real money, when every rung that votes passes: luck, chance and years are told as labels
-(O742), luck a veto only where unread or too good. The PAPER TRIAL (O723, his 23 Dec) when it still
-gains with every cost doubled, whatever else refuses it, but never one too good to be true, a
-fault in what it read. Else REFUSED. Every answer names each rung asked that refused.
+PASSED, for real money, when every rung that votes passes: luck and years are told as labels
+(O742), luck a veto only where unread or too good; chance votes again (RB-1092). How many settings
+were tried, or how often one was run, moves no answer of `final` (his 28 Dec, O860). The PAPER TRIAL
+(O723, his 23 Dec) when it still gains with every cost doubled, whatever else refuses it, but never
+one too good to be true, a fault in what it read. Else REFUSED. Every answer names each rung asked
+that refused.
 The size is the survival rung's. A rung that gave no answer is a fault said by name, never a pass.
 Beside it `record` keeps what is told and never judged by: the worst fold and the capacity in
 pounds (`judge_told`). No mark moves here."""
@@ -55,14 +57,11 @@ from lab.worlds import SWING, YEAR, World
 VERDICTS = Path("judge", "verdicts.jsonl")  #: the saved answers, under KESTREL2_DATA (`record`)
 TRIAL_FLOOR = 2.0  #: the luck figure under which a planted book cannot pass: the rest is not asked
 LUCK, SURVIVAL, MARKET, WALK, CRASH = "luck", "survival", "market", "walk", "crash"
-LABELS = (
-    "luck",
-    "chance",
-    "years",
-)  #: told, and vote no more (his 23 Dec, O742); survival only sizes
+LABELS = ("luck", "years")  #: told, and vote no more (his 23 Dec, O742); survival only sizes
 PAID = "costs"  #: the costs rung, the one the paper door asks
 SAME = 1e-9  #: two daily Sharpes this close are one: rounding is no edge
 STRATEGY_RUNGS = ("costs", MARKET, WALK, CRASH)  #: the rungs asked of a strategy's own book
+PRICE_RUNGS = ("span", "alive", "command")  #: one refusal leaves the answer unproven
 CRASH_DAYS, CRASH_FALL = 30, 0.05  #: a 5% fall over a held spell in the market's middle year
 SHORT_YEARS = 8  #: a short planted market, the length the door's frozen rates are read on
 SHORT_SEEDS = range(40)  #: the fixed seeds the short rates were measured on
@@ -85,7 +84,11 @@ class Verdict(Enum):
     PASSED = "passed"
     PAPER_TRIAL = "paper trial"
     REFUSED = "refused"
-    UNPROVEN = "unproven"  #: the ladder's pass rates not counted since a rung last changed
+    UNPROVEN = "unproven"  #: rates not counted since a rung changed, or a prices' rung refused
+
+
+#: the answers that let a strategy trade at all; any other opens no door
+OPENS = (Verdict.PASSED, Verdict.PAPER_TRIAL)
 
 
 class Said(NamedTuple):
@@ -108,9 +111,8 @@ class Final(NamedTuple):
     size: float | None
 
 
-def final(standing: Iterable[str], said: Mapping[str, Said], searched: int = 1) -> Final:
-    """Join the answers of every rung that stands; one with no answer raises `Silent`. A find
-    picked from `searched` settings (over one) is refused, luck named, under that count's mark."""
+def final(standing: Iterable[str], said: Mapping[str, Said]) -> Final:
+    """Join the answers of every rung that stands; one with no answer raises `Silent`."""
     names = tuple(standing)
     silent = [n for n in names if n not in said]
     if silent:
@@ -122,7 +124,6 @@ def final(standing: Iterable[str], said: Mapping[str, Said], searched: int = 1) 
         luck.figure is None
         or not math.isfinite(luck.figure)  #: no number is no reading
         or _faulted(luck)  #: nor a mark that is none
-        or (searched > 1 and luck.figure < judge_tries.mark(searched))  #: its tries explain it
     )
     refused = tuple(
         n
@@ -133,8 +134,9 @@ def final(standing: Iterable[str], said: Mapping[str, Said], searched: int = 1) 
     )
     if not refused:
         return Final(Verdict.PASSED, (), size)
-    door = _gains(said) and not (luck is not None and unread and searched > 1)
-    return Final(Verdict.PAPER_TRIAL if door else Verdict.REFUSED, refused, size)
+    if any(n in PRICE_RUNGS for n in refused):  #: prices in doubt: no verdict, no paper
+        return Final(Verdict.UNPROVEN, refused, None)
+    return Final(Verdict.PAPER_TRIAL if _gains(said) else Verdict.REFUSED, refused, size)
 
 
 def costs_said(
@@ -312,7 +314,7 @@ def market_of(strategy: PlantedMarket) -> Said:
     c = strategy.closes[:, 0].astype(np.float64)
     r = np.concatenate(([0.0], c[1:] / c[:-1] - 1.0))
     got = judge_market.read(strategy.book, r, [judge_market.Line(r, 0, len(r) - 1)])
-    return Said(judge_rung_market.apart(got, {"left": judge_rung_market.BATCH_MARK}))
+    return Said(judge_rung_market.apart(got, {"left": judge_rung_market.REAL_MONEY}))
 
 
 def _held(closes: judge_walk.Grid, setting: int) -> judge_walk.Grid:
@@ -322,11 +324,10 @@ def _held(closes: judge_walk.Grid, setting: int) -> judge_walk.Grid:
 
 
 def walk_of(strategy: PlantedMarket) -> Said:
-    """The walk-forward rung asked of the strategy's closes: its figure and the raised luck mark."""
+    """The walk-forward rung asked of the strategy's closes: its figure and the walk's one mark."""
     got = _walked(strategy)
     settings = HOLDS if _plants(strategy) else (0,)
-    tries = [judge_tries.Try("setting", (("n", s),)) for s in settings]
-    mark = max(dict(judge_rung_walk.WALK_MARKS)["mark"], judge_tries.mark(judge_tries.count(tries)))
+    mark = dict(judge_rung_walk.WALK_MARKS)["mark"]
     read = judge_luck.read(got.joined, 0.0, len(got.steps), mark)
     figure = read.figure if isinstance(read, judge_luck.Read) else None
     return Said(judge_rung_walk.votes(figure, mark, chosen=len(settings) > 1), figure, mark)

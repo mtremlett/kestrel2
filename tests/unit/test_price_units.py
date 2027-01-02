@@ -197,6 +197,7 @@ NO_PRICE = {
     "desk/ended.py": "ended orders",
     "desk/listing.py": "the unit itself",
     "desk/messenger.py": "his phone",
+    "desk/sec.py": "the SEC's filings, no price",
     "lab/members_feed.py": "who is on a list",
     "lab/universe_history.py": "the Fed's rate of the pound",
 }

@@ -1,12 +1,13 @@
 """A closed paper trade's review line: the worst and best it stood at while held (RB-795)."""
 
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
+from pathlib import Path
+from unittest.mock import Mock
 
-from test_lab_rung import FREE
-
-from desk.book_fills import RoundTrip
+from desk import book, running_reviews
 from desk.broker import Fill
+from desk.lines import LINES
 from desk.store_parts import Bar
 
 
@@ -14,19 +15,19 @@ def _bar(day: int, low: str, high: str) -> Bar:
     return Bar(date(2026, 12, day), Decimal(high), Decimal(high), Decimal(low), Decimal(low), 1000)
 
 
-def test_a_closed_trip_names_its_worst_and_best_while_held() -> None:
-    from desk.trip_review import review
+def test_a_closed_trip_names_its_worst_and_best_while_held(tmp_path: Path) -> None:
+    line = next(x for x in LINES if x.symbol == "IITU")
+    buy = Fill("b.01", "20261221-r-IITU", "IITU", 10, Decimal(100), date(2026, 12, 21))
+    sell = Fill("s.01", "20261223-r-IITU-sale", "IITU", -10, Decimal(104), date(2026, 12, 23))
+    book._record(tmp_path, [buy, sell])
 
-    buy = Fill("b1", "20261221-r-VUSA", "VUSA", 10, Decimal(100), date(2026, 12, 21))
-    sell = Fill("s1", "a-sale", "VUSA", -10, Decimal(104), date(2026, 12, 23))
-    trip = RoundTrip(buy, sell, Decimal(40), FREE, Decimal(40))
-    bars = (
-        _bar(18, "50", "200"),
-        _bar(21, "97", "101"),
-        _bar(22, "95", "103"),
-        _bar(23, "99", "106"),
-    )
-    said = review(trip, bars)
-    assert said is not None
-    assert (said.worst, said.best) == (Decimal(95), Decimal(106))
-    assert review(trip, (_bar(18, "50", "200"), _bar(24, "1", "9"))) is None
+    def told(*bars: Bar) -> list[str]:
+        post = Mock(return_value=1)
+        desk = Mock(root=tmp_path, held=Mock(return_value=({line: bars}, ())))
+        running_reviews.closed_review(desk, datetime(2026, 12, 23, 21, tzinfo=UTC), post)
+        return [str(c.args[0]) for c in post.call_args_list]
+
+    outside = (_bar(18, "50", "200"), _bar(24, "1", "9"))
+    assert told(*outside) == [], "no bar of the days held: not known, never a number"
+    said = told(*outside, _bar(21, "97", "101"), _bar(22, "95", "103"), _bar(23, "99", "106"))
+    assert len(said) == 1 and "lowest 95, highest 106;" in said[0], said

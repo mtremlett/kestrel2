@@ -1,0 +1,27 @@
+card = "../kaufman/kaufman_turn_of_month_sp.toml"
+card_sha256 = "7c936e7dc742766efc7cb7376b83a56df063bb4eafc9a05a372f2f5cd748202f"
+# The rule is Kaufman's trading rule for the S&P (6th ed., PDF page 464): buy the close of the
+# month's last day, sell the close of the third trading day of the month. His "hopefully a lower
+# day" is a wish and is not asked. The sheet's desk fill is the next open; this row trades the
+# close the book and the sheet's known answer name, which the calendar tells in advance. Sessions
+# are counted as held, so a day New York shut without warning is one more to wait.
+variant = "our SPY form of his turn of the month: the last close to the third, no lower day asked"
+lines = ["SPY"]
+when = { window = { anchor = "month_end", from = -1, to = 3, counts = "held" } }
+fill = "same_close"
+prices = "with_dividends"
+
+[[cases]] # the sheet's known answer, over a weekend
+from = "2025-01-15"
+to = "2025-02-14"
+trades = ["2025-01-31", "2025-02-05"]
+
+[[cases]] # ours: over Labor Day
+from = "2025-08-15"
+to = "2025-09-12"
+trades = ["2025-08-29", "2025-09-04"]
+
+[[cases]] # ours: New York shut unforeseen on 2 January 2007, so the third session held is the 5th
+from = "2006-12-15"
+to = "2007-01-19"
+trades = ["2006-12-29", "2007-01-05"]

@@ -158,8 +158,10 @@ EPONYMOUS_PUBLISHED: Mapping[str, Published] = {
         ),
     ),
     "connors_percent_b": Published(
-        "Connors and Alvarez, High Probability ETF Trading (2009): %b under 0.2 three days "
-        "running above the 200-day average bought, %b over 0.8 sold",
+        "The desk's own variant, after Connors and Alvarez, High Probability ETF Trading (2009), "
+        "the book not opened: %b of 20 closes and 2 deviations, where Papers With Backtest (second "
+        "hand) gives 5 closes and 1 deviation. Under 0.2 three days running above the 200-day "
+        "average bought, over 0.8 sold",
         (
             known(
                 "200 days up by 1, then 280, 275, 270: %b is 0.088, -0.061, -0.124, three low "
@@ -186,7 +188,9 @@ EPONYMOUS_PUBLISHED: Mapping[str, Published] = {
         ),
     ),
     "connors_three_day_high_low": Published(
-        "After Connors and Alvarez, High Probability ETF Trading (2009): three lower days in an "
+        "The desk's own variant, after Connors and Alvarez, High Probability ETF Trading (2009), "
+        "the book not opened: it does not ask that the close be under its 5-day average, as Chris "
+        "White and QuantifiedStrategies (second hand) say the book does. Three lower days in an "
         "uptrend bought, a close over the 5-day average sold",
         (
             known(
@@ -406,18 +410,23 @@ class Printed:
         return f"{self.found.value}: {self.market}, {self.period}: {self.numbers} ({self.page})"
 
 
-_QS = "https://quantifiedstrategies.substack.com/p/"
 _OXFORD = "https://oxfordstrat.com/"
 _EMPIRICA = "https://empiricalab.substack.com/p/connors-rsi2-spy"
 _NOWHERE = "web search: no rules-based test of this rule published"
+_HILL = (  #: Arthur Hill, StockCharts, June 2016, "Testing the Golden Cross"; fetched 31 Dec 2026
+    "https://articles.stockcharts.com/article/articles-arthurhill-2016-06-trading-strategy---"
+    "crossing-to-the-dark-side---quantifying-the-golden-cross-for-the-sp-500/"
+)
 TESTED: Mapping[str, Printed] = {
     "donchian_channel_breakout": Printed(
-        Search.OTHER,
-        _QS + "donchian-breakout-strategy",
-        "SPY, EFA, EEM, GLD, TLT, DBC on monthly bars (rules paywalled, not Faith's)",
-        "from 2004 (QuantifiedStrategies, 10 August 2026)",
-        "No. of trades: 78; Average gain per trade: 4.9%; Win ratio: 51%; CAGR: 7.5%; "
-        "Max drawdown: -18%",
+        Search.SECOND,
+        "https://tradermarkus.com/setup-lab/donchian-channel-gold/",
+        "gold's continuous future, long only (Markus, TraderMarkus, The Setup Lab, test 15, 9 "
+        "December 2026), no costs, cash earning nothing; its channel is on closes alone",
+        "28 September 2000 to 8 December 2026 (each trade at the next day's close; read 1 "
+        "January 2027)",
+        "105 closed trades, 50 winners (47.6%); 5.34% a year; worst fall 31.0% from August "
+        "2011 to December 2018; in the market 55% of the time",
     ),
     "donchian_fade_chop": Printed(Search.NONE, _NOWHERE + " (searches find breakouts only)"),
     "bollinger_squeeze": Printed(
@@ -446,8 +455,22 @@ TESTED: Mapping[str, Printed] = {
         "265 trades; 204 of 265 winners; average trade 0.63%; 5.0% a year; maximum drawdown "
         "14.8%; invested on 893 of 8,475 days, in the market 11% of the time",
     ),
+    "rsi2_pullback": Printed(
+        Search.SECOND,
+        "https://tradermarkus.com/mean-reversion-trading-strategy/",
+        "S&P 500 index, one trade at a time, no stop (Markus, TraderMarkus, 17 November 2026)",
+        "from 1 January 1989 to 31 December 2011 (he names no fill: ours, at the close; "
+        "fetched 1 January 2027)",
+        "95 trades; 85% winners; average trade 0.83% after his 0.05 for costs; 6.8% a year; "
+        "maximum drawdown 14.2%; in the market 5.8% of the time",
+    ),
     "connors_percent_b": Printed(
-        Search.NONE, _QS + "larry-connors-b-strategy-bollinger-eb7 (rules and numbers paywalled)"
+        Search.OTHER,
+        "https://paperswithbacktest.com/strategies/connors-percent-b/",
+        "20 ETFs, %b of 5 closes and 1 deviation (second hand; not the desk's 20 and 2)",
+        "January 2009 to April 2012, filled at the next open (read 1 January 2027)",
+        "453 completed trades averaging 0.73% before costs; in after three %b readings under "
+        "0.20 above the 200-day average, out over 0.80",
     ),
     "connors_double_7": Printed(
         Search.AUTHOR,
@@ -457,7 +480,13 @@ TESTED: Mapping[str, Printed] = {
         "153 trades; 0.85% a trade; 80.4% right; 122.36 points",
     ),
     "connors_three_day_high_low": Printed(
-        Search.NONE, _QS + "larry-connors-3-day-highlow-method-4f3 (rules and numbers paywalled)"
+        Search.OTHER,
+        "https://hpetff.s3.amazonaws.com/High_Probability_ETF_Trading_For_All_2.8.pdf",
+        "20 ETFs, basic version, long, the close also under its 5-day average (second hand; "
+        "the desk has no such condition)",
+        "1 January 2009 to 30 September 2012, filled at the close (Chris White, EdgeRater, "
+        "October 2012)",
+        "350 trades, 0.34% a trade, held 5.4 days, 72.57% winners",
     ),
     "dan_zanger_breakout": Printed(Search.NONE, _NOWHERE + " (interviews only)"),
     "demark_sequential": Printed(
@@ -504,9 +533,40 @@ TESTED: Mapping[str, Printed] = {
     "raschke_swing": Printed(
         Search.NONE, _OXFORD + "?p=5513 (42 futures 1980-2011, numbers in images only)"
     ),
+    "trend_50_200": Printed(
+        Search.AUTHOR,
+        _HILL,
+        "the S&P 500 index, the golden cross of its 50 and 200-day averages (Arthur Hill)",
+        "from January 1991 to December 2015 (he names no fill, dividends or cash)",
+        "10 winners and just 1 loser; returned 8.48% annualized; The Maximum Drawdown was "
+        "around -20%; 75% of capital was exposed to the market",
+    ),
+    "supertrend_10_3": Printed(
+        Search.SECOND,
+        "https://tradermarkus.com/setup-lab/supertrend-indicator-sp500/",
+        "S&P 500 index, long only (Markus, TraderMarkus, The Setup Lab, test 17, 23 December "
+        "2026), price alone, no costs, cash earning nothing",
+        "2 January 1980 to 22 December 2026 (each trade at the next day's close; read 1 "
+        "January 2027)",
+        "207 closed trades, 92 winners (44.4%); 3.78% a year; worst fall 38.7% from April 1999 "
+        "to August 2002; in the market 61% of the time",
+    ),
+    "bollinger_pullback": Printed(
+        Search.SECOND,
+        "https://tradermarkus.com/setup-lab/bollinger-bands-gold/",
+        "gold's continuous future, long only (Markus, TraderMarkus, The Setup Lab, test 7, 14 "
+        "October 2026), no costs, cash earning nothing",
+        "28 September 2000 to 13 October 2026 (each trade at the next day's close; read 1 "
+        "January 2027)",
+        "106 closed trades, 83 winners (78.3%); 4.24% a year; worst fall 15.6% from June 2012 "
+        "to April 2013; in the market 21% of the time",
+    ),
 }
-"""Each rule's published test as found on 22 November 2026 (RSI-2's on 27 November): Faber's
-alone is its author's own; reproduction may be held only to a `candidate`."""
+"""Each rule's published test as found on 22 November 2026 (RSI-2's on 27 November, and the golden
+cross's, a rule of `published.PUBLISHED`, on 31 December, and Supertrend's and the Bollinger
+pullback's and Donchian's on 1 January);
+reproduction may be held only to a
+`candidate`."""
 
 
 @dataclass(frozen=True)
@@ -541,6 +601,81 @@ RSI2_TO_2009 = Replication(
 
 
 SECONDARY: Mapping[str, tuple[Replication, ...]] = {
+    "bollinger_pullback": (
+        Replication(
+            TESTED["bollinger_pullback"].page,
+            "Markus, TraderMarkus, The Setup Lab, test 7, 14 October 2026; read 1 January 2027",
+            "bought after a close under the 20-day average less two deviations (population), "
+            "sold after a close back over the average, long only",
+            "gold's continuous future, no costs, cash earning nothing",
+            "28 September 2000 to 13 October 2026, the whole run; signals read on the daily "
+            "close, each trade at the next day's close",
+            {
+                "TRADES": _D(106),
+                "WINNERS": _D("78.3"),
+                "CAGR": _D("4.24"),
+                "DRAWDOWN": _D("15.6"),
+                "INVESTED": _D(21),
+            },
+        ),
+    ),
+    "donchian_channel_breakout": (
+        Replication(
+            TESTED["donchian_channel_breakout"].page,
+            "Markus, TraderMarkus, The Setup Lab, test 15, 9 December 2026; read 1 January 2027",
+            "bought on a close above the highest close of the 20 days before, sold on a close "
+            "below the lowest close of the 20 days before, long only: closes alone",
+            "gold's continuous future, no costs, cash earning nothing",
+            "28 September 2000 to 8 December 2026, the whole run; signals read on the daily "
+            "close, each trade at the next day's close",
+            {
+                "TRADES": _D(105),
+                "WINNERS": _D("47.6"),
+                "CAGR": _D("5.34"),
+                "DRAWDOWN": _D("31.0"),
+                "INVESTED": _D(55),
+            },
+        ),
+    ),
+    "supertrend_10_3": (
+        Replication(
+            TESTED["supertrend_10_3"].page,
+            "Markus, TraderMarkus, The Setup Lab, test 17, 23 December 2026; read 1 January 2027",
+            "a 10-day average true range by Wilder's smoothing, times 3; bought when the line "
+            "flips up, sold when it flips down, long only",
+            "S&P 500 index with its own highs and lows, price alone, no costs, cash earning "
+            "nothing",
+            "2 January 1980 to 22 December 2026, the whole run; signals read on the "
+            "daily close, each trade at the next day's close",
+            {
+                "TRADES": _D(207),
+                "WINNERS": _D("44.4"),
+                "CAGR": _D("3.78"),
+                "DRAWDOWN": _D("38.7"),
+                "INVESTED": _D(61),
+            },
+        ),
+    ),
+    "rsi2_pullback": (
+        Replication(
+            "https://tradermarkus.com/mean-reversion-trading-strategy/",
+            'Markus, TraderMarkus, 17 November 2026, table "RSI(2) below 5", column 1989 to '
+            "2011; read 1 January 2027",
+            "buy at the close when RSI(2) is below 5 and the close is above its 200-day "
+            "average; sell at the close when the close is above its 5-day average; no stop",
+            "S&P 500 index, one trade at a time, bills while out",
+            "1 January 1989 to 31 December 2011; he names no fill (ours, at the close); "
+            "his 0.05 a trade for costs is taken off, and the 0.83 is kept after it",
+            {
+                "TRADES": _D(95),
+                "WINNERS": _D(85),
+                "MEAN_GAIN": _D("0.83"),
+                "CAGR": _D("6.8"),
+                "DRAWDOWN": _D("14.2"),
+                "INVESTED": _D("5.8"),
+            },
+        ),
+    ),
     "connors_rsi2": (
         Replication(
             _EMPIRICA,

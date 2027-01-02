@@ -120,10 +120,12 @@ def pooled(make: Callable[[], Bars], last: Kept | None = None) -> Callable[..., 
 def weather_line(home: Path, bars: Bars, held: Sequence[Line], vix: Mapping[date, Decimal]) -> str:
     """Run the weather contest (part 1) on the US market line (`ladder.MARKETS`) with breadth
     over the held lines and macro on `vix` (VIXCLS, REG-07; none held: macro cannot score, said),
-    write weather.md and .json under ladder/sets, and say it in one line. A layer that joins
-    changes no verdict yet."""
+    write weather.md and .json under ladder/sets, and say it in one line, with that market's kind
+    of day (`weather.four_kinds`) at its last close. A layer that joins changes no verdict yet."""
     us = market.line_for(ladder.MARKETS["US"])
-    entries = weather.contest(bars(us), {one.symbol: bars(one) for one in held}, vix=vix)
+    kinds = weather.four_kinds(own := bars(us))
+    last = f"{kinds[own[-1].day]} on {own[-1].day}" if own else "not known, no bars"
+    entries = weather.contest(own, {one.symbol: bars(one) for one in held}, vix=vix)
     (sets := home / FOLDER / "sets").mkdir(parents=True, exist_ok=True)
     weather.write(sets, entries)
     said = [
@@ -134,7 +136,7 @@ def weather_line(home: Path, bars: Bars, held: Sequence[Line], vix: Mapping[date
         for e in entries
     ]
     trials_ = max((e.contest.trials for e in entries if e.contest), default=0)
-    return f"weather: {'; '.join(said)}; {trials_} trials"
+    return f"weather: {'; '.join(said)}; the US market's kind: {last}; {trials_} trials"
 
 
 def judge(home: Path) -> str:

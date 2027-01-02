@@ -9,7 +9,7 @@ record of each fund's confirmed moves, and one it does not explain waits, named,
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
@@ -148,6 +148,27 @@ def confirmed(fund: str) -> dict[date, Decimal]:
     traded it was recorded at."""
     lines = (ln for ln in universe.UNIVERSE if ln.venue == "US" and ln.symbol == fund)
     return {day: close for line in lines for day, close in line.real_moves}
+
+
+@dataclass(frozen=True)
+class Whole:
+    """A board's funds, already read whole with dividends in, as a door; the plain ones, as traded,
+    are its own door's, so the record of true moves is checked. A door that has none to give checks
+    none: a recorded day is then asked about, never let through."""
+
+    held: Mapping[str, Sequence[Bar]]
+    door: Callable[[Line], Sequence[Bar]]
+
+    def __call__(self, line: Line) -> Sequence[Bar]:
+        return self.held[line.symbol]
+
+    def traded(self, line: Line) -> Sequence[Bar]:
+        """The fund's bars as traded, from the board's own door."""
+        asked: Callable[[Line], Sequence[Bar]] | None = getattr(self.door, "traded", None)
+        try:
+            return asked(line) if asked else ()
+        except ValueError:  #: the store never held it as traded: no move of it is checked
+            return ()
 
 
 def check(door: Callable[[Line], Sequence[Bar]], lines: Sequence[Line]) -> None:

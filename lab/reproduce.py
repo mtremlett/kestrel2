@@ -23,12 +23,25 @@ dividends paid since give nearly the same gains per cent, and far fewer points.
 
 The rule is shown every bar the line has up to the period's end, so history before the
 period warms it, and a trade belongs to the period it was bought in. A trade is counted once
-both its fills fall on bars the rule was shown: one still held at the end is not. An author
+both its fills fall on bars the rule was shown: one still held at the end is not, unless the
+figure says its author counts it (`held`): then it is marked at that last close, and one already
+held on his first day is counted from that day's close. An author
 whose averages were warm on his market's first day had history before it: the figure names that
 WARM line (the index a fund follows), whose bars before that day, scaled to the market's close
 on it, warm the rule; the calendar is held to the market's own bars, the warm line's to its own
 entry; a trade the warm bars open is the market's from its first day. Double 7's on SPY so
 make Connors' 153 trades; unwarmed, 140 (4 Dec).
+
+An author who read his signals on one line and held another (the golden cross on the S&P 500
+index, held in SPY) has a figure that names that SIGNAL line: the rule is shown its bars alone,
+each buy and sale is filled and marked on the market he held, on the same day, and every number
+comes from that market's own prices. Both lines hold the period's every session.
+
+A FIGURE MAY NAME THE FIRST DAY ITS MARKET IS READ FROM (`opens`), where the store's older bars
+have holes: none before it is read, and every session after it is asked for as of any figure.
+
+AN AUTHOR WHO READ CLOSING PRICES ALONE (`closes`), as one who draws a channel on closes: the
+rule is shown each day's close as that day's high and low. No such figure is filled at an open.
 
 AN EPONYMOUS RULE IS COUNTED AS ITS AUTHOR COUNTED TOO (`published_epon`). Its author prints
 what one pound put in did, not trade by trade: compounded a year, the deepest fall from a high
@@ -67,13 +80,14 @@ range they give is the figure (`Stated.between`), and the desk's must land insid
 from __future__ import annotations
 
 import enum
+import hashlib
 from calendar import monthrange
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
 
-from desk import venues
+from desk import lines, venues
 from desk.lines import Line
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
@@ -81,12 +95,18 @@ from lab import bills, cell, market, published, published_epon, shiller
 from lab.cell import Cell, Key, Trade
 from lab.universe_history import SPX_LINE
 
+#: The S&P 500 index with its own daily highs and lows, an archive series never traded, which
+#: `market.line_for` does not know; `SPX_LINE` holds closes alone.
+_GSPC = next(line for line in lines.ARCHIVE_SERIES if line.symbol == "^GSPC")
+_GOLD = next(line for line in lines.ARCHIVE_SERIES if line.symbol == "GC=F")  #: gold's future
+
 
 class Fill(enum.Enum):
     """Where the author's test fills an order the rule gives after a close."""
 
     CLOSE = 0  #: at that close
     NEXT_OPEN = 1  #: at the next bar's open, as the desk itself fills
+    NEXT_CLOSE = 2  #: at the next bar's close
 
 
 class Hand(enum.Enum):
@@ -140,17 +160,32 @@ class Figure:
     cash: Line | None = None  #: the bills line the author's cash earned, or None: it earned nothing
     #: his prices as traded, never with dividends added back (`history_bars.Daily.traded`)
     traded: bool = False
+    #: he counts a position held on his first day, from that close, or still on his last, to it
+    held: bool = False
+    signal: Line | None = None  #: the line he read his signals on, where not the one he held
+    opens: date | None = None  #: the first day his market is read from, none before it
+    closes: bool = False  #: he read closes alone: each day's close is its high and low
 
     def __post_init__(self) -> None:
         if self.strategy not in {*published.PUBLISHED, *published_epon.EPONYMOUS_PUBLISHED}:
             raise ValueError(f"{self.strategy}: no published rule on file for a figure to be of")
         if not self.source.strip():
             raise ValueError(f"{self.strategy}: a figure with no source is nobody's result")
+        if self.signal is not None and self.warm is not None:
+            raise ValueError(f"{self.source}: a signal line has its own history: it takes no warm")
+        if self.opens is not None and self.opens > self.start:
+            raise ValueError(f"{self.source}: read from a day after its years begin")
+        if self.closes and self.fill is Fill.NEXT_OPEN:
+            raise ValueError(f"{self.source}: read on closes alone: it names no open to fill at")
         measures = [stated.measure for stated in self.stated]
         if not measures:
             raise ValueError(f"{self.source}: a figure that states no number")
         if len(set(measures)) != len(measures):
             raise ValueError(f"{self.source}: a figure that states one number twice")
+        self._bounded()
+
+    def _bounded(self) -> None:
+        """Each number stated is a number, and how near is never below nothing."""
         for stated in self.stated:
             if not (stated.value.is_finite() and stated.within.is_finite()):
                 raise ValueError(f"{self.source}: {stated.measure.value} is stated by no number")
@@ -235,6 +270,96 @@ FIGURES: tuple[Figure, ...] = (
         ),
         Hand.SECOND,
     ),
+    Figure(
+        "trend_50_200",
+        "Arthur Hill, Crossing to the Dark Side, StockCharts, June 2016, Testing the Golden "
+        "Cross, " + published_epon.TESTED["trend_50_200"].page,
+        SPX_LINE,  #: he names no fill, dividends or cash: ours, at the close, price alone, none
+        date(1991, 1, 1),
+        date(2015, 12, 31),
+        Fill.CLOSE,
+        (  #: fixed on 31 December: one trade, two winners in a hundred, then 0.5, 3 and 5
+            Stated(Measure.TRADES, Decimal(11), Decimal(1)),
+            Stated(Measure.WINNERS, Decimal("90.9"), Decimal(2)),  #: "10 winners and just 1 loser"
+            Stated(Measure.CAGR, Decimal("8.48"), Decimal("0.5")),
+            Stated(Measure.DRAWDOWN, Decimal(20), Decimal(3)),  #: "around -20%"
+            Stated(Measure.INVESTED, Decimal(75), Decimal(5)),
+        ),
+        Hand.AUTHOR,
+        held=True,  #: a position held on his last day is counted, at that close
+    ),
+    Figure(
+        "rsi2_pullback",
+        "Markus, TraderMarkus, Mean reversion trading strategy, 17 November 2026, table "
+        '"RSI(2) below 5", column 1989 to 2011, '
+        + published_epon.SECONDARY["rsi2_pullback"][0].page,
+        SPX_LINE,  #: he names no fill: ours, at the close, said so; the index warms its averages
+        date(1989, 1, 1),
+        date(2011, 12, 31),
+        Fill.CLOSE,
+        (  #: fixed on 1 January 2027, before any run: the desk's count, his 0.05 put back
+            Stated(Measure.TRADES, Decimal(95), Decimal(3)),
+            Stated(Measure.WINNERS, Decimal(85), Decimal("1.5")),
+            Stated(Measure.MEAN_GAIN, Decimal("0.88"), Decimal("0.05")),
+            Stated(Measure.CAGR, Decimal("6.8"), Decimal("0.5")),
+            Stated(Measure.DRAWDOWN, Decimal("14.2"), Decimal(3)),
+            Stated(Measure.INVESTED, Decimal("5.8"), Decimal("0.5")),
+        ),
+        Hand.SECOND,
+        cash=bills.RATE_LINE,  #: out of the market, his cash earned bills
+    ),
+    Figure(
+        "supertrend_10_3",
+        "Markus, TraderMarkus, The Setup Lab, test 17, 23 December 2026, counted from its list "
+        "of every trade, 1994 to 2024, " + published_epon.TESTED["supertrend_10_3"].page,
+        _GSPC,  #: the rule's range needs highs and lows; 1993, the store's first year, warms it
+        date(1994, 1, 1),
+        date(2024, 12, 31),  #: clear of the sealed last year
+        Fill.NEXT_CLOSE,  #: the page: "each trade happens at the next day's close"
+        (  #: fixed on 1 January 2027, before any run, each the nearness on file for its measure
+            Stated(Measure.TRADES, Decimal(131), Decimal(5)),
+            Stated(Measure.WINNERS, Decimal("50.4"), Decimal("1.5")),
+            Stated(Measure.MEAN_GAIN, Decimal("1.11"), Decimal("0.05")),
+            Stated(Measure.DRAWDOWN, Decimal("38.7"), Decimal(3)),
+        ),
+        Hand.SECOND,
+    ),
+    Figure(
+        "bollinger_pullback",
+        "Markus, TraderMarkus, The Setup Lab, test 7, 14 October 2026, counted from its list "
+        "of every trade, 2010 to September 2016, "
+        + published_epon.TESTED["bollinger_pullback"].page,
+        _GOLD,
+        date(2010, 1, 1),  #: the longest run of whole days the store's gold holds, cut to begin
+        date(2016, 9, 30),  #: with a year and end with a quarter
+        Fill.NEXT_CLOSE,  #: the page: "each trade happens at the next day's close"
+        (  #: fixed on 1 January 2027, before any run, each the nearness on file for its measure
+            Stated(Measure.TRADES, Decimal(31), Decimal(5)),
+            Stated(Measure.WINNERS, Decimal("64.5"), Decimal("1.5")),
+            Stated(Measure.MEAN_GAIN, Decimal("0.49"), Decimal("0.05")),
+            Stated(Measure.DRAWDOWN, Decimal("15.6"), Decimal(3)),
+        ),
+        Hand.SECOND,
+        opens=date(2009, 11, 24),  #: after the archive's last hole before 2010
+    ),
+    Figure(
+        "donchian_channel_breakout",
+        "Markus, TraderMarkus, The Setup Lab, test 15, 9 December 2026, counted from its list "
+        "of every trade, 2010 to September 2016, "
+        + published_epon.TESTED["donchian_channel_breakout"].page,
+        _GOLD,
+        date(2010, 1, 1),  #: the gold years already on file; no listed trade straddles an end
+        date(2016, 9, 30),
+        Fill.NEXT_CLOSE,  #: the page: "each trade happens at the next day's close"
+        (  #: fixed on 1 January 2027, before any run, each the nearness on file for its measure
+            Stated(Measure.TRADES, Decimal(27), Decimal(5)),
+            Stated(Measure.WINNERS, Decimal("40.7"), Decimal("1.5")),
+            Stated(Measure.MEAN_GAIN, Decimal("0.37"), Decimal("0.05")),
+        ),
+        Hand.SECOND,
+        opens=date(2009, 11, 24),  #: after the archive's last hole before 2010
+        closes=True,  #: the page draws its channel on closes
+    ),
 )
 
 
@@ -244,29 +369,41 @@ KNOWN = "connors_double_7"
 
 
 def reproduce(
-    figure: Figure, bars: Sequence[Bar], warm: Sequence[Bar] = (), cash: Sequence[Bar] = ()
+    figure: Figure,
+    bars: Sequence[Bar],
+    warm: Sequence[Bar] = (),
+    cash: Sequence[Bar] = (),
+    signal: Sequence[Bar] = (),
 ) -> Reproduction:
     """The figure's numbers as the desk's code makes them on the author's market, from the
     line's bars, oldest first, each beside the author's own; warmed, where the figure says so,
     by its warm line's bars before the market's first day; its cash, where it says so, earning
-    the bills line's rate (a bar a month, its close the rate in percent a year)."""
+    the bills line's rate (a bar a month, its close the rate in percent a year); its signals,
+    where it names a signal line, read on that line's bars."""
     published.proven(figure.strategy)
+    if figure.opens is not None:
+        bars = [bar for bar in bars if bar.day >= figure.opens]
     rates = _rates(figure, cash)
     c = Cell(figure.strategy, figure.line, figure.start, figure.end)
     whole = _warmed(figure, bars, warm)
-    record = cell.run(c, whole)
+    if (figure.signal is None) != (not signal):
+        named = "no signal line" if figure.signal is None else f"signal line {figure.signal.symbol}"
+        raise ValueError(f"{figure.source}: {named}, and {len(signal)} signal bars handed")
+    shown = _shown(figure, whole, signal)
+    told = replace(c, line=figure.signal or figure.line)
+    #: a trade held as the years begin was bought before them: the record is asked from earlier
+    since = min(shown[0].day, c.start) if figure.held else c.start
+    record = cell.run(replace(told, start=since), shown)
     read = cell.shown(c, whole)
     first = min(figure.start, bars[0].day)
-    traded = set(_calendar(figure, first))
-    odd = sorted(traded ^ {bar.day for bar in read if bar.day >= bars[0].day})  #: its own bars
-    if odd:
-        raise ValueError(
-            f"{figure.source}: {len(odd)} days of {figure.line.symbol} from {first} are a "
-            f"session with no bar or a bar on no session, the first {odd[0]}: not the "
-            "author's market, so no reproduction"
-        )
+    _every_session(figure, figure.line, read, first, bars[0].day)  #: its own bars
+    key = cell.key(c, whole)
+    if figure.signal is not None:
+        _every_session(figure, figure.signal, cell.shown(told, signal), first, first)
+        both = key.data + cell.key(told, signal).data
+        key = replace(key, data=hashlib.sha256(both.encode()).hexdigest())
     with localcontext(ARITHMETIC):
-        fills = _fills(record.trades, read, figure.fill)
+        fills = _fills(record.trades, read, figure)
         if not fills:
             raise ValueError(f"{figure.source}: {c} made no trade to set beside the figure")
         gains = [sold / bought - 1 for _, bought, _, sold in fills]
@@ -279,7 +416,7 @@ def reproduce(
         if any(stated.measure in _POUND for stated in figure.stated):
             made |= _pound(fills, read, figure, rates)
     found = tuple(Found(stated, made[stated.measure]) for stated in figure.stated)
-    return Reproduction(figure, record.key.rung(__name__), found)
+    return Reproduction(figure, key.rung(__name__), found)
 
 
 def said(one: Reproduction) -> str:
@@ -296,6 +433,20 @@ def said(one: Reproduction) -> str:
 
 _POUND = (Measure.CAGR, Measure.DRAWDOWN, Measure.INVESTED)  #: one pound's path, made only if asked
 _Legs = tuple[int, Decimal, int, Decimal]  #: bought and sold: the bar each fills on, its price
+
+
+def _every_session(
+    figure: Figure, line: Line, read: Sequence[Bar], first: date, since: date
+) -> None:
+    """Refuse a line whose bars from `since` are not the period's sessions from `first`."""
+    traded = set(_calendar(figure, first))
+    odd = sorted(traded ^ {bar.day for bar in read if bar.day >= since})
+    if odd:
+        raise ValueError(
+            f"{figure.source}: {len(odd)} days of {line.symbol} from {first} are a "
+            f"session with no bar or a bar on no session, the first {odd[0]}: not the "
+            "author's market, so no reproduction"
+        )
 
 
 def _calendar(figure: Figure, first: date) -> Sequence[date]:
@@ -344,23 +495,43 @@ def _warmed(figure: Figure, bars: Sequence[Bar], warm: Sequence[Bar]) -> Sequenc
     return (*scaled, *bars)
 
 
-def _fills(trades: Sequence[Trade], read: Sequence[Bar], fill: Fill) -> list[_Legs]:
+def _shown(figure: Figure, whole: Sequence[Bar], signal: Sequence[Bar]) -> Sequence[Bar]:
+    """What the rule is shown: the market's bars, or the signal line's; each day's close as its
+    high and low where the author read closes alone."""
+    read = whole if figure.signal is None else signal
+    if not figure.closes:
+        return read
+    return [replace(bar, high=bar.close, low=bar.close) for bar in read]
+
+
+def _fills(trades: Sequence[Trade], read: Sequence[Bar], figure: Figure) -> list[_Legs]:
     """Each counted trade's two legs before any cost, bought and sold, each the bar it fills on
-    and its price, both filled where the author's test fills them."""
+    and its price, both filled where the author's test fills them; where the author counts what
+    he holds, a leg outside his years is that of his first or last close."""
     at = {bar.day: n for n, bar in enumerate(read)}
+    first = next(n for n, bar in enumerate(read) if bar.day >= figure.start)
 
     def leg(day: date) -> tuple[int, Decimal] | None:
-        if fill is Fill.CLOSE:
+        if figure.fill is Fill.CLOSE:
             return at[day], read[at[day]].close
         n = at[day] + 1
-        return (n, read[n].open) if n < len(read) else None
+        if n == len(read):
+            return None
+        return n, read[n].open if figure.fill is Fill.NEXT_OPEN else read[n].close
 
     fills = []
     for trade in trades:
+        #: over before his years: it may be before the market he held had a bar
+        if trade.sold is not None and trade.sold < figure.start:
+            continue
+        early = trade.bought < figure.start  #: only a figure that counts what is held reads one
         sold = None if trade.sold is None else leg(trade.sold)
-        bought = leg(trade.bought)
-        if bought is not None and sold is not None:
-            fills.append((*bought, *sold))
+        if figure.held and sold is None:
+            sold = len(read) - 1, read[-1].close
+        bought = (first, read[first].close) if early else leg(trade.bought)
+        if bought is None or sold is None or (early and sold[0] <= first):
+            continue
+        fills.append((*bought, *sold))
     return fills
 
 

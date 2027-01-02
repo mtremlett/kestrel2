@@ -25,7 +25,8 @@ def test_each_of_the_five_names_its_author_apart_from_the_desks_stop_and_his_mes
     ]
     book._record(tmp_path, fills)
     at = datetime(2026, 11, 30, 8, 5, tzinfo=UTC)
-    ours, wiring = (d.text for d in messenger.fills(tmp_path, at, Mock(return_value=200)))
+    (one,) = messenger.fills(tmp_path, at, Mock(return_value=200))
+    ours, wiring = one.text.split("; ")
     assert "Connors" in ours and "the desk's own stop" in ours
     assert ours.index("Connors") < ours.index("the desk's own stop")
-    assert wiring == "08:05 UK · ISF · ema_9_21 · BUY · 1 share · 8.12"
+    assert wiring == "ISF · ema_9_21 · BUY · 1 share · 8.12"

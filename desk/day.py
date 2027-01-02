@@ -3,8 +3,9 @@ and publish one record. The same days run again from the same saved data give th
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from functools import cache, partial
@@ -17,6 +18,7 @@ from desk import (
     day_parts,
     halt,
     incubation,
+    notices,
     restop,
     strategy,
     tickets,
@@ -30,27 +32,19 @@ from desk.day_parts import RECORDS as RECORDS
 from desk.day_parts import Record as Record
 from desk.day_parts import _alert as _alert
 from desk.day_parts import _bare as _bare
-from desk.day_parts import _barred as _barred
-from desk.day_parts import _due as _due
+from desk.day_parts import _barred, _due, _unreached, _unread
 from desk.day_parts import _row as _row
-from desk.day_parts import _unreached as _unreached
-from desk.day_parts import _unread as _unread
 from desk.day_parts import _watch as _watch
 from desk.day_parts import records as records
 from desk.day_parts import standing as standing
-from desk.day_send import _answer as _answer
+from desk.day_send import _answer, _working, resting, resting_since, rule_refusal, sold_refusal
 from desk.day_send import _holders as _holders
 from desk.day_send import _send as _send
 from desk.day_send import refusal as refusal
-from desk.day_send import resting as resting
-from desk.day_send import resting_since as resting_since
-from desk.day_send import rule_refusal
-from desk.day_send import sold_refusal as sold_refusal
-from desk.day_told import _blocked_week as _blocked_week
+from desk.day_told import _blocked_week, bank_rates
 from desk.day_told import _currency as _currency
 from desk.day_told import _interest as _interest
 from desk.day_told import _peak_fall as _peak_fall
-from desk.day_told import bank_rates
 from desk.day_zoo import _stand_down as _stand_down_zoo
 from desk.day_zoo import _yields as _yields
 from desk.day_zoo import _zoo as _zoo
@@ -59,6 +53,7 @@ from desk.halt import Blocker
 from desk.lines import LINES, TRADED, Line
 from desk.orders import (
     BUYBACK,
+    Aged,
     Order,
     Refused,
     Sale,
@@ -74,10 +69,11 @@ from desk.orders import (
     thin,
     traded_value,
 )
-from desk.risk import Exposure
+from desk.risk import Exposure, Restart
 from desk.store import Bar
 from desk.store_parts import upto
 from desk.strategy import Action, Decision
+from desk.trend import by_symbol
 
 
 def run(
@@ -97,8 +93,20 @@ def run(
     before = day - timedelta(days=1)
     seen = {line: tuple(bars[: upto(bars, before)]) for line, bars in archive.items()}
     opens = {x.symbol: bars[-1].open for x, bars in archive.items() if bars and bars[-1].day == day}
+    aged = dict.fromkeys(opens, (timedelta(0), timedelta(days=1)))  #: bought at the open itself
     step: list[book.Sent] = []  #: the day's orders and its thirds: the one cap, as the rounds'
-    trade(root, seen, broker, settings, day, rates, strangers=strangers, live=opens, step=step)
+    trade(
+        root,
+        seen,
+        broker,
+        settings,
+        day,
+        rates,
+        strangers=strangers,
+        live=opens,
+        step=step,
+        aged=aged,
+    )
     first, due = len(step), {x: bars for x, bars in seen.items() if _due(x, bars, day)}
     for venue in sorted({line.venue for line in archive}):  #: (R-RUNNER-220, B2)
         fit = {line: bars for line, bars in due.items() if line.venue == venue}
@@ -167,8 +175,7 @@ def _kept(root: Path, archive: Mapping[Line, Sequence[Bar]], day: date) -> tuple
     own, from the day of the ledger's first fill. A session the desk missed gets its record
     from publish alone, its rates kept first (book.record_rates), never from a day run again."""
     kept = records(root)
-    first = min((fill.day for fill in book.fills(root)), default=day)
-    since = kept[-1].day if kept else min(first, day) - timedelta(days=1)
+    since = day_parts.recorded_to(root, kept, day)
     if day <= since:
         raise ValueError(f"{day}: the records run to {since}, and one is never rewritten")
     traded = {on for line in archive for on in venues.sessions(line.venue, since, day)}
@@ -194,14 +201,18 @@ def trade(
     market: Mapping[str, Sequence[Bar]] | None = None,
     judged: list[Judged] | None = None,
     handed: tickets.Handed | None = None,
+    aged: Mapping[str, Aged] | None = None,
 ) -> tuple[book.Sent, ...]:
     """The day's orders, after the market opens: each rule's decision on the session before; the
     sales first, then each buy sized from the book after the send before it. A line sold this
     morning is not bought again. A line the book is not the broker's on is refused its buy, and its
     sale where shares differ. Every signal has its answer, any not filled whole on the morning's
     list (halt.morning). Strangers go first, if set; killed buy nothing; the zoo, INCUBATE, handed
-    last. rates: pounds per unit. step: the round's. market: index bars. judged: gets the Judged."""
-    if lost := _stand_down(root, archive, broker, settings, tell):
+    last. rates: pounds per unit. step: the round's. market: index bars. judged: gets the Judged.
+    aged: how old each live price is, for the gate; the desk's buy on one with none is refused."""
+    lost = _stand_down(root, archive, broker, settings, tell)
+    notices.tell_held(root, archive, day, tell)  #: on the ledger as just read, a lost link's too
+    if lost:
         return _lost_round(root, archive, day, lost)
     _not_over(root, day)
     book.record_rates(root, day, rates)
@@ -215,10 +226,10 @@ def trade(
     _hand_back(judged, len(every), decided, dropped, killed)
     try:
         _buy_back(root, broker, settings, (day, tell), every, archive, rates, sent)
-        shown = (decided, due, archive, rates, sent, live)
+        shown = (decided, due, archive, rates, sent, live, market, aged)
         _orders(root, broker, settings, day, tell, killed, *shown)
         apart = (root, broker, (day, tell), due, archive, rates, sent)
-        _apart(zoo, incubating, *apart, market, (handed, settings, live))
+        _apart(zoo, incubating, *apart, (handed, settings, live), market, aged)
     except (Crash, book.Alarm) as dead:
         _unreached(root, day, decided, sent, dead)
         raise
@@ -282,44 +293,38 @@ def _priced(
     line the ledger has sold short (short)."""
     shorts = short(root)
     rest = {symbol: line for symbol, line in due.items() if symbol not in shorts}
-    faults = tuple(Fault(symbol, shorts[symbol]) for symbol in sorted(due.keys() & shorts.keys()))
-    faults += tuple(
-        Fault(symbol, f"no rate in pounds for {line.currency} on {day}, so nothing sent for it")
-        for symbol, line in rest.items()
-        if line.currency not in rates
-    ) + tuple(
-        Fault(
-            symbol,
-            f"its price is not tradeable (close {archive[line][-1].close}, live {live.get(symbol)})"
-            ", so nothing sent for it",
-        )
-        for symbol, line in rest.items()
-        if line.currency in rates and not _sane(archive[line][-1].close, live.get(symbol))
-    )
+    faults = [Fault(symbol, shorts[symbol]) for symbol in sorted(due.keys() & shorts.keys())]
+    for symbol, line in rest.items():
+        close, now = archive[line][-1].close, live.get(symbol)
+        if line.currency not in rates:
+            why = f"no rate in pounds for {line.currency} on {day}"
+        elif not _sane(close, now):
+            why = f"its price is not tradeable (close {close}, live {now})"
+        else:
+            continue
+        faults.append(Fault(symbol, f"{why}, so nothing sent for it"))
     bad = {f.symbol for f in faults}
     priced = {s: ln for s, ln in due.items() if s not in bad}
     _unread(root, lines, priced, day)
     listed = (halt.Blocked(f.symbol, Blocker.UNREAD, 0, f"{f.symbol}: {f.why}") for f in faults)
     halt.note(root, day, listed)  #: after _unread, which clears each line
-    return priced, faults
+    return priced, tuple(faults)
 
 
 def _oversold(ledger: Sequence[Fill], symbol: str) -> str:
     """Each stop of the line whose fills sold more than its buy's shares, 'id sold 2 for a buy of
     1; ', so the fault points at its cause, not at every old sale. Only a stop names its buy (its id
     less '-stop'); a take-profit, exit or go-flat sale has no buy to judge it by: none is named."""
-    bought = dict[str, int]()
+    bought, sold = Counter[str](), Counter[str]()
     for f in ledger:
         if f.symbol == symbol and f.quantity > 0:
-            bought[f.order_id] = bought.get(f.order_id, 0) + f.quantity
-    sold = dict[str, int]()
-    for f in ledger:
-        if f.symbol == symbol and f.quantity < 0 and f.order_id.endswith("-stop"):
-            sold[f.order_id] = sold.get(f.order_id, 0) - f.quantity
+            bought[f.order_id] += f.quantity
+        elif f.symbol == symbol and f.order_id.endswith("-stop"):
+            sold[f.order_id] -= f.quantity
     return "".join(
-        f"{order} sold {n} for a buy of {bought.get(order.removesuffix('-stop'), 0)}; "
+        f"{order} sold {n} for a buy of {bought[order.removesuffix('-stop')]}; "
         for order, n in sold.items()
-        if n > bought.get(order.removesuffix("-stop"), 0)
+        if n > bought[order.removesuffix("-stop")]
     )
 
 
@@ -396,19 +401,19 @@ def _apart(
     archive: Mapping[Line, Sequence[Bar]],
     rates: Mapping[str, Decimal],
     sent: list[book.Sent],
+    board: tuple[tickets.Handed | None, Settings, Mapping[str, Decimal] | None],
     market: Mapping[str, Sequence[Bar]] | None = None,
-    board: tuple[tickets.Handed | None, Settings, Mapping[str, Decimal] | None] | None = None,
+    aged: Mapping[str, Aged] | None = None,
 ) -> None:
     """The rounds that stand apart from the desk's, after its own orders: the zoo's if its switch
     is on (_zoo), then each INCUBATE rule handed, on its own book line (incubation.trade), then the
-    judged strategies' tickets handed (tickets.trade)."""
+    judged strategies' tickets handed, with their live prices' ages (tickets.trade)."""
     if zoo:
-        _zoo(root, broker, *told, due, archive, rates, sent, market)
+        _zoo(root, broker, *told, due, archive, rates, sent, board[1].capital, market)
     else:
         _stand_down_zoo(root, broker, told, archive, sent)
-    incubation.trade(root, broker, told, due, archive, rates, sent, incubating, market)
-    if board is not None:
-        tickets.trade(root, broker, told, due, archive, rates, sent, board, market)
+    incubation.trade(root, broker, told, due, archive, rates, sent, incubating, board[1], market)
+    tickets.trade(root, broker, told, due, archive, rates, sent, board, market, aged)
 
 
 def _stand_down(
@@ -430,7 +435,7 @@ def _stand_down(
     buys = {f.order_id: f for f in fills if f.quantity > 0}
     since = kept[-1].day if (kept := records(root)) else date.min
     for sale in fills:
-        buy = buys.get(sale.order_id.removesuffix("-stop"))
+        buy = book_parts.buy_stopped(buys, sale)
         if sale.quantity >= 0 or sale.day <= since or buy is None or sale.symbol not in lines:
             continue
         line = lines[sale.symbol]
@@ -466,9 +471,8 @@ def _lost_round(
     """THE LINK LOST READING THE FILLS AT THE ROUND'S START, nothing sent: a gap unjudged lets no
     buy go, the stops at the broker guard each holding. Each signal goes on the morning's list
     under BROKER with the gateway's words, decided again next round; the day goes on."""
-    holders = _holders(root, book.Side.DESK)
     due = {line.symbol: line for line, bars in archive.items() if _due(line, bars, day)}
-    decided = _decide(archive, due, holders, day)
+    decided = _decide(archive, due, _holders(root, book.Side.DESK), day)
     _unreached(root, day, decided, (), lost)
     return ()
 
@@ -486,14 +490,15 @@ def _orders(
     rates: Mapping[str, Decimal],
     sent: list[book.Sent],
     live: Mapping[str, Decimal] | None,
+    market: Mapping[str, Sequence[Bar]] | None = None,
+    aged: Mapping[str, Aged] | None = None,
 ) -> None:
     """The sales, the zoo's yields (_yields), then the buys, each added to sent, live sizing it."""
     desks = book.own(root, book.positions(root), book.Side.DESK)  #: its shares alone, not the zoo's
     for d in (d for d in decided if d.action is Action.SELL):  #: by the rule that holds it
         sale = Sale(order_id_of(d), due[d.symbol], desks[d.symbol], session=d.day)
-        made = book.intend(
-            root, sale.order_id, (d.strategy, d.symbol, d.day), archive[sale.line][-1]
-        )
+        bar = archive[sale.line][-1]
+        made = book.intend(root, sale.order_id, (d.strategy, d.symbol, d.day), bar)
         answer = _answer(root, day, _send(root, broker, sale, settings, tell, None, round_=sent))
         book.chain(root, made, answer)
         sent.append(answer)
@@ -502,19 +507,36 @@ def _orders(
     _peak_fall(root, day, settings, tell)
     _currency(root, archive, day, tell)
     _interest(root, archive, day, settings, tell)
-    _blocked_week(root, archive, day, tell)
+    _blocked_week(root, archive, day, tell and partial(_once_a_week, root, tell))
     watch = partial(_watch, root, archive, rates)  #: read again at each buy
     waiting = cache(partial(resting, root, broker, day))  #: read once, at the first buy
-    for d in (d for d in decided if d.action is Action.BUY):
-        line = due[d.symbol]
-        price = archive[line][-1].close, rates[line.currency]
-        args = (root, broker, d, line, price, settings, day, tell, watch, archive[line])
-        now = (live or {}).get(d.symbol)
-        made = book.intend(root, order_id_of(d), (d.strategy, d.symbol, d.day), archive[line][-1])
-        buy = _barred(d) if d.strategy in killed else _buy(*args, sent, now, waiting)
-        answer = _answer(root, day, buy)
-        book.chain(root, made, answer)
-        sent.append(answer)
+    back = cache(partial(day_parts.restart, root, settings, day, by_symbol(archive, market)))
+    thins = list[str]()  #: the buys flagged THIN, told together once the buys are done
+    try:  #: a round that dies part way still tells those already at the broker
+        for d in (d for d in decided if d.action is Action.BUY):
+            bar = archive[line := due[d.symbol]][-1]
+            price = bar.close, rates[line.currency]
+            args = (root, broker, d, line, price, settings, day, tell, watch, archive[line], sent)
+            now, old = (live or {}).get(d.symbol), (aged or {}).get(d.symbol)
+            made = book.intend(root, order_id_of(d), (d.strategy, d.symbol, d.day), bar)
+            buy = (
+                _barred(d) if d.strategy in killed else _buy(*args, now, waiting, thins, back, old)
+            )
+            answer = _answer(root, day, buy)
+            book.chain(root, made, answer)
+            sent.append(answer)
+    finally:
+        _thin_told(tell, thins, sent)
+
+
+def _thin_told(tell: book.Tell | None, thins: Sequence[str], sent: Sequence[book.Sent]) -> None:
+    """TRD-10: one message naming each flagged buy that filled or still works at the broker; a
+    refused one is not named."""
+    out = {a.order_id for a in sent if a.filled or _working(a.reason or "")}
+    if tell and (names := [name for name in thins if name in out]):
+        said = "expects under twice its" if len(names) == 1 else "each expect under twice their"
+        words = f"THIN: {', '.join(names)} {said} round-trip cost; sent anyway."
+        tell(f"thin {' '.join(names)}", words)
 
 
 def _strangers(
@@ -576,11 +598,16 @@ def _buy(
     round_: Sequence[book.Sent] = (),
     market: Decimal | None = None,
     waiting: Callable[[], Mapping[str, int]] | None = None,
+    thins: list[str] | None = None,
+    back: Callable[[], Restart | str | None] | None = None,
+    aged: Aged | None = None,
 ) -> book.Sent:
     """One rule's buy, sized on its own side's holdings (book.side, as the send gates it) at the
-    line's last close and the day's rate, and its live price (market). Not bought, and said so: a
-    line held or sold this morning, or one no ISA can hold or no retail customer may buy
-    (rule_refusal): no trend or index filter the five's published rules do not name (his 18 Dec)."""
+    line's last close and the day's rate, and its live price (market); the age of the price it is
+    sized on (aged) goes to the gate. Not bought, and said so: a line held or sold this morning,
+    or one no ISA can hold or no retail customer may buy (rule_refusal): no trend or index filter
+    the five's published rules do not name (his 18 Dec). After a big fall the gate asks the restart
+    rule (back); one that cannot be read buys nothing."""
     now, name = book.positions(root), order_id_of(d)
     if no := rule_refusal(root, name, line, now, bars):
         return book.Sent(name, 0, *no)
@@ -590,14 +617,28 @@ def _buy(
     try:
         late = {**waiting(), **resting_since(round_)} if waiting else {}
         mine = {**late, **book.side(root, now, name)}
-        order = size(d, line, *price, five_room(settings, d.day), mine, market, traded)
+        stands = standing(root, day, room=settings)
+        part = day_parts.part_of_room(stands.resumed)  #: half once buying began again after a fall
+        room_of = five_room(settings, d.day)
+        order = size(d, line, *price, room_of, mine, market, traded, part=part)
+        closed = day_parts.closed_age(line, bars[-1].day, day) if bars else None  #: its close
+        order = replace(order, aged=closed if market is None else aged)
     except Refused as refused:  #: the gate's answer, kept with the day's others
         return book.Sent(name, 0, str(refused), Blocker.GATE)
     except Disconnected as lost:  #: a resting buy not read: nothing is bought past it
         return book.Sent(name, 0, str(lost), Blocker.BROKER)
-    if tell and thin(order, expected_gain(bars, order)):  #: TRD-10: flagged, never skipped
-        tell(f"thin {name}", f"THIN: {name} expects under twice its round-trip cost; sent anyway.")
-    looked = watch and watch(d.symbol)
-    pounds, moves = looked or (None, None)
-    stands = standing(root, day)
+    if isinstance(again := back() if back else None, str):
+        return book.Sent(name, 0, f"{name}: no buy after a big fall, {again}", Blocker.GATE)
+    if thins is not None and thin(order, expected_gain(bars, order)):  #: TRD-10: never skipped
+        thins.append(name)
+    pounds, moves = watch(d.symbol) if watch else (None, None)
+    stands = replace(stands, restart=again)
     return _send(root, broker, order, settings, tell, stands, pounds, moves, round_, traded)
+
+
+def _once_a_week(root: Path, tell: book.Tell, name: str, words: str) -> None:
+    """A week's message ONCE, whichever round asks (RB-1146): kept only once tell returns."""
+    kept = root / "blocked-told"
+    if not kept.exists() or kept.read_text("utf-8") != name:  # bounded: one message's name
+        tell(name, words)
+        kept.write_text(name, "utf-8")

@@ -29,7 +29,7 @@ entry = "lower_run"
 exit = "close_over_average"
 stop = "no_stop"
 filter = "close_above_average"
-source = "After Connors and Alvarez, High Probability ETF Trading (2009), the book not opened: above the 200-day average, buy after three days in a row of a lower high and a lower low; sell on a close over the 5-day average"
+source = "The desk's own variant, after Connors and Alvarez, High Probability ETF Trading (2009), the book not opened: it leaves out the published condition that the close also stands under its 5-day average (read second hand in Chris White, EdgeRater, October 2012, the table of pullback criteria and its first note): above the 200-day average, buy after three days in a row of a lower high and a lower low; sell on a close over the 5-day average"
 
 [connors_three_day_high_low.params]
 entry = { n = 3 }
@@ -224,7 +224,7 @@ entry = "percent_b_under_run"
 exit = "percent_b_over"
 stop = "no_stop"
 filter = "close_above_average"
-source = "Connors and Alvarez, High Probability ETF Trading (2009), the %b chapter: above the 200-day average, buy after %b of the 20-day, 2-deviation bands has closed under 0.2 three days running; sell when %b closes over 0.8"
+source = "The desk's own variant, after Connors and Alvarez, High Probability ETF Trading (2009), the book not opened: 20 closes and 2 deviations, where the published account of the book's rule uses 5 closes and 1 deviation (read second hand in Papers With Backtest, 18 December 2026): above the 200-day average, buy after %b of the 20-day, 2-deviation bands has closed under 0.2 three days running; sell when %b closes over 0.8"
 
 [connors_percent_b.params]
 entry = { n = 20, pct = 20, run = 3 }

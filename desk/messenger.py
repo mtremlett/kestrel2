@@ -29,17 +29,30 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from http.client import HTTPException
+from itertools import pairwise
 from pathlib import Path
 from typing import NamedTuple
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from desk import book, clearance, day, day_told, gateway, halt, kill, pnl, streak, venues
+from desk import (
+    book,
+    clearance,
+    day,
+    day_told,
+    gateway,
+    halt,
+    kill,
+    pnl,
+    streak,
+    trade_review,
+    venues,
+)
 from desk.broker import Fill
 from desk.gateway import Known
 from desk.halt import Blocker
-from desk.lines import LINES, TRADED
+from desk.lines import LINES, POLLED_LINES, TRADED
 from desk.messenger_parts import DOOR_SECONDS, Daily, Mail, Patience, Unsure, sound
 from desk.messenger_parts import SECONDS as SECONDS
 from desk.messenger_parts import Undelivered as Undelivered
@@ -53,6 +66,7 @@ TABLES = (
     "CREATE TABLE IF NOT EXISTS messages (at, name PRIMARY KEY, number, text)",
     "CREATE TABLE IF NOT EXISTS mails (at, name PRIMARY KEY, text)",  #: each email sent
     "CREATE TABLE IF NOT EXISTS cuts (name PRIMARY KEY, at)",  #: calls cut short, by message
+    "CREATE TABLE IF NOT EXISTS rounds (at PRIMARY KEY)",  #: each round the desk made whole
     "CREATE TABLE IF NOT EXISTS door (id INTEGER PRIMARY KEY CHECK (id = 1), fails)",
 )
 ASK = (
@@ -113,6 +127,8 @@ MORNING = Daily("morning", time(5, 40), time(5, 50))  #: owed 10 minutes on: ala
 EVENING = Daily("evening", time(21, 5), time(21, 15))
 NOT_YET = "is not yet recorded"  #: the evening message's words for a day with no record yet
 IDLE_WAIT = timedelta(minutes=90)  #: from a day's first open to the word that it is not trading
+ROUND_GAP = "⏱️ Longest gap between rounds: {}\n"  #: in the evening message, each day
+NO_ROUND = "not known, no round kept"  #: said on the record alone, his phone has no room
 SLEEPS = time(22)  #: the hour he sleeps, on a UK clock: from then a late daily message is not sent
 
 
@@ -300,6 +316,29 @@ def stops(root: Path, now: datetime, known: Known) -> tuple[str, ...]:
     return (*filter(None, reasons), *(() if known else (known.words,)))
 
 
+def rounded(root: Path, now: datetime) -> None:
+    """A round the desk made whole, kept for the evening's longest gap."""
+    with _record(root) as record:
+        record.execute("INSERT OR IGNORE INTO rounds VALUES (?)", (now.isoformat(),))
+
+
+def _gap(root: Path, today: date) -> str:
+    """The longest time today without a round, from the first market's open to the last one's
+    close, on a UK clock. The day the record itself begins is counted from its first round: what
+    ran before it is not known, nor is any gap while no round is kept."""
+    markets = {line.venue for line in LINES}
+    hours = [venues.hours(v, today) for v in markets if venues.sessions(v, today, today)]
+    start, end = min(h.open for h in hours), max(h.close for h in hours)
+    with _record(root) as record:
+        kept = [datetime.fromisoformat(at) for (at,) in record.execute("SELECT at FROM rounds")]
+    if not kept or min(kept) >= end:
+        return ROUND_GAP.format(NO_ROUND)
+    times = [max(start, min(kept)), *sorted(at for at in kept if start < at < end), end]
+    wide, since, till = max((b - a, a, b) for a, b in pairwise(times))
+    span = f"{venues.uk_time(since):%H:%M} to {venues.uk_time(till):%H:%M}"
+    return ROUND_GAP.format(f"{wide // timedelta(minutes=1)} min, {span}")
+
+
 def _state(root: Path, today: date | None = None) -> str:
     """What the desk holds, by its ledger, and the last day it published a record of; with
     today given (the evening), a day not yet on record is said so before that last day."""
@@ -459,30 +498,37 @@ def morning(
 
 
 def _brief(
-    root: Path, today: date, opens: str, known: Known, stopped: str, waited: str = ""
+    root: Path, today: date, opens: str, known: Known, stopped: str, waited: str = "", gap: str = ""
 ) -> str:
     """The evening as his phone gets it (RB-705): the day's profit and its gap from 100 pounds
     in two lines of 60 characters; a stop filled, a halt, the kill switch, stops to put back,
-    no profit published and a gateway not ready add a line each, five lines at most."""
+    a gateway not ready, the longest gap between rounds, messages that waited and no profit
+    published add a line each, in that order, five lines at most."""
     head = opens.split(" ", 2)[2].replace(" UK", "")
     last = next((r for r in day.records(root)[-1:] if r.day == today), None)
     causes = [f"🛑 {stopped.count('🛑')} stop(s) filled"] * bool(stopped)
-    causes += waited.split("\n")[:-1] if waited.endswith("\n") else waited.split("\n")
-    causes = [c for c in causes if c]
     if halt.in_force(root):
         causes.append("⛔ Halt in force")
     if book.killed(root):
         causes.append("🔌 Kill switch on")
     back = " ".join(_lost(root, today).split())
     causes += [back] if back else []
+    causes += [] if known else [f"⚠️ Gateway not ready: {known.words.rstrip('.')}"]
+    known_gap = "" if NO_ROUND in gap else gap
+    causes += [line for line in f"{known_gap}{waited}".split("\n") if line]
     if last is None or last.profit is None:
         first, second = f"🌙 ⏸️ {head}: no profit published", "🎯 £100 a day: not known"
-        causes += ["📅 No day on the desk's record yet"] if last is None else []
+        if last is None:  #: an older day on record is never told as no day at all
+            kept = day.records(root)
+            causes.append(
+                f"📅 Today not on record yet; last {kept[-1].day:%a %d %b}"
+                if kept
+                else "📅 No day on the desk's record yet"
+            )
     else:
         far = 100 - last.profit
         first = f"🌙 {_made('', last.profit).strip()} after costs · {head}"
         second = f"🎯 £{abs(far):,.2f} {'short of' if far > 0 else 'over'} £100 a day"
-    causes += [] if known else [f"⚠️ Gateway not ready: {known.words.rstrip('.')}"]
     room = SHORT_LINES - 2
     more = f"+{len(causes) - room + 1} more"
     shown = causes if len(causes) <= room else [*causes[: room - 1], more]
@@ -491,11 +537,20 @@ def _brief(
     return told + "\n" * bool(waited)
 
 
-def evening(root: Path, now: datetime, known: Known, post: Post, late: int = 0) -> Delivery | None:
+def evening(
+    root: Path,
+    now: datetime,
+    known: Known,
+    post: Post,
+    late: int = 0,
+    opening: trade_review.Opening = trade_review.unread,
+) -> Delivery | None:
     """THE EVENING MESSAGE, once on each day a venue trades, five minutes after every market
-    shuts: the day's fills, what is held, the last day on record; and, if the gateway was not
-    ready, that the ledger may be behind the broker; and how many of the day's messages waited
-    for his phone (late). None when none goes now."""
+    shuts: the day's fills, the longest gap between its rounds (_gap), what is held, the last
+    day on record; and, if the gateway was not ready, that the ledger may be behind the
+    broker; and how many of the day's messages waited for his phone (late); on the week's last
+    trading day, the week's closed trades counted in a message of their own, a sale set beside
+    its day's opening price (opening). None when none goes now."""
     name, opens = _goes(EVENING, now)
     if name is None:
         return None
@@ -508,10 +563,19 @@ def evening(root: Path, now: datetime, known: Known, post: Post, late: int = 0) 
     stale = "" if known else f"\n{STALE.format(known.words.rstrip('.'))}"
     fills = f"{_stopped(root, today)}🧾 Fills today{dealt or ': none'}\n{_lost(root, today)}"
     waited = _missed(root, now) + (WAITED_LINE.format(late) if late else "")
-    told = f"{opens}{stale}\n{fills}{_extras(root, today)}{waited}{_gate(root)}"
+    gap = _gap(root, today)
+    told = f"{opens}{stale}\n{fills}{_extras(root, today)}{gap}{waited}{_gate(root)}"
     told += f"\n{_state(root, today)}"
-    brief = _brief(root, today, opens, known, _stopped(root, today), waited)
-    return send(root, now, name, told, post, phone=brief)
+    brief = _brief(root, today, opens, known, _stopped(root, today), waited, gap)
+    sent = send(root, now, name, told, post, phone=brief)
+    sunday = today + timedelta(days=6 - today.weekday())
+    venues_ = {line.venue for line in LINES}
+    if not any(venues.sessions(v, today + timedelta(days=1), sunday) for v in venues_):
+        words = trade_review.week_told(trade_review.week(root, today, opening))
+        told_him = {d.name: d.text for d in deliveries(root)}
+        words += trade_review.put_right(root, told_him, opening)
+        send(root, now, f"week {today}", f"📋 {words}", post)
+    return sent
 
 
 def lost(root: Path, now: datetime, post: Post) -> Delivery | None:
@@ -580,15 +644,30 @@ def hourly(root: Path, now: datetime, words: Callable[[], str], post: Post) -> D
 
 def fills(root: Path, now: datetime, post: Post) -> tuple[Delivery, ...]:
     """EACH FILL OF TODAY, TOLD ONCE (his 29 Nov), the zoo's and the desk's alike, at the first
-    asking after the ledger holds it: one line under the broker's own id, a correction's revision
-    dropped (book._revision), so never twice. The time
-    is the moment told, within a step of the booking; the ledger keeps a fill's day, not its time.
+    asking after the ledger holds it, London's found together in one line (his 29 Dec): each
+    under the broker's own ids, a correction's revision dropped (book._revision), so never twice.
+    A line not yet taken keeps its fills. The time is the moment told, within a step of the
+    booking; the ledger keeps a fill's day, not its time.
     A fill of an earlier day is never told late. One that may have arrived holds back no other."""
     local, told, unsure = venues.uk_time(now), list[Delivery](), list[Unsure]()
-    for fill in (fill for fill in book.fills(root) if fill.day == local.date()):
-        name = f"fill {book._revision(fill.execution_id)[0]}"
+    today = {
+        book._revision(f.execution_id)[0]: f for f in book.fills(root) if f.day == local.date()
+    }
+    with _record(root) as record:
+        names = [n for (n,) in record.execute("SELECT name FROM messages")]
+    kept = {i: n for n in names if n.startswith("fill ") for i in n.split()[1:]}
+    london = {line.symbol for line in POLLED_LINES if line.venue == "LSE"}
+    new = [i for i in today if i not in kept]
+    together = " ".join(i for i in new if today[i].symbol in london)
+    lines: dict[str, list[Fill]] = {}
+    for i, fill in today.items():
+        alone = f"fill {i}"
+        name = kept.get(i, f"fill {together}" if fill.symbol in london else alone)
+        lines.setdefault(name, []).append(fill)
+    for name, found in lines.items():
+        words = f"{local:%H:%M} UK · " + "; ".join(map(_fill, found))
         try:
-            told.append(send(root, now, name, _fill(local, fill), post))
+            told.append(send(root, now, name, words, post))
         except Unsure as cut:
             unsure.append(cut)
     if unsure:
@@ -596,8 +675,8 @@ def fills(root: Path, now: datetime, post: Post) -> tuple[Delivery, ...]:
     return tuple(told)
 
 
-def _fill(local: datetime, fill: Fill) -> str:
-    """A fill in one line: time UK, ticker, rule, side, shares, price. An order id no rule reads
+def _fill(fill: Fill) -> str:
+    """A fill's words: ticker, rule, side, shares, price. An order id no rule reads
     from leaves the rule out, never its raw id (rule 13, his 23 Dec; pattern 20)."""
     try:
         rule = f"{strategy_of(fill.order_id)} · "
@@ -605,7 +684,7 @@ def _fill(local: datetime, fill: Fill) -> str:
         rule = ""
     side, shares = ("BUY" if fill.quantity > 0 else "SELL"), abs(fill.quantity)
     many = f"{shares} share{'s' if shares != 1 else ''}"
-    told = f"{local:%H:%M} UK · {fill.symbol} · {rule}{side} · {many} · {fill.price}"
+    told = f"{fill.symbol} · {rule}{side} · {many} · {fill.price}"
     return told + said(rule.partition(" · ")[0])
 
 

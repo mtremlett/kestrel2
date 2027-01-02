@@ -3,8 +3,8 @@
 The board takes a find by its one name (`grid_queue.Entry.name`), which holds its family, setting,
 line, stop and count of tries, so nothing can ask it as one try. Its grid is its own, as a card's
 is: SPY, its line, cash. The search's own engine decides it on the bars the search read, traded at
-the next open. Its tries, with every rule the desk ever tried, set luck's mark, the real-money mark
-and the final judge's own. One the board has no row for is said by name with the reason."""
+the next open. Its count of tries is told beside its answer and
+moves no mark (O860). One the board has no row for is said by name with the reason."""
 
 from __future__ import annotations
 
@@ -21,13 +21,12 @@ from lab import (
     card_board,
     cell,
     grid_queue,
-    grid_search,
-    judge_catalogue_tries,
     judge_final,
     judge_results,
     judge_rung_command,
     judge_strategies,
     judge_told,
+    search_waves,
 )
 from lab.card_board import CASH, MARKET, Door, Grid
 from lab.grid_queue import Entry
@@ -55,7 +54,7 @@ def named(name: str | None) -> Entry | None:
         entry = Entry(family, setting, "-".join((venue, *symbol)), timeframe, stop, int(tries))
     except ValueError as fault:
         raise Refused(f"{name}: no find the search could have made") from fault
-    walked = grid_search.WHOLE_RANGES.get(family, ())
+    walked = search_waves.settings(family) if family in search_waves.WAVES else ()
     if entry.name != name or entry.tries < 1 or setting not in walked:
         raise Refused(f"{name}: no find the search could have made")
     return entry
@@ -167,7 +166,6 @@ def row(entry: Entry, door: Door, take: Callable[..., tuple[str, ...]]) -> tuple
             said=f"; a find of the search, one of {entry.tries} tries, on {line.symbol} from"
             f" {days[0]} to {days[-1]}, traded at the next open, prices as the search read them",
             volumes=judge_told.volumes([*funds, ends[CASH]], days),
-            searched=entry.tries + judge_catalogue_tries.ledger(),
         )
     finally:  #: another grid's `line-1` is another fund
         for at in range(closes.shape[1]):

@@ -24,7 +24,6 @@ from lab import (
     judge_rung_luck,
     judge_rung_walk,
     judge_strategies,
-    judge_tries,
     known_answers,
     rulebook,
     variants,
@@ -317,9 +316,25 @@ def test_each_year_is_judged_at_the_setting_its_own_past_would_have_chosen() -> 
     part = slice(5 * YEAR, None)
     assert walked.returns[part].mean() < whole.returns[part].mean()
     figure, mark = judge_rung_walk.read(h, marks)
-    assert mark == max(3.16, judge_tries.mark(5)) and figure is not None
+    assert mark == 3.16 and figure is not None
     assert not judge_rung_walk.holdings(h, marks)
     assert "chosen again each year from 5 settings" in judge_rung_walk.words(h)
+
+
+def test_the_walks_mark_is_the_same_for_one_setting_and_for_a_thousand() -> None:
+    """His 28 Dec (O860): the mark rose above 63 settings. The same book, filed beside 999 other
+    settings, is read at the same mark, its figure and its answer unmoved."""
+    rng, marks = np.random.default_rng(4), dict(judge_rung_walk.WALK_MARKS)
+    moves = np.column_stack([rng.normal(0.0008, 0.01, 8 * YEAR), np.zeros(8 * YEAR)])
+    closes = np.rint(1_000_000 * np.exp(np.cumsum(moves, axis=0))).astype(np.int64)
+    grid = np.zeros(closes.shape, dtype=np.int64)
+    grid[:, 0] = 9_000
+    said = []
+    for others in (0, 999):
+        near = {n: () for n in ("searched rule", *(f"other {i}" for i in range(others)))}
+        h = _ruled(grid, closes, judge_strategies.Again(lambda k: grid[:k], near, lambda _: grid))
+        said.append((*judge_rung_walk.read(h, marks), judge_rung_walk.holdings(h, marks)))
+    assert said[0] == said[1] and said[0][0] is not None and said[0][1] == 3.16
 
 
 def test_the_settings_a_rule_was_searched_over_are_its_own_rows_or_the_ones_filed_beside_it() -> (

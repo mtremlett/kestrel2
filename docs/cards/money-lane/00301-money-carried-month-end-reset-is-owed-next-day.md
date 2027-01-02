@@ -1,0 +1,10 @@
+- [x] **A month-end sale or top-up of the four-line holding that the day's order limit put off is owed the next day, not a month later** root-blocker row 1253 (RB-1253). The plan page's MONEY piece 3, one engine: the replay re-sets the four at every month end, so paper must too, and its first month end after the switch is Fri 29 Jan 2027. A step sends at most five orders and the holding's four go last.
+  Must be true: on the month's first session the holding's re-set goes as today. A line whose re-set order that day was put off by the order limit is owed it on each later session of the same month, in London's first round, until some of its shares are done or the line is within its band of its aim. The aim and the price are still the month end's. Sales go before buys, a top-up takes only the cash left, and a put-off order counts under that day's own limit, so it may be put off again and stays owed. No line that was not put off is traded again that month, a line with an order still working is left alone, and a first buy that was put off is the daily buy's, as now.
+  Seen failing: 1 Jan 2027, by test on main: with the limit spent on the month's first session, the next day buys the two missing lines and leaves the sale and the top-up of the two held ones unsent, and so does every later day.
+  Done when: the test named in check: lives three mornings with one line a third over its aim, one a fifth under and two not held. Put off once, all four go the next day, the sale first, and nothing goes the day after. Put off twice, they go on the third day. A line brought to its aim another way meanwhile is not sold again. Put off never, nothing goes after the first day. Each time no share is sold twice, the four stay inside the pot, and every share is under a stop.
+  {id: money-carried-month-end-reset-is-owed-next-day; outcome: fl; goal: FL; files: desk/balanced.py, tests/unit/test_balanced_owed.py; evidence: his-2026-12-29; check: tests/unit/test_balanced_owed.py::test_a_month_end_re_set_the_cap_carried_is_sent_the_next_day_once_while_off_its_aim;
+      row: RB-1253;
+      priority: normal;
+      risk: money;
+      size: S;
+      model: sonnet}

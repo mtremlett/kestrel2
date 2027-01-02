@@ -4,6 +4,7 @@ full ticket, the A-GATE's count and promotion each need it opened once and passe
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -48,6 +49,13 @@ def _pass_the_seal(data: Path) -> None:
     judge_final.record(data, NAME, Final(Verdict.PASSED, (), 0.3), {"luck": LUCK}, AT, "", code)
     rungs: dict[str, list[object]] = {"luck": [True, 4.5, 3.88], "costs": [True, None, None]}
     judge_results.keep(data, NAME, "passed", rungs, AT.date(), code)
+
+
+@pytest.fixture(autouse=True)
+def _facts() -> Iterator[None]:
+    """The planted strategy's own facts whole, as the path check plants them."""
+    with judge_path.facts_planted():
+        yield
 
 
 @pytest.fixture(params=ANSWERS, ids=[str(said) for said, _ in ANSWERS])
@@ -183,6 +191,7 @@ def _run_on_the_last_year(home: Path, store: Store, fall: float) -> tuple[str, s
     """The planted strategy judged on the sealed prices, then on its year opened: both rows."""
     judge_path.plant(home, fall)
     judge_counted.keep(home, judge_counted.mark(), judge_rates.MEASURED, (), AT)
+    judge_counted.attacked(home, (), AT)  #: RB-1270: a whole run of the attacks beside it
     who, on = judge_path.STRATEGY, judge_path.JUDGED
     sealed = history_bars.reader(home, sealed=True)
     before = judge_board.command(sealed, on, only=who, store=store, keep=home)

@@ -23,6 +23,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from desk import venues
+from desk import weather as desk_weather
 from desk.store import Bar
 
 #: The trend's look-back in sessions: the long average the desk's published rules also use.
@@ -123,6 +124,23 @@ def drawdown(bars: Sequence[Bar]) -> dict[date, str]:
             high = max(closes[n + 1 - DD_WINDOW : n + 1])
             named[bar.day] = DEEP if closes[n] <= high * (1 - DD_LIMIT) else SHALLOW
     return named
+
+
+#: The desk's own names for the two kinds the trend alone does not say.
+CHOPPY, HIGH_SWING = desk_weather.Kind.CHOPPY.value, desk_weather.Kind.HIGH_SWING.value
+
+
+def four_kinds(bars: Sequence[Bar]) -> dict[date, str]:
+    """Each bar's day as the desk names it at that day's close (`desk.weather.kind_at`), handed
+    only the bars before it that the name reads. A name for ranking by weather: it gates no
+    trade."""
+    trend(bars)  # the one check that bars are one per day, oldest first
+    rule = desk_weather
+    need = max(rule.VOL_DAYS + rule.KIND_RANK_DAYS, rule.KIND_TREND_DAYS - 1, rule.KIND_PATH_DAYS)
+    return {
+        bar.day: rule.kind_at(bars[max(0, n - need) : n], bar.day, bar.close).value
+        for n, bar in enumerate(bars)
+    }
 
 
 #: The layers that won on database long (canon B6), by name; empty until a recorded win, and a

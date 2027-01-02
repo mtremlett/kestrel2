@@ -1,0 +1,12 @@
+- [x] **URGENT Go flat says the account is flat while only the order tests' own shares are at the broker, and names every share past theirs** Root-blocker row RB-1003, its fourth point.
+  Must be true: with go flat in force and the desk's book empty, the shares the order tests' own ledger says they hold are set apart from what the broker lists, as the morning check sets them apart, and are not called left. When nothing else is held and no stop of the desk's rests, flat is said, once for that halt, and the same sentence names the order tests' shares by line and number, so nothing at the broker goes unsaid.
+  Never quieter about a real holding: shares are set apart only where the broker lists that line in one entry, held long, of at least as many shares as their ledger says. More than theirs: the rest is named by line and number. Fewer than theirs, a short, a line listed in two entries, or any other line: named whole, as today. Their ledger missing: nothing set apart. Their ledger not readable: nothing set apart, every share named, never flat, and the step goes on. A stop of the desk's own is always named. A silent broker stays unknown, never flat. Nothing is sent to buy, sell or cancel. No halt, stop, limit or check changes.
+  Seen failing: 1 January 2027, on main at 219a82f06, five shares on the order tests' ledger and the same five at the broker were told as "AAPL: 5 shares still at the broker, held: no order sent" at every step, and flat was never said.
+  Done when: the named test, through go flat's own step, hears flat once beside the order tests' shares, and hears the line and number, never flat, in each of the other cases above.
+  For the builder: the ledger's home beside the desk's has one name, in the morning check's module; use it. This makes the answer exact, so the title starts with feat. The existing go-flat tests stay as they are and stay green. The lane's notes are at their line limit: fold an old entry when adding one. Small, about a quarter of an hour.
+  {id: paper-goflat-sets-the-order-tests-shares-apart; outcome: fl; goal: FL; files: desk/goflat.py, tests/unit/test_goflat_order_test_shares.py; evidence: records-2027-01-01; check: tests/unit/test_goflat_order_test_shares.py::test_goflat_says_flat_beside_the_order_tests_shares_and_names_every_share_past_theirs;
+      row: RB-1003;
+      priority: urgent;
+      risk: money;
+      size: S;
+      model: opus}

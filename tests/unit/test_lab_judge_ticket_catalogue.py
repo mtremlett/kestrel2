@@ -30,6 +30,7 @@ from lab import (
     history_bars,
     judge_catalogue,
     judge_counted,
+    judge_facts,
     judge_fresh,
     judge_handoff,
     judge_path,
@@ -129,6 +130,9 @@ def _walked_once(
 @pytest.fixture(autouse=True)
 def _given(monkeypatch: pytest.MonkeyPatch, planted: Path) -> None:
     """The board's rungs handed over proved, each still asked for real; nothing kept before."""
+    whole = {"market": "mix", "fill": "next open", "figures": "none printed"}
+    facts = {n.split("[")[0]: whole for n in judge_catalogue.fed()}
+    monkeypatch.setattr(judge_facts, "RULE_FACTS", facts)
     monkeypatch.setattr(jb, "_up", lambda: jb.BOARD_RUNGS)
     monkeypatch.setattr(judge_rung_walk, "_read", _walked_once)
     for kept in (VERDICTS, RESULTS, judge_counted.KEPT_COUNTS, judge_ticket.TICKETS):
@@ -254,7 +258,7 @@ def test_a_rule_the_board_passes_ends_in_a_placed_paper_order_and_its_recorded_c
 
 def test_a_catalogue_rule_the_board_refuses_gets_no_ticket(planted: Path) -> None:
     row = _judge(planted, LOSER)  #: it buys what falls, on funds that fall for a year at a time
-    assert f"{jb.FINAL}refused by costs, " in row and ", walk, market" in row, row
+    assert f"{jb.FINAL}refused by costs, " in row and ", walk, chance, market" in row, row
     _no_ticket(planted, LOSER)
 
 

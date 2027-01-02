@@ -1,0 +1,26 @@
+card = "breakout/g2033-gap-down-short-entry.md"
+card_sha256 = "44fb04eae39468f567056e4ccb82bd26174aaf2009191bd10f7a76a55dfdddf3"
+variant = "our form of the page's GapDownSE on SPY, long SH, an inverse fund, never the author's rule"
+lines = ["SH"] # ours: the inverse fund, for the desk sells nothing short
+signal = "SPY"
+when = "every_close"
+fill = "next_open"
+prices = "with_dividends" # ours: dividends in, so a dividend paid makes no gap
+entry = "high_under_last_low"
+exit = "held_since_lower_high"
+stop = "no_stop" # ours: the signal's prices are not those paid
+filter = "no_filter"
+params = { exit = { n = 5 } } # ours, chosen before any test: one week, for the page gives no exit
+
+[[cases]] # ours: a high of 98.9 under a low of 99 buys; held five closes; a gap on day 9 is lost
+before = { bars = 3, close = 100, beyond = 1 }
+bars = [
+    [98.9, 97, 98], [99, 97, 98], [99, 97, 98], [99, 97, 98], [99, 97, 98],
+    [96, 94, 95], [96, 94, 95],
+]
+wants = [1, 1, 1, 1, 1, 0, 0]
+
+[[cases]] # ours: a high of 99 reaches the low before it and buys nothing; nor does a gap up
+before = { bars = 3, close = 100, beyond = 1 }
+bars = [[99, 97, 98], [104, 101.5, 103], [104, 102, 103]]
+wants = [0, 0, 0]
