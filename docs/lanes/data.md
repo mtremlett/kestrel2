@@ -797,4 +797,4 @@ ruling ("always go with recommended"): its pattern-15 line for `desk/backfill.py
 - Not covered: the named path takes the archive's bars as given, without `adopt`'s pence and dollar handling; the two named funds are USD.
 - His words: "always go with recommended" (13 Nov). The seat runs it by hand for UUP and XLK, told first, after this lands.
 ## 1 Jan: fourteen waited FRED series join the one list (data-evening-keeps-fourteen-more-free-series)
-Left: Brazil 3-month rate (not found), OECD confidence (ends 2024), copper (monthly, card asks daily). Nothing bought. His "always go with recommended" on data-quality-broker-silence: already closed above.
+Left: Brazil 3-month rate (not found), OECD confidence (ends 2024), copper (monthly, card asks daily). Nothing bought. His "always go with recommended" on data-quality-broker-silence: already closed above. 2 Jan (data-free-series-the-site-strategies-lack-are-collected): last 3 series added, #9740 carried; broker-silence, his "always go with recommended", closed above. Still lacks: Europe/India indexes, bitcoin, sugar, minute futures, 2 surveys, membership, event dates, unheld funds.
