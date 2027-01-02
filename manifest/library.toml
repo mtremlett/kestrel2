@@ -11,6 +11,7 @@
 "lab/block_own_qstick.py" = "Chande's Qstick as Kaufman prints it, in a file of its own: a buy as the average body crosses over its own average, a sale as it crosses under"
 "lab/block_own_trix.py" = "Kaufman's TRIX against its signal, in a file of its own: a buy as the change of a three times smoothed close crosses over its average, a sale as it crosses under"
 "lab/block_own_candle_bodies.py" = "Kaufman's body momentum, in a file of its own: a buy as the rising bodies' share of the last n crosses over a level, a sale while it is under one"
+"lab/block_own_forecast.py" = "Chande's Forecast Oscillator as Kaufman prints it, in a file of its own: a buy as the average gap from the five day line crosses over zero, a sale as it crosses under"
 "lab/block_own_over_band.py" = "Kaufman's buy over a Bollinger band, in a file of its own: a close over the average of the last n closes by more than z of their standard deviations"
 "lab/block_own_volume_macd.py" = "Kaufman's volume-weighted MACD, in a file of its own: a buy as the line crosses over its signal, a sale as it crosses under"
 "lab/block_own_ahead_of_crowd.py" = "Kaufman's trend difference, in a file of its own: a buy while the 8 day average less the 18 day one is over that difference's average to yesterday, a sale while under"
