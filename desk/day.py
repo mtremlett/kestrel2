@@ -435,7 +435,7 @@ def _stand_down(
     buys = {f.order_id: f for f in fills if f.quantity > 0}
     since = kept[-1].day if (kept := records(root)) else date.min
     for sale in fills:
-        buy = buys.get(sale.order_id.removesuffix("-stop"))
+        buy = book_parts.buy_stopped(buys, sale)
         if sale.quantity >= 0 or sale.day <= since or buy is None or sale.symbol not in lines:
             continue
         line = lines[sale.symbol]
