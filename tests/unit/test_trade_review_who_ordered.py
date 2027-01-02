@@ -65,15 +65,15 @@ def test_trade_review_names_who_ordered_a_sale_and_every_limit_the_buy_gate_asks
         assert "; rules kept" not in review, review
         assert "left late" not in review and "left early" not in review, review
         assert "0 kept" in week and "0 broke" in week, week
-        assert "apart" in week, week
+        assert "1 apart: their exit was not judged" in week, week
 
     review, week = _messages(tmp_path / "dear", "rsi2", f"{day}-goflat-IITU", got=34)
     assert "go flat" in review and "cost over model" in review, review
-    assert "1 broke" in week and "apart" not in week, week
+    assert "1 broke" in week and "apart:" not in week, week
 
     review, week = _messages(tmp_path / "rule", "rsi2", f"{day}-rsi2-IITU-sale")
     assert "; rules kept" in review and "exit not judged" not in review, review
-    assert "1 kept" in week and "apart" not in week, week
+    assert "1 kept" in week and "apart:" not in week, week
     for words in (review, week):
         named = ("correlation", "new lines", "liquidity", "buys a line", "room", "open risk")
         assert [x for x in named if x not in words] == [], words

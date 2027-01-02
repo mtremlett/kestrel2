@@ -121,8 +121,10 @@ def told(line: ReviewLine) -> str:
     sale its rule did not order is named as what it was, its exit not judged."""
     if line.exit_kind:
         exit_ = f"{line.exit_kind}, exit not judged"
-        return f"{line.symbol}: {exit_}" if not line.broken else (
-            f"{line.symbol}: broken - " + ", ".join((*line.causes, exit_))
+        return (
+            f"{line.symbol}: {exit_}"
+            if not line.broken
+            else (f"{line.symbol}: broken - " + ", ".join((*line.causes, exit_)))
         )
     if not line.broken:
         return f"{line.symbol}: rules kept"
@@ -240,10 +242,13 @@ def _over(parts: list[Fill], due: list[Decimal | None]) -> tuple[Decimal, Decima
 
 def exit_kind(order_id: str) -> str | None:
     """Who ordered a sale its rule did not: go flat, the stand-down or its stop; None for a sale
-    by its rule. A name with no strategy raises (orders.strategy_of)."""
+    by its rule, and for a name with no strategy in it, whose trade _due_day leaves unjudged."""
     if order_id.endswith("-stop"):
         return "its stop"
-    strategy = orders.strategy_of(order_id)
+    try:
+        strategy = orders.strategy_of(order_id)
+    except ValueError:  #: a name the desk did not make: counted as not judged
+        return None
     if strategy.endswith("goflat"):  #: the desk's own, or the test side's (sv_goflat)
         return "go flat"
     return "stand-down" if strategy == ZOO_DOWN else None
