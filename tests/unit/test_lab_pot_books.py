@@ -50,7 +50,7 @@ def test_the_pots_file_joins_the_holdings_days_to_the_markets_same_days_and_is_j
     for times, gains in (("1", true), ("2", twice["gains"])):
         assert pot_books.main([str(tmp_path), times], door=door) == 0
         said = json.loads(files[times].read_text(encoding="utf-8"))
-        assert set(said) == {"insample", "market", "cash", "books", "times_true_costs"}
+        assert set(said) == {"insample", "market", "cash", "books", "times_true_costs", "days"}
         assert said["times_true_costs"] == int(times)
         assert said["books"] == {"balanced": list(gains.values())}
         assert said["market"] == pytest.approx(market), "a day missed is in the next day's move"
