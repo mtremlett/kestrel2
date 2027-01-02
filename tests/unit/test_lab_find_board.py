@@ -31,8 +31,8 @@ def _bars() -> list[Bar]:
 def test_a_find_is_judged_on_days_after_its_search_alone_and_under_every_try(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A find stands with few tries, the same on another line is refused for luck with 10**30, and it
-    waits when no day after its search is held; a pooled list's find is named, never judged."""
+    """A find stands with few tries, the same on another line is refused for luck with 10**30, and
+    it waits when no day after its search is held; a pooled list's find is named, never judged."""
     bars, few, many = _bars(), 15, 10**30
     find = Found(Kind.FIND, (10,), "(10,) 2 deep and earns on later years")
     where = {"family": "price_vs_ema_vs_time", "timeframe": "daily", "stop": "fixed"}
