@@ -17,7 +17,9 @@ handed, dated as they were, so nothing is sold for want of a price and nothing b
 whose paper account cannot be set beside its death lines; one past a line is stopped for good
 (`death_watch.stopped`, RB-788).
 A ticket's own buys are stopped by a fall line of their own, made at one share a line; where they
-cannot be read nothing is bought for the strategy, and what it no longer wants is still sold."""
+cannot be read nothing is bought for the strategy, and what it no longer wants is still sold.
+Every night, refused or not, each of the desk's own five with no death lines or no predicted range
+is named (RB-1277)."""
 
 from __future__ import annotations
 
@@ -39,6 +41,7 @@ from desk.command import ROOT
 from desk.lines import Line
 from desk.orders import Refused
 from desk.store import Bar
+from desk.strategy import STRATEGIES
 from lab import (
     batch,
     card_board,
@@ -431,13 +434,32 @@ def hand(
     return failed + [f"{name}: no ticket, {why}" for name, why in left_out.items()]
 
 
+def _lacking(root: Path) -> list[str]:
+    """Each of the desk's own five daily strategies with no death lines kept, or no predicted range
+    beside them, and which it lacks; or that it could not be told."""
+    told = []
+    for name in STRATEGIES:
+        board = batch.attempt(partial(kill_board.kept, root, name))
+        if isinstance(board, Exception):
+            why = f"could not tell whether it has stop lines: {type(board).__name__}: {board}"
+        elif board is None:
+            why = "no stop lines kept and no predicted range"
+        elif board.range is None:
+            why = "no predicted range"
+        else:
+            continue
+        told.append(f"{name}: {why}")
+    return told
+
+
 def main(data: Path, door: Door, now: datetime) -> int:
     """Hand the tickets over and say what was handed; 1, the file left as it was, when it cannot."""
     doubts, news = dict[str, str](), list[str]()
     try:
         failed = hand(data, door, now, doubts, news)
     except (ValueError, Refused) as why:  #: the news is said once: the answers are kept
-        sys.stdout.write("\n".join((f"refused: no tickets handed over: {why}", *news)) + "\n")
+        said = (f"refused: no tickets handed over: {why}", *news, *_lacking(data / ROOT))
+        sys.stdout.write("\n".join(said) + "\n")
         return 1
     given = tickets.handed(data / ROOT)
     told = [
@@ -447,6 +469,7 @@ def main(data: Path, door: Door, now: datetime) -> int:
     head = f"TICKETS handed to the desk on the close of {given.day}: {len(told)} strategies"
     told += news + failed + [f"{name}: {why}" for name, why in doubts.items()]
     told += death_watch.unjudged(data / ROOT, judge_results.newest(data))
+    told += _lacking(data / ROOT)
     told += [f"no buy of these goes: {given.no_buys}"] * bool(given.no_buys)
     sys.stdout.write("\n".join((head, *told)) + "\n")
     return 0
