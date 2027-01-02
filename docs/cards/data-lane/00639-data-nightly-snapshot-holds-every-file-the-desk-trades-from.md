@@ -4,7 +4,7 @@
   Seen failing: 2 January 2027, on main at 0aef068b3, by test: a desk restored from the copy lacks all eight files of that kind: tickets, switches, stop lines and the bank rate.
   Done when: the named test finds the eight files and the refused orders in the copy word for word, and no lock.
   For the builder: the title starts with feat. Tried on main and green; it takes the place of the list of three names, so the file need not grow.
-  {id: data-nightly-snapshot-holds-every-file-the-desk-trades-from; outcome: fl; goal: FL; files: desk/snapshot.py, tests/unit/test_snapshot.py, tests/unit/test_snapshot_trading_files.py; after: data-nightly-job-makes-the-second-copy-and-opens-the-book; evidence: his-2027-01-02; check: tests/unit/test_snapshot_trading_files.py::test_the_nightly_copy_holds_the_tickets_switches_and_stop_lines_the_desk_trades_from;
+  {id: data-nightly-snapshot-holds-every-file-the-desk-trades-from; outcome: fl; goal: FL; files: desk/snapshot.py, tests/unit/test_snapshot.py, tests/unit/test_snapshot_trading_files.py; after: data-nightly-job-makes-the-second-backup-and-opens-the-book; evidence: his-2027-01-02; check: tests/unit/test_snapshot_trading_files.py::test_the_nightly_copy_holds_the_tickets_switches_and_stop_lines_the_desk_trades_from;
       row: RB-1293;
       priority: urgent;
       risk: money;

@@ -4,7 +4,7 @@
   Seen failing: 2 January 2027, on main at 0aef068b3, by test: the job ends well and no second copy exists.
   Done when: the named test runs the job's own command on a made-up data folder: the second copy is there, its book holds the shares bought less those sold, the drill is dated; then a ledger no book can read ends the job in failure with no drill dated.
   For the builder: the title starts with feat. Tried on main and green in about six lines.
-  {id: data-nightly-job-makes-the-second-copy-and-opens-the-book; outcome: fl; goal: FL; files: desk/snapshot.py, tests/unit/test_snapshot.py, tests/unit/test_snapshot_second_copy.py; evidence: his-2027-01-02; check: tests/unit/test_snapshot_second_copy.py::test_the_nightly_job_makes_the_second_copy_and_opens_the_book_from_it;
+  {id: data-nightly-job-makes-the-second-backup-and-opens-the-book; outcome: fl; goal: FL; files: desk/snapshot.py, tests/unit/test_snapshot.py, tests/unit/test_snapshot_second_backup.py; evidence: his-2027-01-02; check: tests/unit/test_snapshot_second_backup.py::test_the_nightly_job_makes_the_second_copy_and_opens_the_book_from_it;
       row: RB-1329;
       priority: urgent;
       risk: money;
