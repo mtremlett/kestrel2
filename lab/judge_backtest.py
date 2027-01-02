@@ -1,7 +1,8 @@
 """judge_backtest - every strategy of the library run once through the judge's own book, resumably.
 
-No second engine: each name is prepared by the board's own command (its prices, checks, decisions
-and how it trades) and booked by `Holdings.book`; the rungs are never asked. One account is one
+No second engine: each name is prepared by the board's own hands (its prices, checks, decisions
+and how it trades) and booked by `Holdings.book`. The rungs are never asked: a card that decides
+from a close is booked at both its fills, the worse account kept (`_card`). One account is one
 file under `out`, kept as it finishes with the marks of all it turns on: the code (with Python and
 numpy), every line of prices read, and a card's own files (`_own_mark`); one whose marks no longer
 hold is run again, never mixed in. A refusal is never kept: it can turn on the day and on a card's
@@ -18,6 +19,7 @@ import os
 import platform
 import sys
 import time
+from collections import Counter
 from collections.abc import Callable, Generator, Sequence
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from contextlib import closing
@@ -38,8 +40,10 @@ from lab import (
     card_rows,
     history_bars,
     judge,
+    judge_again,
     judge_book,
     judge_job,
+    judge_london,
     search_door,
     universe,
 )
@@ -144,9 +148,50 @@ class Read:
         return self._once.traded(line)
 
 
+def _booked(holdings: Holdings) -> Result:
+    """The judge's own account of what a strategy held, and its trades."""
+    book = holdings.book(judge.CAPITAL, judge_book.Costs())
+    held = np.array(book.held, dtype=np.int64)
+    moved = np.diff(held, axis=0, prepend=np.zeros_like(held[:1]))
+    return {
+        "capital": judge.CAPITAL,
+        "days": [day.isoformat() for day in holdings.days],
+        "equity": list(book.equity),
+        "returns": book.returns.tolist(),
+        #: day's row, line's column (the judge's own order), shares bought (+) or sold (-)
+        "trades": [
+            [int(d), int(n), int(moved[d, n])] for d, n in zip(*moved.nonzero(), strict=False)
+        ],
+    }
+
+
+def _card(name: str, door: Read) -> Result:
+    """A faithful card's account at its own fill; for one that decides from a close, the worse of
+    that and the next open's, by the money left at the end. The ladder chooses between the two by
+    its verdict (`judge_again.stand`), which asks every rung, so the two are booked here instead."""
+    if why := card_board.gate(name):
+        return {"refused": f"{name}: {why}"}
+    served, row = judge_london.Door(door), card_rows.one(name, card_rows.CARDS)
+    try:
+        fills = [card_board.read(name, served)]
+        if not judge_again._at_own_close_alone(row):
+            fills.append(judge_again._at_next_open(row, served, fills[0]))
+    except card_board.Waits as lacks:
+        return {"refused": f"{name}: {lacks}"}
+    except ValueError as fault:  #: a history the row cannot be read on
+        return {"refused": str(fault)}
+    made = []
+    for fed in fills:
+        fed.register(name)  #: where its holdings are read from
+        made.append(_booked(Holdings(name, fed.closes, fed.days)))
+    return min(made, key=lambda account: float(account["equity"][-1]))
+
+
 def one(name: str, door: Read) -> Result:
-    """One strategy's account: the judge's command run to the point of judging, where its own
-    holdings are booked instead; a name it refuses keeps its words."""
+    """One strategy's account: a card's by `_card`, any other's by the judge's command run to the
+    point of judging, where its own holdings are booked instead; one refused keeps its words."""
+    if name in card_board.names():
+        return _card(name, door)
     got: list[Holdings] = []
 
     #: a row is booked from these three, as `jb._costed` books it: its fill is the registered
@@ -161,20 +206,7 @@ def one(name: str, door: Read) -> Result:
         return {"refused": str(why)}
     if not got:
         return {"refused": " ".join(rows)}
-    holdings = got[0]
-    book = holdings.book(judge.CAPITAL, judge_book.Costs())
-    held = np.array(book.held, dtype=np.int64)
-    moved = np.diff(held, axis=0, prepend=np.zeros_like(held[:1]))
-    return {
-        "capital": judge.CAPITAL,
-        "days": [day.isoformat() for day in holdings.days],
-        "equity": list(book.equity),
-        "returns": book.returns.tolist(),
-        #: day's row, line's column (the judge's own order), shares bought (+) or sold (-)
-        "trades": [
-            [int(d), int(n), int(moved[d, n])] for d, n in zip(*moved.nonzero(), strict=False)
-        ],
-    }
+    return _booked(got[0])
 
 
 def _piece(out: Path, name: str) -> Path:
@@ -256,6 +288,24 @@ def _outcomes(
             pool.shutdown(cancel_futures=True)
 
 
+def _reason(name: str, result: Result) -> str:
+    """Why a name was refused, in the refusal's own words less its name, so that like ones count
+    together."""
+    return str(result["refused"]).replace(f"{name}: ", "").replace(f"{name} is refused: ", "")
+
+
+def _told(got: dict[str, Result], seconds: float) -> str:
+    """The run's last line: how many names came to what, and each reason refused, commonest
+    first."""
+    why = Counter(_reason(name, result) for name, result in got.items() if "refused" in result)
+    failed = sum("failed" in result for result in got.values())
+    return (
+        f"{len(got)} names: {len(got) - why.total() - failed} backtested, {why.total()} refused, "
+        f"{failed} failed, {seconds:.1f}s"
+        + "".join(f"; refused {many}: {reason}" for reason, many in why.most_common())
+    )
+
+
 def run(
     names: Sequence[str],
     opener: Opener,
@@ -281,7 +331,9 @@ def run(
                 got[name], said = {"failed": f"{type(answer).__name__}: {answer}"}, "FAILED"
             else:
                 got[name], seconds = answer
-                said = f"{seconds:.2f}s" + (" refused" if "refused" in got[name] else "")
+                said = f"{seconds:.2f}s"
+                if "refused" in got[name]:
+                    said += f" refused: {_reason(name, got[name])}"
             say(f"{len(got)}/{len(found)} {name}: {said}")
     return {name: got[name] for name in found}
 
@@ -305,12 +357,7 @@ def main(argv: Sequence[str]) -> None:
         args.workers,
         partial(print, flush=True),
     )
-    refused = sum("refused" in r for r in got.values())
-    failed = sum("failed" in r for r in got.values())
-    sys.stdout.write(
-        f"{len(got)} names: {len(got) - refused - failed} backtested, {refused} refused, "
-        f"{failed} failed, {time.monotonic() - started:.1f}s\n"
-    )
+    sys.stdout.write(_told(got, time.monotonic() - started) + "\n")
 
 
 if __name__ == "__main__":

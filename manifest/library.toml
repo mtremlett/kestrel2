@@ -20,4 +20,5 @@
 "lab/block_own_average_turn.py" = "Kaufman's single trend, in a file of its own: a buy while the average of the last n closes rises, a sale while it falls"
 "lab/block_own_raw_figure.py" = "The A/D Oscillator of Waters and Williams as Kaufman prints it, in a file of its own: a buy as the smoothed Daily Raw Figure crosses under a level, a sale as it crosses over"
 "lab/block_own_vigor.py" = "Ehlers Relative Vigor Index as Kaufman prints it, in a file of its own: a buy as the index crosses over its signal line, a sale as it crosses under"
+"lab/block_own_force.py" = "Elder's Force Index as Kaufman prints it, in a file of its own: a buy as the smoothed force crosses over zero, a sale as it crosses under"
 "lab/block_own_average_cloud.py" = "Kaufman's Ichimoku cloud drawn from averages, in a file of its own: a buy as it turns green or the close moves over it while green, a sale as the mirror"

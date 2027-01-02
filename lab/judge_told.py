@@ -14,7 +14,8 @@ from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from itertools import combinations
-from math import isfinite
+from math import isfinite, sqrt
+from statistics import NormalDist
 from typing import NamedTuple
 
 import numpy as np
@@ -70,6 +71,7 @@ class Told(NamedTuple):
     gains: tuple[float, float] | None = None  #: a year's over cash, before costs and after
     named: bool = False  #: its row names the last day its author saw (`judged_from`)
     prices: str = ""  #: one digest of the closes, fills and days of its whole book
+    years: float | None = None  #: first judged day to last; None where no day was given
 
     def words(self) -> str:
         """The figures as the board's row says them, each fault named."""
@@ -100,11 +102,31 @@ class Told(NamedTuple):
             f"; told: {paid} (costs assumed from the desk's table, none measured), "
             f"worst fold {fold}, capacity {pounds}, edge gone at {gone}, "
             f"left after the market {left}, since printed {since}"
+            + ("" if self.years is None else _seen(self.years))
             + ("" if self.named else f"; {NONE_SEEN}")
             + f"; {self.walk}" * bool(self.walk)
             + f"; {self.random or 'random entries: unread'}"
             + "".join(f" ({fault})" for fault in self.faults)
         )
+
+
+def _seen(years: float) -> str:
+    """The most often a weak, middling and strong true edge could clear the real-money mark: the
+    edge times the root of the years, less the mark, on the bell curve; other rungs still apply."""
+    mark = judge_rung_market.REAL_MONEY
+    strengths = (0.4, 0.7, 1.0)  #: weak, middling, strong: a yearly Sharpe
+    weak, middling, strong = (
+        f"{100 * NormalDist().cdf(edge * sqrt(years) - mark):.0f}" for edge in strengths
+    )
+    edges = "{}, {} or {}".format(*strengths)
+    return (
+        f"; a true edge of yearly Sharpe {edges} is seen at best "
+        f"{weak}, {middling} and {strong} in 100 over its {years:.1f} years"
+    )
+
+
+def _years(days: Sequence[date]) -> float | None:
+    return (days[-1] - days[0]).days / 365.25 if days else None
 
 
 def volumes(read: Sequence[Sequence[Bar]], days: Sequence[date]) -> Grid:
@@ -122,11 +144,11 @@ def card_volumes(name: str, door: card_board.Door, days: Sequence[date]) -> Grid
 
 def told(h: Holdings, traded: Grid | None) -> Told:
     """Both figures of one strategy's own book, `traded` the day's volume of each of its lines."""
-    named, prices = names_day(h.name), _prices(h.whole)
+    named, prices, years = names_day(h.name), _prices(h.whole), _years(h.days)
     try:
         book, _ = h.own_book()
     except ValueError as fault:  #: figures only told never stop the board: the fault is named
-        return Told(None, None, (f"no book: {fault}",), named=named, prices=prices)
+        return Told(None, None, (f"no book: {fault}",), named=named, prices=prices, years=years)
     worst, capacity = _worst_fold(book), None if traded is None else _capacity(book, traded)
     faults = ["folds: too few days held"] if worst is None else []
     if capacity is None:
@@ -143,7 +165,7 @@ def told(h: Holdings, traded: Grid | None) -> Told:
     random = random_entry.said(np.array(book.held), h.closes, fills)
     printed, gains = _printed(h, book), _gains(h, book)
     figures = (worst, capacity, tuple(faults), edge, market, walked, printed, random, gains)
-    return Told(*figures, named, prices)
+    return Told(*figures, named, prices, years)
 
 
 def _prices(h: Holdings) -> str:

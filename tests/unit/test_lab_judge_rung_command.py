@@ -9,6 +9,7 @@ from decimal import Decimal
 import numpy as np
 import pytest
 
+from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import (
     card_board,
@@ -29,9 +30,9 @@ CONFIRMED = judge_rung_command.confirmed  #: the desk's own record, as shipped
 OWN = ("pence", "young", "missing", "adjusted")
 
 
-def test_a_market_in_pence_young_missing_or_adjusted_is_refused_by_the_command_rung_in_its_own_file() -> (  # noqa: E501 the card names it
-    None
-):
+def test_a_market_in_pence_young_missing_or_adjusted_is_refused_by_the_command_rung_in_its_own_file(  # noqa: E501 the card names it
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The command rung, in a file of its own, owns the markets with a line in pence, too young,
     missing or on adjusted prices and refuses each on five seeds of five, on the door's board and
     through the final answer, handed the market as the command mends it; it stands among the placed
@@ -62,10 +63,25 @@ def test_a_market_in_pence_young_missing_or_adjusted_is_refused_by_the_command_r
     (own_file,) = [f for f in files if f.__name__ == "lab.judge_rung_command"]
     held = [(Plant(None, fault=f), False) for f in OWN[:3]] + [(Plant(1.0), True)]
     for plant, passes in held:  #: a strategy's own closes: adjusted is never offered there
-        prices = make(0, plant).prices
-        closes = np.nan_to_num(np.round(prices.T * 100), nan=0.0).astype(np.int64)
+        market = make(0, plant)
+        closes = np.nan_to_num(np.round(market.prices.T * 100), nan=0.0).astype(np.int64)
         days = tuple(date(2000, 1, 3) + timedelta(days=d) for d in range(len(closes)))
+        funds = judge_rung_command.funds_of("held")
+        for i, fund in enumerate(funds):  #: the maker's market is true by construction: its moves
+            moves = (
+                market.prices[i, 1:] / market.prices[i, :-1]
+            )  #: a tenth or more go on the record
+            big = np.flatnonzero(abs(moves - 1) >= 0.1)
+            named = {str(days[t + 1]): float(moves[t]) for t in big}
+            monkeypatch.setitem(judge_rung_command.TRUE, fund, named)
         assert own_file.holdings(Holdings("held", closes, days), marks) is passes, plant
+
+
+def only_ewu(line: Line, bars: list[Bar]) -> list[Bar]:
+    """The door of one fund: EWU's bars, and no other fund held, so none went the same way."""
+    if line.symbol.removesuffix(TAG) != "EWU":
+        raise ValueError(f"{line.symbol} is not held")
+    return bars
 
 
 def test_a_strategys_unexplained_jump_is_named_and_waits_until_its_true_move_is_on_record(
@@ -76,8 +92,9 @@ def test_a_strategys_unexplained_jump_is_named_and_waits_until_its_true_move_is_
     desk's record as the market's own that day, at that close, it passes; on another day or at
     another close it does not. A jump of ten times in a second fund is named with the first, and the
     board's told words carry each, in full. One before its judged years is refused too."""
-    closes = np.full((600, 10), 10_000, dtype=np.int64)
-    closes[400:, 3] = 5_050
+    tick = (np.arange(600) + 1) % 2  #: a cent each session, so no made-up fund stands still
+    closes = 10_000 + tick[:, None] + np.zeros((1, 10), dtype=np.int64)
+    closes[400:, 3] = 5_050 + np.arange(400, 600) % 2
     days = tuple(date(2020, 1, 1) + timedelta(days=d) for d in range(600))
     judge_strategies.register("held", closes, np.zeros_like(closes), days=days)
     h, marks = Holdings("held", closes, days), {"refused": 0.0}
@@ -96,9 +113,9 @@ def test_a_strategys_unexplained_jump_is_named_and_waits_until_its_true_move_is_
     for moved, close, passes in (*right, *wrong):  #: 1.98: the price before the fall
         told = {"EWU": {days[moved]: close}}
         monkeypatch.setattr(judge_rung_command, "confirmed", lambda fund, t=told: t.get(fund, {}))
-        judge_rung_command.check(lambda _: traded, [ewu])
+        judge_rung_command.check(lambda line: only_ewu(line, traded), [ewu])
         assert judge_rung_command.holdings(h, marks) is passes, (moved, close)
-    closes[500:, 0] = 100_000
+    closes[500:, 0] = 100_000 + np.arange(500, 600) % 2
     judge_strategies.register("held", closes, np.zeros_like(closes), days=days)
     both = judge_rung_command.refused(h)
     assert [x.line for x in both] == ["VTI-ADJUSTED", "EWU-ADJUSTED"]
@@ -125,7 +142,7 @@ def test_a_jump_or_a_dead_year_before_the_judged_years_is_refused_as_one_inside_
             whole = "held" + judge_strategies.ALL_HISTORY
             judge_strategies.register(whole, closes, held, days=days)
             h = Holdings("held", closes[600:], days[600:])
-            assert judge_rung_command.holdings(h, {"refused": 0.0}) is (by != "command")
+            assert judge_rung_command.holdings(h, {"refused": 0.0}) is (by == "")
             assert judge_rung_alive.holdings(h, {"sessions": 252.0}) is (by != "alive")
     finally:
         judge_strategies.REGISTERED.clear()
