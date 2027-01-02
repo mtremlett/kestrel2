@@ -25,6 +25,7 @@ class Standing:
     fall: Decimal = Decimal(0)  #: pounds the book stands below its highest point (0 at it)
     restart: Restart | None = None  #: once a fall stopped buying, the restart rule's record
     resumed: Resumed | None = None  #: once buying began again after a fall, since when
+    sale_fall: Decimal | None = None  #: while his release is unread, what the sale is asked on
 
     def __post_init__(self) -> None:
         if min(self.day_loss, self.week_loss, self.fall) < 0 or self.new_lines < 0:
@@ -107,9 +108,11 @@ SALE_FALL = Decimal("0.25")
 def sale_due(standing: Standing, capital: Decimal) -> str | None:
     """Whether the book has fallen a quarter of its capital below its highest point, so that
     every holding is to be sold, in words, or None while it is nearer the high."""
-    if standing.fall >= capital * SALE_FALL:
+    other = getattr(standing, "sale_fall", None)
+    fall = standing.fall if other is None else other
+    if fall >= capital * SALE_FALL:
         return (
-            f"the whole-book sale: {standing.fall} pounds below the book's highest, "
+            f"the whole-book sale: {fall} pounds below the book's highest, "
             f"{SALE_FALL:.0%} of the capital of {capital} ({capital * SALE_FALL} pounds)"
         )
     return None

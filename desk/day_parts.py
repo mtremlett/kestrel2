@@ -27,6 +27,7 @@ from desk.trend import INDEX, TREND_SESSIONS
 
 RECORDS = "records.csv"
 FALL_RELEASE = "fall_release.txt"  #: his word, one ISO date: the fall counts from that day on
+FALL_READ = "fall_release_read.txt"  #: the desk's own: the release it last read
 FALL_CAUSE = "fall_cause.txt"  #: one line, his hand: the day of a big fall, then why it fell
 FALL_SIGNED = "fall_signed.txt"  #: his hand, one ISO date: the day he signs after a second fall
 #: the S&P 500 by venue and fund, the first that can be read: New York's, else the one in pounds
@@ -213,6 +214,8 @@ def _alert(root: Path, day: date, settings: Settings, tell: book.Tell | None) ->
         words.append(f"DRAWDOWN ALERT: the day's loss limit cannot be judged: {why}.")
     if any(words) and tell is not None:
         tell(f"drawdown {day}", " ".join(filter(None, words)))
+    if isinstance(unread := _since(root, day), str) and tell is not None:
+        tell(f"release unread {day}", f"HIS RELEASE IS UNREAD, so buys wait: {unread}")
 
 
 def _barred(d: Decision) -> book.Sent:
@@ -327,7 +330,12 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
     }
     lost, week = max(lost, Decimal(0)), max(week, Decimal(0))
     stands = Standing(lost, week, len(bought), _fall(root, day, kept, zoo, made))
-    return stands if zoo else replace(stands, resumed=_resumed(root, day, kept, made))
+    if zoo:
+        return stands
+    if isinstance(_since(root, day), str):  #: RB-1296: no bad file sells on the fall of all time
+        total, peak, *_ = _ran(root, day, kept, made, read_last=True)
+        stands = replace(stands, sale_fall=peak - total)
+    return replace(stands, resumed=_resumed(root, day, kept, made))
 
 
 def _since(root: Path, day: date) -> date | str:
@@ -335,13 +343,28 @@ def _since(root: Path, day: date) -> date | str:
     that cannot be read is named, in words, never guessed."""
     file = root / FALL_RELEASE
     if not file.exists():
-        return date.min
+        return _keep_read(root, date.min)
     try:
         text = file.read_text("utf-8-sig").strip()  # bounded: one date, his hand
         since = date.fromisoformat(text) if text else date.min
     except (OSError, ValueError) as e:  #: said in the answer of every buy it refuses
         return f"{FALL_RELEASE} must hold one ISO date: {e}"
-    return since if since <= day else date.min  # a release not yet given lifts nothing
+    #: a release not yet given lifts nothing
+    return _keep_read(root, since if since <= day else date.min)
+
+
+def _last_read(root: Path) -> date:
+    """The release the desk last read (FALL_READ); any day if none, or the last was withdrawn."""
+    file = root / FALL_READ
+    text = file.read_text("utf-8").strip() if file.exists() else ""  # bounded: one date
+    return date.fromisoformat(text) if text else date.min
+
+
+def _keep_read(root: Path, since: date) -> date:
+    """The release as just read, kept beside the records: none empties what was kept."""
+    if since != _last_read(root):
+        (root / FALL_READ).write_text("" if since == date.min else f"{since}\n", "utf-8")
+    return since
 
 
 def _resumed(
@@ -375,6 +398,7 @@ def _ran(
     kept: Sequence[Record],
     made: Mapping[date, Decimal],
     room: Settings | None = None,
+    read_last: bool = False,
 ) -> Fell:
     """The desk's own records summed since his release, and under a room EVERY BIG FALL of all its
     records, oldest first: the first and the last day they stood at or past the fall limit
@@ -383,7 +407,9 @@ def _ran(
     Carried on from yesterday's records (_summed); old ones are split by the trips (made), so
     summed afresh."""
     none, released = Decimal(0), _since(root, day)
-    since = date.min if isinstance(released, str) else released  #: unread lifts nothing
+    #: unread lifts nothing, save for the sale's question (standing)
+    unread = _last_read(root) if read_last else date.min
+    since = unread if isinstance(released, str) else released
     limit = (room.capital, room.peak_fall) if room else None
 
     def more(run: Fell, new: Sequence[Record]) -> Fell:
