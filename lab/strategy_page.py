@@ -25,6 +25,7 @@ from lab import (
     card_board,
     death_watch,
     judge_board,
+    judge_counted,
     judge_facts,
     judge_final,
     judge_results,
@@ -36,14 +37,16 @@ from lab.verdict_parts import _keep
 PAGE = judge_results.RESULTS.with_name("strategies.md")
 
 
-def _verdict(row: Mapping[str, Any] | None) -> str:
-    """The last verdict and the rungs failed on, in the words of the ladder's table."""
+def _verdict(row: Mapping[str, Any] | None, ladder: judge_counted.Standing) -> str:
+    """The last verdict and the rungs failed on, in the words and doubt of the ladder's table."""
     if row is None:
         return "not judged yet"
     failed = [judge_results._rung(n, a) for n, a in row["rungs"].items() if not a[0]]
+    said = judge_results._verdict(row).upper()
+    if doubt := judge_results._doubt(row, ladder):
+        said = f"UNVALIDATED, answered {said} then: {doubt}"
     return (
-        f"{judge_results._verdict(row).upper()}; FAILED ON {', '.join(failed) or 'no rung'}"
-        f"; judged {str(row['judged'])[:10]}"
+        f"{said}; FAILED ON {', '.join(failed) or 'no rung'}" f"; judged {str(row['judged'])[:10]}"
     )
 
 
@@ -129,6 +132,7 @@ def main(env: Mapping[str, str]) -> int:
     """Write the page; a kept file that cannot be read stops it, by name."""
     data = Path(env["KESTREL2_DATA"])
     answers = judge_results.newest(data)
+    ladder = judge_counted.standing(data)
     handed = ticket_answers.handed(data / ROOT)
     held = {ticket.strategy for ticket in handed.tickets}
     file = data / ROOT / death_watch.DEATH_STOPS
@@ -148,7 +152,7 @@ def main(env: Mapping[str, str]) -> int:
         fits = "not known"
         if places is not None:
             fits = ", ".join(kind for kind, placed in places.items() if name in placed) or "none"
-        told = f"{state}; {_verdict(answers.get(name))}{gone}"
+        told = f"{state}; {_verdict(answers.get(name), ladder)}{gone}"
         lines.append(f"- {name}: {told}; {paper[name]}; best five in: {fits}")
     tickets = f"of the close of {handed.day}" if handed.day else "none written"
     head = [
