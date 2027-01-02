@@ -1,0 +1,47 @@
+card = "../kaufman/kaufman_drf_oscillator.toml"
+card_sha256 = "06a60b3c4634bae082b278a888b80113ef7b80803f76dcc3456af8998ed4a5cc"
+# The A/D Oscillator of Waters and Williams as Kaufman prints it, PDF pages 376 and 377. A day's
+# raw figure is its high less its open, plus its close less its low, over twice its high less its
+# low; the smoothed figure moves 0.30 of the way to the raw one each day; bands of 70 and 30.
+# "Sell when the DRF (or smoothed DRF) penetrates into the overbought zone", and the buy is the
+# mirror in the oversold one, on the open of the next day. All three numbers are his; he says the
+# 0.30 was "selected arbitrarily". Ours: it is a crossing, so exactly 0.30 or 0.70 is not past it,
+# and one already past on the first day is no crossing; the smoothing begins as the first raw
+# figure; a day of one price has no figure and is passed over; SPY, for his table is soybean
+# futures; long or cash; prices as traded; no stop but the exit. One setting, one counted try.
+variant = "our SPY form of the smoothed Daily Raw Figure, in under 30, out over 70, next open"
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "raw_figure_crosses_under"
+exit = "raw_figure_crosses_over"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { smooth = 30, level = 30 }, exit = { smooth = 30, level = 70 } }
+
+# a case's bars are [open, high, low, close, volume]
+
+[[cases]] # ours: from 1, four days of 0 buy on day 5; days of 1 sell on day 8
+bars = [[95,105,95,105,1000], [105,105,95,95,1000], [105,105,95,95,1000],
+    [105,105,95,95,1000], [105,105,95,95,1000], [95,105,95,105,1000],
+    [95,105,95,105,1000], [95,105,95,105,1000], [95,105,95,105,1000]]
+wants = [0, 0, 0, 0, 1, 1, 1, 0, 0]
+
+[[cases]] # ours: 0.425 then 0 makes 0.2975, which buys
+bars = [[101,105,95,99.5,1000], [105,105,95,95,1000]]
+wants = [0, 1]
+
+[[cases]] # ours: 0.43 then 0 makes 0.301, which does not
+bars = [[101,105,95,99.6,1000], [105,105,95,95,1000]]
+wants = [0, 0]
+
+[[cases]] # ours: in, then climbing to just under 0.70 holds
+bars = [[101,105,95,99.5,1000], [105,105,95,95,1000], [95,105,95,105,1000],
+    [101,105,95,104.7,1000], [95,105,95,105,1000]]
+wants = [0, 1, 1, 1, 1]
+
+[[cases]] # ours: in, then climbing to just over 0.70 sells
+bars = [[101,105,95,99.5,1000], [105,105,95,95,1000], [95,105,95,105,1000],
+    [100,105,95,104.4,1000], [95,105,95,105,1000]]
+wants = [0, 1, 1, 1, 0]
