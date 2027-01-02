@@ -1,0 +1,13 @@
+- [ ] **SPY bought at the close of an outside day that ends over the day before's high, and sold three closes later, becomes a ladder row** Part of RB-1267, his order O949; the plan page's order of work, item 4, library rows, coded and unit-tested only. It can start now. Called by: lab.card_rows
+  Must be true: Arnold's rule of 1984 as Kaufman tells it, page 164 of the PDF: "Buy on the close of an outside day if the close is above the prior high", "place a stop-loss just below the low of the outside day", "Close out the position on the close three days after entry". An outside day has a higher high and a lower low than the day before; one that only meets either is not one. Ours, and the row says so: SPY, for he names currencies, metals and financials; long or cash; prices as traded; and the stop is judged at the close, a close under that low selling there, where he rests it inside the day. A second outside day while held changes nothing. Kaufman says the rule has not worked since the mid-1980s, and the row says that too; his reversed rule is another bet, not coded here. One setting, one counted try. Near kin on main: g2148, two outside days running.
+  The sheet kaufman/kaufman_outside_day_close.toml, its digest 1178ecedbad38fdf8e6f2a4fd912a79de9e7dc841e79e8568a4c9f5a76784b35, read against its page on 2 Jan 2027 and found faithful. It is outside this repository, so all a builder needs is here. On main: under_entry_low as the stop, no_filter. New, in one file of parts found by itself once registered: the entry, and an exit after n days held.
+  The row lands with its known-answer cases. Its ladder answer waits for the hold of O953 to be lifted and a seat to freeze the row. The builder starts no ladder run, reads no result, and changes no rung, mark or ladder rule.
+  Seen failing: 2 Jan 2027, on main: no row of this sheet exists, so the named test fails saying so.
+  Measured on main: 0 of its rows stand at b4562181b.
+  Done when: the test works these by hand: after a day of 11 and 10, one of 12 and 9.5 closing at 11.5 buys and is sold three closes later; a close of 11, or a low of 10, buys nothing; a later close of 9.4 sells at once and one of 9.5 does not.
+  {id: library-outside-day-close-row; outcome: ag; goal: AG; files: lab/block_own_outside_close.py, lab/cards/kaufman_outside_day_close.toml, manifest/library.toml, tests/unit/test_lab_row_library_outside_day.py; evidence: his-2027-01-01; check: tests/unit/test_lab_row_library_outside_day.py::test_spy_is_bought_on_an_outside_day_closing_over_the_old_high_and_sold_three_days_on;
+      row: RB-1267;
+      priority: normal;
+      risk: code;
+      size: M;
+      model: sonnet}
