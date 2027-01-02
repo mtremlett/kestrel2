@@ -275,7 +275,8 @@ DEATH_LINES_FILE = "death_lines.json"
 @dataclass(frozen=True)
 class Board:
     """A strategy's four death lines, each carrying the day it was written, its tickets' fall line,
-    None until made, and its predicted range, None where none was made with the lines."""
+    None until made, its predicted range, None where none was made with the lines, and its
+    tickets' range at one share a line, None until made."""
 
     fall: Deaths
     cost: CostLine
@@ -283,6 +284,7 @@ class Board:
     index: IndexLine
     ticket: Deaths | None = None
     range: Range | None = None
+    ticket_range: Range | None = None
 
 
 def _stored(board: Board) -> dict[str, dict[str, object]]:
@@ -324,16 +326,23 @@ def kept(folder: Path, strategy: str) -> Board | None:
         _line(IndexLine, data["index"]),
         _line(Deaths, data["ticket"]) if "ticket" in data else None,
         _line(Range, data["range"]) if "range" in data else None,
+        _line(Range, data["ticket_range"]) if "ticket_range" in data else None,
     )
 
 
-def keep_ticket(folder: Path, strategy: str, line: Deaths) -> None:
-    """Keep the tickets' fall line beside the strategy's four, once: one kept is never
-    replaced."""
+def keep_ticket(folder: Path, strategy: str, line: Deaths | None, span: Range | None) -> None:
+    """Keep the tickets' fall line and range beside the strategy's four, each once: one kept is
+    never replaced, and one not made is not written."""
     path = folder / DEATH_LINES_FILE
     everything = _read(path)
-    if "ticket" not in everything[strategy]:
-        everything[strategy]["ticket"] = {**asdict(line), "written": line.written.isoformat()}
+    mine = everything[strategy]
+    new = {
+        name: {**asdict(made), "written": made.written.isoformat()}
+        for name, made in (("ticket", line), ("ticket_range", span))
+        if made is not None and name not in mine
+    }
+    if new:
+        mine.update(new)
         _keep(path, json.dumps(everything, indent=1, sort_keys=True))
 
 
