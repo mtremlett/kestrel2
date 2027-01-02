@@ -152,7 +152,7 @@ def _no_trade(live: Path) -> str:
     traded, counted and the first few named with their dates; told, never a failure."""
     file = bars.files(live)[DAILY]
     sql = (
-        "SELECT symbol, at, source FROM (SELECT venue, symbol, at, source, volume,"
+        "SELECT venue, symbol, at, source FROM (SELECT venue, symbol, at, source, volume,"
         " lag(volume) OVER line AS before, lead(volume) OVER line AS after FROM bar WHERE span = ?"
         " WINDOW line AS (PARTITION BY venue, symbol ORDER BY at))"
         " WHERE volume = 0 AND before > 0 AND after > 0 ORDER BY symbol, venue, at"
@@ -161,8 +161,8 @@ def _no_trade(live: Path) -> str:
     with closing(sqlite3.connect(f"{file.as_uri()}?mode=ro", uri=True, timeout=bars.WAIT)) as db:
         found = [
             f"{symbol} {date.fromordinal(at)}"
-            for symbol, at, source in db.execute(sql, (DAILY,))
-            if source not in brokers
+            for venue, symbol, at, source in db.execute(sql, (DAILY,))
+            if source not in brokers and venue in venues.RULES  # no closing time: left out
         ]
     if not found:
         return ""
@@ -180,9 +180,9 @@ def report(live: Path, now: datetime) -> tuple[str, bool]:
         notes = {}  # the fill has not run: every short cell reads 'not asked'
     cells, empty, short = 0, 0, defaultdict[tuple[str, str], dict[str, Finding]](dict)
     apart: dict[str, str] = {}
-    held = _held(live)
+    held = [row for row in _held(live) if row[0] != venues.NONSTOP]  # no closing time: left out
     for venue, symbol, span in held:
-        if venue not in venues.RULES:
+        if not venues.known(venue):
             apart[symbol] = f"no calendar for venue {venue}"
             continue
         cells += 1

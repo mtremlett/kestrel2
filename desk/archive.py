@@ -26,7 +26,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
-from desk import store
+from desk import store, venues
 from desk.bars import EPOCH, Five, writing
 from desk.bars import daily as held_days
 from desk.lines import TAG, Line
@@ -34,7 +34,7 @@ from desk.spans import SPANS, Timed
 from desk.store import Bar, Refused
 
 SOURCE = "https://query1.finance.yahoo.com/v8/finance/chart/"
-SUFFIX = {"LSE": ".L", "US": ""}  #: the archive's name for a line is its symbol and this
+SUFFIX = {"LSE": ".L", "US": "", venues.NONSTOP: ""}  #: the archive's name: its symbol and this
 PENCE = {"GBP": "GBp"}  #: the archive's name for a hundredth of a currency
 SINCE = date(2000, 1, 1)  #: the deep daily history begins here, within the calendar
 #: The first session of SPY, the reference series (R-RUNGS-5): the archive holds it from here,
@@ -424,7 +424,7 @@ def keep_reference(
     A line the keeper also judges (only_new) is given the days it holds none for: its held days
     are the keeper's, and are not restated here by another path (R-RUNNER-341)."""
     faults: list[store.Fault] = []
-    weekdays = {bar.day for bar in bars if bar.day.weekday() < 5}
+    weekdays = {bar.day for bar in bars if venues.trades_weekday(line.venue, bar.day)}
     sound = []
     for bar in store._once(bars, faults):  # noqa: SLF001  # the store's own cleaning, not copied
         entered = store._entered(line, bar, weekdays, faults)  # noqa: SLF001  # the store's own cleaning, not copied
