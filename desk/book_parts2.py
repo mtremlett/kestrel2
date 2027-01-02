@@ -178,7 +178,8 @@ def at_risk(
     """THE POUNDS AT RISK OF EACH LINE THE DESK HOLDS, for a buy's open-risk cap (orders.gate,
     O236 (d)): held is the desk's shares (book.side), each line's at risk the sum over its buys
     (_over_buys), and never under all its shares x (the price of the desk's newest buy of it - the
-    stop kept for that buy; none kept, nothing under it), in pounds (_fx). None for a sale, which adds none, for the zoo's and the incubation's
+    stop kept for that buy; none kept, nothing under it), in pounds (_fx).
+    None for a sale, which adds none, for the zoo's and the incubation's
     buys: each side its own room (his 22 Nov ruling), the cap is the desk's own book's; and for
     the holding's own buys (full_pounds), which the cap never sizes or refuses (his 29 Dec). A
     line whose newest buy is the holding's is left out: its shares are no other buy's risk."""
