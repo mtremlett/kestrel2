@@ -12,3 +12,4 @@
 "lab/block_own_over_band.py" = "Kaufman's buy over a Bollinger band, in a file of its own: a close over the average of the last n closes by more than z of their standard deviations"
 "lab/block_own_ahead_of_crowd.py" = "Kaufman's trend difference, in a file of its own: a buy while the 8 day average less the 18 day one is over that difference's average to yesterday, a sale while under"
 "lab/block_own_woodshedder.py" = "Woodshedder's rule as Kaufman prints it, in a file of its own: a buy as the short change has been under the long one for a run of days, a sale as it has been over"
+"lab/block_own_raw_figure.py" = "The A/D Oscillator of Waters and Williams as Kaufman prints it, in a file of its own: a buy as the smoothed Daily Raw Figure crosses under a level, a sale as it crosses over"
