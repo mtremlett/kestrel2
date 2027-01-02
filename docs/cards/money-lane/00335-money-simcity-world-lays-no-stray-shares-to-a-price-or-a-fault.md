@@ -1,4 +1,4 @@
-- [ ] **URGENT A rehearsed day never lays shares nobody planted to a rejected order, a price or a rate** Root-blocker row RB-1272.
+- [x] **URGENT A rehearsed day never lays shares nobody planted to a rejected order, a price or a rate** Root-blocker row RB-1272.
   Why: the night still excuses such shares in two ways, and its verdict is what says the desk is safe to trade. Shares taken into the book as a stranger's are laid to the fault of that line's order as soon as another line, one the desk took nothing in on, differs too; alone they are told. And a scenario that only moves prices, or takes a rate away, counts as having touched every such line, so stray shares on any of them are laid to it.
   Must be true:
   - each line is judged by itself: its shares differ where the book and the broker do not hold the same, or where the desk took in a stranger's that day. Only a scenario that changed the line's shares at the broker before the day ran explains that;
