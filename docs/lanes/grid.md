@@ -48,26 +48,12 @@ the catalogue; the data-version memo is keyed by line and end, guarded by the ba
 key leaves out files that reach the rung; the default pass is the declared universe, matched by
 full `Line`; a pass's time is a field on `Pass`. Git has the full entries.
 
-### 2026-11-21 — the week's failing cells: ask the runner for fresh code, not a guard in the sweep
+### 2026-11-21 to 23 — the week's failing cells, and variants as cells (folded; #1555 to #2021)
 
-2,810 cells failed each hourly pass because the week's clone ran pre-#1210 code on a store the nightly refresh had
-rewritten in the new format. Options: (a) make `lab/sweep.py` refuse a store newer than its code, (b) have the runner
-update the week's clone before each pass, (c) wait. **Decided (b)**, as R-GRID-8: the code a pass runs is the runner's to
-supply, and (a) would guard a symptom; (c) loses days. The grid-week wait is 2026-11-28 (seven unbroken days from the restart).
-
-### 2026-11-22 — variants run as cells; the transfer study stays on the five
-
-R-RUNNER-362: `sweep.cells()` now adds a cell per variant of each rule declaring the line (`desk.strategy.VARIANTS` joins the
-rule book; a variant named like an existing rule is refused). Question: should `transfer=True` include the variants?
-Options: (a) include them; (b) keep transfer on the published five. **Decided (b)**: the request says the fast grid stays on
-the published five and transfer is on STRATEGIES; variants go through the desk engine unchanged (no edit to `lab/cell.py`).
-
-### 2026-11-22 and 23 — the week's failing cells and its wait (folded; #1555 to #2021)
-
-The 2,810 failing cells came from the week's stale clone and from `.faults` notes swept as tickers:
-`held()` skips the notes (#1612, #2021), not deletes them. A raising pass is logged and the week
-carries on (#1562). No stale-clone guard in `lab/`: the runner updates the clone. The wait stayed
-2026-11-28, each time recommended on his "always go with recommended". Git has the full entries.
+The week's stale clone and `.faults` notes swept as tickers failed 2,810 cells. The code a pass runs
+is the runner's to update (no stale-clone guard in `lab/`); `held()` skips the notes, never deletes
+them; a raising pass is logged and the week carries on. The wait stayed 2026-11-28 (his "always go
+with recommended"). Variants run as cells; the transfer study stays on the five (R-RUNNER-362).
 
 ### 2026-11-23 to 27 — catalogue rows as rules, and what the chain takes (folded; #2104 to #2247)
 
@@ -798,3 +784,13 @@ is nothing; one too close to call is refused. The wave takes a sparse neighbourh
 first; each call starts past the file last reached, so a refused file holds none back.
 Target: no grind job ended by hand for the ladder; read on 9 January, else the stretch comes out.
 grid-week restart, 1 and 2 Jan (his "always go with recommended"): none, job removed 27 Dec.
+
+### 2027-01-02 - a result for earlier prices is passed over; hyphen names not yet (RB-1299)
+A file headed as the grind heads one, for other prices, is said and left as it is: the grind sets it
+by when it next searches the line. Options: move it here (a second copy of the grind's job); refuse
+it (the red end). With no bars read it cannot be told, so it is still refused.
+Found, not fixed: hyphen names (`search_waves.kept_files` splits them). Mending it is that file's
+third fix in ten changes, and a lane may not write the pattern: a seat records it first. The mend:
+the last part is the frame only if it is in `history_bars.READS`; the rest is the symbol.
+grid-week restart, his words "always go with recommended": none made, the job was removed on 22 Dec
+("yes remove it"), so nothing is left to restart; the date in PLAN is not this lane's to change.
