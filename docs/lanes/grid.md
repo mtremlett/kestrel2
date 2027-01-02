@@ -797,3 +797,4 @@ paying `grid_search.LEG`. Chosen: no sale is charged for a holding still open at
 charging one never made). Each part's own drop-one test stays before costs, as the card says.
 Files kept earlier were judged before costs: `grid_walk told` counts them rather than call them
 after costs. grid-week's restart ("always go with recommended"): nothing left to restart (above).
+1 Jan, daily line: grid-week restart ("always go with recommended"): none to do (27 Dec).

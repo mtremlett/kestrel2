@@ -311,7 +311,7 @@ def test_the_grind_command_walks_his_four_hour_bars_beside_the_day_and_the_hour(
 
 
 def test_the_grind_day_line_counts_its_finds_among_the_lines_it_searched(tmp_path: Path) -> None:
-    """Part of RB-829: the day line names its finds, each line on which some setting under one
+    """Part of RB-829: the day line counts the lines on which some setting under one
     of his stops earned above nothing a year after costs, counted from the kept rows."""
     from lab import grid_search, grind
 
@@ -323,7 +323,7 @@ def test_the_grind_day_line_counts_its_finds_among_the_lines_it_searched(tmp_pat
         file = tmp_path / f"ema_cross-{line.venue}-{line.symbol}.jsonl"
         rows = grid_search.search("ema_cross", walks[line], (), file, 0).rows
         found += any(r.yearly is not None and r.yearly > 0 for r in rows)
-    words = f"{found} finds earning above nothing after costs"
+    words = f"{found} lines with a setting earning above nothing after costs"
     assert found > 0 and words in said, said
     again = grind.run("ema_cross", SETTINGS, lines, lambda ln: walks[ln], tmp_path, most=9)
     assert words in again, again
