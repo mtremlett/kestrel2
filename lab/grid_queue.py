@@ -44,7 +44,6 @@ from lab.plateau import Setting, Value
 
 #: The waiting list's file name in the data folder.
 WAITING_FILE = "ladder_waiting.jsonl"
-RISEN = "risen"  #: ends a line that takes the place of its find's lines before it
 ASIDE = "stale"  #: the folder inside the grind's for files of prices since changed
 
 
@@ -87,7 +86,7 @@ def _put(path: Path, new: Sequence[Entry], least: int = 0) -> None:
     for name, counts in held.items():
         if min(counts) < least:
             counts[:] = [max(least, *counts)]
-            rows.append([*_row_of(replace(name, tries=counts[0])), RISEN])
+            rows.append([*_row_of(replace(name, tries=counts[0])), True])  # risen
     for entry in new:
         counts = held.setdefault(replace(entry, tries=0), [])
         count = max(entry.tries, least)
@@ -108,7 +107,7 @@ def _held(path: Path) -> dict[Entry, list[int]]:
             for row in map(json.loads, kept):
                 entry = _entry(row[:6])
                 counts = held.setdefault(replace(entry, tries=0), [])
-                if row[6:] == [RISEN]:
+                if row[6:]:  # a risen line ends in true
                     counts.clear()
                 counts.append(entry.tries)
     return held
