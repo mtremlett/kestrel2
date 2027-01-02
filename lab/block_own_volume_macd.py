@@ -13,8 +13,8 @@ from decimal import Decimal
 from functools import partial
 
 from desk.store import Bar
+from desk.strategy_parts import _Exponential
 from lab.block_base import DAYS_RANGE, Block, Kind, Spot
-from lab.block_own_macd_signal import _Average
 
 TIE = Decimal("0.000000001")  #: a gap smaller than this either way is equal
 
@@ -33,7 +33,7 @@ class VolumeMacdCross(Block):
     def __init__(self, fast: int, slow: int, signal: int, under: bool = False) -> None:
         self._fast: deque[tuple[Decimal, Decimal]] = deque(maxlen=fast)
         self._slow: deque[tuple[Decimal, Decimal]] = deque(maxlen=slow)
-        self._signal = _Average(signal)
+        self._signal = _Exponential(signal)
         self._side = -1 if under else 1
         self._last: int | None = None  #: the side last strictly on, 0 never yet, None not known
 
@@ -45,7 +45,7 @@ class VolumeMacdCross(Block):
         fast, slow = _weighted(self._fast), _weighted(self._slow)
         if fast is None or slow is None:
             return False
-        signal = self._signal.see(fast - slow)
+        signal = self._signal.add(fast - slow)
         if signal is None:
             return False
         gap = fast - slow - signal
