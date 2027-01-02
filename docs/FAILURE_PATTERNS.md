@@ -23,7 +23,7 @@ is never fixed. The predecessor carried 2,221. → *Caught by:* a guard forbids 
 **5. The test that reads the live desk.** A test passes on the operator's machine because it
 reads his real data or broker, or runs his PC's own tools (mypy 2.3.0 for the pinned 1.14.1, #2233).
 → *Caught by:* a guard on machine paths; `test_the_check_runs_the_pinned_tools`; GitHub runs it with none of it.
-Twin: `lab/ladder_pool.py` forked on GitHub, spawned on the PC (I11): `test_the_pool_starts_its_workers_one_way_on_every_machine`.
+Twin: the old ladder's worker pool forked on GitHub, spawned on the PC (I11); deleted 2 Jan (RB-1305).
 
 **6. The second version of a file.** `_v2`, `_new`, `_fixed`, or a file named after the
 session that wrote it. The predecessor had 1,218 session-named test files. → *Caught by:* a guard on file names. Git is the archive.
@@ -89,7 +89,7 @@ halt on a lane's second `fix` to a file within ten landed changes; `tests/unit/t
 counts, keeps tapes and writes the table; no rung had a golden verdict pinned, so nothing showed a
 drift until a reviewer read the code. → *Caught by:* the rung registry, the module split, the churn
 guard. Twins: `lab/ladder_sets.py` (#1992, 9db3dee8, #2218), 'stopped part-way' reached the table as
-text (→ a typed `Stopped`, `lab/ladder_pool.py`, O95 I5); `lab/verdict.py` (#2491, I3b, I7), one rule
+text (→ a typed `Stopped`, gone with the worker pool, O95 I5); `lab/verdict.py` (#2491, I3b, I7), one rule
 rewritten per kind of row, each short a gate (→ one `verdict.answered`; #3443, #3458 no trades read as an answer: `test_a_trial_under_two_trades_is_thin_never_a_shuffled_fail`, `test_a_long_only_breakout_with_no_down_day_trades_is_judged_on_its_up_days`; `lab/stress.py` alike, an untested episode read as survived, #2254 hid in a PASS, #3419 the gap alone a PASS: `test_an_episode_the_rule_was_not_shown_able_to_trade_through_is_untested`; its bar a gap can breach: `test_the_gap_limit_is_capital_over_holdings_so_a_gap_past_a_lines_share_fails`, a gap alone over the limit FAILs, #3533); `lab/rung_regimes.py` alike (#2278 a tradeless half, #3458 the weather traded, #3563 each half's raw answer, so a true t=3 edge failed 192 of 300 runs): → each half through `verdict.graded`, its DOUBT counted in the row's one answer (#3518, rungs-declared-one-answer), `test_a_true_edge_whose_halves_are_each_short_of_two_errors_is_doubt_never_fail`; `lab/folds.py` (#2488, #2518),
 a hole and an unrated day in one pre-flight (→ it reads holes only; a test plants both on one line);
 `lab/market.py` and `lab/ladder_preflight.py` (#405, #2613, #2741, #2778), its pre-flight counted holes from a line's first held bar, the cell

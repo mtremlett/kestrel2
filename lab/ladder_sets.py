@@ -19,7 +19,6 @@ from desk import messenger
 from lab import (
     folds,
     intraday,
-    ladder_pool,
     ladder_set_epon,
     ladder_set_simple,
 )
@@ -73,8 +72,8 @@ def main(
     door: Callable[[Mapping[str, str]], messenger.Post] = messenger.telegram,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> int:
-    """The set `argv` names in `SETS`, judged and said. The sets run on the pool (R-RUNNER-110):
-    every core but two. A finished set is told to his phone by `told`; 1 when it could not be.
+    """The set `argv` names in `SETS`, judged and said, one cell after
+    another. A finished set is told to his phone by `told`; 1 when it could not be.
     A set whose inputs have gaps exits `WAITS`, told on stderr, nothing written."""
     if not env.get("KESTREL2_DATA"):
         sys.exit("ladder: KESTREL2_DATA names no data folder, so the set has no home")
@@ -88,9 +87,6 @@ def main(
     except folds.Gaps as gaps:  #: no table, no phone: the set waits for the store's next fill
         sys.stderr.write(f"ladder: the set waits for the store's next fill: {gaps}{NL}")
         raise SystemExit(WAITS) from None
-    except ladder_pool.Stopped as stopped:  #: the runner's own ask: no table, no phone, not red
-        sys.stdout.write(f"{stopped}{NL}")
-        return 0
     sys.stdout.write(said + NL)
     phone = told(home, said, now(), partial(door, env))
     sys.stdout.write(phone + NL)
