@@ -405,6 +405,8 @@ def _resumed(
     falls = _ran(root, day, kept, made, room)[2] if room else ()
     began = [_bought_again(root, falls[-1][1], day)] if falls and falls[-1][1] > since else []
     began += [since] if since > date.min else []
+    if not began:  #: nothing to size by, so no record is summed: a day's work stays flat
+        return None
     now = sum((_part(r, False, made) for r in kept), Decimal(0))
     pots = (
         Resumed(
@@ -414,7 +416,7 @@ def _resumed(
         )
         for on in began
     )
-    return min(pots, key=part_of_room, default=None)
+    return min(pots, key=part_of_room)
 
 
 def _bought_again(root: Path, fell: date, day: date) -> date:
