@@ -785,12 +785,13 @@ first; each call starts past the file last reached, so a refused file holds none
 Target: no grind job ended by hand for the ladder; read on 9 January, else the stretch comes out.
 grid-week restart, 1 and 2 Jan (his "always go with recommended"): none, job removed 27 Dec.
 
-### 2027-01-02 - a result for earlier prices is passed over; hyphen names not yet (RB-1299)
+### 2027-01-02 - a result for earlier prices is passed over; hyphen names are read whole (RB-1299)
 A file headed as the grind heads one, for other prices, is said and left as it is: the grind sets it
 by when it next searches the line. Options: move it here (a second copy of the grind's job); refuse
 it (the red end). With no bars read it cannot be told, so it is still refused.
-Found, not fixed: hyphen names (`search_waves.kept_files` splits them). Mending it is that file's
-third fix in ten changes, and a lane may not write the pattern: a seat records it first. The mend:
-the last part is the frame only if it is in `history_bars.READS`; the rest is the symbol.
+Seen: an hourly file of a hyphen name (`-US-BF-A-1h`) has four parts, so `kept_files` dropped it
+unsaid. Options: split again in each reader; one reader of the name (chosen, `search_waves.named`,
+used by the judge and the wave's report). A name of four parts on no line is now refused, not dropped.
+For a seat: the third fix here in ten changes, so a failure pattern is owed; a lane may not write it.
 grid-week restart, his words "always go with recommended": none made, the job was removed on 22 Dec
 ("yes remove it"), so nothing is left to restart; the date in PLAN is not this lane's to change.
