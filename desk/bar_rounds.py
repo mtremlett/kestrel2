@@ -328,10 +328,10 @@ def _sent(
 ) -> str:
     """One intraday order put to the broker by the one send path, its chain kept and its answer in
     words; none goes once its market has shut. One the broker has not seen counts in `placed`;
-    past MAX_ORDERS it is carried to the next round. The desk's buy meets the daily one's
-    underlying and correlation caps (day._watch) and, after a big fall, the restart rule (_back);
-    one that cannot be read buys nothing, and a buy the broker has is still asked after. A sale,
-    or the zoo's share, never asks it."""
+    past MAX_ORDERS it is carried to the next round. A buy meets the daily one's underlying and
+    correlation caps (day._watch). After a big fall the desk's buy meets the restart rule
+    (_back); one that cannot be read buys nothing, and a buy the broker has is still asked after.
+    A sale, or the zoo's share, never asks that rule."""
     root, today, oid, venue = desk.root, now.date(), order.order_id, order.line.venue
     machine = d.strategy in intraday.ZOO_RULES
     if not _trading(desk, venue, now):
@@ -340,12 +340,13 @@ def _sent(
     stand = day.standing(root, today, machine)
     caps: tuple[Exposure | None, Mapping[str, tuple[float, ...]] | None] = (None, None)
     again: Restart | str | None = None
-    if not machine and isinstance(order, Order):  #: the daily buy's exposure and moves (Q4)
+    if isinstance(order, Order):  #: a buy's exposure and moves (Q4), the zoo's as the desk's
         caps = day._watch(root, desk.held(today)[0], desk.rates(today), d.symbol)
+    if not machine and isinstance(order, Order):  #: the desk's buy alone waits on the restart
         again = _back(desk, today)
     made = book.intend(root, oid, (d.strategy, d.symbol, today), bar) if new else None
     traded = _traded(desk, today, order) if isinstance(order, Order) else None
-    room = ZOO_DAY if machine else desk.room
+    room = replace(ZOO_DAY, market_capital=desk.room.capital) if machine else desk.room
     unread = f"{oid}: no buy after a big fall, {again}" if isinstance(again, str) else None
     if new and unread:
         sent = book.Sent(oid, 0, unread, Blocker.GATE)
@@ -381,7 +382,7 @@ def _rule_round(
 ) -> list[str]:
     """One rule's orders at the bar latest `at` a moment (default now), each said (_sent), the
     book read afresh. A zoo rule decides on the zoo's lines and buys one share on ZOO_DAY, its
-    total within day._zoo_full's pounds. The desk's own buy says how old its bar's close is."""
+    total within day._zoo_full's pounds. Every buy says how old its bar's close is."""
     root, today, said = desk.root, now.date(), list[str]()
     machine, held = name in intraday.ZOO_RULES, book.positions(desk.root)
     lines = _lines(name, venue)
@@ -397,13 +398,13 @@ def _rule_round(
         order = _order(
             desk, room, d, lines[d.symbol], oid, bars[d.symbol][-1].close, held, bars[d.symbol]
         )
-        if machine and isinstance(order, Order):  #: tiny: one share, never the room
-            order = replace(order, quantity=1)
-            order = day._zoo_full(root, order, desk.rates(today)) or order
-        elif isinstance(order, Order):
+        if isinstance(order, Order):  #: how old its bar's close is, for the gate (zoo alike)
             length = timedelta(minutes=make().span.value)
             age = (at or now) - (bars[d.symbol][-1].start + length)
             order = replace(order, aged=(age, length))
+            if machine:  #: tiny: one share, never the room
+                order = replace(order, quantity=1)
+                order = day._zoo_full(root, order, desk.rates(today)) or order
         if isinstance(order, str):
             said.append(order)
         else:
