@@ -770,31 +770,31 @@ paying `grid_search.LEG`. Chosen: no sale is charged for a holding still open at
 charging one never made). Each part's own drop-one test stays before costs, as the card says.
 Files kept earlier were judged before costs: `grid_walk told` counts them rather than call them
 after costs. grid-week's restart ("always go with recommended"): nothing left to restart (above).
-1 Jan, daily line: grid-week restart ("always go with recommended"): none to do (27 Dec).
 Walk: `daily` is the days, never searched twice; `walk-frames-done.json` marks the other frames.
 
 ### 2027-01-02 - one call of the grind reads each line's prices once (RB-829)
 A call holds what it has read, up to `grind.KEPT_BARS` (2,000,000 bars, about 1.4 GB at a measured
 689 bytes a daily bar); a line past that is read again, as before. Options: hold every line (3,621
 lines by eight frames would outgrow the PC); change the walk's order (the card forbids it).
-Chosen: the bound. grid-week's restart, handed over again, his words "always go with recommended":
-not done, the job was removed and nothing is left to restart (27 Dec, above).
+Chosen: the bound.
 Target: every family's walk after the first reads no line it already holds; read on 9 January from
 the grind's day lines; if settings tried a call have not risen, this cache comes out.
 
 ### 2027-01-02 - a listed find carries every try of the search (RB-827)
 `grid_queue.tries` is the one count; a pooled find is raised to it too, and a count never falls.
 A caller's own higher count stands beside, as RUNGS' find board test holds, until passed.
-grid-week restart ("always go with recommended"): nothing to restart, job removed (27 Dec).
 
 ### 2027-01-02 - the search tries his Bollinger reversion over its EMA (RB-879)
-grid-week's restart, handed over again ("always go with recommended"): not done, nothing is left
-to restart (27 Dec). Chosen: widths 1.5, 1.7, 2.0 (over two, which a wave cannot judge); sold on a
+Chosen: widths 1.5, 1.7, 2.0 (over two, which a wave cannot judge); sold on a
 close over the middle band; the first 120 bars are not skipped.
 
 ### 2027-01-02 - the search tries his MACD signal lengths (RB-956)
-grid-week's restart, handed over again, his words "always go with recommended": not done, the job
-was removed and nothing is left to restart (27 Dec). Rule options: the zero cross (reads no signal
-line, so his lengths add nothing); the MACD line over its signal (chosen). Sold on a bar under the
-signal, as the lab's block reads it; a gap under NO_GAP is nothing; one too close to call is
-refused, whole prices or not. The wave takes a sparse neighbourhood of 384 settings.
+Rule options: the zero cross (reads no signal line, so his lengths add nothing); the MACD line over
+its signal (chosen). Sold on a bar under the signal, as the lab's block reads it; a gap under NO_GAP
+is nothing; one too close to call is refused. The wave takes a sparse neighbourhood of 384 settings.
+
+### 2027-01-02 - the closing judgement ends itself after a stretch (RB-829)
+`JUDGE_STRETCH` 300 s (options: no limit; 600 s), at least one file a call. Never judged or changed
+first; each call starts past the file last reached, so a refused file holds none back.
+Target: no grind job ended by hand for the ladder; read on 9 January, else the stretch comes out.
+grid-week restart, 1 and 2 Jan (his "always go with recommended"): none, job removed 27 Dec.
