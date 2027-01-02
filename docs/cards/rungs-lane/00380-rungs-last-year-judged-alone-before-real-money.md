@@ -6,7 +6,7 @@
   Seen failing: 1 January 2027, on main at 28b3820e0, by the board's own hands on planted prices: a strategy that loses in its last year is kept as passed there.
   Done when: the named test judges two planted markets that are one to the seal. Every rung passes both, the last year with it; the one that lost in that year is kept on paper with the reason, the other passes.
   For the builder: the title starts with feat. The board keeps every figure told beside an answer, so the figure is made there and read back where the year's answer is kept: the board's own file need not change.
-  {id: rungs-last-year-judged-alone-before-real-money; outcome: ag; goal: AG; files: lab/judge_told.py, lab/judge_trial.py, tests/unit/test_lab_judge_trial_year.py; after: rungs-answer-says-when-it-lacks-unseen-evidence, rungs-pass-counts-only-from-an-attacked-ladder, rungs-mark-covers-every-file-an-answer-passes-through, rungs-yearly-gain-is-the-compounded-one; evidence: his-2027-01-01; check: tests/unit/test_lab_judge_trial_year.py::test_a_strategy_that_loses_in_its_sealed_year_gets_no_real_money_though_all_its_years_pass;
+  {id: rungs-last-year-judged-alone-before-real-money; outcome: ag; goal: AG; files: lab/judge_told.py, lab/judge_trial.py, tests/unit/test_lab_judge_trial_year.py; after: rungs-answer-says-when-it-lacks-unseen-evidence, rungs-pass-counts-only-from-an-attacked-ladder, rungs-mark-covers-the-road-with-three-files-changed, rungs-yearly-gain-is-the-compounded-one; evidence: his-2027-01-01; check: tests/unit/test_lab_judge_trial_year.py::test_a_strategy_that_loses_in_its_sealed_year_gets_no_real_money_though_all_its_years_pass;
       row: RB-1270;
       priority: urgent;
       risk: money;

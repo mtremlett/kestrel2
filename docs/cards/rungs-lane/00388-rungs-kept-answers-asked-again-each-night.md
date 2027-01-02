@@ -7,7 +7,7 @@
   Seen failing: 1 January 2027, on main at 4613a32ec: nothing asks a kept answer again.
   Done when: the named test finds one answer the same, then CHANGED once its prices are corrected, ten of fourteen refusals asked and others on another night, one without a verdict always asked, and the kept files the same to the byte.
   For the builder: the title starts with feat. It needs lab.judge_final.final as the card on refusing data rungs leaves it: that is what gives the answers left without a verdict. It needs lab.judge_told.told to keep the digest of the prices, as the card on the ladder's mark leaves it. Call the module judge_replay; its main takes the data folder, the price door and the time.
-  {id: rungs-kept-answers-asked-again-each-night; outcome: ag; goal: AG; files: lab/judge_replay.py, manifest/rungs.toml, tests/unit/test_lab_judge_replay.py; after: rungs-prices-a-data-rung-refuses-give-no-verdict, rungs-mark-covers-every-file-an-answer-passes-through; evidence: his-2027-01-01; check: tests/unit/test_lab_judge_replay.py::test_the_replay_names_each_kept_answer_that_is_not_given_again;
+  {id: rungs-kept-answers-asked-again-each-night; outcome: ag; goal: AG; files: lab/judge_replay.py, manifest/rungs.toml, tests/unit/test_lab_judge_replay.py; after: rungs-prices-a-data-rung-refuses-give-no-verdict, rungs-mark-covers-the-road-with-three-files-changed; evidence: his-2027-01-01; check: tests/unit/test_lab_judge_replay.py::test_the_replay_names_each_kept_answer_that_is_not_given_again;
       row: RB-1270;
       priority: urgent;
       risk: money;
