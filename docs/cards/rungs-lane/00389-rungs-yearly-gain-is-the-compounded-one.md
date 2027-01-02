@@ -7,7 +7,7 @@
   Seen failing: 1 January 2027, on main at 4613a32ec, by the board's own command: the yearly gain told is over three times the growth it makes.
   Done when: the named test reads both commands on one made-up card and on a row kept without its years.
   For the builder: the title starts with feat. The runner cuts the board's row at the words yearly gain: keep them first. The board's file may not grow.
-  {id: rungs-yearly-gain-is-the-compounded-one; outcome: ag; goal: AG; files: lab/judge_board.py, lab/judge_results.py, lab/judge_told.py, tests/unit/test_lab_judge_results.py, tests/unit/test_lab_judge_told_costs.py, tests/unit/test_lab_judge_results_compounded.py; after: rungs-close-decided-card-judged-at-the-next-open-too, rungs-kept-pass-of-an-unproved-ladder-reads-unvalidated; evidence: his-2027-01-01; check: tests/unit/test_lab_judge_results_compounded.py::test_a_gain_a_year_is_told_compounded_in_the_boards_row_and_in_the_results_table;
+  {id: rungs-yearly-gain-is-the-compounded-one; outcome: ag; goal: AG; files: lab/judge_board.py, lab/judge_results.py, lab/judge_told.py, tests/unit/test_lab_judge_results.py, tests/unit/test_lab_judge_told_costs.py, tests/unit/test_lab_judge_results_compounded.py; after: rungs-close-decided-card-judged-at-the-next-open-too, rungs-answer-of-an-unproved-ladder-told-as-unvalidated; evidence: his-2027-01-01; check: tests/unit/test_lab_judge_results_compounded.py::test_a_gain_a_year_is_told_compounded_in_the_boards_row_and_in_the_results_table;
       row: RB-1270;
       priority: urgent;
       risk: money;
