@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 from lab import judge_book, judge_rung
+from lab.universe_parts import SEALED_TO, VAULT
 
 KEPT_COUNTS = Path("judge", "rates.jsonl")  #: the kept counts, under KESTREL2_DATA
 KEPT_ATTACKS = Path("judge", "attacks.jsonl")  #: each run of the attack tests, under KESTREL2_DATA
@@ -176,9 +177,10 @@ def _imports_read(body: Iterable[ast.stmt]) -> list[str]:
 
 
 def digest(paths: Iterable[Path]) -> str:
-    """What the files do, by name, with the costs every rung charges. A part `TELLS` names is left
-    out only while nothing that stays in reads it, a `ROAD` file's call apart, which pulls none in,
-    and an import while nothing that stays in does; anything else a file does moves the mark."""
+    """What the files do, by name, with the costs every rung charges and the sealed year's dates.
+    A part `TELLS` names is left out only while nothing that stays in reads it, a `ROAD` file's
+    call apart, which pulls none in, and an import while nothing that stays in does; anything else
+    a file does moves the mark."""
     files = {path.stem: _unsaid(path) for path in paths}
     out = {(stem, name) for stem in files for name in TELLS.get(stem, ())}
     while True:  #: a part read by one that stays in stays in too, and so does what it reads
@@ -192,7 +194,7 @@ def digest(paths: Iterable[Path]) -> str:
         if not needed:
             break
         out -= needed
-    whole = hashlib.sha256(repr(judge_book.Costs()).encode())
+    whole = hashlib.sha256(repr((judge_book.Costs(), SEALED_TO, VAULT)).encode())
     for stem, body in sorted(kept.items()):
         does = [ast.dump(n) for n in body if not isinstance(n, ast.Import | ast.ImportFrom)]
         whole.update("\n".join((stem, *_imports_read(body), *does, "\0")).encode())

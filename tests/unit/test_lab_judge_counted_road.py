@@ -147,6 +147,9 @@ def test_an_answer_stands_only_on_the_road_it_came_by_and_names_the_prices_it_us
             patch.setattr(judge_counted, "mark", lambda moved=moved: moved)
             missed += [what] if moved == now or judge_trial.on_trial(tmp_path) else []
     assert missed == [], "the ladder was broken and its old answers still bought"
+    with monkeypatch.context() as patch:  #: the seal's date is set in a file the mark is not of
+        patch.setattr(judge_counted, "SEALED_TO", date(2030, 1, 1))
+        assert judge_counted.digest(files) != now, "the sealed year moved and the mark did not"
     board = (LAB / "judge_board.py").read_text(encoding="utf-8")
     told = tmp_path / "judge_board.py"
     told.write_text(board.replace("; yearly gain", "; each year's gain", 1), encoding="utf-8")
