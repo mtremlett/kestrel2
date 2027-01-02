@@ -11,13 +11,14 @@ from pathlib import Path
 from desk import book, book_parts2, intraday, lines, orders, venues
 from desk.book_fills import Side, _Held, _hold, side_of
 from desk.broker import Fill
+from desk.day_zoo import ZOO_DOWN
 
 #: His 27 Dec ruling (RB-1043, orders.PAPER_LINES): from this day the desk may hold twenty lines on
 #: paper. A buy before it is held to the five it was made under.
 TWENTY_FROM = date(2026, 12, 27)
 
-#: Limits no review judges: the record keeps a day's totals alone.
-LIMITS_NOT_JUDGED = "room, open risk, one-market cap, loss limits, risk a trade"
+#: Who ordered a sale the rule did not: its exit is not judged, and it is told as this.
+STOP, GO_FLAT, STAND_DOWN = "its stop", "go flat", "stand-down"
 SAME_DAY = ("stranger", orders.BUYBACK)  #: daily orders named for the day they are sent
 CLOSURE = timedelta(days=14)  #: longer than any market has shut for
 MISTOLD = date(2026, 12, 31)  #: its weekly count took an order's own day for its due day
@@ -29,6 +30,24 @@ Opening = Callable[[str, date], Decimal | None]
 def unread(_symbol: str, _day: date) -> Decimal | None:
     """The opening prices where no bars are given: none known, so a sale needing one is unjudged."""
     return None
+
+
+def limits_unjudged() -> str:
+    """The buy gate's own limits, each word once, less lines held (judged by its cause), and risk
+    a trade: read when the message is made, so a limit added to the gate is named at once."""
+    gate = dict.fromkeys(words for each in orders.BUY_LIMITS.values() for words in each)
+    return ", ".join([*(w for w in gate if w != "lines held"), "risk a trade"])
+
+
+def _who_ordered(order_id: str) -> str | None:
+    """Whose sale an exit is that no rule ordered: its stop, a go flat (any side's) or the
+    stand-down; None for a sale by its rule. Its exit is not judged."""
+    if order_id.endswith("-stop"):
+        return STOP
+    strategy = orders.strategy_of(order_id)
+    if strategy.endswith("goflat"):
+        return GO_FLAT
+    return STAND_DOWN if strategy == ZOO_DOWN else None
 
 
 @dataclass(frozen=True)
@@ -60,26 +79,29 @@ class ReviewLine:
     buy_cost_checked: bool = True  #: False: the price the buy was due at is not known
     sale_cost_checked: bool = True  #: False: the price the sale was due at is not known
     nights: tuple[str, ...] = ()  #: each next-open leg's night, told and never judged
+    exit_by: str | None = None  #: a sale no rule ordered (STOP, GO_FLAT, STAND_DOWN): not judged
 
 
 @dataclass(frozen=True)
 class WeekCounts:
-    """A week of review lines as three counts; no first cause when nothing broke."""
+    """A week of review lines as counts; no first cause when nothing broke."""
 
     kept: int
     broken: int
     first_cause: str | None
     unjudged: int = 0  #: closed, its days or size not kept
     uncosted: int = 0  #: counted, the cost of its buy or its sale not known
+    apart: int = 0  #: closed by a sale no rule ordered, with nothing else broken
 
 
 def week_counts(lines: tuple[ReviewLine, ...]) -> WeekCounts:
-    """Count kept and broken trades and the cause that most often came first (ties: earliest)."""
+    """Count kept, broken and apart trades, and the cause that most often came first."""
     firsts = [line.causes[0] for line in lines if line.broken and line.causes]
     top = max(firsts, key=firsts.count) if firsts else None
     broken = sum(1 for line in lines if line.broken)
+    apart = sum(1 for line in lines if line.exit_by and not line.broken)
     bare = sum(1 for line in lines if not (line.buy_cost_checked and line.sale_cost_checked))
-    return WeekCounts(len(lines) - broken, broken, top, uncosted=bare)
+    return WeekCounts(len(lines) - broken - apart, broken, top, uncosted=bare, apart=apart)
 
 
 def _day_cause(verb: str, ruled: date, actual: date) -> tuple[str, ...]:
@@ -102,10 +124,12 @@ def review(trade: ClosedTrade) -> ReviewLine:
 
 
 def told(line: ReviewLine) -> str:
-    """The review as one plain line to send him: kept, or broken with each cause in order."""
+    """The review as one plain line to send him: kept, or broken with each cause in order. A sale
+    no rule ordered says so, and that its exit is not judged."""
+    by = f"{line.exit_by} sale, exit not judged" if line.exit_by else ""
     if not line.broken:
-        return f"{line.symbol}: rules kept"
-    return f"{line.symbol}: broken - " + ", ".join(line.causes)
+        return f"{line.symbol}: {by}; other rules kept" if by else f"{line.symbol}: rules kept"
+    return f"{line.symbol}: broken - " + ", ".join((*line.causes, by) if by else line.causes)
 
 
 def said(line: ReviewLine | None) -> str:
@@ -119,30 +143,33 @@ def said(line: ReviewLine | None) -> str:
         (False, True): "the buy's cost, ",
         (False, False): "cost, ",
     }[line.buy_cost_checked, line.sale_cost_checked]
-    words = f"{told(line).split(': ', 1)[1]}; not checked: {owed}{LIMITS_NOT_JUDGED}"
+    words = f"{told(line).split(': ', 1)[1]}; not checked: {owed}{limits_unjudged()}"
     return "; ".join((words, *line.nights))
 
 
 def _tally(week: str, counts: WeekCounts) -> str:
-    """The week named, in plain words: kept, broken, the first cause and any it could not judge;
-    "" when none closed."""
+    """The week named, in plain words: kept, broken, apart, the first cause and any it could not
+    judge; "" when none closed."""
     owed = ""
     if counts.unjudged:
         trades = "trade" if counts.unjudged == 1 else "trades"
         owed = f"{counts.unjudged} closed {trades} could not be judged: days and size not known."
-    if counts.kept + counts.broken == 0:
+    if counts.kept + counts.broken + counts.apart == 0:
         return owed
     first, bare = counts.first_cause, counts.uncosted
+    apart = f"; {counts.apart} apart, exit not judged" if counts.apart else ""
     cause = f"; the cause that most often came first: {first}" if first else ""
     cost = f"; the cost of {bare} not fully checked" if bare else ""
-    told = f"{week} {counts.kept} kept their rules and {counts.broken} broke them{cause}{cost}."
+    kept = f"{counts.kept} kept their rules and {counts.broken} broke them"
+    told = f"{week} {kept}{apart}{cause}{cost}."
     return f"{told} {owed}".rstrip()
 
 
 def week_told(counts: WeekCounts) -> str:
     """This week's count and the limits it did not judge, or that none closed."""
     told = _tally("This week", counts) or "No closed trade this week."
-    return f"{told} Not checked: {LIMITS_NOT_JUDGED}." if counts.kept + counts.broken else told
+    judged = counts.kept + counts.broken + counts.apart
+    return f"{told} Not checked: {limits_unjudged()}." if judged else told
 
 
 def put_right(root: Path, sent: Mapping[str, str], opening: Opening = unread) -> str:
@@ -154,7 +181,7 @@ def put_right(root: Path, sent: Mapping[str, str], opening: Opening = unread) ->
         return ""
     now = week(root, MISTOLD, opening)
     same = f"This week {now.kept} kept their rules and {now.broken} broke them" in was
-    if same or now.kept + now.broken == 0:  #: nothing judged proves no count wrong
+    if same or now.kept + now.broken + now.apart == 0:  #: nothing judged proves no count wrong
         return ""
     return f" {wrong} {_tally('That week', now)}"
 
@@ -223,6 +250,8 @@ def _sale_due(root: Path, sale: Fill, buy: Fill, opening: Opening) -> Decimal | 
     if sale.order_id.endswith("-stop"):
         price, since = book_parts2.levels(root).get(sale.order_id), buy.day
     else:
+        if _who_ordered(sale.order_id) in (GO_FLAT, STAND_DOWN):
+            return opening(sale.symbol, sale.day)  #: judged at the open of the day it filled
         made = next((x for x in book.chains(root) if x.order_id == sale.order_id), None)
         if made is None:
             return None
@@ -289,6 +318,8 @@ def judged(root: Path, sale: Fill, buy: Fill, opening: Opening = unread) -> Revi
     row = book_parts2._sizes(root).get(buy.order_id)
     if entry is None or exit_ is None or row is None or not row[1].isdigit():
         return None
+    who = _who_ordered(sale.order_id)
+    exit_ = sale.day if who else exit_  #: a sale no rule ordered: its day is not judged
     fills = book.fills(root)
     parts, sold = (
         [f for f in fills if (f.order_id, f.symbol) == (o.order_id, o.symbol)] for o in (buy, sale)
@@ -315,6 +346,7 @@ def judged(root: Path, sale: Fill, buy: Fill, opening: Opening = unread) -> Revi
         buy_cost_checked=bought is not None,
         sale_cost_checked=left is not None,
         nights=tuple(nights),
+        exit_by=who,
     )
 
 
