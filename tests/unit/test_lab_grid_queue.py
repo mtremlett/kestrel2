@@ -364,3 +364,18 @@ def test_a_kept_result_written_for_earlier_prices_is_passed_over_and_is_no_red(
     assert earlier.read_bytes() == old and grid_queue.tries(folder) == counted
     assert f"passed over {earlier.name}: written for earlier prices" in capsys.readouterr().out
     assert earlier.name in grid_queue.judge_kept(folder, lambda _line: [], path)
+
+
+def test_a_share_with_a_hyphen_in_its_name_is_judged_by_its_whole_name(tmp_path: Path) -> None:
+    """BF-B and BT-A are each one share; a name no share has is still refused."""
+    flat = Decimal(100)
+    bars = [Bar(d, flat, flat, flat, flat, 1000) for d in _days(1500)]
+    folder, path = tmp_path / "grind", tmp_path / grid_queue.WAITING_FILE
+    for name in ("US-BF-B", "LSE-BT-A", "US-BF"):
+        _plant(folder, bars, line="planted")
+        (folder / f"{FAMILY}-LSE-planted.jsonl").rename(folder / f"{FAMILY}-{name}.jsonl")
+
+    refused = grid_queue.judge_kept(folder, lambda _line: bars, path)
+
+    assert list(refused) == [f"{FAMILY}-US-BF.jsonl"]
+    assert sorted(e.line for e in grid_queue.waiting(path)) == ["LSE-BT-A", "US-BF-B"]
