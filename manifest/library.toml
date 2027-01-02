@@ -2,3 +2,4 @@
 # branches edit this file, and only its module lines (tests/guards/test_lanes.py).
 [modules]
 "lab/block_own_price_persistency.py" = "Gustafson's runs of closes, in a file of its own: a buy on the bar the lower closes in a row are exactly n, and a sell while the higher ones in a row are n or more"
+"lab/block_own_outside_close.py" = "Arnold's outside day, in a file of its own: a buy on an outside day closing over the high of the day before, and an exit after n days held"

@@ -1,0 +1,47 @@
+card = "../kaufman/kaufman_outside_day_close.toml"
+card_sha256 = "1178ecedbad38fdf8e6f2a4fd912a79de9e7dc841e79e8568a4c9f5a76784b35"
+# Arnold's rule of 1984 as Kaufman tells it, PDF page 164: "Buy on the close of an outside day if
+# the close is above the prior high", "place a stop-loss just below the low of the outside day",
+# "Close out the position on the close three days after entry". An outside day has a higher high
+# and a lower low than the day before; one that only meets either is not one.
+# Ours, not his: SPY, for he names currencies, metals and financials; long or cash; prices as
+# traded; the stop judged at the close, a close under that low selling there, where he rests it
+# inside the day. A second outside day while held changes nothing.
+# Kaufman says the rule has not worked since the mid-1980s. His reversed rule is another bet,
+# not coded here.
+variant = "our SPY form of Arnold's outside day close, three days; Kaufman: no use since mid-1980s"
+copies = "near: g2148, two outside days running"
+lines = ["SPY"]
+when = "every_close"
+fill = "same_close"
+prices = "as_traded"
+entry = "outside_day_close_over_high"
+exit = "days_held"
+stop = "under_entry_low"
+filter = "no_filter"
+params = { exit = { n = 3 } }
+
+[[cases]] # the sheet's: 12 and 9.5 closing 11.5 after 11 and 10 buys; sold three closes later
+before = { bars = 1, close = 10.5, beyond = 0.5 }
+bars = [[12,9.5,11.5],[11.9,11,11.5],[11.9,11,11.5],[11.9,11,11.5],[11.9,11,11.5]]
+wants = [1, 1, 1, 0, 0]
+
+[[cases]] # the page: a close on the old high is not above it
+before = { bars = 1, close = 10.5, beyond = 0.5 }
+bars = [[12,9.5,11]]
+wants = [0]
+
+[[cases]] # the page: a low that only meets the old one is no outside day
+before = { bars = 1, close = 10.5, beyond = 0.5 }
+bars = [[12,10,11.5]]
+wants = [0]
+
+[[cases]] # ours: a close under the outside day's low sells at once
+before = { bars = 1, close = 10.5, beyond = 0.5 }
+bars = [[12,9.5,11.5],[11,9,9.4]]
+wants = [1, 0]
+
+[[cases]] # ours: a close on that low does not
+before = { bars = 1, close = 10.5, beyond = 0.5 }
+bars = [[12,9.5,11.5],[11,9,9.5]]
+wants = [1, 1]
