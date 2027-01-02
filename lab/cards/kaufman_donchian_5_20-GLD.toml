@@ -1,0 +1,58 @@
+card = "../kaufman/kaufman_donchian_5_20.toml"
+card_sha256 = "46197d1e26b60b624e4879fb3ed097e68552e41d2d8d8ff9a5cbba6c638d919b"
+# Donchian's 5 and 20 day averages in the program form Kaufman prints on PDF page 330: buy when the
+# close is over yesterday's 5 day average by one average true range, and over yesterday's 20 day
+# average by one as well; leave when it is under either by one. Plain averages of closes, the true
+# range averaged over 20 days, all three as they stood the day before; a close that only meets a
+# line does nothing. In the printed exit the word between the two halves is missing; we read "or",
+# the word printed in its mirror, the exit from a short.
+# Kaufman says this is not Donchian's idea exactly: the waits for weekdays and holidays are left
+# out. Ours, not his: GLD, for his chart is corn futures; the next open; long or cash; prices as
+# traded; the first day's range is its high less its low.
+variant = "our GLD form of Donchian's 5 and 20 day averages, no weekday or holiday waits"
+lines = ["GLD"]
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "close_a_range_over_both_averages"
+exit = "close_a_range_under_either_average"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { short = 5, long = 20 }, exit = { short = 5, long = 20 } }
+
+[[cases]] # the page: over both lines of 102 buys
+before = { bars = 20, close = 100, beyond = 1 }
+bars = [[103.01,101.01,102.01]]
+wants = [1]
+
+[[cases]] # the page: a close that only meets them does not
+before = { bars = 20, close = 100, beyond = 1 }
+bars = [[103,101,102]]
+wants = [0]
+
+[[cases]] # ours: with only 19 days before it, nothing
+before = { bars = 19, close = 100, beyond = 1 }
+bars = [[103.01,101.01,102.01]]
+wants = [0]
+
+[[cases]] # ours: risen to 110, the 5 day line binds at 129
+before = { bars = 15, close = 100, beyond = 10 }
+bars = [[115,95,105],[120,100,110],[120,100,110],[120,100,110],[120,100,110],[139.1,119.1,129.1]]
+wants = [0, 0, 0, 0, 0, 1]
+
+[[cases]] # ours: and a close under that line buys nothing
+before = { bars = 15, close = 100, beyond = 10 }
+bars = [[115,95,105],[120,100,110],[120,100,110],[120,100,110],[120,100,110],[138.9,118.9,128.9]]
+wants = [0, 0, 0, 0, 0, 0]
+
+[[cases]] # ours: bought, then the 5 day average is 125 and the range 20.55: 104.46 holds
+before = { bars = 20, close = 100, beyond = 10 }
+bars = [[131,111,121],[136,116,126],[136,116,126],[136,116,126],[136,116,126],
+    [114.46,94.46,104.46]]
+wants = [1, 1, 1, 1, 1, 1]
+
+[[cases]] # ours: and 104.43, under 104.45, sells
+before = { bars = 20, close = 100, beyond = 10 }
+bars = [[131,111,121],[136,116,126],[136,116,126],[136,116,126],[136,116,126],
+    [114.43,94.43,104.43]]
+wants = [1, 1, 1, 1, 1, 0]

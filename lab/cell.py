@@ -505,6 +505,7 @@ FAMILIES: dict[str, Family] = {
     "keltner_breakout": _tenths(grid.keltner_breakout, 2),
     "bb_squeeze_breakout": _tenths(grid.bb_squeeze_breakout, 2),
     "macd_zero_cross": grid.macd_zero_cross,
+    "macd_signal_cross": grid.macd_signal_cross,
     "cci_trend": grid.cci_trend,
     "cci_mean_revert": grid.cci_mean_revert,
     "rsi_trend_50": grid.rsi_trend_50,
@@ -526,6 +527,7 @@ FAMILIES: dict[str, Family] = {
     "ema_pullback_reclaim": _closes(grid_ema_reclaim.family),
     "rsi_momentum_ema": _closes(grid_rsi_momentum.family),
     "bbands_mean_revert": _closes(grid_bands_revert.family),
+    "bbands_ema_revert": _closes(grid_bands_revert.ema_family),
 }
 Decided = (
     list[tuple[int, int | None]] | str

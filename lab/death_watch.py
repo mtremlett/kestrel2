@@ -12,7 +12,10 @@ invested, in the dollar prices the strategy was judged in. NOT JUDGED, and named
 (`unjudged`): its cost, for one share of a London twin costs up to two thirds of itself and the
 line was made at the United States funds' prices; its turnover, for the first buy alone is a
 year's; and its likeness to the index, which a sound strategy passes by chance in its first month
-about four times in ten, asked every night."""
+about four times in ten, asked every night.
+
+The note also names for review an account whose last sixty sessions fell outside the range its own
+history predicts, below or above; no range stops anything."""
 
 from __future__ import annotations
 
@@ -135,7 +138,7 @@ def record(root: Path, fills: Sequence[Fill], door: Door) -> kill_board.Record:
     values = np.array(account)
     since = account + account[-1:] * sum(d > days[-1] for d in sessions)  #: sold out, in cash
     return kill_board.Record(
-        closes=[float(most), *account],  #: the first buy's own cost is part of the fall
+        closes=[float(most), *since],  #: the first buy's own cost is part of the fall
         costs=costs,
         yearly_turnover=float(traded) / float(np.mean(since)) / max(len(since) / YEAR, 1),
         moves=(values[1:] / values[:-1] - 1).tolist(),
@@ -143,24 +146,48 @@ def record(root: Path, fills: Sequence[Fill], door: Door) -> kill_board.Record:
     )
 
 
-def _against(root: Path, name: str, fills: Sequence[Fill], door: Door) -> list[str] | None:
-    """Each line the strategy broke, or None when it has no lines kept; a ticket's fall alone."""
+def _ranged(name: str, ticket: bool, span: kill_board.Range | None, closes: Sequence[float]) -> str:
+    """What the note says of an account's last sessions beside its predicted range: empty inside it,
+    or with too few sessions."""
+    sessions = span.sessions if span else kill_board.RANGE_SESSIONS
+    if len(closes) <= sessions:
+        return ""
+    whose = "its ticket's buys" if ticket else "its account"
+    if span is None:
+        return f"{name}: no predicted range kept for {whose} over {sessions} sessions"
+    gain = closes[-1] / closes[-1 - sessions] - 1
+    if span.low <= gain <= span.high:
+        return ""
+    return (
+        f"{name}: for review: {whose} made {gain:+.1%} over its last {sessions} sessions, outside "
+        f"its predicted range {span.low:+.1%} to {span.high:+.1%} (about one stretch in ten falls "
+        "outside by chance)"
+    )
+
+
+def _against(
+    root: Path, name: str, fills: Sequence[Fill], door: Door
+) -> tuple[list[str] | None, str]:
+    """Each line the strategy broke, or None when it has no lines kept, a ticket's fall alone; and
+    the words on its range."""
     board = kill_board.kept(root, name)
-    if board is None:
-        return None
     ticket = any(_on_ticket(f) for f in fills)
+    if board is None:
+        got = batch.attempt(partial(record, root, fills, door))
+        return None, "" if isinstance(got, Exception) else _ranged(name, ticket, None, got.closes)
     if (fall := board.ticket if ticket else board.fall) is None:
         raise ValueError("no fall line at one share kept for it")
     lines = kill_board.DeathFile(name, fall.written, fall, board.cost, board.turnover, board.index)
     paper = record(root, fills, door)
+    said = _ranged(name, ticket, board.ticket_range if ticket else board.range, paper.closes)
     if ticket:
         paper = replace(paper, costs=[], yearly_turnover=0.0, moves=[], index_moves=[])
-    return list(kill_board.lines_broken(lines, paper))
+    return list(kill_board.lines_broken(lines, paper)), said
 
 
 def _bought(
     root: Path, names: Iterable[str], door: Door
-) -> Iterator[tuple[str, bool, list[str] | None | Exception]]:
+) -> Iterator[tuple[str, bool, tuple[list[str] | None, str] | Exception]]:
     """THE ONE READING: each named strategy that has bought on paper, against its own lines;
     one's fault is given as its own and ends no other's. Its tickets' buys are an account apart,
     so that its other buys keep all four lines; the flag says which."""
@@ -196,10 +223,13 @@ def told(root: Path, names: Iterable[str], door: Door) -> list[str]:
     for name, _, got in _bought(root, names, door):
         if isinstance(got, Exception):
             said.append(f"{name}: not set beside its death lines: {got}")
-        elif got is None:
+            continue
+        broken, ranged = got
+        if broken is None:
             said.append(f"{name}: no death lines kept for it, so its paper trial is not judged")
         else:
-            said.extend(got)
+            said.extend(broken)
+        said.extend([ranged] if ranged else [])
     return list(dict.fromkeys(said))  #: its two accounts may say the same
 
 
@@ -219,8 +249,8 @@ def stopped(
             doubted[name] = f"nothing bought, its ticket's buys not set beside their line: {got}"
         elif isinstance(got, Exception):
             unread[name] = f"not stopped, not set beside its death lines: {got}"
-        elif got:
-            kept[name] = {"day": day.isoformat(), "why": "; ".join(got)}
+        elif got[0]:  #: the broken lines alone: a range stops nothing
+            kept[name] = {"day": day.isoformat(), "why": "; ".join(got[0])}
             _keep(file, json.dumps(kept, indent=1))
     stops = {n: f"stopped on {k['day']}: {k['why']}" for n, k in kept.items()}
     return stops, unread, doubted

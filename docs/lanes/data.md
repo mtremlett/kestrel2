@@ -27,14 +27,10 @@ apart; the broker is asked first and the archive only for what it cannot give; `
 writes and `desk/bars_read.py` reads; old-desk days are replaced by the archive's as-traded ones,
 for polled lines (`desk.backfill OLD`) and the research list (`lab.headstart_days old`).
 
-## 14 Dec: the store is hot or it fails (data-store-hot-check)
-Decided on his standing ruling ("always go with recommended") and his "mandate that data is always hot". `python -m lab.store_hot` reads the `held` table of both databases, judges each held line and span through `quality.behind` (the one rule `quality.cell` already used for fresh/stale/gap, now split out), prints how many cells are short by span with the first five named, and exits 1 unless none is. Options for 'a line the fill named as having no source': the fill keeps no such record on disk, so (a) read the fill's printed words, (b) add a new record file, (c) the rule `silent_lines` already uses. Took (c): a line short on every held span, its daily stale by UNPRICED_SESSIONS sessions or more, neither traded, watched nor golden, is listed apart with its last day; a venue without a calendar is listed apart too, never skipped. Held back, not done here: the FAILURE_PATTERNS twin line for `desk/backfill.py` (no lane may change that file).
-
-## 14 Dec: a century of month-end returns and cash rates (data-month-end-history-kept)
-Decided on his standing ruling ("always go with recommended"). `lab/longrun.keep` reads French's monthly factor table (`Date,Mkt-RF,SMB,HML,RF`) from July 1926: shares return Mkt-RF+RF, cash RF, each kept as a growth index from 100 (a price-like, always-positive close the store accepts; a raw return can be negative) on the month's first day under Source.FRENCH, each month once (`universe_history.fill`); a missing, repeated or late-starting month is refused naming its date. Options: raw returns as closes (refused: negative closes), a desk/ module (outside the claim). The claim gap on `docs/FAILURE_PATTERNS.md` (data-quality-broker-silence) is the coordinator's, not done here.
-
-### 2026-12-14 — the other kinds' month-end history (DATA, data-month-end-kinds-recut)
-Decided on his standing ruling ("always go with recommended"). `lab/longrun_kinds.keep` holds shares outside the United States from French's free Developed ex US table (same columns as the US one, from July 1990) through the one writer; long and medium government bonds, gold, commodities and property have no free no-account source of month-end totals (only monthly averages or an account), so they are listed as missing and refused by name, nothing standing in. Options: Shiller's yields (averages, refused), FRED gold (account). The claim gap on `docs/FAILURE_PATTERNS.md` (data-quality-broker-silence) is the coordinator's. Lines freed in `lab/members.py`, `lab/headstart.py`, `lab/shiller.py` docstrings to stay under the lab ceiling.
+## 14 Dec: the hot-store check and the month-end history, folded (git keeps all)
+All on his "always go with recommended". `lab.store_hot` judges held lines by `quality.behind`.
+`lab/longrun.keep` and `longrun_kinds.keep` keep month-end growth indexes; kinds with no free
+source are refused by name.
 
 ## 14 Dec: the operator's tickers on the list (data-operator-tickers-14-dec; data-quality-broker-silence ruling)
 Decided on his standing ruling ("always go with recommended"). Ten new lines (3LSI, 5SPY, MAG5, 3CON, 3TSL, SPLT, IISU, SMH, LPLA in London; ANT in New York, Anthropic PBC Class A) join `desk/lines.py` as `NAMED_14_DEC`, each read from the paper broker (contract details, client 241, questions only); all 21 named lines are WATCHED, so none is left out of the light. IHSU and ICSI (his typo of ICSU) are named in `UNKNOWN_TO_BROKER`, left off. Options: put them in STUDIED (rejected: studied-only lines are listed apart after silence); a parser of broker answers in lines.py (rejected: the listing door already reads them). SMH shares SMGB's ISIN in another currency, so "one ISIN, one line" is now one per currency; SPLT and LPLA are notes, SMH and IISU funds (nil duty). data-quality-broker-silence: the pattern-15 twin is on main and its check already passes (12 Dec), so nothing was left to build. Check: `test_each_ticker_named_on_14_december_is_a_line_with_its_facts_or_is_named_with_why_not`.
@@ -762,26 +758,17 @@ Wrong days go back in one round, marked withdrawn first so they do not judge eac
 kept; a large move the archive agrees with is left. No limit changed. data-quality-broker-silence,
 handed again under his "always go with recommended": already on main, nothing to change.
 
-### 2027-01-01 - the Bank Rate card stops at the Bank's robots file (RB-1275)
-Box data-collector-keeps-the-bank-rate, not built. Read 1 January 2027:
-`www.bankofengland.co.uk/robots.txt` refuses every program (`User-agent: *`) the card's address,
-`/boeapps/database/_iadb-FromShowColumns.asp` (the card spells it in lower case). The NS-08 guard
-refuses a new site, and his standing yes of 28 December covers only one whose robots file and terms
-allow a program, so no record of it would be true. Two requests reached that address before the
-file was read (the card's reading, then one of this session's); no more should.
-Options: (a) recommended: he, or a seat, types each change of rate into `bank-rate.txt` in the
-desk's folder (a date, then the rate in per cent; a few lines a year); (b) a new card reads the
-Bank's page `/boeapps/database/Bank-Rate.asp`, which that file does not list, after its terms are
-judged for a desk's use; (c) ask the Bank's permission for the database address. Taken now: none
-is built. His words: "always go with recommended to avoid waiting for me to attend".
-
-A ruling told to the same session, box data-quality-broker-silence, held back:
-"data-quality-broker-silence waits on operator. Do: runner ops: claim gap
-data-quality-broker-silence lists docs/FAILURE_PATTERNS.md, which no lane may change; the
-coordinator writes the pattern-15 twin line naming `desk/backfill.py` on main, then the box's
-files become desk/backfill.py, tests/unit/test_backfill.py and the fix is reopened from
-1b68873b". Taken on the same standing ruling. Nothing of it is this session's: the pattern line
-on main is the coordinator's, and the fix is that box's own session.
+### 1-2 Jan 2027: the Bank Rate, never asked of the Bank (RB-1275, data-collector-keeps-the-bank-rate)
+Not built, twice: `www.bankofengland.co.uk/robots.txt` refuses every program (`User-agent: *`) the card's
+address, `/boeapps/database/_iadb-FromShowColumns.asp`, and his standing yes of 28 December covers only a
+site whose robots file and terms allow one. Two requests reached it before that was read; no more should.
+The night's roll (#9777) replaced it, reading the rate from the kept overnight rate, but wrote it into the
+data folder while the day reads the `desk` folder inside it, so no interest would ever be told.
+Options, 2 Jan: (a) build the card (rejected: the robots file, and a second writer of one file); (b) change
+nothing (rejected: the fault stands); (c) taken: the roll writes in the `desk` folder. The box should be
+closed as replaced. His words: "always go with recommended to avoid waiting for me to attend".
+The data-quality-broker-silence ruling, handed with it both days ("the coordinator writes the pattern-15
+twin line naming `desk/backfill.py` on main", "the fix is reopened from 1b68873b"): the line is on main.
 
 False openings, 1 Jan 27: `universe_history opens <FUND>` reads only, at the board's margin
 (`card_board.OPENS_AGREE`); the rule is written again here, card_board being GRID's. Broker-silence
@@ -796,5 +783,9 @@ ruling ("always go with recommended"): its pattern-15 line for `desk/backfill.py
 - A refused archive answer, or an unknown name, writes nothing and ends red: every answer is in hand before the first write.
 - Not covered: the named path takes the archive's bars as given, without `adopt`'s pence and dollar handling; the two named funds are USD.
 - His words: "always go with recommended" (13 Nov). The seat runs it by hand for UUP and XLK, told first, after this lands.
-## 1 Jan: fourteen waited FRED series join the one list (data-evening-keeps-fourteen-more-free-series)
-Left: Brazil 3-month rate (not found), OECD confidence (ends 2024), copper (monthly, card asks daily). Nothing bought. His "always go with recommended" on data-quality-broker-silence: already closed above.
+## 1-2 Jan: seventeen waited FRED series on the one list (fourteen, then three more)
+Brazil overnight, not 3-month; confidence ends 2024; copper monthly. His "always go with recommended" on data-quality-broker-silence: already closed above.
+## 2 Jan 27: the weather at any moment (data-weather-named-one-of-four-kinds-at-any-moment)
+- `weather.kind_at(bars, day, price)` reads closes dated before `day` and takes `price` as that day's close; warming until 273 closes. The desk's own writing of the ladder's four-kind rule (same name on all 571 planted days); a later card makes the ladder read it. The weather command says each line's kind at its latest close. A ruling told to this session, on his words "always go with recommended": "data-quality-broker-silence waits on operator. Do: runner ops: ... the box's files become desk/backfill.py, tests/unit/test_backfill.py and the fix is reopened from 1b68873b". Already recorded above; that box's own session does it, nothing of it here.
+
+## data-night-keeps-bitcoin-on-all-seven-days (RB-1119): bitcoin's daily bars asked nightly on all seven days (venue NONSTOP, lines.EVERY_DAY_SERIES, lab/night_series.py), never traded or studied; a separate venue and list, not REFERENCE_SERIES (standing ruling, always recommended)

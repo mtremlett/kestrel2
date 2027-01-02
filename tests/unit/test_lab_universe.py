@@ -19,6 +19,7 @@ from desk import bars as database
 from desk.bars import Source
 from desk.lines import (
     CURRENCY,
+    EVERY_DAY_SERIES,
     LINES,
     NO_TAX,
     POLLED_LINES,
@@ -519,7 +520,8 @@ def test_the_ten_scored_funds_are_kept_with_dividends_beside_their_prices_as_tra
 
     def adjusted(by: Decimal, refuse: str = "") -> Callable[..., tuple[Bar, ...]]:
         def ask(line: Line, day: date, since: date) -> tuple[Bar, ...]:
-            own = line in universe.REFERENCE_SERIES or line.symbol.endswith("-ADJUSTED")
+            own = line in (*universe.REFERENCE_SERIES, *EVERY_DAY_SERIES)
+            own = own or line.symbol.endswith("-ADJUSTED")
             assert (own, since) == (True, archive.REFERENCE_SINCE)
             if line.symbol == refuse + "-ADJUSTED":
                 raise TimeoutError("the archive did not answer")

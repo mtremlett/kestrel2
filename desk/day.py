@@ -409,7 +409,7 @@ def _apart(
     is on (_zoo), then each INCUBATE rule handed, on its own book line (incubation.trade), then the
     judged strategies' tickets handed, with their live prices' ages (tickets.trade)."""
     if zoo:
-        _zoo(root, broker, *told, due, archive, rates, sent, market)
+        _zoo(root, broker, *told, due, archive, rates, sent, board[1].capital, market)
     else:
         _stand_down_zoo(root, broker, told, archive, sent)
     incubation.trade(root, broker, told, due, archive, rates, sent, incubating, board[1], market)
@@ -435,7 +435,7 @@ def _stand_down(
     buys = {f.order_id: f for f in fills if f.quantity > 0}
     since = kept[-1].day if (kept := records(root)) else date.min
     for sale in fills:
-        buy = buys.get(sale.order_id.removesuffix("-stop"))
+        buy = book_parts.buy_stopped(buys, sale)
         if sale.quantity >= 0 or sale.day <= since or buy is None or sale.symbol not in lines:
             continue
         line = lines[sale.symbol]

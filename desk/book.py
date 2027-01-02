@@ -45,7 +45,7 @@ from desk.book_held import _five_times, _within_pot
 from desk.book_parts import CANCELS as CANCELS
 from desk.book_parts import RATES as RATES
 from desk.book_parts import SWITCH as SWITCH
-from desk.book_parts import TURNS, entry, keep_cancelled, retry_id
+from desk.book_parts import TURNS, buy_stopped, entry, keep_cancelled, retry_id
 from desk.book_parts import Switch as Switch
 from desk.book_parts import keep as keep
 from desk.book_parts import killed as killed
@@ -205,7 +205,7 @@ def send(
     shares agree; every other line trades. Kill switch on: nothing is sent; a halt: no buy. Every
     refusal names its blocker (Stopped). A place that fails unknown pulls the kill switch; one that
     disagrees halts buying and is told (tell). The gate refuses a buy past a limit given (None
-    checks nothing, save the day's send: _all_given). Ten orders in a minute hold the next."""
+    checks nothing, save as _all_given asks). Ten orders in a minute hold the next."""
     path = root / "sent_moments.csv"
     held = _held(order, _moments(path) if sent is None and now else sent, now)
     judged = partial(collect, lines=(*TRADED, order.line), settings=settings, tell=tell)
@@ -294,7 +294,7 @@ def _cleared(
             words = f"{order.order_id}: not sent, the book is not the broker's on {list(differ)}"
             raise Stopped(Blocker.BOOK, words)
         if isinstance(order, Order) and not below:  #: a buy-back to flat is asked nothing
-            _all_given(order, settings, limits)
+            _all_given(order, settings, limits, broker)
             doubt.ask(root, order, tell or (lambda *_: None))
         try:
             mine = held if isinstance(order, Sale) else side(root, held, order.order_id)
@@ -344,17 +344,17 @@ def working(root: Path, broker: Broker, day: date) -> dict[str, Decimal]:
     return at_work
 
 
-def _all_given(order: Order, settings: Settings, limits: Limits) -> None:
-    """Refuses a buy the day's send marked with its one pot, the desk's own or a ticket's, lacking
-    an input a limit needs (RB-789), naming each; an empty one is given. Exempt: the zoo's, one
-    share whose lines move together by design; an incubating rule's, none on, its capital untold."""
-    from desk.ticket_answers import FRONT  #: it imports this module
-
-    ours = side_of(order.order_id) is Side.DESK or f"-{FRONT}" in order.order_id
-    if settings.pot is None or not ours:
-        return
-    given = (*limits, order.aged)
-    if left := ", ".join(s for s, x in zip(LIMITS_SAID, given, strict=True) if x is None):
+def _all_given(order: Order, settings: Settings, limits: Limits, broker: Broker) -> None:
+    """Refuses a buy lacking an input of the gate, naming each (RB-789); an empty one is given. The
+    day's send (marked by its one pot) gives all five, whichever side buys. The order test's buys
+    at the account's broker give their price's age alone: they buy one share at a time in a book
+    of the test's own; the day's third buy of a line is the run's last, so the limit of buys a
+    line a day would refuse a second try, and a counted paper day asks one clean run."""
+    asked = tuple(zip(LIMITS_SAID, (*limits, order.aged), strict=True))
+    if settings.pot is None:
+        tested = "-conf" in order.order_id or "-zoo_conf" in order.order_id  #: its names' fronts
+        asked = asked[-1:] if tested and not isinstance(broker, Pretend) else ()
+    if left := ", ".join(said for said, x in asked if x is None):
         raise Stopped(Blocker.GATE, f"{order.order_id}: not sent, the gate was not given {left}")
 
 
@@ -521,7 +521,7 @@ def _gaps(
     buys = {f.order_id: f for f in (*held, *heard) if f.quantity > 0}
     seen, gaps = {f.execution_id for f in held}, []
     for sale in (f for f in heard if f.execution_id not in seen and f.quantity < 0):
-        buy, line = buys.get(sale.order_id.removesuffix("-stop")), known.get(sale.symbol)
+        buy, line = buy_stopped(buys, sale), known.get(sale.symbol)
         if buy is None or line is None:
             continue
         fx = rate(root, line.currency, buy.day)  #: read before the ledger is written

@@ -1,4 +1,4 @@
-- [ ] **The night keeps bitcoin's daily price in dollars on all seven days, to check one published test, and nothing can trade it** Root-blocker row RB-1119, goal LADDER.
+- [x] **The night keeps bitcoin's daily price in dollars on all seven days, to check one published test, and nothing can trade it** Root-blocker row RB-1119, goal LADDER.
   Why: the Turtles' system 1, which the desk has coded, has a published test on bitcoin with every trade listed. Setting the desk's code beside it needs bitcoin's prices, and the store holds none. The free archive has them: read on 1 January 2027, every one of 3,760 days from 17 September 2014, and 107 of the page's own prices agreed with its closes.
   Must be true: each night the one series BTC-USD is asked of the free archive with the other reference series and kept whole, Saturdays and Sundays too. Its calendar is every day of the week, and a missing Saturday is a hole. A refusal is named and stops nothing else.
   Never a traded line: it is on a list of its own, kept for a known answer. It is not among the lines traded, watched, polled or studied, nor among the series a strategy's row may read.

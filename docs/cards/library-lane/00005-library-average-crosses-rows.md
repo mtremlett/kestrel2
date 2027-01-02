@@ -1,0 +1,13 @@
+- [x] **SPY held from the day its short average crosses over its long one until it crosses back becomes two ladder rows, 50 over 200 days and 30 over 100** Part of RB-1267, his order O949; the plan page's order of work, item 4, library rows, coded and unit-tested only. It can start now. Called by: lab.card_rows
+  Must be true: Kaufman's Golden Cross, page 332 of the PDF, "the point at which the 50-day average crosses above the 200-day average", sold at the cross under; and his first two-average rule, page 327, "Buy when the faster moving average crosses above the slower moving average", at the 30 and 100 days of his page 329. Plain averages of closes, no stop, no filter. Two averages that are equal have not crossed, and one already over when both are first known is no crossing. Ours, and the rows say so: long or cash; the next open; dividends in; and SPY for the second rule, which he shows on euro futures with lengths he says were picked with hindsight. Two rows, each one counted try.
+  The sheets kaufman/kaufman_golden_cross.toml, digest b1bab163ca1b97117c9938e0d42f7222156cccae3b94a27fc524cfb92fdcdf28, and kaufman/kaufman_two_ma_cross.toml, digest 62f1f8bf20d93cf914a765e6cfc1f2e256ab59fac959b2d05f8ee856d8149cba, read against their pages on 2 Jan 2027 and found faithful. They are outside this repository, so all a builder needs is here. One new file of parts serves both, an entry and an exit, found by itself once registered; the exit on main that sells on equal averages is not this rule.
+  The rows land with their known-answer cases. Their ladder answers wait for the hold of O953 to be lifted and a seat to freeze them. The builder starts no ladder run, reads no result, and changes no rung, mark or ladder rule.
+  Seen failing: 2 Jan 2027, on main: no row of either sheet exists, so the named test fails saying so.
+  Measured on main: 0 of their rows stand at b4562181b.
+  Done when: the test works each by hand from flat closes of 100: one day of 200 buys at once and sells as it leaves the short average; one day of 50 buys as it leaves the short average, and holds while the two are equal; already over at the start buys nothing.
+  {id: library-average-crosses-rows; outcome: ag; goal: AG; files: lab/block_own_average_cross.py, lab/cards/kaufman_golden_cross.toml, lab/cards/kaufman_two_ma_cross.toml, manifest/library.toml, tests/unit/test_lab_row_library_average_crosses.py; evidence: his-2027-01-01; check: tests/unit/test_lab_row_library_average_crosses.py::test_spy_is_bought_as_the_short_average_crosses_over_the_long_and_sold_as_it_crosses_under;
+      row: RB-1267;
+      priority: normal;
+      risk: code;
+      size: L;
+      model: sonnet}
