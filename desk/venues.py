@@ -15,6 +15,10 @@ HOURS_YEARS = range(2010, 2030)  #: the years whose hours below are complete
 SESSION_YEARS = range(1993, 2030)
 #: New York's closures are complete from 1983; London's before 1993 are unrecorded.
 CALENDAR_YEARS = {"LSE": SESSION_YEARS, "US": range(1983, 2030)}
+#: A market that never shuts (bitcoin, whose archive daily bars begin in 2014): every day of the
+#: week is a session, and it has no hours. Not an exchange, so not in RULES nor CALENDAR_YEARS.
+NONSTOP = "NONSTOP"
+_YEARS = {**CALENDAR_YEARS, NONSTOP: range(2014, 2030)}
 
 #: Each venue as a message names it: the one home of the words ("London", "New York").
 SPOKEN = {"LSE": "London", "US": "New York"}
@@ -120,14 +124,26 @@ def _us(year: int) -> set[date]:
 RULES: dict[str, Callable[[int], set[date]]] = {"LSE": _lse, "US": _us}
 
 
+def known(venue: str) -> bool:
+    """Whether the venue has a calendar: an exchange, or the market that never shuts."""
+    return venue in RULES or venue == NONSTOP
+
+
+def trades_weekday(venue: str, day: date) -> bool:
+    """Whether the venue opens on the day's weekday: Monday to Friday, every day for NONSTOP."""
+    return venue == NONSTOP or day.weekday() < 5
+
+
 @cache
 def _shut(venue: str, year: int) -> frozenset[date]:
-    if venue not in RULES or year not in CALENDAR_YEARS[venue]:
-        known = CALENDAR_YEARS.get(venue, SESSION_YEARS)
+    if not known(venue) or year not in _YEARS[venue]:
+        span = _YEARS.get(venue, SESSION_YEARS)
         raise ValueError(
-            f"no calendar for venue {venue!r} in {year}: known {sorted(RULES)}, "
-            f"{known.start}-{known.stop - 1}"
+            f"no calendar for venue {venue!r} in {year}: known {sorted(_YEARS)}, "
+            f"{span.start}-{span.stop - 1}"
         )
+    if venue == NONSTOP:
+        return frozenset()
     extra = {day for day in EXTRA[venue] if day.year == year}
     return frozenset(RULES[venue](year) | extra)
 
@@ -135,7 +151,7 @@ def _shut(venue: str, year: int) -> frozenset[date]:
 def sessions(venue: str, first: date, last: date) -> tuple[date, ...]:
     """Every day the venue trades from first to last, both included, oldest first."""
     days = (first + timedelta(n) for n in range((last - first).days + 1))
-    return tuple(d for d in days if d.weekday() < 5 and d not in _shut(venue, d.year))
+    return tuple(d for d in days if trades_weekday(venue, d) and d not in _shut(venue, d.year))
 
 
 @dataclass(frozen=True)
@@ -220,6 +236,8 @@ def hours(venue: str, day: date) -> Hours:
         raise ValueError(
             f"no hours for {venue} in {day.year}: known {HOURS_YEARS.start}-{HOURS_YEARS.stop - 1}"
         )
+    if venue not in CLOCKS:
+        raise ValueError(f"{venue} has no hours: it never shuts")
     clock = CLOCKS[venue]
     early = day in clock.half_days(day.year)
     opens, close = (
