@@ -8,7 +8,7 @@
   Seen failing: 1 January 2027, on main at 4613a32ec, by the board's own command: each of the five is given a verdict.
   Done when: the named test finds no verdict, no paper, the fund and the day for each of the five, and a fall of a quarter judged when the record holds it or another broad fund fell with it, and not when that fund stood.
   For the builder: the title starts with feat. It needs lab.judge_final.final as the card on refusing data rungs leaves it: there a refusal by this rung becomes no verdict. Two kept tests, of the rung and of the hand-off, use prices that never move: give them ones that do.
-  {id: rungs-price-nobody-can-believe-gives-no-verdict; outcome: ag; goal: AG; files: lab/judge_rung_command.py, tests/unit/test_lab_judge_rung_command.py, tests/unit/test_lab_judge_handoff.py, tests/unit/test_lab_judge_rung_command_doubt.py; after: rungs-prices-a-data-rung-refuses-give-no-verdict, rungs-cost-line-kept-at-another-size-written-again; evidence: his-2027-01-01; check: tests/unit/test_lab_judge_rung_command_doubt.py::test_a_price_nobody_can_believe_gives_no_verdict_and_a_true_fall_is_let_through;
+  {id: rungs-price-nobody-can-believe-gives-no-verdict; outcome: ag; goal: AG; files: lab/judge_rung_command.py, tests/unit/test_lab_judge_rung_command.py, tests/unit/test_lab_judge_handoff.py, tests/unit/test_lab_judge_rung_command_doubt.py; after: rungs-prices-a-data-rung-refuses-give-no-verdict, rungs-cost-line-marked-one-share-and-an-old-one-replaced-once; evidence: his-2027-01-01; check: tests/unit/test_lab_judge_rung_command_doubt.py::test_a_price_nobody_can_believe_gives_no_verdict_and_a_true_fall_is_let_through;
       row: RB-1270;
       priority: urgent;
       risk: money;
