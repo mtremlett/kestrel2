@@ -21,7 +21,7 @@ from typing import Any, NamedTuple
 from lab import judge_book, judge_rung
 
 KEPT_COUNTS = Path("judge", "rates.jsonl")  #: the kept counts, under KESTREL2_DATA
-ATTACKS = Path("judge", "attacks.jsonl")  #: each run of the attack tests, under KESTREL2_DATA
+KEPT_ATTACKS = Path("judge", "attacks.jsonl")  #: each run of the attack tests, under KESTREL2_DATA
 FOLLOWED = ("lab", "desk")  #: the packages a proof's making is followed through
 MARK_SHOWN = 12  #: the characters of a mark said in a row
 JOIN_FILES = ("lab.judge_final", "lab.judge_board_crash")  #: the join, and the board's crash rung
@@ -254,7 +254,7 @@ def judge_files() -> str:
 def attacked(data: Path, failed: Iterable[str], at: datetime) -> None:
     """THE ONE WRITER of a run of the attack tests on this ladder and these judge files: the names
     of the attacks that got through, none when all were refused, one line under `data`."""
-    path = data / ATTACKS
+    path = data / KEPT_ATTACKS
     path.parent.mkdir(parents=True, exist_ok=True)
     row = {"ladder": mark(), "judge": judge_files(), "failed": sorted(failed)}
     row["ran"] = at.isoformat()
@@ -264,7 +264,7 @@ def attacked(data: Path, failed: Iterable[str], at: datetime) -> None:
 
 def _runs(data: Path) -> list[dict[str, Any]]:
     """The runs kept under `data` for this ladder and these judge files, oldest first."""
-    path = data / ATTACKS
+    path = data / KEPT_ATTACKS
     if not path.exists():
         return []
     with path.open(encoding="utf-8") as lines:
