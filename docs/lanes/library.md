@@ -23,3 +23,7 @@ where it stood at 90; it is raised on his words, "Raise cap of open cards as nec
 Body momentum row (2 Jan 2027): 14 days with no body give no reading. Options: the last reading
 stands (taken), or it is forgotten and the next one is a first. His words, 13 November: "please
 always go with recommended to avoid waiting for me to attend".
+
+**Volume-weighted MACD (2 Jan 2027).** An average whose days all had no volume gives no reading;
+the choice was to keep the last side or to forget it. Kept, so a crossing across the gap is still
+seen.
