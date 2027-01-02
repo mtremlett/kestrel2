@@ -148,13 +148,6 @@ PROMISES_JUDGE = frozenset({"loss limits", "room", "open risk"})
 UNJUDGED_HEAD = "Limits of the buy gate no promise of this night judges: "
 
 
-def unjudged() -> str:
-    """THE LIMITS LEFT UNJUDGED: each word of the buy gate's list (BUY_LIMITS) that no promise
-    judges, once each, in the list's order, read when it prints."""
-    said = dict.fromkeys(words for each in BUY_LIMITS.values() for words in each)
-    return UNJUDGED_HEAD + ", ".join(words for words in said if words not in PROMISES_JUDGE) + "."
-
-
 def five_room(settings: Settings, session: date) -> Settings:
     """The settings one of the five's buys, decided on `session`, is sized under: one share a line
     from ONE_SHARE_FROM on, the room's own before. The one home, read by the day and the replay."""
