@@ -3,6 +3,7 @@ rows 789 and 888; canon B1)."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
@@ -75,7 +76,9 @@ def test_book_refuses_any_sides_buy_that_leaves_an_input_out(tmp_path: Path) -> 
         assert _tested(tmp_path / f"{name}-told", name, AGE) == ("", 1), name
 
     #: no other caller goes round the day's send: these alone ask the one door themselves
-    callers = {p.stem for p in DESK.rglob("*.py") if "book.send(" in p.read_text(encoding="utf-8")}
+    asks = re.compile(r"book\.send[(,]|= book\.send\b|desk\.book import .*\bsend\b")
+    code = (*DESK.rglob("*.py"), *(DESK.parent / "lab").rglob("*.py"))
+    callers = {p.stem for p in code if asks.search(p.read_text(encoding="utf-8"))}
     assert callers == {"day_send", "conformance_parts", "drills", "kill", "goflat"}, callers
 
     #: a drill's buy of made-up shares, at the pretend broker, is asked nothing, as today
