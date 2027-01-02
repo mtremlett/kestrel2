@@ -5,6 +5,7 @@ these to its callers under the same names."""
 from __future__ import annotations
 
 import csv
+from collections import Counter, defaultdict
 from collections.abc import Callable, Collection, Iterable, Mapping
 from datetime import date
 from decimal import Decimal
@@ -175,31 +176,79 @@ def at_risk(
     root: Path, held: Mapping[str, int], order: Order | Sale, kind: Callable[[str], str]
 ) -> AtRisk | None:
     """THE POUNDS AT RISK OF EACH LINE THE DESK HOLDS, for a buy's open-risk cap (orders.gate,
-    O236 (d)): held is the desk's shares (book.side), each line's at risk its shares x (the price
-    of the desk's newest buy of it - the stop kept for that buy; none kept, nothing under it),
-    in pounds (_fx). None for a sale, which adds none, for the zoo's and the incubation's
+    O236 (d)): held is the desk's shares (book.side), each line's at risk the sum over its buys
+    (_over_buys), and never under all its shares x (the price of the desk's newest buy of it - the
+    stop kept for that buy; none kept, nothing under it), in pounds (_fx).
+    None for a sale, which adds none, for the zoo's and the incubation's
     buys: each side its own room (his 22 Nov ruling), the cap is the desk's own book's; and for
     the holding's own buys (full_pounds), which the cap never sizes or refuses (his 29 Dec). A
     line whose newest buy is the holding's is left out: its shares are no other buy's risk."""
     if isinstance(order, Sale) or kind(order.order_id) != "desk" or order.full_pounds is not None:
         return None
     kept, rate = levels(root), pounds_per(root)
-    buys = {f.symbol: f for f in fills(root) if f.quantity > 0 and kind(f.order_id) == "desk"}
+    ours = [f for f in fills(root) if kind(f.order_id) == "desk"]
+    buys, unsold = {f.symbol: f for f in ours if f.quantity > 0}, _since_flat(ours)
     money = {line.symbol: line.currency for line in (*TRADED, order.line)}
     risk = dict[str, Decimal | Unrated]()
     for symbol, shares in held.items():
         buy = buys.get(symbol)
         if buy is not None and buy.order_id.split("-")[1:2] == [BALANCED_WORD]:
             continue
-        fx = _fx(buy, money.get(symbol, UNLISTED), kept, rate)
+        currency = money.get(symbol, UNLISTED)
+        fx = _fx(buy, currency, kept, rate)
         if buy is None or isinstance(fx, Unrated):
             risk[symbol] = fx if isinstance(fx, Unrated) else Unrated(UNLISTED)
-        else:
-            risk[symbol] = shares * (buy.price - kept.get(f"{buy.order_id}-stop", Decimal(0))) * fx
+            continue
+        stop = kept.get(f"{buy.order_id}-stop")
+        newest = shares * (buy.price - (stop or Decimal(0))) * fx
+        each = _over_buys(shares, unsold[symbol], stop, currency, kept, rate)
+        risk[symbol] = each if isinstance(each, Unrated) else max(newest, each)
     return risk
 
 
 UNLISTED = "a line the desk bought none of, or the master does not list"
+
+
+def _since_flat(done: Iterable[Fill]) -> dict[str, list[Fill]]:
+    """Each line's buys since it last held nothing: the shares of an earlier one are all sold."""
+    held, bought = Counter[str](), defaultdict[str, list[Fill]](list)
+    for fill in sorted(done, key=attrgetter("day")):
+        held[fill.symbol] += fill.quantity
+        if fill.quantity > 0:
+            bought[fill.symbol].append(fill)
+        if held[fill.symbol] <= 0:
+            del held[fill.symbol]
+            bought.pop(fill.symbol, None)
+    return bought
+
+
+def _over_buys(
+    shares: int,
+    bought: Iterable[Fill],
+    stop: Decimal | None,
+    currency: str,
+    kept: Mapping[str, Decimal],
+    rate: Callable[[str, date], Decimal],
+) -> Decimal | Unrated:
+    """The held shares' pounds at risk, each buy's from its own price, at its own rate, down to
+    the line's one stop: it rests for every share at the newest buy's level, trailed or not (None:
+    none is kept for that buy, and each counts to its own). Which shares were sold is not known:
+    those with the most at risk are taken as held, and any no buy accounts for are counted as the
+    most. Unrated if any buy's rate is not known."""
+    each: list[tuple[Decimal, int]] = []
+    for buy in bought:
+        fx = _fx(buy, currency, kept, rate)
+        if isinstance(fx, Unrated):
+            return fx
+        own = kept.get(f"{buy.order_id}-stop", Decimal(0))
+        under = buy.price - (own if stop is None else stop)
+        each.append((max(under, Decimal(0)) * fx, buy.quantity))
+    each.sort(reverse=True)
+    total, left = Decimal(0), shares
+    for one, quantity in each:
+        total += min(left, quantity) * one
+        left -= min(left, quantity)
+    return total + left * each[0][0] if each else total
 
 
 def _fx(
