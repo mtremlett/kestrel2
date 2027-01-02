@@ -1,0 +1,13 @@
+- [ ] **SPY bought when its three day RSI is under 20, and sold on a close over the day before's high, becomes a ladder row that adds no code** Part of RB-1267, his order O949; the plan page's order of work, item 4, library rows, coded and unit-tested only. The lab's code is at its line limit, and this row needs none of it: every part is on main. It can start now. Called by: lab.card_rows
+  Must be true: the rule of QuantifiedStrategies' page on oversold markets: "buying at the close when the 3-day RSI is below 20 and selling at the close when the current close is higher than yesterday's high." The three days, the level, the sale and the fill at that day's close are the page's; the ladder's own second look at the next open stays as it is. Ours, and the row says so: SPY, for the page tests the index, which nobody can buy; the RSI is Wilder's, for the page names none; exactly 20 is not under it, and a close at the high is not over it; long or cash; prices as traded; no stop but the exit. His page prints 484 trades since 1985, 0.64 per cent a trade before dividends: in the row as his, never a target. One setting, one counted try.
+  The sheet QS-what-happens-when-stock-markets-are-oversold, its digest 0a448ae63323ff2abc24fe9babd8b675731f19dc6efed5024f7ded3fb3010380, read against the saved page on 2 Jan 2027: found faithful. It is in the strategy library's reversal shelf, outside this repository; all needed is here. On main: rsi_under, close_over_prior_high, no_stop, no_filter. Nothing new is written but the row, its cases and its test. Tried that way on 2 Jan, the named test passes.
+  The row lands with its known-answer cases; its ladder answer waits for the hold of O953 to lift and a seat to freeze the row. The builder starts no ladder run and changes no rung, mark or ladder rule.
+  Seen failing: 2 Jan 2027, on main: no row of this sheet exists, so the named test fails saying so.
+  Measured on main: 0 of its rows stand at ef7681439.
+  Done when: the test works these by hand: after a flat stretch and a rise of 1, a fall to 98.4 buys nothing and a fall to 98.3 buys, which no length a day longer or shorter does; a close exactly at the day before's high holds and the next close over one sells; a small rise under that high holds.
+  {id: library-three-day-rsi-oversold-row; outcome: ag; goal: AG; files: lab/cards/QS-what-happens-when-stock-markets-are-oversold.toml, tests/unit/test_lab_row_library_qs_oversold.py; evidence: his-2027-01-01; check: tests/unit/test_lab_row_library_qs_oversold.py::test_spy_is_bought_with_its_three_day_rsi_under_20_and_sold_over_yesterdays_high;
+      priority: normal;
+      risk: code;
+      size: S;
+      model: sonnet;
+      row: RB-1267}
