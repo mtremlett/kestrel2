@@ -526,6 +526,7 @@ FAMILIES: dict[str, Family] = {
     "ema_pullback_reclaim": _closes(grid_ema_reclaim.family),
     "rsi_momentum_ema": _closes(grid_rsi_momentum.family),
     "bbands_mean_revert": _closes(grid_bands_revert.family),
+    "bbands_ema_revert": _closes(grid_bands_revert.ema_family),
 }
 Decided = (
     list[tuple[int, int | None]] | str
