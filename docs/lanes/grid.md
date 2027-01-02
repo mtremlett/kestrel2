@@ -750,7 +750,7 @@ they need two series, or each bar's day and minute. The card lists both among th
 grid-week's restart, his words "always go with recommended": nothing is left to restart. The old
 search's job is held since 22 Dec ("yes remove it", RB-621) and its pass left `lab/sweep.py` on
 27 Dec. Chosen: drop the wait (over restarting a removed job); `docs/STATUS.md` still shows it.
-The 27 and 28 Dec notes that only left it to the runner are folded into this one.
+Handed again 2 Jan, the same answer. The 27 and 28 Dec notes on it are folded into this one.
 
 ### 2027-01-01 — the search tries his Williams levels and stochastic length (RB-956)
 His ruling, "always go with recommended". Runner op (restart grid-week, re-date its wait): not done,
