@@ -11,3 +11,4 @@
 "lab/block_own_candle_bodies.py" = "Kaufman's body momentum, in a file of its own: a buy as the rising bodies' share of the last n crosses over a level, a sale while it is under one"
 "lab/block_own_over_band.py" = "Kaufman's buy over a Bollinger band, in a file of its own: a close over the average of the last n closes by more than z of their standard deviations"
 "lab/block_own_ahead_of_crowd.py" = "Kaufman's trend difference, in a file of its own: a buy while the 8 day average less the 18 day one is over that difference's average to yesterday, a sale while under"
+"lab/block_own_woodshedder.py" = "Woodshedder's rule as Kaufman prints it, in a file of its own: a buy as the short change has been under the long one for a run of days, a sale as it has been over"
