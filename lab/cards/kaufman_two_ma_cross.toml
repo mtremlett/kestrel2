@@ -1,0 +1,42 @@
+card = "../kaufman/kaufman_two_ma_cross.toml"
+card_sha256 = "62f1f8bf20d93cf914a765e6cfc1f2e256ab59fac959b2d05f8ee856d8149cba"
+# Kaufman 6th ed., PDF page 327: "Buy when the faster moving average crosses above the slower
+# moving average", at the 30 and 100 days of page 329. Plain averages of closes, no stop, no
+# filter. Ours, not his: SPY, for he shows it on euro futures with lengths he says were picked
+# with hindsight; long or cash; filled at the next open; dividends in.
+variant = "our SPY form of Kaufman's two averages, 30 over 100 days, long or cash, next open"
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "with_dividends"
+entry = "short_average_crosses_over"
+exit = "short_average_crosses_under"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { short = 30, long = 100 }, exit = { short = 30, long = 100 } }
+
+[[cases]] # ours: a day of 101 buys; as it leaves the 30 day average the short one is under
+before = { bars = 100, close = 100 }
+closes = [101, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+wants = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 0]
+
+[[cases]] # ours: bought as a day of 30 leaves the short average; 69.8 then takes it under
+before = { bars = 100, close = 100 }
+closes = [30, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 69.8]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 1, 0]
+
+[[cases]] # ours: 70.2 is not low enough to take it under 100 days, so it holds
+before = { bars = 100, close = 100 }
+closes = [30, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 70.2]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 1, 1]
+
+[[cases]] # ours: already over when both are first known is no crossing
+before = { bars = 99, close = 100 }
+closes = [200, 200]
+wants = [0, 0]
