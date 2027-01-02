@@ -6,6 +6,7 @@ from collections.abc import Callable, Iterator, Sequence
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -13,11 +14,14 @@ from typing import Any
 import numpy as np
 import pytest
 from test_lab_card_board import Store, _write, cards  # noqa: F401 - cards is a fixture
+from test_lab_judge_again_next_open import HEAD, PRICE_RULE, Prices, _cards  # noqa: F401 - the same
 
 from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import (
     card_board,
+    card_freeze,
+    card_rows,
     history_bars,
     judge,
     judge_backtest,
@@ -221,6 +225,53 @@ def test_a_refusal_is_never_kept(tmp_path: Path) -> None:
     assert not list(out.iterdir()), "a refusal is kept nowhere"
     _write(tmp_path, "g9", fund="SPY", fill="next_open")
     assert judge_backtest.run(["g9"], lambda: store, out)["g9"]["trades"]
+
+
+class Falling(Prices):
+    """Prices whose falls carry on, so a low is better bought a day late than at its own close."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        days, step, line = [bar.day for bar in self.held["SPY"]], 0.0, 0.0
+        bars = []
+        for day, shock in zip(
+            days, np.random.default_rng(1).normal(0, 0.006, len(days)), strict=True
+        ):
+            step = 0.6 * step + shock
+            line += step
+            close = Decimal(str(round(100 * float(np.exp(line)), 2)))
+            bars.append(Bar(day, close, close, close, close, 1000))
+        self.held["SPY"] = self.held["SPY" + TAG] = bars
+
+
+@pytest.mark.usefixtures("_cards")
+def test_a_card_deciding_from_a_close_is_booked_at_both_fills_and_no_rung_is_asked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-1331: the run of 2 January put 13 cards through the whole ladder to choose their fill,
+    while the operator's hold on the ladder stood. g1 decides from a close, g2 is the same rule at
+    its own close alone and g4 the same at the next open, so g1's account is the worse of theirs."""
+    late = (HEAD.format(name="g4") + PRICE_RULE).replace("same_close", "next_open")
+    (card_rows.CARDS / "g4.toml").write_text(late, encoding="utf-8")
+    frozen = card_freeze.FROZEN_ROWS.read_text(encoding="utf-8") + 'g4 = "abc"\n'
+    mark = f'[rows]\ng4 = "{card_freeze.mark("g4")}"\n'
+    card_freeze.FROZEN_ROWS.write_text(frozen.replace("[rows]\n", mark), encoding="utf-8")
+
+    def asked(*_: Any, **__: Any) -> Any:
+        raise AssertionError("a rung, a count or a luck figure was asked")
+
+    for road in ("asked_whole", "extend", "_asked", "answered", "_rows"):
+        monkeypatch.setattr(jb, road, asked)
+    monkeypatch.setattr(judge_counted, "standing", asked)
+    for prices, worse, better in ((Prices(), "g4", "g2"), (Falling(), "g2", "g4")):
+        got = judge_backtest.run(["g1", "g2", "g4"], partial(_same, prices), tmp_path / worse)
+        assert not [one for one in got.values() if "equity" not in one], got
+        assert got[worse]["equity"][-1] < got[better]["equity"][-1]
+        assert got["g1"] == got[worse]
+
+
+def _same(door: Door) -> Door:
+    return door
 
 
 @pytest.mark.usefixtures("cards")

@@ -1,0 +1,12 @@
+- [ ] **SPY bought when a failed new high is followed by a failed new low inside a rise, and sold four days on, becomes a ladder row** Part of RB-916. Replaces rungs-bull-failure-then-bear-failure-row, which was built and then stopped by a shared test that the card before this one mends. Called by: lab.card_rows, through the walk of own-part files.
+  Must be true: our form of Rob Hanna's failure of bulls followed by a failure of bears (Quantifiable Edges, 27 February 2013), on SPY's own daily bars as traded, long or cash. Yesterday's high was over the high of the day before, yet yesterday closed under that day's close. Today's low is under yesterday's low, yet today closed over yesterday's close. Today's close is over the plain average of the last 200 closes and under that of the last ten, today's in both. A tie fails any of them. Buy at today's close, sell at the close of the fourth session after. No stop. A signal while held, or on the day of the sale, buys nothing. SPY for the index, closes read against the close before, the four days and the day of the sale are ours, and the row says so.
+  The author's figure, written down before any run: 2000 to February 2013, 18 trades, 15 winners at four days, 890.20 dollars a trade on 100,000 before costs; the row counts his other four holding times as tried. The page reversal/g2155-bull-failure-then-bear-failure.md, its digest 5b3fa691f1ed8218ef4e03d09876541302885c55f9d3de1aadd6731bb8a5b3a0.
+  Seen failing: 2 January 2027, on main at 0aef068b3, by test: no row of this page exists. Measured on main: 0 of its rows stand at 0aef068b3.
+  Done when: the named test runs the page's cases, each part of the rule missed by one step among them.
+  For the builder: all four files stand finished in commit 771310aac, on the branch lane/rungs-0101-212526-s7; on 2 January its own test passed on main. Take them and check them. No ladder run.
+  {id: rungs-failed-high-then-failed-low-row; outcome: ag; goal: AG; files: lab/block_own_two_failures.py, manifest/rungs.toml, lab/cards/g2155.toml, tests/unit/test_lab_row_two_failures.py; after: grid-card-rows-own-test-waits-longer-for-a-rare-rule; evidence: his-2026-12-26; check: tests/unit/test_lab_row_two_failures.py::test_a_failed_new_high_then_a_failed_new_low_in_a_rise_is_bought_for_four_days;
+      row: RB-916;
+      priority: normal;
+      risk: code;
+      size: S;
+      model: sonnet}
