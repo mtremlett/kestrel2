@@ -1,0 +1,42 @@
+card = "../kaufman/kaufman_roc_replication_trenddiff.toml"
+card_sha256 = "a2570a4803e5cea4aa44df5eeda97673c6eb02616d558b73919e388398de1dce"
+# Kaufman's rule for staying ahead of the crowd, PDF page 333: TrendDifference is the average of 8
+# closes less that of 18, DifferenceAverage its own 9 day average. "Buy when today's TrendDifference
+# > yesterday's DifferenceAverage. Sell short when today's TrendDifference < yesterday's
+# DifferenceAverage." So the average leaves today out, and it is a state, no crossing; equal does
+# nothing. All three lengths are his, and he doubts that they still pay. Ours, not his: SPY, for the
+# page names no market; the sale goes to cash, never short; next open; prices as traded; no stop
+# but the exit. One setting, one counted try.
+variant = "our SPY form of Kaufman's 8-18-9 trend difference, long or cash, next open"
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "trend_difference_over_average"
+exit = "trend_difference_under_average"
+stop = "no_stop"
+filter = "no_filter"
+
+[params]
+entry = { short = 8, long = 18, signal = 9 }
+exit = { short = 8, long = 18, signal = 9 }
+
+[[cases]] # ours: in at the first rise, held 11 days, sold on the twelfth
+before = { bars = 26, close = 100 }
+closes = [101, 101, 101, 101, 101, 101, 101, 101, 101, 101, 101, 101]
+wants = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]
+
+[[cases]] # ours: a rise a day sooner waits for the first day both are known
+before = { bars = 25, close = 100 }
+closes = [101, 101]
+wants = [0, 1]
+
+[[cases]] # ours: equal closes buy nothing
+before = { bars = 30, close = 100 }
+closes = [100]
+wants = [0]
+
+[[cases]] # ours: mixed closes, which any length a day longer or shorter reads otherwise
+before = { bars = 26, close = 100 }
+closes = [97, 98, 100, 104, 100, 99, 99, 97, 100, 103, 96, 104, 100, 99]
+wants = [0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 1]
