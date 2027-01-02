@@ -1,0 +1,13 @@
+- [ ] **SPY held while the straight line through its last 60 closes slopes up, and sold when it slopes down, becomes a ladder row** Part of RB-1267, his order O949; the plan page's order of work, item 4, library rows, coded and unit-tested only. It can start now. Called by: lab.card_rows
+  Must be true: the slope of a least squares line as Kaufman trades it, PDF page 260, and again in his list of trend rules on page 316. "Buy when the slope > 0. Sell when the slope < 0." The line is fitted to the last 60 closes, today's in; 60 days is the length of his chart on page 260, and his later tests run every length from 10 to 150 and pick none, so the row says where the 60 comes from. A level line changes nothing. Ours, and the row says so: SPY; the sale goes to cash, never short; the next open; prices as traded; no stop but the exit. His faster rule, on the change of the slope, is another try and is not built here. One setting, one counted try.
+  The sheet kaufman_linreg_slope, its digest 4ba0e71d040b14c27d213bfbe55df83babe1c0836bfbed83c9a24cf8438f95c2, read against its pages on 2 Jan 2027: found faithful. It is outside this repository; all a builder needs is here. On main: no_stop, no_filter. New, in one file of parts: the entry and the exit, each with 60 days. Only the sign of the slope is asked, so weigh each close by its place from the middle day in whole numbers and add; nothing need be divided, and a level line stays exactly level. Tried that way on 2 Jan, the named test passes.
+  The row lands with its known-answer cases; its ladder answer waits for the hold of O953 to be lifted and a seat to freeze the row. The builder starts no ladder run, reads no result, and changes no rung, mark or ladder rule.
+  Seen failing: 2 Jan 2027, on main: no row of this sheet exists, so the named test fails saying so.
+  Measured on main: 0 of its rows stand at 452a109e3.
+  Done when: the test works these by hand: after sixty closes of 100, one of 101 buys on day 61, the row stays in through day 90 while that close is in the later half of the sixty days, and is out on day 91; the same close on day 60 buys and on day 59 does not; a close of 99 in its place buys only on day 91; a hundred and thirty equal closes buy nothing.
+  {id: library-sixty-day-line-slope-row; outcome: ag; goal: AG; files: lab/block_own_slope.py, lab/cards/kaufman_linreg_slope.toml, manifest/library.toml, tests/unit/test_lab_row_library_slope.py; evidence: his-2027-01-01; check: tests/unit/test_lab_row_library_slope.py::test_spy_is_held_while_the_line_through_sixty_closes_slopes_up_and_sold_when_down;
+      row: RB-1267;
+      priority: normal;
+      risk: code;
+      size: M;
+      model: sonnet}
