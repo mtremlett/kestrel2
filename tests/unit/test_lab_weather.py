@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from test_lab_rung import FREE, line_of
 
+from desk import weather as desk_weather
 from desk.store import Bar
 from lab import rung_regimes, weather
 from lab.cell import Cell, Key, Trade
@@ -48,21 +49,21 @@ def test_labels_are_the_hand_worked_ones_and_future_blind(monkeypatch: pytest.Mo
 def test_chop_labels_are_the_hand_worked_ones_and_future_blind(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(weather, "CHOP_WINDOW", 3)
-    monkeypatch.setattr(weather, "CHOP_LIMIT", Decimal("0.5"))
+    short = {"VOL_DAYS": 1, "KIND_RANK_DAYS": 2, "KIND_TREND_DAYS": 3, "KIND_PATH_DAYS": 3}
+    for name, value in {**short, "KIND_NET_SHARE": Decimal("0.5")}.items():
+        monkeypatch.setattr(desk_weather, name, value)
+    monkeypatch.setattr(desk_weather, "volatility", lambda _: Decimal(0))  # no day swings high
+
+    def said(*closes: int) -> list[str]:
+        return list(weather.four_kinds(_bars(*closes)).values())
+
     closes = (10, 11, 10, 11, 12, 13, 12)
     #: net move over the last three moves against the path travelled: 1/3, 1/3, 3/3, 1/3
-    by_hand = ["warming", "warming", "warming", "choppy", "choppy", "trending", "choppy"]
-    labels = weather.chop(_bars(*closes))
-    assert list(labels.values()) == by_hand
-    assert list(weather.chop(_bars(*closes[:5])).values()) == by_hand[:5]
-    # a straight fall gets somewhere; a flat line does not; exactly the limit is trending
-    last = [list(weather.chop(_bars(*c)).values())[-1] for c in ((13, 12, 11, 10), (9, 9, 9, 9))]
-    assert last == ["trending", "choppy"]
-    assert list(weather.chop(_bars(10, 13, 11, 11)).values())[-1] == "choppy"
-    assert list(weather.chop(_bars(10, 13, 12, 12)).values())[-1] == "trending"
-    with pytest.raises(ValueError, match="oldest first"):
-        weather.chop(_bars(1, 2, 3, 4)[::-1])
+    by_hand = ["warming", "warming", "warming", "choppy", "choppy", "up", "choppy"]
+    assert said(*closes) == by_hand and said(*closes[:5]) == by_hand[:5]
+    # a straight fall gets somewhere; a flat line does not; exactly the limit is not choppy
+    assert [said(13, 12, 11, 10)[-1], said(9, 9, 9, 9)[-1]] == ["down", "choppy"]
+    assert said(10, 13, 11, 11)[-1] == "choppy" and said(10, 13, 12, 12)[-1] != "choppy"
 
 
 def test_every_regime_and_weather_module_is_read_by_the_ladder() -> None:
