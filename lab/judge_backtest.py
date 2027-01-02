@@ -18,6 +18,7 @@ import os
 import platform
 import sys
 import time
+from collections import Counter
 from collections.abc import Callable, Generator, Sequence
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from contextlib import closing
@@ -256,6 +257,24 @@ def _outcomes(
             pool.shutdown(cancel_futures=True)
 
 
+def _reason(name: str, result: Result) -> str:
+    """Why a name was refused, in the refusal's own words less its name, so that like ones count
+    together."""
+    return str(result["refused"]).replace(f"{name}: ", "").replace(f"{name} is refused: ", "")
+
+
+def _told(got: dict[str, Result], seconds: float) -> str:
+    """The run's last line: how many names came to what, and each reason refused, commonest
+    first."""
+    why = Counter(_reason(name, result) for name, result in got.items() if "refused" in result)
+    failed = sum("failed" in result for result in got.values())
+    return (
+        f"{len(got)} names: {len(got) - why.total() - failed} backtested, {why.total()} refused, "
+        f"{failed} failed, {seconds:.1f}s"
+        + "".join(f"; refused {many}: {reason}" for reason, many in why.most_common())
+    )
+
+
 def run(
     names: Sequence[str],
     opener: Opener,
@@ -281,7 +300,9 @@ def run(
                 got[name], said = {"failed": f"{type(answer).__name__}: {answer}"}, "FAILED"
             else:
                 got[name], seconds = answer
-                said = f"{seconds:.2f}s" + (" refused" if "refused" in got[name] else "")
+                said = f"{seconds:.2f}s"
+                if "refused" in got[name]:
+                    said += f" refused: {_reason(name, got[name])}"
             say(f"{len(got)}/{len(found)} {name}: {said}")
     return {name: got[name] for name in found}
 
@@ -305,12 +326,7 @@ def main(argv: Sequence[str]) -> None:
         args.workers,
         partial(print, flush=True),
     )
-    refused = sum("refused" in r for r in got.values())
-    failed = sum("failed" in r for r in got.values())
-    sys.stdout.write(
-        f"{len(got)} names: {len(got) - refused - failed} backtested, {refused} refused, "
-        f"{failed} failed, {time.monotonic() - started:.1f}s\n"
-    )
+    sys.stdout.write(_told(got, time.monotonic() - started) + "\n")
 
 
 if __name__ == "__main__":

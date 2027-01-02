@@ -223,6 +223,29 @@ def test_a_refusal_is_never_kept(tmp_path: Path) -> None:
 
 
 @pytest.mark.usefixtures("cards")
+def test_each_refusal_says_its_reason_and_the_last_line_counts_them_by_reason(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """RB-1331: 171 of 299 were refused and the output never said why. Here one card's fund has no
+    price held and two cards no second reader has read, beside one that runs."""
+    store = Store()
+    del store.held["GLD" + TAG]
+    for name in ("g7", "g8"):
+        (tmp_path / f"{name}.toml").write_text((tmp_path / "g2.toml").read_text("utf-8"), "utf-8")
+    monkeypatch.setenv("KESTREL2_DATA", str(tmp_path / "data"))
+    monkeypatch.setattr(judge_backtest.history_bars, "reader", lambda *_, **__: store)
+    judge_backtest.main([str(tmp_path / "out"), "g2", "g3", "g7", "g8", "--workers", "1"])
+    _, ran, lacks, *unread, last = capsys.readouterr().out.splitlines()
+    assert "g2: " in ran and "refused" not in ran
+    missing = "WAITS DATA, GLD with its dividends in is not held"
+    unconfirmed = "NOT CONFIRMED, no second reader has found its card faithful"
+    assert "g3: " in lacks and f"refused: {missing}" in lacks
+    assert len(unread) == 2 and all(line.endswith(f"refused: {unconfirmed}") for line in unread)
+    assert last.startswith("4 names: 1 backtested, 3 refused, 0 failed, ")
+    assert f"; refused 2: {unconfirmed}; refused 1: {missing}" in last
+
+
+@pytest.mark.usefixtures("cards")
 def test_a_kept_cards_result_is_run_again_when_its_row_changes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
