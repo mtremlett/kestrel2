@@ -7,6 +7,7 @@ other lane's pull request touches these lines. Held to a size a session reads wh
 settled entries into one short summary entry; git keeps every word.
 
 ## Decisions
+
 ### 2026-11-13 to 14 — the first day's decisions, folded (the oldest settled entries)
 Sixteen entries, settled and built, folded into one; git keeps every word (`git log -p docs/lanes/data.md`).
 - *Settled:* the scenes read fourteen months on each venue's calendar; one refused line parks alone with its reason; a frozen feed, a suspension and a crash each have a rule; the research list (1,065 tickers) is kept apart from the twenty trading lines; UK tax is a fact on each line; VUAG, EQQQ and IDTL are the twins (yardstick VUAG); the fast store is SQLite in WAL mode (#80-#96).
@@ -26,11 +27,10 @@ apart; the broker is asked first and the archive only for what it cannot give; `
 writes and `desk/bars_read.py` reads; old-desk days are replaced by the archive's as-traded ones,
 for polled lines (`desk.backfill OLD`) and the research list (`lab.headstart_days old`).
 
-## 14 Dec: the store is hot or it fails (data-store-hot-check)
-Decided on his standing ruling ("always go with recommended") and his "mandate that data is always hot". `python -m lab.store_hot` reads the `held` table of both databases, judges each held line and span through `quality.behind` (the one rule `quality.cell` already used for fresh/stale/gap, now split out), prints how many cells are short by span with the first five named, and exits 1 unless none is. Options for 'a line the fill named as having no source': the fill keeps no such record on disk, so (a) read the fill's printed words, (b) add a new record file, (c) the rule `silent_lines` already uses. Took (c): a line short on every held span, its daily stale by UNPRICED_SESSIONS sessions or more, neither traded, watched nor golden, is listed apart with its last day; a venue without a calendar is listed apart too, never skipped. Held back, not done here: the FAILURE_PATTERNS twin line for `desk/backfill.py` (no lane may change that file).
-
-## 14 Dec: month-end history, folded (data-month-end-history-kept, -kinds-recut; git keeps all)
-On his standing ruling: `lab/longrun.keep` and `lab/longrun_kinds.keep` hold French's free US (1926) and Developed ex US (1990) shares and US cash; bonds, gold, commodities and property have no free month-end totals and are refused by name.
+## 14 Dec: the hot-store check and the month-end history, folded (git keeps all)
+All on his "always go with recommended". `lab.store_hot` judges held lines by `quality.behind`.
+`lab/longrun.keep` and `longrun_kinds.keep` keep month-end growth indexes; kinds with no free
+source are refused by name.
 
 ## 14 Dec: the operator's tickers on the list (data-operator-tickers-14-dec; data-quality-broker-silence ruling)
 Decided on his standing ruling ("always go with recommended"). Ten new lines (3LSI, 5SPY, MAG5, 3CON, 3TSL, SPLT, IISU, SMH, LPLA in London; ANT in New York, Anthropic PBC Class A) join `desk/lines.py` as `NAMED_14_DEC`, each read from the paper broker (contract details, client 241, questions only); all 21 named lines are WATCHED, so none is left out of the light. IHSU and ICSI (his typo of ICSU) are named in `UNKNOWN_TO_BROKER`, left off. Options: put them in STUDIED (rejected: studied-only lines are listed apart after silence); a parser of broker answers in lines.py (rejected: the listing door already reads them). SMH shares SMGB's ISIN in another currency, so "one ISIN, one line" is now one per currency; SPLT and LPLA are notes, SMH and IISU funds (nil duty). data-quality-broker-silence: the pattern-15 twin is on main and its check already passes (12 Dec), so nothing was left to build. Check: `test_each_ticker_named_on_14_december_is_a_line_with_its_facts_or_is_named_with_why_not`.
@@ -794,6 +794,9 @@ ruling ("always go with recommended"): its pattern-15 line for `desk/backfill.py
 - His words: "always go with recommended" (13 Nov). The seat runs it by hand for UUP and XLK, told first, after this lands.
 ## 1 Jan: fourteen waited FRED series join the one list (data-evening-keeps-fourteen-more-free-series)
 Left: Brazil 3-month rate (not found), OECD confidence (ends 2024), copper (monthly, card asks daily). Nothing bought. His "always go with recommended" on data-quality-broker-silence: already closed above.
+
 ## 2 Jan 27: the weather at any moment (data-weather-named-one-of-four-kinds-at-any-moment)
 - `weather.kind_at(bars, day, price)` reads closes dated before `day` and takes `price` as that day's close; warming until 273 closes. The desk's own writing of the ladder's four-kind rule (same name on all 571 planted days); a later card makes the ladder read it. The weather command says each line's kind at its latest close.
 - A ruling told to this session, on his words "always go with recommended": "data-quality-broker-silence waits on operator. Do: runner ops: ... the box's files become desk/backfill.py, tests/unit/test_backfill.py and the fix is reopened from 1b68873b". Already recorded above; that box's own session does it, nothing of it here.
+
+## data-night-keeps-bitcoin-on-all-seven-days (RB-1119): bitcoin's daily bars asked nightly on all seven days (venue NONSTOP, lines.EVERY_DAY_SERIES, lab/night_series.py), never traded or studied; a separate venue and list, not REFERENCE_SERIES (standing ruling, always recommended)
