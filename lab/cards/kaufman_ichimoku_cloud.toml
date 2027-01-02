@@ -1,0 +1,99 @@
+card = "../kaufman/kaufman_ichimoku_cloud.toml"
+card_sha256 = "8a15b9c4144ed51ff8ebcad4aed591275ed65c55900604ef5b22f8bd1d5d8dd0"
+# The Ichimoku cloud as Kaufman prints it, PDF pages 337 and 338. A line is the average of the
+# highs plus the average of the lows, halved. The cloud's first edge is the mean of the 9 and 26
+# day lines, its second the 52 day line, both drawn 26 days ahead: today's cloud was worked out 26
+# days ago and sees nothing later. Green is the first edge over the second, red under. "Buy when
+# the cloud turns from red to green or when the price moves above the cloud when the cloud is
+# green", and the sale is the mirror. All four numbers are his. Most books use the highest high and
+# lowest low: this row keeps his averages. Ours, not his: edges that are equal are no colour and
+# change nothing; one already green when first known has not turned; price moves above when its
+# close is over both edges and yesterday's was not; SPY, for his chart is the Dow; long or cash; the
+# next open; prices as traded; no stop but the exit. One setting, one counted try.
+variant = "our SPY form of the cloud of averages, long or cash, next open"
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "ichimoku_cloud_turns_green"
+exit = "ichimoku_cloud_turns_red"
+stop = "no_stop"
+filter = "no_filter"
+params.entry = { fast = 9, middle = 26, slow = 52, ahead = 26 }
+params.exit = { fast = 9, middle = 26, slow = 52, ahead = 26 }
+
+# a case's bars are [high, low, close]; those before have a range of 1 each way
+
+[[cases]] # ours: one high of 130 on day 101 buys on day 127 and sells on day 153
+before = { bars = 100, close = 100, beyond = 1 }
+bars = [
+    [130,99,100], [101,99,100], [101,99,100], [101,99,100], [101,99,100], [101,99,100],
+    [101,99,100], [101,99,100], [101,99,100], [101,99,100], [101,99,100], [101,99,100],
+    [101,99,100], [101,99,100], [101,99,100], [101,99,100], [101,99,100], [101,99,100],
+    [101,99,100], [101,99,100], [101,99,100], [101,99,100], [101,99,100], [101,99,100],
+    [101,99,100], [101,99,100], [101,99,100], [101,99,100], [101,99,100], [101,99,100],
+    [101,99,100], [101,99,100], [101,99,100], [101,99,100], [101,99,100], [101,99,100],
+    [101,99,100], [101,99,100], [101,99,100], [101,99,100], [101,99,100], [101,99,100],
+    [101,99,100], [101,99,100], [101,99,100], [101,99,100], [101,99,100], [101,99,100],
+    [101,99,100], [101,99,100], [101,99,100], [101,99,100], [101,99,100],
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0,
+]
+
+[[cases]] # ours: a rise on day 53 is known on day 79
+before = { bars = 52, close = 100, beyond = 1 }
+closes = [
+    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
+    110, 110, 110, 110, 110, 110, 110,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+]
+
+[[cases]] # ours: a rise on day 52 is already green when first known
+before = { bars = 51, close = 100, beyond = 1 }
+closes = [
+    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
+    110, 110, 110, 110, 110, 110, 110, 110,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+]
+
+[[cases]] # ours: mixed levels, which a number a day longer or shorter reads otherwise
+before = { bars = 80, close = 100, beyond = 1 }
+closes = [
+    101, 101, 101, 101, 101, 101, 101, 101, 101, 101, 101, 101, 101, 95, 95, 105, 100, 100, 100, 100,
+    100, 100, 100, 100, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 105, 105, 105,
+    105, 105, 101, 101, 101, 101, 101, 101, 101, 101, 101, 101, 101, 101, 101, 120, 120, 120, 120, 90,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+]
+
+[[cases]] # ours: mixed levels, which a number a day longer or shorter reads otherwise
+before = { bars = 80, close = 100, beyond = 1 }
+closes = [
+    90, 90, 80, 80, 80, 90, 90, 90, 95, 95, 95, 95, 95, 95, 95, 95, 95, 95, 95, 95,
+    95, 95, 95, 90, 90, 90, 90, 90, 105, 120, 90, 90, 101, 101, 120, 110, 110, 90, 90, 90,
+    90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1,
+]
+
+[[cases]] # ours: mixed levels, which a number a day longer or shorter reads otherwise
+before = { bars = 80, close = 100, beyond = 1 }
+closes = [
+    95, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 105, 90, 110,
+    95, 95, 95, 95, 95, 101, 101, 101, 101, 101, 110, 110, 110, 110, 110, 110, 110, 110, 99, 101,
+    101, 101, 110, 105, 105, 120, 120, 120, 120, 120, 100, 100, 100, 100, 100, 100, 100, 100, 99, 90,
+]
+wants = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1,
+]
