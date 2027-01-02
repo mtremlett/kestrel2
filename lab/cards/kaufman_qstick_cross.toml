@@ -1,0 +1,42 @@
+card = "../kaufman/kaufman_qstick_cross.toml"
+card_sha256 = "be704f90a18e23d634a868ebe2e4daf1f89f7187d8713ac504b6bac3127cc13d"
+# Chande's Qstick as Kaufman prints it, PDF page 150: a day's body is its close less its open,
+# Qstick the average body of 8 days, its signal the 8 day average of Qstick. "Buy when Qt crosses
+# above AvgQt. Sell when Qt crosses below AvgQt." Today is in both. Equal has not crossed, and one
+# already over when both are first known is no crossing. Both lengths are the ones he says are
+# suggested. Ours, not his: SPY, for the page names no market; long or cash; next open; prices as
+# traded; no stop but the exit. One setting, one counted try.
+variant = "our SPY form of Chande's Qstick crossing its 8 day average, long or cash, next open"
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "qstick_crosses_over_average"
+exit = "qstick_crosses_under_average"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { days = 8, signal = 8 }, exit = { days = 8, signal = 8 } }
+
+# a case's bars are [open, high, low, close, volume]; those before have no body
+
+[[cases]] # ours: flat till both are known, a rising body buys, a falling one of 3 sells
+before = { bars = 15, close = 100 }
+bars = [[99,105,95,100,1000],[103,105,95,100,1000]]
+wants = [1, 0]
+
+[[cases]] # ours: a falling body after equal ones buys nothing
+before = { bars = 15, close = 100 }
+bars = [[101,105,95,100,1000]]
+wants = [0]
+
+[[cases]] # ours: over on the first day both are known is no crossing
+before = { bars = 14, close = 100 }
+bars = [[99,105,95,100,1000]]
+wants = [0]
+
+[[cases]] # ours: mixed bodies, which any length a day longer or shorter reads otherwise
+before = { bars = 14, close = 100 }
+bars = [[97,105,95,100,1000],[103,105,95,100,1000],[98,105,95,100,1000],[100,105,95,100,1000],
+    [101,105,95,100,1000],[100,105,95,100,1000],[97,105,95,100,1000],[99,105,95,100,1000],
+    [102,105,95,100,1000],[98,105,95,100,1000]]
+wants = [0, 0, 1, 1, 1, 0, 1, 1, 0, 1]
