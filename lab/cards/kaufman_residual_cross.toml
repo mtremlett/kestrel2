@@ -1,0 +1,45 @@
+card = "../kaufman/kaufman_residual_cross.toml"
+card_sha256 = "f363debe2e5adf469f5ddef151b4a20e754e997c9dd136e2ad8e7b7ca8c147e9"
+# Chande's Forecast Oscillator as Kaufman prints it, PDF page 261: each day a least squares line
+# through the last 5 closes, the gap today's close less the line's value today as a per cent of the
+# close, the measure the average of the last 3 gaps. "A buy signal occurs when the 3-day average of
+# the residuals crosses above the regression line; a short sale is when the 3-day average of the
+# residuals crosses below the regression line." Both numbers are his. Gaps cannot cross a line of
+# prices, so we read it as crossing zero. Ours, not his: equal has not crossed; one already over
+# when first known is no crossing; SPY, for the page names no market; the sale goes to cash, never
+# short; next open; prices as traded; no stop but the exit. One setting, one counted try.
+variant = "our SPY form of Chande's forecast oscillator crossing zero, long or cash, next open"
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "forecast_gap_crosses_over_zero"
+exit = "forecast_gap_crosses_under_zero"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { days = 5, average = 3 }, exit = { days = 5, average = 3 } }
+
+# a case's bars are [open, high, low, close, volume]
+
+[[cases]] # ours: gaps of 2, 0, -1 and -1 fifths, in for three days
+before = { bars = 20, close = 100 }
+bars = [[101,101,101,101,1000],[101,101,101,101,1000],[101,101,101,101,1000],
+    [101,101,101,101,1000]]
+wants = [1, 1, 1, 0]
+
+[[cases]] # ours: over on the first day it is known is no crossing
+before = { bars = 6, close = 100 }
+bars = [[101,101,101,101,1000],[101,101,101,101,1000]]
+wants = [0, 0]
+
+[[cases]] # ours: each gap is over its own close, or the third day would stay in
+before = { bars = 7, close = 100 }
+bars = [[80,80,80,80,1000],[150,150,150,150,1000],[110,110,110,110,1000]]
+wants = [0, 1, 0]
+
+[[cases]] # ours: mixed closes, which any length a day longer or shorter reads otherwise
+before = { bars = 8, close = 100 }
+bars = [[103,103,103,103,1000],[98,98,98,98,1000],[101,101,101,101,1000],[97,97,97,97,1000],
+    [99,99,99,99,1000],[97,97,97,97,1000],[97,97,97,97,1000],[97,97,97,97,1000],
+    [102,102,102,102,1000],[101,101,101,101,1000]]
+wants = [1, 0, 0, 0, 1, 0, 1, 0, 1, 1]

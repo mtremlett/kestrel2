@@ -548,8 +548,26 @@ FREE_HOSTS = {
 #: THE NEXT FREE SOURCE joins here, by its exact host name, beside its whole record: his standing
 #: yes of 28 Dec 2026 (docs/DECISIONS.md) is for a site free with no sign-up and no key, whose
 #: robots file and terms, read on the day it says, allow a program to read it. Looked at that day
-#: and left out: ishares.com (its terms refuse robots) and sec.gov (it asks for a contact address).
+#: and left out: ishares.com (its terms refuse robots).
 SOURCES: dict[str, dict[str, str]] = {
+    "data.sec.gov": {
+        "gives": "US companies' filed accounts and filing lists, as JSON",
+        "sign_up": "none",
+        "key": "none",
+        "robots": "allows: no robots file (404)",
+        "terms": "allows: with a named contact, which desk/sec.py alone gives",
+        "rate": "at most 10 requests a second in all; the desk asks for 2",
+        "looked": "2026-12-28",
+    },
+    "www.sec.gov": {
+        "gives": "the list of US tickers and each company's filings",
+        "sign_up": "none",
+        "key": "none",
+        "robots": "allows: /files/ and /Archives/edgar/data; /cgi-bin and /search are refused",
+        "terms": "allows: with a named contact, which desk/sec.py alone gives",
+        "rate": "at most 10 requests a second in all; the desk asks for 2",
+        "looked": "2026-12-28",
+    },
     "www.cftc.gov": {
         "gives": "the weekly Commitments of Traders reports, and each year's file",
         "sign_up": "none",
@@ -577,6 +595,7 @@ ASKS = {"urlopen": {"timeout"}, "Request": {"headers", "method"}}
 #: other ways out, and what changes a request once it is made
 WAYS_OUT = {"http", "socket", "ssl", "ftplib", "smtplib", "asyncio", "importlib", "subprocess"}
 CHANGES = {"headers", "add_header", "add_unredirected_header", "putrequest", "putheader", "request"}
+SEC_READER = "desk/sec.py"  #: judged by tests/guards/test_sec_door.py
 #: the packages the desk stands on, none of them a vendor's or a cloud's client
 FREE_PACKAGES = {
     "ruff", "mypy", "pytest", "numpy", "pyarrow", "pytest-xdist", "execnet", "tzdata",
@@ -681,7 +700,11 @@ def _spending(root: Path) -> dict[str, object]:
         own = name == BROKERS_OWN and len({h.split(".", 1)[-1] for _, h in hosts}) == 1
         if hosts and not cites and not own:
             found[name] = hosts
-        elif (read := sorted(h for h in SOURCES if h in text)) and (more := _more_than_asks(text)):
+        elif (
+            name != SEC_READER
+            and (read := sorted(h for h in SOURCES if h in text))
+            and (more := _more_than_asks(text))
+        ):
             found[name] = f"more than a plain question, beside {read}: {more}"
     project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     asked = "\n".join(project.get("project", {}).get("dependencies", ()))
@@ -755,7 +778,7 @@ def test_a_free_source_is_listed_only_beside_its_whole_record(tmp_path: Path) ->
     reads = 'A = "https://www.cftc.gov/x"\n'
     planted = [
         'A = "https://data.freebody.org/x"\n', 'A = "https://www.cftc.gov.freebody.org/x"\n',
-        'A = "https://old.cftc.gov/x"\n', 'A = "https://data.sec.gov/x"\n', 'A = "freebody.edu"\n',
+        'A = "https://old.cftc.gov/x"\n', 'A = "freebody.edu"\n',
     ]  # fmt: skip
     planted += [f"{reads}{more}\n" for more in (
         "urlopen(A, data=form)", "urlopen(A, b'x')", "urlopen(*A)", "Request(A, **more)",
