@@ -15,7 +15,8 @@ from functools import partial
 
 from desk.store import Bar
 from lab.block_base import DAYS_RANGE, Block, Kind, Spot
-from lab.block_own_vwma import EQUAL
+
+TRIX_LEVEL = Decimal("0.000000001")  #: per cent: TRIX this near its signal is on it
 
 
 class _Smoothing:
@@ -58,7 +59,7 @@ class TrixCross(Block):
         if len(self._trix) != self._trix.maxlen:
             return False
         gap = self._trix[-1] - sum(self._trix, Decimal(0)) / len(self._trix)
-        side = (gap >= EQUAL) - (gap <= -EQUAL)
+        side = (gap >= TRIX_LEVEL) - (gap <= -TRIX_LEVEL)
         crossed = self._last is not None and side == self._side != self._last
         self._last = side or self._last or 0
         return crossed
