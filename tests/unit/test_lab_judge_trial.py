@@ -204,7 +204,7 @@ def test_a_machinery_test_the_board_passes_is_shown_and_never_promoted_ticketed_
             promotion.on_trial(plan.replace("graduate", "incubate"), tmp_path)
         assert judge_results.main([name], tmp_path) == 0
         shown = capsys.readouterr().out
-        assert shown.startswith(f"{name}: {verdict.value.upper()}")
+        assert shown.startswith(f"{name}: UNVALIDATED, answered {verdict.value.upper()}")
         assert shown.endswith("; machinery test, not evidence\n")
     _answer(tmp_path, Verdict.PASSED, name=name)
     kill = promotion.Kill(Decimal(100), 5)
