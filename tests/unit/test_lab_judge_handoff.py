@@ -62,18 +62,6 @@ RECORD = kill_board.Record(
 )
 
 
-def _moving(bars: Sequence[Bar], at: date) -> list[Bar]:
-    """The bars a hundredth of a per cent up and back on alternate sessions before the session
-    before `at`, so no fund stands still for twenty sessions (RB-1270); that session and `at` are
-    left exact, so a jump on `at` reads as the jump it is told to be."""
-    before = [bar.day for bar in bars if bar.day < at]
-    last = before[-1] if before else at
-    return [
-        replace(bar, close=bar.close * Decimal("1.0001")) if bar.day < last and k % 2 else bar
-        for k, bar in enumerate(bars)
-    ]
-
-
 def _keep(folder: Path, name: str, on: date) -> None:
     """Keep the strategy's four death lines, written on `on`, as the only ones in the folder."""
     (folder / kill_board.DEATH_LINES_FILE).unlink(missing_ok=True)
@@ -341,7 +329,7 @@ def test_a_jump_in_a_fund_only_read_holds_back_the_buys_and_the_sales_it_caused(
     def night(symbol: str, by: str) -> tickets.Ticket:
         def door(line: Line) -> Sequence[Bar]:
             own, times = line.symbol.removesuffix(TAG) == symbol, Decimal(by)
-            bars = _moving(fresh(line), at)
+            bars = fresh(line)
             return [replace(b, close=b.close * times) if own and b.day >= at else b for b in bars]
 
         assert judge_handoff.main(store, door, MONDAY) == 0

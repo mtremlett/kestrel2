@@ -89,9 +89,8 @@ def _checked(door: Door, lines: Iterable[Line], first: date, end: date) -> None:
     and no record explains: a stop is for good, so none is made on such a price."""
     for line in lines:
         bars = [b for b in getattr(door, "traded", door)(line) if b.day <= end]
-        kept = bars[max(sum(b.day < first for b in bars) - 1, 0) :]  #: and the close before it
-        days, pence = [b.day for b in kept], [float(b.close * 100) for b in kept]
-        if got := jump(line.symbol, days, pence, held=True):
+        held = bars[max(sum(b.day < first for b in bars) - 1, 0) :]  #: and the close before it
+        if got := jump(line.symbol, [b.day for b in held], [float(b.close * 100) for b in held]):
             raise ValueError(f"{line.symbol} {got}")
 
 

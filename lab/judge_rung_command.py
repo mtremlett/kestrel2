@@ -256,25 +256,23 @@ def check(door: Callable[[Line], Sequence[Bar]], lines: Sequence[Line]) -> None:
 
 
 def jump(
-    fund: str,
-    days: Sequence[object],
-    pence: Sequence[float],
-    units_alone: bool = False,
-    held: bool = False,
+    fund: str, days: Sequence[object], pence: Sequence[float], units_alone: bool = False
 ) -> judge_inputs.Refusal | None:
-    """The first price in a fund's closes that no record or broad fund explains, or None: asked by
-    this rung of a strategy's funds and by its ticket (`judge_ticket.doubt`), so both wait for the
-    same check; `units_alone`, by the board of its lines, of a move no market makes. The units
-    reader's refusal first, then `unexplained`, which a board of lines skips, and so does a
-    line `held` on paper: a fall there is its death line's to tell, never to wait (RB-1270)."""
+    """The first jump in a fund's closes that no record explains, or None: asked by a strategy's
+    ticket (`judge_ticket.doubt`) and its death lines, where a fall is never held back to be
+    checked; `units_alone`, by the board of its lines, of a move no market makes."""
+    return READER([str(day) for day in days], pence, {}, TRUE.get(fund, {}), units_alone)
+
+
+def doubt(fund: str, days: Sequence[object], pence: Sequence[float]) -> judge_inputs.Refusal | None:
+    """The first price in a fund's closes that gives a verdict nothing to stand on, or None: the
+    units reader's jump, then `unexplained`, asked by this rung alone (RB-1270)."""
     from lab import card_board  #: as in `funds_of`: the cash fund's name is the desk's own
 
-    said, real = [str(day) for day in days], TRUE.get(fund, {})
-    if got := READER(said, pence, {}, real, units_alone):
+    if got := jump(fund, days, pence):
         return got
-    if units_alone or held:
-        return None
-    return unexplained(said, pence, real, fund.removesuffix(TAG) == card_board.CASH)
+    cash = fund.removesuffix(TAG) == card_board.CASH
+    return unexplained([str(day) for day in days], pence, TRUE.get(fund, {}), cash)
 
 
 def unexplained(
@@ -322,13 +320,13 @@ def refused(h: Holdings) -> tuple[judge_inputs.Left, ...]:
     left = []
     lived = np.where(whole.closes > 0, whole.closes, np.nan).T.astype(np.float64)
     for fund, closes in zip(named, lived, strict=True):
-        got = jump(fund, whole.days or range(len(closes)), closes.tolist()) or PARTED.get(fund)
+        got = doubt(fund, whole.days or range(len(closes)), closes.tolist()) or PARTED.get(fund)
         if got:
             left.append(judge_inputs.Left(fund + TAG, str(got)))
     rule, held = REGISTERED.get(h.name), {x.line for x in left}
     for fund, (days, pence) in (rule.read if rule else {}).items():
         plain = fund.removesuffix(TAG)
-        got = None if fund in held else jump(plain, days, pence) or PARTED.get(plain)
+        got = None if fund in held else doubt(plain, days, pence) or PARTED.get(plain)
         left += [judge_inputs.Left(fund, str(got))] if got else []
     blank = np.zeros_like(prices)
     every = tuple(range(len(prices)))
