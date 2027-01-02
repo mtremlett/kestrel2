@@ -1,4 +1,4 @@
-- [ ] **The American shares wanted on paper are listed with their broker facts, and none can be traded from the list**
+- [x] **The American shares wanted on paper are listed with their broker facts, and none can be traded from the list**
       This is owed piece D3-1 of the paper list of fifty London and fifty American lines. Part of RB-1128. It is the cut again of the set-aside box data-american-lines-wanted-with-facts, which named nothing that ran it: this list is itself a command.
       Must be true: one command prints each American share wanted on paper with its broker number, its money and where that fact was proven (the paper broker's answers of 28 December), at most fifty of them, and no order path can trade a line because it is on this list.
       Seen failing: on 1 January 2027 the paper broker had accepted fifty American lines on 28 December, forty-three of them are on no list in the program, and no command names them.

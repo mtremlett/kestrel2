@@ -69,28 +69,13 @@ The 2,810 failing cells came from the week's stale clone and from `.faults` note
 carries on (#1562). No stale-clone guard in `lab/`: the runner updates the clone. The wait stayed
 2026-11-28, each time recommended on his "always go with recommended". Git has the full entries.
 
-### 2026-11-23 — catalogue-only rows made into rules inside rulebook (#2104)
+### 2026-11-23 to 27 — catalogue rows as rules, and what the chain takes (folded; #2104 to #2247)
 
-A catalogue row with no `desk/eponymous_*.py` twin was refused by `specs()`. Options: make the rule through
-`variants.rule` (takes bracketed names only, outside the claim), or a tiny `SpecRule` subclass in `lab/rulebook.py`.
-**Decided** the subclass, inside the claim. `specs()` keeps an unused `folder` argument for `lab/ladder.py:384`.
-
-### 2026-11-26 — chain.py skips the pooled BASKET row (#2190)
-
-A catalogue row for the pooled BASKET is no tradable line. Options: skip it, or refuse it. **Decided** skip.
-Ranges ignore a row's own catalogue ranges and use the published value (x2/3, x3/2).
-
-### 2026-11-26 — chain.sweep picks its plan by tag (#2202)
-
-Options: pass a Plan, or look it up by the set's tag in EPON and LEV. **Decided** tag, as the request's signature. The test patches `published.proven` and the ranges, because the real ladder refuses a variant name (R-GRID-9, to RUNGS).
-
-### 2026-11-26 — chain.report uses plateau.choose for the centre (#2227)
-
-Options: add `variants.centre` (outside the claim; rejected), or call `plateau.choose` on a ranged copy of the row. **Decided** `plateau.choose`: the centre has one home, plateau. The request named `variants.centre`, which does not exist.
-
-### 2026-11-27 — lab.chain chains only the known sets (#2247)
-
-Options: chain every json in ladder/sets, or only the sets `chain.sweep` knows (EPON, LEV). **Decided** the known sets: grid-transfer.json and *.cells.json are not set tables. A failed chain does not fail the sweep pass (its line says so), since a failed pass would lose its count line.
+A catalogue row with no `desk/eponymous_*.py` twin is a small `SpecRule` subclass in `lab/rulebook.py`
+(over `variants.rule`); `specs()` keeps an unused `folder` argument for the ladder. The chain skips the
+pooled BASKET row, uses the published value's ranges, and finds its plan by the set's tag, for the known
+sets (EPON, LEV) only; the centre has one home, `plateau.choose`. A failed chain says so on its line and
+does not fail the sweep pass. Git has the full entries.
 
 ### 2026-11-28 — the stale clone refused in the sweep, and the wait moved to 29 Nov (#2430)
 Options for the week's clone running pre-#1210 code: (a) the sweep refuses a pass whose home is behind origin/main; (b) the runner brings the clone to main (R-GRID-8, still open); (c) wait. Chose (a) and (b), as the box says (his "please always go with recommended"). The grid-week wait: re-date, drop or keep; kept, re-dated to 2026-11-29 because its run ended BLOCKED.
@@ -790,11 +775,19 @@ paying `grid_search.LEG`. Chosen: no sale is charged for a holding still open at
 charging one never made). Each part's own drop-one test stays before costs, as the card says.
 Files kept earlier were judged before costs: `grid_walk told` counts them rather than call them
 after costs. grid-week's restart ("always go with recommended"): nothing left to restart (above).
+1 Jan, daily line: grid-week restart ("always go with recommended"): none to do (27 Dec).
 Walk: `daily` is the days, never searched twice; `walk-frames-done.json` marks the other frames.
 
+### 2027-01-02 - one call of the grind reads each line's prices once (RB-829)
+A call holds what it has read, up to `grind.KEPT_BARS` (2,000,000 bars, about 1.4 GB at a measured
+689 bytes a daily bar); a line past that is read again, as before. Options: hold every line (3,621
+lines by eight frames would outgrow the PC); change the walk's order (the card forbids it).
+Chosen: the bound. grid-week's restart, handed over again, his words "always go with recommended":
+not done, the job was removed and nothing is left to restart (27 Dec, above).
+Target: every family's walk after the first reads no line it already holds; read on 9 January from
+the grind's day lines; if settings tried a call have not risen, this cache comes out.
+
 ### 2027-01-02 - the search tries his Bollinger reversion over its EMA (RB-879)
-Handed over again: "runner ops: restart the grid week job with its clone brought up to date ...
-then re-date grid-week's wait in docs/PLAN.md" (his "always go with recommended"). **Not done:** a
-session starts no job, the runner's folder and PLAN are not this lane's, and nothing is left to
-restart (above). Chosen for the family: widths 1.5, 1.7, 2.0 (over his two alone, which a wave
-cannot judge); a sale on a close over the middle band; no skipping of the first 120 bars.
+grid-week's restart, handed over again ("always go with recommended"): not done, nothing is left
+to restart (27 Dec). Chosen: widths 1.5, 1.7, 2.0 (over two, which a wave cannot judge); sold on a
+close over the middle band; the first 120 bars are not skipped.

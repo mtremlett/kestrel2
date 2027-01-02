@@ -5,10 +5,10 @@ lines in his order (`universe.WATCHLIST`, then the list's others, no line twice)
 in its own file, and called again carries on from the first setting not yet tried. The command
 takes the waves in their order (RB-1114, `search_waves`), each wave's whole neighbourhood on
 every line before the next. It reads no model and spends no token.
-Each call ends with one line: the family, the lines done of those
-asked, the settings tried, the settings left, the finds, the hours left at the speed it just ran,
-and each line passed over for no prices before the sealed year (RB-946) or no daily bars at all
-(RB-1069), asked again next call and taking none of its settings.
+Each call ends with one line: the family, the lines done of those asked, the settings tried,
+the settings left, the lines with a setting earning above nothing, the hours left at the speed it
+just ran, and each line passed over for no prices before the sealed year (RB-946) or no daily
+bars at all (RB-1069), asked again next call and taking none of its settings.
 
 RB-994: a line that has tried all it was asked keeps a small note beside its file, one entry an
 asking (a digest of the family, settings, close look and bars): what it held, full or sampled,
@@ -18,7 +18,10 @@ opens no kept rows; anything else goes as before, so other bars are still refuse
 The command's call is a short stretch (`GRIND_STRETCH`): that long in, and something new tried, it
 starts no further line, says it stopped, and the next call carries on. Its walk ended, the command
 judges what is kept (`grid_queue.main`): each new find goes on the ladder's waiting list once, and
-a kept file that cannot be judged is named and ends the command red."""
+a kept file that cannot be judged is named and ends the command red.
+
+One call reads a line's prices of a time frame once and holds them for every family, up to
+`KEPT_BARS` bars in all; a line past that is read again at each asking."""
 
 from __future__ import annotations
 
@@ -55,6 +58,7 @@ ASIDE = "stale"  #: the folder inside the grind's for files of prices since chan
 
 
 GRIND_STRETCH = 300.0  #: seconds after which the command starts no further line
+KEPT_BARS = 2_000_000  #: bars one call holds at the most, to spare the PC's memory
 
 
 class Note(NamedTuple):
@@ -108,8 +112,9 @@ def walk(
         return asked - most + now > 0 and time.monotonic() >= until
 
     said: list[str] = []
-    frames: dict[str, Callable[[Line], Sequence[Priced]]] = {"": bars_of}
-    frames.update({f"-{name}": frame for name, frame in (frames_of or {}).items()})
+    every = {"": bars_of, **{f"-{name}": frame for name, frame in (frames_of or {}).items()}}
+    room = [KEPT_BARS]  # shared by every frame
+    frames = {suffix: _once(frame, room) for suffix, frame in every.items()}
     if wide > 0:
         spent, text = _wide(ranges, lines, frames, folder, most, wide, late)
         said.append(text)
@@ -124,6 +129,30 @@ def walk(
             most -= spent
     said.append(f"tries counted: {tries(folder)}, every setting under each of his stops")
     return "\n".join(said)
+
+
+def _once(
+    bars_of: Callable[[Line], Sequence[Priced]], room: list[int]
+) -> Callable[[Line], Sequence[Priced]]:
+    """`bars_of`, each line asked of it once while `room` bars are left to hold it; a line the
+    store never held is remembered too."""
+    held: dict[Line, Sequence[Priced] | history_bars.NeverHeld] = {}
+
+    def read(line: Line) -> Sequence[Priced]:
+        if (got := held.get(line)) is None:
+            try:
+                got = bars_of(line)
+            except history_bars.NeverHeld as lacked:
+                held[line] = got = lacked
+            else:
+                if len(got) <= room[0]:
+                    held[line] = got
+                    room[0] -= len(got)
+        if isinstance(got, history_bars.NeverHeld):
+            raise history_bars.NeverHeld(*got.args)
+        return got
+
+    return read
 
 
 def _wide(
@@ -245,7 +274,7 @@ def _day(
     late: Callable[[int], bool] = lambda _: False,
 ) -> tuple[int, int, str]:
     """(settings tried now, lines done, the day line) of one family."""
-    tried_now, tried, done, total, sampled, finds = 0, 0, 0, 0, 0, 0
+    tried_now, tried, done, total, sampled, gaining = 0, 0, 0, 0, 0, 0
     passed: list[str] = []
     started = time.monotonic()
     stopped = ""
@@ -267,7 +296,7 @@ def _day(
         now, note = _line(file, look, line, tried_now, most)
         tried_now += now
         tried += note.held
-        finds += note.found
+        gaining += note.found
         total += len(settings)
         done += note.full
         sampled += note.sampled
@@ -278,7 +307,8 @@ def _day(
         done,
         (
             f"{family}: {done} of {len(lines)} lines done, {tried} settings tried, "
-            f"{total - tried} left, {finds} finds earning above nothing after costs, "
+            f"{total - tried} left, {gaining} lines with a setting earning "
+            "above nothing after costs, "
             f"{hours} hours left at this speed{kept}{''.join(passed)}{stopped}"
         ),
     )
