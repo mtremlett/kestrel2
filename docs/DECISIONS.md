@@ -3569,7 +3569,7 @@ Also: month-end changes within 2 in 100 of the pot are not traded; no fixed swin
 Room: the 28 Nov tick note on rungs-rows-as-rules is removed; git keeps it.
 Check: gate: money-four-line-holding-is-bought-in-full
 
-His words, 30 Dec: "increase to 45,000": product_lines 40000 -> 45000 (3-money-paper). Room: the 8 Dec drive note on the measured ramp is removed; git keeps it.
+His words, 2 Jan 2027: "yes i agree", to "Raise it once, to 55,000, if the review finds no big cuts" (it found none): product_lines 45000 -> 55000 (3-money-paper).
 
 ## 2026-12-31 - No session started by a count or a clock; done is read where it lands
 Review of 31 Dec (orders O919, O920). His words, 31 Dec 13:55: "when the review is complete, please start building the desk". No session is started by a count or a clock; a fix carries a number, a target, a reading date and an undo rule; done is read where it lands; no desk-wide review before 14 Jan.
