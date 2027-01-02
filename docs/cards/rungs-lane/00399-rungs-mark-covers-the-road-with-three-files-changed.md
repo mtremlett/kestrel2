@@ -1,0 +1,14 @@
+- [ ] **URGENT The ladder's mark covers every file an answer passes through, and each answer names the prices it used** Part of RB-1270, the code audit's second fault and the method audit's fault 14; the plan page's order of work, step 2, the ladder proved. Replaces rungs-mark-covers-every-file-an-answer-passes-through.
+      Why: an answer counts as current while the ladder's mark stands, and the mark covers the rungs alone. Six open cards of the same row wait for this one.
+      The cause it was set aside for: its old form also claimed the final judge's own file, whose other reader it did not claim, so it was stopped before a line was built. That file needs no change: a trial build on 2 January with three files changed passed the named test.
+      Must be true: the mark is also of the files on the road from the store to the answer: the board, how a strategy's decisions are held, the catalogue's fills, the deciding again, the London reading, the facts asked, the card's row, dates, anchors, pairs and London prices, and the price door. What only tells, keeps, counts or lists stays outside, the board's telling parts by name, and a road file's call to keep an answer pulls no telling part in. Each answer keeps, among the figures told beside it, one digest of the closes, fills and days of its whole book: the same prices keep one answer, one corrected close another.
+      Left alone: every rung, band and figure, the final judge, and the frozen cards: no file under their own mark is changed. A catalogue rule's own file is not covered, and the lane's notes say so. The mark MOVES: one planted count is owed after it, as for the cards beside it.
+      Seen failing: 2 January 2027, on main at 3e6940f99: after each of ten breaches planted alone, among them every rule holding the day it decides and the last year unsealed, a kept trial still has its ticket, and no answer names its prices.
+      Done when: the named test plants each breach and finds no ticket, finds a changed word of the board's row moves nothing, and by the board's command finds the prices named, one answer for the same prices and another once a close is corrected.
+      For the builder: the title starts with feat. The digest is one more figure in judge_told's own record, which the board already hands to the one writer. One kept test says the strategies' files are outside the mark: it now says which are inside.
+      {id: rungs-mark-covers-the-road-with-three-files-changed; outcome: ag; goal: AG; files: lab/judge_board.py, lab/judge_counted.py, lab/judge_told.py, tests/unit/test_lab_judge_counted.py, tests/unit/test_lab_judge_counted_road.py; evidence: his-2027-01-01; check: tests/unit/test_lab_judge_counted_road.py::test_an_answer_stands_only_on_the_road_it_came_by_and_names_the_prices_it_used;
+      row: RB-1270;
+      priority: urgent;
+      risk: code;
+      size: M;
+      model: haiku}

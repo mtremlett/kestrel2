@@ -505,6 +505,7 @@ FAMILIES: dict[str, Family] = {
     "keltner_breakout": _tenths(grid.keltner_breakout, 2),
     "bb_squeeze_breakout": _tenths(grid.bb_squeeze_breakout, 2),
     "macd_zero_cross": grid.macd_zero_cross,
+    "macd_signal_cross": grid.macd_signal_cross,
     "cci_trend": grid.cci_trend,
     "cci_mean_revert": grid.cci_mean_revert,
     "rsi_trend_50": grid.rsi_trend_50,

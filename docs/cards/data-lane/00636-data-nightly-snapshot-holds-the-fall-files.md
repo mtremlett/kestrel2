@@ -1,4 +1,4 @@
-- [ ] **URGENT: each night's saved set keeps what he wrote after a big fall**
+- [x] **URGENT: each night's saved set keeps what he wrote after a big fall**
       root-blocker row 1293 (RB-1293). Urgent, because a restored desk would lose what he wrote.
       Must be true: each night's backup holds the three records of a big fall (its cause, his signature and his release), so a restored desk still knows all three.
       Seen failing: on 2 January 2027 two readers found the backup that runs each night keeps only the spreadsheet records and leaves all three out; the earlier mend went into a backup that nothing runs.

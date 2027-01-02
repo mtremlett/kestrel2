@@ -1,4 +1,4 @@
-- [ ] **URGENT A find on the ladder's waiting list carries every try the search has made, not only its own file's** Part of RB-827. URGENT because the ladder judges luck by this count, so a lucky find can pass today.
+- [x] **URGENT A find on the ladder's waiting list carries every try the search has made, not only its own file's** Part of RB-827. URGENT because the ladder judges luck by this count, so a lucky find can pass today.
       Must be true: each find on the waiting list carries the number of settings and stops tried in all the search's kept files, the same number the search's own count of tries gives. A find is listed once; when more has been searched, its count rises.
       Seen failing: 29 December, read on main: a find is listed with the tries of its own line and family alone, while the search counts the whole total and the ladder never reads it.
       Done when: with one made-up file a find carries 15 tries; once a second line has been searched, the same find is listed once with 30.

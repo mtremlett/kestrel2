@@ -179,7 +179,7 @@ def test_a_kept_file_is_judged_on_its_waves_neighbourhood_and_older_settings_spo
     assert list(refused) == [f"{FAMILY}-LSE-ISF.jsonl"]
     assert "no setting of its neighbourhood" in refused[f"{FAMILY}-LSE-ISF.jsonl"]
     assert grid_queue.waiting(path) == (
-        grid_queue.Entry(FAMILY, (21,), "LSE-VUSA", "daily", "fixed", 18),
+        grid_queue.Entry(FAMILY, (21,), "LSE-VUSA", "daily", "fixed", 27),
     )
 
 
@@ -256,8 +256,8 @@ def test_the_grinds_hourly_kept_file_is_judged_on_the_lines_hours_and_joins_the_
     )
     assert refused == {}
     assert set(grid_queue.waiting(path)) == {
-        grid_queue.Entry(FAMILY, (21,), "LSE-VUSA", "daily", "fixed", 15),
-        grid_queue.Entry(FAMILY, (21,), "LSE-VUSA", "1h", "fixed", 15),
+        grid_queue.Entry(FAMILY, (21,), "LSE-VUSA", "daily", "fixed", 30),
+        grid_queue.Entry(FAMILY, (21,), "LSE-VUSA", "1h", "fixed", 30),
     }
     kept = path.read_bytes()
     grid_queue.judge_kept(folder, lambda _line: days, path, frames={"1h": lambda _l: hours})

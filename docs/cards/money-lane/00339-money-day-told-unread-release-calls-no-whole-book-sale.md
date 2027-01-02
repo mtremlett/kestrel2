@@ -1,4 +1,4 @@
-- [ ] **A release file of his that cannot be read never calls the sale of the whole book by itself** root-blocker row 1296 (RB-1296). The plan page's MONEY piece 5, the limits on the order path: here a limit sells on a file nobody can read.
+- [x] **A release file of his that cannot be read never calls the sale of the whole book by itself** root-blocker row 1296 (RB-1296). The plan page's MONEY piece 5, the limits on the order path: here a limit sells on a file nobody can read.
       Why: his release after a big fall says from which day the fall is counted. When its file cannot be read, the desk counts from the book's highest point ever. That old fall may be over a quarter of the capital, so the next round calls the sale of every line, though nothing was lost since his release.
       Must be true:
       - while the file cannot be read, the sale of the whole book is asked on the fall since the last release the desk did read, which it keeps beside its records as it reads it. A quarter lost since that day still calls the sale;
