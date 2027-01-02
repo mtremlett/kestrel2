@@ -256,18 +256,19 @@ def check(door: Callable[[Line], Sequence[Bar]], lines: Sequence[Line]) -> None:
 
 
 def jump(
-    fund: str, days: Sequence[object], pence: Sequence[float], units_alone: bool = False
+    fund: str, days: Sequence[object], pence: Sequence[float], units_alone: bool = False, held: bool = False
 ) -> judge_inputs.Refusal | None:
     """The first price in a fund's closes that no record or broad fund explains, or None: asked by
     this rung of a strategy's funds and by its ticket (`judge_ticket.doubt`), so both wait for the
     same check; `units_alone`, by the board of its lines, of a move no market makes. The units
-    reader's refusal first, then `unexplained`, which a board of lines skips."""
+    reader's refusal first, then `unexplained`, which a board of lines skips, and so does a
+    line `held` on paper: a fall there is its death line's to tell, never to wait (RB-1270)."""
     from lab import card_board  #: as in `funds_of`: the cash fund's name is the desk's own
 
     said, real = [str(day) for day in days], TRUE.get(fund, {})
     if got := READER(said, pence, {}, real, units_alone):
         return got
-    if units_alone:
+    if units_alone or held:
         return None
     return unexplained(said, pence, real, fund.removesuffix(TAG) == card_board.CASH)
 
