@@ -72,7 +72,8 @@ def test_a_sale_dearer_than_the_model_is_broken_for_cost_and_a_gap_at_the_open_i
 ) -> None:
     review, week = _messages(tmp_path, close, opened, got, stop)
     assert ("cost over model" in review) is dear, review
-    assert ("rules kept" in review) is not dear, review
+    assert ("rules kept" in review) is (stop is None and not dear), review
+    assert ("its stop, exit not judged" in review) is (stop is not None), review
     assert "limits not checked" not in review and "sale's cost" not in review, review
     assert "risk" in review and "not checked" in review, review
     assert ("0 kept" in week and "1 broke" in week) is dear, week
