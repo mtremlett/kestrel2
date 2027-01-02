@@ -4,7 +4,7 @@ strategy that passed, is on paper trial (`judge_trial`) or is among the best fiv
 finished session, written whole as the one file the desk reads (`desk.tickets`).
 
 A strategy holds the United States fund the board judged; the desk buys that fund's London twin
-(`judge_ticket.TWIN`), which a UK retail customer may hold, and refuses by name a twin it does
+(`card_barred.TWIN`), which a UK retail customer may hold, and refuses by name a twin it does
 not trade. A strategy no longer named here has lost its standing, so the desk sells what it holds.
 Prices a session behind, or a store that is locked (`judge_fresh.faults`), leave the file as it was:
 the desk buys nothing on an old one. A strategy with no death lines has them written here, once,
@@ -46,6 +46,7 @@ from desk.store import Bar
 from desk.strategy import STRATEGIES
 from lab import (
     batch,
+    card_barred,
     card_board,
     death_watch,
     history_bars,
@@ -301,8 +302,8 @@ def made(
         real = (n for n in names if not judge_catalogue.machinery_test(n))
         tier_of |= {name: tier for name in real if name not in tier_of}
     no_buys = next((why for name in tier_of if (why := judge_ticket._stopped(root, name))), "")
-    out = {n: why for n in tier_of if (why := judge_ticket.barred(n) or _unkept(root, n, day))}
-    out |= {n: sized[n] for n in out if n in sized and not judge_ticket.barred(n)}
+    out = {n: why for n in tier_of if (why := card_barred.barred(n) or _unkept(root, n, day))}
+    out |= {n: sized[n] for n in out if n in sized and not card_barred.barred(n)}
     out |= stops
     tier_of = {n: t for n, t in tier_of.items() if n not in out}
     fx = rate(root, "USD", day) if tier_of and not no_buys else None
@@ -330,7 +331,7 @@ def _carried(
         rows = [
             row
             for row in kept["tickets"]
-            if not judge_ticket.barred(row["strategy"]) and row["strategy"] not in stops
+            if not card_barred.barred(row["strategy"]) and row["strategy"] not in stops
         ]
         for row in rows:  #: one handed over before the mark was said says it now
             if judge_facts.SOAK_SAID not in row["judged"]:
@@ -346,9 +347,9 @@ def _lines(data: Path, name: str, door: Door, now: datetime, fx: Decimal | None)
     may be bought, only what it holds."""
     if fx is None:
         held = judge_ticket.wanted(name, door, data, now)
-        return [judge_ticket.TWIN[fund.symbol] for fund, _, _ in held]
+        return [card_barred.TWIN[fund.symbol] for fund, _, _ in held]
     made = judge_ticket.make(name, door, data / ROOT, fx, data, now)
-    return [judge_ticket.TWIN[buy.line.symbol] for buy in made]
+    return [card_barred.TWIN[buy.line.symbol] for buy in made]
 
 
 def _last_handed(root: Path, name: str) -> tuple[date, tuple[str, ...]] | None:
@@ -432,7 +433,7 @@ def hand(
     _keep(data / ROOT / tickets.TICKETS_ON, json.dumps(file))
     root, day = data / ROOT, date.fromisoformat(str(file["day"]))
     for name, why in left_out.items():
-        if not judge_ticket.barred(name):
+        if not card_barred.barred(name):
             left_out[name] = _written(root, name, door, now.date(), day) or why
     failed += [f"{name}: {why}" for name, why in (*unread.items(), *unranged.items())]
     return failed + [f"{name}: no ticket, {why}" for name, why in left_out.items()]

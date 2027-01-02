@@ -28,6 +28,7 @@ from desk.lines import LINES, TAG, Line
 from desk.orders import Settings
 from desk.store import Bar
 from lab import (
+    card_barred,
     card_board,
     history_bars,
     judge_backtest,
@@ -335,7 +336,7 @@ def test_a_jump_in_a_fund_only_read_holds_back_the_buys_and_the_sales_it_caused(
         assert judge_handoff.main(store, door, MONDAY) == 0
         return next(t for t in tickets.handed(root).tickets if t.strategy == name)
 
-    shares, bonds = (judge_ticket.TWIN[fund] for fund in ("VTI", "IEF"))
+    shares, bonds = (card_barred.TWIN[fund] for fund in ("VTI", "IEF"))
     assert (night("DBC", "1.7").symbols, night("DBC", "1.7").late) == ((shares,), None)
     assert (night("SHY", "0.6").symbols, night("SHY", "0.6").late) == ((shares,), None)
     capsys.readouterr()
