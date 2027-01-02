@@ -337,7 +337,7 @@ def _sent(
     if not _trading(desk, venue, now):
         return f"{oid}: not sent, {VENUES[venue]} shut before the order"
     new = broker.report(oid) is None
-    stand = day.standing(root, today, machine)
+    stand = day.standing(root, today, machine, desk.room)
     caps: tuple[Exposure | None, Mapping[str, tuple[float, ...]] | None] = (None, None)
     again: Restart | str | None = None
     if isinstance(order, Order):  #: a buy's exposure and moves (Q4), the zoo's as the desk's
@@ -458,7 +458,8 @@ def _order(
     """An intraday decision's order, under its bar's id; or, of a buy refused, why (the daily
     buy's refusals, its trend and market filters on the saved daily bars, and its line's
     currency with no rate in pounds today among them, before sizing). A zoo buy rests
-    2 ATR(14) of the rule's own candles under the close, the 10% stop its floor."""
+    2 ATR(14) of the rule's own candles under the close, the 10% stop its floor. The desk's own
+    is sized to half its room once buying began again after a big fall, as the daily one is."""
     today = d.at.date()
     if d.action is Action.SELL:
         return Sale(oid, line, book.side(desk.root, held, oid)[d.symbol], session=today)
@@ -477,9 +478,11 @@ def _order(
         return f"{oid}: not sent, no rate in pounds for {line.currency} today"
     buy = Decision(d.strategy, d.symbol, today, d.action)
     level = zoo_level(line, close, candles) if is_zoo(oid) and candles else None
+    stands = day.standing(desk.root, today, is_zoo(oid), desk.room)
+    part = day_parts.part_of_room(stands.resumed)  #: the zoo's own is never asked: the whole
     try:
         return replace(
-            size(buy, line, close, rate, room, mine, level=level),
+            size(buy, line, close, rate, room, mine, level=level, part=part),
             order_id=oid,
         )
     except Refused as refused:

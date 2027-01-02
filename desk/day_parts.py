@@ -18,8 +18,26 @@ from desk.book_fills import _summed
 from desk.book_parts import Rows, read_once
 from desk.halt import Blocker
 from desk.lines import TRADED, YARDSTICK, Line
-from desk.orders import Aged, Charges, Settings, is_zoo, moves, order_id_of, pennies, strategy_of
-from desk.risk import RESTART_WAIT_DAYS, Restart, Resumed, Standing, Unrated, fall_limit
+from desk.orders import (
+    BALANCED_WORD,
+    Aged,
+    Charges,
+    Settings,
+    is_zoo,
+    moves,
+    order_id_of,
+    pennies,
+    strategy_of,
+)
+from desk.risk import (
+    RESTART_WAIT_DAYS,
+    Restart,
+    Resumed,
+    Standing,
+    Unrated,
+    fall_limit,
+    restart_size,
+)
 from desk.store import Bar
 from desk.store_parts import upto
 from desk.strategy import STRATEGIES, Action, Decision
@@ -303,7 +321,7 @@ def _guarded_session(day: date, losses: Sequence[Loss | Record]) -> date:
     return max(on for on in open_days if on < day)
 
 
-def standing(root: Path, day: date, zoo: bool = False) -> Standing:
+def standing(root: Path, day: date, zoo: bool = False, room: Settings | None = None) -> Standing:
     """WHERE THE BOOK STANDS AGAINST ITS LOSS AND ORDER-RATE LIMITS when the day opens
     (canon B1, risk.loss_limit): the day's loss is the pounds lost on the guarded session
     (_guarded_session; 0 when it gained, was withheld or has no record), the week's the net
@@ -311,7 +329,8 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
     today. THE ZOO STANDS APART
     (orders.is_zoo, his 22 Nov ruling): the desk's standing leaves out the zoo's part of each
     record (Record.zoo: its costs and open trades too) and its lines, and the zoo's own (zoo)
-    counts them alone, so neither spends the other's."""
+    counts them alone, so neither spends the other's. room: the settings a big fall is known
+    under, given for a buy of the desk's own, which is then at half size after one (_resumed)."""
     fills = book.fills(root)
     kept = records(root)
     made = _zoo_made(root, kept)
@@ -335,7 +354,7 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
     if isinstance(_since(root, day), str):  #: RB-1296: no bad file sells on the fall of all time
         total, peak, *_ = _ran(root, day, kept, made, read_last=True)
         stands = replace(stands, sale_fall=peak - total)
-    return replace(stands, resumed=_resumed(root, day, kept, made))
+    return replace(stands, resumed=_resumed(root, day, kept, made, room))
 
 
 def _since(root: Path, day: date) -> date | str:
@@ -368,17 +387,54 @@ def _keep_read(root: Path, since: date) -> date:
 
 
 def _resumed(
-    root: Path, day: date, kept: Sequence[Record], made: Mapping[date, Decimal]
+    root: Path,
+    day: date,
+    kept: Sequence[Record],
+    made: Mapping[date, Decimal],
+    room: Settings | None,
 ) -> Resumed | None:
-    """SINCE WHEN THE DESK BUYS AGAIN (risk.restart_size), from his release's day; None without
-    one due. The pot is the desk's own records summed (never the zoo's): the pounds it stands
-    over the capital, as it was when that day opened and as it is now."""
+    """SINCE WHEN THE DESK BUYS AGAIN (risk.restart_size): from his release's day and, under a room,
+    after a big fall with no release on or after its last day, from the day the restart rule's wait
+    ended in a buy (_bought_again). Of the two the one that leaves a buy the less, so an older
+    release is never let off by a later fall; None with neither. The pot is the desk's own records
+    summed (never the zoo's): the pounds it stands over the capital, as it was when that day opened
+    and as it is now."""
     since = _since(root, day)
-    if isinstance(since, str) or since == date.min:  #: unread: as no release (restart)
+    if isinstance(since, str):  #: unread: every buy that asks the rule is refused (restart)
         return None
-    began = sum((_part(r, False, made) for r in kept if r.day < since), Decimal(0))
+    falls = _ran(root, day, kept, made, room)[2] if room else ()
+    began = [_bought_again(root, falls[-1][1], day)] if falls and falls[-1][1] > since else []
+    began += [since] if since > date.min else []
     now = sum((_part(r, False, made) for r in kept), Decimal(0))
-    return Resumed(_waited(since, day), now, began)
+    pots = (
+        Resumed(
+            _waited(on, day),
+            now,
+            sum((_part(r, False, made) for r in kept if r.day < on), Decimal(0)),
+        )
+        for on in began
+    )
+    return min(pots, key=part_of_room, default=None)
+
+
+def _bought_again(root: Path, fell: date, day: date) -> date:
+    """The day buying began again once the wait after a fall's last day was served: the first buy of
+    the five or of the four-line holding since; today while there is none, however late."""
+    ours = {*STRATEGIES, BALANCED_WORD}
+    bought = (f.day for f in book.fills(root) if f.quantity > 0 and strategy_of(f.order_id) in ours)
+    return min((on for on in bought if _waited(fell, on) >= RESTART_WAIT_DAYS), default=day)
+
+
+def part_of_room(back: Resumed | None) -> Decimal:
+    """The share of its room a buy is sized to: the whole, or risk.restart_size's once buying
+    began again after a big fall, so a buy is made smaller and not only refused at the gate."""
+    if back is None:
+        return Decimal(1)
+    return restart_size(
+        days_since_restart=back.days_since_restart,
+        worth=back.worth,
+        restarted_at=back.restarted_at,
+    )
 
 
 def _waited(last: date, day: date) -> int:
