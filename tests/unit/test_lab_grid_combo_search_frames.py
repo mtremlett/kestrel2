@@ -60,6 +60,6 @@ def test_the_combinations_are_searched_over_a_lines_four_hour_bars_in_a_file_nam
     assert (found["tried"], found["total"]) == (5, 5)
     assert date.fromisoformat(found["last"][:10]) <= history_bars.SEALED_TO
     assert not (folder / "combinations-LSE-VUSA.json").exists()
-    # the walk's read-back counts lines searched on days: a frame's file is no further line
+    # the walk's read-back tells a frame's file under its frame: it is no further line on days
     said = grid_walk.told(folder)
-    assert said.startswith("0 lines searched") and "1 time-frame search not counted" in said
+    assert said.startswith("0 lines searched") and "\n4h: 1 lines searched" in said

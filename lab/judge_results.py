@@ -9,6 +9,7 @@ rule was judged on the ten-fund mix, so its answer is told and counted as unprov
 
 from __future__ import annotations
 
+import calendar
 import json
 import os
 import sys
@@ -168,6 +169,13 @@ def told(h: Holdings) -> dict[str, float]:
     }
 
 
+def aged(judged: str, day: date) -> bool:
+    """Whether an answer of `judged` was given more than three calendar months before `day`."""
+    year, month = divmod(day.year * 12 + day.month - 4, 12)
+    last = calendar.monthrange(year, month + 1)[1]
+    return date.fromisoformat(judged[:10]) < date(year, month + 1, min(day.day, last))
+
+
 def keep(
     data: Path,
     strategy: str,
@@ -178,8 +186,9 @@ def keep(
     gain: Mapping[str, object] | None = None,
 ) -> bool:
     """THE ONE WRITER of `RESULTS`: one line a strategy's answer under the ladder's `code` mark,
-    written only when it says something new; True when written. A faithful card's row is kept with
-    its own mark, so an answer is never read for a row changed since."""
+    written only when it says something new or the one kept has `aged`; True when written. A
+    faithful card's row is kept with its own mark, so an answer is never read for a row
+    changed since."""
     path = data / RESULTS
     row = {"strategy": strategy, "verdict": verdict, "rungs": rungs, "ladder": code}
     if gain is not None:
@@ -187,7 +196,8 @@ def keep(
     if strategy in card_board.names():
         row["row"] = card_freeze.mark(strategy)
     mine = [old for old in judge_final._rows(path) if old["strategy"] == strategy]
-    if mine and {k: mine[-1].get(k) for k in row} == row:
+    same = bool(mine) and {k: mine[-1].get(k) for k in row} == row
+    if same and not aged(str(mine[-1]["judged"]), judged):
         return False
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as out:
