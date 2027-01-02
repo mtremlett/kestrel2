@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from desk import bars, collector, keeper
+from desk.command import ROOT
 from desk.day_told import BANK_RATE, bank_rates
 from desk.history_write import keeper as planted
 from desk.lines import LINES
@@ -17,6 +18,8 @@ from desk.store import Bar
 def test_the_nights_roll_writes_each_change_of_bank_rate_from_the_kept_overnight_rate(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    desk = tmp_path / ROOT  # where the day reads it, not the data folder above
+    desk.mkdir()
     stamp = datetime(2026, 2, 9, 22, 15, tzinfo=UTC)
     spy = next(line for line in LINES if line.symbol == "SPY")
     flat = Decimal(100)
@@ -39,10 +42,10 @@ def test_the_nights_roll_writes_each_change_of_bank_rate_from_the_kept_overnight
     wanted = [(date(2026, 1, 5), Decimal("0.0375")), (date(2026, 2, 5), Decimal("0.035"))]
     for _ in range(2):
         assert keeper.main(tmp_path, stamp, ["--roll"]) == 0
-        assert bank_rates(tmp_path, date(2026, 2, 9)) == wanted
-    kept = (tmp_path / BANK_RATE).read_text("utf-8")
+        assert bank_rates(desk, date(2026, 2, 9)) == wanted
+    kept = (desk / BANK_RATE).read_text("utf-8")
     assert len(kept.splitlines()) == 2
     collected({"2026-02-09": "3.36"})  # 0.11 from 3.25, the nearest quarter
     assert keeper.main(tmp_path, stamp, ["--roll"]) == 1
     assert "2026-02-09 is 3.36" in capsys.readouterr().err
-    assert (tmp_path / BANK_RATE).read_text("utf-8") == kept
+    assert (desk / BANK_RATE).read_text("utf-8") == kept
