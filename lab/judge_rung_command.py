@@ -256,7 +256,11 @@ def check(door: Callable[[Line], Sequence[Bar]], lines: Sequence[Line]) -> None:
 
 
 def jump(
-    fund: str, days: Sequence[object], pence: Sequence[float], units_alone: bool = False, held: bool = False
+    fund: str,
+    days: Sequence[object],
+    pence: Sequence[float],
+    units_alone: bool = False,
+    held: bool = False,
 ) -> judge_inputs.Refusal | None:
     """The first price in a fund's closes that no record or broad fund explains, or None: asked by
     this rung of a strategy's funds and by its ticket (`judge_ticket.doubt`), so both wait for the
