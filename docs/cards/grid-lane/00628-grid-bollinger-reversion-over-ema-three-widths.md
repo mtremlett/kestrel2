@@ -1,4 +1,4 @@
-- [ ] **URGENT The search tries his own Bollinger band reversion, with its EMA, at three band widths**
+- [x] **URGENT The search tries his own Bollinger band reversion, with its EMA, at three band widths**
   Part of RB-879. Re-cut of the set-aside grid-search-tries-his-bollinger-reversion-with-its-ema. The grid lane's next step on the plan page after his Williams levels.
   Must be true: the search tries his Bollinger band reversion, bought only over its EMA, at every band length from 10 to 30, every EMA length from 5 to 201, and band widths of 1.5, 1.7 and 2.0 deviations, beside the per-cent-of-band rule there now and never in its place. That is 12,411 settings, each a counted try under each of his three stops. 1.7 is added to his two widths because the search in waves cannot judge a setting's neighbours with only two values.
   Seen failing: 1 January 2027, the search's one Bollinger family has no EMA and no width of 1.5, so not one of his settings is tried; the first card for it ended blocked that day on the two widths.
