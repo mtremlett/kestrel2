@@ -782,6 +782,11 @@ not done, the job was removed and nothing is left to restart (27 Dec, above).
 Target: every family's walk after the first reads no line it already holds; read on 9 January from
 the grind's day lines; if settings tried a call have not risen, this cache comes out.
 
+### 2027-01-02 - a listed find carries every try of the search (RB-827)
+`grid_queue.tries` is the one count; a pooled find is raised to it too, and a count never falls.
+A caller's own higher count stands beside, as RUNGS' find board test holds, until passed.
+grid-week restart ("always go with recommended"): nothing to restart, job removed (27 Dec).
+
 ### 2027-01-02 - the search tries his Bollinger reversion over its EMA (RB-879)
 grid-week's restart, handed over again ("always go with recommended"): not done, nothing is left
 to restart (27 Dec). Chosen: widths 1.5, 1.7, 2.0 (over two, which a wave cannot judge); sold on a

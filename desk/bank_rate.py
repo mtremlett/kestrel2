@@ -12,6 +12,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from desk import bars, collector
+from desk.command_names import ROOT
 from desk.day_told import BANK_RATE, bank_rates
 
 OVERNIGHT = "IUDSOIA"  #: SONIA, as FRED names it
@@ -50,13 +51,15 @@ def _changes(
 
 
 def _added(root: Path, now: datetime) -> tuple[str, bool]:
-    """Each change after the last line kept, added; lines already there stay."""
+    """Each change after the last line kept, added in the desk's own folder, where the day reads
+    them; lines already there stay."""
     figures = _overnight(root, now)
     if not figures:
         return "bank rate: no overnight rate is held, nothing written", False
-    new, odd = _changes(figures, bank_rates(root, date.max))
+    desk = root / ROOT
+    new, odd = _changes(figures, bank_rates(desk, date.max))
     if new:
-        path = root / BANK_RATE
+        path = desk / BANK_RATE
         held = path.read_text("utf-8") if path.is_file() else ""  # bounded: a line a change
         gap = "\n" if held and not held.endswith("\n") else ""
         with path.open("a", encoding="utf-8") as lines:  # appended: lines there stay

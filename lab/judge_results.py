@@ -30,6 +30,7 @@ from lab import (
     judge_catalogue,
     judge_catalogue_tries,
     judge_costs,
+    judge_counted,
     judge_final,
     judge_rung_alive,
     judge_rung_chance,
@@ -252,22 +253,38 @@ def _verdict(row: Mapping[str, Any]) -> str:
     return unproven if _from_mix(str(row["strategy"])) else str(row["verdict"])
 
 
-def line(row: Mapping[str, Any]) -> str:
+def _doubt(row: Mapping[str, Any], ladder: judge_counted.Standing) -> str:
+    """Why a kept pass or trial is not told as it was given (RB-1270); "" when it is, or is
+    neither."""
+    given = (judge_final.Verdict.PASSED.value, judge_final.Verdict.PAPER_TRIAL.value)
+    if _verdict(row) not in given:
+        return ""
+    if row.get("ladder") != ladder.ladder:
+        return "given by another ladder"
+    return "; ".join(filter(None, (ladder.why, ladder.unvalidated)))
+
+
+def line(row: Mapping[str, Any], ladder: judge_counted.Standing) -> str:
     """One strategy's plain line: its verdict, the rungs it failed on, then those it passed."""
     failed = [_rung(n, a) for n, a in row["rungs"].items() if not a[0]]
     passed = [_rung(n, a) for n, a in row["rungs"].items() if a[0]]
+    said = _verdict(row).upper()
+    if doubt := _doubt(row, ladder):
+        said = f"UNVALIDATED, answered {said} then: {doubt}"
     mix = " (judged on the ten-fund mix, not on its author's market)"
     return (
-        f"{row['strategy']}: {_verdict(row).upper()}{mix * _from_mix(str(row['strategy']))}"
+        f"{row['strategy']}: {said}{mix * _from_mix(str(row['strategy']))}"
         f"; FAILED ON {', '.join(failed) or 'no rung'}; passed {', '.join(passed) or 'no rung'}"
         f"; {_gain(row)}; judged {str(row['judged'])[:10]}"
         f", ladder {str(row.get('ladder') or 'not kept')[:12]}"
     ) + judge_catalogue.label(str(row["strategy"]))
 
 
-def table(rows: Mapping[str, Mapping[str, Any]]) -> tuple[str, ...]:
+def table(rows: Mapping[str, Mapping[str, Any]], ladder: judge_counted.Standing) -> tuple[str, ...]:
     """A line a strategy, then how many got each verdict and how each rung answered them."""
-    verdicts = Counter(map(_verdict, rows.values()))
+    verdicts = Counter(
+        "unvalidated" if _doubt(row, ladder) else _verdict(row) for row in rows.values()
+    )
     yes, no = Counter[str](), Counter[str]()
     for row in rows.values():
         for name, answer in row["rungs"].items():
@@ -275,7 +292,7 @@ def table(rows: Mapping[str, Mapping[str, Any]]) -> tuple[str, ...]:
     counts = ", ".join(f"{n} {v}" for v, n in sorted(verdicts.items())) or "none"
     rungs = ", ".join(f"{n} {yes[n]} yes {no[n]} no" for n in sorted(yes | no))
     return (
-        *map(line, rows.values()),
+        *(line(row, ladder) for row in rows.values()),
         f"RESULTS {len(rows)} strategies: {counts}",
         f"RUNGS {rungs or 'none asked'}",
     )
@@ -302,10 +319,11 @@ def candidates(rows: Mapping[str, Mapping[str, Any]], tries: int) -> tuple[float
     return mark, tuple(name for name in best if read[name] >= mark and stands(name))
 
 
-def picked(rows: Mapping[str, Mapping[str, Any]]) -> str:
+def picked(rows: Mapping[str, Mapping[str, Any]], ladder: judge_counted.Standing) -> str:
     """The candidates in words, with their mark, the count of tries it is read from, and the bar."""
     tries = max(judge_catalogue_tries.ledger(), len(rows))
-    mark, names = candidates(rows, tries)
+    mark, best = candidates(rows, tries)
+    names = [name for name in best if not _doubt(rows[name], ladder)]
     return (
         f"CANDIDATES {len(names)} at {mark:.2f} errors beyond the market (false discovery over "
         f"{tries} tried; real money asks {judge_rung_market.REAL_MONEY:.2f}, whatever was tried): "
@@ -319,7 +337,9 @@ def main(argv: list[str], data: Path) -> int:
     if argv and argv[0] not in rows:
         sys.stdout.write(f"refused: {argv[0]} has no answer kept\n")
         return 1
-    said = (line(rows[argv[0]]),) if argv else (*table(rows), picked(rows))
+    ladder = judge_counted.standing(data)
+    one = [line(rows[name], ladder) for name in argv[:1]]
+    said = one or (*table(rows, ladder), picked(rows, ladder))
     sys.stdout.write("\n".join(said) + "\n")
     return 0
 
