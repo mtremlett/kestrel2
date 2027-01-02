@@ -328,10 +328,10 @@ def _sent(
 ) -> str:
     """One intraday order put to the broker by the one send path, its chain kept and its answer in
     words; none goes once its market has shut. One the broker has not seen counts in `placed`;
-    past MAX_ORDERS it is carried to the next round. The desk's buy meets the daily one's
-    underlying and correlation caps (day._watch) and, after a big fall, the restart rule (_back);
-    one that cannot be read buys nothing, and a buy the broker has is still asked after. A sale,
-    or the zoo's share, never asks it."""
+    past MAX_ORDERS it is carried to the next round. A buy meets the daily one's underlying and
+    correlation caps (day._watch). After a big fall the desk's buy meets the restart rule
+    (_back); one that cannot be read buys nothing, and a buy the broker has is still asked after.
+    A sale, or the zoo's share, never asks that rule."""
     root, today, oid, venue = desk.root, now.date(), order.order_id, order.line.venue
     machine = d.strategy in intraday.ZOO_RULES
     if not _trading(desk, venue, now):
@@ -382,7 +382,7 @@ def _rule_round(
 ) -> list[str]:
     """One rule's orders at the bar latest `at` a moment (default now), each said (_sent), the
     book read afresh. A zoo rule decides on the zoo's lines and buys one share on ZOO_DAY, its
-    total within day._zoo_full's pounds. The desk's own buy says how old its bar's close is."""
+    total within day._zoo_full's pounds. Every buy says how old its bar's close is."""
     root, today, said = desk.root, now.date(), list[str]()
     machine, held = name in intraday.ZOO_RULES, book.positions(desk.root)
     lines = _lines(name, venue)
