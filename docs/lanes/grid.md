@@ -8,17 +8,10 @@ settled entries into one short summary entry; git keeps every word.
 
 ## Decisions
 
-### 2026-11-13 — the fast grid engine (folded)
-
-The fast engine (`lab/grid.py`) is a second implementation of the five rules: it stays only while a
-parity test shows it holds what the desk's engine holds, and raises `TooClose` where unsure. Git has the full entry.
-
-### 2026-11-13 — the unit of work on the grid: one record, whichever engine answered (folded)
-
-A cell's trades come from the grid engine, and from the desk's own engine only on a refusal
-(`TooClose`); any other error fails the cell loudly. The record does not say which engine
-answered. A change to the grid's file changes every key; numpy's version is pinned, not in the
-key. Git has the full entry.
+### 2026-11-13 — the fast grid engine, and one record whichever engine answered (folded)
+`lab/grid.py` is a second implementation: it stays only while a parity test holds it to the
+desk's engine, which alone answers a refusal (`TooClose`); any other error fails the cell loudly.
+A change to the grid's file changes every key; numpy's version is pinned. Git has the entries.
 
 ### 2026-11-13 — a cell names its line and venue (R-DATA-1, folded)
 
@@ -793,3 +786,8 @@ Chosen: the bound. grid-week's restart, handed over again, his words "always go 
 not done, the job was removed and nothing is left to restart (27 Dec, above).
 Target: every family's walk after the first reads no line it already holds; read on 9 January from
 the grind's day lines; if settings tried a call have not risen, this cache comes out.
+
+### 2027-01-02 - the search tries his Bollinger reversion over its EMA (RB-879)
+grid-week's restart, handed over again ("always go with recommended"): not done, nothing is left
+to restart (27 Dec). Chosen: widths 1.5, 1.7, 2.0 (over two, which a wave cannot judge); sold on a
+close over the middle band; the first 120 bars are not skipped.
