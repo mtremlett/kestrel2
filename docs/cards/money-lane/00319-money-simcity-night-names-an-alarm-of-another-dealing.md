@@ -5,7 +5,7 @@
   Seen failing: 1 January 2027 on main at 7c9c25341, by test: an alarm of 29 December, dealt the old way, was carried with no word that it cannot be compared.
   Done when: the named test finds the night red and the earlier night named as not comparable; nothing of the kind said after a night of the same dealing, or when the alarm's row is gone.
   For the builder: an older test holds this file to its present length, so fold as much as you add; the trial came out at the same length. The lane's notes are full: fold an old entry when adding one.
-  {id: money-simcity-night-names-an-alarm-of-another-dealing; outcome: fl; goal: enabler; files: desk/simcity_night.py, tests/unit/test_simcity_night_alarms_dealt_apart.py; after: money-delete-simcity-kept-night-and-undrawn-scenarios; evidence: records-2027-01-01; check: tests/unit/test_simcity_night_alarms_dealt_apart.py::test_an_alarm_carried_from_a_night_dealt_another_way_is_red_and_says_it_cannot_be_compared;
+  {id: money-simcity-night-names-an-alarm-of-another-dealing; outcome: fl; goal: enabler; files: desk/simcity_night.py, tests/unit/test_simcity_night_alarms_dealt_apart.py; after: money-simcity-judges-no-night-beside-a-file-kept-by-hand; evidence: records-2027-01-01; check: tests/unit/test_simcity_night_alarms_dealt_apart.py::test_an_alarm_carried_from_a_night_dealt_another_way_is_red_and_says_it_cannot_be_compared;
       row: RB-1274;
       priority: normal;
       risk: code;

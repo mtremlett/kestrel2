@@ -7,7 +7,7 @@
   Seen failing: 1 January 2027, on main at 57051219f: no command tries the attacks on the ladder.
   Done when: the named test finds each of the five on the list and its test in the tree.
   For the builder: the title starts with feat. It follows the command and the five cards that bring the tests.
-  {id: rungs-last-five-attacks-join-the-nightly-list; outcome: ag; goal: AG; files: lab/judge_attacks.py, tests/unit/test_lab_judge_attacks_later.py; after: rungs-attacks-on-the-ladder-tried-by-their-own-command, rungs-pot-of-cash-or-the-market-alone-refused, rungs-last-year-judged-alone-before-real-money, rungs-kept-answers-asked-again-each-night, rungs-yearly-gain-is-the-compounded-one, rungs-answer-stands-only-for-the-rule-as-it-was-judged; evidence: his-2027-01-01; check: tests/unit/test_lab_judge_attacks_later.py::test_the_attacks_that_came_after_the_restart_are_tried_each_night_too;
+  {id: rungs-last-five-attacks-join-the-nightly-list; outcome: ag; goal: AG; files: lab/judge_attacks.py, tests/unit/test_lab_judge_attacks_later.py; after: rungs-attacks-on-the-ladder-tried-by-their-own-command, rungs-pot-of-cash-or-the-market-alone-refused, rungs-last-year-judged-alone-before-real-money, rungs-replay-command-asks-kept-answers-again, rungs-yearly-gain-is-the-compounded-one, rungs-answer-stands-only-for-the-rule-as-it-was-judged; evidence: his-2027-01-01; check: tests/unit/test_lab_judge_attacks_later.py::test_the_attacks_that_came_after_the_restart_are_tried_each_night_too;
       row: RB-1270;
       priority: urgent;
       risk: money;
