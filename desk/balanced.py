@@ -23,6 +23,7 @@ from desk.day_parts import (
     _due,
     _watch,
     closed_age,
+    part_of_room,
     records,
     restart,
     standing,
@@ -44,7 +45,7 @@ from desk.orders import (
     traded_value,
 )
 from desk.orders_size import room
-from desk.risk import TRADING_DAYS_A_YEAR, Restart, restart_size, shares_for_risk, volatility
+from desk.risk import TRADING_DAYS_A_YEAR, Restart, shares_for_risk, volatility
 from desk.store import Bar
 from desk.strategy import Action, Decision
 from desk.trend import by_symbol
@@ -201,7 +202,7 @@ def _asked(
         why = f"{order.order_id}: {why}: {RULE_UNANSWERED}"
         return book.Sent(order.order_id, 0, why, Blocker.GATE)
     pounds, moves = _watch(root, saved, rates, line.symbol)
-    stands = replace(standing(root, day), restart=again)
+    stands = replace(standing(root, day, room=settings), restart=again)
     traded = traded_value(saved[line], rates[line.currency])
     return _send(root, broker, order, settings, tell, stands, pounds, moves, sent, traded)
 
@@ -487,13 +488,9 @@ def _after_fall(
     gate's room for the line at that share. With no fall, the aim as it is. Asked of buys alone: a
     month-end sale goes to the whole aim."""
     line, bars, fx, (aim, pounds) = priced
-    if (back := standing(root, day).resumed) is None:
+    if (back := standing(root, day, room=settings).resumed) is None:
         return aim, pounds
-    share = restart_size(
-        days_since_restart=back.days_since_restart,
-        worth=back.worth,
-        restarted_at=back.restarted_at,
-    )
+    share = part_of_room(back)
     part = int(pounds * share / (_close(bars, day) * fx))  #: shares as the aim's: _aims
     return min(aim, part), min(pounds, room(line, settings)) * share
 
