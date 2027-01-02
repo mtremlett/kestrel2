@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from desk import drills
+from desk.day_parts import FALL_CAUSE, FALL_RELEASE, FALL_SIGNED
 from desk.snapshot import restore_drill, restored_whole, snapshot
 
 START = datetime(2026, 11, 15, 1, 30, tzinfo=UTC)
@@ -148,3 +149,19 @@ def test_a_restore_that_counts_whole_is_kept_as_a_drill_and_a_broken_one_is_not(
     (made / "bars.db").write_bytes(b"not a database")
     assert restore_drill(made, data / "desk", START + timedelta(days=1))
     assert record.read_text(encoding="utf-8") == "2026-11-15,restore a backup\n"
+
+
+def test_the_nightly_snapshot_holds_the_cause_the_signature_and_the_release_of_a_fall(
+    tmp_path: Path,
+) -> None:
+    data = _data(tmp_path)
+    words = {
+        FALL_CAUSE: "2026-12-15 a bad week\n",
+        FALL_SIGNED: "2027-01-04\n",
+        FALL_RELEASE: "2027-01-05\n",
+    }
+    for name, said in words.items():
+        (data / "desk" / name).write_text(said, encoding="utf-8")
+    made = snapshot(data, START)
+    held = {n: (made / n).read_text("utf-8") for n in words if (made / n).is_file()}
+    assert held == words
