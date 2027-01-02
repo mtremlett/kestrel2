@@ -25,6 +25,7 @@ from numpy.typing import NDArray
 from desk import strategy
 from desk.spans import Timed
 from desk.store import Bar
+from lab.block_own_macd_signal import NO_GAP
 from lab.presets import STOP_BLOCKS, Overlay
 
 Floats = NDArray[np.float64]
@@ -492,6 +493,49 @@ def macd_zero_cross(p: Prices, settings: Sequence[tuple[int, ...]]) -> tuple[Boo
     trends = _trends(p, [trend for *_, trend in settings])
     over = _rows([trends[trend] > 0 for *_, trend in settings], len(p.close))
     return enter & over, stay
+
+
+def _signal_lines(line: Floats, signal: Sequence[int]) -> Floats:
+    """Each row's `signal`-bar average of its line, the plain mean of its first known values,
+    NaN until seeded: the block's average, run on every row at once, a bar at a time."""
+    rows, total = line.shape
+    size = np.array(signal, dtype=np.float64)
+    weight = 2 / (size + 1)
+    out = np.full((rows, total), np.nan)
+    count, acc, value = np.zeros(rows), np.zeros(rows), np.full(rows, np.nan)
+    for bar in range(total):
+        price = line[:, bar]
+        known, full = ~np.isnan(price), count >= size
+        value = np.where(known & full, value + (price - value) * weight, value)
+        seeding = known & ~full
+        acc = np.where(seeding, acc + price, acc)
+        count = np.where(seeding, count + 1, count)
+        value = np.where(seeding & (count == size), acc / size, value)
+        out[:, bar] = np.where(count >= size, value, np.nan)
+    return out
+
+
+def macd_signal_cross(p: Prices, settings: Sequence[tuple[int, ...]]) -> tuple[Bools, Bools]:
+    """Enter as the MACD line (the `fast` average less the `slow`) goes over its `signal` line
+    (the `signal`-bar average of the line) with the close over its `trend` average; stay until
+    the line is under its signal. A gap under the block's NO_GAP, in the line's currency, is
+    nothing, either way."""
+    total = len(p.close)
+    ema = _averages(p.close, [n for setting in settings for n in setting])
+    line = np.array(
+        [ema[fast] - ema[slow] for fast, slow, _, _ in settings], dtype=np.float64
+    ).reshape(len(settings), total)
+    signal = _signal_lines(line, [s for _, _, s, _ in settings])
+    gap = line - signal
+    thr = float(NO_GAP) * p.place
+    size = 2 * p.largest + thr  #: the two averages: rounding grows with them, not with the line
+    above = _sure(p, gap - thr, size, np.inf) > 0  #: averages are never exact, whole prices or not
+    below = _sure(p, gap + thr, size, np.inf) < 0
+    known = ~np.isnan(gap)
+    prior = np.c_[np.zeros(len(settings), dtype=np.bool_), known[:, :-1]]
+    crossed = above & prior & ~np.c_[np.zeros((len(settings), 1), dtype=np.bool_), above[:, :-1]]
+    over = _rows([_gap(p.close, ema[trend]) > 0 for *_, trend in settings], total)
+    return crossed & over, ~below
 
 
 def cci_trend(p: Prices, settings: Sequence[tuple[int, ...]]) -> tuple[Bools, Bools]:
