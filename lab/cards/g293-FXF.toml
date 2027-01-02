@@ -1,0 +1,77 @@
+card = "reversal/g293-stochastic-20-80-slide.md"
+card_sha256 = "2c23fff8c7a8f86a8d39539d11b5afcbcadb77b8ff1880c60b0cd07e9fa6afe1"
+variant = "our form of the slide's stochastic at 20 and 80, never the author's rule"
+lines = ["FXF"] # ours: the slide wants a market without a trend
+when = "every_close"
+fill = "next_open"
+prices = "with_dividends"
+entry = "close_near_range_low"
+exit = "close_near_range_high"
+stop = "no_stop" # the slide names none
+filter = "no_filter"
+params = { entry = { n = 14, pct = 20 }, exit = { n = 14, pct = 20 } }
+
+[[cases]] # ours: 20 per cent buys, 107.9 holds and 80 per cent sells
+before = { bars = 13, close = 105, beyond = 5 }
+bars = [
+    [102, 102, 102],
+    [105, 105, 105],
+    [107.9, 107.9, 107.9],
+    [108, 108, 108],
+    [105, 105, 105],
+]
+wants = [1, 1, 1, 0, 0]
+
+[[cases]] # ours: 21 per cent buys nothing
+before = { bars = 13, close = 105, beyond = 5 }
+bars = [
+    [102.1, 102.1, 102.1],
+]
+wants = [0]
+
+[[cases]] # ours: 13 days are too few
+before = { bars = 12, close = 105, beyond = 5 }
+bars = [
+    [102, 102, 102],
+]
+wants = [0]
+
+[[cases]] # ours: at the sale a high fifteen days back is out of the range
+bars = [
+    [130, 100, 105],
+    [110, 100, 105],
+    [110, 100, 105],
+    [110, 100, 105],
+    [110, 100, 105],
+    [110, 100, 105],
+    [110, 100, 105],
+    [110, 100, 105],
+    [110, 100, 105],
+    [110, 100, 105],
+    [110, 100, 105],
+    [110, 100, 105],
+    [110, 100, 105],
+    [102, 102, 102],
+    [108, 108, 108],
+]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+
+[[cases]] # ours: fourteen days back it is in
+before = { bars = 1, close = 105, beyond = 5 }
+bars = [
+    [130, 100, 105],
+    [110, 100, 105],
+    [110, 100, 105],
+    [110, 100, 105],
+    [110, 100, 105],
+    [110, 100, 105],
+    [110, 100, 105],
+    [110, 100, 105],
+    [110, 100, 105],
+    [110, 100, 105],
+    [110, 100, 105],
+    [110, 100, 105],
+    [102, 102, 102],
+    [108, 108, 108],
+]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1]
