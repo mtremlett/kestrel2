@@ -1,0 +1,42 @@
+card = "../kaufman/kaufman_trix_signal.toml"
+card_sha256 = "19360f3ed303b5aa5c9d06125a5bb5a5178e622f84fa4ea238351b6db417f09a"
+# TRIX against its signal, the later form Kaufman prints on PDF page 314: the close smoothed three
+# times by 2 over 6 days plus one (6 is the number he says is recommended), TRIX the third one's
+# change since yesterday in per cent, the signal the average of the last 3 TRIX, today's in. "A buy
+# occurs when TRIX crosses above the signal line and a sell when it crosses below the signal line."
+# Ours: the page's third line and divisor look misprinted, so each series is smoothed from the one
+# before it and divided by yesterday's third one; each smoothing begins as the plain average of its
+# first 6; a gap under a billionth of a per cent is equal, and equal has not crossed; one already
+# over when both are first known is no crossing; SPY, for his chart is euro futures; long or cash;
+# next open; prices as traded; no stop but the exit. One setting, one counted try.
+variant = "our SPY form of TRIX crossing its 3 day signal, long or cash, next open"
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "trix_crosses_over_signal"
+exit = "trix_crosses_under_signal"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { days = 6, signal = 3 }, exit = { days = 6, signal = 3 } }
+
+# a case's bars are [open, high, low, close, volume]
+
+[[cases]] # ours: a rise after thirty equal closes buys, and the fading change sells on day 37
+before = { bars = 30, close = 100 }
+bars = [[101,105,95,101,1000],[101,105,95,101,1000],[101,105,95,101,1000],[101,105,95,101,1000],
+    [101,105,95,101,1000],[101,105,95,101,1000],[101,105,95,101,1000]]
+wants = [1, 1, 1, 1, 1, 1, 0]
+
+[[cases]] # ours: over on the first day both are known is no crossing
+before = { bars = 18, close = 100 }
+bars = [[101,105,95,101,1000],[101,105,95,101,1000]]
+wants = [0, 0]
+
+[[cases]] # ours: mixed closes, which any length a day longer or shorter reads otherwise
+before = { bars = 18, close = 100 }
+bars = [[103,110,90,103,1000],[102,110,90,102,1000],[98,110,90,98,1000],[99,110,90,99,1000],
+    [99,110,90,99,1000],[101,110,90,101,1000],[100,110,90,100,1000],[103,110,90,103,1000],
+    [101,110,90,101,1000],[100,110,90,100,1000],[101,110,90,101,1000],[103,110,90,103,1000],
+    [97,110,90,97,1000],[100,110,90,100,1000],[98,110,90,98,1000],[102,110,90,102,1000]]
+wants = [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 1, 0, 0, 0, 0]
