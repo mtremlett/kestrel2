@@ -139,7 +139,16 @@ def _written(root: Path, name: str, door: Door, judged: date, day: date) -> str:
         ticket = None if isinstance(one, Exception) else one
         span = batch.attempt(partial(kill_board.range_written, backtest.closes, day))
         predicted = None if isinstance(span, Exception) else span
-        lines = kill_board.Board(file.fall, file.cost, file.turnover, file.index, ticket, predicted)
+        mine = batch.attempt(partial(kill_board.range_written, backtest.ticket_closes, day))
+        lines = kill_board.Board(
+            file.fall,
+            file.cost,
+            file.turnover,
+            file.index,
+            ticket,
+            predicted,
+            None if isinstance(mine, Exception) else mine,
+        )
         replaced = kill_board.keep(root, name, lines)
         if replaced:
             return replaced
@@ -151,6 +160,7 @@ def _written(root: Path, name: str, door: Door, judged: date, day: date) -> str:
         return (
             f"its death lines were written tonight, dated {day}: a ticket from the next session; "
             + told
+            + (f"; {_unranged(mine)}" if isinstance(mine, Exception) else "")
         )
 
     said = batch.attempt(write)
@@ -159,20 +169,59 @@ def _written(root: Path, name: str, door: Door, judged: date, day: date) -> str:
     return said
 
 
+def _unranged(why: Exception) -> str:
+    """The words for a range of one-share tickets that could not be made."""
+    return f"no one-share range could be made: {type(why).__name__}: {why}"
+
+
+def _ticket(
+    root: Path,
+    name: str,
+    door: Door,
+    judged: date,
+    day: date,
+    unranged: dict[str, str],
+) -> None:
+    """The fall line and the range of a strategy's tickets where it has its four lines and lacks
+    either, once, from one reading of its backtest. Raises why no fall line could be made; why no
+    range is put into `unranged`, as it doubts no buy."""
+    board = kill_board.kept(root, name)
+    if board is None or (board.ticket is not None and board.ticket_range is not None):
+        return
+    record = batch.attempt(partial(_record, name, door, judged))
+    if isinstance(record, Exception):
+        if board.ticket_range is None:
+            unranged[name] = _unranged(record)
+        if board.ticket is None:
+            raise record
+        return
+    closes, span = record.ticket_closes, None
+    if board.ticket_range is None:
+        made = batch.attempt(partial(kill_board.range_written, closes, day))
+        if isinstance(made, Exception):
+            unranged[name] = _unranged(made)
+        else:
+            span = made
+    #: a fall line that cannot be made is raised only after the range is kept
+    line = None if board.ticket else batch.attempt(partial(kill_board.written, closes, day))
+    kill_board.keep_ticket(root, name, None if isinstance(line, Exception) else line, span)
+    if isinstance(line, Exception):
+        raise line
+
+
 def _tickets(
-    root: Path, names: Collection[str], door: Door, judged: date, day: date
+    root: Path,
+    names: Collection[str],
+    door: Door,
+    judged: date,
+    day: date,
+    unranged: dict[str, str],
 ) -> dict[str, str]:
-    """Each strategy that bought on its ticket, has its four lines and no fall line for its
-    tickets gets it, once; or why it could not be made: one strategy's fault ends only its own."""
-
-    def write(name: str) -> None:
-        board = kill_board.kept(root, name)
-        if board is not None and board.ticket is None:
-            line = kill_board.written(_record(name, door, judged).ticket_closes, day)
-            kill_board.keep_ticket(root, name, line)
-
+    """Each strategy that bought on its ticket gets what its tickets lack (`_ticket`); or why no
+    fall line could be made: one strategy's fault ends only its own."""
     buyers = death_watch.ticket_buyers(root, names)
-    got = {name: batch.attempt(partial(write, name)) for name in buyers}
+    write = partial(_ticket, root, door=door, judged=judged, day=day, unranged=unranged)
+    got = {name: batch.attempt(partial(write, name=name)) for name in buyers}
     return {n: f"{type(e).__name__}: {e}" for n, e in got.items() if isinstance(e, Exception)}
 
 
@@ -210,7 +259,11 @@ def _chosen(
 
 
 def made(
-    data: Path, door: Door, now: datetime, doubts: dict[str, str] | None = None
+    data: Path,
+    door: Door,
+    now: datetime,
+    doubts: dict[str, str] | None = None,
+    unranged: dict[str, str] | None = None,
 ) -> tuple[dict[str, object], dict[str, str], dict[str, str]]:
     """The file's words: the last finished session, and a row for each strategy in standing at it,
     a pass first, then a trial, then the weather's best, each once and each its own ticket's lines
@@ -219,7 +272,8 @@ def made(
     ticket is made and the file says why, its lines there only so the desk sells what is left. With
     it, each strategy its death lines do not clear or have stopped, each card's row refused, and
     why, then each whose paper account could not be judged; into `doubts`, each whose tickets' buys
-    could not. ValueError, by name, on prices not fresh or not whole, or a store that is locked."""
+    could not; into `unranged`, each whose one-share range could not be made. ValueError, by
+    name, on prices not fresh or not whole, or a store that is locked."""
     if found := judge_fresh.faults(door, now):
         raise ValueError("; ".join(found))
     root, sound = data / ROOT, judge_trial.sound(data)
@@ -227,7 +281,8 @@ def made(
     #: first: a line kept with no size is worked out again, and keeps its day if the same
     sized = {n: _written(root, n, door, now.date(), day) for n in kill_board.unsized(root)}
     answered = judge_results.newest(data)
-    unmade = _tickets(root, answered, door, now.date(), day)
+    unranged = {} if unranged is None else unranged
+    unmade = _tickets(root, answered, door, now.date(), day, unranged)
     stops, unread, doubted = death_watch.stopped(root, answered, door, day)
     if doubts is not None:
         doubts |= {n: "; ".join(filter(None, (why, unmade.get(n)))) for n, why in doubted.items()}
@@ -365,13 +420,14 @@ def hand(
     a halt does not stop and the file does not wait for. What could not be asked again
     is returned, and each strategy with no ticket, and why."""
     failed = ask_again(data, now, news)
-    file, left_out, unread = made(data, door, now, doubts)
+    unranged = dict[str, str]()
+    file, left_out, unread = made(data, door, now, doubts, unranged)
     _keep(data / ROOT / tickets.TICKETS_ON, json.dumps(file))
     root, day = data / ROOT, date.fromisoformat(str(file["day"]))
     for name, why in left_out.items():
         if not judge_ticket.barred(name):
             left_out[name] = _written(root, name, door, now.date(), day) or why
-    failed += [f"{name}: {why}" for name, why in unread.items()]
+    failed += [f"{name}: {why}" for name, why in (*unread.items(), *unranged.items())]
     return failed + [f"{name}: no ticket, {why}" for name, why in left_out.items()]
 
 
