@@ -78,11 +78,9 @@ def snapshot(data: Path, now: datetime, keep: int = KEEP) -> Path:
         for sheet in sorted(book.glob("*.csv")):
             shutil.copy2(sheet, building / CONFORMANCE / sheet.name)
     (building / TALLY).write_text(json.dumps(counted), encoding="utf-8")
-    for record in sorted((data / RECORDS).glob("*.csv")):
+    words = [data / RECORDS / word for word in FALL_WORDS]
+    for record in [*sorted((data / RECORDS).glob("*.csv")), *filter(Path.is_file, words)]:
         shutil.copy2(record, building / record.name)
-    for word in FALL_WORDS:
-        if (data / RECORDS / word).is_file():
-            shutil.copy2(data / RECORDS / word, building / word)
     if (data / DAILY).is_dir():
         shutil.copytree(data / DAILY, building / DAILY)
     building.rename(final)

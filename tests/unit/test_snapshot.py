@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from desk import drills
+from desk.day_parts import FALL_CAUSE, FALL_RELEASE, FALL_SIGNED
 from desk.snapshot import restore_drill, restored_whole, snapshot
 
 START = datetime(2026, 11, 15, 1, 30, tzinfo=UTC)
@@ -153,8 +154,6 @@ def test_a_restore_that_counts_whole_is_kept_as_a_drill_and_a_broken_one_is_not(
 def test_the_nightly_snapshot_holds_the_cause_the_signature_and_the_release_of_a_fall(
     tmp_path: Path,
 ) -> None:
-    from desk.day_parts import FALL_CAUSE, FALL_RELEASE, FALL_SIGNED
-
     data = _data(tmp_path)
     words = {
         FALL_CAUSE: "2026-12-15 a bad week\n",
