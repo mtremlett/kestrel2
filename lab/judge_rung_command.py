@@ -30,6 +30,11 @@ OWNED = ("pence", "young", "missing", "adjusted")  #: the markets with a line th
 READER: Callable[..., judge_inputs.Refusal | None] = judge_inputs.refusal  #: the units reader
 SAME_CLOSE = Decimal("0.001")  #: how near a close as traded is to the one recorded to be it
 TRUE: dict[str, dict[str, float]] = {}  #: a fund's true moves, by day, as last checked at the door
+PARTED: dict[str, judge_inputs.Refusal] = {}  #: a fund whose closes as traded and dividends part
+PAYOUT = 0.10  #: one day's most a dividend can lift closes with dividends in, against as traded
+TIE = 0.005  #: a fall in that ratio is no dividend's: the cents of either series, rounded
+TENTH = 0.10  #: a move of a tenth or more, up or down, is asked of whether a true move explains it
+FLAT_SESSIONS = 20  #: sessions a price may stand still through (cash alone may stand longer)
 FIRST_JUDGED = f"s{YEAR + 1:05d}"  #: a year of sessions before it, though a market lacks its first
 
 
@@ -143,6 +148,55 @@ def read_by(
     return out
 
 
+def _traded(door: Callable[[Line], Sequence[Bar]], line: Line) -> Sequence[Bar]:
+    """A fund's bars as traded from the door: none when the store never held it so (`Whole`)."""
+    asked: Callable[[Line], Sequence[Bar]] = getattr(door, "traded", door)
+    try:
+        return asked(line)
+    except (ValueError, KeyError):  #: a door's word for a fund it lacks: no move of it is checked
+        return ()
+
+
+def _us_line(symbol: str) -> Line | None:
+    """The desk's New York line for a fund, or None when the list lacks it."""
+    return next((ln for ln in universe.UNIVERSE if ln.venue == "US" and ln.symbol == symbol), None)
+
+
+def _broad_moves(door: Callable[[Line], Sequence[Bar]]) -> dict[str, dict[date, float]]:
+    """Each of the ten broad funds' moves as traded, by day, for those the door holds."""
+    moves: dict[str, dict[date, float]] = {}
+    for us, _ in BROAD.values():
+        line = _us_line(us)
+        if line is not None:
+            bars = _traded(door, line)
+            moves[us] = {on.day: float(on.close / before.close) for before, on in pairwise(bars)}
+    return moves
+
+
+def _went_with(move: float, others: Sequence[float]) -> bool:
+    """Whether another broad fund went the same way that day by a third as much as this or more:
+    the one way a true fall is told of, where the desk's record holds none of it (RB-1270)."""
+    return any(
+        (other - 1) * (move - 1) > 0 and abs(other - 1) >= abs(move - 1) / 3 for other in others
+    )
+
+
+def _apart(traded: Sequence[Bar], whole: Sequence[Bar]) -> judge_inputs.Refusal | None:
+    """The first day the closes with dividends in part from the closes as traded by more than a
+    dividend can: the ratio between them only rises, and by a payout at most, on an ex-day."""
+    with_dividends = {bar.day: bar for bar in whole}
+    last: tuple[date, float] | None = None
+    for bar in traded:
+        if (both := with_dividends.get(bar.day)) is None:
+            continue
+        ratio = float(both.close / bar.close)
+        if last is not None and not last[1] * (1 - TIE) <= ratio <= last[1] * (1 + PAYOUT):
+            why = "closes as traded and with dividends part by more than a payout can explain"
+            return judge_inputs.Refusal(str(bar.day), float(bar.close), float(both.close), why)
+        last = (bar.day, ratio)
+    return None
+
+
 def confirmed(fund: str) -> dict[date, Decimal]:
     """The desk's own record of a fund's true moves, never a split: each day, and the close as
     traded it was recorded at."""
@@ -172,25 +226,84 @@ class Whole:
 
 
 def check(door: Callable[[Line], Sequence[Bar]], lines: Sequence[Line]) -> None:
-    """THE ONE DOOR to the funds' true moves (`TRUE`). The record is of closes as traded, and a
-    strategy is judged on closes with dividends added back: so a recorded day counts only where the
-    fund's own close as traded is the one recorded, and it frees only a move of that day's size."""
+    """THE ONE DOOR to the funds' true moves (`TRUE`) and to prices that part (`PARTED`).
+    The record is of closes as traded, and a strategy is judged on closes with dividends added
+    back: so a recorded day counts only where the fund's own close as traded is the one recorded,
+    and it frees only a move of that day's size. A move another broad fund made the same way, by a
+    third as much or more, is a true move too, with no record of it needed."""
+    broad = _broad_moves(door)
     for line in lines:
         fund = replace(line, symbol=line.symbol.removesuffix(TAG), adjusted=False)
         record, moves = confirmed(fund.symbol), dict[str, float]()
-        for before, on in pairwise(getattr(door, "traded", door)(fund) if record else ()):
-            if on.day in record and abs(on.close / record[on.day] - 1) <= SAME_CLOSE:
-                moves[str(on.day)] = float(on.close / before.close)
+        traded = _traded(door, fund)
+        others = [m for sym, m in broad.items() if sym != fund.symbol]
+        for before, on in pairwise(traded):
+            move = float(on.close / before.close)
+            if (
+                on.day in record
+                and abs(on.close / record[on.day] - 1) <= SAME_CLOSE
+                or _went_with(move, [m[on.day] for m in others if on.day in m])
+            ):
+                moves[str(on.day)] = move
         TRUE[fund.symbol] = moves
+        PARTED.pop(fund.symbol, None)
+        try:
+            whole = door(replace(fund, symbol=fund.symbol + TAG))
+        except (ValueError, KeyError):  #: no dividends series held: nothing to part
+            whole = ()
+        if traded and whole and (apart := _apart(traded, whole)):
+            PARTED[fund.symbol] = apart
 
 
 def jump(
     fund: str, days: Sequence[object], pence: Sequence[float], units_alone: bool = False
 ) -> judge_inputs.Refusal | None:
-    """The first jump in a fund's closes that no record explains, or None: asked by this rung of a
-    strategy's funds and by its ticket (`judge_ticket.doubt`), so both wait for the same check;
-    `units_alone`, by the board of its lines, of a move no market makes."""
-    return READER([str(day) for day in days], pence, {}, TRUE.get(fund, {}), units_alone)
+    """The first price in a fund's closes that no record or broad fund explains, or None: asked by
+    this rung of a strategy's funds and by its ticket (`judge_ticket.doubt`), so both wait for the
+    same check; `units_alone`, by the board of its lines, of a move no market makes. The units
+    reader's refusal first, then `unexplained`, which a board of lines skips."""
+    from lab import card_board  #: as in `funds_of`: the cash fund's name is the desk's own
+
+    said, real = [str(day) for day in days], TRUE.get(fund, {})
+    if got := READER(said, pence, {}, real, units_alone):
+        return got
+    if units_alone:
+        return None
+    return unexplained(said, pence, real, fund.removesuffix(TAG) == card_board.CASH)
+
+
+def unexplained(
+    days: Sequence[str], closes: Sequence[float], real: Mapping[str, float], cash: bool
+) -> judge_inputs.Refusal | None:
+    """The first move of a tenth or more that no true move on record explains, or the first run of
+    `FLAT_SESSIONS` sessions without a move (cash aside), whichever is first, or None (RB-1270)."""
+    price = np.asarray(closes, dtype=np.float64)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        moves = price[1:] / price[:-1]
+    moved: tuple[int, judge_inputs.Refusal] | None = None
+    for k in np.flatnonzero((moves <= 1 - TENTH) | (moves >= 1 + TENTH)):
+        day, move = days[k + 1], float(moves[k])
+        true = real.get(day)
+        if true is not None and abs(move / true - 1) <= judge_inputs.WITHIN:
+            continue
+        why = f"a move of {move:g} times nobody explains: it waits to be checked"
+        moved = (k + 1, judge_inputs.Refusal(day, closes[k], closes[k + 1], why))
+        break
+    still = None if cash else _still(closes)
+    if still is not None and (moved is None or still < moved[0]):
+        why = f"{FLAT_SESSIONS} sessions without a move: it waits to be checked"
+        return judge_inputs.Refusal(days[still], closes[still - 1], closes[still], why)
+    return moved[1] if moved is not None else None
+
+
+def _still(closes: Sequence[float]) -> int | None:
+    """The session that ends a run of `FLAT_SESSIONS` sessions without a move, or None."""
+    run = 0
+    for k in range(1, len(closes)):
+        run = run + 1 if closes[k] == closes[k - 1] else 0
+        if run >= FLAT_SESSIONS:
+            return k
+    return None
 
 
 def refused(h: Holdings) -> tuple[judge_inputs.Left, ...]:
@@ -204,11 +317,13 @@ def refused(h: Holdings) -> tuple[judge_inputs.Left, ...]:
     left = []
     lived = np.where(whole.closes > 0, whole.closes, np.nan).T.astype(np.float64)
     for fund, closes in zip(named, lived, strict=True):
-        if got := jump(fund, whole.days or range(len(closes)), closes.tolist()):
+        got = jump(fund, whole.days or range(len(closes)), closes.tolist()) or PARTED.get(fund)
+        if got:
             left.append(judge_inputs.Left(fund + TAG, str(got)))
     rule, held = REGISTERED.get(h.name), {x.line for x in left}
     for fund, (days, pence) in (rule.read if rule else {}).items():
-        got = None if fund in held else jump(fund.removesuffix(TAG), days, pence)
+        plain = fund.removesuffix(TAG)
+        got = None if fund in held else jump(plain, days, pence) or PARTED.get(plain)
         left += [judge_inputs.Left(fund, str(got))] if got else []
     blank = np.zeros_like(prices)
     every = tuple(range(len(prices)))
@@ -218,6 +333,13 @@ def refused(h: Holdings) -> tuple[judge_inputs.Left, ...]:
         fund = named[int(one.line.split("-")[1])] + TAG
         left += [] if fund in jumped else [replace(one, line=fund)]
     return tuple(left)
+
+
+def told(h: Holdings) -> str:
+    """The command's refusals of a strategy's funds, each named with its day and why, for the
+    row's words; none when it refuses nothing."""
+    left = refused(h)
+    return "; told: " + "; ".join(f"{x.line} {x.why}" for x in left) if left else ""
 
 
 def holdings(h: Holdings, marks: dict[str, float]) -> bool:

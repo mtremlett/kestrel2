@@ -18,7 +18,14 @@ from desk.broker import Fill
 from desk.command import ROOT
 from desk.lines import Line
 from desk.store import Bar
-from lab import death_watch, judge_counted, judge_handoff, judge_top, kill_board
+from lab import (
+    death_watch,
+    judge_counted,
+    judge_handoff,
+    judge_rung_command,
+    judge_top,
+    kill_board,
+)
 from lab.judge_final import Verdict
 
 DUAL = "dual momentum"
@@ -143,6 +150,8 @@ def test_a_tickets_own_buy_is_stopped_by_its_fall_alone_never_its_costs_or_a_dou
     assert only.startswith(named), "told past a line with its price where it was bought"
     (_, doubted) = death_watch.told(root, [DUAL], at("0.01"))
     assert doubted.startswith(f"{DUAL}: not set beside its death lines: VUSA")
+    #: the 30% fall is the market's own, on the desk's record (a fall nobody records waits)
+    monkeypatch.setitem(judge_rung_command.TRUE, "VUSA", {str(DAY): 0.7})
     (_, fell) = death_watch.told(root, [DUAL], at("0.7"))
     assert f"fall line, {DUAL}: broken: paper fell 30.0%, past the line 0.1%" in fell
     assert judge_handoff.main(home, at("0.7"), AFTER) == 0

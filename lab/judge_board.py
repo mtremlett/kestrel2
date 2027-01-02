@@ -493,6 +493,7 @@ def _card(
         fed.register(name)
         read = judge_london.read_by(name, door, RUNG_FILES["command"])
         judge_strategies.told_again(name, judge_again.card(name, door, fed.days), read)
+        refused = RUNG_FILES["command"].told(Holdings(name, fed.closes, fed.days))
         return (take or _rows)(
             (name,),
             fed.closes,
@@ -500,7 +501,7 @@ def _card(
             judged,
             tries,
             keep=keep,
-            said=fed.said + judge_london.words(name),
+            said=fed.said + judge_london.words(name) + refused,
             volumes=judge_told.card_volumes(name, door, fed.days),
         )
     except ValueError as why:  #: too short a history for a rung
