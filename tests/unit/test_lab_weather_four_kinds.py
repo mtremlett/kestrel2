@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from desk import weather as desk_weather
 from desk.store import Bar
 from lab import ladder, ladder_set_epon, market, weather
 from lab.batch import Bars
@@ -31,7 +32,9 @@ def _planted(*stretches: tuple[int, Decimal, Decimal | None]) -> list[Bar]:
     return [Bar(START + timedelta(days=n), c, c, c, c, 1) for n, c in enumerate(closes)]
 
 
-def test_each_day_has_one_of_four_kinds_from_closes_up_to_it() -> None:
+def test_each_day_has_one_of_four_kinds_from_closes_up_to_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     bars = _planted(RISING, BACK_AND_FORTH, FALLING, WILD)
     labels = weather.four_kinds(bars)
     said = list(labels.values())
@@ -42,7 +45,9 @@ def test_each_day_has_one_of_four_kinds_from_closes_up_to_it() -> None:
     assert set(said[520:541]) == {"down"}
     assert set(said[555:]) == {"high swing"}
     # the wild days go nowhere as well: high swing is said before choppy, and before the trend
-    assert set(list(weather.chop(bars).values())[565:]) == {"choppy"}
+    with monkeypatch.context() as calm:
+        calm.setattr(desk_weather, "volatility", lambda _: Decimal(0))
+        assert set(list(weather.four_kinds(bars).values())[565:]) == {"choppy"}
     # the slowest layer, the swing's, needs 20 returns and 252 readings before it speaks
     ready = weather.VOL_WINDOW + weather.VOL_RANK
     assert set(said[:ready]) == {"warming"} and "warming" not in said[ready:]
