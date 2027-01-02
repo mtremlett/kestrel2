@@ -93,7 +93,7 @@ def test_after_a_big_fall_a_days_buy_in_either_market_waits_for_the_restart_rule
         for what, (shares, words) in refused.items():
             assert shares == 0 and "restart refused" in words, f"{index.symbol}, {what}: {words}"
         again, why = _bought(at / "ready", LATER, index=index, fall_cause=CAUSE)
-        assert again == never, f"{index.symbol}: {why}"
+        assert 0 < again <= never // 2, f"{index.symbol}, at half size: {again}, {why}"
     shares, words = _bought(tmp_path / "blind", LATER, index=None, fall_cause=CAUSE)
     assert shares == 0 and "S&P 500" in words, f"no index read: bought {shares}, {words}"
     shares, words = _bought(tmp_path / "bad", LATER, fall_cause="last week, bad luck\n")
@@ -164,7 +164,7 @@ def test_a_fall_whose_wait_ended_in_a_buy_of_the_five_never_holds_a_buy_again(
     for index in (SPY, None):  #: under its average, or not read at all, with no cause written
         at = tmp_path / f"again{index is None}"
         again, why = _bought(at, LATER, step=-1, index=index, later=bought(waited))
-        assert again == never > 0, why
+        assert 0 < again <= never // 2, f"at half size: {again}, {why}"
     for what, fills in {
         "bought inside the wait": bought(early),
         "bought before the fall": bought(HIGH),
