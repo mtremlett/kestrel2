@@ -1,0 +1,53 @@
+card = "../kaufman/kaufman_candle_body_momentum.toml"
+card_sha256 = "24004d9abbacb604aa3c1afb7ef5a3587c0d9e736bfc1400e599fb93ed93cc50"
+# Chande and Kroll's body momentum as Kaufman prints it, PDF page 149: a day's body is its close
+# less its open; the rising bodies of 14 days over all their sizes, times 100. "When the body
+# momentum is greater than 70 the whites dominate; when the value is below 20 the blacks
+# dominate." All three numbers are his. He prints no order: the buy as it crosses over 70 and the
+# sale under 20 are our reading of his two levels. Exactly 70 is not over, exactly 20 not under;
+# one over when first known is no crossing; 14 days with no body give no reading. Ours too: SPY,
+# for the page names no market; long or cash; next open; prices as traded; no stop but the exit.
+# One setting, one counted try.
+variant = "our SPY reading of Kaufman's body momentum, in over 70, out under 20, next open"
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "body_momentum_crosses_over"
+exit = "body_momentum_under"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { days = 14, level = 70 }, exit = { days = 14, level = 20 } }
+
+# a case's bars are [open, high, low, close, volume]; those before have no body
+
+[[cases]] # ours: 10 of 14 parts buy, exactly 20 holds, a further fall sells
+before = { bars = 10, close = 100 }
+bars = [[101,105,95,100,1000],[101,105,95,100,1000],[101,105,95,100,1000],
+    [101,105,95,100,1000],[90,105,85,100,1000],[136,140,95,100,1000],[101,105,95,100,1000]]
+wants = [0, 0, 0, 0, 1, 1, 0]
+
+[[cases]] # ours: exactly 70 buys nothing
+before = { bars = 10, close = 100 }
+bars = [[101,105,95,100,1000],[101,105,95,100,1000],[101,105,95,100,1000],
+    [100,105,95,100,1000],[93,105,85,100,1000]]
+wants = [0, 0, 0, 0, 0]
+
+[[cases]] # ours: 12 parts of 17, over 70 and not over 71, buy
+before = { bars = 10, close = 100 }
+bars = [
+    [105,110,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],
+    [88,105,83,100,1000]]
+wants = [0, 0, 0, 0, 1]
+
+[[cases]] # ours: the fall leaves the 14 days and buys; the rise leaves them and sells
+before = { bars = 13, close = 100 }
+bars = [
+    [110,115,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],
+    [100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],
+    [100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],
+    [100,105,95,100,1000],[99,105,94,100,1000],[100,105,95,100,1000],[101,106,95,100,1000],
+    [100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],
+    [100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],
+    [100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000],[100,105,95,100,1000]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]
