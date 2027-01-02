@@ -99,11 +99,12 @@ def test_a_body_that_ticks_another_card_is_refused() -> None:
     assert check.said_for("t", other, "", "money-a") == other
 
 
-@pytest.mark.parametrize("red", ["lint", "rules", ""])
+@pytest.mark.parametrize("red", ["lint", "rules", "quick guards", ""])
 def test_a_ship_red_on_a_quick_rule_is_told_before_it_waits_in_the_line(
-    red: str, monkeypatch: pytest.MonkeyPatch
+    red: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """25 December: SimCity's ship waited 40 minutes with a function one line over its limit."""
+    """25 December: SimCity's ship waited 40 minutes with a function one line over its limit.
+    RB-1308: a ship heard of an unused name only from the whole guards, minutes in."""
     did: list[str] = []
 
     def ran(name: str, _: list[str]) -> tuple[str, int, float]:
@@ -116,10 +117,47 @@ def test_a_ship_red_on_a_quick_rule_is_told_before_it_waits_in_the_line(
         yield
 
     monkeypatch.setattr(check, "run", ran)
+    monkeypatch.setattr(check, "added", lambda name, command, _: ran(name, command))
     monkeypatch.setattr(check, "turn", turn)
-    assert check._in_turn([("unit", ["pytest", "tests/unit"])]) == int(bool(red))
-    whole = ["format", "lint", "rules", "its turn", "unit"]
+    ships = check.ship_steps(["desk/streak.py"], None)
+    assert check._in_turn(ships) == int(bool(red))
+    whole = ["format", "lint", "rules", "quick guards", "its turn", *(name for name, _ in ships)]
+    assert "guards" in whole, "the quick guards come before the whole guards, never in their place"
     assert did == (whole[: whole.index(red) + 1] if red else whole)
+    left = f"not run: {', '.join(name for name, _ in ships)}"
+    assert (left in capsys.readouterr().out) == bool(red)
+
+
+@pytest.mark.parametrize(
+    ("rule", "ends"),
+    [
+        ("test_unused_definitions_never_rise", "quick guards"),
+        ("test_constants_with_two_homes_never_rise", "quick guards"),
+        ("test_each_lane_document_is_read_whole", "rules"),
+    ],
+)
+def test_the_three_commonest_refusals_end_the_ship_before_its_turn(
+    rule: str, ends: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """RB-1308: a name nothing uses, a constant with two homes and a lane document over its size
+    refused 53 of the 107 in the day to 2 January. A change red on the rule stops at the first step
+    that asks it, with the whole guards not run."""
+
+    def ran(name: str, command: list[str]) -> tuple[str, int, float]:
+        red = False
+        for path, _, test in (a.partition("::") for a in command if a.startswith("tests/guards")):
+            at = check.ROOT / path
+            files = at.glob("test_*.py") if at.is_dir() else [at]
+            holds = any(f"def {rule}(" in f.read_text(encoding="utf-8") for f in files)
+            red |= holds and test in ("", rule)
+        return name, int(red), 0.0
+
+    monkeypatch.setattr(check, "run", ran)
+    monkeypatch.setattr(check, "turn", contextlib.nullcontext)
+    assert check._in_turn(check.ship_steps(["desk/streak.py"], None)) == 1
+    out = capsys.readouterr().out
+    assert f"RED: {ends}\n" in out, out
+    assert "not run: added types, format, lint, guards" in out
 
 
 def test_a_red_a_run_says_only_while_it_is_stopped_is_dropped_and_one_before_is_kept(
