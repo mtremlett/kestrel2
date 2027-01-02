@@ -52,7 +52,7 @@ def _audited(
 ) -> tuple[int, list[str], int]:
     """One held line and span through the checks that let its bars in: bars, faults, and daily
     bars older than the calendar (no rule judges them); a polled line on its own facts."""
-    if venue not in venues.RULES:
+    if not venues.known(venue):
         return 0, [f"no calendar for venue {venue}"], 0
     line = line_of(venue, symbol)
     if span == FIVE:
@@ -133,7 +133,10 @@ def _unasked(
     source with no refusal of the broker kept for it. Nothing is changed. Left out, as the
     archive's by rule: each series the master records so, and a copy with dividends in, known by
     the tag the desk itself writes."""
-    by_rule = {(x.venue, x.symbol) for x in (lines.POUND, *lines.REFERENCE, *lines.ARCHIVE_SERIES)}
+    by_rule = {
+        (x.venue, x.symbol)
+        for x in (lines.POUND, *lines.REFERENCE, *lines.ARCHIVE_SERIES, *lines.EVERY_DAY_SERIES)
+    }
     copied = line.symbol.removesuffix(lines.TAG) != line.symbol
     if copied or (line.venue, line.symbol) in by_rule:
         return []
@@ -319,7 +322,7 @@ def audit(path: Path, stop: Callable[[], bool] = lambda: False) -> str:
     for (venue, symbol, span), names in holders.items():
         held_in = " and ".join(n for n in (LIVE, HISTORY) if n in names)
         skipped += (unjudged := span not in (DAILY, FIVE))
-        if unjudged and venue in venues.RULES:  # told, never judged: nothing of it is read
+        if unjudged and venues.known(venue):  # told, never judged: nothing of it is read
             continue
         name, now = f"{venue}|{symbol}|{span}", _fingerprint(path, venue, symbol, span)
         refused = sorted(refusals.get((venue, symbol), ()))
