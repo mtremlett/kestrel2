@@ -20,7 +20,8 @@ A ticket's own buys are stopped by a fall line of their own, made at one share a
 cannot be read nothing is bought for the strategy, and what it no longer wants is still sold.
 Every night, refused or not, each of the desk's own five with no death lines or no predicted range
 is named (RB-1277).
-After the tickets, the different bets paper holds are counted (`real_bets.night`): told only."""
+After the tickets, the different bets paper holds are counted (`real_bets.night`): told only.
+Then, refused or not, the page of strategies is written (`strategy_page`, RB-1276)."""
 
 from __future__ import annotations
 
@@ -62,6 +63,7 @@ from lab import (
     judge_trial,
     kill_board,
     real_bets,
+    strategy_page,
 )
 from lab.judge_counted import MARK_SHOWN
 from lab.judge_final import Verdict
@@ -454,7 +456,31 @@ def _lacking(root: Path) -> list[str]:
     return told
 
 
+def _page(data: Path) -> None:
+    """Writes the page of strategies; one that cannot be made is named with its cause and the day
+    the page still there was made."""
+    wrote = batch.attempt(partial(strategy_page.main, {"KESTREL2_DATA": str(data)}))
+    if not isinstance(wrote, Exception):
+        return
+    kept = batch.attempt(partial((data / strategy_page.PAGE).read_text, encoding="utf-8"))
+    if isinstance(kept, FileNotFoundError):
+        there = "there is none"
+    else:
+        day = "" if isinstance(kept, Exception) else kept.partition("page made ")[2][:10]
+        there = f"the one still there was made {day or 'on a day that could not be read'}"
+    cause = f"{type(wrote).__name__}: {wrote}"
+    sys.stdout.write(f"page of strategies not written: {cause}; {there}\n")
+
+
 def main(data: Path, door: Door, now: datetime) -> int:
+    """The night's hand-off, then the page of strategies, whatever became of the tickets."""
+    try:
+        return _night(data, door, now)
+    finally:
+        _page(data)
+
+
+def _night(data: Path, door: Door, now: datetime) -> int:
     """Hand the tickets over and say what was handed; 1, the file left as it was, when it cannot."""
     doubts, news = dict[str, str](), list[str]()
     try:
