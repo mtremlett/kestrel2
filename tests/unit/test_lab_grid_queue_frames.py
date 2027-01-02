@@ -28,7 +28,8 @@ def _spaced(span: str) -> list[Timed]:
 def test_finds_on_the_longer_frames_reach_the_waiting_list_and_a_shorter_frames_lead_does_not(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Two-hour, four-hour and weekly finds are listed; a fifteen-minute lead is not."""
+    """Two-hour, four-hour and weekly finds are listed, each with all 60 tries of the four files; a
+    fifteen-minute lead is not, though its 15 tries count."""
     flat = Decimal(100)
     days = [Bar(d, flat, flat, flat, flat, 1000) for d in _days(1500)]
     folder = tmp_path / "grind"
@@ -49,6 +50,6 @@ def test_finds_on_the_longer_frames_reach_the_waiting_list_and_a_shorter_frames_
     assert grid_queue.main([], {"KESTREL2_DATA": str(tmp_path)}) == 0
     listed = grid_queue.waiting(tmp_path / grid_queue.WAITING_FILE)
     assert set(listed) == {
-        grid_queue.Entry(FAMILY, (21,), "LSE-VUSA", span, "fixed", 15)
+        grid_queue.Entry(FAMILY, (21,), "LSE-VUSA", span, "fixed", 60)
         for span in ("2h", "4h", "1wk")
     }

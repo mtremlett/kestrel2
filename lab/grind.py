@@ -34,7 +34,6 @@ import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import NamedTuple
 
 from desk import bars
 from desk.lines import Line
@@ -50,26 +49,16 @@ from lab import (
     ticker_page,
     universe,
 )
+from lab.grid_queue import ASIDE, Note, notes_of
 from lab.grid_search import Priced
 from lab.presets import STOP_BLOCKS
 
 FRAMES = tuple(n for n in history_bars.READS if n != bars.FIVE)  #: his frames beside the day
-ASIDE = "stale"  #: the folder inside the grind's for files of prices since changed
 
 
 GRIND_STRETCH = 300.0  #: seconds after which the command starts no further line
 KEPT_BARS = 2_000_000  #: bars one call holds at the most, to spare the PC's memory
-
-
-class Note(NamedTuple):
-    """What a finished line's note keeps of one asking."""
-
-    held: int  #: settings the file holds
-    full: bool  #: every setting of the range tried
-    sampled: bool  #: all it was asked tried, the range not
-    tries: int  #: rows the file holds, each setting under each stop
-    size: int  #: the file's size in bytes when the note was written
-    found: bool  #: some setting under some stop earned above nothing after costs
+tries = grid_queue.tries  #: the count of tries, shared with the waiting list
 
 
 def order(among: Sequence[Line]) -> tuple[Line, ...]:
@@ -185,20 +174,6 @@ def _wide(
     return most - left, (
         f"wide pass: {len(ranges)} families, {reached} of {len(lines)} lines{said}"
     )
-
-
-def tries(folder: Path) -> int:
-    """RB-827: every try the folder's files hold, each setting under each stop, on every line of
-    every family, counted once; the number the ladder's luck rung reads."""
-    total = 0
-    for file in (*folder.glob("*.jsonl"), *folder.glob(f"{ASIDE}/*.jsonl")):
-        if notes := _notes(file, older=True):
-            total += next(iter(notes.values())).tries
-            continue
-        kept = grid_search.whole_lines(file)
-        next(kept, None)
-        total += sum(len(json.loads(text)) for text in kept)
-    return total
 
 
 def _set_aside(file: Path, family: str, bars: Sequence[Priced]) -> None:
@@ -324,7 +299,7 @@ def _line(
     """(settings tried now, the line's note) of one asking: the kept note, or the line searched."""
     family, settings, close_of, bars = look
     asked = hashlib.sha256(repr(look).encode()).hexdigest()
-    if (note := _notes(file).get(asked)) is not None:
+    if (note := notes_of(file).get(asked)) is not None:
         return 0, note
     todo = _todo(settings, close_of, file, family, bars)
     now, held, rows, found = _kept(file, spent, most, family, line, todo, bars)
@@ -377,27 +352,9 @@ def _kept(
     )
 
 
-def _notes(file: Path, older: bool = False) -> dict[str, Note]:
-    """The line's notes still true of its file, each by its asking; none where either is missing.
-
-    A note of five figures (written before finds were counted) is taken only `older`: it answers
-    the count of tries, but cannot say whether there was a find, so a day never rests on it."""
-    note = file.with_suffix(".note")
-    if not (file.is_file() and note.is_file()):
-        return {}
-    size = file.stat().st_size
-    read = json.loads(note.read_text(encoding="utf-8"))  # bounded: askings at one size
-    return {
-        k: n
-        for k, v in read.items()
-        if len(v) == 6 or (older and len(v) == 5)
-        if (n := Note(*v, *([False] * (6 - len(v))))).size == size
-    }
-
-
 def _write_note(file: Path, asked: str, note: Note) -> None:
     """Keep `note` for `asked` beside the line's file, dropping notes of an older size."""
-    notes = {**_notes(file), asked: note}
+    notes = {**notes_of(file), asked: note}
     file.with_suffix(".note").write_text(json.dumps(notes), encoding="utf-8")
 
 

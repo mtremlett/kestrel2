@@ -1,4 +1,4 @@
-- [ ] **URGENT No buy of any side passes the one door with an input of the gate missing: it is refused by name** Root-blocker rows RB-888 and RB-789, the second of their two last cards. CANON B1: nothing bypasses the gate.
+- [x] **URGENT No buy of any side passes the one door with an input of the gate missing: it is refused by name** Root-blocker rows RB-888 and RB-789, the second of their two last cards. CANON B1: nothing bypasses the gate.
   Why: the one send refuses a buy with an input missing only when it is the desk's own or a ticket's. The zoo's, an incubating strategy's and the order test's are let past.
   Must be true:
   - a buy by the day's send lacking any of the five inputs is refused, naming each one missing, whichever side it is. No side is exempt;

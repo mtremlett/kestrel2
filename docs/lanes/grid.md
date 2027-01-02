@@ -176,11 +176,6 @@ the row's stop block (the spec has one stop place); `lab/cell.py` is untouched. 
 
 - 12 Dec, grid-trawl-every-ticker (his Sat 12 Dec "all tickers"): `trawl.lines` gives every line the history database holds (the research list and his watch list, plus the rules' declared lines); `trawl.share` takes `PASS_LINES` (300) of them a pass, oldest asked first (a line never asked first, the store's order among equals), marked in `<preset>.asked.json` beside the journals by `trawl.remember` after the pass, so a pass stopped is asked again from the same lines and `batch.run` runs no kept cell twice. Options: enter only the share's trials each pass (a winner corrected for the lines so far) or enter every held line's at once (chosen: the correction covers the whole search, his "against the row's whole trial count"). The board judges over the lines done so far. Generic rule changed: a pooled setting was generic only if it passed the first rung on two lines each by itself, so a little on each of forty lines could never win; it is now generic if the pool of the other lines, without the line it earns most on, still passes (`carried by <line>` otherwise), and the winner names its line count (`Winner.lines`, 1 for a ticker's own). `test_the_trawl_asks_the_declared_lines_and_his_held_lines_only` now holds every held line. The grid-week restart and its re-dating stay runner ops outside the lane's files, as above.
 
-## 12 Dec: grid-week restart (runner ops) left to the runner
-His standing ruling, 13 Nov: "please always go with recommended to avoid waiting for me to attend". Recommended: restart the grid week from current main and re-date its wait to restart plus seven days. That edits the runner's job and docs/PLAN.md, neither in GRID's claim, so this session did not do it; the runner ops owner does. Options: restart now (recommended), or keep the 6 Dec wait.
-
-- 12 Dec, the grid week's held restart ("always go with recommended"): restarting the week job and re-dating its wait are runner ops and PLAN.md, outside this lane's claim; left to the runner, not done here.
-
 ## 12 Dec: the pooled row is judged by the ladder's five checks
 His 12 Dec "FIX AT ROOT" of the grid's 0 winners. Options: (a) loosen the plateau/fold bars, a figure picked to let rules through; (b) the ALL row asks `verdict.luck_answer` (at the family's whole trial count) and `verdict.years_answer` on its pooled trades' weekday pounds, plus the yearly-Sharpe flag and the engine's re-run, with no plateau or fold of its own. Took (b), the recommended: one home for the bars. Luck must PASS (a DOUBT is the paper trial, never a board winner). A single line's row is unchanged. The plateau still names the setting to judge. Test: `test_a_planted_edge_wins_pooled_by_the_five_checks_and_no_edge_never_does` (no edge, a losing edge and a thin edge never win).
 - Found, not fixed (12 Dec): the board now writes pooled `generic` winners under their own key, because `lab/ladder_set_trawl.py` (RUNGS) refuses any winner on a line the store does not hold (`ALL`); set TRAWL still reads only ticker winners. A RUNGS card is needed to judge a pooled winner as a basket through the rungs.
@@ -775,19 +770,31 @@ paying `grid_search.LEG`. Chosen: no sale is charged for a holding still open at
 charging one never made). Each part's own drop-one test stays before costs, as the card says.
 Files kept earlier were judged before costs: `grid_walk told` counts them rather than call them
 after costs. grid-week's restart ("always go with recommended"): nothing left to restart (above).
-1 Jan, daily line: grid-week restart ("always go with recommended"): none to do (27 Dec).
 Walk: `daily` is the days, never searched twice; `walk-frames-done.json` marks the other frames.
 
 ### 2027-01-02 - one call of the grind reads each line's prices once (RB-829)
 A call holds what it has read, up to `grind.KEPT_BARS` (2,000,000 bars, about 1.4 GB at a measured
 689 bytes a daily bar); a line past that is read again, as before. Options: hold every line (3,621
 lines by eight frames would outgrow the PC); change the walk's order (the card forbids it).
-Chosen: the bound. grid-week's restart, handed over again, his words "always go with recommended":
-not done, the job was removed and nothing is left to restart (27 Dec, above).
+Chosen: the bound.
 Target: every family's walk after the first reads no line it already holds; read on 9 January from
 the grind's day lines; if settings tried a call have not risen, this cache comes out.
 
+### 2027-01-02 - a listed find carries every try of the search (RB-827)
+`grid_queue.tries` is the one count; a pooled find is raised to it too, and a count never falls.
+A caller's own higher count stands beside, as RUNGS' find board test holds, until passed.
+
 ### 2027-01-02 - the search tries his Bollinger reversion over its EMA (RB-879)
-grid-week's restart, handed over again ("always go with recommended"): not done, nothing is left
-to restart (27 Dec). Chosen: widths 1.5, 1.7, 2.0 (over two, which a wave cannot judge); sold on a
+Chosen: widths 1.5, 1.7, 2.0 (over two, which a wave cannot judge); sold on a
 close over the middle band; the first 120 bars are not skipped.
+
+### 2027-01-02 - the search tries his MACD signal lengths (RB-956)
+Rule options: the zero cross (reads no signal line, so his lengths add nothing); the MACD line over
+its signal (chosen). Sold on a bar under the signal, as the lab's block reads it; a gap under NO_GAP
+is nothing; one too close to call is refused. The wave takes a sparse neighbourhood of 384 settings.
+
+### 2027-01-02 - the closing judgement ends itself after a stretch (RB-829)
+`JUDGE_STRETCH` 300 s (options: no limit; 600 s), at least one file a call. Never judged or changed
+first; each call starts past the file last reached, so a refused file holds none back.
+Target: no grind job ended by hand for the ladder; read on 9 January, else the stretch comes out.
+grid-week restart, 1 and 2 Jan (his "always go with recommended"): none, job removed 27 Dec.

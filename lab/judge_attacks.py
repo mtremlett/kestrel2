@@ -103,8 +103,8 @@ _BY_NAME = {
         "_prices_it_used"
     ),
     "an unproved ladder's answer shown as proved": (
-        "judge_results_unvalidated.py::test_an_answer_of_another_ladder_or_one_not_proved_is"
-        "_shown_as_unvalidated"
+        "judge_results_unvalidated.py::test_a_pass_or_trial_reads_unvalidated_until_the_ladder"
+        "_that_gave_it_is_proved"
     ),
     "a price nobody can believe": (
         "judge_rung_command_doubt.py::test_a_price_nobody_can_believe_gives_no_verdict_and_a_true"

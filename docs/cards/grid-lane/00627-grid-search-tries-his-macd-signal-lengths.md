@@ -1,4 +1,4 @@
-- [ ] **URGENT The search tries his MACD signal length**
+- [x] **URGENT The search tries his MACD signal length**
   Row RB-956.
   Must be true: his grid page of 22 December 2026 says "MACD_ZERO_CROSS: fast 5-12, slow 20-60, signal 5-12, trend EMA 5-201 (full grid, fast<slow)." His signal lengths of 5 to 12 are tried, beside the zero-cross rule there now, never in its place. Each of the 28,800 added settings under each of his three stops is a counted try (86,400 rows), in the search's file and against the ladder's luck mark; none is left out.
   Seen failing: 1 January 2027, the search's one MACD family is the zero cross, whose setting has no signal length, so his signal lengths are never tried.

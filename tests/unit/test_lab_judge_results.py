@@ -12,6 +12,7 @@ from numpy.typing import NDArray
 
 from lab import judge_board as jb
 from lab import (
+    judge_counted,
     judge_final,
     judge_path,
     judge_results,
@@ -119,9 +120,10 @@ def test_each_answer_tells_its_gain_beside_half_of_it_and_beside_holding_its_fun
     assert told["half"] == pytest.approx(told["gain"] / 2)
     assert told["holding"] > 0
     row = {"strategy": "trend blend", "verdict": "refused", "rungs": {}, "judged": "2026-12-25"}
-    words = judge_results.line(row | {"told": told})
+    ladder = judge_counted.standing(None)
+    words = judge_results.line(row | {"told": told}, ladder)
     assert "gain a year" in words and "half" in words and "holding its funds" in words
-    assert "gain not kept" in judge_results.line(row)
+    assert "gain not kept" in judge_results.line(row, ladder)
     assert date(2026, 12, 25).isoformat() in words
 
 
