@@ -849,7 +849,6 @@ def _door(data: Path, only: str | None, opened: bool) -> Callable[[Line], Sequen
         raise Refused(f"the last year stays sealed: {why}") from why
 
 
-#: the command: `python -m lab.judge_board [<name> | --names | --open-last-year <name>]`
 if __name__ == "__main__":
     if sys.argv[1:] == ["--names"]:  #: judges nothing: how many names, then one a line
         every = (*askable(), *find_row.names(os.environ))
