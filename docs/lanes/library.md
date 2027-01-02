@@ -19,3 +19,7 @@ known-answer case.
 the 2,007 (`g*`) stay with RUNGS while its open cards name them. The lane runs
 one session (`BUDGET.json`). A sixth running lane asks `max_open_plan_boxes` for 108 (18 a lane)
 where it stood at 90; it is raised on his words, "Raise cap of open cards as necessary" (O880).
+
+Body momentum row (2 Jan 2027): 14 days with no body give no reading. Options: the last reading
+stands (taken), or it is forgotten and the next one is a first. His words, 13 November: "please
+always go with recommended to avoid waiting for me to attend".
