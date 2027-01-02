@@ -1,0 +1,51 @@
+card = "../kaufman/kaufman_rvi_signal_cross.toml"
+card_sha256 = "7d917cc87d91e93a18cc179529bd289dddb6ad6c8a2a150b3083f1c1bf486095"
+# Ehlers' Relative Vigor Index as Kaufman prints it, PDF page 381: each day's close less open, and
+# high less low, weighted over four days as 1, 2, 2, 1, today first, over 6; the index is the sum of
+# the first over 10 days divided by the sum of the second; its signal is the index weighted the same
+# way. Our copy of the page has lost its division signs: we read a division. "The sell signal occurs
+# the first time that the RVI crosses the RVI signal line moving lower"; he says the line is used as
+# the MACD signal line is, so the buy is the mirror. All the numbers are his, and so is QQQ, the
+# market of his chart. Ours, not his: equal has not crossed; one already over when both are first
+# known is no crossing; ten days with no range give no reading; long or cash; next open; prices as
+# traded; no stop but the exit. One setting, one counted try.
+# Ours too: after such a gap the signal needs four readings again; the side last held is kept.
+variant = "our QQQ form of Ehlers' vigor index crossing its signal line, long or cash, next open"
+lines = ["QQQ"]
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "vigor_crosses_over_signal"
+exit = "vigor_crosses_under_signal"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { days = 10 }, exit = { days = 10 } }
+
+# a case's bars are [open, high, low, close, volume]; those before have no body and a range of 4
+
+[[cases]] # ours: equal till a rising body buys, and the row stays in on the next
+before = { bars = 16, close = 100, beyond = 2 }
+bars = [[99,102,98,100,1000],[99,102,98,100,1000]]
+wants = [1, 1]
+
+[[cases]] # ours: a rise on the first day both are known is no crossing
+before = { bars = 15, close = 100, beyond = 2 }
+bars = [[99,102,98,100,1000]]
+wants = [0]
+
+[[cases]] # ours: a falling body after equal ones buys nothing
+before = { bars = 16, close = 100, beyond = 2 }
+bars = [[101,102,98,100,1000]]
+wants = [0]
+
+[[cases]] # ours: a rise buys, and falls twice as deep sell it
+before = { bars = 16, close = 100, beyond = 2 }
+bars = [[99,102,98,100,1000],[102,103,99,100,1000],[102,103,99,100,1000],[102,103,99,100,1000]]
+wants = [1, 1, 0, 0]
+
+[[cases]] # ours: mixed bodies, which an entry or exit a day longer or shorter reads otherwise
+before = { bars = 16, close = 100, beyond = 2 }
+bars = [[98,102,98,100,1000],[98,102,98,100,1000],[100,102,98,100,1000],[98,102,98,100,1000],
+    [101,102,98,100,1000],[102,102,98,100,1000],[100,102,98,100,1000],[98,102,98,100,1000],
+    [102,102,98,100,1000],[99,102,98,100,1000],[100,102,98,100,1000]]
+wants = [1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0]
