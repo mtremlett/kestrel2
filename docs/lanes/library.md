@@ -19,3 +19,6 @@ known-answer case.
 the 2,007 (`g*`) stay with RUNGS while its open cards name them. The lane runs
 one session (`BUDGET.json`). A sixth running lane asks `max_open_plan_boxes` for 108 (18 a lane)
 where it stood at 90; it is raised on his words, "Raise cap of open cards as necessary" (O880).
+
+**Volume-weighted MACD (2 Jan 2027).** Days with no volume give no reading; the choice was to keep
+the last side or to forget it. Kept, so a crossing across the gap is still seen.
