@@ -3555,7 +3555,7 @@ The SEC contact the operator gave, for the SEC alone, stays in the data folder, 
 Room: the 13 Nov entry on Fable's figure and its 97% switch, the runner's own matter and since overtaken, is removed. Git keeps it.
 Check: tests/guards/test_guards.py::test_a_free_source_is_listed_only_beside_its_whole_record
 
-His words, Mon 28 Dec 2026: "increase to 50,000 in this time of development.", on the lab ceiling (`phases:3-money-paper:lab_lines`, 41,000 to 50,000), answering the chat seat: "Your strategy code is full again at 41,000 lines".
+His words, Sat 2 Jan 2027: "we keep tripping over this. increase the limit in this time of development.", on the lab ceiling (`phases:3-money-paper:lab_lines`, 50,000 to 75,000), answering the chat seat: "every card that's ready is held by the lab size limit".
 
 ## The open-card cap is 90 (Tue 29 Dec 2026)
 
