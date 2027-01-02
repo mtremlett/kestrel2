@@ -2,7 +2,7 @@
 # branches edit this file, and only its module lines (tests/guards/test_lanes.py).
 [modules]
 "lab/judge_london.py" = "how the judge reads a London row's funds: dividends by the London rule, the words for one that pays nothing, true moves asked of New York funds alone"
-"lab/real_bets.py" = "how many different bets a pot of books holds from their pairwise correlation, today and in a crash, told and never a vote"
+"lab/real_bets.py" = "how many different bets a pot of books holds from their pairwise correlation, today and in a crash, told and never a vote; and that count of the paper book each night"
 "lab/judge_pot.py" = "a named set of books judged as one pot on its later days: its luck against the ladder's mark, its gain over cash and its share of the market in errors, and the share of drawn years inside a 20 per cent fall against 95 in 100"
 "lab/pot_books.py" = "the file of books the whole-pot test judges: the four-line holding's kept days beside the yardstick's moves over the same days, dividends in, the first half to weigh by, at true costs or twice, kept once"
 "lab/ablation.py" = "the ladder's ablation: each condition of a passing rule dropped in turn on the same days, and one whose days kept in earn no more than those it turned away, by two errors, named idle"
@@ -89,12 +89,11 @@
 "lab/intraday.py" = "the opening range breakout on five-minute bars (Crabel, 1990): a research rule for the intraday engine, in no desk mapping until it passes the ladder"
 "lab/intraday_book.py" = "a short-term rule's trades on every line: each line's first-rung verdict, and the book of dated pounds all its trades make, a trade held overnight refused by name"
 "lab/ladder_sets.py" = "the ladder's sets as a command, the door of `python -m lab.ladder`: every set by the word that names it, its plan and its judge, each set in its own module, a finished set told to his phone once, a set whose inputs have gaps waiting"
-"lab/ladder_set_epon.py" = "set EPON: every eponymous rule on every line the store holds, judged by the cell engine of lab/ladder.py on the pool, its table written PRE-REVIEW, then the weather contest's line; and the set runner the eponymous sets share"
+"lab/ladder_set_epon.py" = "set EPON: every eponymous rule on every line the store holds, judged by the cell engine of lab/ladder.py, its table written PRE-REVIEW, then the weather contest's line; and the set runner the eponymous sets share"
 "lab/ladder_set_simple.py" = "set SIMPLE: the simple working rules, each judged only in the weather it names, on EPON's lines, on its own register; a changed weather is a new trial"
 "lab/ladder_survivors.py" = "a set's survivorship: each line's cells only over the days it was a member of a list that names it, and its note saying whether that was corrected"
 "lab/ladder_table.py" = "a judged set's table: each rule, line and rung's answer with its reason, the trials, the authors' tests, its survivorship, the baskets, what goes forward and the set's closing lines"
 "lab/history_bars.py" = "the ladder's bars from the history database alone: the lines it holds, each line's daily bars and the pound per dollar, a line it lacks named"
-"lab/ladder_pool.py" = "the ladder on all the PC's cores: its cells judged in a process pool of below-normal workers, grouped by rule, the rows the serial run's rows in its order, written by the parent alone; a worker's break is that cell's row"
 "lab/tape.py" = "the ladder's expensive stage, kept: a rule's trades on a line, one small file each on disk, keyed only by the rule's code, the engine's, the bars and the window, so a rung changed runs no simulation again"
 "lab/rung_cpcv.py" = "the ladder's eighth rung: a tape's priced trades cut into six stretches, every two held out in turn, purged at the cuts, and the probability that the rule was overfitted to the stretches it was chosen on"
 "lab/basket.py" = "the ladder's basket (easing 2): a rule's lines pooled as one portfolio, its priced trades judged together on the pooled after-cost gains and charged the rule's family of trials, asked for only by the EASED switch"

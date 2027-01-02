@@ -203,6 +203,8 @@ Check: `test_a_page_whose_series_is_now_kept_stops_waiting_and_a_half_landed_one
 Dividend twins (RB-857, his "always go with recommended"): every held Nasdaq 100/MidCap 400 share added.
 
 - 27 Dec: `lab/longrun_kinds.py` is deleted: no words of his asked for it and nothing filled or read it; `lab/longrun.py` stays (reasons in `docs/lanes/grid.md`, 27 Dec).
+- 2 Jan 2027: `lab/longrun.py` is deleted too (RB-1305): its one reader, the century judge
+  `lab/judge_long.py`, went on 31 Dec (#9365), and no table of French's months was ever kept by it.
 
 ### 2026-12-28 — a cell no trade could fill is no trade (RB-947)
 (data-cell-no-trade-could-fill-is-not-stale) Options: trust only the broker's own daily bar of volume

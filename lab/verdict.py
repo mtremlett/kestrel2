@@ -354,8 +354,7 @@ def stress_answer(
 ) -> Pair:
     """The stress rung on a rule's lines as one book (a basket's, or a line's alone), each on its
     whole history behind the rule's reproductions; a FAULT where one cannot be asked. `kept`: each
-    line's own book by its cell, read where held and added where made, so a line is stressed once
-    (the workers hand theirs to the basket)."""
+    line's own book by its cell, read where held and added where made: each is stressed once."""
     kept = {} if kept is None else kept
     try:
         for c, own in lines:
