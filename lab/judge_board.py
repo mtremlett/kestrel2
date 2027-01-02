@@ -33,6 +33,7 @@ from desk.store import Bar
 from lab import (
     card_board,
     cell,
+    find_row,
     history_bars,
     judge,
     judge_again,
@@ -411,9 +412,8 @@ def funds() -> tuple[Line, ...]:
 
 
 def _known(only: str | None) -> bool:
-    """Whether the name asked is a faithful card's row; one that is nothing the desk has is refused
-    by name."""
-    card = only in card_board.names()
+    """Whether the name is a card's or a find's row; one the desk has not is refused by name."""
+    card = only in card_board.names() or find_row.named(only) is not None
     if only is None or card or not _is_rule(only) or only in search_door.names():
         return card
     if judge_catalogue.refusal(only) == judge_catalogue.Lacks.UNKNOWN.value:
@@ -480,8 +480,9 @@ def _card(
     keep: Path | None,
     take: Callable[..., tuple[str, ...]] | None,
 ) -> tuple[str, ...]:
-    """A faithful card's row, on its own funds, years, prices and fill, by the same rungs as any
-    other; one not confirmed, not frozen or not held is one line saying so."""
+    """A card's or a find's row on its own funds, by the same rungs, or a line saying why not."""
+    if it := find_row.named(name):
+        return find_row.row(it, door, partial(take or _rows, judged=judged, tries=tries, keep=keep))
     if why := card_board.gate(name):
         return (f"{name}: {why}",)
     door = judge_london.Door(door)
@@ -813,8 +814,9 @@ def _asked_for(argv: Sequence[str]) -> tuple[str | None, bool]:
 
 
 def _lacking(name: str, door: Callable[[Line], Sequence[Bar]]) -> str | None:
-    """The first of the board's funds lacking a session of the last year, and which, days alone
-    looked at: no look is spent on a year not there. A card's row is asked on its own funds."""
+    """The first fund lacking a last-year session, days alone looked at; a card's own funds."""
+    if find_row.is_find(name):
+        return find_row.SEALED
     if name in card_board.names():
         if why := card_board.gate(name):
             return why
@@ -844,10 +846,9 @@ def _door(data: Path, only: str | None, opened: bool) -> Callable[[Line], Sequen
         raise Refused(f"the last year stays sealed: {why}") from why
 
 
-#: the command: `python -m lab.judge_board [<name> | --names | --open-last-year <name>]`
 if __name__ == "__main__":
     if sys.argv[1:] == ["--names"]:  #: judges nothing: how many names, then one a line
-        every = askable()
+        every = (*askable(), *find_row.names(os.environ))
         sys.stdout.write(chr(10).join((f"NAMES {len(every)}", *every)) + chr(10))
         sys.exit(0)
     try:

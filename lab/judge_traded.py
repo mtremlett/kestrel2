@@ -25,7 +25,7 @@ from numpy.typing import NDArray
 from desk import orders
 from desk.lines import TAG, Line
 from desk.store import Bar
-from lab import card_board, judge, judge_costs, judge_rung_costs, universe
+from lab import card_board, find_row, judge, judge_costs, judge_rung_costs, universe
 from lab import judge_board as jb
 from lab.judge_book import PPM, Costs, How, each, table
 from lab.judge_strategies import Grid
@@ -190,8 +190,10 @@ def read(name: str, door: Door, rates: Rates) -> Traded | NotJudged:
     """One strategy's dollar figure and its figure on the London lines it would hold, over the same
     days; NOT JUDGED, the line named, when one it has ever held is lacking or too short, and for a
     faithful card's row, which trades its own funds and never the board's ten kinds."""
-    if name in card_board.names():
-        return NotJudged("a card's row trades its own funds, and no London line is chosen for them")
+    if name in card_board.names() or find_row.is_find(name):
+        return NotJudged(
+            "a card's row or a find trades its own funds, and no London line is chosen for them"
+        )
     us, closes, decided, how = _decided(name, door)
     kinds = np.flatnonzero(decided.any(axis=0))
     if not kinds.size:

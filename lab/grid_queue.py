@@ -51,6 +51,7 @@ from lab.plateau import Setting, Value
 
 #: The waiting list's file name in the data folder.
 WAITING_FILE = "ladder_waiting.jsonl"
+FIND_HEAD = "find-"  #: how the name of every find begins, and of nothing else on the board
 ASIDE = "stale"  #: the folder inside the grind's for files of prices since changed
 JUDGE_STRETCH = 300.0  #: seconds after which a call opens no further kept file
 
@@ -65,6 +66,19 @@ class Entry:
     timeframe: str
     stop: str
     tries: int
+
+    @property
+    def name(self) -> str:
+        """The one name the ladder's board is asked it by."""
+        setting = ".".join(map(str, self.setting))
+        parts = (self.family, setting, self.line, self.timeframe, self.stop, self.tries)
+        return FIND_HEAD + "-".join(map(str, parts))
+
+
+@cache
+def walked() -> dict[str, Line]:
+    """Every line the search walks, his own and then the research list's, by venue and symbol."""
+    return {f"{ln.venue}-{ln.symbol}": ln for ln in (*universe.UNIVERSE, *universe.WATCHLIST)}
 
 
 def add(

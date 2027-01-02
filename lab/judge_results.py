@@ -24,6 +24,7 @@ import numpy as np
 from lab import (
     card_board,
     card_freeze,
+    grid_queue,
     judge,
     judge_board_crash,
     judge_book,
@@ -320,7 +321,9 @@ def candidates(rows: Mapping[str, Mapping[str, Any]], tries: int) -> tuple[float
 
 
 def picked(rows: Mapping[str, Mapping[str, Any]], ladder: judge_counted.Standing) -> str:
-    """The candidates in words, with their mark, the count of tries it is read from, and the bar."""
+    """The candidates in words, with their mark, the count of tries it is read from, and the
+    bar. A find of the search is none of them and moves no mark here."""
+    rows = {n: r for n, r in rows.items() if not n.startswith(grid_queue.FIND_HEAD)}
     tries = max(judge_catalogue_tries.ledger(), len(rows))
     mark, best = candidates(rows, tries)
     names = [name for name in best if not _doubt(rows[name], ladder)]
