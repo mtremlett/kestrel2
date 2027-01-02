@@ -19,3 +19,12 @@ known-answer case.
 the 2,007 (`g*`) stay with RUNGS while its open cards name them. The lane runs
 one session (`BUDGET.json`). A sixth running lane asks `max_open_plan_boxes` for 108 (18 a lane)
 where it stood at 90; it is raised on his words, "Raise cap of open cards as necessary" (O880).
+
+## Kestner's untrended oscillator (2 Jan 2027): parts landed, the row waits
+
+The row cannot land from this lane. Its entry reads `lab.block_trend.AdxOver`, and
+`lab/card_freeze.py` (grid's) freezes a row without the block files its own parts import, so
+`test_no_module_a_row_is_run_by_is_left_out_of_its_mark` goes red. Options: (a) grid has `held`
+follow `lab.block_*` imports, after its present files; tried here, all 192 other marks stayed the
+same and the freeze tests passed (recommended); (b) copy the index, which the box forbids; (c) a
+lazy import through `lab.blocks`, which hides the part from the freeze. Taken: (a), asked of grid.
