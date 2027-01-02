@@ -18,6 +18,7 @@ from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import (
     card_board,
+    history_bars,
     judge,
     judge_backtest,
     judge_book,
@@ -233,7 +234,7 @@ def test_each_refusal_says_its_reason_and_the_last_line_counts_them_by_reason(
     for name in ("g7", "g8"):
         (tmp_path / f"{name}.toml").write_text((tmp_path / "g2.toml").read_text("utf-8"), "utf-8")
     monkeypatch.setenv("KESTREL2_DATA", str(tmp_path / "data"))
-    monkeypatch.setattr(judge_backtest.history_bars, "reader", lambda *_, **__: store)
+    monkeypatch.setattr(history_bars, "reader", lambda *_, **__: store)
     judge_backtest.main([str(tmp_path / "out"), "g2", "g3", "g7", "g8", "--workers", "1"])
     _, ran, lacks, *unread, last = capsys.readouterr().out.splitlines()
     assert "g2: " in ran and "refused" not in ran
