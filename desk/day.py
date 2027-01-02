@@ -69,7 +69,7 @@ from desk.orders import (
     thin,
     traded_value,
 )
-from desk.risk import Exposure, Restart, Standing, restart_size
+from desk.risk import Exposure, Restart
 from desk.store import Bar
 from desk.store_parts import upto
 from desk.strategy import Action, Decision
@@ -617,7 +617,8 @@ def _buy(
     try:
         late = {**waiting(), **resting_since(round_)} if waiting else {}
         mine = {**late, **book.side(root, now, name)}
-        part = _part_of_room(standing(root, day))  #: half after his release of a big fall
+        stands = standing(root, day, room=settings)
+        part = day_parts.part_of_room(stands.resumed)  #: half once buying began again after a fall
         room_of = five_room(settings, d.day)
         order = size(d, line, *price, room_of, mine, market, traded, part=part)
         closed = day_parts.closed_age(line, bars[-1].day, day) if bars else None  #: its close
@@ -631,20 +632,8 @@ def _buy(
     if thins is not None and thin(order, expected_gain(bars, order)):  #: TRD-10: never skipped
         thins.append(name)
     pounds, moves = watch(d.symbol) if watch else (None, None)
-    stands = replace(standing(root, day), restart=again)
+    stands = replace(stands, restart=again)
     return _send(root, broker, order, settings, tell, stands, pounds, moves, round_, traded)
-
-
-def _part_of_room(stands: Standing) -> Decimal:
-    """The share of its room a buy is sized to: the whole, or risk.restart_size's once buying
-    began again after a big fall, so a buy is made smaller and not only refused at the gate."""
-    if (back := stands.resumed) is None:
-        return Decimal(1)
-    return restart_size(
-        days_since_restart=back.days_since_restart,
-        worth=back.worth,
-        restarted_at=back.restarted_at,
-    )
 
 
 def _once_a_week(root: Path, tell: book.Tell, name: str, words: str) -> None:
