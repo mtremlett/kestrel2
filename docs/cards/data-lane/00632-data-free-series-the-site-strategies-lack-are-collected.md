@@ -1,4 +1,4 @@
-- [ ] **The free official series that saved strategy pages lack are collected each evening** Part of RB-483. A step of the goal for the data those pages need.
+- [x] **The free official series that saved strategy pages lack are collected each evening** Part of RB-483. A step of the goal for the data those pages need.
   Must be true: the evening collection keeps Japan's ten-year government yield, short interest rates for Brazil and Mexico, the daily Brazilian and Mexican currency rates, the inflation-adjusted trade-weighted value of nine currencies, American consumer confidence and the monthly copper price, beside all it keeps today.
   Seen failing: on 1 January 2027 the list of series the saved strategy pages need showed these as not held or only partly held, and the evening collection asks for none of them.
   Done when: the named test runs the evening collection with a made-up answer and finds every one of these series kept.
