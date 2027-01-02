@@ -4,34 +4,24 @@ sell while it is under, level neither; silent till `long` days are seen. Exact d
 
 from __future__ import annotations
 
-from collections import deque
-from decimal import Decimal
 from functools import partial
 
 from desk.store import Bar
-from lab.block_base import DAYS_RANGE, Block, Kind, Spot
+from lab.block_base import DAYS_RANGE, Kind, Spot
+from lab.block_last_bars import LastBars
 
 
-class MiddlesCross(Block):
-    """Fires while the short average is over the long one (the buy), or, `sell`, under it."""
-
-    def __init__(self, short: int, long: int, sell: bool) -> None:
-        self._short, self._side = short, -1 if sell else 1
-        self._sums: deque[Decimal] = deque(maxlen=long)  #: high plus low, twice each middle
-
-    def see(self, bar: Bar, _holding: bool) -> bool:
-        """Shown the next bar: whether the block fires."""
-        sums = self._sums
-        sums.append(bar.high + bar.low)
-        if len(sums) != sums.maxlen:
-            return False
-        # each sum times the other's count, so no average is ever divided out and rounded
-        lead = sum(list(sums)[-self._short :]) * len(sums) - sum(sums) * self._short
-        return self._side * lead > 0
+def _apart(bars: list[Bar], short: int, long: int, side: int) -> bool:
+    """Whether the short average is over the long one (`side` 1) or under it (-1)."""
+    sums = [bar.high + bar.low for bar in bars]  # twice each middle
+    # each sum times the other's count, so no average is ever divided out and rounded
+    return side * (sum(sums[-short:]) * long - sum(sums) * short) > 0
 
 
 _SHORT_AND_LONG = {"short": DAYS_RANGE, "long": DAYS_RANGE}
+_MIDDLES_OVER = partial(LastBars, partial(_apart, side=1), "long")
+_MIDDLES_UNDER = partial(LastBars, partial(_apart, side=-1), "long")
 AWESOME_BLOCKS = {
-    "short_middles_over_long": Spot(Kind.ENTRY, partial(MiddlesCross, sell=False), _SHORT_AND_LONG),
-    "short_middles_under_long": Spot(Kind.EXIT, partial(MiddlesCross, sell=True), _SHORT_AND_LONG),
+    "short_middles_over_long": Spot(Kind.ENTRY, _MIDDLES_OVER, _SHORT_AND_LONG),
+    "short_middles_under_long": Spot(Kind.EXIT, _MIDDLES_UNDER, _SHORT_AND_LONG),
 }
