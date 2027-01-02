@@ -2,9 +2,9 @@
 
 import math
 import random
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import cast
@@ -14,6 +14,7 @@ import pytest
 from test_strategy import _walk
 
 from desk.lines import Line
+from desk.spans import Timed
 from desk.store import Bar
 from lab import cell, grid_queue, grid_search, history_bars, pooled_run, pooled_sets, universe
 from lab.presets import STOP_BLOCKS, Overlay
@@ -153,10 +154,10 @@ def test_one_call_pools_every_written_family_over_the_lines_and_names_each_the_e
     split = START + timedelta(SPLIT_AT)
     lines = universe.UNIVERSE[:4]
     walks = {line: _line(n, 0.001) for n, line in enumerate(lines)}
-    told = pooled_run.every(lines, walks.__getitem__, split, ("ema_cross", "connors_rsi2"))
+    told = pooled_run.every(lines, walks.__getitem__, split, ("ema_cross", "clenow_momentum"))
     rows = told.splitlines()
     assert rows[0] == pooled_run.over("ema_cross", lines, walks.__getitem__, split), told
-    assert rows[1].startswith("connors_rsi2: ") and "not answered" in rows[1], told
+    assert rows[1].startswith("clenow_momentum: ") and "not answered" in rows[1], told
     tries = pooled_run.tries("ema_cross")
     assert rows[-1] == f"pooled 1 of 2 written families over 4 lines, {tries} tries in all", told
     with pytest.raises(KeyError, match="no_such_family"):
@@ -190,6 +191,9 @@ def test_the_pooled_commands_finds_join_the_ladders_waiting_list_once_with_their
     assert pooled_run.main(["ema_cross", "funds", split.isoformat()], env) == 0
     assert not path.exists(), "a pooled run with no find wrote a waiting list"
 
+    env = {"KESTREL2_DATA": str(tmp_path / "rising")}
+    (tmp_path / "rising").mkdir()
+    path = tmp_path / "rising" / grid_queue.WAITING_FILE
     walks.update({line: _line(n, 0.001) for n, line in enumerate(lines)})
     got = pooled_run.run("ema_cross", {line.symbol: walks[line] for line in lines}, split)
     assert got.finds, "four rising lines gave no pooled find"
@@ -210,6 +214,39 @@ def test_the_pooled_commands_finds_join_the_ladders_waiting_list_once_with_their
         assert entry.timeframe == "daily"
         assert entry.tries == got.tries
     assert sorted(f"{e.setting} {e.stop}" for e in waiting) == sorted(got.finds)
+
+
+def test_a_familys_later_years_are_read_once_and_a_second_asking_says_the_kept_line(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """RB-858: a second look at the later years is a second try nobody counts."""
+    split = START + timedelta(SPLIT_AT)
+    lines = universe.LISTS["funds"][:4]
+    walks = {line: _line(n, 0.001) for n, line in enumerate(lines)}
+    reads: list[Line] = []
+
+    class Door:
+        def __init__(self, *_: object, sealed: bool = False) -> None:
+            assert sealed
+
+        def __call__(self, line: Line) -> Sequence[Bar]:
+            reads.append(line)
+            return walks[line]
+
+    monkeypatch.setattr(history_bars, "lines", lambda *_: tuple(lines))
+    monkeypatch.setattr(history_bars, "Daily", Door)
+    env = {"KESTREL2_DATA": str(tmp_path)}
+    assert pooled_run.main(["ema_cross", "funds", split.isoformat()], env) == 0
+    first = capsys.readouterr().out.strip()
+    assert reads, "the first asking read no line"
+    waiting = (tmp_path / grid_queue.WAITING_FILE).read_bytes()
+    for day in (split, split + timedelta(30)):
+        reads.clear()
+        assert pooled_run.main(["ema_cross", "funds", day.isoformat()], env) == 0
+        said = capsys.readouterr().out
+        assert not reads, "the later years were read a second time"
+        assert first in said and "read before" in said, said
+        assert (tmp_path / grid_queue.WAITING_FILE).read_bytes() == waiting
 
 
 ENGINE_FIRST = {
@@ -249,3 +286,52 @@ def test_each_written_setting_reaches_the_engine_in_its_own_order_and_units(
     assert seen == ENGINE_FIRST
     with pytest.raises(ValueError, match="tenths"):
         pooled_run.handed("keltner_breakout", (5, Decimal("2.25")))
+
+
+def test_the_pooled_command_searches_a_longer_time_frame_and_names_its_finds_for_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Weekly bars with a shared edge: finds are listed as weekly, a line with none is named."""
+    lines = tuple(universe.LISTS["funds"][:4])
+    start = datetime(2008, 1, 7, tzinfo=UTC)
+    shut = history_bars.SEALED_TO + timedelta(1)
+    sealed_week = datetime(shut.year, shut.month, shut.day, tzinfo=UTC) - timedelta(shut.weekday())
+
+    def walk(seed: int) -> list[Timed]:
+        rng = random.Random(seed)  # noqa: S311 - a repeatable test walk, not a secret
+        price, out = 100.0, []
+        for n in range(700):
+            price *= math.exp(0.002 + 0.01 * rng.gauss(0.0, 1.0))
+            close = Decimal(f"{price:.2f}")
+            high, low = close + Decimal("0.05"), close - Decimal("0.05")
+            out.append(Timed("1wk", start + timedelta(weeks=n), close, high, low, close, 1000))
+        return [*out, replace(out[-1], start=sealed_week)]  # a week reaching the sealed year
+
+    walks = {line: walk(100 + n) for n, line in enumerate(lines[:3])}
+
+    def reader(_home: Path, span: str) -> Callable[[Line], Sequence[Timed]]:
+        assert span == "1wk"
+
+        def read(line: Line) -> Sequence[Timed]:
+            if line not in walks:
+                raise history_bars.NeverHeld(f"{line.symbol}: never held")
+            return walks[line]
+
+        return read
+
+    monkeypatch.setattr(history_bars, "lines", lambda *_: lines)
+    monkeypatch.setattr(history_bars, "reader", reader)
+    env = {"KESTREL2_DATA": str(tmp_path)}
+    asked = ["ema_cross", "funds", date(2014, 1, 6).isoformat()]
+    assert pooled_run.main([*asked, "1wk"], env) == 0
+    told = capsys.readouterr().out
+    assert "over 3 of 4 lines" in told, told
+    assert lines[3].symbol in told.split("no bars of that frame")[1], told
+    listed = grid_queue.waiting(tmp_path / grid_queue.WAITING_FILE)
+    assert listed and {(e.line, e.timeframe) for e in listed} == {("pooled funds", "1wk")}
+    kept = (tmp_path / pooled_run.KEPT_FILE).read_text(encoding="utf-8")
+    assert "funds 1wk | ema_cross" in kept, "the weekly reading is not kept apart from the daily"
+    with pytest.raises(ValueError, match="30m"):
+        pooled_run.main([*asked, "30m"], env)
+    with pytest.raises(ValueError, match="no bars on or after"):
+        pooled_run.over("ema_cross", lines[:3], reader(tmp_path, "1wk"), date(2030, 1, 7))

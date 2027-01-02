@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
@@ -24,6 +24,8 @@ class Standing:
     new_lines: int
     fall: Decimal = Decimal(0)  #: pounds the book stands below its highest point (0 at it)
     restart: Restart | None = None  #: once a fall stopped buying, the restart rule's record
+    resumed: Resumed | None = None  #: once buying began again after a fall, since when
+    sale_fall: Decimal | None = None  #: while his release is unread, what the sale is asked on
 
     def __post_init__(self) -> None:
         if min(self.day_loss, self.week_loss, self.fall) < 0 or self.new_lines < 0:
@@ -33,16 +35,29 @@ class Standing:
 @dataclass(frozen=True)
 class Restart:
     """What the restart rule reads once a fall stopped buying: the trading days since, the
-    S&P 500's last close and its 200-day average, and whether the cause is written down."""
+    S&P 500's last close and its 200-day average, whether the cause is written down, the days
+    of the big falls it is handed, and the day he signed, if he did."""
 
     days_since_sale: int
     index_close: Decimal
     index_average: Decimal
     cause_written: bool
+    falls: tuple[date, ...] = ()
+    signed: date | None = None
 
     def __post_init__(self) -> None:
         if self.days_since_sale < 0:
             raise ValueError(f"a restart of {self}: the days since the fall are never below 0")
+
+
+@dataclass(frozen=True)
+class Resumed:
+    """What the half-size rule (restart_size) reads once buying began again after a fall: the
+    trading days since, and the pot's worth in pounds now and on the day it began again."""
+
+    days_since_restart: int
+    worth: Decimal
+    restarted_at: Decimal
 
 
 @dataclass(frozen=True)
@@ -93,9 +108,11 @@ SALE_FALL = Decimal("0.25")
 def sale_due(standing: Standing, capital: Decimal) -> str | None:
     """Whether the book has fallen a quarter of its capital below its highest point, so that
     every holding is to be sold, in words, or None while it is nearer the high."""
-    if standing.fall >= capital * SALE_FALL:
+    other = getattr(standing, "sale_fall", None)
+    fall = standing.fall if other is None else other
+    if fall >= capital * SALE_FALL:
         return (
-            f"the whole-book sale: {standing.fall} pounds below the book's highest, "
+            f"the whole-book sale: {fall} pounds below the book's highest, "
             f"{SALE_FALL:.0%} of the capital of {capital} ({capital * SALE_FALL} pounds)"
         )
     return None
@@ -105,10 +122,31 @@ def sale_due(standing: Standing, capital: Decimal) -> str | None:
 RESTART_WAIT_DAYS = 20
 
 
+def _unsigned_second_fall(falls: tuple[date, ...], signed: date | None) -> str | None:
+    """The condition only his signature lifts: the last two falls are under twelve months
+    apart and he has not signed on or after the later one."""
+    last = sorted(falls)[-2:]
+    if len(last) < 2:
+        return None
+    earlier, later = last
+    a_year_apart = (later.year, later.month, later.day) >= (
+        earlier.year + 1,
+        earlier.month,
+        earlier.day,
+    )
+    if a_year_apart or (signed is not None and signed >= later):
+        return None
+    return (
+        f"the big falls of {earlier} and {later} are under twelve months apart and "
+        f"his signature on or after {later} is wanting"
+    )
+
+
 def restart_refused(restart: Restart) -> str | None:
     """Why buying may not restart after a whole-book sale, in words naming every condition
     not met, or None when twenty trading days passed, the S&P 500 closed above its 200-day
-    average and the cause of the fall is written down."""
+    average, the cause of the fall is written down and, after a second big fall inside twelve
+    months, he has signed."""
     unmet = []
     days = restart.days_since_sale
     if days < RESTART_WAIT_DAYS:
@@ -117,7 +155,25 @@ def restart_refused(restart: Restart) -> str | None:
         unmet.append(f"the S&P 500 close {close} is not above its 200-day average")
     if not restart.cause_written:
         unmet.append("the cause of the fall is not written down")
+    if unsigned := _unsigned_second_fall(restart.falls, restart.signed):
+        unmet.append(unsigned)
     return "restart refused: " + "; ".join(unmet) if unmet else None
+
+
+#: trading days buying stays at half size after it restarts (his 22 Dec ruling)
+FULL_SIZE_WAIT_DAYS = 60
+
+
+def restart_size(*, days_since_restart: int, worth: Decimal, restarted_at: Decimal) -> Decimal:
+    """The share of its usual room a line may fill once buying restarted after a big fall: half,
+    and the whole only when sixty trading days have passed and the pot is worth more than
+    when buying began again."""
+    if days_since_restart < 0:
+        raise ValueError(
+            f"the days since buying began again are never below 0: {days_since_restart}"
+        )
+    full = days_since_restart >= FULL_SIZE_WAIT_DAYS and worth > restarted_at
+    return Decimal(1) if full else Decimal("0.5")
 
 
 ORDERS_PER_MINUTE = 10
@@ -219,6 +275,8 @@ def five_times_refusal(leverage: Decimal, returns: tuple[float, ...]) -> str | N
         return None
     if len(returns) != SWING_DAYS:
         raise ValueError(f"the swing needs {SWING_DAYS} daily returns, got {len(returns)}")
+    if any(r != r for r in returns):  # a not-a-number is the only float unequal to itself
+        return "the five-times limit: its market's recent moves hold a not a number"
     swing = volatility(returns) * Decimal(TRADING_DAYS_A_YEAR).sqrt()
     if swing >= FIVE_TIMES_SWING_LIMIT:
         return (

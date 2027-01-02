@@ -1,4 +1,4 @@
-"""simcitycmd: the command lives the saved store in a night, or in the next block of fresh seeds."""
+"""simcitycmd: the command lives the saved store in a short or a full night."""
 
 from __future__ import annotations
 
@@ -134,19 +134,6 @@ def test_a_weekend_plants_one_break_in_the_gap_through_a_stop_promise_and_the_de
     )
 
 
-def test_a_soak_lives_the_next_unused_block_of_fresh_seeds_and_logs_each_block(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Blocks of two, for speed: the first soak starts at FIRST, the next after the highest."""
-    monkeypatch.setattr(simcitycmd, "BLOCK", 2)
-    for first in (100, 102):
-        simcitycmd.main(["--soak"], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW)
-        printed = capsys.readouterr().out
-        assert "lived 2 seeded worlds" in printed and f"Soak: seeds {first}-{first + 1}." in printed
-    logged = (tmp_path / simcitycmd.SOAKED).read_text(encoding="utf-8").splitlines()
-    assert [json.loads(line)["first"] for line in logged] == [100, 102]
-
-
 def test_the_worlds_are_built_from_the_keepers_store_and_not_the_old_desk_store(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -164,7 +151,7 @@ def test_the_worlds_are_built_from_the_keepers_store_and_not_the_old_desk_store(
         Bar(d, p, p + 1, p - 1, p, 1000 + n)
         for n, (d, p) in enumerate(zip(days, prices, strict=True))
     )
-    keeper.keep(tmp_path, NOW, (line,), lambda _line, _day: bars, lambda _l, _n: (), lambda: 0.0)
+    keeper.keep(tmp_path, NOW, (line,), lambda *_: bars, lambda *_: (), lambda: 0.0, series=())
     monkeypatch.setattr(simcitycmd, "TRADED", (line,))
     monkeypatch.setattr(
         command,
@@ -237,8 +224,8 @@ def test_a_red_full_night_writes_red_on_the_deep_record_and_a_green_one_its_word
     """Each deep night appends its words as exactly one dated line, `RED: ` first and code 1
     whichever part made it red (a broken promise, an order stuck working, the stress pass), and
     a night that dies keeps a red line naming why: the pre-flight reads the last line, and a
-    red one is its NO-GO. A line break in the words never splits the record; a soak is a deep
-    night too, and the weekday night keeps nothing there to lift a deep one's NO-GO."""
+    red one is its NO-GO. A line break in the words never splits the record; the weekday night
+    and the fresh-seed run keep nothing there to lift a deep one's NO-GO."""
     lived, record = simcity.run, tmp_path / command.ROOT / simcitycmd.DEEP_RECORD
     env = {"KESTREL2_DATA": str(tmp_path)}
     monkeypatch.setattr(simcity, "WORLDS", range(1))
@@ -257,7 +244,7 @@ def test_a_red_full_night_writes_red_on_the_deep_record_and_a_green_one_its_word
         assert said.startswith("SIMCITY") and "2025-11-17 22:00 UTC" in lines[-1]
     monkeypatch.setattr(simcitycmd, "QUICK", range(1))
     monkeypatch.setattr(simcitycmd, "BLOCK", 1)
-    for argv, kept_lines in (([], 4), (["--soak"], 5)):  #: the weekday night keeps none
+    for argv, kept_lines in (([], 4), (["--more"], 4)):  #: neither keeps a deep line
         simcitycmd.main(argv, env, lambda: NOW)
         assert len(record.read_text("utf-8").splitlines()) == kept_lines, argv
 
@@ -269,8 +256,7 @@ def test_a_red_full_night_writes_red_on_the_deep_record_and_a_green_one_its_word
         monkeypatch.setattr(home, part, dies)  #: the store's read: before the folder is made
         with pytest.raises(RuntimeError, match="planted"):
             simcitycmd.main(["--full"], {"KESTREL2_DATA": str(data)}, lambda: NOW)
-    soaked, last = record.read_text("utf-8").splitlines()[4:]
-    assert soaked.startswith("RED: SIMCITY") and "Soak: seeds 100-100." in soaked and last == died
+    assert record.read_text("utf-8").splitlines()[4:] == [died]
     assert (tmp_path / "new" / command.ROOT / simcitycmd.DEEP_RECORD).read_text(
         "utf-8"
     ) == died + "\n"

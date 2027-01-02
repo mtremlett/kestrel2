@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from desk.messenger_parts import email_door, smtp
+from desk.messenger_parts import smtp
 
 ENV = {
     "SMTP_HOST": "smtp.example.test",
@@ -29,7 +29,8 @@ def test_a_port_no_server_can_have_is_refused_when_the_door_is_made() -> None:
 
 
 def test_the_environment_gives_an_email_door_only_when_its_settings_are_set() -> None:
-    assert email_door({}) is None  # no SMTP_ setting: no door
-    with pytest.raises(ValueError, match="SMTP_PORT.*SMTP_USER.*SMTP_PASS.*SMTP_TO"):
-        email_door({"SMTP_HOST": "smtp.example.test"})  # one set: the four missing, by name
-    assert callable(email_door(ENV))
+    with pytest.raises(ValueError, match="SMTP_HOST.*SMTP_PORT.*SMTP_USER.*SMTP_PASS.*SMTP_TO"):
+        smtp({})  # no SMTP_ setting: refused, every one by name
+    with pytest.raises(ValueError, match="no SMTP_PORT.*SMTP_USER.*SMTP_PASS.*SMTP_TO"):
+        smtp({"SMTP_HOST": "smtp.example.test"})  # one set: the four missing, by name
+    assert callable(smtp(ENV))

@@ -5,16 +5,19 @@ Taking the flag away resumes nothing: only the operator's lift does. Paper only.
 
 from __future__ import annotations
 
+import csv
 from datetime import datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
-from desk import book, halt, placing, venues
+from desk import book, clearance, halt, placing, venues
 from desk.broker import Broker
 from desk.halt import Halt, Stopped
 from desk.lines import TRADED
 from desk.orders import Refused, Sale, Settings
 
 FLAG, BY = "GO_FLAT", "go flat"  #: the flag file, under the desk's folder; who calls the halt
+FLAT_SAID = "GO_FLAT_SAID"  #: under the desk's folder: the moment of the halt flat was said for
 UNKNOWN = "may have been sent; the broker is silent, so whether it took it is unknown"
 DAYS = timedelta(days=9)  #: how far back the venue's calendar is asked for its session before
 
@@ -33,10 +36,13 @@ def step(root: Path, broker: Broker, room: Settings, now: datetime, sell: bool =
     """One step: a flag calls the halt, each held line is sold; a line not sold is named."""
     if (root / FLAG).exists() and called(root) is None:
         halt.stop(root, broker, now, f"the {FLAG} flag appeared", BY)
-    if called(root) is None or not sell:
+    if (halt_ := called(root)) is None or not sell:
         return []
+    held = sorted((s, n) for s, n in book.positions(root).items() if n)
+    if not held:
+        return _left(root, broker, halt_)
     said: list[str] = []
-    for symbol, shares in sorted((s, n) for s, n in book.positions(root).items() if n):
+    for symbol, shares in held:
         if sum("silent" in t for t in said) < 2:  # the broker's silence: two strikes, no more asked
             try:
                 said += _held(root, broker, room, now, symbol, shares)
@@ -45,6 +51,47 @@ def step(root: Path, broker: Broker, room: Settings, now: datetime, sell: bool =
         else:
             said.append(f"{symbol}: not asked, the broker is silent: asked again at the next step")
     return said
+
+
+def _left(root: Path, broker: Broker, halt_: Halt) -> list[str]:
+    """The book empty: what the broker still holds and the desk's stops resting, by line and
+    shares, asked at every step, the order tests' own shares told apart (_apart); nothing else
+    is flat, said once for the halt. Their ledger unread is never flat. Nothing is sent."""
+    try:
+        held = [(s, n) for s, n in broker.holdings() if n]
+        stops = [(s, n, "under the desk's own stop") for s, n in broker.stops() if n]
+    except (TimeoutError, ConnectionError):  # silence is not flat: asked again next step
+        return ["the book is empty, the broker silent on what it holds: asked again"]
+    theirs, unread = _theirs(root)
+    apart = _apart(held, theirs)
+    left = [(s, rest, "held") for s, n in held if (rest := n - apart.get(s, 0))] + stops
+    own = "the order tests' own " + ", ".join(f"{s}: {n} shares" for s, n in apart.items())
+    if left or unread:
+        said = [f"{s}: {n} shares still at the broker, {w}: no order sent" for s, n, w in left]
+        return [*said, *[f"set apart, {own}"] * bool(apart), *unread]
+    moment = halt_.at.isoformat()
+    kept = root / FLAT_SAID
+    if kept.exists() and kept.read_text(encoding="utf-8") == moment:  # bounded: one moment
+        return []
+    kept.write_text(moment, encoding="utf-8")  #: overwritten whole: one halt's moment
+    but = f"nothing but {own}," if apart else "nothing"
+    return [f"the book is empty and the broker holds {but} and no stop of the desk's: flat"]
+
+
+def _theirs(root: Path) -> tuple[dict[str, int], list[str]]:
+    """The shares the order tests' own ledger says they hold (no ledger: none), and, when it
+    cannot be read, the words that say so."""
+    try:
+        return book.positions(root.parent / clearance.BESIDE), []
+    except (OSError, ValueError, ArithmeticError, csv.Error) as torn:  # told; the step goes on
+        return {}, [f"the order tests' ledger was not read, so none is set apart: {torn}"]
+
+
+def _apart(held: list[tuple[str, Decimal | int]], theirs: dict[str, int]) -> dict[str, int]:
+    """The order tests' shares at the broker: only of a line it lists in one entry, held long, of
+    at least as many as their ledger says; any other is named whole, never guessed at."""
+    once = {s: n for s, n in held if sum(s == other for other, _ in held) == 1}
+    return {s: mine for s, mine in theirs.items() if once.get(s, 0) >= mine}
 
 
 def _held(

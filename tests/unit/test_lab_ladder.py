@@ -19,7 +19,7 @@ from test_lab_reproduce import _bars as _author
 from test_lab_rung import _walk
 from test_orders import FIXED
 
-from desk import command, keeper, orders, orders_parts
+from desk import command, keeper, orders, orders_parts, orders_size, orders_stop
 from desk.command import CAPITAL, POUND
 from desk.lines import LINES, REFERENCE, Line
 from desk.orders import Settings
@@ -70,7 +70,7 @@ BILLS = tuple(
     Bar(date(y, m, 1), NIL, NIL, NIL, NIL, 0) for y in range(1990, 2031) for m in range(1, 13)
 )
 ROOM = Settings(CAPITAL)
-RULES = ("breakout_20_10", "trend_50_200")
+RULES = ("breakout_20_10", "williams_r")
 ISF_START = NOISE[0].day
 
 
@@ -78,6 +78,30 @@ ISF_START = NOISE[0].day
 def eased_off(monkeypatch: pytest.MonkeyPatch) -> None:
     """The off assertions of these tests: the ladder's easing switch is set off, not assumed."""
     monkeypatch.setattr(verdict, "EASED", False)
+
+
+#: each cell's share among its shuffles, by everything it is worked out from: kept for the process
+SHARES: dict[tuple[object, ...], Decimal] = {}
+
+
+@pytest.fixture(autouse=True)
+def shares_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """THE PROOF ONCE (pattern 34): a cell's hundred shuffles, nine tenths of a ladder test, are run
+    once for the tests that judge that very cell again; a file that imports this fixture shares
+    them. Anything they read that moves, a cost figure too, runs them again. They are proved the
+    same from run to run in test_lab_shuffle, which keeps nothing here."""
+    real = shuffle.share
+
+    def share(c: Cell, bars: Sequence[Bar], room: Settings, rates: Any, made: Any) -> Decimal:
+        homes = (orders, orders_parts, orders_size, orders_stop)
+        costs = [repr({k: v for k, v in vars(home).items() if k.isupper()}) for home in homes]
+        paid = () if c.line.currency == "GBP" else tuple(sorted(rates.items()))
+        at = (c, cell._data_version(bars), repr(room), paid, repr(made), *costs, shuffle._t)
+        if at not in SHARES:
+            SHARES[at] = real(c, bars, room, rates, made)
+        return SHARES[at]
+
+    monkeypatch.setattr(shuffle, "share", share)
 
 
 #: the pot the fixture worlds' figures were calibrated and pinned on (B5), whatever the desk's
@@ -508,7 +532,7 @@ def test_a_cells_verdict_counts_its_rules_whole_family_and_is_judged_again_when_
     trials.start(old)
     trials.ask(old, question)
     grid = [f"breakout_20_10[entry.n={n}]" for n in (10, 30)]
-    trials.enter(old, question, [*grid, "trend_50_200 on another line"])
+    trials.enter(old, question, [*grid, "williams_r on another line"])
     book, todo = _door({VUSA: EDGE, ISF: NOISE}), _set(VUSA, ISF)
     ladder.run(tmp_path, book, {}, todo)
     won = _rows(tmp_path)[0]

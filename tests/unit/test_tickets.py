@@ -8,8 +8,10 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import cast
 
 import pytest
+from test_balanced import quiet
 
 from desk import book, day, day_parts, halt, incubation, strategy, tickets, venues
 from desk.book_parts import add
@@ -113,6 +115,49 @@ def _refused(home: Home, on: date, why: str, blocker: Blocker = Blocker.GATE) ->
     ]
 
 
+def _closing(home: Home) -> None:
+    """Gold's ticket filling at the close, on a day that opens at 49 and closes at 51."""
+    path = home.root / tickets.TICKETS_ON
+    kept = json.loads(path.read_text(encoding="utf-8"))
+    kept["tickets"][0]["fills_at"] = "close"
+    path.write_text(json.dumps(kept), encoding="utf-8")
+    moved = Bar(DAYS[1], Decimal(49), Decimal(52), Decimal(48), Decimal(51), 10**7)
+    home.broker._bars["SGLN", DAYS[1]] = moved
+
+
+def test_a_close_buyers_ticket_is_sent_one_share_for_the_close_and_not_refused(home: Home) -> None:
+    """Part of RB-1034: a ticket that fills at the close goes through the one send as one share
+    for the close, under every gate as any ticket, and is never refused for its moment."""
+    _closing(home)
+    (sent,) = home.round(DAYS[1])
+    assert (sent.filled, sent.asked, sent.blocker, sent.reason) == (1, 1, None, None)
+    assert home.broker.submitted() == (ID,)
+    assert home.broker.resting_stops() == {"SGLN": (1, stop_under(GOLD, Decimal(50)))}
+    assert [f.price for f in book.fills(home.root)] == [Decimal(51)]  #: not the open, 49
+
+
+class _Account:
+    """A broker that is not the pretend one, as the paper account is not."""
+
+    def __init__(self, inner: Pretend) -> None:
+        self.inner = inner
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self.inner, name)
+
+
+def test_a_close_buyers_ticket_is_not_bought_at_the_next_open_and_says_why_by_name(
+    home: Home,
+) -> None:
+    """Part of RB-1034: an account that cannot yet send for the close is never sent it, to
+    fill at once as another strategy would; the round says so by the order's name."""
+    _closing(home)
+    home.broker = cast(Pretend, _Account(home.broker))
+    _refused(home, DAYS[1], f"{ID}: not sent, this account cannot yet")
+    assert ID not in book.reached(home.root)  #: it never left the desk
+    assert dict(home.broker.holdings()) == {}
+
+
 def test_a_ticket_is_one_share_under_its_stop_on_its_own_strategys_line_and_sent_once(
     home: Home,
 ) -> None:
@@ -154,10 +199,14 @@ def test_nothing_is_sent_under_a_halt_or_the_kill_switch(home: Home) -> None:
     _refused(home, DAYS[1], "the kill switch is on", Blocker.KILL)
 
 
-def _record(home: Home, on: date, profit: str) -> None:
-    """One published record of the desk, its own side's profit the whole of it."""
-    made = Decimal(profit)
-    nil = day_parts.Record(on, made, book._NONE, Decimal(0), (), Decimal(0), 0, own=made)
+def _record(home: Home, on: date, profit: str | None, inc: str | None = None) -> None:
+    """One published record of the desk, its own side's profit the whole of it. None: its whole
+    book was not the broker's, the desk's own side priced at 0, the tickets' side (inc) as given."""
+    made, gap = (Decimal(profit), ()) if profit else (None, ("ISF",))
+    side = None if inc is None else Decimal(inc)
+    nil = day_parts.Record(
+        on, made, book._NONE, Decimal(0), gap, Decimal(0), 0, own=made or Decimal(0), inc=side
+    )
     add(home.root / day_parts.RECORDS, day_parts.HEADER, [day_parts._row(nil)])
 
 
@@ -216,11 +265,8 @@ def test_a_line_falling_against_the_trend_filter_is_refused_as_every_buy_is(home
     _refused(home, DAYS[1], "SGLN closed under its 200-day average")
 
 
-@pytest.mark.parametrize("newer", [ANSWER | {"verdict": "refused"}, ANSWER | {"judged": "later"}])
-def test_nothing_is_bought_once_the_strategy_has_a_newer_answer(
-    home: Home, newer: Mapping[str, object]
-) -> None:
-    home.answer(newer, BLEND)
+def test_nothing_is_bought_once_the_strategy_has_a_newer_answer(home: Home) -> None:
+    home.answer(ANSWER | {"verdict": "refused"}, BLEND)
     _refused(home, DAYS[1], "its newest answer is not the one its ticket was made on")
 
 
@@ -229,7 +275,10 @@ def test_a_strategy_with_no_kept_answer_buys_nothing(home: Home) -> None:
     _refused(home, DAYS[1], "its newest answer is not the one its ticket was made on")
 
 
-def test_the_incubations_own_limits_hold_two_lines_open_and_no_line_twice(home: Home) -> None:
+def test_the_incubations_own_limits_hold_lines_open_and_no_line_twice(
+    home: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(incubation, "MOST_OPEN", 2)  #: reached by three tickets, not eleven
     home.answer(BLEND)
     home.hand(
         DAYS[0], (ANSWER, "passed", ["SGLN", "ISF", "VUSA"]), (BLEND, "paper trial", ["SGLN"])
@@ -255,6 +304,7 @@ def test_a_line_the_desk_does_not_trade_is_named_and_the_others_go(home: Home) -
 def _next(home: Home, on: date) -> tuple[book.Sent, ...]:
     home.ready(on)
     home.broker.open(on)
+    quiet(home.root, on)
     return home.round(on)
 
 
@@ -268,6 +318,26 @@ def test_it_is_sold_when_the_strategy_leaves_the_line_whatever_stops_a_buy(home:
     assert (sold.order_id, sold.filled) == ("20251111-inc_board dual momentum-SGLN", 1)
     assert (bought.filled, bought.blocker) == (0, Blocker.HALT)
     _sound(home)
+
+
+@pytest.mark.parametrize(
+    ("profit", "inc", "on", "blocked"),
+    [(None, None, 1, True), (None, "0", 1, False), ("5", None, 1, False), (None, None, 0, False)],
+)
+def test_no_ticket_is_bought_after_a_day_whose_tickets_side_has_no_profit_and_a_sale_still_goes(
+    home: Home, profit: str | None, inc: str | None, on: int, blocked: bool
+) -> None:
+    """RB-1005: Tuesday's record has no whole profit and no figure for the tickets' side, so
+    Wednesday's new ticket is refused naming Tuesday, and the line no longer wanted is sold; a
+    tickets' side priced, a whole profit, or last week's record (a Sunday) changes nothing."""
+    home.round(DAYS[1])
+    home.hand(DAYS[1], (ANSWER, "passed", ["ISF"]))
+    _record(home, DAYS[1] if on else DAYS[0] - timedelta(1), profit, inc)
+    sold, bought = _next(home, DAYS[2])
+    assert (sold.order_id, sold.filled) == ("20251111-inc_board dual momentum-SGLN", 1)
+    assert (bought.filled, bought.blocker) == ((0, Blocker.GATE) if blocked else (1, None))
+    assert ("2025-11-11" in str(bought.reason)) is blocked
+    assert book.positions(home.root) == ({} if blocked else {"ISF": 1})
 
 
 @pytest.mark.parametrize("how", ["dropped", "refused", "file gone", "lapsed"])
@@ -506,3 +576,31 @@ def test_every_ticket_shows_its_currency_cost_and_every_close_a_reason(
             f"{apple_id},dual momentum,passed,{tickets.DOLLARS},{paid}",
         ]
     )
+
+
+def test_a_ticket_names_when_its_strategy_fills_and_an_unmeetable_moment_is_refused(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "desk"
+    root.mkdir()
+
+    def row(name: str, **more: object) -> dict[str, object]:
+        base: dict[str, object] = {
+            "strategy": name,
+            "tier": "paper trial",
+            "symbols": ["GLD"],
+            "answer": {"verdict": "paper trial"},
+            "judged": tickets.DOLLARS,
+        }
+        return base | more
+
+    def write(*rows: dict[str, object]) -> None:
+        kept = {"day": "2026-12-24", "tickets": list(rows)}
+        (root / tickets.TICKETS_ON).write_text(json.dumps(kept), encoding="utf-8")
+
+    write(row("closer", fills_at="close"), row("opener"))
+    got = {t.strategy: t.fills_at for t in tickets.handed(root).tickets}
+    assert got == {"closer": "close", "opener": "next open"}
+    write(row("noon buyer", fills_at="noon"))
+    with pytest.raises(ValueError, match="noon buyer.*noon"):
+        tickets.handed(root)

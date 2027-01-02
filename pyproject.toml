@@ -39,8 +39,10 @@ python_version = "3.11"
 strict = true
 warn_unreachable = true
 files = ["desk", "lab", "tests", "check.py"]
+mypy_path = "$MYPY_CONFIG_FILE_DIR/tests/scenes"  # the unit tests' `rehearsal`, for one file alone
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--strict-markers -q"
+faulthandler_timeout = 240  # a hung test is named in the log, and nothing is ended
 markers = ["scene: an end-to-end north-star scene (slow)"]

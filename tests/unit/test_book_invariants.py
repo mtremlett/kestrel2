@@ -10,7 +10,7 @@ import random
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -62,6 +62,7 @@ class World:
         self.broker = Pretend(self.market, faults)
         self.bars = {(line.symbol, b.day): b for line, bars in self.market.items() for b in bars}
         self.orders, self.seen = list[Order | Sale](), dict[str, Report]()
+        self.clock = datetime(2025, 11, 10, 8, 0, tzinfo=UTC)
         self.rates, self.closes = dict[date, dict[str, Decimal]](), dict[str, Decimal]()
         self.last, self.counted, self.costs = date.min, 0, NONE
         self.cash = self.worth = Decimal(0)
@@ -100,8 +101,9 @@ class World:
         first, second, made = broker.report(name), broker.report(f"{name}-r1"), broker.fills()
         if order not in self.orders:
             self.orders.append(order)
+        self.clock += timedelta(minutes=1)  #: a minute a send: the order rate holds none here
         try:
-            sent = book.send(self.root, broker, order, CAPITAL)
+            sent = book.send(self.root, broker, order, CAPITAL, now=self.clock)
         except (Refused, Crash):
             assert (
                 first is None or not first.fills

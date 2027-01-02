@@ -4,6 +4,7 @@ and the watch that says when a rung answers every real strategy alike."""
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -30,6 +31,7 @@ from lab import (
 )
 from lab.judge_final import Verdict
 from lab.known_answers import BOOKS_A_KIND, Answer, Answers, Prices
+from lab.universe_parts import SEALED_TO, due
 
 ASKED = tuple(rung.name for rung in judge_board.BOARD_RUNGS)
 EDGE = known_answers.WORTH
@@ -37,11 +39,11 @@ EDGE = known_answers.WORTH
 
 @pytest.fixture(scope="module")
 def market() -> Prices:
-    """Ten made-up funds of eight years: nine risky, each its own, and cash."""
+    """Ten made-up funds of eight years of New York's sessions: nine risky, and cash."""
     steps = np.random.default_rng(3).normal(0.0002, 0.01, (2000, judge_strategies.KINDS))
     steps[:, -1] = 0.00005
     closes = np.round(1e6 * np.exp(np.cumsum(steps, axis=0))).astype(np.int64)
-    return Prices(closes, tuple(date(2010, 1, 1) + timedelta(n) for n in range(2000)))
+    return Prices(closes, due(date(2010, 1, 1), SEALED_TO)[-2000:])
 
 
 def _store(home: Path) -> Path:
@@ -118,7 +120,7 @@ def test_a_true_edge_passes_what_a_coin_toss_does_not_and_neither_is_kept_counte
     assert edge.asked == coin.asked == ASKED, "a rung of the board was not asked"
     assert edge.sharpe > 2 > 1 > coin.sharpe
     assert "chance" not in edge.refused and {"chance", "luck"} <= set(coin.refused)
-    assert coin.verdict is Verdict.REFUSED
+    assert coin.verdict is Verdict.REFUSED, "its prices are whole: a verdict, not unproven"
     assert judge_tries.count(judge_catalogue_tries.tried()) == before
     assert known_answers.mark() == luck == judge_tries.mark(before)
     assert known_answers.BOOK_NAME not in judge_strategies.REGISTERED
@@ -172,6 +174,9 @@ def test_what_was_stated_is_green_and_each_fault_is_red_by_name() -> None:
         bad = good | {"no-skill": (coin[0]._replace(verdict=verdict), *coin[1:])}
         assert known_answers.faults(bad) == ("1 of 20 books of no skill were let through",)
         assert list(known_answers.tell(bad))[-1].startswith("RED: 1 of 20")
+    doubt = good | {"no-skill": (coin[0]._replace(verdict=Verdict.UNPROVEN), *coin[1:])}
+    assert known_answers.faults(doubt) == (), "no verdict opens no door"
+    assert list(known_answers.tell(doubt))[-2].endswith("refused 19, unproven 1")
     strong = good["edge-1.3"]
     none = tuple(a._replace(verdict=Verdict.REFUSED) for a in strong)
     assert "only 0 of 20" in known_answers.faults(good | {"edge-1.3": none})[0]
@@ -183,7 +188,9 @@ def test_what_was_stated_is_green_and_each_fault_is_red_by_name() -> None:
     )
 
 
-def test_a_rung_that_refuses_fewer_than_stated_is_red_by_name() -> None:
+def test_a_rung_that_refuses_fewer_than_stated_is_red_by_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The other side of every band: coin tosses no longer refused though another rung still stops
     them, an edge refused less often, a rung gone from the board, and more edges passing."""
     good = _as_stated()
@@ -199,12 +206,52 @@ def test_a_rung_that_refuses_fewer_than_stated_is_red_by_name() -> None:
     assert known_answers.faults(without("no-skill", "chance")) == (
         "chance lets books of no skill by: refused 0 of 20 no-skill, at least 18",
     )
-    gone = without("no-skill", "walk")
-    left = tuple(r for r in ASKED if r != "walk")
+    gone = without("no-skill", "market")
+    left = tuple(r for r in ASKED if r != "market")
     gone = gone | {"no-skill": tuple(a._replace(asked=left) for a in gone["no-skill"])}
-    assert known_answers.faults(gone)[0].startswith("walk lets books of no skill by")
+    assert known_answers.faults(gone)[0].startswith("market lets books of no skill by")
+    fewer = known_answers.SAID_BEFOREHAND["edge-1.0"]._replace(passes=(0, 9))
+    monkeypatch.setitem(known_answers.SAID_BEFOREHAND, "edge-1.0", fewer)
     more = good | {"edge-1.0": tuple(a._replace(verdict=Verdict.PASSED) for a in good["edge-1.0"])}
     assert known_answers.faults(more) == ("20 of 20 edge-1.0 books pass, at most 9",)
+
+
+def test_a_coin_toss_is_kept_from_real_money_by_a_rung_that_votes_and_its_silence_is_red() -> None:
+    """What four rungs refuse of coin tosses is stated, and only the market and chance of them
+    vote (O742, RB-1092). Once both let coin tosses by, the ladder's own join gives them real
+    money: red. A walk that refuses them again, or a true 1.0 the market refuses, is red too."""
+    refuses = known_answers.SAID_BEFOREHAND["no-skill"].refuses
+    floors = {rung for rung, (least, _) in refuses.items() if least}
+    assert floors == {"luck", "survival", "chance", "market"}
+
+    def joined(refused: set[str]) -> judge_final.Final:
+        said = {r: judge_final.Said(r not in refused, 1.0, 3.0, 0.5) for r in ASKED}
+        return judge_final.final(ASKED, said)
+
+    assert joined(floors).refused == ("chance", "market")
+    assert joined(floors - {"market"}).refused == ("chance",), "a second lock"
+    slipped = joined(floors - {"chance", "market"})
+    assert slipped.verdict is Verdict.PASSED
+    good = _as_stated()
+    assert min(refuses[rung][0] for rung in floors) >= 17
+    through = tuple(
+        Answer(slipped.verdict, tuple(floors - {"chance", "market"}), ASKED, 0.3)
+        for _ in good["no-skill"]
+    )
+    assert known_answers.faults(good | {"no-skill": through}) == (
+        "chance lets books of no skill by: refused 0 of 20 no-skill, at least 18",
+        "market lets books of no skill by: refused 0 of 20 no-skill, at least 18",
+        "20 of 20 books of no skill were let through",
+    )
+    walked = good | {"no-skill": _refusing(good["no-skill"], "walk", 3)}
+    assert known_answers.faults(walked) == (
+        "walk refuses books of no skill: 3 of 20 no-skill books, at most 2",
+    )
+    held = good | {"edge-1.0": _refusing(good["edge-1.0"], "market", 3)}
+    assert known_answers.faults(held) == (
+        "market refuses true edges: 3 of 20 edge-1.0 books, at most 2",
+        "only 17 of 20 edge-1.0 books pass, at least 18",
+    )
 
 
 def test_each_rung_has_one_line_with_what_was_stated_and_a_strange_count_is_said() -> None:
@@ -305,6 +352,11 @@ def test_a_run_whose_ladder_changed_under_it_is_not_kept(
     assert not list(tmp_path.rglob("*"))
 
 
+def _unmeasured_cut(capsys: pytest.CaptureFixture[str]) -> str:
+    """What was said, less the count of rungs measured alone while none is."""
+    return re.sub("; 0 of 12 rungs measured alone.*", "", capsys.readouterr().out)
+
+
 def test_the_morning_line_is_green_only_on_last_nights_run_of_this_ladder(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -312,7 +364,7 @@ def test_the_morning_line_is_green_only_on_last_nights_run_of_this_ladder(
 
     def line(now: datetime = READ) -> tuple[int, str]:
         code = answers_watch.main(["morning"], tmp_path, now)
-        return code, capsys.readouterr().out
+        return code, _unmeasured_cut(capsys)
 
     assert line() == (2, "KNOWN ANSWERS NOT RUN, last run never\n")
     known_answers.keep(tmp_path, judge_counted.mark(), (), NIGHT)
@@ -332,7 +384,7 @@ def _morning(home: Path, capsys: pytest.CaptureFixture[str], day: int) -> tuple[
     """The 07:15 read `day` days after the first, its planted books answered that night."""
     known_answers.keep(home, judge_counted.mark(), (), NIGHT + timedelta(days=day))
     code = answers_watch.main(["morning"], home, READ + timedelta(days=day))
-    return code, capsys.readouterr().out
+    return code, _unmeasured_cut(capsys)
 
 
 def test_a_rung_that_refused_every_real_strategy_is_a_look_never_green_nor_red(
@@ -426,8 +478,29 @@ def test_the_watch_names_a_rung_that_answers_every_real_strategy_alike(
     ]
 
 
-def test_the_watch_says_so_when_no_strategy_has_been_judged(
+def test_the_watch_names_each_rung_whose_planted_rates_are_not_measured(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Nothing kept is none of twelve. Eleven rows, luck's from an older ladder and none for walk:
+    ten, both named, and a measured rung's two figures in the long form."""
     assert answers_watch.main([], tmp_path) == 2
-    assert capsys.readouterr().out.startswith("0 real strategies' newest answers read, 0 from")
+    said = capsys.readouterr().out
+    assert said.startswith("0 real strategies' newest answers read, 0 from")
+    assert "0 of 12 rungs measured alone" in said
+    path = tmp_path / answers_watch.KEPT_RUNG_RATES
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rates = {"refuse": [97, 101], "pass": [53, 103]}
+    rows = [
+        {"ladder": "older" if r.name == "luck" else judge_counted.mark(), "rung": r.name} | rates
+        for r in judge_board.BOARD_RUNGS
+        if r.name != "walk"
+    ]
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    assert answers_watch.main(["morning"], tmp_path) == 2
+    said = capsys.readouterr().out
+    assert "10 of 12 rungs measured alone, not measured: luck, walk" in said
+    answers_watch.main([], tmp_path)
+    lines = capsys.readouterr().out.splitlines()[:-1]
+    figures = "refused 97 of 101 planted to refuse, passed 53 of 103 planted to pass"
+    assert f"chance measured alone: {figures}" in lines
+    assert not any(x.startswith(("luck measured", "walk measured")) for x in lines)

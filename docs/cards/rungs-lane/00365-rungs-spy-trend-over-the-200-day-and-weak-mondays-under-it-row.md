@@ -1,0 +1,12 @@
+- [x] **SPY held over its 200-day average, and under it bought on a weak Monday and sold that Friday, becomes a ladder row** Part of RB-1153, the second of its two strategies; he asked for them on 29 Dec. The page is outside this repository, so all a builder needs is here. It can start now: every shared piece it needs is on main and no open box holds its files. Called by: lab.card_rows, through the walk of own-part files every row reads its signals from.
+  Must be true: a row named sp500_trend200_monday on SPY, long or cash, traded at the signal's own close on prices as traded; the average is the 200-day simple one, the day's close in it. Out of the market it buys at any close over the average; or, at a close under it on a Monday whose last session was the Friday three days before, when that close is under that Friday's low. A holding that has had a close over the average, its buying close counted, is sold at the first close under it. A Monday holding that has had none is sold at the close of the week's last session, by the desk's own calendar, if that close is under the average. A level close buys nothing and sells nothing, a day it sells it does not buy, and nothing is bought before 200 closes are known. Its two signals stand in one own-part file, the length of the average their one setting, and the row's own words say what is ours. The row's own cases show the trend, a weak Monday sold on Friday and one kept. No result is read, no other setting is tried, and a second reader and a seat confirm and freeze the row later; no mark or rung moves.
+  The page trend/sp500_trend200_monday.md, its digest 4393ab44b7b61bd090699deff9cc83c2875178246cfa3662ffc0bf12f7ca325f.
+  Seen failing: 29 Dec 2026, on main no row of this page exists, so the ladder has no answer on it.
+  Measured on main: 0 of its rows stand at 90aa61eaf.
+  Done when: the test runs the row over six made-up markets on the real calendar, holidays in it, and each day it is held is the day an independent reckoning in the test gives, with Monday holdings sold at the week's end and trend holdings among them.
+  {id: rungs-spy-trend-over-the-200-day-and-weak-mondays-under-it-row; outcome: ag; goal: AG; files: lab/block_own_weak_monday.py, manifest/rungs.toml, lab/cards/sp500_trend200_monday.toml, tests/unit/test_lab_row_weak_monday.py; evidence: his-2026-12-29; check: tests/unit/test_lab_row_weak_monday.py::test_spy_is_held_over_its_average_and_on_weak_mondays_to_friday_under_it;
+      row: RB-1153;
+      priority: normal;
+      risk: code;
+      size: M;
+      model: sonnet}

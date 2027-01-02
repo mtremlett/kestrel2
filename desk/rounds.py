@@ -6,15 +6,17 @@ cancelled or the round cap carried (`_again`, R-RUNNER-395)."""
 from __future__ import annotations
 
 import csv
-from collections.abc import Collection, Mapping, Sequence
+import re
+from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import replace
 from datetime import date, datetime
-from decimal import Decimal
 from functools import partial
 from pathlib import Path
+from typing import TypeVar
 
 from desk import (
+    balanced,
     bar_rounds,
-    bars,
     book,
     conformance_tape,
     day,
@@ -28,14 +30,26 @@ from desk import (
     watch,
 )
 from desk.bar_rounds import _fit as _fit
+from desk.bar_rounds import _live as _live
 from desk.lines import TRADED, YARDSTICK, Line
 from desk.orders import is_zoo
-from desk.running_notes import HEAD, MACHINERY, ORDERS, TROUBLE, VENUES, Desk, _note, notes
+from desk.running_notes import (
+    HEAD,
+    MACHINERY,
+    ORDERS,
+    TROUBLE,
+    VENUES,
+    ZOO_NOTE,
+    Desk,
+    _note,
+    notes,
+)
 from desk.store import Bar
 
 #: the ladder's kill verdicts, a file in the desk's root beside INCUBATE: one strategy name a line
 KILLED_ON = "KILLED"
 JUDGED_ON = "judged.csv"  #: what each round judged: at, round, words; kept beside the notes
+T = TypeVar("T")  #: what a switch file's reader hands (_read)
 RESTOP = "the stops"  #: among the symbols a round is owed again for: its pass over the stops alone
 
 
@@ -107,22 +121,6 @@ def _again(root: Path, now: datetime, seen: watch.Look | None) -> dict[str, set[
     return out
 
 
-def _live(hot: Path, lines: Collection[Line], now: datetime) -> dict[str, Decimal]:
-    """Each line's live price (R-MONEY-74): the close of its latest five-minute bar of today's
-    session in the fast store, so a gap-down open is sized and stopped by it. A line the store
-    never held, or with no bar yet today, has none."""
-    out = dict[str, Decimal]()
-    for line in lines:
-        try:
-            held = bars.five(hot, line, venues.hours(line.venue, now.date()).open, now)
-        except LookupError:  # the store never held this line: no live price, never a guess
-            continue
-        ended = [bar for bar in held if bar.start + watch.BAR <= now]  #: never a bar still forming
-        if ended:
-            out[line.symbol] = ended[-1].close
-    return out
-
-
 def _trade(
     desk: Desk,
     broker: placing.Paper,
@@ -133,26 +131,21 @@ def _trade(
     market: Mapping[str, Sequence[Bar]] | None = None,
     judged: list[day.Judged] | None = None,
 ) -> Sequence[book.Sent]:
-    """The money path's day on the saved bars, each line's live price handed to it (R-MONEY-74),
+    """The money path's day on the saved bars, each line's live price and its age handed to it,
     the rules the INCUBATE file names (incubation.handed; no file: none, the switch off) and the
-    strategies the KILLED file names (_killed: none buys; a name no rule bears is told). A file it
-    refuses is told and hands nothing: machinery never stops the desk's day (pattern 20)."""
-    today, live = now.date(), _live(desk.hot, saved, now)
-    rates, incubating = desk.rates(today), tuple[incubation.Incubated, ...]()
-    killed = frozenset[str]()
-    try:
-        incubating = incubation.handed(desk.root)
-    except ValueError as refused:  #: his file names a rule wrongly: told, the desk's day goes on
-        tell(f"{incubation.INCUBATE_ON} refused", f"{refused}; nothing incubates today.")
-    try:
-        killed = _killed(desk.root)
-    except (OSError, ValueError) as refused:  #: unreadable: told, the desk's day goes on
-        tell(f"{KILLED_ON} refused", f"{refused}; no strategy is held back as killed this round.")
+    strategies the KILLED file names (_killed: none buys, incubating or not; a name no
+    rule bears is told)."""
+    today, root, (live, aged) = now.date(), desk.root, _live(desk.hot, saved, now)
+    rates, held_back = desk.rates(today), "no strategy is held back as killed this round"
+    on, after = incubation.INCUBATE_ON, "nothing incubates today"
+    incubating = _read(root, tell, on, incubation.handed, tuple[incubation.Incubated, ...](), after)
+    killed = _read(root, tell, KILLED_ON, _killed, frozenset[str](), held_back)
+    incubating = tuple(replace(one, killed=one.name in killed) for one in incubating)
+    on, after = tickets.TICKETS_ON, "no judged strategy trades this round"
+    handed = _read(root, tell, on, tickets.handed, None, after)
     if stray := sorted(killed - incubation.rules().keys()):  #: misnamed: told, the rest held back
-        tell(
-            f"{KILLED_ON} refused",
-            f"{', '.join(stray)}: no rule of the desk's; the rest held back.",
-        )
+        why = f"{', '.join(stray)}: no rule of the desk's; the rest held back."
+        tell(f"{KILLED_ON} refused", why)
     return day.trade(
         desk.root,
         saved,
@@ -168,18 +161,53 @@ def _trade(
         incubating=incubating,
         market=market,
         judged=judged,
-        handed=_handed(desk.root, tell),
+        handed=handed,
+        aged=aged,
     )
 
 
-def _handed(root: Path, tell: book.Tell) -> tickets.Handed | None:
-    """The judged strategies' tickets (tickets.handed); a file refused is told, and hands None: no
-    judged strategy's order goes this round, a buy or a sale, and the desk's day goes on."""
+def _four(
+    desk: Desk,
+    broker: placing.Paper,
+    saved: Mapping[Line, Sequence[Bar]],
+    at: tuple[datetime, str],
+    went: list[book.Sent],
+) -> tuple[book.Sent, ...]:
+    """The plain four-line holding's buys (balanced.trade), after the desk's own day and in the
+    round's one list (went: the step's, or this round's orders so far: the one cap counts them),
+    only in London's first round of the day (at: the moment and the venue, none on a round again)
+    and with its switch file (_balanced). None there: as before; a bad one: told, nothing bought."""
+    now, venue = at
+    if venue != balanced.BALANCED_LINES[0].venue:
+        return ()
+    tell, on = partial(_note, desk.root, now), balanced.BALANCED_SWITCH
+    if not _read(desk.root, tell, on, _balanced, False, "the four-line holding buys none"):
+        return ()
+    first, today = len(went), now.date()
+    balanced.trade(desk.root, broker, (today, tell), saved, desk.rates(today), went, desk.room)
+    return tuple(went[first:])
+
+
+def _read(root: Path, tell: book.Tell, on: str, read: Callable[[Path], T], none: T, so: str) -> T:
+    """What a switch file's reader hands; a file refused or unreadable is told with what follows,
+    and hands none (tickets: no judged buy or sale): the desk's day goes on (pattern 20)."""
     try:
-        return tickets.handed(root)
+        return read(root)
     except (OSError, ValueError) as refused:
-        tell(f"{tickets.TICKETS_ON} refused", f"{refused}; no judged strategy trades this round.")
-        return None
+        tell(f"{on} refused", f"{refused}; {so}.")
+        return none
+
+
+def _balanced(root: Path) -> bool:
+    """Whether the four-line holding is on: its file's one line names its four lines, each once
+    and no other, in any order; anything else is refused. No file: off."""
+    path, four = root / balanced.BALANCED_SWITCH, [ln.symbol for ln in balanced.BALANCED_LINES]
+    if not path.exists():
+        return False
+    said = path.read_text(encoding="utf-8-sig").strip()  # bounded: his one line of four names
+    if len(said.splitlines()) != 1 or sorted(said.split()) != sorted(four):
+        raise ValueError(f"{path}: {said!r} is not one line naming {' '.join(four)}")
+    return True
 
 
 def _killed(root: Path) -> frozenset[str]:
@@ -214,35 +242,48 @@ def _round(
     only: Collection[str] = (),
     step: list[book.Sent] | None = None,
 ) -> None:
+    """A venue's round (_orders), or with only RESTOP its pass over the stops (_stops); then each
+    sale it sent on a stale price is told, even when the round failed after it. step is the desk
+    step's one round list (R-RUNNER-576)."""
+    placed = [] if step is None else step
+    with bar_rounds.stale_told(desk, now, placed):
+        if set(only) == {RESTOP}:
+            _stops(desk, broker, venue, now, placed)
+        else:
+            _orders(desk, broker, venue, now, only, placed)
+
+
+def _orders(
+    desk: Desk,
+    broker: placing.Paper,
+    venue: str,
+    now: datetime,
+    only: Collection[str],
+    placed: list[book.Sent],
+) -> None:
     """A venue's orders for today, by the money path's own day, on the bars saved before today;
     the round goes on the record with the answer to each order. A line parked by the store, or
     with no bar of the session before, is left out and named. Then each held line's stop is
-    moved to 10% under its fill once (restop). A desk that dies in it runs it again. step is the
-    desk step's one round list (R-RUNNER-576), handed to day.trade."""
-    if set(only) == {RESTOP}:
-        _stops(desk, broker, venue, now, [] if step is None else step)
-        return
+    moved to 10% under its fill once (restop). A desk that dies in it runs it again. placed is the
+    step's orders, handed to day.trade: the one cap."""
     today = now.date()
     kept = desk.held(today)
     whole, out, last = _fit(kept, venue, today)  #: every held line's stop is judged by `whole`
     market = _market(whole, out, venue)
     saved = {ln: s for ln, s in whole.items() if not only or ln.symbol in only}
     out = [] if only else out  #: the round again: just the lines whose orders the desk cancelled
-    #: kept as a note: told at his next step until delivered
-    tell = partial(_note, desk.root, now)
+    tell = partial(_note, desk.root, now)  #: told at his next step until delivered
     judged = list[day.Judged]()
-    sent = _trade(desk, broker, saved, now, tell, step, market, judged)
-    placed = list(sent) if step is None else step  #: the step's orders: the one cap
+    sent = _trade(desk, broker, saved, now, tell, placed, market, judged)
+    sent = (*sent, *_four(desk, broker, saved, (now, "" if only else venue), placed))
     #: each held line's stop under its fill (R-RUNNER-220), then its thirds at 1R and 2R
     stops = bar_rounds._restop(desk, broker, venue, now, whole, last, placed, tell)
-    said, zoo = [
-        [
-            f"{s.order_id}, {s.filled} shares done" + f" ({s.reason})" * bool(s.reason)
-            for s in (*sent, *stops)
-            if is_zoo(s.order_id) == machine
-        ]
-        for machine in (False, True)
-    ]
+    every = (*sent, *stops)
+    said, refused = _said([s for s in every if not is_zoo(s.order_id)])
+    zoo = [_answer(s) for s in every if is_zoo(s.order_id)]
+    if refused:  #: in full on the record, never told: the rehearsal counts the day's orders here
+        full = f"{VENUES[venue]}, refused orders in full: {'; '.join(refused)}."
+        _note(desk.root, now, f"{ZOO_NOTE} counts {venue} {now:%H%M} refused", full)
     bar_rounds._bar_notes(desk.root, now, venue, {True: [f"{w} ({MACHINERY})" for w in zoo]})
     words = f"{VENUES[venue]}, today's orders: {'; '.join(said) or 'none sent in this round'}."
     carried = any(s.blocker is halt.Blocker.CARRIED for s in sent)  #: still owed: not made again
@@ -250,9 +291,40 @@ def _round(
     text = words + _left(desk.root, out, kept[1], last, venue)
     _record(desk.root, now, name, judged, [(s, s in kept[1]) for s in out], last)
     if out and not only and not whole:  #: every due line left out: a fault, owed at the next step
-        _note(desk.root, now, f"{TROUBLE} no line judged {venue}", f"{name} judged no line. {text}")
-    else:
-        _note(desk.root, now, name, text)
+        name, text = f"{TROUBLE} no line judged {venue}", f"{name} judged no line. {text}"
+    _note(desk.root, now, name, text)
+
+
+def _answer(sent: book.Sent) -> str:
+    """One order's answer in words: its id, the shares done and why any are not."""
+    return f"{sent.order_id}, {sent.filled} shares done" + f" ({sent.reason})" * bool(sent.reason)
+
+
+def _said(sent: Sequence[book.Sent]) -> tuple[list[str], list[str]]:
+    """The round's orders as he is told them, and in full those told only in a group. Refusals
+    that never reached the broker and differ only in their own line and numbers are one limit's:
+    said once, with how many and their lines. Every other order is said by itself."""
+    groups = dict[object, list[tuple[book.Sent, str, str]]]()
+    for at, one in enumerate(sent):
+        parts = one.order_id.split("-", 2)  #: date, strategy, line
+        line, why = parts[-1], (one.reason or "").removeprefix(f"{one.order_id}: ")
+        key: object = at  #: by itself
+        if one.blocker not in (None, halt.Blocker.BROKER) and not one.filled and len(parts) == 3:
+            limit = re.sub(rf"\b{re.escape(line)}\b|\d+(\.\d+)?", "#", why)
+            key = (one.blocker, limit)
+        groups.setdefault(key, []).append((one, line, why))
+    said, full = list[str](), list[str]()
+    for group in groups.values():
+        first, line, why = group[0]
+        if len(group) == 1:
+            said.append(_answer(first))
+            continue
+        lines = ", ".join(dict.fromkeys(name for _, name, _ in group))
+        if any(other != why for _, _, other in group):
+            why = f"as said of {line}: {why}"
+        said.append(f"{len(group)} orders refused, lines {lines}: {why}")
+        full += [_answer(one) for one, _, _ in group]
+    return said, full
 
 
 def _left(root: Path, out: list[str], parked: Collection[str], last: date, venue: str) -> str:
@@ -307,10 +379,8 @@ def _held_out(
 ) -> dict[str, str]:
     """Of the lines left out, those the desk HOLDS, each with why its sell rule was not
     checked today and the level its stop rests at (R-RUNNER-312)."""
-    held, levels, buys = book.positions(root), book.levels(root), dict[str, str]()
-    for fill in book.fills(root):
-        if fill.quantity > 0:
-            buys[fill.symbol] = fill.order_id
+    held, levels = book.positions(root), book.levels(root)
+    buys = {fill.symbol: fill.order_id for fill in book.fills(root) if fill.quantity > 0}
     why = {s: "parked by the store" if s in parked else f"no bar of {last:%a %d %b}" for s in out}
     return {
         s: f" {s} held, not judged today: {why[s]}; its stop rests at "

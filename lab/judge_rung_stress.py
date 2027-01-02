@@ -1,6 +1,7 @@
-"""judge_rung_stress - the stress rung of the new ladder: a line held long through a true fall of
-more than its mark in five sessions refuses the strategy; 20% of the capital lost in a named crash
-stays the crash rung's (docs/lanes/rungs.md). Placed fifth, its column frozen in `placed()`."""
+"""judge_rung_stress - the stress rung of the new ladder: a true fall of more than its mark inside
+five sessions, while a line is held, however short the hold, refuses the strategy; 20% of the
+capital lost in a named crash stays the crash rung's (docs/lanes/rungs.md). Placed fifth, its column
+frozen in `placed()`."""
 
 from __future__ import annotations
 
@@ -12,7 +13,8 @@ from lab.judge_holdings import Holdings
 from lab.judge_rung import BOOK_PENCE, Answer, Placed, Rung
 from lab.worlds import World
 
-SESSIONS = 5  #: the sessions a fall is counted across
+SESSIONS = 5  #: the most sessions a fall is counted across
+FALL_HOLDS = range(1, SESSIONS + 1)  #: and every shorter hold: a night is enough (RB-1055)
 
 
 def _least(
@@ -27,26 +29,35 @@ def _least(
 
 
 def stands(prices: NDArray[np.float64], held: NDArray[np.bool_], marks: dict[str, float]) -> bool:
-    """No line (a row of sessions) held long into each of `SESSIONS` closes, a holding earning the
-    move to the next close as the book's does, lost more than the mark; no price is no fall."""
-    return _least(prices, prices[:, SESSIONS:], held, SESSIONS) >= 1 - marks["most"]
+    """No line (a row of sessions) held long into each of up to `SESSIONS` closes, a holding earning
+    the move to the next close as the book's does, lost more than the mark; no price is no fall."""
+    return _closes(prices, held) >= 1 - marks["most"]
+
+
+def _closes(prices: NDArray[np.float64], held: NDArray[np.bool_]) -> float:
+    """The least a held line kept from a close to one of the next `SESSIONS`."""
+    return min(_least(prices, prices[:, n:], held, n) for n in FALL_HOLDS)
 
 
 def worst(h: Holdings) -> float:
-    """The least a strategy's held lines kept over five sessions. One that says `how` it trades is
-    charged on what its own book held: from its fill to the fifth close and to the fill after it,
-    from a close to the fifth fill after it, and, while held on, from close to close. A stop's own
-    price inside a day is not read."""
+    """The least a strategy's held lines kept over up to five sessions. One that says `how` it
+    trades is charged on what its own book held: from its fill to a close and to the fill after it,
+    from a close to a fill after it, and, while held on, from close to close. A stop's own price
+    inside a day is not read."""
     closes = h.closes.T.astype(np.float64)
     if h.how is None:
-        return _least(closes, closes[:, SESSIONS:], h.held().T > 0, SESSIONS)
+        return _closes(closes, h.held().T > 0)
     held = np.array(h.book(BOOK_PENCE, judge_book.Costs()).held).T > 0
     fills = closes if h.how.fills is None else np.where(h.how.fills.T > 0, h.how.fills.T, closes)
     return min(
-        _least(fills, closes[:, SESSIONS - 1 :], held, SESSIONS),
-        _least(fills, fills[:, SESSIONS:], held, SESSIONS),
-        _least(closes, fills[:, SESSIONS:], held, SESSIONS),
-        _least(closes, closes[:, SESSIONS:], held, SESSIONS + 1),
+        kept
+        for n in FALL_HOLDS
+        for kept in (
+            _least(fills, closes[:, n - 1 :], held, n),
+            _least(fills, fills[:, n:], held, n),
+            _least(closes, fills[:, n:], held, n),
+            _least(closes, closes[:, n:], held, n + 1),
+        )
     )
 
 

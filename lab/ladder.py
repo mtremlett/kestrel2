@@ -64,7 +64,6 @@ from lab.ladder_kept import Kept
 from lab.ladder_map import rungs_built as rungs_built  #: its callers' name (R-RUNNER-571)
 from lab.ladder_parts import (
     FAILED,
-    HANDED,
     MARKETS,
     RUNGS,
     UNRATED,
@@ -81,14 +80,13 @@ from lab.ladder_parts import (
 from lab.ladder_preflight import _priced, preflight
 from lab.market import line_for
 from lab.rung import Answer, Rates
+from lab.universe_parts import END as END
+from lab.universe_parts import START as START
 
 #: What other modules take from here.
 __all__ = ["FAILED", "MARKETS", "RUNGS", "Shared", "_count", "_resolve"]
 ME = "lab.ladder"  #: this module as the cell knows it, however the process was started
 QUESTION = "set 1: does a published rule earn on one of the desk's lines?"
-#: The one window: from where the daily history is carried back to, to the last session
-#: before the set first ran. A later end is a new set of trials, on purpose.
-START, END = date(2000, 1, 1), date(2026, 11, 13)
 FOLDS = verdict.FOLDS
 FOLDER, RESULTS = "ladder", "set1.jsonl"
 
@@ -146,7 +144,6 @@ def rates(ask: Callable[[Line, date], Sequence[Bar]] | None = None) -> dict[date
 
 def begun(home: Path, todo: Sequence[Cell], plan: Plan) -> tuple[Path, int]:
     """The set's results file and its count of trials entered; the register made on a first run."""
-    HANDED.spend()  #: a pass begins with nothing handed to its baskets
     results = home / FOLDER / f"{plan.stem}.jsonl"
     register = home / FOLDER / f"{plan.trials_stem}.trials.jsonl"
     if not results.exists() and not register.exists():  #: the set's first run, and only that
@@ -255,7 +252,7 @@ def _one(
         fold = lambda: pool.fold(pounds, made)  # noqa: E731 - asked for only if the folds are read
         look = None if first is None else pool.among(c)  #: L18, easing 1: among its family
         args = (c, own, beside, held, pounds, count, made, fold, first, None, look)
-        judged = verdict.judge(*args, shared.handed.books, pooled)
+        judged = verdict.judge(*args, None, pooled)
         done = judged if pooled else _declared(judged, pool, c, own, pounds, made, found, months)
         return head | {"key": key, "from": c.start.isoformat()} | done
     except FAILED as error:

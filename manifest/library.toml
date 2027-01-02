@@ -1,0 +1,21 @@
+# THE LIBRARY LANE'S MODULES - each with the one thing it owns. Only library lane
+# branches edit this file, and only its module lines (tests/guards/test_lanes.py).
+[modules]
+"lab/block_own_average_cross.py" = "Kaufman's crossings of two plain averages: a buy as the short crosses over the long, a sale as it crosses under, equal being no crossing"
+"lab/block_own_price_persistency.py" = "Gustafson's runs of closes, in a file of its own: a buy on the bar the lower closes in a row are exactly n, and a sell while the higher ones in a row are n or more"
+"lab/block_own_calendar_weeks.py" = "Donchian's 4-Week Rule, in a file of its own: a buy on a high over, and a sale on a low under, those of the whole calendar weeks before this one"
+"lab/block_own_outside_close.py" = "Arnold's outside day, in a file of its own: a buy on an outside day closing over the high of the day before, and an exit after n days held"
+"lab/block_own_high_low_averages.py" = "Kaufman's averages of the highs and of the lows, in a file of its own: a buy on a high over the average high before, a sale on a low under the average low"
+"lab/block_own_donchian_averages.py" = "Donchian's 5 and 20 day averages, in a file of its own: a buy a range over both, a sale a range under either"
+"lab/block_own_volume_balance.py" = "Kaufman's 40 day average of On-Balance Volume, in a file of its own: a buy while it rises, a sale while it falls"
+"lab/block_own_qstick.py" = "Chande's Qstick as Kaufman prints it, in a file of its own: a buy as the average body crosses over its own average, a sale as it crosses under"
+"lab/block_own_trix.py" = "Kaufman's TRIX against its signal, in a file of its own: a buy as the change of a three times smoothed close crosses over its average, a sale as it crosses under"
+"lab/block_own_candle_bodies.py" = "Kaufman's body momentum, in a file of its own: a buy as the rising bodies' share of the last n crosses over a level, a sale while it is under one"
+"lab/block_own_forecast.py" = "Chande's Forecast Oscillator as Kaufman prints it, in a file of its own: a buy as the average gap from the five day line crosses over zero, a sale as it crosses under"
+"lab/block_own_over_band.py" = "Kaufman's buy over a Bollinger band, in a file of its own: a close over the average of the last n closes by more than z of their standard deviations"
+"lab/block_own_volume_macd.py" = "Kaufman's volume-weighted MACD, in a file of its own: a buy as the line crosses over its signal, a sale as it crosses under"
+"lab/block_own_ahead_of_crowd.py" = "Kaufman's trend difference, in a file of its own: a buy while the 8 day average less the 18 day one is over that difference's average to yesterday, a sale while under"
+"lab/block_own_woodshedder.py" = "Woodshedder's rule as Kaufman prints it, in a file of its own: a buy as the short change has been under the long one for a run of days, a sale as it has been over"
+"lab/block_own_average_turn.py" = "Kaufman's single trend, in a file of its own: a buy while the average of the last n closes rises, a sale while it falls"
+"lab/block_own_raw_figure.py" = "The A/D Oscillator of Waters and Williams as Kaufman prints it, in a file of its own: a buy as the smoothed Daily Raw Figure crosses under a level, a sale as it crosses over"
+"lab/block_own_vigor.py" = "Ehlers Relative Vigor Index as Kaufman prints it, in a file of its own: a buy as the index crosses over its signal line, a sale as it crosses under"

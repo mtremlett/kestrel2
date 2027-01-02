@@ -17,18 +17,22 @@ loosened: the desk cannot import this module, so the rule can decide no trade.""
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import hashlib
 import importlib
+import io
 import os
+import sqlite3
 import sys
+import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from desk import archive, bars, store
+from desk import archive, bars, history, store
 from desk.bars import Source
 from desk.lines import (
     CURRENCY,
@@ -40,11 +44,22 @@ from desk.lines import (
     STUDIED,
     TAG,
     Line,
+    moves_of,
     one_each,
 )
 from desk.lines import REFERENCE as _KEPT_ELSEWHERE
 from desk.store import Bar, Parked
-from lab import universe_history
+from lab import (
+    depth_due,
+    night_series,
+    source_audit,
+    universe_broker,
+    universe_dollars,
+    universe_history,
+    universe_london,
+    universe_payers,
+)
+from lab.night_final import last_session
 from lab.universe_parts import BROAD as BROAD
 from lab.universe_parts import HEAVY as HEAVY
 from lab.universe_parts import USUAL as USUAL
@@ -58,15 +73,14 @@ from lab.universe_parts import stand as _stand
 def _lines(
     venue: str, symbols: str, tax: Decimal = NO_TAX, currency: str | None = None
 ) -> tuple[Line, ...]:
-    """Each ticker as a line, a fund's leverage after a colon, its UK tax its list's. One the
-    master holds is the master's own line, whatever is typed; another takes its venue's currency
-    from the master's table unless given one, a London fund quoted in dollars."""
+    """Each ticker as a line, a fund's leverage after a colon, its tax its list's, its true moves
+    the master's. One the master holds is its own line; another, its venue's currency."""
     master = {(line.symbol, line.venue): line for line in POLLED_LINES}
     made = []
     for entry in symbols.split():
         symbol, colon, leverage = entry.partition(":")
         line = Line(symbol, venue, currency or CURRENCY[venue], int(leverage) if colon else 1, tax)
-        made.append(master.get((symbol, venue), line))
+        made.append(master.get((symbol, venue), replace(line, real_moves=moves_of(symbol))))
     return tuple(made)
 
 
@@ -315,8 +329,12 @@ SMALLCAP600 = _lines(
 #: London's yardstick, the iShares FTSE 100, studied beside London lines, never traded here.
 YARDSTICKS = _lines("LSE", "ISF")
 BROADS = _lines("US", "EWU DBC DBA DBB DBE DBP FXF FXY FXE UUP FEZ PALL ICF RWX IEV GSG")
-BROADS += _lines("LSE", "VUSA SGLN IWDP ERNS XMWX")
+#: VUAG and EQQQ are the desk's own lines, listed so that a row in either is judged (RB-1219).
+BROADS += _lines("LSE", "VUSA SGLN IWDP ERNS XMWX VUAG EQQQ")
 BROADS += _lines("LSE", "IDTL EIMI CBU7 CMOD", currency="USD")
+#: The plan's core, studied and never traded (RB-517): bonds hedged to the pound, gilt funds of
+#: short, ordinary and index-linked kinds, and a sterling cash fund.
+BROADS += _lines("LSE", "AGBP VAGP IGLS IGLT INXG CSH2")
 #: The American funds waiting strategy cards read (root-blocker rows 515, 659, 660): country funds,
 #: the petrol fund, two times funds and, signed as ProShares' fund pages state them, inverse ones.
 BROADS += _lines("US", "UGA EWA EWD EWH EWK EWL EWM EWN EWO EWP EWQ EWS EWW EZA EPI EIS ECH TUR")
@@ -363,24 +381,36 @@ FUNDS_READ = tuple(
     )
     if _US[s] not in FUNDS_SCORED and _US[s] not in _KEPT_ELSEWHERE
 )
+#: The plain inverse funds a strategy that gains from a fall may hold (RB-1040), never a geared one.
+INVERSE_READ = tuple(ln for ln in BROADS if ln.factor == -1)
 #: Each of them again with its dividends in, kept under its own name beside the price as traded.
 FUNDS_ADJUSTED = tuple(
-    replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in (*FUNDS_SCORED, *FUNDS_READ)
+    replace(ln, symbol=ln.symbol + TAG, adjusted=True, real_moves=frozenset())
+    for ln in (*FUNDS_SCORED, *FUNDS_READ, *INVERSE_READ)
 )
-#: And every S&P 500 share the same way, so single-share strategies are judged on total returns.
+#: And every held S&P 500, Nasdaq 100 and MidCap 400 share the same way, once each, so
+#: single-share strategies are judged on total returns.
 SHARES_ADJUSTED = tuple(
-    replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in SP500 if ln.venue == "US"
+    replace(ln, symbol=ln.symbol + TAG, adjusted=True, real_moves=frozenset())
+    for ln in {
+        ln.symbol: ln for ln in (*MIDCAP400, *NASDAQ100, *SP500) if ln.venue == "US"
+    }.values()
 )
 
 
 def keep_scored_adjusted(
-    root: Path, day: date, ask: Callable[..., tuple[Bar, ...]] = archive.fetch
+    root: Path,
+    day: date,
+    ask: Callable[..., tuple[Bar, ...]] = archive.fetch,
+    lines: Sequence[Line] | None = None,
+    bad: set[tuple[str, str]] | None = None,
 ) -> str:
     """Take each scored and read fund's dividend-adjusted history whole from the archive, in one
     answer, and restate it at root under its twin's name, never in place of the traded one. A fund
-    the archive refuses is named, and the others are kept. Says nothing when all are kept."""
+    the archive refuses is named, and the others are kept. Says nothing when all are kept.
+    `lines`: only these twins; `bad`: filled with the plain line of each not kept."""
     answers = archive.gather(
-        (*FUNDS_ADJUSTED, *SHARES_ADJUSTED),
+        (*FUNDS_ADJUSTED, *SHARES_ADJUSTED) if lines is None else lines,
         day,
         functools.partial(ask, since=archive.REFERENCE_SINCE),
     )
@@ -388,11 +418,15 @@ def keep_scored_adjusted(
     for line, answer in answers.items():
         if isinstance(answer, store.Refused):
             refused.append(f"{line.symbol} ({answer.reason})")
+            if bad is not None:
+                bad.add(universe_london.plain_of(line))
         else:
             archive.keep_reference(root / bars.LIVE, line, answer)
     return f"; with dividends refused: {', '.join(refused)}" if refused else ""
 
 
+#: The London funds that pay, again with dividends in, kept only where the broker's prices agree.
+LONDON_ADJUSTED = universe_london.paying((*BROADS, *LINES, *YARDSTICKS))
 #: Eight currencies' dollar rates and eight US index closes, as the archive names them: kept
 #: nightly as reference series, never in UNIVERSE, so no study or trade reads them as a line.
 REFERENCE_SERIES = _lines(
@@ -404,23 +438,20 @@ REFERENCE_SERIES += _lines("US", "^VIX ^VIX3M ^VVIX ^GSPC ^IXIC ^NDX ^DJI ^RUT")
 REFERENCE_SERIES += _lines("US", "ES=F ZN=F GC=F ZS=F 6A=F 6B=F 6C=F 6E=F 6S=F")
 #: The US Treasury yield curve: three months, five, ten and thirty years, in percent.
 REFERENCE_SERIES += _lines("US", "^IRX ^FVX ^TNX ^TYX")
+#: Brent's front future, the dollar index, bond volatility and the nine-day VIX.
+REFERENCE_SERIES += _lines("US", "BZ=F DX-Y.NYB ^MOVE ^VIX9D")
 
 
 def keep_series(root: Path, day: date, ask: Callable[[Line, date], tuple[Bar, ...]]) -> str:
-    """Ask the archive for each reference series and keep its daily bars at root through the one
-    checked writer under its own name. A series the archive refuses is named; the rest are kept."""
-    refused = []
-    for line, answer in archive.gather(REFERENCE_SERIES, day, ask).items():
-        if isinstance(answer, store.Refused):
-            refused.append(f"{line.symbol} ({answer.reason})")
-        else:
-            archive.keep_reference(root / bars.LIVE, line, answer)
-    return f"; reference series refused: {', '.join(refused)}" if refused else ""
+    """The night's reference series and bitcoin's dollar price, each asked and kept whole."""
+    series = night_series.wanted(REFERENCE_SERIES)
+    with universe_broker.asking("reference series", len(series), ask) as one:
+        answers = archive.gather(series, day, one)
+    return night_series.keep(root, answers)
 
 
 def _older(path: Path, line: Line) -> tuple[Bar, ...]:
-    """The bars the database holds for the line, to stand under the archive's: a day the
-    archive no longer gives, or never did, keeps the bar it entered with."""
+    """The bars held for the line, under the archive's: a day it does not give keeps its bar."""
     try:
         return bars.daily(path, line)
     except (LookupError, FileNotFoundError):
@@ -433,31 +464,35 @@ def keep(
     lines: Iterable[Line] = UNIVERSE,
     ask: Callable[[Line, date], tuple[Bar, ...]] = archive.fetch,
     second: Callable[[Line, date], tuple[Bar, ...]] | None = None,
+    top: universe_broker.Top | None = None,
 ) -> dict[Line, Parked]:
     """Fetch each ticker's bars before day, judge them by the one store's checks and let the
     sound ones into the history database at path through its one writer, one ticker at a time,
     so the whole list is never held at once. A day only the second source gives enters under
     its own source. A ticker whose bars hold a fault the store parks for is parked with its
     reason, its sound bars kept; one the archive refuses today adds nothing, so none from an
-    earlier day is read as today's. The rest carry on."""
+    earlier day is read as today's. The rest carry on. The broker's bars (top) stand first,
+    kept as the broker's over a free one already held; a newest day the archive gives without
+    them keeps the broker's words (desk/fallbacks.py). A line the broker gave in full is judged
+    on the kept bars and the broker's, the archive not asked."""
     parked: dict[Line, Parked] = {}
     for line in lines:
-        answer = archive.gather([line], day, ask)[line]
+        broker, held = (top or {}).get(line), _older(path, line)
+        full = universe_broker.in_full(line, day, held, broker)
+        answer = held if full else archive.gather([line], day, ask)[line]
         given = set() if isinstance(answer, store.Refused) else {bar.day for bar in answer}
-        shelf = _older(path, line) if second is None else second(line, day)
+        shelf = held if second is None else second(line, day)
         under = [bar for bar in shelf if bar.day not in given]
-        kept, _, park = store.judge(line, answer, day, shelf=under)
-        lower = [bar for bar in kept if bar.day not in given]
+        kept, theirs, park = universe_broker.judged(line, answer, day, under, broker)
+        universe_broker.write(path, line, [bar for bar in kept if bar.day in theirs], shelf)
+        lower = [bar for bar in kept if bar.day not in given | theirs]
         universe_history.fill(path, line, Source.MATRIX_DAILY, lower)
-        universe_history.fill(path, line, Source.ARCHIVE, (b for b in kept if b.day in given))
+        free = [bar for bar in kept if bar.day in given - theirs]
+        universe_history.fill(path, line, Source.ARCHIVE, free)
+        universe_broker.unfilled(path, line, day, theirs, broker)
         if park:
             parked[line] = park
     return parked
-
-
-def _held(path: Path, line: Line) -> int:
-    """How many bars the database holds for the line; none before its first."""
-    return len(_older(path, line))
 
 
 def _mended(
@@ -466,14 +501,14 @@ def _mended(
     line: Line,
     ask: Callable[[Line, date], tuple[Bar, ...]],
     second: Callable[[Line, date], tuple[Bar, ...]] | None,
-) -> tuple[int, str]:
-    """Keep a line; if it is a yardstick missing sessions, name them, and with a second source
-    fill them (they enter the database, so every later refresh finds them held) and keep
-    again. Returns the lines parked, and the days that stayed missing, named."""
-    parked = len(keep(path, day, [line], ask))
+    top: universe_broker.Top | None = None,
+) -> tuple[dict[Line, Parked], str]:
+    """Keep a line; a yardstick's missing sessions are filled from a second source, when given,
+    and it is kept again. Returns the lines parked, and the days that stayed missing, named."""
+    parked = keep(path, day, [line], ask, top=top)
     lost = universe_history.missing(path, line, day) if line in YARDSTICKS else ()
     if lost and second is not None:
-        parked = len(keep(path, day, [line], ask, second))
+        parked = keep(path, day, [line], ask, second, top)
         lost = universe_history.missing(path, line, day)
     return (
         parked,
@@ -487,22 +522,25 @@ def refresh(
     lines: Iterable[Line] = UNIVERSE,
     ask: Callable[[Line, date], tuple[Bar, ...]] = archive.fetch,
     second: Callable[[Line, date], tuple[Bar, ...]] | None = None,
+    top: universe_broker.Top | None = None,
+    parked: set[Line] | None = None,
 ) -> str:
     """Keep each line into the history database at path through the one writer, one at a time
     (a stopped run resumes by running again), and say what it did: lines refreshed, bars added
     (a line's gain on what it held; a bar is never invented or restated, so a day's second run
     adds none) and lines parked. A yardstick with a missing session is a named data fault,
-    filled from the second source when one is given."""
-    refreshed = added = parked = 0
+    filled from the second source when one is given. Each parked line is added to parked."""
+    refreshed = added = 0
+    parked = set() if parked is None else parked
     faults = ""
     for line in lines:
-        before = _held(path, line)
-        more, note = _mended(path, day, line, ask, second)
-        parked += more
+        before = len(_older(path, line))
+        more, note = _mended(path, day, line, ask, second, top)
+        parked.update(more)
         faults += note
-        added += max(0, _held(path, line) - before)
+        added += max(0, len(_older(path, line)) - before)
         refreshed += 1
-    done = f"{refreshed} lines refreshed, {added} bars added, {parked} parked"
+    done = f"{refreshed} lines refreshed, {added} bars added, {len(parked)} parked"
     return f"research refresh: {done}{faults}"
 
 
@@ -518,15 +556,14 @@ LISTS = {
 
 
 def pound_gaps(path: Path, day: date) -> str:
-    """The pound's sessions with no rate held: their count and the latest three; empty when none."""
+    """The pound's sessions with no rate held: their count and latest three; empty when none."""
     lost = universe_history.missing(path, POUND, day)
     last = ", ".join(map(str, lost[-3:]))
     return f"; the pound has no rate on {len(lost)} sessions, last {last}" if lost else ""
 
 
 def leavers(data: Path) -> dict[str, date]:
-    """Each share that has left the research list: its name and the first night it was missing.
-    Its prices stay in the database, which no night deletes from. Empty before any night."""
+    """Each share off the research list and the first night it was missing; its prices stay."""
     kept = data / "grid" / "store" / "LEAVERS.txt"
     if not kept.exists():
         return {}
@@ -536,8 +573,8 @@ def leavers(data: Path) -> dict[str, date]:
 
 
 def _note_leavers(home: Path, day: date, names: list[str]) -> None:
-    """Write down once, beside the list as it stood, each share the last night held and this one
-    does not. A name already written keeps its first day."""
+    """Write down once each share the last night held and this one does not, with its day."""
+    universe_broker.stage("the list's record")
     listed = home / "LISTED.txt"
     before = []
     if listed.exists():
@@ -549,6 +586,150 @@ def _note_leavers(home: Path, day: date, names: list[str]) -> None:
     listed.write_text(chr(10).join((*names, "")), encoding="utf-8")
 
 
+def _leavers_told(home: Path, day: date, names: list[str]) -> str:
+    """On a week's first night: how many leavers still read from the database, naming each that
+    holds none; nothing on other nights or when none has left."""
+    told = home / "LEAVERS_TOLD.txt"
+    week = day.isocalendar()[:2]
+    if told.exists():
+        said = told.read_text(encoding="utf-8").strip()  # bounded: one date
+        last = date.fromisoformat(said)
+        if last.isocalendar()[:2] == week:
+            return ""
+    gone = [name for name in leavers(home.parent.parent) if name not in names]
+    if not gone:
+        return ""
+    every = {f"{ln.venue}:{ln.symbol}": ln for found in LISTS.values() for ln in found}
+    path = home.parent.parent / bars.LIVE
+    bare = [name for name in gone if name not in every or not _older(path, every[name])]
+    told.write_text(f"{day}{chr(10)}", encoding="utf-8")
+    kept = f"{len(gone) - len(bare)} of {len(gone)} leavers keep their prices"
+    return f"; {kept}" + "".join(f", none held of {name}" for name in bare)
+
+
+def _late(path: Path, day: date, line: Line, answer: store.Answer) -> None:
+    """A line's late broker bars judged beside those held: the archive is not asked again."""
+    keep(path, day, [line], lambda x, _: _older(path, x), top={line: answer})
+
+
+def _with_dividends(
+    data: Path,
+    day: date,
+    whole: Callable[..., tuple[Bar, ...]],
+    wanted: Callable[[tuple[str, str]], bool],
+    stage: str = "with dividends",
+) -> tuple[str, set[tuple[str, str]]]:
+    """Keep the wanted lines' copies with dividends: what to say, and the lines not kept."""
+    us = [ln for ln in (*FUNDS_ADJUSTED, *SHARES_ADJUSTED) if wanted(universe_london.plain_of(ln))]
+    london = [ln for ln in LONDON_ADJUSTED if wanted(universe_london.plain_of(ln))]
+    bad: set[tuple[str, str]] = set()
+    with universe_broker.asking(stage, len(us) + len(london), whole) as one:
+        said = keep_scored_adjusted(data, day, one, us, bad)
+        asked = functools.partial(one, since=archive.REFERENCE_SINCE)
+        answers = archive.gather(london, day, asked)
+        raw = functools.partial(whole, since=archive.REFERENCE_SINCE)  # no line of the count
+        plainly = functools.partial(archive.gather, when=day, ask=raw)
+        own, refused = universe_payers.at_own_price(data, answers, plainly)
+        return said + refused + universe_london.kept(data, own, bad), bad
+
+
+def _short(data: Path, day: date, of: set[tuple[str, str]]) -> dict[tuple[str, str], str]:
+    """These lines' copies with dividends that lack their last session: line and copy's name."""
+    short = {}
+    for twin in (*FUNDS_ADJUSTED, *SHARES_ADJUSTED, *LONDON_ADJUSTED):
+        if (plain := universe_london.plain_of(twin)) in of:
+            held = _older(data / bars.LIVE, twin)
+            if not held or held[-1].day != last_session(twin, day):
+                short[plain] = twin.symbol
+    return short
+
+
+def _in_turn(
+    data: Path, day: date, whole: Callable[..., tuple[Bar, ...]] | None
+) -> tuple[Callable[[Sequence[Line]], set[tuple[str, str]]], Callable[[], str]]:
+    """The night's copies with dividends in, in two turns, no whole one asked twice: the first call
+    takes the tickets' lines' own (giving the lines whose copy was not kept or is a session short),
+    the second all the others, then the short ones once more, and gives what every turn has to say,
+    last the copies still short."""
+    early, told = set[tuple[str, str]](), list[str]()
+
+    def copies(first: Sequence[Line]) -> set[tuple[str, str]]:
+        if not whole:
+            return set()
+        early.update((ln.symbol, ln.venue) for ln in first)
+        stage = "tickets' copies with dividends"
+        words, bad = _with_dividends(data, day, whole, early.__contains__, stage)
+        told.append(words)
+        return bad | _short(data, day, early).keys()
+
+    def others() -> str:
+        if whole:
+            told.append(_with_dividends(data, day, whole, lambda x: x not in early)[0])
+            if short := _short(data, day, early):
+                # a home of its own: from the day's folder the first, short answer is read back
+                home = data / archive.STORE / "again" / datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
+                again = functools.partial(whole, home=home)
+                stage = "tickets' short copies asked again"
+                told.append(_with_dividends(data, day, again, short.__contains__, stage)[0])
+                still = ", ".join(_short(data, day, early).values())
+                told.append(f"; with dividends still a session short: {still}" if still else "")
+        return "".join(told)
+
+    return copies, others
+
+
+def _timed(stage: str, run: Callable[[], str]) -> str:
+    """Name one of the night's closing stages, run it and say its whole seconds."""
+    universe_broker.stage(stage)
+    began = time.monotonic()
+    said = run()
+    universe_broker.say(f"night: {stage} took {round(time.monotonic() - began)} s")
+    return said
+
+
+def _noon_and_members(
+    live: Path,
+    day: date,
+    noon: Callable[[Path], str] | None,
+    listed: Callable[[date], str] | None,
+) -> str:
+    """The night's last stage: the pound's noon rates, then the members by date."""
+    rates = f"; {noon(live)}{pound_gaps(live, day)}" if noon else ""
+    return rates + (f"; {listed(day)}" if listed else "")
+
+
+def _london_funds(data: Path) -> str:
+    """How many London funds answer, in the London funds command's own count (RB-1219)."""
+    said = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(said):  # by name, as `broad` loads: no import line
+            command = importlib.import_module("lab.card_london")
+            failed = command.main([], {"KESTREL2_DATA": str(data)})
+    except (OSError, ValueError, LookupError, sqlite3.Error) as why:
+        return f"; could not tell how many London funds answer: {why}"
+    first = said.getvalue().partition(chr(10))[0]
+    if failed:
+        return f"; could not tell how many London funds answer: {first}"
+    return f"; {first.partition(' have ')[0]} answer"
+
+
+def _closing(
+    live: Path,
+    day: date,
+    lines: Sequence[Line],
+    broker: universe_broker.Broker,
+    spent: list[float],
+) -> str:
+    """After the lines the broker missed: the dollar days' mend, then the source audit."""
+    mended = _timed("the dollar days' mend", functools.partial(universe_dollars.mend, live, broker))
+    universe_broker.say(f"night: the broker's asks took {round(spent[0])} s")
+    audit = functools.partial(source_audit.audit, live, day, lines)
+    return mended + "; " + _timed("the source audit", lambda: audit()[1])
+
+
+Depth = Callable[[Path], int]  #: asks how far back prices go
+
+
 def nightly(
     data: Path,
     day: date,
@@ -558,33 +739,99 @@ def nightly(
     noon: Callable[[Path], str] | None = None,
     listed: Callable[[date], str] | None = None,
     whole: Callable[..., tuple[Bar, ...]] | None = None,
+    broker: universe_broker.Broker | None = None,
+    depth: Depth | None = None,
 ) -> str:
-    """The night's work: refresh every line's daily bars into the history database
-    (market_history.db: `bars.files` puts dailies beside the live path, the door), and write
-    REFLECTS.txt in data/grid/store: the day, each list's size and a fingerprint of the
-    tickers, so a reader knows which day and which list the database reflects. Given `noon`, the
-    pound's noon rates are let in last, and its one line is said; given `listed`, so is its
-    line of the members by date, read last; given `whole`, the scored funds are kept with their
-    dividends in from it, and a fund it refuses is named."""
+    """The night's work, the broker asked first when given (history.daily): refresh every line's
+    daily bars, the tickets' lines first and said final, into the history database (beside the
+    live path, the door), and write REFLECTS.txt in data/grid/store: the day, each list's size
+    and a fingerprint of the tickers, so a reader knows which day and list the database reflects.
+    `noon`: the pound's noon rates; `listed`: the members by date; `whole`: dividends in."""
     home = data / "grid" / "store"
-    said = refresh(data / bars.LIVE, day, lines, ask, second)
-    said += keep_scored_adjusted(data, day, whole) if whole else ""
-    said += keep_series(
-        data, day, functools.partial(whole, since=archive.REFERENCE_SINCE) if whole else ask
-    )
+    top: universe_broker.Top = {}
+    left, parked, spent = float(universe_broker.ASK_SECONDS), set[Line](), [0.0]  # spent asking
+    broker = universe_broker.timed(broker, spent) if broker else None
+
+    def heard(part: Sequence[Line]) -> None:
+        if broker:
+            top.update(universe_broker.heard(day, part, broker, lambda: left - spent[0]))
+
+    copies, dividends = _in_turn(data, day, whole)
+    ordered = universe_broker.tickets_first(data / bars.LIVE, day, lines, heard, parked, copies)
+    counted = universe_broker.counted(ordered, len(lines), ask)
+    said = refresh(data / bars.LIVE, day, *counted, second, top, parked) + dividends()
+    series = functools.partial(whole, since=archive.REFERENCE_SINCE) if whole else ask
+    said += keep_series(data, day, series)
+    if broker:
+        late = functools.partial(_late, data / bars.LIVE, day)
+        said += universe_broker.retried(day, top, broker, late, left - spent[0])
+        said += _closing(data / bars.LIVE, day, lines, broker, spent)
     names = sorted(f"{line.venue}:{line.symbol}" for line in lines)
     finger = hashlib.sha256(" ".join(names).encode()).hexdigest()[:12]
     sizes = " ".join(f"{name}={len(found)}" for name, found in LISTS.items())
     held = (f"day {day}", f"lines {len(names)} {sizes}", f"fingerprint {finger}")
     home.mkdir(parents=True, exist_ok=True)
     _note_leavers(home, day, names)
+    said += _leavers_told(home, day, names)
     (home / "REFLECTS.txt").write_text(chr(10).join((*held, "")), encoding="utf-8")
-    said = f"{said}; {noon(data / bars.LIVE)}{pound_gaps(data / bars.LIVE, day)}" if noon else said
-    return f"{said}; {listed(day)}" if listed else said
+    said += _london_funds(data)
+    last = functools.partial(_noon_and_members, data / bars.LIVE, day, noon, listed)
+    said += _timed("noon rates and members", last)
+    deep = functools.partial(depth_due.nightly, data, day, depth)
+    return said + _timed("price depth", deep)
+
+
+#: A page's note lacking only named funds' dividend-added series (RB-857), around their names.
+LACKS_ONLY = ("no dividend-adjusted bars for ", "; every other part is there")
+#: A page's note waiting on one reference series alone, word for word, and the series it names.
+WAITS_ON = {"VIX index": "^VIX"}
+
+
+def _first_held(live: Path, symbol: str) -> date | None:
+    """The first day the store holds the American series; None when it holds none of it. No store
+    there at all is a FileNotFoundError: that is not knowing, never a no."""
+    try:
+        kept = bars.daily(live, Line(symbol, "US", CURRENCY["US"], 1))
+    except LookupError:
+        return None
+    return kept[0].day if kept else None
+
+
+def _read_again(live: Path, needs: str) -> tuple[str, str] | None:
+    """A waiting page's new class and need, read against the series kept now; None: as it was."""
+    start, end = LACKS_ONLY
+    names = needs[len(start) : -len(end)].split() if needs.startswith(start) else []
+    if needs.endswith(end) and names and all(_first_held(live, s + TAG) for s in names):
+        return "RUNS TODAY", ""
+    series = WAITS_ON.get(needs)
+    first = _first_held(live, series) if series else None
+    return ("UNSURE", f"{series} held from {first}: read the page again") if first else None
+
+
+def landed(data: Path, old: Path, new: Path) -> str:
+    """Read the list's pages waiting for data (class DATA) again against the series kept at data,
+    write the list to new (old is never written over) and say how many waited, how many still
+    wait and which were freed. A note the reading does not know is left word for word."""
+    if new.resolve() == old.resolve():
+        raise ValueError(f"{old}: the list read is never written over; name a new list")
+    waited, freed = 0, []
+    with old.open(encoding="utf-8") as given, new.open("w", encoding="utf-8") as out:
+        head = given.readline().rstrip("\n").split("\t")
+        ident, kind, need = (head.index(n) for n in ("id", "class", "what it needs"))
+        out.write("\t".join(head) + chr(10))
+        for row in (ln.rstrip("\n").split("\t") for ln in given):
+            waited += row[kind] == "DATA"
+            again = _read_again(data / bars.LIVE, row[need]) if row[kind] == "DATA" else None
+            if again:
+                row[kind], row[need] = again
+                freed.append(row[ident])
+            out.write("\t".join(row) + chr(10))
+    still, named = waited - len(freed), ", ".join(freed) or "none"
+    return f"{waited} pages waited for data, {still} still wait; freed: {named}"
 
 
 def import_history(data: Path, day: date) -> str:
-    """The yardsticks' and reference lines' sessions missing from the history database, named."""
+    """The yardsticks' and reference lines' sessions the history database lacks, named."""
     return universe_history.run(
         data / bars.LIVE, (*YARDSTICKS, *REFERENCE), day, [*YARDSTICKS, *REFERENCE, *BROADS]
     )
@@ -606,6 +853,8 @@ if __name__ == "__main__":
             noon=universe_history.noon,
             listed=members_feed.drift,
             whole=archive.fetch,
+            broker=history.daily(datetime.now(UTC), home=DATA),
+            depth=depth_due.command,
         )
         sys.stdout.write(said + chr(10))
     elif sys.argv[1:] == ["broad"]:
@@ -614,6 +863,8 @@ if __name__ == "__main__":
         listed = {(ln.symbol, ln.venue): ln for ln in UNIVERSE}
         found = stand(DATA / bars.LIVE, TODAY, pounds, listed)
         sys.stdout.write(chr(10).join(s.says() for s in found) + chr(10))
+    elif sys.argv[1:2] == ["landed"] and len(sys.argv) == 4:
+        sys.stdout.write(landed(DATA, Path(sys.argv[2]), Path(sys.argv[3])) + chr(10))
     elif sys.argv[1:] == ["noon"]:
         sys.stdout.write(universe_history.noon(DATA / bars.LIVE) + chr(10))
     else:

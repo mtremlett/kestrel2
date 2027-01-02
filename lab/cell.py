@@ -31,7 +31,7 @@ import hashlib
 import os
 import sys
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import date
@@ -48,6 +48,7 @@ from desk.strategy import ARITHMETIC, STRATEGIES, Action, Rule, _run
 from lab import (
     grid,
     grid_bands_revert,
+    grid_connors,
     grid_ema_reclaim,
     grid_ichimoku,
     grid_money_flow,
@@ -204,6 +205,16 @@ def _read(root: Path, path: str, walk: Walk) -> tuple[bytes, frozenset[str]]:
     return walk.texts[path]
 
 
+def _statements(tree: ast.AST) -> Iterator[ast.AST]:
+    """Every statement, however deep in blocks. An import is one, so no expression is walked: they
+    are nine nodes in ten, and each spawned worker reads the whole tree as it starts."""
+    waiting = [tree]
+    while waiting:
+        yield (node := waiting.pop())
+        for block in ("body", "orelse", "finalbody", "handlers", "cases"):
+            waiting += getattr(node, block, ())
+
+
 def _parsed(root: Path, path: str) -> tuple[bytes, frozenset[str]]:
     """The file's text, a Windows line ending not a change, and the dotted names it imports, read
     again only when its size or modified time moves. A file modified within RACY_NS is read every
@@ -214,7 +225,7 @@ def _parsed(root: Path, path: str) -> tuple[bytes, frozenset[str]]:
     if (seen := _SEEN.get(file)) is not None and seen[0] == stamp:
         return seen[1], seen[2]
     text, names = file.read_bytes(), set[str]()
-    for node in ast.walk(ast.parse(text, path) if path.endswith(".py") else ast.Module([], [])):
+    for node in _statements(ast.parse(text, path)) if path.endswith(".py") else ():
         if isinstance(node, ast.ImportFrom):
             if node.level:
                 raise ValueError(f"{path}: a relative import the code version cannot follow")
@@ -301,11 +312,8 @@ RUNGS = rungs(ROOT, _WALK)
 
 
 def _data_version(bars: Sequence[Bar]) -> str:
-    digest = hashlib.sha256()
-    for bar in bars:
-        row = (bar.day, bar.open, bar.high, bar.low, bar.close, bar.volume)
-        digest.update((",".join(str(field) for field in row) + "\n").encode())
-    return digest.hexdigest()
+    rows = [f"{b.day!s},{b.open!s},{b.high!s},{b.low!s},{b.close!s},{b.volume!s}\n" for b in bars]
+    return hashlib.sha256("".join(rows).encode()).hexdigest()
 
 
 #: Each (line, end) hashed once: the bars object it was hashed from, its length, the digest.
@@ -362,11 +370,11 @@ def _held(cell: Cell, bars: Sequence[Bar], fed: bool = False, prices: Priced = N
     #: the desk's engine: an eponymous rule has no array form, and one of the five is built as
     #: `decide` builds it, with no rule book read
     make = STRATEGIES.get(cell.strategy) or _rule(cell, fed)
-    held = []
+    held, now = [], False
     with localcontext(ARITHMETIC):
         for decision in _run(cell.strategy, make(), cell.line.symbol, bars):
-            was = held[-1] if held else False
-            held.append({Action.BUY: True, Action.SELL: False}.get(decision.action, was))
+            now = decision.action is Action.BUY or (now and decision.action is not Action.SELL)
+            held.append(now)
     return held
 
 
@@ -383,8 +391,7 @@ def _roc(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bool
 
 def _ichimoku(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bools, grid.Bools]:
     """Ichimoku: (short, middle, long)."""
-    spans = [(a, b, c) for a, b, c in settings]
-    return _turned(grid_ichimoku.held(p.high, p.low, p.close, spans))
+    return _turned(grid_ichimoku.held(p.high, p.low, p.close, [(a, b, c) for a, b, c in settings]))
 
 
 def _sar(p: grid.Prices, settings: Sequence[tuple[int, ...]]) -> tuple[grid.Bools, grid.Bools]:
@@ -442,6 +449,34 @@ def _heavy_volume(
     return fires, np.ones_like(fires)
 
 
+def _double_seven(
+    p: grid.Prices, settings: Sequence[tuple[int, ...]]
+) -> tuple[grid.Bools, grid.Bools]:
+    """Double seven: (entry days, exit days)."""
+    return _called(grid_connors.double_seven(p.close, settings, p.whole))
+
+
+def _three_day(
+    p: grid.Prices, settings: Sequence[tuple[int, ...]]
+) -> tuple[grid.Bools, grid.Bools]:
+    """Three lower highs and lows: (run days, exit days)."""
+    return _called(grid_connors.three_day_high_low(p.high, p.low, p.close, settings, p.whole))
+
+
+def _two_day_rsi(
+    p: grid.Prices, settings: Sequence[tuple[int, ...]]
+) -> tuple[grid.Bools, grid.Bools]:
+    """Two-day RSI dip: (RSI to buy under, exit days)."""
+    return _called(grid_connors.two_day_rsi(p.close, settings, p.whole))
+
+
+def _percent_b(
+    p: grid.Prices, settings: Sequence[tuple[int, ...]]
+) -> tuple[grid.Bools, grid.Bools]:
+    """Percent b dip: (low point, run days, high point)."""
+    return _called(grid_connors.percent_b(p.close, settings, p.whole))
+
+
 def _tenths(rule: Family, at: int) -> Family:
     """A family whose setting number `at` is a decimal: the search lists it in tenths."""
 
@@ -451,7 +486,16 @@ def _tenths(rule: Family, at: int) -> Family:
     return run
 
 
+def _stacked(
+    p: grid.Prices, settings: Sequence[tuple[int, Decimal]]
+) -> tuple[grid.Bools, grid.Bools]:
+    """SuperTrend: (length, multiple), each setting its own rule of the desk's."""
+    enter, stay = zip(*(grid.supertrend(p, n, m) for n, m in settings), strict=True)
+    return np.array(enter), np.array(stay)
+
+
 FAMILIES: dict[str, Family] = {
+    "super_trend": _tenths(_stacked, 1),
     "obv": _obv,
     "rel_volume_breakout": _heavy_volume,
     "ema_cross": grid.ema_cross,
@@ -461,22 +505,29 @@ FAMILIES: dict[str, Family] = {
     "keltner_breakout": _tenths(grid.keltner_breakout, 2),
     "bb_squeeze_breakout": _tenths(grid.bb_squeeze_breakout, 2),
     "macd_zero_cross": grid.macd_zero_cross,
+    "macd_signal_cross": grid.macd_signal_cross,
     "cci_trend": grid.cci_trend,
     "cci_mean_revert": grid.cci_mean_revert,
     "rsi_trend_50": grid.rsi_trend_50,
     "ema_distance_revert": _tenths(grid.ema_distance_revert, 1),
     "williams_r": grid.williams_r,
+    "connors_double_7": _double_seven,
+    "connors_three_day_high_low": _three_day,
+    "connors_rsi2": _two_day_rsi,
+    "connors_percent_b": _percent_b,
     "roc": _roc,
     "ichimoku": _ichimoku,
     "parabolic_sar": _sar,
     "z_score_mean_revert": _z_score,
     "rsi_range_grid": _closes(grid_rsi_range.family),
     "stoch_rsi_revert": _closes(grid_stoch_rsi.family),
+    "stoch_rsi_two_lengths": _closes(grid_stoch_rsi.family),
     "mfi_revert": _money_flow,
     "rsi_mean_revert": _closes(grid_rsi_revert.family),
     "ema_pullback_reclaim": _closes(grid_ema_reclaim.family),
     "rsi_momentum_ema": _closes(grid_rsi_momentum.family),
     "bbands_mean_revert": _closes(grid_bands_revert.family),
+    "bbands_ema_revert": _closes(grid_bands_revert.ema_family),
 }
 Decided = (
     list[tuple[int, int | None]] | str
@@ -523,6 +574,17 @@ def family(
     return [
         {s: _stopped((enter[n], stay[n]), p, s) for s in STOP_BLOCKS} for n in range(len(settings))
     ]
+
+
+def under_stops(
+    bars: Sequence[Bar | Timed], rules: Sequence[tuple[grid.Bools, grid.Bools]]
+) -> list[dict[Overlay, Decided]]:
+    """Each already worked rule's trades under each of his stops, from the fast engine."""
+    try:
+        p = grid.prices(bars)
+    except grid.TooClose as fault:
+        return [dict.fromkeys(STOP_BLOCKS, str(fault)) for _ in rules]
+    return [{s: _stopped(rule, p, s) for s in STOP_BLOCKS} for rule in rules]
 
 
 def _nights(cell: Cell, bars: Sequence[Bar]) -> tuple[Trade, ...]:

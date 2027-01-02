@@ -6,7 +6,7 @@ import json
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -21,6 +21,7 @@ from lab import (
     feasibility,
     history_bars,
     judge_counted,
+    judge_facts,
     judge_final,
     judge_fresh,
     judge_rates,
@@ -111,9 +112,6 @@ DRAWN_DAYS = 5675  #: days to mid-2021, whose draws chose the drifts below; late
 DRIFT = (0.0004, 0.0, *(0.0,) * 7, 0.0001)  #: US shares rise; developed shares trend (`SPELLS`)
 #: the night after the planted market's last session: when its ticket is made
 PLANTED_NIGHT = datetime.combine(FIRST + timedelta(PLANTED_DAYS), datetime.min.time(), UTC)
-DRAWN_NIGHT = PLANTED_NIGHT - timedelta(
-    PLANTED_DAYS - DRAWN_DAYS
-)  #: the night after the first draws' end
 SPELL, SPELLS = 1000, (0.0015, -0.0007)  #: up, then down, four years each: an edge in the order
 #: of days chance sees (rising alike, chance passed 0 seeds of 10; walk and chance pass 11 of 11)
 SPREAD = (0.0, *(0.01,) * 8, 0.001)  #: cash, last, rises slowly and barely moves
@@ -145,12 +143,30 @@ def plant(home: Path, fall: float = 0.0) -> None:
             )
 
 
+#: the planted strategy's own facts, whole: the planted market is its own ten-fund mix
+PLANTED_FACTS = {"market": judge_facts.MIX, "fill": "next open", "figures": "none printed"}
+
+
+@contextlib.contextmanager
+def facts_planted() -> Iterator[None]:
+    """The planted strategy's facts whole while the path asks the board, then as they were: they
+    are never written down for the real one."""
+    real = judge_facts.RULE_FACTS
+    judge_facts.RULE_FACTS = {**real, STRATEGY: PLANTED_FACTS}
+    try:
+        yield
+    finally:
+        judge_facts.RULE_FACTS = real
+
+
+@facts_planted()
 def board(home: Path) -> None:
     """The board judges the planted strategy on the planted market through its one price door,
     keeping its final answer in the home as its own command does; its row is said to the next."""
     plant(home)
     ladder = judge_counted.mark()  #: the path is asked here, not the ladder's rates: count planted
     judge_counted.keep(home, ladder, judge_rates.MEASURED, (), datetime.now())
+    judge_counted.attacked(home, (), datetime.now())  #: RB-1270: every attack refused, whole
     try:
         sealed = history_bars.reader(home, sealed=True)
         row = jb.command(sealed, JUDGED, only=STRATEGY, keep=home)[0]

@@ -81,7 +81,7 @@ def _agree(line: Line, before: Bar, onward: Sequence[Bar], rates: Rates) -> bool
 
     confirmed = dict(line.real_moves).get(after.day)
     if confirmed is not None:
-        return after.close == confirmed and near(after, after.close)
+        return round(after.close, 4) == round(confirmed, 4) and near(after, after.close)
     if after.day in line.requoted:
         return True  # a dated change of quote currency: the unit changed, the market did not
     pound = pound_on(rates, after.day)
@@ -193,6 +193,25 @@ def _inside(line: Line, run: Sequence[Bar], rates: Rates) -> bool:
     return all(_agree(line, run[n], run[n + 1 :], rates) for n in range(len(run) - 1))
 
 
+def _price_told(bar: Bar, last: Bar, rate: Decimal | None) -> str:
+    """Words naming the high or low that stands too far from the other's close, when the two
+    closes themselves are within a market's move and not a pound's rate apart; else empty."""
+    if not 1 / JUMP <= bar.close / last.close <= JUMP or same_as_pound(
+        bar.close / last.close, rate, FX_FAR
+    ):
+        return ""
+    for name, price, close, other in (
+        ("high", bar.high, last.close, "close"),
+        ("low", bar.low, last.close, "close"),
+        ("high", last.high, bar.close, "next close"),
+        ("low", last.low, bar.close, "next close"),
+    ):
+        if not close / JUMP <= price <= close * JUMP:
+            words = "{} moved: the {} of {} is too far from the {} of {}"
+            return words.format(bar.day, name, price, other, close)
+    return ""
+
+
 def _priced(line: Line, sound: Sequence[Bar], faults: list[Fault], rates: Rates) -> list[Bar]:
     """Drop a bar, or a short run, a hundredfold out of line with the days either side or in the
     other currency; keep any other move, a one-day crash too, as a lasting fault until recorded."""
@@ -221,7 +240,7 @@ def _priced(line: Line, sound: Sequence[Bar], faults: list[Fault], rates: Rates)
             faults += [Fault(odd.day, f"{odd.day} {ASTRAY}") for odd in sound[at:resume]]
             if resume > at:
                 continue
-            what = (
+            what = _price_told(bar, kept[-1], rate) or (
                 f"{bar.day} moved from {kept[-1].close} to {bar.close}: a split the archive "
                 "did not adjust, a change of currency, or a real move the line does not record"
             )

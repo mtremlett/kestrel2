@@ -15,17 +15,18 @@ from pathlib import Path
 from typing import TypeVar, overload
 
 from desk import bars
+from desk.bars_read import NeverHeld as StoreNeverHeld
 from desk.lines import Line
 from desk.spans import EPOCH, SPANS, Five, Timed
 from desk.store import Bar
 from lab import ladder, universe
 from lab.batch import Bars
+from lab.universe_parts import SEALED_TO as SEALED_TO
+from lab.universe_parts import VAULT as VAULT
 
 FACTS = "SELECT at, value FROM fact WHERE kind = 'macro' AND subject = ? ORDER BY at"
 HELD = "SELECT venue, symbol FROM held WHERE span = ?"
 T = TypeVar("T")
-VAULT = timedelta(days=365)  #: the last year before the window's end, sealed from every judging run
-SEALED_TO = ladder.END - VAULT  #: the last day a sealed door gives: one date for every line
 READS = tuple(n for n, s in SPANS.items() if s.seconds >= SPANS[bars.FIVE].seconds)  #: 5m to 1wk
 
 
@@ -44,6 +45,11 @@ def lines(home: Path, among: Sequence[Line] = universe.UNIVERSE) -> tuple[Line, 
     with closing(sqlite3.connect(file)) as held:
         kept = set(held.execute(HELD, (bars.DAILY,)).fetchall())
     return tuple(line for line in among if (line.venue, line.symbol) in kept)
+
+
+class NeverHeld(ValueError):
+    """The store's "never held" for a line or span: a cell's failure like any lack (`_named`),
+    told apart so a walk over many lines can name that one and go on."""
 
 
 class Daily:
@@ -115,6 +121,8 @@ def _named(read: Callable[[], T]) -> T:
     """What a read gives, the store's word for a line or span it never held a ValueError."""
     try:
         return read()
+    except StoreNeverHeld as lacked:
+        raise NeverHeld(str(lacked)) from lacked
     except LookupError as lacked:
         raise ValueError(str(lacked)) from lacked
 

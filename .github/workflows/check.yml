@@ -23,12 +23,15 @@ jobs:
   weights:
     # Once a run, the latest green main run's seconds per unit test file, merged into one map
     # for every shard. None to fetch (first run, expired, an error) gives {} and check.py
-    # then weighs by file size and says so.
+    # then weighs by file size and says so. Then the unit tests this run owes (his 27 Dec: "only
+    # test what was touched") and the machines they need, chosen once for every share.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       seconds: ${{ steps.fetch.outputs.seconds }}
       green: ${{ steps.fetch.outputs.green }}
+      tests: ${{ steps.plan.outputs.tests }}
+      machines: ${{ steps.plan.outputs.machines }}
     steps:
       - id: fetch
         env:
@@ -44,54 +47,38 @@ jobs:
           [ -n "$merged" ] || merged='{}'
           echo "seconds=$merged" >> "$GITHUB_OUTPUT"
 
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - id: plan
+        env:
+          WEIGHTS: ${{ steps.fetch.outputs.seconds }}
+          KESTREL2_WEIGHTS: ${{ runner.temp }}/measured
+          KESTREL2_GREEN: ${{ github.event_name == 'push' && steps.fetch.outputs.green || '' }}
+        run: |
+          mkdir -p "$KESTREL2_WEIGHTS" && printf '%s' "$WEIGHTS" > "$KESTREL2_WEIGHTS/main.json"
+          python check.py --plan > "$RUNNER_TEMP/plan.txt"
+          tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/plan.txt"
+          grep -E '^(tests|machines)=' "$RUNNER_TEMP/plan.txt" >> "$GITHUB_OUTPUT"
+
   step:
     needs: weights
     # THE ONE CHECK, ITS STEPS SIDE BY SIDE: each runs `python check.py --only <step>`, the
-    # unit tests in sixteen shares. tests/guards/test_workflow.py holds this list to check.py's.
+    # unit tests in one to eight shares, the five short steps one after another on one machine or
+    # two: a machine takes some 18 s to set up, and GitHub gives about 20 (O812). check.py's
+    # `machines` writes the list; tests/guards/test_workflow.py holds it to check.py's steps.
     name: step (${{ matrix.step }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - step: format
-          - step: lint
-          - step: guards
-          - step: types
-          - step: unit
-            shard: 1/16
-          - step: unit
-            shard: 2/16
-          - step: unit
-            shard: 3/16
-          - step: unit
-            shard: 4/16
-          - step: unit
-            shard: 5/16
-          - step: unit
-            shard: 6/16
-          - step: unit
-            shard: 7/16
-          - step: unit
-            shard: 8/16
-          - step: unit
-            shard: 9/16
-          - step: unit
-            shard: 10/16
-          - step: unit
-            shard: 11/16
-          - step: unit
-            shard: 12/16
-          - step: unit
-            shard: 13/16
-          - step: unit
-            shard: 14/16
-          - step: unit
-            shard: 15/16
-          - step: unit
-            shard: 16/16
-          - step: scenes
+        include: ${{ fromJSON(needs.weights.outputs.machines) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -107,7 +94,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check -r requirements.txt
 
       - name: the seconds main's own unit shards measured
-        # Every shard reads the ONE map the weights job fetched, so all sixteen cut the same
+        # Every shard reads the ONE map the weights job fetched, so all of them cut the same
         # shares: no file in two shares, none in none. Written OUTSIDE the checkout: a file in it
         # is a changed path to check.py, and made every plan-only pull request run every unit test
         # (O545: 17-19 Dec no share ever printed "plan-only change"; #6184 took 4 min on share 1).
@@ -116,16 +103,25 @@ jobs:
           WEIGHTS: ${{ needs.weights.outputs.seconds }}
         run: mkdir -p "$RUNNER_TEMP/measured" && printf '%s' "$WEIGHTS" > "$RUNNER_TEMP/measured/main.json"
 
+      - name: the name of every file a rung's proof can read (RB-1044)
+        # Worked out by loading them, never a list typed here; the proof itself is refused any
+        # other file. On its own line, so a name that cannot be worked out is red, never empty.
+        if: matrix.step == 'unit'
+        id: named
+        run: |
+          name=$(python -m lab.proof_alone)
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
       - name: the ladder's rung proofs main made of this same code (RB-975)
         # Each machine starts empty, so each run proved every rung again: 335 to 572 s of one
-        # share. The name covers all of lab/ and desk/ (a proof loads 103 desk files), the libraries
-        # and Python, and only that exact name is given back: a run that changes any of them proves every rung itself, as before.
+        # share. Only the exact name is given back: a run that changes any file a proof can read,
+        # a library or Python proves the rungs itself (crash, 0.05 s, has its own name inside).
         if: matrix.step == 'unit'
         id: proofs
         uses: actions/cache/restore@v4
         with:
           path: /tmp/kestrel2_rung_proofs
-          key: rung-proofs-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-${{ hashFiles('lab/**', 'desk/**', 'requirements.txt') }}
+          key: rung-proofs-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-${{ steps.named.outputs.name }}
 
       - name: one step of the one check
         env:
@@ -134,7 +130,13 @@ jobs:
           KESTREL2_PROOFS_KEPT: ${{ steps.proofs.outputs.cache-hit }}
           #: a landing alone is measured from main's last green commit (his 27 Dec "yes")
           KESTREL2_GREEN: ${{ github.event_name == 'push' && needs.weights.outputs.green || '' }}
-        run: python check.py --only ${{ matrix.step }} ${{ matrix.shard && format('--shard {0}', matrix.shard) || '' }}
+          KESTREL2_TESTS: ${{ needs.weights.outputs.tests }}
+        run: |
+          rc=0
+          for step in ${{ matrix.step }}; do
+            python check.py --only "$step" ${{ matrix.shard && format('--shard {0}', matrix.shard) || '' }} || rc=1
+          done
+          exit "$rc"
 
       - name: whether this shard proved every rung (main only)
         # A name is written once, so a share that proved only some must not take it.
@@ -164,14 +166,24 @@ jobs:
 
   check:
     # The required check: green only when every step above passed. Skipped, cancelled or
-    # failed is red; nothing here can be green by default.
-    needs: step
+    # failed is red; nothing here can be green by default. The list the machines came from must
+    # hold every short step and unit shares 1 to N: a run that asked for too few is red too.
+    needs: [weights, step]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: every step passed
-        run: test "${{ needs.step.result }}" = "success"
+        run: test "${{ needs.weights.result }} ${{ needs.step.result }}" = "success success"
+      - name: every step was asked for, and every unit share
+        env:
+          MACHINES: ${{ needs.weights.outputs.machines }}
+        run: |
+          jq -en 'env.MACHINES | fromjson
+            | ([.[] | select(.step != "unit") | .step | split(" ")[]] | sort) as $short
+            | [.[] | select(.step == "unit") | .shard] as $unit | ($unit | length) as $n
+            | $short == ["format", "guards", "lint", "scenes", "types"]
+              and $n > 0 and $unit == [range(1; $n + 1) | "\(.)/\($n)"]'
 
   guards-cannot-be-loosened:
     # A change to a guard, a budget or the manifest is allowed, but it is never quiet:
@@ -185,9 +197,24 @@ jobs:
 
       - name: say whether this change touches a guard
         run: |
-          git fetch --no-tags --depth=50 origin "${{ github.base_ref }}"
+          git fetch --no-tags origin "${{ github.base_ref }}"
           changed=$(git diff --name-only "origin/${{ github.base_ref }}"...HEAD)
-          guards=$(echo "$changed" | grep -E '^(BUDGET.json|manifest.toml|manifest/|pyproject.toml|check.py|tests/guards/|\.github/)' || true)
+          # The one list of guard paths, the base's copy and this change's, each matched alone: a
+          # line taken off still counts, and a line grep cannot read (exit 2) fails the step.
+          list=tests/guards/guard_paths.list
+          named() {
+            patterns=$(tr -d '\r' | grep . || [ $? -eq 1 ])
+            if [ -n "$patterns" ]; then
+              echo "$changed" | grep -E -f <(echo "$patterns") || [ $? -eq 1 ]
+            fi
+          }
+          was="" now="" copies=0
+          if git cat-file -e "origin/${{ github.base_ref }}:$list" 2>/dev/null; then
+            was=$(git show "origin/${{ github.base_ref }}:$list" | named); copies=1
+          fi
+          if [ -f "$list" ]; then now=$(named < "$list"); copies=1; fi
+          [ "$copies" -eq 1 ] || { echo "No guard list: $list"; exit 1; }
+          guards=$(printf '%s\n%s\n' "$was" "$now" | sort -u | grep . || [ $? -eq 1 ])
           if [ -n "$guards" ]; then
             echo "::warning title=This change touches a guard::$guards"
             echo "THIS CHANGE TOUCHES A GUARD - the operator approves it or it does not merge:"

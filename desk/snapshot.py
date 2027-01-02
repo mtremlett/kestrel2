@@ -19,10 +19,16 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
+from desk.day_parts import FALL_CAUSE, FALL_RELEASE, FALL_SIGNED
+from desk.drills import keep as keep_drill
+from desk.messenger import MESSAGES
+
 BACKUP, KEEP = "backup", 2  #: the folder inside the data folder; how many snapshots stay
+FALL_WORDS = (FALL_CAUSE, FALL_RELEASE, FALL_SIGNED)  #: his three words of a big fall, kept whole
 DATABASES = ("market_history.db", "market_live.db", "market.db", "bars.db")  #: those present
 DAILY = "daily"  #: the daily store's folder, copied whole when present
 RECORDS = "desk"  #: the desk's folder, whose top-level csv records are copied
+CONFORMANCE = "conformance"  #: the order tests' folder: its csv files are copied
 TALLY = "tally.json"  #: what each database held when copied, beside its copy
 STAMP = "%Y%m%dT%H%M%SZ"
 
@@ -64,9 +70,16 @@ def snapshot(data: Path, now: datetime, keep: int = KEEP) -> Path:
     building = folder / f"{final.name}.partial"
     shutil.rmtree(building, ignore_errors=True)  # the leftover of a run that was stopped
     building.mkdir()
+    held += [p for p in [data / RECORDS / MESSAGES] if p.is_file()]
     counted = {path.name: _copy_database(path, building / path.name) for path in held}
+    book = data / CONFORMANCE
+    if book.is_dir():
+        (building / CONFORMANCE).mkdir()
+        for sheet in sorted(book.glob("*.csv")):
+            shutil.copy2(sheet, building / CONFORMANCE / sheet.name)
     (building / TALLY).write_text(json.dumps(counted), encoding="utf-8")
-    for record in sorted((data / RECORDS).glob("*.csv")):
+    words = [data / RECORDS / word for word in FALL_WORDS]
+    for record in [*sorted((data / RECORDS).glob("*.csv")), *filter(Path.is_file, words)]:
         shutil.copy2(record, building / record.name)
     if (data / DAILY).is_dir():
         shutil.copytree(data / DAILY, building / DAILY)
@@ -104,11 +117,21 @@ def restored_whole(copy: Path) -> list[str]:
     return named
 
 
+def restore_drill(copy: Path, root: Path, at: datetime) -> list[str]:
+    """The restore drill (G2 (5)): `copy` restored and counted; only a whole one is dated on the
+    record in `root`, under at's day. The faults of a broken one are returned."""
+    faults = restored_whole(copy)
+    if not faults:
+        keep_drill(root, at, "restore a backup")
+    return faults
+
+
 if __name__ == "__main__":
     try:
         data_folder = Path(os.environ["KESTREL2_DATA"])
-        made = snapshot(data_folder, datetime.now(UTC))
-        faults = restored_whole(made)
+        started = datetime.now(UTC)
+        made = snapshot(data_folder, started)
+        faults = restore_drill(made, data_folder / RECORDS, started)
         if faults:
             sys.exit("snapshot restored but differs: " + "; ".join(faults))
     except (KeyError, OSError, RuntimeError, sqlite3.Error) as error:

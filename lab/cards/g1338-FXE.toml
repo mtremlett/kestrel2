@@ -1,0 +1,74 @@
+card = "trend/g1338-keltner-two-phase.md"
+card_sha256 = "d6a03c63bee1e16532c8fb48e7e98bd748bad93ac8439b40fd7b19af54cbb1e0"
+variant = "our form of the page's Keltner channel, long only, never the author's rule; rated C on A to D"
+lines = ["FXE"] # ours, a euro fund: the page's markets are futures
+when = "every_close"
+fill = "next_open" # the page: bought and sold at the next open
+prices = "with_dividends" # ours: the desk's bars, dividends in
+entry = "close_over_keltner_band"
+exit = "close_under_keltner_band"
+stop = "stop_from_paid" # the author's six mean ranges
+filter = "no_filter"
+params = { entry = { n = 10 }, exit = { n = 10 }, stop = { n = 20, k = 6 } } # the page's own 10
+
+[[cases]] # ours: the upper line is 102.413, and 102.4 is under it, over an 11-day one
+before = { bars = 25, close = 100, beyond = 1 }
+bars = [
+    [104, 100, 102.4],
+]
+wants = [0]
+
+[[cases]] # ours: 102.45 is over it
+before = { bars = 25, close = 100, beyond = 1 }
+bars = [
+    [104, 100, 102.45],
+]
+wants = [1]
+
+[[cases]] # ours: the lower line is 97.57, and 97.55 is under it, over a 9-day one
+before = { bars = 25, close = 100, beyond = 1 }
+bars = [
+    [104, 100, 103.5],
+    [101, 99, 100],
+    [101, 96, 97.55],
+]
+wants = [1, 1, 0]
+
+[[cases]] # ours: 97.6 is over it, under an 11-day one
+before = { bars = 25, close = 100, beyond = 1 }
+bars = [
+    [104, 100, 103.5],
+    [101, 99, 100],
+    [101, 96, 97.6],
+]
+wants = [1, 1, 1]
+
+[[cases]] # ours: 19 ranges are too few for the stop
+before = { bars = 19, close = 100, beyond = 1 }
+bars = [
+    [104, 100, 103.5],
+]
+wants = [0]
+
+[[cases]] # ours: 20 are enough
+before = { bars = 20, close = 100, beyond = 1 }
+bars = [
+    [104, 100, 103.5],
+]
+wants = [1]
+
+[[cases]] # ours: the stop, six mean ranges under the open paid
+before = { bars = 25, close = 100, beyond = 1 }
+bars = [
+    [104, 100, 103.5],
+    [103.5, 107, 97, 102, 1],
+    [102, 105.5, 95.5, 100.5, 1],
+    [100.5, 104, 94, 99, 1],
+    [99, 102.5, 92.5, 97.5, 1],
+    [97.5, 101, 91, 96, 1],
+    [96, 99.5, 89.5, 94.5, 1],
+    [94.5, 98, 88, 93, 1],
+    [93, 96.5, 86.5, 91.5, 1],
+    [91.5, 95, 85, 90, 1],
+]
+wants = [1, 1, 1, 1, 1, 1, 1, 1, 1, 0]

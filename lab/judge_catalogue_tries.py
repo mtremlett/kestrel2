@@ -5,14 +5,16 @@ every other rule the board takes, the board's eight strategies and the frozen li
 (`search_door`), every faithful card written as a row and every other setting of it ever `tried`,
 run or not, each once, and any other rule on record that it is handed, once more each. A card that
 is an exact copy of a rule of the list (its row's `copies`) is one try with it. Its count goes to
-`judge_tries.mark`: the mark is the four strategies' or higher."""
+`judge_tries.mark`: the mark is the four strategies' or higher. It is told and refuses nothing: real
+money's bar is one fixed figure (`judge_rung_market.REAL_MONEY`, his 28 Dec, O860)."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 
 from lab import card_rows, judge_catalogue, judge_tries, rulebook, search_door, variants
-from lab.judge_strategies import EIGHT
+from lab.judge_holdings import AT_MONTH_ENDS_TAIL
+from lab.judge_strategies import EIGHT, THE_FOUR
 
 
 def tried(extra: Iterable[str] = ()) -> tuple[judge_tries.Try, ...]:
@@ -35,3 +37,10 @@ def tried(extra: Iterable[str] = ()) -> tuple[judge_tries.Try, ...]:
             made.add(judge_tries.Try(card, ()))
         made |= {judge_tries.Try(card, (("setting", s),)) for s in row.says.get("tried", ())}
     return tuple(sorted(made, key=lambda t: (t.rule, t.settings)))
+
+
+def ledger(extra: Iterable[judge_tries.Try] = ()) -> int:
+    """How many strategies were ever tried, whichever of them is asked about: the whole list, the
+    four's month-end forms with it, and any `extra` on record."""
+    month_ends = (f"{name}{AT_MONTH_ENDS_TAIL}" for name in THE_FOUR)
+    return judge_tries.count((*extra, *tried(month_ends)))

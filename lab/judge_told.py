@@ -1,11 +1,16 @@
 """judge_told - WHAT IS SAID BESIDE A STRATEGY'S FINAL ANSWER, information and never a gate: its
-worst fold (canon B6), and the largest account the volume of the lines it trades would carry.
+gain before and after costs, its worst fold (canon B6), the largest account the
+volume of the lines it trades would carry, and how often random entries did as well
+(`random_entry`).
 
-Both are read from the one daily book every rung is asked of, at that book's own costs."""
+All are read from the one daily book every rung is asked of, at that book's own costs; the gain
+before costs alone is from the same holdings booked at none."""
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from itertools import combinations
@@ -17,41 +22,88 @@ from numpy.typing import NDArray
 
 from desk.orders import LIQUIDITY
 from desk.store import Bar
-from lab import card_board, card_rows, judge_rung_market
-from lab.card_board import CASH, MARKET
-from lab.judge_book import Book
+from lab import (
+    card_board,
+    card_rows,
+    judge_rung_command,
+    judge_rung_market,
+    judge_rung_walk,
+    random_entry,
+)
+from lab.judge_book import Book, Costs
 from lab.judge_holdings import Holdings
-from lab.judge_rung_market import BATCH_MARK, MARKET_MARKS
 from lab.rung_cpcv import EMBARGO, HELD_OUT, STRETCHES, _split
 from lab.worlds import YEAR
 
 Grid = NDArray[np.int64]
 IMPACT = 1.0  #: Y of cost = Y * daily volatility * sqrt(share of volume), Y of order one
+NONE_SEEN = "no unseen evidence: its row does not say the last day its author saw"
+
+
+class Printed(NamedTuple):
+    """A yearly gain after cash over the days judged, and over the held days before them."""
+
+    after: float
+    before: float
+
+
+class _Free(Holdings):
+    """The same strategy with every trade free: its holdings, days and prices, no cost charged."""
+
+    def book(self, capital: int, costs: Costs, held: NDArray[np.int64] | None = None) -> Book:
+        """Its one daily book at no cost, whatever costs are asked."""
+        free = replace(costs, commission_bp=0, minimum=0, half_spread_bp=0)
+        return super().book(capital, free, held)
 
 
 class Told(NamedTuple):
-    """The two figures; one not made is None and its reason a fault, never left out."""
+    """The figures; one not made is None and its reason a fault, never left out."""
 
     worst_fold: float | None  #: a year's gain beyond cash, as a part of the account
     capacity: float | None  #: pounds of account, the strategy at its full size
     faults: tuple[str, ...]
     edge_gone: float | None = None  #: pounds of account at which costs take all of its gain
     market: tuple[float, float] | None = None  #: the market rung's errors left, and a year's gain
+    walk: str = ""  #: what the walk chose, and whether the rule was asked for peeking
+    printed: Printed | None = None  #: None where nothing is held before the judged days
+    random: str = ""  #: how often random buys did as well, in `random_entry`'s words
+    gains: tuple[float, float] | None = None  #: a year's over cash, before costs and after
+    named: bool = False  #: its row names the last day its author saw (`judged_from`)
+    prices: str = ""  #: one digest of the closes, fills and days of its whole book
 
     def words(self) -> str:
         """The figures as the board's row says them, each fault named."""
         fold = "unread" if self.worst_fold is None else f"{self.worst_fold:+.2%} a year"
         pounds = "unread" if self.capacity is None else f"about {self.capacity:,.0f} pounds"
         gone = "unread" if self.edge_gone is None else f"about {self.edge_gone:,.0f} pounds"
-        mark = max(dict(MARKET_MARKS)["left"], BATCH_MARK)
+        mark = judge_rung_market.REAL_MONEY
         if self.market is None:
             left = "unread"
         else:
             errors, gain = self.market
             left = f"{errors:.2f} errors against a mark of {mark:.2f}, {gain:+.2%} a year"
+        if self.printed is not None:
+            since = f"{self.printed.after:+.2%} a year, before {self.printed.before:+.2%} a year"
+        elif any(fault.startswith("no book") for fault in self.faults):
+            since = "unread"
+        else:
+            since = "no days before"
+        if self.gains is None:
+            paid = "gain over cash before and after costs unread"
+        else:
+            free, net = self.gains
+            paid = (
+                f"gain over cash {free:+.2%} a year before costs, {net:+.2%} after, "
+                f"costs took {free - net:.2%} a year"
+            )
         return (
-            f"; told: worst fold {fold}, capacity {pounds}, edge gone at {gone}, "
-            f"left after the market {left}" + "".join(f" ({fault})" for fault in self.faults)
+            f"; told: {paid} (costs assumed from the desk's table, none measured), "
+            f"worst fold {fold}, capacity {pounds}, edge gone at {gone}, "
+            f"left after the market {left}, since printed {since}"
+            + ("" if self.named else f"; {NONE_SEEN}")
+            + f"; {self.walk}" * bool(self.walk)
+            + f"; {self.random or 'random entries: unread'}"
+            + "".join(f" ({fault})" for fault in self.faults)
         )
 
 
@@ -64,17 +116,17 @@ def volumes(read: Sequence[Sequence[Bar]], days: Sequence[date]) -> Grid:
 def card_volumes(name: str, door: card_board.Door, days: Sequence[date]) -> Grid:
     """The same for a faithful card's own funds, in the order of `card_board.read`'s grid: read here
     because that file is under every frozen card's mark, and a figure only told unfreezes none."""
-    asked = card_rows.one(name, card_rows.CARDS).lines
-    funds = [MARKET, *(f for f in asked if f not in (MARKET, CASH)), CASH]
+    funds = judge_rung_command.funds_of(name)
     return volumes([card_board._bars(door, fund, True) for fund in funds], days)
 
 
 def told(h: Holdings, traded: Grid | None) -> Told:
     """Both figures of one strategy's own book, `traded` the day's volume of each of its lines."""
+    named, prices = names_day(h.name), _prices(h.whole)
     try:
         book, _ = h.own_book()
     except ValueError as fault:  #: figures only told never stop the board: the fault is named
-        return Told(None, None, (f"no book: {fault}",))
+        return Told(None, None, (f"no book: {fault}",), named=named, prices=prices)
     worst, capacity = _worst_fold(book), None if traded is None else _capacity(book, traded)
     faults = ["folds: too few days held"] if worst is None else []
     if capacity is None:
@@ -85,7 +137,46 @@ def told(h: Holdings, traded: Grid | None) -> Told:
     market = judge_rung_market.left(h)
     if market is None:
         faults.append("left after the market: nothing to read")
-    return Told(worst, capacity, tuple(faults), edge, market)
+    faults += [f"{fund.line}: {fund.why}" for fund in judge_rung_command.refused(h)]
+    walked = judge_rung_walk.words(h)
+    fills = None if h.how is None else h.how.fills
+    random = random_entry.said(np.array(book.held), h.closes, fills)
+    printed, gains = _printed(h, book), _gains(h, book)
+    figures = (worst, capacity, tuple(faults), edge, market, walked, printed, random, gains)
+    return Told(*figures, named, prices)
+
+
+def _prices(h: Holdings) -> str:
+    """The one name of the prices a book is made on: other closes, fills or days, another name."""
+    fills = None if h.how is None else h.how.fills
+    whole = hashlib.sha256(repr((h.days, h.closes.shape, fills is None)).encode())
+    whole.update(h.closes.tobytes())
+    whole.update(b"" if fills is None else fills.tobytes())
+    return whole.hexdigest()
+
+
+def names_day(name: str) -> bool:
+    """Whether a card's row names the last day its author saw; a catalogue rule names none."""
+    if name not in card_board.names():
+        return False
+    return "judged_from" in card_rows.one(name, card_rows.CARDS).says
+
+
+def _gains(h: Holdings, book: Book) -> tuple[float, float]:
+    """A year's mean gain over cash of the strategy's holdings booked free, and of its `book`."""
+    free = _Free(*h).own_book()[0]
+    return float(np.mean(free.returns)) * YEAR, float(np.mean(book.returns)) * YEAR
+
+
+def _printed(h: Holdings, book: Book) -> Printed | None:
+    """A strategy judged from its printed day: its gain a year over the days judged beside its
+    gain over every held day before them, each from its own book; None where none are before."""
+    whole = h.whole
+    before = len(whole.days) - len(h.days)
+    if whole is h or before <= 0:
+        return None
+    earlier = whole.own_book()[0].returns[:before]
+    return Printed(float(np.mean(book.returns)) * YEAR, float(np.mean(earlier)) * YEAR)
 
 
 def _worst_fold(book: Book) -> float | None:

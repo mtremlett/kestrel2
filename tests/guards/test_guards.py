@@ -417,7 +417,11 @@ def test_no_data_is_committed() -> None:
     leaked = [
         n
         for n in _tracked()
-        if (n.startswith("data/") or n.endswith((".parquet", ".csv")))
+        if (
+            n.startswith("data/")
+            or n.endswith((".parquet", ".csv", ".zip", ".txt"))
+            and n != "requirements.txt"
+        )
         and not n.startswith("tests/fixtures/")
     ]
     assert not leaked, f"data in a public repository: {leaked}"
@@ -541,6 +545,57 @@ FREE_HOSTS = {
     "fred.stlouisfed.org", "api.stlouisfed.org", "api.bls.gov", "api.eia.gov", "apps.bea.gov",
     "en.wikipedia.org", "api.telegram.org",
 }  # fmt: skip
+#: THE NEXT FREE SOURCE joins here, by its exact host name, beside its whole record: his standing
+#: yes of 28 Dec 2026 (docs/DECISIONS.md) is for a site free with no sign-up and no key, whose
+#: robots file and terms, read on the day it says, allow a program to read it. Looked at that day
+#: and left out: ishares.com (its terms refuse robots).
+SOURCES: dict[str, dict[str, str]] = {
+    "data.sec.gov": {
+        "gives": "US companies' filed accounts and filing lists, as JSON",
+        "sign_up": "none",
+        "key": "none",
+        "robots": "allows: no robots file (404)",
+        "terms": "allows: with a named contact, which desk/sec.py alone gives",
+        "rate": "at most 10 requests a second in all; the desk asks for 2",
+        "looked": "2026-12-28",
+    },
+    "www.sec.gov": {
+        "gives": "the list of US tickers and each company's filings",
+        "sign_up": "none",
+        "key": "none",
+        "robots": "allows: /files/ and /Archives/edgar/data; /cgi-bin and /search are refused",
+        "terms": "allows: with a named contact, which desk/sec.py alone gives",
+        "rate": "at most 10 requests a second in all; the desk asks for 2",
+        "looked": "2026-12-28",
+    },
+    "www.cftc.gov": {
+        "gives": "the weekly Commitments of Traders reports, and each year's file",
+        "sign_up": "none",
+        "key": "none",
+        "robots": "allows: every path to a general client; AI crawlers and AI training are refused",
+        "terms": "allows: public domain, may be copied (WebPolicy page); no rule against programs",
+        "rate": "none stated",
+        "looked": "2026-12-28",
+    },
+    "mba.tuck.dartmouth.edu": {
+        "gives": "Ken French's data library: factor and industry returns",
+        "sign_up": "none",
+        "key": "none",
+        "robots": "allows: /pages/faculty/ken.french/ is not among the refused paths",
+        "terms": "allows: use as academics would, for statistics and charts; never passed on, so "
+        "no copy of the data enters this public repository",
+        "rate": "none stated",
+        "looked": "2026-12-28",
+    },
+}
+RECORD = ("gives", "sign_up", "key", "robots", "terms", "rate", "looked")
+HOST_NAME = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}")  #: one site, spelt out
+#: the one way a file that names a source may ask: these two calls, and the words each may take
+ASKS = {"urlopen": {"timeout"}, "Request": {"headers", "method"}}
+#: other ways out, and what changes a request once it is made
+WAYS_OUT = {"http", "socket", "ssl", "ftplib", "smtplib", "asyncio", "importlib", "subprocess"}
+CHANGES = {"headers", "add_header", "add_unredirected_header", "putrequest", "putheader", "request"}
+SEC_READER = "desk/sec.py"  #: judged by tests/guards/test_sec_door.py
 #: the packages the desk stands on, none of them a vendor's or a cloud's client
 FREE_PACKAGES = {
     "ruff", "mypy", "pytest", "numpy", "pyarrow", "pytest-xdist", "execnet", "tzdata",
@@ -549,19 +604,83 @@ FREE_RUNNER = "ubuntu-latest"  #: GitHub's standard machine, free to a public re
 BROKERS_OWN = "desk/t212.py"  #: a broker's account is no data vendor: one site alone, its own
 ADDRESS = re.compile(
     r"\b(?:https?|wss?|s3|gs)://([^/\s\"'?]+)"
-    r"|[\"']((?:[\w-]+\.)+(?:com|net|org|io|co|ai|dev|cloud|app|gov|uk|eu|us|de|fr|ch|me|info|xyz|tech))(?=[\"'/:])"
+    r"|[\"']((?:[\w-]+\.)+(?:com|net|org|io|co|ai|dev|cloud|app|gov|uk|eu|us|de|fr|ch|edu|me|info|xyz|tech))(?=[\"'/:])"
 )
 NAMED_ABOVE = "{HOST}"  #: a constant put in an address: its own line is judged as any other
 OPENS = re.compile(r"^\s*(?:import|from)\s+(?:urllib\.request|http\.client|socket|ssl)\b", re.M)
 
 
+def _record_faults(host: str, record: dict[str, str]) -> list[str]:
+    """Why a site may not stand on the list: its name is no single host, or its record is not
+    whole, or says it asks for a sign-up or a key, or refuses a program."""
+    faults = [] if HOST_NAME.fullmatch(host) else [f"{host!r} is not one exact host name"]
+    faults += [f"no {part}" for part in RECORD if not record.get(part, "").strip()]
+    faults += [f"unknown part {part}" for part in sorted(set(record) - set(RECORD))]
+    faults += [f"{p} is not none" for p in ("sign_up", "key") if record.get(p) != "none"]
+    for part in ("robots", "terms"):
+        if not re.match(r"allows: \S", record.get(part, "")):
+            faults.append(f"{part} does not say it allows a program, and how")
+    if not re.fullmatch(
+        r"20\d\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])", record.get("looked", "")
+    ):
+        faults.append("looked is not a day")
+    return faults
+
+
+def _plain(call: ast.Call) -> bool:
+    """One address and nothing else, but a timeout, a literal GET, or the client's own name."""
+    allowed = ASKS[call.func.id] if isinstance(call.func, ast.Name) else set()
+    said = {k.arg: ast.unparse(k.value) for k in call.keywords}
+    return (
+        len(call.args) == 1
+        and not isinstance(call.args[0], ast.Starred)
+        and set(said) <= allowed
+        and said.get("method", "'GET'") == "'GET'"
+        and re.fullmatch(r"\{'User-Agent': '[^']*'\}", said.get("headers", "{'User-Agent': ''}"))
+        is not None
+    )
+
+
+def _more_than_asks(text: str) -> list[str]:
+    """What a file does beyond asking for a page, by line: `urlopen` and `Request` called by those
+    names in the plain form, and no other way out of the machine that this file itself names."""
+    tree, found = ast.parse(text), []
+    plain = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)
+             and isinstance(n.func, ast.Name) and n.func.id in ASKS and _plain(n)}  # fmt: skip
+    for node in ast.walk(tree):
+        bad = False
+        if isinstance(node, ast.Import):
+            bad = any(a.name.split(".")[0] in WAYS_OUT | {"urllib"} for a in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            home, names = node.module or "", {a.name for a in node.names}
+            bad = home.split(".")[0] in WAYS_OUT or (home == "urllib" and "request" in names)
+            bad = bad or (home == "urllib.request" and not names <= set(ASKS))
+            bad = bad or any(a.name in ASKS and a.asname for a in node.names)
+        elif isinstance(node, ast.Name):
+            bad = node.id == "setattr" or (node.id in ASKS and id(node) not in plain)
+        elif isinstance(node, ast.Attribute):
+            kept = isinstance(node.ctx, ast.Load)
+            bad = node.attr in CHANGES | set(ASKS) or (node.attr in {"data", "method"} and not kept)
+        if bad:
+            found.append(f"{getattr(node, 'lineno', 0)}: {ast.unparse(node)}")
+    return found
+
+
+def _listed(sources: dict[str, dict[str, str]]) -> set[str]:
+    """Every host the desk may ask: the first list, and each source whose record is whole."""
+    return FREE_HOSTS | {
+        host for host, record in sources.items() if not _record_faults(host, record)
+    }
+
+
 def _unlisted(text: str) -> list[tuple[int, str]]:
     """Each address in a text that is not on the free list, by its line."""
+    known = _listed(SOURCES) | {NAMED_ABOVE}
     return [
         (n, host)
         for n, line in enumerate(text.splitlines(), 1)
         for whole, bare in ADDRESS.findall(line)
-        if (host := whole or bare) not in FREE_HOSTS | {NAMED_ABOVE}
+        if (host := whole or bare) not in known
     ]
 
 
@@ -581,6 +700,12 @@ def _spending(root: Path) -> dict[str, object]:
         own = name == BROKERS_OWN and len({h.split(".", 1)[-1] for _, h in hosts}) == 1
         if hosts and not cites and not own:
             found[name] = hosts
+        elif (
+            name != SEC_READER
+            and (read := sorted(h for h in SOURCES if h in text))
+            and (more := _more_than_asks(text))
+        ):
+            found[name] = f"more than a plain question, beside {read}: {more}"
     project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     asked = "\n".join(project.get("project", {}).get("dependencies", ()))
     for name, text in (
@@ -624,6 +749,63 @@ def test_no_paid_data_or_cloud_is_reached_before_the_a_gate(tmp_path: Path) -> N
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text(text, encoding="utf-8")
     assert set(_spending(tmp_path)) == {name.removeprefix(".github/workflows/") for name in planted}
+
+
+def test_a_free_source_is_listed_only_beside_its_whole_record(tmp_path: Path) -> None:
+    """His words, 28 Dec 2026: "any free tier data source is approved" (docs/DECISIONS.md). So a
+    free site joins SOURCES beside its record, and is refused while any part is missing or says no;
+    a pattern is never a host, and a file that names a source may not send, log in or give a key."""
+    assert not (bad := {h: f for h, r in SOURCES.items() if (f := _record_faults(h, r))}), bad
+    host, whole = "data.freebody.org", dict(SOURCES["www.cftc.gov"])
+    assert not _record_faults(host, whole)
+    for name in ("*.freebody.org", "*", ".freebody.org", r"\w+.org", "", "127.0.0.1",
+                 "org", "freebody.org:443", "freebody.org/data", "me@freebody.org"):  # fmt: skip
+        assert _record_faults(name, whole), f"{name!r} stood as a host"
+    broken = [{k: v for k, v in whole.items() if k != part} for part in RECORD]
+    changes = {"robots": "refuses: all", "terms": "refuses: no robot", "sign_up": "free account",
+               "key": "free key", "gives": " ", "rate": "", "looked": "lately"}  # fmt: skip
+    broken += [{}, whole | {"terms": "allows:"}, whole | {"more": "x"}]
+    broken += [whole | {part: said} for part, said in changes.items()]
+    for record in broken:
+        assert _record_faults(host, record), f"stood: {record}"
+    whole_only = {host: whole, "data.halfbody.org": {}, "*.anybody.org": whole}
+    assert _listed(whole_only) - FREE_HOSTS == {host}
+
+    (tmp_path / "desk").mkdir()
+    (tmp_path / ".github/workflows").mkdir(parents=True)
+    for name in ("requirements.txt", "pyproject.toml"):
+        (tmp_path / name).write_text("", encoding="utf-8")
+    reads = 'A = "https://www.cftc.gov/x"\n'
+    planted = [
+        'A = "https://data.freebody.org/x"\n', 'A = "https://www.cftc.gov.freebody.org/x"\n',
+        'A = "https://old.cftc.gov/x"\n', 'A = "freebody.edu"\n',
+    ]  # fmt: skip
+    planted += [f"{reads}{more}\n" for more in (
+        "urlopen(A, data=form)", "urlopen(A, b'x')", "urlopen(*A)", "Request(A, **more)",
+        "Request(\n    A,\n    data=form,\n)", 'Request(A, method="POST")',
+        "Request(A, method=VERB)",
+        "r = Request(A)\nr.data = form", "r = Request(A)\nr.method = VERB",
+        "setattr(r, 'data', form)",
+        "from urllib.request import urlopen as ask\nask(A, data=form)",
+        "ask = urlopen\nask(A, form)",
+        "import urllib.request\nurllib.request.urlopen(A, form)", "from urllib import request",
+        "from http.client import HTTPSConnection", 'link.putrequest("POST", A)',
+        "link.putrequest(VERB, A)", 'link.request("POST", A)', "import socket",
+        'Request(A, headers={"Cookie": word})', 'Request(A, headers={"Authorization": word})',
+        'Request(A, headers={"X-Api-Key": word})', "Request(A, headers=mine)",
+        'Request(A, headers={**mine})', 'r.add_header("Cookie", word)',
+        'r.headers["Cookie"] = word',
+    )]  # fmt: skip
+    for text in planted:
+        (tmp_path / "desk/x.py").write_text(text, encoding="utf-8")
+        assert set(_spending(tmp_path)) == {"desk/x.py"}, f"passed: {text}"
+    asks = (
+        "from urllib.request import Request, urlopen\n"
+        'r = Request(A, method="GET", headers={"User-Agent": "research-desk/1.0"})\n'
+        "urlopen(r, timeout=30)\nurlopen(Request(A), timeout=30)\nform = r.data\n"
+    )
+    (tmp_path / "desk/x.py").write_text(reads + asks, encoding="utf-8")
+    assert not _spending(tmp_path)
 
 
 #: a test a rulebook names, and the word for a check promised but never built

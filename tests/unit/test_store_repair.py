@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from contextlib import closing
 from datetime import date, timedelta
 from decimal import Decimal
@@ -13,12 +13,25 @@ import pytest
 
 from desk import bars, store_repair
 from desk.bars import Source
-from desk.lines import POLLED_LINES, POUND, Line
+from desk.bars_form import entered
+from desk.lines import POLLED_LINES, POUND, Line, held
 from desk.store import Bar
 
 EWU = Line("EWU", "US", "USD", 1)
 #: ten weekdays from Monday 21 February 2005, the week EWU's old rows begin
 DAYS = [d for d in (date(2005, 2, 21) + timedelta(n) for n in range(14)) if d.weekday() < 5]
+
+
+def planted(
+    store: Path, line: Line, rows: Sequence[Bar], source: Source = Source.STOOQ_DAILY
+) -> None:
+    """Rows held from before the entry check, put straight into the history store."""
+    with bars.writing(store, source) as round_:
+        round_.days(line, [])
+    key = (line.venue, line.symbol, bars.DAILY)
+    with closing(sqlite3.connect(bars.files(store)[bars.DAILY])) as raw, raw:
+        put = [(*key, b.day.toordinal(), *entered(b), source.value) for b in rows]
+        raw.executemany("INSERT INTO bar VALUES (?,?,?,?,?,?,?,?,?,?)", put)
 
 
 def _bar(day: date, close: str) -> Bar:
@@ -188,13 +201,58 @@ def test_a_pound_lines_day_that_moves_by_the_days_pound_rate_is_named_a_dollar_d
     store = tmp_path / "bars.db"
     with bars.writing(store, Source.ARCHIVE) as round_:
         round_.days(POUND, [_bar(d, "1.5100") for d in days])
-    with bars.writing(store, Source.STOOQ_DAILY) as round_:
-        round_.days(dollars, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
-        round_.days(fifth, [_bar(d, "5.00" if n < 4 else "4.00") for n, d in enumerate(days)])
-        round_.days(usd, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+    planted(store, dollars, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+    planted(store, fifth, [_bar(d, "5.00" if n < 4 else "4.00") for n, d in enumerate(days)])
+    planted(store, usd, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
     assert store_repair.dollar_days(store, dollars) == (days[4],)
     assert store_repair.dollar_days(store, fifth) == ()
     assert store_repair.dollar_days(store, usd) == ()
+
+
+def test_every_pound_line_in_the_store_is_scanned_for_dollar_days_and_only_those_are_named(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """RB-919: IITU, ICDU and IESU opened kept in dollars and no one named them till a person
+    typed the line; one scan over every held daily line names each pound line's dollar days."""
+    days = [d for d in (date(2015, 11, 16) + timedelta(n) for n in range(14)) if d.weekday() < 5]
+    dollars, fifth = Line("IITU", "LSE", "GBP", 1), Line("IUSU", "LSE", "GBP", 1)
+    usd = Line("QQQ", "US", "USD", 1)
+    store = tmp_path / "bars.db"
+    with bars.writing(store, Source.ARCHIVE) as round_:
+        round_.days(POUND, [_bar(d, "1.5100") for d in days])
+    planted(store, dollars, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+    planted(store, fifth, [_bar(d, "5.00" if n < 4 else "4.00") for n, d in enumerate(days)])
+    planted(store, usd, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+    assert store_repair.dollar_lines(store) == {("LSE", "IITU"): (days[4],)}
+    assert store_repair.main(store, ["SCAN"], lambda *_: []) == 0
+    assert capsys.readouterr().out == f"DOLLAR DAYS LSE IITU: {days[4]}\n"
+
+
+def test_the_whole_store_scan_names_a_dollar_stretch_and_not_a_market_move_by_the_pound_rate(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """RB-919: on 28 Dec the scan named 220 lines, nearly all real market days (24 Mar 2020, Sep
+    2022) and geared funds. IITU opens in dollars and falls back by the pound's 1.51 on its fifth
+    day; IUSU slips into dollars for three days and back: both named. VUAG's rally by the rate that
+    stays, ICDU's crash by the rate three weeks after its first day, and 3TSL's same three-day slip
+    (a geared fund) are not."""
+    days = [d for d in (date(2015, 11, 16) + timedelta(n) for n in range(30)) if d.weekday() < 5]
+    store = tmp_path / "bars.db"
+    with bars.writing(store, Source.ARCHIVE) as round_:
+        round_.days(POUND, [_bar(d, "1.5100") for d in days])
+    shapes: dict[str, Callable[[int], str]] = {
+        "IITU": lambda n: "5.0330" if n < 4 else "3.3331",
+        "IUSU": lambda n: "6.04" if 3 <= n <= 5 else "4.00",
+        "VUAG": lambda n: "4.00" if n < 10 else "6.04",
+        "ICDU": lambda n: "5.0330" if n < 15 else "3.3331",
+        "3TSL": lambda n: "6.04" if 3 <= n <= 5 else "4.00",
+    }
+    for symbol, shape in shapes.items():
+        planted(store, held("LSE", symbol), [_bar(d, shape(n)) for n, d in enumerate(days)])
+    assert set(store_repair.dollar_lines(store)) == {("LSE", "IITU"), ("LSE", "IUSU")}
+    assert store_repair.main(store, ["SCAN"], lambda *_: []) == 0
+    told = sorted(line.split(":")[0] for line in capsys.readouterr().out.splitlines())
+    assert told == ["DOLLAR DAYS LSE IITU", "DOLLAR DAYS LSE IUSU"]
 
 
 def test_a_pound_lines_stretch_kept_in_dollars_is_named_from_its_first_dollar_day_to_its_last(
@@ -209,11 +267,10 @@ def test_a_pound_lines_stretch_kept_in_dollars_is_named_from_its_first_dollar_da
     store = tmp_path / "bars.db"
     with bars.writing(store, Source.ARCHIVE) as round_:
         round_.days(POUND, [_bar(d, "1.5100") for d in days])
-    with bars.writing(store, Source.STOOQ_DAILY) as round_:
-        round_.days(opens, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
-        round_.days(slips, [_bar(d, "6.04" if 3 <= n <= 5 else "4.00") for n, d in enumerate(days)])
-        round_.days(fifth, [_bar(d, "5.00" if n < 4 else "4.00") for n, d in enumerate(days)])
-        round_.days(usd, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+    planted(store, opens, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
+    planted(store, slips, [_bar(d, "6.04" if 3 <= n <= 5 else "4.00") for n, d in enumerate(days)])
+    planted(store, fifth, [_bar(d, "5.00" if n < 4 else "4.00") for n, d in enumerate(days)])
+    planted(store, usd, [_bar(d, "5.0330" if n < 4 else "3.3331") for n, d in enumerate(days)])
     assert store_repair.dollar_stretches(store, opens) == ((days[0], days[3]),)
     assert store_repair.dollar_stretches(store, slips) == ((days[3], days[5]),)
     assert store_repair.dollar_stretches(store, fifth) == ()
@@ -239,3 +296,36 @@ def test_a_line_held_only_in_the_history_store_is_repaired_by_the_command(tmp_pa
     assert store_repair.main(store, ["EWU", *span, "WRITE"], ask) == 0
     assert asked == [ewu]
     assert [b.close for b in bars.daily(store, ewu)] == [Decimal("30.0000")] * len(days)
+
+
+def test_a_brokers_day_in_another_unit_is_put_back_from_the_archive_and_a_sound_one_is_left(
+    tmp_path: Path,
+) -> None:
+    """RB-854, NVDA's 16 November 1999: told ARCHIVE, the command puts back that day alone."""
+    store = tmp_path / "bars.db"
+    closes = ["20.00", "20.10", "20.20", "20.30", "20.40"]
+    with bars.writing(store, Source.ARCHIVE) as round_:
+        round_.days(EWU, [_bar(DAYS[n], closes[n]) for n in (0, 1, 3, 4)])
+    with bars.writing(store, Source.IBKR) as round_:  # a sound broker's day among them
+        round_.daily(EWU, [_bar(DAYS[3], "20.31")])
+    with closing(sqlite3.connect(tmp_path / bars.HISTORY)) as raw:  # one from before the check
+        key = (EWU.venue, EWU.symbol, "daily", DAYS[2].toordinal())
+        row = (*key, *("100.00",) * 4, 1000, Source.IBKR.value)
+        raw.execute("INSERT INTO bar VALUES (?,?,?,?,?,?,?,?,?,?)", row)
+        raw.commit()
+
+    def ask(_line: Line, first: date, last: date) -> Sequence[Bar]:
+        days = zip(DAYS, closes, strict=False)
+        return [_bar(d, c) for d, c in days if first <= d <= last]
+
+    span = ["EWU", str(DAYS[0]), str(DAYS[4]), "ARCHIVE"]
+    before = {b.day: b.close for b in bars.daily(store, EWU)}
+    assert store_repair.main(store, span, ask) == 0
+    assert {b.day: b.close for b in bars.daily(store, EWU)} == before
+    for _ in range(2):  # a second run changes nothing
+        assert store_repair.main(store, [*span, "WRITE"], ask) == 0
+        after = {b.day: b.close for b in bars.daily(store, EWU)}
+        assert after == {**before, DAYS[2]: Decimal("20.2000")}
+        with closing(sqlite3.connect(tmp_path / bars.HISTORY)) as raw:
+            asked = "SELECT close FROM correction WHERE at = ?"
+            assert raw.execute(asked, (DAYS[2].toordinal(),)).fetchall() == [("100.00",)]

@@ -13,6 +13,7 @@ from typing import Any
 from unittest.mock import Mock
 
 import pytest
+from test_balanced import quiet
 from test_running import MON as RUN
 from test_running import _desk
 
@@ -53,7 +54,7 @@ from desk.risk import Standing
 from desk.spans import Timed
 from desk.store import Bar
 
-ROOM = Settings(Decimal(10_000))
+ROOM = Settings(Decimal(10_000), lines=orders.REAL_MONEY_LINES)
 MON, TUE, A = date(2025, 11, 10), date(2025, 11, 11), Line("A", "LSE", "GBP", 1)
 BARS = {
     A: tuple(Bar(d, Decimal(50), Decimal(51), Decimal(49), Decimal(51), 10**7) for d in (MON, TUE))
@@ -167,8 +168,7 @@ def test_the_zoos_standing_has_a_fall_of_zero_beside_a_desk_book_past_its_limit(
     again = day.standing(tmp_path, wed)
     assert again.fall == 100 and risk.fall_limit(again, Decimal(100), Decimal(1)) is not None
     release.write_text("soon", "utf-8")
-    with pytest.raises(ValueError, match="fall_release.txt"):
-        day.standing(tmp_path, wed)
+    assert day.standing(tmp_path, wed).fall == 1_700, "unread: counted as if he gave none"
 
 
 def test_a_buy_that_moves_with_a_held_line_is_refused_and_one_that_does_not_goes(
@@ -370,6 +370,7 @@ def test_the_daily_zoo_buys_one_share_a_rule_only_when_on_and_yields_the_desks_l
     )
     monkeypatch.setattr(strategy, "STRATEGIES", {"desk_in": _In})
     broker.open(wed)
+    quiet(tmp_path, wed)
     sessions, place = list[date | None](), broker.place
 
     def placed(order: Order | orders.Sale) -> Report:  # the session each order is dated
@@ -483,6 +484,7 @@ def test_a_round_sends_only_what_the_steps_time_allows_and_carries_the_rest(
         for line in lines[-2:] if seeded else ():
             broker.inject(line.symbol, 1)
         broker.open(TUE)
+        quiet(root, TUE)
         answers = day.trade(
             root, first, broker, room, TUE, rates, killed=killed, strangers=True, zoo=True
         )
@@ -708,7 +710,9 @@ def test_a_line_the_master_trades_beyond_the_desks_gets_bars_a_listing_and_a_day
     monkeypatch.setattr(watch, "look", _watch_stub)
     monkeypatch.setattr(running, "_say", lambda *_: None)
     running.step(desk, sunday)  # the crash watch's broker
-    history.priced(tmp_path / "history", sunday, {}, paper.Door(history.CLIENT))  # the bar pulls
+    history.priced(
+        tmp_path / "history", sunday, {zoox: []}, paper.Door(history.CLIENT)
+    )  # bar pulls
     with pytest.raises(ValueError, match="ZOOX is not a line"):  # listed nowhere, yet asked
         live._door(tmp_path / "live", Mock(), listing.kept, paper.Door(live.CLIENT))(zoox, sunday)
     against = Mock(return_value=())

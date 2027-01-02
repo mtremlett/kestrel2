@@ -27,7 +27,6 @@ from lab import (
     history_bars,
     ladder,
     ladder_epon,
-    ladder_pool,
     ladder_set_epon,
     published,
     reproduce,
@@ -48,7 +47,7 @@ RULES = ("planted_breakout", "planted_trend")  #: two rules planted, each an old
 def test_the_set_reproduces_each_rule_judges_it_on_every_line_and_writes_the_table(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    for new, old in zip(RULES, ("breakout_20_10", "trend_50_200"), strict=True):
+    for new, old in zip(RULES, ("breakout_20_10", "supertrend_10_3"), strict=True):
         monkeypatch.setitem(strategy.STRATEGIES, new, strategy.STRATEGIES[old])
         monkeypatch.setitem(grid.RULES, new, grid.RULES[old])
         monkeypatch.setitem(published.PUBLISHED, new, published.PUBLISHED[old])
@@ -193,7 +192,11 @@ def test_every_eponymous_file_of_the_real_desk_gives_a_rule_a_cell_and_a_first_r
     assert [r["cell"][0] for r in rows] == list(found)
     #: a rule on file (lab/published_epon.py) is judged; the rest wait for the next step, and a
     #: rule with an author's figure on file for its reproduction: the author's market, unheld here
-    figured = {f.strategy: f"{f.line.symbol}: no bars are held" for f in reproduce.FIGURES}
+    figured = {
+        f.strategy: f"{f.line.symbol}: no bars are held"
+        for f in reproduce.FIGURES
+        if f.strategy in found
+    }
     why = {r["cell"][0]: r["error"] for r in rows if "error" in r}
     assert set(why) == set(found) - set(EPONYMOUS_PUBLISHED) | set(figured)
     assert all(figured.get(rule, "no published rule on file") in e for rule, e in why.items())
@@ -249,12 +252,12 @@ def test_a_line_only_the_russell_list_holds_is_never_an_epon_cell(tmp_path: Path
 def test_a_ladder_run_writes_its_planned_cells_at_its_start(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Before the pool runs a cell, one line beside the results: run id, code sha, cells planned."""
+    """Before a cell is judged, one line beside the results: run id, code sha, cells planned."""
     began = datetime(2026, 11, 14, tzinfo=UTC)
     planned = tmp_path / "ladder" / "EPON.planned.json"
     seen: list[object] = []
     monkeypatch.setattr(
-        ladder_pool, "run", lambda *_, **__: seen.append(json.loads(planned.read_text()))
+        ladder_set_epon, "run", lambda *_: seen.append(json.loads(planned.read_text()))
     )
     door, epon = _door({VUSA: EDGE, ISF: NOISE}), ladder_set_epon.EPON
     two = ("donchian_channel_breakout", "faber_tactical")

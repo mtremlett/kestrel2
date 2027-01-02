@@ -7,11 +7,14 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from decimal import Decimal
+from functools import partial
 
 from desk.store import Bar
 from desk.strategy import ZERO, _Exponential, _Supertrend, _Wilder
+from lab import block_parabolic
 from lab.block_bands import CloseUnderEma
 from lab.block_base import Block, Kind, Param, Spot
+from lab.block_close_over_ema import CloseOverEma
 from lab.block_oscillators import RsiReader
 
 _MULT = Param(Decimal, 1, 6)  #: average true ranges wide: his 3, the desk 2 to 4
@@ -38,20 +41,6 @@ class _Cross(Block):
         return before <= 0 < self._before if self._over else before >= 0 > self._before
 
 
-class CrossOver(_Cross):
-    """Fires on the bar the `n`-bar exponential average crosses over the `slow`-bar one."""
-
-    def __init__(self, n: int, slow: int) -> None:
-        super().__init__(n, slow, over=True)
-
-
-class CrossUnder(_Cross):
-    """Fires on the bar the `n`-bar exponential average crosses under the `slow`-bar one."""
-
-    def __init__(self, n: int, slow: int) -> None:
-        super().__init__(n, slow, over=False)
-
-
 class Stack(Block):
     """Fires while the `a`-bar exponential average is over the `b`-bar one, and that over the
     `c`-bar one, this bar's included (`broken`: while it is not); not before all three seed."""
@@ -64,44 +53,6 @@ class Stack(Block):
         """Shown the next bar: whether the block fires."""
         a, b, c = (ema.add(bar.close) for ema in self._emas)
         return a is not None and b is not None and c is not None and (a > b > c) != self._broken
-
-
-class StackBroken(Stack):
-    """Fires while the three averages are seeded and not stacked `a` over `b` over `c`."""
-
-    def __init__(self, a: int, b: int, c: int) -> None:
-        super().__init__(a, b, c, broken=True)
-
-
-class _TrueRange:
-    """Wilder's `n`-bar average of the true range: each bar's high less its low, or further
-    from the close before; None until its first `n` bars are seen."""
-
-    def __init__(self, n: int) -> None:
-        self._range = _Wilder(n)
-        self._last: Decimal | None = None
-
-    def add(self, bar: Bar) -> Decimal | None:
-        """Takes in the bar; the average true range, this bar's included."""
-        spread = bar.high - bar.low
-        if self._last is not None:
-            spread = max(spread, abs(bar.high - self._last), abs(bar.low - self._last))
-        self._last = bar.close
-        return self._range.add(spread)
-
-
-class CloseOverEma(Block):
-    """Fires on a close over its `n`-bar exponential average plus `mult` of Wilder's `atr`-bar
-    average true range, this bar's included, not before both are seeded: Keltner's upper band
-    as it is drawn today; at `mult` 0, the average itself. A close on the band is not over."""
-
-    def __init__(self, n: int, atr: int = 1, mult: Decimal = ZERO) -> None:
-        self._ema, self._range, self._mult = _Exponential(n), _TrueRange(atr), mult
-
-    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
-        """Shown the next bar: whether the block fires."""
-        ema, width = self._ema.add(bar.close), self._range.add(bar)
-        return ema is not None and width is not None and bar.close > ema + self._mult * width
 
 
 class CloseOffEma(Block):
@@ -203,20 +154,6 @@ class _RsiCross(RsiReader):
         return before != self._over == self._before
 
 
-class RsiCrossOver(_RsiCross):
-    """Fires on the bar Wilder's `n`-bar RSI crosses over `pct`, from at or under it."""
-
-    def __init__(self, n: int, pct: int) -> None:
-        super().__init__(n, pct, over=True)
-
-
-class RsiCrossUnder(_RsiCross):
-    """Fires on the bar Wilder's `n`-bar RSI falls to or under `pct`, from over it."""
-
-    def __init__(self, n: int, pct: int) -> None:
-        super().__init__(n, pct, over=False)
-
-
 class RsiAtOrUnder(RsiReader):
     """Fires while Wilder's `n`-bar RSI, this bar's included, is at or under `pct` (his
     EMA_PULLBACK_RECLAIM's RSI max); not before it is seen."""
@@ -233,27 +170,28 @@ class RsiAtOrUnder(RsiReader):
 
 def table(days: Param, pct: Param) -> Mapping[str, Spot]:
     """The family's blocks by name, over the registry's own ranges of days and per cent."""
+    abc, rsi = {"a": days, "b": days, "c": days}, {"n": days, "pct": _LEVEL}
     return {
-        "ema_cross_over": Spot(Kind.ENTRY, CrossOver, {"n": days, "slow": days}),
-        "ema_cross_under": Spot(Kind.EXIT, CrossUnder, {"n": days, "slow": days}),
-        "ema_stack": Spot(Kind.FILTER, Stack, {"a": days, "b": days, "c": days}),
-        "ema_stack_broken": Spot(Kind.EXIT, StackBroken, {"a": days, "b": days, "c": days}),
-        "close_over_ema": Spot(Kind.FILTER, CloseOverEma, {"n": days}),
+        "ema_cross_over": Spot(Kind.ENTRY, partial(_Cross, over=True), {"n": days, "slow": days}),
+        "ema_cross_under": Spot(Kind.EXIT, partial(_Cross, over=False), {"n": days, "slow": days}),
+        "ema_stack": Spot(Kind.FILTER, Stack, abc),
+        "ema_stack_broken": Spot(Kind.EXIT, partial(Stack, broken=True), abc),
         "close_off_ema": Spot(Kind.ENTRY, CloseOffEma, {"n": days, "pct": _OFF}),
         #: his EMA_DISTANCE_REVERT's sell: the close back over the average its buy measured from
         "close_back_over_ema": Spot(Kind.EXIT, CloseOverEma, {"n": days}),
         "close_under_ema_stop": Spot(Kind.STOP, CloseUnderEma, {"n": days}),
         "close_reclaims_ema": Spot(Kind.ENTRY, CloseReclaimsEma, {"n": days, "fast": days}),
-        "rsi_cross_over": Spot(Kind.ENTRY, RsiCrossOver, {"n": days, "pct": _LEVEL}),
-        "rsi_cross_under": Spot(Kind.EXIT, RsiCrossUnder, {"n": days, "pct": _LEVEL}),
-        "rsi_at_or_under": Spot(Kind.FILTER, RsiAtOrUnder, {"n": days, "pct": _LEVEL}),
+        "rsi_cross_over": Spot(Kind.ENTRY, partial(_RsiCross, over=True), rsi),
+        "rsi_cross_under": Spot(Kind.EXIT, partial(_RsiCross, over=False), rsi),
+        "rsi_at_or_under": Spot(Kind.FILTER, RsiAtOrUnder, rsi),
         #: Appel's MACD line, the fast average less the slow, crosses zero as the averages cross
-        "macd_over_zero": Spot(Kind.ENTRY, CrossOver, {"n": days, "slow": days}),
-        "macd_under_zero": Spot(Kind.EXIT, CrossUnder, {"n": days, "slow": days}),
+        "macd_over_zero": Spot(Kind.ENTRY, partial(_Cross, over=True), {"n": days, "slow": days}),
+        "macd_under_zero": Spot(Kind.EXIT, partial(_Cross, over=False), {"n": days, "slow": days}),
         "adx_over": Spot(Kind.FILTER, AdxOver, {"n": days, "pct": pct}),
         "close_over_keltner_atr": Spot(
             Kind.ENTRY, CloseOverEma, {"n": days, "atr": days, "mult": _MULT}
         ),
         "supertrend_up": Spot(Kind.ENTRY, SupertrendUp, {"n": days, "mult": _MULT}),
         "supertrend_down": Spot(Kind.EXIT, SupertrendDown, {"n": days, "mult": _MULT}),
+        **block_parabolic.PARABOLIC_BLOCKS,  #: its own file, so a row naming it is not frozen here
     }

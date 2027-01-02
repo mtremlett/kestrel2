@@ -1,6 +1,6 @@
 """ladder_set_epon - SET EPON (R-RUNNER-81): every `desk/eponymous_*.py` rule on every line
 the store holds but the grid's (`GRID`), each over its member days (`lab/ladder_survivors.py`),
-judged by `lab/ladder.py`'s cell engine on the pool, its table by `lab/ladder_table.py`, then the
+judged by `lab/ladder.py`'s cell engine, its table by `lab/ladder_table.py`, then the
 weather contest's line; `epon` is the runner every eponymous set shares."""
 
 from __future__ import annotations
@@ -20,7 +20,6 @@ from lab import (
     cell,
     history_bars,
     ladder,
-    ladder_pool,
     ladder_preflight,
     market,
     members,
@@ -31,7 +30,6 @@ from lab.batch import Bars
 from lab.cell import Cell
 from lab.ladder import FOLDER, Plan, run
 from lab.ladder_epon import eponymous
-from lab.ladder_kept import Kept
 from lab.ladder_survivors import survivors
 from lab.ladder_table import NL, publish
 from lab.rung import Rates
@@ -71,7 +69,6 @@ def epon(
     go: Callable[..., str] = run,
     plan: Plan = EPON,
     records: Mapping[str, members.Record] = members.RECORDS,
-    last: Kept | None = None,
 ) -> str:
     """A set: each rule on each line, judged and kept under the plan's own register, then its
     table written: the counts line and `SET <tag>: <n> rules, <passed> passed, table <path>`. A
@@ -84,8 +81,7 @@ def epon(
         notes + tuple(dict.fromkeys(left.values())),
     )
     counts = go(home, bars, pounds, todo, now, plan)  #: a rule's lines together: its pool once
-    with ladder_pool.beating(home / FOLDER / f"{plan.tag}.heartbeat.json", "publishing"):
-        return publish(home, bars, pounds, (todo, rules, notes), counts, plan, len(lines), last)
+    return publish(home, bars, pounds, (todo, rules, notes), counts, plan, len(lines))
 
 
 def planned(home: Path, plan: Plan, began: datetime, todo: Sequence[Cell]) -> None:
@@ -97,10 +93,10 @@ def planned(home: Path, plan: Plan, began: datetime, todo: Sequence[Cell]) -> No
     (folder / f"{plan.stem}.planned.json").write_text(json.dumps(line) + chr(10))
 
 
-def pooled(make: Callable[[], Bars], last: Kept | None = None) -> Callable[..., str]:
-    """`run` on the pool, the bars made in each worker by `make`, after the same pre-flight as
-    `ladder.run` (L20): a set whose bars have a gap refuses to start; a missing pound day is its
-    cell's named reason, never a refused set."""
+def pooled(make: Callable[[], Bars]) -> Callable[..., str]:
+    """`run` with its planned cells recorded first (LAD-07), on the bars given or else `make`'s,
+    after the same pre-flight as `ladder.run` (L20): a set whose bars have a gap refuses to start;
+    a missing pound day is its cell's named reason, never a refused set."""
 
     def go(
         home: Path,
@@ -110,9 +106,10 @@ def pooled(make: Callable[[], Bars], last: Kept | None = None) -> Callable[..., 
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         plan: Plan = ladder.FIRST,
     ) -> str:
-        ladder_preflight.preflight(todo, make() if bars is None else bars)
+        read = make() if bars is None else bars
+        ladder_preflight.preflight(todo, read)
         planned(home, plan, began := now(), todo)  #: a refused set writes nothing
-        return ladder_pool.run(home, make, pounds, todo, lambda: began, plan, last=last)  #: one id
+        return run(home, read, pounds, todo, lambda: began, plan)  #: one id
 
     return go
 
@@ -120,10 +117,12 @@ def pooled(make: Callable[[], Bars], last: Kept | None = None) -> Callable[..., 
 def weather_line(home: Path, bars: Bars, held: Sequence[Line], vix: Mapping[date, Decimal]) -> str:
     """Run the weather contest (part 1) on the US market line (`ladder.MARKETS`) with breadth
     over the held lines and macro on `vix` (VIXCLS, REG-07; none held: macro cannot score, said),
-    write weather.md and .json under ladder/sets, and say it in one line. A layer that joins
-    changes no verdict yet."""
+    write weather.md and .json under ladder/sets, and say it in one line, with that market's kind
+    of day (`weather.four_kinds`) at its last close. A layer that joins changes no verdict yet."""
     us = market.line_for(ladder.MARKETS["US"])
-    entries = weather.contest(bars(us), {one.symbol: bars(one) for one in held}, vix=vix)
+    kinds = weather.four_kinds(own := bars(us))
+    last = f"{kinds[own[-1].day]} on {own[-1].day}" if own else "not known, no bars"
+    entries = weather.contest(own, {one.symbol: bars(one) for one in held}, vix=vix)
     (sets := home / FOLDER / "sets").mkdir(parents=True, exist_ok=True)
     weather.write(sets, entries)
     said = [
@@ -134,16 +133,15 @@ def weather_line(home: Path, bars: Bars, held: Sequence[Line], vix: Mapping[date
         for e in entries
     ]
     trials_ = max((e.contest.trials for e in entries if e.contest), default=0)
-    return f"weather: {'; '.join(said)}; {trials_} trials"
+    return f"weather: {'; '.join(said)}; the US market's kind: {last}; {trials_} trials"
 
 
 def judge(home: Path) -> str:
-    """Set EPON on the store's bars, on the pool, then the weather contest's line, its VIXCLS as
+    """Set EPON on the store's bars, then the weather contest's line, its VIXCLS as
     the collector knew it at the run's start, read first (the clock here, at the command's edge),
     so a store that cannot answer refuses the run before it begins, never after."""
     vix = dict(collector.macro(home, "VIXCLS", datetime.now(UTC)))
     make, pounds, held = store(home)
-    bars, last = make(), Kept(home / FOLDER / f"{EPON.stem}.jsonl")  #: made once, read once
-    said = epon(home, bars, pounds, held, go=pooled(make, last), last=last)
-    with ladder_pool.beating(home / FOLDER / f"{EPON.tag}.heartbeat.json", "weather"):
-        return said + NL + weather_line(home, bars, held, vix)
+    bars = make()
+    said = epon(home, bars, pounds, held, go=pooled(make))
+    return said + NL + weather_line(home, bars, held, vix)

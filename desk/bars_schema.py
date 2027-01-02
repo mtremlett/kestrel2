@@ -91,9 +91,11 @@ FILL = ADD.replace("INSERT", "INSERT OR IGNORE")
 #: the price feeds by rank, the broker first: a lower one only fills what the first has not
 RANKED = (Source.IBKR, Source.ARCHIVE)
 #: A fresh source's bar takes the place of the one held, never the archive's of the broker's.
-PUT = ADD + (
+PUT_OVER = ADD + (
     " ON CONFLICT (venue, symbol, span, at) DO UPDATE SET open = excluded.open,"
     " high = excluded.high, low = excluded.low, close = excluded.close,"
     " volume = excluded.volume, source = excluded.source"
+)  #: the same, the archive's too (a repair told over the broker's day in another unit)
+PUT = PUT_OVER + (
     f" WHERE NOT (bar.source = '{RANKED[0].value}' AND excluded.source = '{RANKED[1].value}')"
 )

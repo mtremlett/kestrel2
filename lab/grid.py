@@ -25,6 +25,7 @@ from numpy.typing import NDArray
 from desk import strategy
 from desk.spans import Timed
 from desk.store import Bar
+from lab.block_own_macd_signal import NO_GAP
 from lab.presets import STOP_BLOCKS, Overlay
 
 Floats = NDArray[np.float64]
@@ -39,6 +40,7 @@ LINEAR = 30000
 MARGIN = 1e-9
 #: The desk keeps 28 digits. Its sums of a line's prices are exact below this.
 DESK = 10**28
+LONG = "prices too long for the desk's own sums to be exact"
 
 
 class TooClose(Exception):
@@ -60,6 +62,10 @@ class Prices:
 
 def prices(bars: Sequence[Bar | Timed]) -> Prices:
     """The bars' highs, lows and closes as arrays, each price told apart from every other."""
+    #: a shuffled history's closes are long from its second bar, and a price's own whole numbers
+    #: are never more than its steps below: it is refused here, before every bar is read
+    if any(bar.close.as_integer_ratio()[0] * 200 >= DESK for bar in bars[:2]):
+        raise TooClose(LONG)
     ratios = [
         [value.as_integer_ratio() for value in column]
         for column in ([b.high for b in bars], [b.low for b in bars], [b.close for b in bars])
@@ -69,7 +75,7 @@ def prices(bars: Sequence[Bar | Timed]) -> Prices:
     steps = [[top * (place // bottom) for top, bottom in column] for column in ratios]
     distinct = {number for column in steps for number in column}
     if max(distinct, default=0) * 200 >= DESK:
-        raise TooClose("prices too long for the desk's own sums to be exact")
+        raise TooClose(LONG)
     table = np.array(steps, dtype=np.float64).reshape(3, len(bars))
     if len(distinct) != len(set(table.ravel().tolist())):
         raise TooClose("two prices too close for floating point to tell apart")
@@ -174,7 +180,8 @@ def _carried(band: Floats, close: Floats) -> Floats:
     return np.array(out)
 
 
-def _supertrend(p: Prices, length: int = 10, multiple: Decimal = Decimal(3)) -> tuple[Bools, Bools]:
+def supertrend(p: Prices, length: int = 10, multiple: Decimal = Decimal(3)) -> tuple[Bools, Bools]:
+    """His SuperTrend: each bar's enter if out, stay if in, at `length` bars by `multiple`."""
     high, low, close, total = p.high, p.low, p.close, len(p.close)
     first, times = length - 1, float(multiple)
     spread = high - low
@@ -190,23 +197,15 @@ def _supertrend(p: Prices, length: int = 10, multiple: Decimal = Decimal(3)) -> 
     return _late(length, enter, total), _late(length, stay, total)
 
 
-#: The rules whose sweeps the fast engine answers at any listed setting, by the desk's name.
 _SWEPT: Mapping[str, Callable[..., tuple[Bools, Bools]]] = {
     "rsi2_pullback": _rsi2,
     "bollinger_pullback": _bollinger,
     "breakout_20_10": _breakout,
     "trend_50_200": _trend,
-    "supertrend_10_3": _supertrend,
+    "supertrend_10_3": supertrend,
 }
 
-#: The desk's five, by its names: for every bar, would it enter if out, would it stay if in.
-RULES: Mapping[str, Callable[[Prices], tuple[Bools, Bools]]] = {
-    "rsi2_pullback": _rsi2,
-    "bollinger_pullback": _bollinger,
-    "breakout_20_10": _breakout,
-    "trend_50_200": _trend,
-    "supertrend_10_3": _supertrend,
-}
+RULES: Mapping[str, Callable[[Prices], tuple[Bools, Bools]]] = _SWEPT
 
 
 def _rule(name: str, p: Prices) -> tuple[Bools, Bools]:
@@ -494,6 +493,49 @@ def macd_zero_cross(p: Prices, settings: Sequence[tuple[int, ...]]) -> tuple[Boo
     trends = _trends(p, [trend for *_, trend in settings])
     over = _rows([trends[trend] > 0 for *_, trend in settings], len(p.close))
     return enter & over, stay
+
+
+def _signal_lines(line: Floats, signal: Sequence[int]) -> Floats:
+    """Each row's `signal`-bar average of its line, the plain mean of its first known values,
+    NaN until seeded: the block's average, run on every row at once, a bar at a time."""
+    rows, total = line.shape
+    size = np.array(signal, dtype=np.float64)
+    weight = 2 / (size + 1)
+    out = np.full((rows, total), np.nan)
+    count, acc, value = np.zeros(rows), np.zeros(rows), np.full(rows, np.nan)
+    for bar in range(total):
+        price = line[:, bar]
+        known, full = ~np.isnan(price), count >= size
+        value = np.where(known & full, value + (price - value) * weight, value)
+        seeding = known & ~full
+        acc = np.where(seeding, acc + price, acc)
+        count = np.where(seeding, count + 1, count)
+        value = np.where(seeding & (count == size), acc / size, value)
+        out[:, bar] = np.where(count >= size, value, np.nan)
+    return out
+
+
+def macd_signal_cross(p: Prices, settings: Sequence[tuple[int, ...]]) -> tuple[Bools, Bools]:
+    """Enter as the MACD line (the `fast` average less the `slow`) goes over its `signal` line
+    (the `signal`-bar average of the line) with the close over its `trend` average; stay until
+    the line is under its signal. A gap under the block's NO_GAP, in the line's currency, is
+    nothing, either way."""
+    total = len(p.close)
+    ema = _averages(p.close, [n for setting in settings for n in setting])
+    line = np.array(
+        [ema[fast] - ema[slow] for fast, slow, _, _ in settings], dtype=np.float64
+    ).reshape(len(settings), total)
+    signal = _signal_lines(line, [s for _, _, s, _ in settings])
+    gap = line - signal
+    thr = float(NO_GAP) * p.place
+    size = 2 * p.largest + thr  #: the two averages: rounding grows with them, not with the line
+    above = _sure(p, gap - thr, size, np.inf) > 0  #: averages are never exact, whole prices or not
+    below = _sure(p, gap + thr, size, np.inf) < 0
+    known = ~np.isnan(gap)
+    prior = np.c_[np.zeros(len(settings), dtype=np.bool_), known[:, :-1]]
+    crossed = above & prior & ~np.c_[np.zeros((len(settings), 1), dtype=np.bool_), above[:, :-1]]
+    over = _rows([_gap(p.close, ema[trend]) > 0 for *_, trend in settings], total)
+    return crossed & over, ~below
 
 
 def cci_trend(p: Prices, settings: Sequence[tuple[int, ...]]) -> tuple[Bools, Bools]:

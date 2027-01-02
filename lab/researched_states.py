@@ -116,20 +116,30 @@ def _listed(listing: Path) -> list[dict[str, str]]:
     return [dict(zip(head, ln.split("\t"), strict=False)) for ln in lines[1:] if ln.strip()]
 
 
+def _rows(name: str) -> list[str]:
+    """The page's rows on main: one file named by its id, or one a fund named `<id>-<fund>`."""
+    whole = [name] if (CARD_FOLDER / f"{name}.toml").exists() else []
+    return whole + sorted(p.stem for p in CARD_FOLDER.glob(f"{name}-*.toml"))
+
+
 def _page(row: dict[str, str], frozen: set[str], kept: dict[str, dict[str, Any]]) -> Page:
-    """One listed page with its card row, frozen mark and newest kept answer read in."""
+    """One listed page with its rows, frozen marks and newest kept answers read in, its own
+    or a fund's: the page stands at the furthest state any of them has reached."""
     name = row["id"]
-    said = kept.get(name)
-    verdict = str(said["verdict"]) if said else ""
-    failed = [n for n, a in said["rungs"].items() if not a[0]] if said else []
+    rows = _rows(name)
+    names = {name, *rows, *(k for k in (*frozen, *kept) if k.startswith(f"{name}-"))}
+    said = [kept[n] for n in sorted(names) if n in kept]
+    verdicts = {str(s["verdict"]) for s in said}
+    refused = [s for s in said if str(s["verdict"]) == Verdict.REFUSED.value]
+    failed = [n for n, a in refused[0]["rungs"].items() if not a[0]] if refused else []
     return Page(
         name,
         sort=row["class"],
         needs=row["what it needs"],
-        row=name if (CARD_FOLDER / f"{name}.toml").exists() else "",
-        frozen=name in frozen or verdict == Verdict.UNPROVEN.value,
-        judged=verdict in (Verdict.PASSED.value, Verdict.PAPER_TRIAL.value),
-        refused_at=(failed[0] if failed else "refused") if verdict == Verdict.REFUSED.value else "",
+        row=rows[0] if rows else "",
+        frozen=bool(names & frozen) or Verdict.UNPROVEN.value in verdicts,
+        judged=bool(verdicts & {Verdict.PASSED.value, Verdict.PAPER_TRIAL.value}),
+        refused_at=(failed[0] if failed else "refused") if refused else "",
     )
 
 

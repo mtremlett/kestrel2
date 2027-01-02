@@ -158,8 +158,13 @@ def test_the_board_hands_take_what_its_rungs_would_judge_and_judges_nothing(
     assert np.array_equal(closes, own[1])
 
     card = sorted(card_board.names())[0]
-    fed = SimpleNamespace(closes=closes, days=days, said="", register=lambda _: None)
+
+    def register(name: str) -> None:
+        judge_strategies.register(name, closes, np.zeros_like(closes))
+
+    fed = SimpleNamespace(closes=closes, days=days, said="", register=register)
     monkeypatch.setattr(card_board, "gate", lambda _: "")
+    monkeypatch.setattr(jb.RUNG_FILES["command"], "read_by", lambda *_: {})  #: a made-up fed
     monkeypatch.setattr(card_board, "read", lambda *_: fed)
     monkeypatch.setattr(judge_counted, "standing", lambda _: judge_counted.Standing("c" * 64))
     monkeypatch.setattr(judge_told, "card_volumes", lambda *_: None)
@@ -259,7 +264,9 @@ def test_every_module_a_listing_loads_is_in_the_code_mark() -> None:
     root = Path(judge_backtest.__file__).resolve().parent.parent
     assert (root / "lab/kill_board.py").is_file()
     code = "import sys;from lab import judge_backtest as j;j.library();print(*sys.modules)"
-    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=root)  # noqa: S603 - our own interpreter and code
+    out = subprocess.run(  # noqa: S603 - our own interpreter and code
+        [sys.executable, "-c", code], capture_output=True, text=True, cwd=root, timeout=300
+    )
     loaded = {n for n in out.stdout.split() if n.split(".")[0] in ("lab", "desk")}
     marked = {
         p.relative_to(root).with_suffix("").as_posix().replace("/", ".")
@@ -268,3 +275,24 @@ def test_every_module_a_listing_loads_is_in_the_code_mark() -> None:
     }
     marked |= {m.removesuffix(".__init__") for m in marked}
     assert loaded and loaded <= marked, sorted(loaded - marked)
+
+
+def test_every_program_this_lanes_tests_start_is_given_a_time_limit() -> None:
+    """A program a test starts with no limit can hang a whole batch silent (batch 8093, 27 Dec)."""
+    import ast
+
+    here = Path(__file__).resolve().parent
+    names = ("test_lab_plan_cards.py", "test_lab_proof_alone.py", "test_lab_judge_backtest.py")
+    bare: list[str] = []
+    for name in names:
+        for node in ast.walk(ast.parse((here / name).read_text(encoding="utf-8"))):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr in ("run", "check_output", "check_call", "call")
+                and isinstance(node.func.value, ast.Name)
+                and node.func.value.id == "subprocess"
+                and not any(word.arg == "timeout" for word in node.keywords)
+            ):
+                bare.append(f"{name}:{node.lineno}")
+    assert not bare, f"programs started with no time limit: {', '.join(bare)}"

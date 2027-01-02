@@ -9,7 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from desk.snapshot import restored_whole, snapshot
+from desk import drills
+from desk.day_parts import FALL_CAUSE, FALL_RELEASE, FALL_SIGNED
+from desk.snapshot import restore_drill, restored_whole, snapshot
 
 START = datetime(2026, 11, 15, 1, 30, tzinfo=UTC)
 
@@ -105,3 +107,61 @@ def test_the_newest_copy_is_restored_and_shown_whole_and_one_missing_a_bar_is_na
     ]
     (made / "bars.db").unlink()
     assert any(f.startswith("bars.db will not open") for f in restored_whole(made))
+
+
+def test_the_nightly_copy_holds_the_order_tests_own_book_and_every_message_sent(
+    tmp_path: Path,
+) -> None:
+    """The order tests' own book says whose shares lie at the broker, and the messages record
+    what he was told: neither can be made again, so each night's copy holds both, whole."""
+    data = _data(tmp_path)
+    (data / "conformance").mkdir()
+    book = "execution_id,order_id,symbol,quantity,price,day\ne1,o1,VUSA,1,90,2026-11-13\n"
+    (data / "conformance" / "ledger.csv").write_text(book, encoding="utf-8")
+    (data / "conformance" / "README.md").write_text("words", encoding="utf-8")
+    (data / "desk" / "rehearsals").mkdir()
+    (data / "desk" / "rehearsals" / "ledger.csv").write_text("a,b\n", encoding="utf-8")
+    with closing(sqlite3.connect(data / "desk" / "messages.db")) as db:
+        db.execute("PRAGMA journal_mode=WAL")
+        db.execute("CREATE TABLE messages (at, name UNIQUE, text, number)")
+        db.execute("INSERT INTO messages VALUES ('2026-11-13', 'morning', 'words', 7)")
+        db.commit()
+    made = snapshot(data, START)
+    assert (made / "conformance" / "ledger.csv").read_text(encoding="utf-8") == book
+    assert not (made / "conformance" / "README.md").exists()
+    with closing(sqlite3.connect(made / "messages.db")) as db:
+        assert db.execute("SELECT name, number FROM messages").fetchall() == [("morning", 7)]
+    assert (made / "ledger.csv").read_text(encoding="utf-8") == "a,b\n1,2\n"
+    assert not (made / "rehearsals").exists()
+    assert restored_whole(made) == []
+
+
+def test_a_restore_that_counts_whole_is_kept_as_a_drill_and_a_broken_one_is_not(
+    tmp_path: Path,
+) -> None:
+    """The A-GATE's restore drill (G2 (5)): the night's copy restored and counted, dated on the
+    desk's record; a copy that will not restore leaves no line."""
+    data = _data(tmp_path)
+    made = snapshot(data, START)
+    record = data / "desk" / drills.DRILLS_KEPT
+    assert restore_drill(made, data / "desk", START) == []
+    assert record.read_text(encoding="utf-8") == "2026-11-15,restore a backup\n"
+    (made / "bars.db").write_bytes(b"not a database")
+    assert restore_drill(made, data / "desk", START + timedelta(days=1))
+    assert record.read_text(encoding="utf-8") == "2026-11-15,restore a backup\n"
+
+
+def test_the_nightly_snapshot_holds_the_cause_the_signature_and_the_release_of_a_fall(
+    tmp_path: Path,
+) -> None:
+    data = _data(tmp_path)
+    words = {
+        FALL_CAUSE: "2026-12-15 a bad week\n",
+        FALL_SIGNED: "2027-01-04\n",
+        FALL_RELEASE: "2027-01-05\n",
+    }
+    for name, said in words.items():
+        (data / "desk" / name).write_text(said, encoding="utf-8")
+    made = snapshot(data, START)
+    held = {n: (made / n).read_text("utf-8") for n in words if (made / n).is_file()}
+    assert held == words

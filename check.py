@@ -8,10 +8,14 @@
                               unit tests of the modules changed against origin/main, ended at
                               the first red: a lane's inner loop, in seconds
     python check.py --ship "<title>" --claim <path or glob> ...
-                              the changed files put in format, the fast check, the change's
-                              own test files, then commit the changed paths, push and open
+                              the changed files put in format, their types, the fast check,
+                              the change's own test files, the tests that past reds link to the
+                              files changed, then commit the changed paths, push and open
                               the pull request, Claim, title, Ticks (--ticks <id>, or
                               KESTREL2_TICKS; --body <file> for a fuller text): one command
+    python check.py --learn-reds
+                              the table of past reds (tests/past_reds.json) written anew from
+                              GitHub's own failed runs: once a day, never by hand
     python check.py --only unit --shard 2/3
                               one step of the full check (GitHub runs the steps side by
                               side, and the unit tests in parts; its job named "check"
@@ -38,8 +42,11 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Collection, Iterator
+from collections import Counter
+from collections.abc import Callable, Collection, Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import IO, NamedTuple
 from xml.etree import ElementTree
 
 from lab.plan_cards import CARDS, rendered
@@ -110,20 +117,63 @@ def plan_only(paths: list[str]) -> bool:
     )
 
 
-def readers_only(paths: list[str], part: int) -> list[Step]:
-    """A plan-only pull request's unit share: the first runs the docs' readers, the rest nothing."""
-    tests = changed_tests(paths) if part == 1 else []
-    print(f"plan-only change ({', '.join(paths)}): share {part} runs {len(tests)} reader files")
-    return [("unit", ["pytest", "-q", "-n", "auto", *tests])] if tests else []
+WHOLE = "whole"  #: the choice of every unit test
+ONE_SHARE = (
+    200.0  #: main's own test-seconds one GitHub machine is given: about a minute of its time
+)
+MOST_SHARES = 8  #: the unit machines of a whole run
+SHORT = ("format", "lint", "guards", "types", "scenes")  #: the steps every run runs
+
+
+def choice() -> list[str] | None:
+    """THE UNIT TEST FILES THIS RUN OWES (his 27 Dec: "only test what was touched"), None for every
+    one. A pull request owes those its change can reach (`affected`); a landing on main owes every
+    one, but for a landing of docs alone, measured from main's last GREEN commit."""
+    green = os.environ.get("KESTREL2_GREEN")
+    found = None
+    if os.environ.get("GITHUB_BASE_REF"):
+        found = affected(changed())
+    elif green and plan_only(paths := changed(green)):
+        found = affected(paths)
+    #: a file that holds no test is no share's: pytest ends red on one with nothing to run
+    return None if found is None else [t for t in found if _tests(t)]
+
+
+def machines(tests: list[str] | None, seen: dict[str, float]) -> list[dict[str, str]]:
+    """The machines a run asks GitHub for: the short steps, on two when the unit tests leave the
+    room, and a share of the unit tests for each ONE_SHARE of main's measured seconds. There is
+    always one unit share: the closing job finds none a fault."""
+    asked = MOST_SHARES
+    if tests is not None:
+        asked = min(MOST_SHARES, 1 + int(sum(_weigh(tests, seen).values()) / ONE_SHARE))
+    short = [" ".join(SHORT)] if asked == MOST_SHARES else ["format lint guards scenes", "types"]
+    shares = [{"step": "unit", "shard": f"{n}/{asked}"} for n in range(1, asked + 1)]
+    return [*({"step": steps} for steps in short), *shares]
+
+
+def plan() -> int:
+    """--plan, GitHub's first job: the choice and the machines, one `name=value` line each for the
+    jobs after it. A fault here is a red job, and no job after it is then green."""
+    tests = choice()
+    print(f"tests={WHOLE if tests is None else ' '.join(tests) or NONE}")
+    print(f"machines={json.dumps(machines(tests, load_weights()))}")
+    return 0
+
+
+NONE = "none"  #: the choice said out loud when no unit test reads the change
 
 
 def share(command: list[str], part: int, parts: int) -> list[Step]:
-    """One unit share: on a plan-only change its docs' readers alone, else every test. A pull
-    request is measured from main, a landing (his 27 Dec "yes") from main's last GREEN commit."""
-    green = os.environ.get("KESTREL2_GREEN")
-    if (green or os.environ.get("GITHUB_BASE_REF")) and plan_only(paths := changed(green)):
-        return readers_only(paths, part)
-    return [("unit", shard(command, part, parts))]
+    """One unit share of the files --plan chose (KESTREL2_TESTS). Anything but a list of files or
+    the word for none, an empty answer above all, is every test: a fault never runs fewer."""
+    said = os.environ.get("KESTREL2_TESTS", "")
+    tests = [] if said == NONE else said.split()
+    if said != NONE and (not tests or any(not (ROOT / t).is_file() for t in tests)):
+        return [("unit", shard(command, part, parts))]
+    print(f"share {part} of {parts}, of {len(tests)} unit test files the change can reach:")
+    print("\n".join(tests))
+    mine = shard(command, part, parts, only=tests)
+    return [("unit", mine)] if any(a.startswith(f"{UNIT_DIR}/") for a in mine) else []
 
 
 #: RB-290: the unit files --changed saw pass whole, each under the key of all it reads; kept
@@ -132,10 +182,26 @@ PASSED = Path(tempfile.gettempdir()) / "kestrel2-unit-passed.json"
 SHARED = ["tests/unit/conftest.py", "pyproject.toml"]  #: read by every unit file
 
 
-#: each file's desk/ and lab/ imports under the hash of its bytes, kept outside the checkout: to
-#: parse 384 test files and all they import took 25 s of every local check
-IMPORTS = Path(tempfile.gettempdir()) / "kestrel2-imports.json"
-_KNOWN: dict[str, list[str]] = {}
+#: what each file says of the files it uses, under the hash of its bytes, kept outside the
+#: checkout: to parse 384 test files and all they import took 25 s of every local check
+IMPORTS = Path(tempfile.gettempdir()) / "kestrel2-reads.json"
+
+
+class Part(NamedTuple):
+    """One top-level piece of a file: a function, a class, a constant, or a bare statement."""
+
+    names: list[str]  #: what it is called by
+    uses: list[str]  #: every name in it
+    said: list[str]  #: its strings; a blank an f-string fills is BLANK
+    globs: list[str]  #: the patterns it lists files by; ANY where they are not written in it
+    kind: str  #: "def", "value" (a constant), or "run" (it reads a file as the module loads)
+    loads: str  #: "all" where it walks a package, "one" where it loads a name made as it runs
+    inside: list[str]  #: the modules imported within it
+    asked: dict[str, list[str]]  #: a name -> what it is asked of: `ladder` of `ladder.rungs`
+
+
+Facts = tuple[list[str], list[Part]]  #: the modules a file loads by name, and its parts
+_KNOWN: dict[str, Facts] = {}
 
 
 @functools.cache
@@ -149,31 +215,143 @@ def _hash(file: Path) -> str:
     return _sha(file, (state.st_mtime_ns, state.st_size))
 
 
-def _imports(file: Path) -> list[str]:
-    """The desk/ and lab/ modules one file imports, as paths; parsed once for the same bytes."""
+BLANK, ANY, EVERY = "\0", "?", "*"
+#: a pattern listed in a folder its caller hands over: it is the caller who says which
+HANDED, HANDED_UP = "handed:", "handed up:"  #: the second lists a folder above it
+MAIN = "__main__"
+#: what lists or reads files, and what loads modules by a name made at run time
+WALKS = {"iter_modules", "walk_packages"}  #: every module of a package
+LOADS = {*WALKS, "import_module", "run_module", "spec_from_file_location"}
+LISTS = {"iterdir", "scandir", "listdir"}  #: every file of a folder; and os.walk
+OPENS = {"glob", "rglob", "iterdir", "scandir", "listdir", "read_text", "read_bytes", "open"}
+HERE = {"__file__", "__path__"}  #: how a module finds the checkout it stands in
+
+
+def _text(node: ast.AST) -> str | None:
+    """A string as it is written, each blank an f-string fills marked BLANK; None for no string."""
+    if isinstance(node, ast.JoinedStr):
+        return "".join(str(v.value) if isinstance(v, ast.Constant) else BLANK for v in node.values)
+    return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
+
+
+def _named(top: ast.stmt) -> list[str]:
+    """What a top-level statement is called by: a function, a class, or a constant's names."""
+    if isinstance(top, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+        return [top.name]
+    held = top.targets if isinstance(top, ast.Assign) else []
+    held = [top.target] if isinstance(top, ast.AnnAssign) else held
+    return [n.id for t in held for n in ast.walk(t) if isinstance(n, ast.Name)]
+
+
+def _uses(node: ast.AST) -> list[str]:
+    if isinstance(node, ast.ImportFrom):
+        return [a.name for a in node.names]
+    if isinstance(node, ast.arg):  # a fixture is asked for by its name
+        return [node.arg]
+    found = getattr(node, "attr", None) or getattr(node, "id", None)
+    return [found] if isinstance(found, str) else []
+
+
+def _called(call: ast.Call) -> str:
+    return next(iter(_uses(call.func)), "")
+
+
+def _walks_folders(call: ast.Call) -> bool:
+    """os.walk alone: the desk's own `walk` functions step through bars."""
+    func = call.func
+    return isinstance(func, ast.Attribute) and func.attr == "walk" and _uses(func.value) == ["os"]
+
+
+def _word(node: ast.AST) -> str | None:
+    """A string with no blank in it, which _loaded has read; None for one made as it runs."""
+    text = _text(node)
+    return None if text is None or BLANK in text else text
+
+
+def _part(top: ast.stmt) -> Part:
+    nodes = list(ast.walk(top))
+    skip = {id(n.value) for n in nodes if isinstance(n, ast.Expr)}  # a docstring reads nothing
+    skip |= {id(v) for n in nodes if isinstance(n, ast.JoinedStr) for v in n.values}
+    said = {t for n in nodes if id(n) not in skip and (t := _text(n))}
+    uses = {u for n in nodes for u in _uses(n)}
+    uses |= {w for t in said if re.fullmatch(r"[\w.]+", t) for w in t.split(".")}
+    calls = [n for n in nodes if isinstance(n, ast.Call) and n.args]
+    bare = [n for n in nodes if isinstance(n, ast.Call) and not n.args]
+    globs = {
+        _text(n.args[0]) or ANY
+        for n in calls
+        if isinstance(n.func, ast.Attribute) and n.func.attr in ("glob", "rglob")
+    }
+    if any(_called(n) in LISTS or _walks_folders(n) for n in calls + bare):
+        globs.add(EVERY)
+    names, kind = _named(top), "value"
+    if isinstance(top, ast.If) and "__name__" in _uses(getattr(top.test, "left", top)):
+        names, kind = [MAIN], "def"  # run as a program only, by whoever says so
+    elif isinstance(top, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+        kind = "def"
+    elif not names or uses & (LOADS | OPENS):
+        kind = "run"
+    made = [n for n in calls if _called(n) in LOADS and any(_word(a) is None for a in n.args)]
+    loads = "all" if any(_called(n) in WALKS for n in calls + bare) else "one" if made else ""
+    inside = sorted({a.name for n in nodes if isinstance(n, ast.Import) for a in n.names})
+    inside += sorted({n.module for n in nodes if isinstance(n, ast.ImportFrom) and n.module})
+    asked: dict[str, set[str]] = {u: {""} for t in said for u in t.split(".")}
+    for n in nodes:
+        of = n.value.id if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) else ""
+        for u in _uses(n):
+            asked.setdefault(u, set()).add(of)
+    of_what = {u: sorted(of) for u, of in asked.items() if u in uses}
+    return Part(names, sorted(uses), sorted(said), sorted(globs), kind, loads, inside, of_what)
+
+
+def _loaded(tree: ast.Module, parts: list[Part]) -> list[str]:
+    """The modules a file loads: its imports, and each desk or lab module a string of it names."""
+    mods: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            mods += [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            mods += [node.module, *(f"{node.module}.{a.name}" for a in node.names)]
+        elif isinstance(node, ast.ImportFrom):
+            mods.append(RELATIVE)
+    for text in (t for part in parts for t in part.said):
+        mods += re.findall(r"\b(?:desk|lab)\.\w+", text)
+        for home, names in re.findall(r"from (desk|lab) import ([\w, ]+)", text):
+            mods += [f"{home}.{name}" for name in re.findall(r"\w+", names)]
+    return sorted(set(mods))
+
+
+RELATIVE = "."  #: an import by place, which no rule here follows: it brings every test
+
+
+def _facts(file: Path) -> Facts:
+    """What a file says of the files it uses, parsed once for the same bytes."""
     if not _KNOWN and IMPORTS.is_file():
-        with contextlib.suppress(OSError, ValueError):
-            _KNOWN.update(json.loads(IMPORTS.read_text(encoding="utf-8")))
+        with contextlib.suppress(OSError, ValueError, TypeError):
+            by, kept = json.loads(IMPORTS.read_text(encoding="utf-8"))
+            if by == _hash(Path(__file__)):  # another check.py may have meant other things by it
+                _KNOWN.update({k: (m, [Part(*p) for p in parts]) for k, (m, parts) in kept.items()})
     if (name := _hash(file)) not in _KNOWN:
-        found: list[str] = []
         try:
             tree = ast.parse(file.read_bytes())
         except SyntaxError:  # the format and lint steps say it; here it imports nothing
-            return []
-        for node in ast.walk(tree):
-            mods = [a.name for a in node.names] if isinstance(node, ast.Import) else []
-            if isinstance(node, ast.ImportFrom) and node.module:
-                mods = [node.module, *(f"{node.module}.{a.name}" for a in node.names)]
-            found += [f"{m.replace('.', '/')}.py" for m in mods if m.split(".")[0] in PACKAGES]
-        _KNOWN[name] = found
+            return [], []
+        loads = (ast.Import, ast.ImportFrom)
+        parts = [_part(top) for top in tree.body if not isinstance(top, loads)]
+        _KNOWN[name] = (_loaded(tree, parts), parts)
     return _KNOWN[name]
+
+
+def _imports(file: Path) -> list[str]:
+    """The desk/ and lab/ modules one file loads, as paths."""
+    return [f"{m.replace('.', '/')}.py" for m in _facts(file)[0] if m.split(".")[0] in PACKAGES]
 
 
 def _keep_imports() -> None:
     """Whole or not at all: two checks on one PC may write it at once."""
     part = IMPORTS.with_suffix(f".{os.getpid()}")
     with contextlib.suppress(OSError):
-        part.write_text(json.dumps(_KNOWN), encoding="utf-8")
+        part.write_text(json.dumps([_hash(Path(__file__)), _KNOWN]), encoding="utf-8")
         part.replace(IMPORTS)
 
 
@@ -259,26 +437,347 @@ def fetch_seconds() -> None:
             subprocess.run(get, cwd=ROOT, capture_output=True, timeout=60, check=True)  # noqa: S603
             for path in Path(made).rglob("*.json"):
                 for name, took in json.loads(path.read_text(encoding="utf-8")).items():
-                    if "::" not in name:
-                        seen[name] = seen.get(name, 0.0) + float(took)
+                    seen[name] = seen.get(name, 0.0) + float(took)
         SECONDS.write_text(json.dumps(seen), encoding="utf-8")
 
 
-def readers(code: set[str]) -> set[str]:
-    """Every test file, unit or scene, that imports one of these modules, itself or through the
-    modules it imports: the imports walked backwards from the change, each file read once."""
-    by: dict[str, set[str]] = {}
-    for folder in (*PACKAGES, UNIT_DIR, "tests/scenes"):
-        for file in (ROOT / folder).glob("*.py"):
-            for module in _imports(file):
-                by.setdefault(module, set()).add(file.relative_to(ROOT).as_posix())
+#: a file under one of these is on the map below; any other that changes brings every test
+MAPPED = ("desk", "lab", "tests", "manifest", "docs")
+#: THE ONE READING THAT BRINGS NO TEST. lab/cell.py, as it loads, lists lab/ and parses each file of
+#: it and all they import, for one thing alone: a digest of each rung's code, the key its results
+#: are kept under. A changed file changes that key, never what a test that loads lab/cell.py is
+#: told by it, and 143 test files load it. Its own tests, and what it reads besides code, count.
+KEYED = {"lab/cell.py"}
+
+
+class Map:
+    """WHICH FILES EACH TEST FILE CAN READ, from the text of the files alone. Code is reached by
+    imports, by the modules a string names, and by those a loader finds by the start of a name. A
+    file read as a file is reached by a pattern, a folder or a name written where it is read:
+    the settings and tables of every module on the way; and code read as text by the test file
+    itself, by a function of a module it imports that it calls by name, or as a module loads."""
+
+    def __init__(self, gone: Collection[str] = ()) -> None:
+        found = (f for d in MAPPED for f in (ROOT / d).rglob("*") if f.is_file())
+        here = {f.relative_to(ROOT).as_posix() for f in found if "__pycache__" not in f.parts}
+        here |= {f.name for f in ROOT.glob("*.py")}
+        self.files = here | {g for g in gone if g.split("/")[0] in MAPPED}
+        self.facts = {f: _facts(ROOT / f) for f in here if f.endswith(".py")}
+        self.leaves: dict[str, set[str]] = {}  #: a file's own name -> the files of that name
+        self.folders: dict[str, set[str]] = {}  #: a folder, by name or path -> the files in it
+        for file in self.files:
+            *up, leaf = file.split("/")
+            self.leaves.setdefault(leaf, set()).add(file)
+            for n in range(len(up)):
+                for folder in {up[n], "/".join(up[: n + 1])}:
+                    self.folders.setdefault(folder, set()).add(file)
+        self.matched: dict[str, set[str]] = {}  #: a pattern -> the files it lists, asked once
+        self.code = {f: self._code(f) for f in self.facts}
+        #: what each file calls the modules it imports
+        self.tails = {
+            f: {m.rpartition(".")[2] for m in mods} for f, (mods, _) in self.facts.items()
+        }
+
+    def _module(self, name: str) -> set[str]:
+        """The files loaded for a dotted name: its package's own, and its file."""
+        path = name.replace(".", "/")
+        folder = path.rpartition("/")[0]
+        own = {f"{folder}/__init__.py", f"{path}/__init__.py", f"{path}.py"}
+        beside = {f"tests/{d}/{name}.py" for d in ("unit", "scenes", "guards")}
+        return (own | beside) & self.files
+
+    def _code(self, file: str) -> set[str]:
+        """The files one file loads as code."""
+        mods, parts = self.facts[file]
+        found = {f for m in mods for f in self._module(m)}
+        said = {t for p in parts for t in p.said}
+        if UNIT_DIR in said and file.startswith("tests/"):  # it starts pytest on every one
+            found |= {f for f in self.files if f.startswith(f"{UNIT_DIR}/test_")}
+        for part in parts:
+            if part.loads:
+                found |= self._found(file, part)
+        return found - {file}
+
+    def _found(self, file: str, part: Part) -> set[str]:
+        """The modules a loader finds as it runs: those whose names begin as a string it stands on
+        does, or that its pattern lists, or, where it walks no package, that its strings name."""
+        said, globs = set[str](), set[str]()
+        for one in self._stands_on(file, part):
+            said |= set(one.said)
+            globs |= self._patterns(file, one)
+        code = {f for f in self.files if f.split("/")[0] in PACKAGES and f.endswith(".py")}
+        starts = tuple(t for t in said if re.fullmatch(r"\w{2,}_", t))
+        found = {f for f in code if Path(f).name.startswith(starts)}
+        found |= {f for g in globs if re.search("[a-z]", g) for f in self._matching(g) & code}
+        if part.loads == "one":
+            named = {n for t in said for n in re.findall(r"\b(?:desk|lab)[./](\w+)", t)} | said
+            found |= {f for f in code if Path(f).stem in named}
+        return found
+
+    def _any(self, file: str, part: Part) -> set[str]:
+        """What a loader can load that names nothing it could find: the whole of each package it
+        walks, or of both. A program handed a module's name is one, for whoever calls it."""
+        if not part.loads or self._found(file, part):
+            return set()
+        code = {f for f in self.files if f.split("/")[0] in PACKAGES and f.endswith(".py")}
+        mods = set(part.inside) | {
+            m for m in self.facts[file][0] if m.rpartition(".")[2] in part.uses
+        }
+        homes = [h for m in mods if f"{(h := m.replace('.', '/'))}/__init__.py" in code]
+        return {f for f in code if f.startswith(tuple(f"{h}/" for h in homes or PACKAGES))}
+
+    def _stands_on(self, file: str, part: Part) -> list[Part]:
+        """A part and the parts of its own file that it names, through those they name."""
+        parts, seen = self.facts[file][1], [part]
+        for one in seen:  # it grows as it is read
+            seen += [p for p in parts if p not in seen and set(p.names) & set(one.uses)]
+        return seen
+
+    def _matching(self, pattern: str) -> set[str]:
+        """The files a pattern lists, whatever folder it is asked of."""
+        if pattern not in self.matched:
+            match = re.compile(fnmatch.translate(f"*/{pattern}")).match
+            self.matched[pattern] = {f for f in self.files if match(f"/{f}")}
+        return self.matched[pattern]
+
+    @functools.cached_property
+    def places(self) -> dict[str, dict[str, set[str]]]:
+        """Each module's constants that stand on its own place in the checkout, and the files of
+        the folders each names: `CARDS = Path(__file__).with_name("cards")`."""
+        return {
+            f: {n: self._folders(p) for p in parts if HERE & set(p.uses) for n in p.names}
+            for f, (_, parts) in self.facts.items()
+        }
+
+    def _folders(self, part: Part) -> set[str]:
+        return {f for t in part.said for f in self.folders.get(t.strip("/"), ())}
+
+    def _data(self, file: str, part: Part) -> set[str]:
+        """The files a part names: by a file's name, a folder's path, or a folder's name."""
+        found: set[str] = set()
+        fixed = file.startswith("tests/") or any(HERE & set(p.uses) for p in self.facts[file][1])
+        for text in part.said:
+            for leaf in re.findall(r"[\w.-]+\.(?:toml|json|md|txt|yml|py)\b", text):
+                found |= self.leaves.get(leaf, set())
+            at = text.strip("/")
+            if (fixed or "/" in at) and at not in (*PACKAGES, "tests", UNIT_DIR, "unit"):
+                found |= {f for f in self.folders.get(at, ()) if not f.endswith(".py")}
+        return found
+
+    def _near(self, file: str, part: Part) -> set[str]:
+        """The files of the folders a part names, or the constants it uses do. One part may list
+        both desk/ and lab/, so either stands for the two."""
+        near = self._folders(part)
+        for home in (file, *self.code[file]):
+            for name in set(part.uses) & set(self.places.get(home, {})):
+                near |= self.places[home][name]
+        if any(f.endswith(".py") and f.split("/")[0] in PACKAGES for f in near):
+            near |= {f for d in PACKAGES for f in self.folders.get(d, ())}
+        return near
+
+    def _here(self, file: str, part: Part) -> bool:
+        """Whether a part says itself that it reads the checkout it stands in."""
+        return bool((HERE | set(self.places[file])) & set(part.uses))
+
+    def _listed(self, file: str, part: Part) -> set[str]:
+        """The files a part's patterns list, within the folders near it; a pattern with nothing to
+        say which checkout it lists is left for its caller to say (HANDED)."""
+        near, here = self._near(file, part), self._here(file, part)
+        found: set[str] = set()
+        for pattern in self._patterns(file, part):
+            if here or "/" in pattern or (near and re.search("[a-z]", pattern)):
+                got = self._matching(pattern if re.search("[a-z]", pattern) else EVERY)
+                found |= (got & near) or got
+            else:
+                up = {"parent", "parents"} & set(part.uses)
+                found.add((HANDED_UP if up else HANDED) + pattern)
+        return found
+
+    def _taken(self, by: tuple[str, int], got: set[str]) -> set[str]:
+        """What a caller adds by calling a part that reads `got`: a pattern handed a folder is of
+        this checkout when the caller stands in it."""
+        file, n = by
+        part = self.facts[file][1][n]
+        handed = {g for g in got if g.startswith((HANDED, HANDED_UP))}
+        if not handed or not self._here(file, part):
+            return got
+        near, found = self._near(file, part), set(got)
+        for token in handed:
+            pattern = token.partition(":")[2]
+            all_of = self._matching(pattern if re.search("[a-z]", pattern) else EVERY)
+            beside = self._beside(file, part) if token.startswith(HANDED) and not near else None
+            found |= all_of & beside if beside is not None else (all_of & near) or all_of
+        return found
+
+    def _beside(self, file: str, part: Part) -> set[str] | None:
+        """Where all that ties a part to the checkout is constants that each name one file, what
+        it hands on is that file, and the one folder listed of a file is that of its own name
+        beside it (lab/catalogue/ of lab/catalogue.toml). None where a part stands on more."""
+        used = set(self.places[file]) & set(part.uses)
+        if HERE & set(part.uses) or not used:
+            return None
+        folders: set[str] = set()
+        for one in (p for p in self.facts[file][1] if used & set(p.names)):
+            leaves = [t for t in one.said if re.fullmatch(r"[\w-]+\.\w+", t)]
+            if len(leaves) != 1:
+                return None
+            homes = self.leaves.get(leaves[0], set()) or {leaves[0]}
+            folders |= {home.rpartition(".")[0] for home in homes}
+        return {f for f in self.files if f.startswith(tuple(f"{d}/" for d in folders))}
+
+    def _patterns(self, file: str, part: Part) -> set[str]:
+        """A part's patterns, each blank filled by every word its file says."""
+        parts = self.facts[file][1]
+        globs = set(part.globs)
+        if ANY in globs:
+            said = {t for p in parts for t in p.said}
+            globs = globs - {ANY} | {t for t in said if "*" in t and not re.search(r"\s", t)}
+        if file.startswith("tests/") and any(HERE & set(p.uses) for p in parts):
+            globs |= {t for t in part.said if re.search(rf"{BLANK}\.(py|toml|json|md)$", t)}
+        if any(BLANK in g for g in globs):
+            words = {w for p in parts for t in p.said for w in t.split()}
+            words = {w for w in words if re.fullmatch(r"\w+\*?", w)}
+            globs = {g.replace(BLANK, w) for g in globs for w in (words if BLANK in g else ("",))}
+        return {g.replace("**/", "").strip("/") for g in globs}
+
+    def _asks(self, file: str, part: Part, use: str, home: str) -> bool:
+        """Whether a name in a test file can be that of the module `home`: never when it is asked
+        of other modules alone (`ladder.rungs` is not lab/cell.py's). A name of a KEYED module
+        must be asked of it or imported from it by name: a local `rungs` is not its own."""
+        mods, stem, of = self.facts[file][0], Path(home).stem, set(part.asked.get(use, ()))
+        if home in KEYED:
+            return stem in of or f"{home[:-3].replace('/', '.')}.{use}" in mods
+        return stem in of or not of <= self.tails[file]
+
+    def _callers(self) -> dict[tuple[str, int], set[tuple[str, int]]]:
+        """Each part, and the parts that name it: of its own file, or of a test file loading it."""
+        every = [(f, n, p) for f, (_, parts) in self.facts.items() for n, p in enumerate(parts)]
+        named: dict[tuple[str, str], list[tuple[str, int]]] = {}
+        for file, n, part in every:
+            for name in part.names:
+                named.setdefault((file, name), []).append((file, n))
+        callers: dict[tuple[str, int], set[tuple[str, int]]] = {}
+        for file, n, part in every:
+            homes = (file, *self.code[file]) if file.startswith("tests/") else (file,)
+            for use in part.uses:
+                for home in (h for h in homes if (h, use) in named):
+                    if home == file or self._asks(file, part, use, home):
+                        for at in named[home, use]:
+                            callers.setdefault(at, set()).add((file, n))
+        return callers
+
+    @functools.cached_property
+    def own(self) -> dict[tuple[str, int], set[str]]:
+        """What each part of each file reads as a file by its own words."""
+        return {
+            (file, n): self._data(file, part) | self._listed(file, part) | self._any(file, part)
+            for file, (_, parts) in self.facts.items()
+            for n, part in enumerate(parts)
+        }
+
+    @functools.cached_property
+    def reads(self) -> dict[tuple[str, int], set[str]]:
+        """What each part of each file reads as a file, by itself or by a part it calls: of its
+        own file, or, for a test file, of a module it imports."""
+        found = {at: set(got) for at, got in self.own.items()}
+        callers = self._callers()
+        keys = {(f, n) for f, n in found if f in KEYED and self.facts[f][1][n].kind != "def"}
+        todo = [at for at, got in found.items() if got and at not in keys]
+        while todo:
+            at = todo.pop()
+            for by in callers.get(at, ()):
+                if not (got := self._taken(by, found[at])) <= found[by]:
+                    found[by] |= got
+                    todo += [by] if by not in keys else []
+        return found
+
+    @functools.cached_property
+    def lent(self) -> dict[str, set[str]]:
+        """What a file reads for any file that loads it: whatever it reads as it loads, and the
+        settings and tables (never code) its functions name; a test it holds is not run there."""
+        lent: dict[str, set[str]] = {}
+        for file, (_, parts) in self.facts.items():
+            got = lent.setdefault(file, set())
+            defs = {n: at for at, p in enumerate(parts) if p.kind == "def" for n in p.names}
+            for at, part in enumerate(parts):
+                if part.kind == "run":
+                    got |= self.reads[file, at]
+                elif part.kind == "value":
+                    called = [self.reads[file, defs[n]] for n in part.uses if n in defs]
+                    got |= self._taken((file, at), set().union(*called))
+                if not any(n.startswith(("test_", "Test")) for n in part.names):
+                    mine = self.own[file, at]
+                    if self._matching(EVERY) <= mine:  # it lists the whole checkout: no table named
+                        mine = self._data(file, part)
+                    got |= {f for f in mine if not f.endswith(".py")}
+        return lent
+
+    def loads(self, test: str) -> set[str]:
+        """A test file and all the code it loads."""
+        seen, todo = {test}, [test]
+        while todo:
+            new = self.code.get(todo.pop(), set()) - seen
+            seen |= new
+            todo += new
+        return seen
+
+    def mine(self, test: str) -> set[str]:
+        """What a test file reads as files itself, or by a function it calls by name."""
+        return {f for n in range(len(self.facts[test][1])) for f in self.reads[test, n]}
+
+    def reached(self, test: str) -> set[str]:
+        """Every file a test file can read, as code or as a file."""
+        loaded = self.loads(test)
+        found = loaded | self.mine(test)
+        for file in loaded - {test}:
+            if file in KEYED:  # the tables it names, not the code it walks
+                found |= {f for p in self.facts[file][1] for f in self._data(file, p)}
+            else:
+                found |= self.lent.get(file, set())
+        return found
+
+
+#: what the map draws: code, and the tables of the lab and of the lanes
+KNOWN = r"(desk|lab|tests)/.+\.py|(lab|manifest)/.+\.(toml|json)"
+
+
+def _starts(path: str, starts: Collection[str]) -> bool:
+    return Path(path).name.startswith(tuple(starts))
+
+
+def affected(paths: list[str]) -> list[str] | None:
+    """THE UNIT TEST FILES WHOSE RESULT A CHANGE CAN ALTER, or None: every one. A doc brings the
+    tests that read it, by its name as ever (changed_tests) or by a pattern of their own; code, a
+    row or a lane's list of modules, each file that can read it (Map). What the map does not know,
+    a setting, this file or the lab/plan_cards.py it loads, the workflow, a conftest.py, an import
+    by place, a table with no reader found, no path at all, brings every test, never fewer."""
+    docs = {p for p in paths if re.fullmatch(r"docs/.+\.md", p)}
+    rest = set(paths) - docs
+    known = all(re.fullmatch(KNOWN, p) and p != "lab/plan_cards.py" for p in rest)
+    if not paths or not known or any(Path(p).name == "conftest.py" for p in rest):
+        return None
+    drawn = Map(paths)
+    if any(RELATIVE in drawn.facts[p][0] for p in rest if p in drawn.facts):
+        return None
+    tests = [f for f in drawn.facts if re.fullmatch(rf"{UNIT_DIR}/test_\w+\.py", f)]
+    reached = {t: drawn.reached(t) for t in tests}
+    if any(not p.endswith(".py") and not any(p in got for got in reached.values()) for p in rest):
+        return None  # a table nobody is seen to read: its reader is not known
+    found = {t for t in tests if reached[t] & rest or drawn.mine(t) & docs}
     _keep_imports()
-    seen, todo = set[str](), list(code)
-    while todo:
-        new = by.get(todo.pop(), set()) - seen
-        seen |= new
-        todo += new
-    return {f for f in seen if f.startswith("tests/") and Path(f).name.startswith("test_")}
+    return sorted(found | set(changed_tests([p for p in docs if plan_only([p])])))
+
+
+def readers(code: set[str]) -> set[str]:
+    """Every test file, unit or scene, that loads one of these modules, itself or through the
+    modules it loads."""
+    drawn = Map(code)
+    _keep_imports()
+    return {
+        f
+        for f in drawn.facts
+        if f.startswith(("tests/unit/test_", "tests/scenes/test_")) and drawn.loads(f) & code
+    }
 
 
 def family(code: set[str]) -> set[str]:
@@ -347,13 +846,179 @@ def changed_steps(paths: list[str], kept: dict[str, str] | None = None) -> list[
 
 
 def ship_steps(paths: list[str], kept: dict[str, str] | None = None) -> list[Step]:
-    """--ship: the fast check, then the change's own new or changed unit test files (RB-926).
-    The types, the scenes and the unit tests of every module reached are GitHub's, whose job
-    "check" must be green on the pull request before it merges. Types and scenes joined --ship on
-    22 Dec, when two approved heads were red there on one of them (#6667, #6698). The trade is
-    now the other way: a red on GitHub costs one card one short round, and the wait cost every
-    session: --ship took 45 of 121 builder hours in the day to 26 Dec, up to 18 in one line."""
-    return changed_steps([p for p in paths if p.startswith(f"{UNIT_DIR}/test_")], kept)
+    """--ship: the types of the changed files, the fast check, the change's own new or changed unit
+    test files (RB-926), then the tests past reds link to its files (learnt_steps).
+    The scenes and the unit tests of every module reached are GitHub's, whose job "check" must be
+    green on the pull request before it merges: --ship took 45 of 121 builder hours in the day to
+    26 Dec. With types and past reds out of it too, 71 of 170 changes came back red or blocked in
+    the day to 28 Dec, 85 rounds: 18 were a type fault in the change's own files, and 24 of 38 unit
+    rounds failed a test file an earlier red had named. So both are here, inside ADDED_SECONDS."""
+    steps = changed_steps([p for p in paths if p.startswith(f"{UNIT_DIR}/test_")], kept)
+    typed = [p for p in paths if re.fullmatch(TYPED, p) and (ROOT / p).is_file()]
+    types = [(f"{ADDED}types", ["mypy", *typed])] if typed else []
+    owned = {a for name, command in steps if name == "unit" for a in command}
+    return [*types, *steps, *learnt_steps(paths, main_seconds(), owned)]
+
+
+TYPED = r"(desk|lab|tests)/.+\.py|check\.py"  #: what mypy reads, as pyproject.toml says
+ADDED = "added "  #: how the steps under ADDED_SECONDS are named
+ADDED_SECONDS = 90.0  #: this PC's seconds for them all; what they cut is named and left to GitHub
+CUT = ", cut"  #: ends the name of one that ran out of them
+#: family of changed file -> unit test -> how many of GitHub's past reds it was in (--learn-reds)
+REDS = "tests/past_reds.json"
+RED_SECONDS = 30.0  #: main's own measured seconds of past reds' tests one ship runs
+ROW = "[row]"  #: ends a test that failed in the case named for a changed file, a strategy's row
+
+
+def kinds(paths: list[str]) -> set[str]:
+    """The families the past reds are kept by: a module's package and the first word of its name
+    (desk/messenger), or the folder of a file deeper down (lab/cards)."""
+    code = [Path(p) for p in paths if p.split("/")[0] in PACKAGES]
+    return {
+        f"{folder}/{p.stem.split('_')[0]}" if folder in PACKAGES else folder
+        for p in code
+        for folder in [p.parent.as_posix()]
+    }
+
+
+def _past_reds() -> dict[str, dict[str, int]]:
+    """The table; with none, or a torn one, {} and a line that says so: --ship as it was."""
+    try:
+        table = json.loads((ROOT / REDS).read_text(encoding="utf-8"))
+        found = {str(k): {str(t): int(n) for t, n in v.items()} for k, v in table.items()}
+    except (OSError, ValueError, TypeError, AttributeError) as fault:
+        found, why = {}, type(fault).__name__
+    else:
+        why = "it is empty"
+    if not found:
+        print(f"NO PAST REDS READ from {REDS} ({why}): their tests are left to GitHub")
+    return found
+
+
+def _rows(paths: list[str]) -> list[str]:
+    """The names of the changed files a test may have a case for: a strategy's row, not a module."""
+    return sorted(Path(p).stem for p in paths if kinds([p]) and not p.endswith(".py"))
+
+
+def _linked(paths: list[str], owned: Collection[str]) -> dict[str, Counter[str]]:
+    """Each test file past reds link to these paths, with its red tests and how often each was."""
+    table, reds = _past_reds(), dict[str, Counter[str]]()
+    for kind in kinds(paths):
+        for test, n in table.get(kind, {}).items():
+            file, _, name = test.partition("::")
+            #: the table is data: it may name a unit test file, and no other
+            known = re.fullmatch(rf"{UNIT_DIR}/test_\w+\.py", file)
+            if known and file not in owned and (ROOT / file).is_file():
+                reds.setdefault(file, Counter())[name] += n
+    return reds
+
+
+def learnt_steps(paths: list[str], seconds: dict[str, float], owned: Collection[str]) -> list[Step]:
+    """The tests that went red on GitHub after a change of the same families: the files most often
+    red first, whole where they fit in what is left of RED_SECONDS, else those of their red tests
+    that do; and of a file too long, the changed rows' own cases. `owned` runs already."""
+    reds, rows = _linked(paths, owned), _rows([p for p in paths if (ROOT / p).is_file()])
+    run, left, of_rows, room = list[str](), list[str](), list[str](), RED_SECONDS
+
+    def cost(file: str) -> float:
+        return seconds.get(Path(file).name, (ROOT / file).stat().st_size / 20_000)
+
+    for file in sorted(reds, key=lambda f: (-max(reds[f].values()), cost(f), f)):
+        costs, asked = {file: cost(file)}, [file]
+        if START_SECONDS + cost(file) > room:
+            costs = _split(file, cost(file), seconds)
+            by_row = [t for t in reds[file] if rows and t.endswith(ROW)]
+            of_rows += [file] if by_row else []
+            named = [t for t, _ in reds[file].most_common() if t not in by_row]
+            asked = [t for n in named if (t := f"{file}::{n.removesuffix(ROW)}") in costs]
+        for test in asked:
+            fits = START_SECONDS + costs[test] <= room
+            (run if fits else left).append(test)
+            room -= START_SECONDS + costs[test] if fits else 0.0
+    if left:
+        print(f"past reds left to GitHub, no room in {RED_SECONDS:.0f} s: {', '.join(left)}")
+    steps = [("rows", [*of_rows, "-k", " or ".join(rows)])] if of_rows else []
+    steps += [("past reds", run)] if run else []
+    return [(f"{ADDED}{name}", [*ADDED_UNIT, *tests]) for name, tests in steps]
+
+
+#: every test's end is a line of its own (pyproject.toml's -q takes one v), so that a run cut
+#: short still shows its reds
+ADDED_UNIT = ["pytest", "-vv", "--tb=short", "-n", "auto"]
+LINE = 300  #: letters of a failing line shown: a row's own figures ran to thousands
+NO_TEST_RAN = 5  #: pytest's own code: no case is named for the row
+
+
+def added(name: str, command: list[str], room: float) -> tuple[str, int, float]:
+    """One added step, ended at `room` seconds. A red is a red, seen before the cut too, and its
+    failing lines alone are printed; a cut with none seen is said, with what it did not finish."""
+    started = time.monotonic()
+    with tempfile.TemporaryDirectory(prefix="added-", ignore_cleanup_errors=True) as made:
+        said = Path(made) / "said.txt"
+        with said.open("wb") as out:
+            code = _ended([sys.executable, "-m", *command], ROOT, max(room, 0.0), out)
+        #: in the PC's own letters, as the step wrote it, and none that this output cannot show
+        shown = said.read_text(errors="replace").encode(sys.stdout.encoding or "ascii", "replace")
+    lines = [x[:LINE] for x in shown.decode(sys.stdout.encoding or "ascii").splitlines()]
+    red = [x for x in lines if re.search(r"(^|\s)(FAILED|ERROR)(\s|$)|: error: ", x)]
+    if code is None and not red:
+        print(f"CUT at {room:.0f} s, left to GitHub: {' '.join(command)}")
+        return name + CUT, 0, time.monotonic() - started
+    if code == 0 or (code == NO_TEST_RAN and command[0] == "pytest"):
+        print(lines[-1] if lines else "")
+        return name, 0, time.monotonic() - started
+    at = next((i for i, x in enumerate(lines) if re.match(r"=+ (FAILURES|ERRORS) =", x)), None)
+    print("\n".join(lines[at:] if at is not None else red or lines))
+    return name, code or 1, time.monotonic() - started
+
+
+def learnt(reds: Iterable[tuple[list[str], str]]) -> dict[str, dict[str, int]]:
+    """The table: of each red run, its changed files and its failed log. A test is counted once a
+    run for each family that run changed; one failed in a changed file's own case is marked ROW."""
+    table: dict[str, Counter[str]] = {}
+    for paths, log in reds:
+        rows = _rows(paths)
+        plain = re.sub(r"\x1b\[[0-9;]*m", "", log)
+        shape = rf"(?:FAILED|ERROR) ({UNIT_DIR}/\w+\.py)::(\w+)(?:\[([^\]\s]*)\])?"
+        found = {f"{f}::{t}{ROW if c in rows else ''}" for f, t, c in re.findall(shape, plain)}
+        for kind in kinds(paths) if found else ():
+            table.setdefault(kind, Counter()).update(found)
+    return {kind: dict(table[kind]) for kind in sorted(table)}
+
+
+def learn_reds() -> int:
+    """--learn-reds: the table written anew from the last 200 pull request runs GitHub ended red,
+    each with the files its head had changed. A run whose log or files GitHub no longer gives is
+    counted out loud; GitHub not answering, or half of them gone, leaves the table as it was."""
+
+    def gh(*asked: str) -> str:
+        command = ["gh", *asked]  # noqa: S607
+        done = subprocess.run(command, cwd=ROOT, capture_output=True, timeout=120, check=True)  # noqa: S603
+        return done.stdout.decode("utf-8", errors="replace")
+
+    def one(run: str) -> tuple[list[str], str] | None:
+        number, sha = run.split()
+        try:
+            files = gh("api", f"repos/{here}/compare/main...{sha}", "--jq", ".files[].filename")
+            return files.splitlines(), gh("run", "view", number, "--log-failed")
+        except subprocess.SubprocessError:
+            return None
+
+    here = "{owner}/{repo}"  # gh fills it from the checkout
+    ask = f"repos/{here}/actions/workflows/check.yml/runs?event=pull_request&status=failure"
+    each = ".workflow_runs[] | [.id, .head_sha] | @tsv"
+    pages = [gh("api", f"{ask}&per_page=100&page={n}", "--jq", each) for n in (1, 2)]
+    runs = "".join(pages).splitlines()
+    with ThreadPoolExecutor(4) as four:
+        reds = [red for red in four.map(one, runs) if red]
+    table = learnt(reds)
+    print(f"{len(reds)} of {len(runs)} red runs read, {len(table)} families of files")
+    if not table or len(reds) * 2 < len(runs):
+        print(f"RED: too little to learn from; {REDS} is as it was")
+        return 1
+    text = json.dumps(table, indent=1, sort_keys=True) + "\n"
+    (ROOT / REDS).write_text(text, encoding="utf-8", newline="\n")
+    return 0
 
 
 def outside(paths: list[str], claim: list[str]) -> list[str]:
@@ -370,13 +1035,15 @@ def ship(
     do: Callable[[list[str]], object],
     branch: str,
     proof: Callable[[str, list[str]], list[str]] = lambda *_: [],
+    freshen: Callable[[], None] = lambda: None,
 ) -> int:
     """ONE COMMAND TO SHIP: refused, with nothing done, when a changed path is outside the Claim,
     the session's text has no `Ticks:` line (a landing could tick nothing), or the check of
     ship_steps is red; else the changed paths alone are committed, pushed with their errors shown,
     and the pull request opened with its Claim line first, then the session's own text (Ticks,
     Status, Scoreboard, Decisions). `proof` runs last before the commit: a fix or feature
-    whose new tests all pass on main's code is refused there (seen_failing). No label: the
+    whose new tests all pass on main's code is refused there (seen_failing). `freshen` runs
+    between the commit and the push: main merged in (with_main). No label: the
     runner arms a lane's pull request."""
     if stray := outside(paths, claim):
         print(f"\nSHIP REFUSED: outside the Claim: {', '.join(stray)}")
@@ -391,6 +1058,7 @@ def ship(
     body = "\n".join([f"Claim: {', '.join(claim)}", "", *lines, *proof(title, paths)]) + "\n"
     do(["git", "add", "--", *paths])
     do(["git", "commit", "-m", title, "--", *paths])
+    freshen()
     do(["git", "push", "origin", f"HEAD:{branch}"])  # never -u: it rewrites the shared .git/config
     do(["gh", "pr", "create", "--base", "main", "--head", branch, "--title", title, "--body", body])
     return 0
@@ -419,7 +1087,7 @@ def never_red(paths: list[str], base: str) -> tuple[list[str], int]:
             (old / path).parent.mkdir(parents=True, exist_ok=True)
             (old / path).write_bytes((ROOT / path).read_bytes())
         command = [sys.executable, "-m", "pytest", "-q", "-p", "no:xdist", f"--junitxml={report}"]
-        if not _ended([*command, *named], old, OLD_CODE_SECONDS):
+        if _ended([*command, *named], old, OLD_CODE_SECONDS) is None:
             return [], len(named)
         for case in ElementTree.parse(report).getroot().iter("testcase"):  # noqa: S314
             file = str(case.get("classname", "")).replace(".", "/") + ".py"
@@ -427,19 +1095,26 @@ def never_red(paths: list[str], base: str) -> tuple[list[str], int]:
     return [n for n in named if n in passed - red], len(named)
 
 
-def _ended(command: list[str], cwd: Path, seconds: float) -> bool:
-    """Whether a command came to its own end in that time; past it, it and all under it stop."""
-    quiet = subprocess.DEVNULL
-    with subprocess.Popen(command, cwd=cwd, stdout=quiet, stderr=quiet) as child:  # noqa: S603
+def _ended(
+    command: list[str], cwd: Path, seconds: float, out: int | IO[bytes] = subprocess.DEVNULL
+) -> int | None:
+    """The code a command ended with in that time, None past it: it and all under it stop, and what
+    it says while stopped is dropped: pytest calls a test red when its worker is stopped first."""
+    env = {**os.environ, "PYTHONUNBUFFERED": "1"}  # what it said before a stop is there to read
+    with subprocess.Popen(command, cwd=cwd, env=env, stdout=out, stderr=out) as child:  # noqa: S603
         try:
             child.wait(seconds)
         except subprocess.TimeoutExpired:
+            said = 0 if isinstance(out, int) else os.fstat(out.fileno()).st_size
             if sys.platform == "win32":
                 tree = ["taskkill", "/F", "/T", "/PID", str(child.pid)]  # noqa: S607
                 subprocess.run(tree, check=False, capture_output=True)  # noqa: S603
             child.kill()
-            return False
-    return True
+            child.wait()
+            if not isinstance(out, int):
+                out.truncate(said)
+            return None
+    return child.returncode
 
 
 def seen_failing(title: str, paths: list[str], base: str) -> list[str]:
@@ -481,6 +1156,19 @@ def _do(command: list[str]) -> None:
     subprocess.run(command, cwd=ROOT, check=True)  # noqa: S603
 
 
+def with_main() -> None:
+    """Today's main merged into the branch, so GitHub's first check is of code the train can land.
+    On 28 and 29 Dec 26 of 28 lane changes were pushed behind main: the train merged it in minutes
+    later, and the check already running was thrown away. A conflict, or GitHub not answering,
+    leaves the branch as it was; the train merges main in then, as before."""
+    try:
+        _git("fetch", "-q", "origin", "main")
+        _git("merge", "-q", "--no-edit", "origin/main")
+    except subprocess.CalledProcessError:
+        subprocess.run(["git", "merge", "--abort"], cwd=ROOT, check=False, capture_output=True)  # noqa: S603, S607
+        print("\nmain was not merged in (a conflict, or no answer): pushed as it stands")
+
+
 def tidy(paths: list[str]) -> None:
     """The changed Python files put in format, with lint's own safe fixes, before --changed and
     --ship judge them: 72 of 248 local runs were red on one of them (RB-559, 22 Dec). It touches
@@ -510,9 +1198,12 @@ def _git(*args: str) -> list[str]:
 
 def changed(base: str | None = None) -> list[str]:
     """Every path changed against `base`, or origin/main where the branch left it: committed, in
-    the working tree, and new files not yet added."""
+    the working tree, and new files not yet added; a file moved is its old path and its new."""
     base = base or _git("merge-base", "origin/main", "HEAD")[0]
-    return [*_git("diff", "--name-only", base), *_git("ls-files", "--others", "--exclude-standard")]
+    return [
+        *_git("diff", "--name-only", "--no-renames", base),
+        *_git("ls-files", "--others", "--exclude-standard"),
+    ]
 
 
 #: The weights are main's own measured seconds, never a table kept by hand (it went stale on
@@ -598,19 +1289,36 @@ def _split(path: str, weight: float, seen: dict[str, float]) -> dict[str, float]
 #: workers took 214 s). It moves a test between workers, never out of the run.
 SPREAD = ["--dist", "worksteal"]
 
+#: Two workers a share, for a GitHub machine is two cores that show as four. Measured 27 Dec on one
+#: kind of processor: two of the judge's heavy tests took 69 and 57 s alone, 147 and 121 s with
+#: four side by side, so four workers got little more done and took single tests over the ceiling.
+WORKERS = ["-n", "2"]
+HEAVY = 40.0  #: a file with a test of these seconds is parted, so its heavy ones go to many shares
+
+
+def _weigh(files: list[str], seen: dict[str, float]) -> dict[str, float]:
+    """Each unit file's seconds: main's own measured ones, else its size at 20 KB a second."""
+    return {f: seen.get(Path(f).name, (ROOT / f).stat().st_size / 20_000) for f in files}
+
 
 def shard(
-    command: list[str], part: int, parts: int, seen: dict[str, float] | None = None
+    command: list[str],
+    part: int,
+    parts: int,
+    seen: dict[str, float] | None = None,
+    only: list[str] | None = None,  # the files of a choice; None for every one
 ) -> list[str]:
     """The unit step's command for the `part`-th of `parts` shares, slowest first, each to the
     lightest share so far: every test in exactly one share. A file stays whole unless it weighs
-    more than one share's portion; then its tests are handed out, each at its own seconds."""
+    more than one share's portion or main measured a HEAVY test in it; then its tests are handed
+    out, each at its own seconds."""
     seen = load_weights() if seen is None else seen
-    files = [f.relative_to(ROOT).as_posix() for f in (ROOT / UNIT_DIR).glob("test_*.py")]
-    weights = {f: seen.get(Path(f).name, (ROOT / f).stat().st_size / 20_000) for f in files}
+    every = [f.relative_to(ROOT).as_posix() for f in (ROOT / UNIT_DIR).glob("test_*.py")]
+    weights = _weigh(every if only is None else only, seen)
     portion = sum(weights.values()) / parts
+    heavy = {n.partition("::")[0] for n, took in seen.items() if "::" in n and took >= HEAVY}
     for path, weight in list(weights.items()):
-        if weight > portion and (tests := _split(path, weight, seen)):
+        if (weight > portion or Path(path).name in heavy) and (tests := _split(path, weight, seen)):
             del weights[path]
             weights |= tests
     shares: list[list[str]] = [[] for _ in range(parts)]
@@ -622,7 +1330,10 @@ def shard(
     report = os.environ.get("KESTREL2_SECONDS_OUT")
     extra = [f"--junitxml={report}.xml"] if report else []
     return (
-        [a for c in command for a in (shares[part - 1] if c == UNIT_DIR else [c])] + SPREAD + extra
+        [a for c in command for a in (shares[part - 1] if c == UNIT_DIR else [c])]
+        + WORKERS
+        + SPREAD
+        + extra
     )
 
 
@@ -729,11 +1440,14 @@ def turn() -> Iterator[None]:
                 if told:
                     print(f"  (waited {time.monotonic() - started:.0f}s for a turn)")
                 os.environ["KESTREL_CHECK_HOLDER"] = str(os.getpid())  # told to what it starts
+                #: mypy's own setting: one cache a turn, warm for whichever checkout holds it next
+                os.environ["MYPY_CACHE_DIR"] = str(Path(kept) / f"check-mypy-{n}")
                 try:
                     yield
                 finally:
                     path.unlink(missing_ok=True)
                     os.environ.pop("KESTREL_CHECK_HOLDER", None)
+                    os.environ.pop("MYPY_CACHE_DIR", None)
                 return
         if not told:
             print(f"  waiting for a turn: {turns} checks at once on this PC", flush=True)
@@ -773,7 +1487,7 @@ def run(name: str, command: list[str]) -> tuple[str, int, float]:
     remembered = command[: len(CHANGED_UNIT)] == CHANGED_UNIT
     tool = [*tool, f"--junitxml={report}"] if remembered else tool
     #: main's landing setting is this check's own: a test that saw it turned main red (27 Dec)
-    env = {k: v for k, v in os.environ.items() if k != "KESTREL2_GREEN"}
+    env = {k: v for k, v in os.environ.items() if k not in ("KESTREL2_GREEN", "KESTREL2_TESTS")}
     result = subprocess.run(tool, cwd=ROOT, env=env, check=False)  # noqa: S603
     part = {a.partition("::")[0] for a in command if "::" in a}
     if remembered and report.is_file():
@@ -823,6 +1537,20 @@ def scenes(command: list[str]) -> tuple[str, int, float]:
     return "scenes", int(red), time.monotonic() - started
 
 
+def _ship_asked(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    """--ship as it was typed: the claim, the text, the branch, then ONE COMMAND TO SHIP."""
+    if not args.claim:
+        parser.error("--ship needs --claim (the card's files)")
+    text = args.body.read_text(encoding="utf-8") if args.body else None  # one PR's text
+    said = said_for(args.ship, text, args.ticks, os.environ.get("KESTREL2_TICKS", ""))
+    branch = _git("rev-parse", "--abbrev-ref", "HEAD")[0]
+    tidy(paths := changed())
+    #: the guards judge the title and the box it ticks before its commit and pull request exist
+    os.environ.update(KESTREL2_TITLE=args.ship, KESTREL2_BODY=said)
+    fetch_seconds()
+    return ship(args.ship, args.claim, paths, said, _in_turn, _do, branch, _proof, with_main)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="the one check")
     parser.add_argument("--fast", action="store_true", help="format, lint and guards only")
@@ -830,7 +1558,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--changed", action="store_true", help="fast check + the changed modules' unit tests"
     )
-    parser.add_argument("--ship", metavar="TITLE", help="fast check + own tests, then the PR")
+    parser.add_argument("--ship", metavar="TITLE", help="types, fast check, tests, then the PR")
+    parser.add_argument("--learn-reds", action="store_true", help=f"write {REDS} anew from GitHub")
     parser.add_argument("--claim", nargs="+", default=[], help="with --ship: the card's files")
     parser.add_argument("--ticks", default="", help="with --ship: the box id, else $KESTREL2_TICKS")
     parser.add_argument(
@@ -840,22 +1569,18 @@ def main(argv: list[str] | None = None) -> int:
         "--only", choices=[name for name, _ in FULL], help="one step of the full check"
     )
     parser.add_argument(
+        "--plan", action="store_true", help="the unit tests a run owes, and its machines"
+    )
+    parser.add_argument(
         "--shard", metavar="I/N", help="with --only unit: the I-th of N shares of its tests"
     )
     args = parser.parse_args(argv)
     _share_the_pc()
 
+    if args.plan or args.learn_reds:
+        return plan() if args.plan else learn_reds()
     if args.ship:
-        if not args.claim:
-            parser.error("--ship needs --claim (the card's files)")
-        text = args.body.read_text(encoding="utf-8") if args.body else None  # one PR's text
-        said = said_for(args.ship, text, args.ticks, os.environ.get("KESTREL2_TICKS", ""))
-        branch = _git("rev-parse", "--abbrev-ref", "HEAD")[0]
-        tidy(paths := changed())
-        #: the guards judge the title and the box it ticks before its commit and pull request exist
-        os.environ.update(KESTREL2_TITLE=args.ship, KESTREL2_BODY=said)
-        fetch_seconds()
-        return ship(args.ship, args.claim, paths, said, _in_turn, _do, branch, _proof)
+        return _ship_asked(args, parser)
     if args.scenes:
         steps = [("scenes", ["pytest", "tests/scenes", "-q", "-v"])]
     elif args.changed:
@@ -882,13 +1607,14 @@ def main(argv: list[str] | None = None) -> int:
 def _keep_seconds(shard_given: str | None, results: list[tuple[str, int, float]]) -> None:
     """A green unit shard writes its seconds per file to KESTREL2_SECONDS_OUT, for the next run.
 
-    A plan-only share has no junit report and writes nothing (#6284), but on main the first hands
-    on the seconds it was given: the next run adds up the files of the last green one.
+    A run of a choice measures its own files alone, or nothing (#6284), so on main its first share
+    hands on the seconds it was given: the next run adds up the files of the last green one.
     """
     report = os.environ.get("KESTREL2_SECONDS_OUT")
     if not (shard_given and report and all(rc == 0 for _, rc, _ in results)):
         return
-    if (junit := Path(f"{report}.xml")).exists():
+    whole = os.environ.get("KESTREL2_TESTS", "") in ("", WHOLE)
+    if whole and (junit := Path(f"{report}.xml")).exists():
         write_seconds(junit, Path(report))
     elif os.environ.get("KESTREL2_GREEN"):
         given = load_weights() if shard_given.startswith("1/") else {}
@@ -915,13 +1641,18 @@ def _steps(steps: list[Step], results: list[tuple[str, int, float]]) -> None:
             print(f"  {name:8} ABSENT  ({target} does not exist yet)")
             continue
         print(f"\n=== {name}")
-        results.append(scenes(command) if name == "scenes" else run(name, command))
+        if name.startswith(ADDED):
+            spent = sum(took for done, _, took in results if done.startswith(ADDED))
+            results.append(added(name, command, ADDED_SECONDS - spent))
+        else:
+            results.append(scenes(command) if name == "scenes" else run(name, command))
 
 
 def _report(results: list[tuple[str, int, float]]) -> int:
     print("\n--- the check")
     for name, code, seconds in results:
-        print(f"  {name:8} {'PASS' if code == 0 else f'FAIL rc={code}'}  {seconds:5.1f}s")
+        ended = "not finished" if name.endswith(CUT) else "PASS" if code == 0 else f"FAIL rc={code}"
+        print(f"  {name:8} {ended}  {seconds:5.1f}s")
     failed = [name for name, code, _ in results if code != 0]
     print(f"\n{'RED: ' + ', '.join(failed) if failed else 'GREEN'}")
     return 1 if failed else 0

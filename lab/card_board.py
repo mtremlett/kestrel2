@@ -4,6 +4,8 @@ A row is judged on a grid of its own, not the ten kinds the board judges old rul
 the market every rung reads; then the row's other funds; cash last. Its gains hold dividends
 always; its signals read the prices its row names, every bar of its funds from their first; it
 trades at the price its card names, or not at all. Before SHY began cash earns the US short rate.
+A reference series (the VIX, a currency) may decide and is never held; a plain inverse fund may be
+held by a row that says it is our variant.
 
 `gate` and `read` are why a row is refused: a card no second reader has confirmed is NOT CONFIRMED,
 one whose series are not held for its years WAITS DATA, each with what is missing."""
@@ -13,15 +15,15 @@ from __future__ import annotations
 from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
 
-from desk import venues
-from desk.lines import TAG, Line
+from desk import carry, venues
+from desk.lines import DOLLARS, POUND, TAG, Line
 from desk.store import Bar
 from lab import card_freeze, card_rows, judge_strategies, universe
 from lab.bills import RATE_LINE
@@ -39,6 +41,7 @@ TRADED_AT = {
     "next_open": "the next open",
     "next_close": "the next close",
 }
+INVERSE = "inverse fund"  #: the words the variant of a row that holds one must say
 A_MONTH_LONG = 31  #: days a month's own short rate stands for
 OPENS_AGREE = Decimal("0.02")  #: two sources' opens of one day differ by up to 0.015; a fund's
 #: dividends, left out of its opens, by far more
@@ -101,24 +104,29 @@ def read(name: str, door: Door) -> Fed:
     if isinstance(row.when, Window):  #: a list's dates are needed as its prices are
         known = row.when.known
         signals = {f: [bar for bar in bars if bar.day >= known] for f, bars in signals.items()}
-    if geared := [f for f in row.lines if _listed(f).leverage != 1]:
-        raise Waits(f"{WAITS}{geared[0]} is leveraged, and the market rung is not given its index")
-    own = [held[f] for f in (MARKET, *row.lines, *row.reads)] + list(signals.values())
-    first = max(bars[0].day for bars in own)
+    _may_hold(row)
+    market = _market(row)
+    own = {f: held[f] for f in (MARKET, *row.lines, *row.reads)}
+    first = max(_start(f, bars, market) for f, bars in [*own.items(), *signals.items()])
     _enough(row, signals, first)
-    history = _sessions(signals)
-    days = _sessions({f: held[f] for f in (MARKET, *row.lines, *row.reads)}, first)
+    end = max(own[f][-1].day for f in row.lines)
+    if market == "LSE":
+        _new_york({**own, CASH: held[CASH]}, signals, first, end)
+    kept = {f: b for f, b in signals.items() if not _aligned(f, market)}
+    history = (
+        _sessions(kept, venue=market)
+        if kept
+        else venues.sessions(market, min(_start(f, b, market) for f, b in signals.items()), end)
+    )
+    signals = {f: _grid(f, bars, history, market) for f, bars in signals.items()}
+    days = _sessions({f: b for f, b in own.items() if not _aligned(f, market)}, first, market)
     if days != history[bisect_left(history, first) :]:
         raise Waits(f"{WAITS}its signals and its gains are not held for the same sessions")
     wants = row.asked([signals[f] for f in row.reads], history)[-len(days) :]
     decided = np.zeros((len(days), len(lines)), dtype=np.int64)
     for at, fund in enumerate(row.lines):
         decided[:, lines.index(fund)] = np.floor(wants[:, at] * FULL + 1e-6)
-    cash = _cash(held[CASH], days, door)
-    closes, opens = (
-        np.column_stack([*(_pence(held[f], days, of) for f in lines[:-1]), cash[n]])
-        for n, of in enumerate(("close", "open"))
-    )
+    closes, opens = _priced(held, lines, days, door, market)
     if row.fill == "next_open":
         for fund in lines:  #: SPY and cash too: they stand in the same grid of fills
             _opens(fund, held[fund], _bars(door, fund, False))
@@ -133,6 +141,19 @@ def read(name: str, door: Door) -> Fed:
         said=_said(row, days),
     )
     return _judged(row, whole)
+
+
+def _priced(
+    held: Series, lines: Sequence[str], days: Sequence[date], door: Door, market: str
+) -> tuple[Grid, Grid]:
+    """The row's closes and opens, a day by line, cash last, in the money the row is judged in."""
+    grid = {f: _grid(f, held[f], days, market) for f in lines}
+    cash = _cash(grid[CASH], days, door)
+    closes, opens = (
+        np.column_stack([*(_pence(grid[f], days, of) for f in lines[:-1]), cash[n]])
+        for n, of in enumerate(("close", "open"))
+    )
+    return _in_pounds((closes, opens), lines, days, door, market)
 
 
 def _judged(row: Row, whole: Fed) -> Fed:
@@ -182,24 +203,164 @@ def _said(row: Row, days: Sequence[date]) -> str:
     """What was judged, so no answer is read for another market, price or form of the rule."""
     form = f"{row.says['variant']}; " if "variant" in row.says else ""
     prices = str(row.says["prices"]).replace("_", " ")
+    signal = f"{', '.join(row.reads)}, " if row.rule and row.reads != row.lines else ""
+    falls = "".join(f"; {f} gains as its index falls, one for one each day" for f in _inverse(row))
+    london = ""
+    if _market(row) == "LSE":
+        london = "; in pounds, all of New York at its close and the pound's of an earlier day"
     return (
-        f"; {form}on {', '.join(row.lines)} from {days[0]} to {days[-1]}, decided on prices"
+        f"; {form}on {', '.join(row.lines)} from {days[0]} to {days[-1]}, decided on {signal}prices"
         f" {prices}, traded at {TRADED_AT[row.fill]}, gains with dividends"
+        + falls
         + ("; the same sum each trade" if row.says.get("sum") else "")
+        + london
     )
 
 
-def _listed(fund: str) -> Line:
-    """The desk's own line for a United States fund."""
-    listed = {ln.symbol: ln for ln in universe.UNIVERSE if ln.venue == "US"}
+def _may_hold(row: Row) -> None:
+    """Refused by name: a series that is only read held, or read for a trade at a close it is not
+    known at; a leveraged fund; an inverse one in a row that does not say it is our variant; and a
+    London row that trades at the close it decides on, beside prices of the day before."""
+    known = _published()
+    if held := [f for f in row.lines if f in known]:
+        raise Waits(f"{WAITS}{held[0]} is a reference series, read and never held")
+    if (late := [f for f in row.reads if f in known]) and row.fill == "same_close":
+        raise Waits(f"{WAITS}{late[0]} is not known at that close: it closes after the exchange")
+    if geared := [f for f in row.lines if _listed(f, _home(f)).leverage != 1]:
+        raise Waits(f"{WAITS}{geared[0]} is leveraged, and the market rung is not given its index")
+    if (short := _inverse(row)) and INVERSE not in row.says.get("variant", ""):
+        raise Waits(f"{UNCONFIRMED}{short[0]} is an {INVERSE}, and its variant does not say so")
+    if row.fill == "same_close" and _market(row) == "LSE":  #: its dollars' rate is yesterday's
+        raise Waits(f"{WAITS}a London row cannot trade at that close: no dollar price is held then")
+
+
+def _inverse(row: Row) -> list[str]:
+    """The funds it holds that move against their index."""
+    return [f for f in row.lines if _listed(f, _home(f)).inverse]
+
+
+def _home(fund: str) -> str:
+    """The venue a fund of the desk's list trades on: New York's when it has a United States line,
+    London's when it has only a London one; the market, the cash fund and every reference series
+    are New York's."""
+    if fund in _published() or fund in (MARKET, CASH):
+        return "US"
+    homes = {ln.venue for ln in universe.UNIVERSE if ln.symbol == fund}
+    return "LSE" if homes and "US" not in homes else "US"
+
+
+def _market(row: Row) -> str:
+    """The one venue whose sessions a row is judged on: London's when every fund it names is a
+    London fund, else New York's; a row naming both markets waits."""
+    named = {_home(f) for f in row.lines}
+    if len(named) > 1:
+        raise Waits(f"{WAITS}its funds name two markets, New York and London")
+    return named.pop() if named else "US"
+
+
+def _aligned(fund: str, market: str) -> bool:
+    """Whether a fund is read on a market's sessions from another venue's closes: a New York series
+    on London's sessions takes its last close from an earlier day."""
+    return market == "LSE" and _home(fund) == "US"
+
+
+def _start(fund: str, bars: Sequence[Bar], market: str) -> date:
+    """The first day a series can be read on the market's sessions: a New York series on London's
+    sessions from the first London session after its first close."""
+    if not _aligned(fund, market):
+        return bars[0].day
+    return venues.sessions(market, bars[0].day + timedelta(1), bars[0].day + timedelta(14))[0]
+
+
+def _in_pounds(
+    grids: tuple[Grid, Grid], funds: Sequence[str], days: Sequence[date], door: Door, market: str
+) -> tuple[Grid, Grid]:
+    """A London row's prices in pounds, each day's: a dollar one at the desk's one rate, from the
+    pound's last close before that day. A New York row's stay as they are, in dollars."""
+    if market != "LSE":
+        return grids
+    try:
+        pound = [bar for bar in door(POUND) if DOLLARS[0] < bar.close < DOLLARS[1]]
+    except ValueError as why:
+        raise Waits(f"{WAITS}the pound's price in dollars is not held: {why}") from why
+    known, rates = [bar.day for bar in pound], list[float]()
+    for day in days:
+        at = bisect_left(known, day)
+        rate = carry.pounds_per_dollar({b.day: b.close for b in pound[max(at - 1, 0) : at]}, day)
+        if rate is None:
+            raise Waits(f"{WAITS}the pound's price in dollars is not held before {day}")
+        rates.append(float(rate))
+    dollar = np.array(rates)
+    own = {ln.symbol for ln in universe.UNIVERSE if (ln.venue, ln.currency) == ("LSE", "GBP")}
+    each = np.column_stack([dollar**0 if fund in own else dollar for fund in funds])
+    closes, opens = (np.rint(grid * each).astype(np.int64) for grid in grids)
+    return closes, opens
+
+
+def _new_york(own: Series, signals: Series, first: date, end: date) -> None:
+    """The New York series beside a London row, each on New York's own sessions before it is laid on
+    London's: one with a gap, or that ends before the last New York session before `end`, waits by
+    name, its older close never shown in the place of one it lacks."""
+    until = venues.sessions("US", end - timedelta(14), end - timedelta(1))[-1]
+    since = venues.sessions("US", first - timedelta(14), first - timedelta(1))[-1]
+    for series, begun in ((own, since), (signals, date.min)):
+        for fund, bars in series.items():
+            if _home(fund) != "US":
+                continue
+            if bars[-1].day < until:
+                raise Waits(f"{WAITS}{fund} ends {bars[-1].day}, New York's last is {until}")
+            _sessions({fund: bars}, max(begun, bars[0].day))
+
+
+def _grid(fund: str, bars: Sequence[Bar], days: Sequence[date], market: str) -> Sequence[Bar]:
+    """A fund's bars on the market's sessions: a New York series takes, for each session, its last
+    close from an earlier day, never one not yet known, and fills an open at that close, never at
+    the older open before it; any other is held as it is."""
+    if not _aligned(fund, market):
+        return bars
+    ordered = [bar.day for bar in bars]
+    early = [
+        replace(bars[at], day=day, open=bars[at].close)
+        for day in days
+        if (at := bisect_left(ordered, day) - 1) >= 0
+    ]
+    if not early:
+        raise Waits(f"{WAITS}{fund} has no close from an earlier New York day")
+    return early
+
+
+def _published() -> dict[str, Line]:
+    """The series kept each night to be read alone: indexes, currencies, futures and yields."""
+    return {line.symbol: line for line in universe.REFERENCE_SERIES}
+
+
+def _reference(door: Door, line: Line) -> Sequence[Bar]:
+    """A reference series as published, on the exchange's sessions alone: it pays no dividend, and a
+    currency has bars on days New York is shut."""
+    try:
+        bars = door(line)
+    except ValueError as why:
+        raise Waits(f"{WAITS}{line.symbol} as published is not held: {why}") from why
+    kept = [bar for bar in bars if bar.day.year in venues.CALENDAR_YEARS["US"]]
+    open_on = set(venues.sessions("US", kept[0].day, kept[-1].day)) if kept else set()
+    if not open_on:
+        raise Waits(f"{WAITS}{line.symbol} as published is not held")
+    return [bar for bar in kept if bar.day in open_on]
+
+
+def _listed(fund: str, venue: str = "US") -> Line:
+    """The desk's own line for a fund on a venue, United States by default."""
+    listed = {ln.symbol: ln for ln in universe.UNIVERSE if ln.venue == venue}
     if fund not in listed:
         raise Waits(f"{WAITS}{fund} is no fund of the desk's list")
     return listed[fund]
 
 
 def _bars(door: Door, fund: str, dividends: bool) -> Sequence[Bar]:
-    """One fund's bars, with its dividends in or as traded."""
-    line, traded = _listed(fund), getattr(door, "traded", None)
+    """One fund's bars, with its dividends in or as traded; a reference series' as published."""
+    if fund in (known := _published()):
+        return _reference(door, known[fund])
+    line, traded = _listed(fund, _home(fund)), getattr(door, "traded", None)
     what = f"{fund} {'with its dividends in' if dividends else 'as traded'}"
     if not dividends and traded is None:
         raise Waits(f"{WAITS}{what}: this door does not serve it")
@@ -227,12 +388,12 @@ def _enough(row: Row, signals: Series, first: date) -> None:
         raise Waits(WAITS + "; ".join(missing))
 
 
-def _sessions(series: Series, first: date | None = None) -> tuple[date, ...]:
-    """New York's sessions from `first`, or the earliest bar, to the last; a series that lacks one
+def _sessions(series: Series, first: date | None = None, venue: str = "US") -> tuple[date, ...]:
+    """The venue's sessions from `first`, or the earliest bar, to the last; a series that lacks one
     since it began, ends early, or holds a day the exchange was shut is refused by name."""
     begun = first or min(bars[0].day for bars in series.values())
     last = max(bars[-1].day for bars in series.values())
-    days = venues.sessions("US", begun, last)
+    days = venues.sessions(venue, begun, last)
     for fund, bars in series.items():
         since = days[bisect_left(days, bars[0].day) :]
         held = {bar.day for bar in bars if bar.day >= begun}

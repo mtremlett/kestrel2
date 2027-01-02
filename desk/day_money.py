@@ -9,8 +9,9 @@ from decimal import Decimal
 from pathlib import Path
 
 from desk import book, book_fills, store_parts, venues
+from desk.book_parts2 import UNLISTED
 from desk.broker import Fill
-from desk.lines import YARDSTICK, Line
+from desk.lines import TRADED, YARDSTICK, Line
 from desk.orders import pennies
 from desk.risk import Unrated
 from desk.store import Bar
@@ -38,25 +39,19 @@ def worth(
     only: book.Side | None = None,
     counted: int | None = None,
 ) -> tuple[Decimal, tuple[str, ...]]:
-    """What the lines held at a day's end that have their close were worth, in pounds: each at
-    its close then, at the caller's rate for that very day. A held line owed its close is named
-    (NO_CLOSE_OWED) and left out, never priced by an older bar: the day's profit is withheld, and
-    the next record opens from the last that carried one. A held line with no rate kept for the
-    day is named alike (NO_RATE_OWED), never priced at a guessed rate, and the day goes on (5 Dec,
-    pattern 20). A held line that has left LINES is named (LEFT_LINES), never looked up
-    (book_fills.given). Of one side's lines alone if only names it, and of the fills a record
-    counted."""
-    (held, gone), owner = (
-        book_fills.given(root, archive, upto, counted),
-        book.owners(root, upto, counted),
-    )
-    mine = {
-        s
-        for s in (*gone, *(x.symbol for x in held))
-        if only in (None, owner.get(s, book.Side.DESK))
-    }
-    priced, refused = [], [s + LEFT_LINES for s in gone if s in mine]
-    for line, shares in ((x, n) for x, n in held.items() if x.symbol in mine):
+    """What the lines held at a day's end that have their close were worth, in pounds, each at its
+    close and that day's rate. A held line owed its close (NO_CLOSE_OWED) or rate (NO_RATE_OWED, 5
+    Dec, pattern 20) is named and left out, never priced by an older bar or a guess: the profit is
+    withheld and the next record opens from the last that carried one. One gone from LINES is named
+    (LEFT_LINES). Of one side's own shares alone if only names it (book_fills.shares_of), and of
+    the fills a record counted."""
+    held, gone = book_fills.given(root, archive, upto, counted)
+    if only is not None:
+        own = book_fills.shares_of(root, only, upto, counted)
+        held = {x: own[x.symbol] for x in held if own[x.symbol]}
+        gone = tuple(s for s in gone if own[s])
+    priced, refused = [], [s + LEFT_LINES for s in gone]
+    for line, shares in held.items():
         try:
             pounds = rate(line.currency, upto)
         except ValueError:  #: the rate's own word: none for that day, carried or not
@@ -141,16 +136,19 @@ def exposure(
     root: Path, archive: Mapping[Line, Sequence[Bar]], rates: Mapping[str, Decimal]
 ) -> dict[str, Decimal | Unrated]:
     """THE POUNDS THE BOOK CONTROLS PER UNDERLYING MARKET (risk.underlying_limit): each held
-    line's shares at its last close and the day's rate, counted at its leverage. A market holding
-    a line whose currency has no rate today is Unrated, never counted at a guessed rate."""
-    held, total = book.positions(root), dict[str, Decimal | Unrated]()
-    for line, bars in ((x, b) for x, b in archive.items() if x.symbol in held):
-        key = line.underlying or line.symbol
+    line's shares at its last close and the day's rate, counted at its leverage; one with no bars
+    in the round (another venue's) at its newest fill's price (RB-1004). A market holding a line
+    with no rate today is Unrated, never guessed; one not TRADED nor in the round, by its symbol."""
+    held, known = book.positions(root), {x.symbol: x for x in (*TRADED, *archive)}
+    total: dict[str, Decimal | Unrated] = {s: Unrated(UNLISTED) for s in held if s not in known}
+    paid = {f.symbol: f.price for f in sorted(book.fills(root), key=lambda f: f.day)}
+    for line in (known[s] for s in held if s in known):  #: the round's own Line over TRADED's
+        key, bars = line.underlying or line.symbol, archive.get(line)
         if line.currency not in rates:
             total[key] = Unrated(line.currency)
         elif not isinstance(so_far := total.get(key, Decimal(0)), Unrated):
-            rate = rates[line.currency]
-            total[key] = so_far + held[line.symbol] * bars[-1].close * rate * line.leverage
+            price = bars[-1].close if bars else paid[line.symbol]
+            total[key] = so_far + held[line.symbol] * price * rates[line.currency] * line.leverage
     return total
 
 
@@ -176,22 +174,6 @@ def fx_split(
     return gain, sum((t.gross for t in trips), Decimal(0)) - gain, held
 
 
-def idle_interest(
-    root: Path,
-    archive: Mapping[Line, Sequence[Bar]],
-    day: date,
-    rate: book.Rate,
-    capital: Decimal,
-    annual: Decimal,
-) -> Decimal | None:
-    """BIC-03: what idle cash earned at the yearly rate from the first fill to day. None when
-    nothing traded or a fill's day has no rate from the caller's."""
-    ledger, lines = book.fills(root), tuple(archive)
-    if not _all_rated(root, rate, lines, ledger):
-        return None
-    return book.interest(root, lines, capital, annual, min(f.day for f in ledger), day)
-
-
 def kept_interest(
     root: Path,
     archive: Mapping[Line, Sequence[Bar]],
@@ -203,7 +185,7 @@ def kept_interest(
     """BIC-03: what idle cash earned from the first fill to day, each stretch at the Bank Rate
     kept for it (from its date, oldest first); the one sum the record keeps and he is told. None
     with no Bank Rate kept, nothing traded or a fill's day unrated: never an assumed rate."""
-    if not kept or idle_interest(root, archive, day, rate, capital, Decimal(0)) is None:
+    if not kept or not _all_rated(root, rate, tuple(archive), book.fills(root)):
         return None
     lines, start = tuple(archive), max(min(f.day for f in book.fills(root)), kept[0][0])
     ends = [k[0] - timedelta(days=1) for k in kept[1:]] + [day]

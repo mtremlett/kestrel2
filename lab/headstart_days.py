@@ -11,7 +11,9 @@ fetch record beside each file) under Source.IBKR_DAILY; mark_the_trend's Stooq f
 line, <SYMBOL>.d.parquet or <SYMBOL>.L.parquet) under Source.TREND_DAILY. Old rows that are
 the adjusted form of the as-traded days held are refused whole by the one store's check against
 them, and said. The yardsticks first, then the lines, then the research list. `python -m
-lab.headstart_days gaps` is the nightly quality job with local Stooq behind the broker (`gaps`)."""
+lab.headstart_days gaps` is the nightly quality job with local Stooq behind the broker (`gaps`).
+`python -m lab.headstart_days old NAME... [WRITE]` tells the named funds' old days against the
+archive, each asked once from its first old day; WRITE as the last word replaces them."""
 
 from __future__ import annotations
 
@@ -20,10 +22,13 @@ import sqlite3
 import sys
 import zipfile
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from functools import partial
+from http.client import HTTPException
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import pyarrow.parquet as pq  # type: ignore[import-untyped]  # ships no stubs
@@ -31,9 +36,10 @@ import pyarrow.parquet as pq  # type: ignore[import-untyped]  # ships no stubs
 from desk import archive, backfill, bars, daily_local, keeper, quality, store
 from desk.bars import Source
 from desk.daily_local import NoFile, NoUnit
-from desk.lines import LINES, Line
+from desk.lines import LINES, TAG, Line
 from desk.store import STRETCH, Answer, Bar
 from lab import headstart, universe
+from lab.card_board import OPENS_AGREE
 
 ROWS = "SELECT ts, open, high, low, close, volume FROM ohlcv WHERE ticker = ? AND timeframe = '1d'"
 YARDSTICKS = ("SPY", "QQQ", "ISF", "VUAG")
@@ -44,6 +50,7 @@ QUARTER_APART = Decimal(
 )  #: a replaced line's old and archive closes may not be further apart
 PRICED = ("ts", "open", "high", "low", "close", "volume", "row_state")  #: stooq_store's columns
 ROWS_TAKEN = "old_rows_done.txt"  #: the research lines `research` has taken, beside the store
+WRITE = "WRITE"  #: the last word that lets `old NAME...` write; without it, `old` only tells
 Rows = Callable[[Line, Path], list[Bar]]
 
 
@@ -271,6 +278,21 @@ def _pending(path: Path, lines: list[Line]) -> list[Line]:
     ]
 
 
+def _false_open(path: Path, line: Line) -> bool:
+    """An old day of the line opens, against its close, further from its dividend-adjusted twin's
+    open than the board allows; a line with no twin held cannot be told and keeps its turn."""
+    try:
+        twin = {b.day: b for b in bars.daily(path, replace(line, symbol=line.symbol + TAG))}
+    except LookupError:
+        return False
+    old = backfill.old_days(path, line)
+    return any(
+        abs(t.open * b.close - t.close * b.open) > OPENS_AGREE * t.close * b.open
+        for b in bars.daily(path, line)
+        if b.day in old and (t := twin.get(b.day))
+    )
+
+
 def _half_replaced(path: Path, line: Line) -> bool:
     """An old row and an archive row within BESIDE days, next held days, over a quarter apart."""
     kinds = bars.by_day(path, line)
@@ -308,14 +330,93 @@ def research(
     path: Path, lines: list[Line], whole: Callable[[Line], Answer], limit: int
 ) -> tuple[list[str], list[str]]:
     """The next `limit` lines of the research list still holding old-desk days, none the desk
-    trades, replaced by the archive's as-traded days (`backfill.adopt`). Each line taken is
+    trades, those with a false old open first (`_false_open`), replaced by the archive's as-traded
+    days (`backfill.adopt`). Each line taken is
     written to ROWS_TAKEN beside the store, a refused one too: a run goes on where one ended."""
     note = path.parent / ROWS_TAKEN
-    todo = _pending(path, lines)[:limit]
+    todo = sorted(_pending(path, lines), key=lambda x: not _false_open(path, x))[:limit]
     answered = backfill.adopt(path, todo, whole, limit)
     with note.open("a") as kept:
         kept.writelines(f"{line.venue} {line.symbol}\n" for line in todo)
     return answered
+
+
+class Plan(NamedTuple):
+    """One named fund's old days against the archive's: replaced, withdrawn, and the two kinds
+    of day that stand (one judged by its nearest old day, one with no old day the archive gives)."""
+
+    line: Line
+    replace: list[Bar]
+    withdraw: list[date]
+    stands: list[date]
+    untold: list[date]
+
+
+def _old_bars(path: Path, line: Line) -> dict[date, Bar]:
+    """The old-desk days a line still reads, with their prices: a withdrawn day is not read."""
+    try:
+        live = {bar.day: bar for bar in bars.daily(path, line)}
+    except (LookupError, FileNotFoundError):  # a line never written holds no old row
+        return {}
+    old = backfill.old_days(path, line)
+    return {day: bar for day, bar in live.items() if day in old}
+
+
+def _apart(old: Bar, given: Bar) -> bool:
+    """Any of the old day's four prices further from the archive's than the store lets two agree."""
+    pairs = zip(_prices(old), _prices(given), strict=True)
+    return any(abs(x - y) > bars.AGREE * y for x, y in pairs)
+
+
+def _plan(path: Path, line: Line, today: date) -> Plan:
+    """A named fund's plan, the archive asked once from its first old day; nothing is written."""
+    old = _old_bars(path, line)
+    if not old:
+        return Plan(line, [], [], [], [])
+    given = {bar.day: bar for bar in archive.fetch(line, today + timedelta(1), since=min(old))}
+    agreed = sorted(day for day in old if day in given)
+    withdraw: list[date] = []
+    stands: list[date] = []
+    untold: list[date] = []
+    for day in sorted(day for day in old if day not in given):
+        if not agreed:
+            untold.append(day)
+            continue
+        near = min(agreed, key=lambda other: abs((other - day).days))
+        (withdraw if _apart(old[near], given[near]) else stands).append(day)
+    return Plan(line, [given[day] for day in agreed], withdraw, stands, untold)
+
+
+def _said(plan: Plan, write: bool) -> list[str]:
+    """The line a named fund's plan is told as, and a line for each day that stands."""
+    symbol = plan.line.symbol
+    words = "replaced {}, withdrew {}" if write else "would replace {}, would withdraw {}"
+    head = f"{symbol}: " + words.format(len(plan.replace), len(plan.withdraw))
+    if plan.withdraw:
+        head += ": " + " ".join(day.isoformat() for day in plan.withdraw)
+    return [
+        head,
+        *(f"{symbol}: {day} stands, its nearest old day agrees" for day in plan.stands),
+        *(f"{symbol}: {day} could not be told, no comparable old day" for day in plan.untold),
+    ]
+
+
+def named(path: Path, names: list[str], write: bool, today: date) -> list[str]:
+    """The named funds told, and with write replaced: every answer is in hand before the first
+    write, so a refused one or an unknown name writes nothing and raises."""
+    if not names:
+        raise ValueError("old: no fund named")
+    by_name = {line.symbol: line for line in order()}
+    unknown = [name for name in names if name not in by_name]
+    if unknown:
+        raise ValueError(f"old: no fund named {' '.join(unknown)}")
+    plans = [_plan(path, by_name[name], today) for name in names]
+    if write:
+        with bars.writing(path, Source.ARCHIVE) as opened:
+            for plan in plans:
+                if plan.replace or plan.withdraw:
+                    opened.daily(plan.line, plan.replace, withdrawn=plan.withdraw)
+    return [line for plan in plans for line in _said(plan, write)]
 
 
 def main(old: Path, path: Path, lines: list[Line], doing: Callable[[Line, Path, Path], str]) -> str:
@@ -340,7 +441,14 @@ def gaps(home: Path, register: Path, now: datetime) -> int:
 if __name__ == "__main__":
     DATA = Path(os.environ.get("KESTREL2_DATA") or sys.exit("headstart_days: no KESTREL2_DATA"))
     REGISTER = DATA.parent / "kestrel2_notes" / "data_register.md"
+    TODAY = datetime.now(UTC).date()
     try:
+        WORDS = sys.argv[2:]
+        if sys.argv[1:2] == ["old"] and WORDS and not WORDS[0].isdigit():
+            WRITING = WORDS[-1] == WRITE
+            NAMED = named(DATA / bars.LIVE, WORDS[:-1] if WRITING else WORDS, WRITING, TODAY)
+            sys.stdout.write("\n".join(NAMED) + "\n")
+            sys.exit(0)
         if sys.argv[1:2] == ["old"]:
             ASKED = partial(backfill.archive_whole, today=datetime.now(UTC).date())
             LIMIT = int(sys.argv[2]) if sys.argv[2:] else backfill.LINES_A_RUN
@@ -354,5 +462,5 @@ if __name__ == "__main__":
         OLDS or sys.exit("headstart_days: the register tags no daily store IMPORT")
         for OLD in sorted(OLDS, key=lambda p: p.suffix != ".db"):  # the database first
             main(OLD, DATA / bars.LIVE, order(), partial(one, day=datetime.now(UTC).date()))
-    except (OSError, ValueError, sqlite3.Error, bars.NoRound) as reason:
+    except (OSError, ValueError, sqlite3.Error, bars.NoRound, HTTPException) as reason:
         sys.exit(f"headstart_days: {type(reason).__name__}: {reason}")

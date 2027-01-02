@@ -332,32 +332,6 @@ the same reasons it does today. It is done before scene 5 is attempted.
 **His words.** In chat, Friday 13 November 2026, offered longer rehearsal data, one dip
 in the six weeks, or deciding later, he chose "Longer rehearsal data (Recommended)".
 
-## 2026-11-13 — auto-merge: a green pull request lands with no one present
-
-**Decided.** GitHub's "allow auto-merge" is on for this repository. A session arms it when
-it opens its pull request (`gh pr merge --squash --auto`), and GitHub merges the pull
-request the moment the required `check` passes on its last commit. Nobody has to be
-present for the merge.
-
-**Why.** Until now a session had to stay until GitHub finished the check and then merge
-by hand, and when it could not wait, the merge waited for him. His words, in chat on
-Friday 13 November 2026, after #12 waited on him: "can we switch this on so you do not
-need me to attend?"
-
-**What does not change.** The ruleset `main-guard` still requires the `check` job, squash
-merges only, and has no one who may bypass it; auto-merge waits on exactly that rule. A
-pull request that loosens a guard is still not armed until his plain-English yes. The job
-that names a touched guard on a pull request only warns; it never blocked a merge, by
-hand or now.
-
-**Driven red.** Pull request #13 added an unused import, a deliberate lint failure, and
-had auto-merge armed. Both runs of `check` failed; GitHub held it BLOCKED and did not
-merge it. It was closed unmerged and its branch deleted.
-
-**The cost.** An armed pull request stays armed: anything a session pushes to that branch
-afterwards merges too once it is green. Sessions push to their branch only what they mean
-to land.
-
 ## 2026-11-13 — a fifth to each holding, and a stop where its market has fallen 10%
 
 **Decided.** The desk sizes a buy from the one capital number (`orders.Settings.capital`):
@@ -614,32 +588,6 @@ severity and lane. The report is kept in the runner's logs and summarised after 
 line as "audit: N findings (B blocking)". A blocking finding halts the lane it names until
 a session he starts looks at it. It counts against the 80% cap, and is skipped and logged at it.
 
-## 2026-11-13 — five lanes, and phase 3 begins alongside phase 2
-
-**His ruling**, chosen from options in chat at about 17:15 UK on 13 November: "Five lanes,
-phase 3 now (Recommended)". He decides the phase, so phase 3's work starts now, alongside
-phase 2. `BUDGET.json` keeps its phase; only the lab's ceiling moves (below).
-
-- **MONEY** finishes scenes 5 to 7.
-- **PAPER** (new) builds phase 3: the real paper-broker adapter behind the same interface
-  as `broker.Pretend`, stops resting at the broker, recovery from a restart, then the
-  morning and evening messages. Paper port 4002 only. The guard on 4001 stays, and
-  sessions are now also refused any shell command that names 4001.
-- **DATA** widens to the research universe (below), besides its book.
-- **GRID** (from the ladder) builds the fast grid engine. Its parity test against the
-  desk's engine on the golden data comes first (canon B2): it matches, or it is removed.
-- **RUNGS** (from the ladder) builds the rungs: a planted edge caught and a non-edge
-  rejected, luck correction counting every trial, in-sample and out-of-sample folds with
-  the worst fold reported, and plateaus over peaks (canon B6).
-
-No two lanes share a file. `manifest.toml` gives each lane its own heading over its
-modules, and `tests/guards/test_lanes.py` refuses a lane's branch that changes another's. A branch naming a lane the manifest does not know fails the check.
-
-**Driven.** Fifteen cases, in a copy whose main held the change. These were refused: rungs
-editing grid's module and its test, grid registering under rungs' heading, paper editing
-money's broker, money editing the lab, and the old ladder's branch. Rungs and paper each
-registering and writing their own module passed.
-
 ## 2026-11-13 — numpy, for the lab only
 
 **His ruling**, from options: "Allow numpy, research only (Recommended)". `numpy==2.1.3` is
@@ -725,35 +673,6 @@ hours: a market buy at the open; the resting stop placed, triggered, and cancell
 sale; a partial fill if the paper broker gives one; a rejection. Each real result is
 recorded beside the pretend broker's, and the pretend broker is fixed where they differ.
 A small matrix, not the old desk's 48 cells.
-
-## 2026-11-13 — Fable's figure is a share of Fable's own allowance: switch at 97%
-
-**The evidence.** From 17:37 to 20:08 every lane ran on Fable. The Fable window the plan
-reports (`seven_day_overage_included`) rose from 20% to 33%, 13 points, while the
-all-models week rose from 25% to 33%, 8 points. Were Fable's figure a share of the week,
-the week would have risen at least as much. So it is a share of Fable's own allowance
-(about half the week), and 100% means Fable is full. Switching to Opus at 45% would have
-thrown away more than half of the allowance his Fable resets give back.
-
-**His ruling**, in his own chat at 20:12 UK: "Please use all fable tokens and then flip to
-opus overnight. I can then reset fable in the morning around 8am". So:
-- the lanes stay on Fable until 97% of Fable's own allowance, or until Fable refuses a
-  session, then run on Opus;
-- no request to press the Fable reset before bed or overnight: at 21:45 the runner only
-  logs its forecast;
-- "press the Fable reset now" is sent by day only (08:00 to 22:00) at 95% or more, with the
-  week's reset more than 36 hours away; so a Fable that filled overnight is asked for at
-  08:00. The Fable figure is read every 15 minutes, so the lanes return to Fable as soon as
-  the reset shows;
-- the weekly 80% pause reads only the all-models window, and stands as ruled, at all
-  hours. Asked at 20:16 whether to run up to 95% of the week overnight instead, he answered
-  "Keep 80": an option he considered and declined. He accepts that the lanes may pause at
-  80% overnight until he presses the Fable reset at about 08:00.
-
-**Driven** in a scratch home: the lanes on Fable at 33% and 96%, on Opus at 97%, and on
-Fable when no figure is known; at 14:00, 94% asks nothing and 95% asks once; at 23:00 and
-03:00, 99% asks nothing; at 08:00, 99% asks once; at 21:45, Fable at 60% rising four points
-an hour and at 96% bring no request, only the forecast in the log.
 
 ## 2026-11-13 — the paper account is the old desk's
 
@@ -909,14 +828,9 @@ are the operator's sessions' decisions about the lanes.
 
 ## 2026-11-13 — every requirement of his spec has a home; 31 dropped, 11 added, 3 lines swapped
 
-**Found.** An independent trace on 13 November read all 226 rows of his spec, `DESK_REQUIREMENTS_V2`, against main:
-65 delivered or standing, 71 half delivered, 50 with nothing planned, 9 replaced, 31 not worth building (git keeps the detail).
+**Found.** Of the 226 rows of his spec 65 stood, 71 half, 50 had no plan, 9 were replaced, 31 not worth building (git keeps the detail).
 
-**Decided, first: every gap into the books, the kill switch first.** Each half-delivered or
-missing row is now a step in a lane's book or a phase in `docs/PLAN.md`, its ids beside it.
-The kill switch and its drill head the money lane's new steps, and the paper lane sends no
-order until it is drilled. The 65 standing rows are listed under "The requirements" in the
-plan. A guard, `tests/guards/test_requirements.py`, holds all 237 ids (the 226 and the 11
+**Decided, first: every gap into the books, the kill switch first.** A guard, `tests/guards/test_requirements.py`, holds all 237 ids (the 226 and the 11
 below) and fails the check when any id has no home: a step, the standing list, or this
 entry. His words: "All gaps into the lanes, kill switch first (Recommended)".
 
@@ -1206,11 +1120,6 @@ the runner sit behind one door so they can be swapped.
 
 ## 2026-11-14 — one merge train, and the check on GitHub split into parallel steps
 
-**Why.** At 11:05 eleven pull requests sat behind main. main merges only a change that is up
-to date, so each landing put every other one behind; the runner then re-ran the full check on
-this PC for each (about 9 minutes, ten at once), and those checks timed out. Nine changes
-landed between 08:00 and 11:00, against about six an hour before.
-
 **Decided.** The runner keeps one merge train: the oldest armed pull request that is not red,
 not in conflict and not being pushed to, brought up to date (main merged in, no local check),
 landed by auto-merge on GitHub's own check, then the next. On GitHub the check's steps run side
@@ -1218,11 +1127,6 @@ by side, `python check.py --only <step>`, the unit tests in three shares, and th
 `check`, the one main requires, is green only when every step passed. A run superseded by a
 newer push to the same branch gives way, except on main. Nothing is loosened: every step of
 the full check still runs on every change.
-
-**The guard, driven.** `tests/guards/test_workflow.py` holds the workflow to `check.py`. Eight
-planted breaks were each caught: a step dropped, a unit share dropped, `if: always()` dropped,
-the success test weakened, `fail-fast` dropped, `needs: step` dropped, a share that loses one
-file, and every share given the same files.
 
 ## 2026-11-14 — two databases, 1-minute hot data, and the reset kept for Monday
 
@@ -1462,12 +1366,14 @@ replaced so none is lived) is dated only on trading days of its lines' venues. T
 reads the rehearsal data, which `desk.venues` itself dates, so it is green today; it is
 the net for a line or world that drifts. A line on an unknown venue is already refused when
 the `Line` is built (`__post_init__`), so the test's break is a venue that loses its
-calendar. Each was driven against a planted break, then the break was removed:
+calendar. Each was driven red against a planted break; git keeps the two messages.
 
-- `CLOCKS["US"]` renamed "XX": "lines on a venue with no calendar in desk.venues (holidays
-  and hours): ['AAPL', 'TSLA', 'NVDA', 'SPCX', 'MSTR', 'AMD', 'MU', 'SPY', 'QQQ']".
-- `simcity._market` made to date its sixth bar 25 December: "world 0: L01 is dated
-  2024-12-25, which is no LSE session" (and every line after it).
+### 2027-01-01 - the gold dip's published figure waits (RB-1119)
+
+Found, not fixed: the held GC=F bars are 31 days off the US share calendar from 2000-08-30 to the
+end of 2024 (27 sessions with no bar, the first 2000-11-24, and 4 bars on no session), so the
+count refuses them, and the figure on file would turn every `bollinger_pullback` verdict into an
+error. It stays off file until gold's own trading days are held.
 
 ## 15 Nov - R-RUNNER-100: the author's figure is handed to the folds
 
@@ -2446,17 +2352,6 @@ on the 10 SimCity incident boxes planted in MONEY's book on desk/simcity.py,
 desk/simcity_incidents.py and tests/unit/test_simcity_incidents.py (15, 15 and 16 boxes against
 10 slots). A file named by a glob counts once per box for every tracked file it matches.
 
-## 28 Nov - rungs-rows-as-rules ticked; deleting the twins stays R-RUNNER-127 (coordinator 281)
-B4 asked for the rows proven identical, then the 19 `desk/eponymous_*.py` files deleted. Its check
-passes on main, but the files are still there: they are MONEY's, the zoo's daily rules import 11 of them,
-and the ladder's EPON set, promotion and the rulebook find their rules by them (1,623 lines, 925 of tests).
-Sessions handed the box ended empty (patterns 12, 22). Options: (a) widen the claim to the 19 files:
-refused by the 27 Nov ruling above (a lane box names only its lane's files) and still short of their
-readers; (b) carve one deletion box: the same refusal, plus a claim of hub files (G30); (c) tick B4
-for the half its lane can do, and leave the deletion to the builder's request R-RUNNER-127 that
-STATUS already names: chosen. Deleting code is not deleting data (git keeps it), so no hard line
-waits; it waits on the readers moving to the rows, after EPON's re-run.
-
 ## 28 Nov - desk/running.py split along its rounds (his 07:4x (g) and 15:1x "do it now", O79)
 MONEY ended money-small and money-time-gaps BLOCKED on PAPER's step file and its tests (15:10), and
 money-round-cap, R-MONEY-76 (zoo-own-side) and the resend all live in the step's rounds. Options: (a)
@@ -2596,19 +2491,6 @@ underlying, and the facts would have a second home); (c) `desk/lines.STUDIED`, t
 lines, never traded, as WATCHED is; chosen. `lab/universe.WATCHLIST` holds his 22 in his order,
 each the master's or the list's own line, outside UNIVERSE so no study widens. Noted: BlackRock's
 UK page says one line of the Consumer Discretionary fund delists on 15 Dec 2026, not which (ICDU?).
-
-## 29 Nov - the unit tests in eight measured shares (TEST SPEED builder 1, his 13:2x "making the tests take seconds")
-**Why:** GitHub's whole check waited on its heaviest unit share: on run 46270255699 the five shares held
-124, 243, 241, 183 and 346 s of tests (each job adds ~15 s), because the 27 Nov table had gone stale (the
-pool's 459 s was 124 s, the noise kit's 340 s was 110 s). **Change:** `check.SECONDS` and the test's
-`MEASURED` re-measured from that run (draft #2668, `--durations=0`, every file at 10 s or more), and eight
-shares instead of five; runners cost no tokens. The balance test (no share over 1.25x the mean) is kept as
-it was and now judges eight shares; it was seen red on the old table (share 6 at 201 s, mean 134 s).
-**Seconds (predicted from the run):** heaviest share 346 s -> 159 s (`test_lab_ladder.py` alone; seven at
-134 s). **Measured** on this PR's run 46273234024: whole check 486 s -> 263 s wall (heaviest share
-259 s; runners vary ~1.5x on one file). The noise kit's seeds stay as they are (his order's item 3: fewer only
-if a test proves its power unchanged): at 110 s it sits under `test_lab_ladder.py`'s 159 s, so fewer seeds
-would save GitHub no time and would put its two-in-a-hundred false-pass bound at risk for nothing.
 
 ## 29 Nov - the plateau rung's variants are no trial (RUNGS builder 6, O95 I8)
 The box asked for the plateau's variants to be entered as trials before they run. Read first: all 20
@@ -2937,11 +2819,8 @@ switch pulled at 15:25 stays on until released; the code never releases it for i
 
 ## 2026-12-03 — conformance beside the zoo: route (c) built in the claim, BLOCKED by blind review; route (b) is the way (R-PAPER-50)
 
-**Options.** (c) as carded: the run's door sees the desk's holding as shares (a `Share` apart that subtracts the
-desk's shares and drops the desk's and zoo's orders), a held line is traded beside it, a desk or zoo order that is
-no stop bars only its own line. Built and green (the run traded VUAG beside a desk holding it; a contract test through
-`placing.on`, `paper.read` and `clearance.differences` saw only the run's 18 of 23 shares). (b) a line the zoo never takes,
-carded to its owner.
+**Options.** (c) as carded: the run's door leaves the desk's shares out and trades a held line beside them; built and
+green. (b) a line the zoo never takes.
 
 **Decided: (c) is not landed; (b) is the route** (his "always go with recommended"; blind review, Fable, of 0e4b5e0e, BLOCK):
 1. A run that fails on a held line leaves the broker at desk + run shares against the run's own book: `tape.share` names
@@ -2958,9 +2837,7 @@ So the desk's shares and stops cannot be kept untouched from inside `conformance
 `reports.py`: both sides of one line share one account, one stop sizing and one open-order rule that live in
 `placing`. Nothing landed.
 
-**Next.** Route (b): the run trades a line the zoo never takes. Card for the zoo's owner (MONEY): the zoo's lines as one
-typed list the run reads, never a hand list in conformance (pattern 8); until it exists a market whose every plain line
-the zoo holds ends the run NOTHING-DONE with that reason in words, never a failed run.
+**Next.** Settled by 2026-12-04 below: (b) is closed, and (c) waits for the zoo's return.
 
 ## 2026-12-04 - MONEY: the zoo's stops measured (money-zoo-stops, step 1)
 
@@ -3249,7 +3126,7 @@ Check: tests/unit/test_lab_verdict.py::test_a_one_window_edge_is_a_weak_the_scor
 
 ## 2026-12-08 - The backtest's day sells the thirds and trails as the rounds do; the golden re-pinned (MONEY, money-thirds-backtest)
 Canon B2: `day.run` now hands `restop.move` what the rounds hand it: the bars before the day (the rounds' saved bars), the room, the day's one list of answers (the order cap) and the session decided on, so a desk holding sells a third at +1R and +2R, its rest's stop raised to the buy price, and its stop trails the chandelier, in the backtest as on paper. As each venue's round does (`bar_rounds._fit`), the day hands restop each venue's lines whose last bar is its session before the day (`day_parts._due`), dated that venue's own session: a line with no bar of that session sells no third on an old close (blind review). Each third's answer goes on the day's morning list (`day_send._answer`), so a third the broker refuses is named that day, as SimCity promises of every order; the rounds do not yet (found, not fixed: `restop.move` does not know the trading day). Three things the wiring met, each fixed at its source: (1) the trail is the high less 3 x ATR(22)/22, a 28-digit figure the pretend broker filled at, so a round trip's kept gross rounded apart from its parts; paper floors a moved stop onto its tick (`placing_parts.moved`), so `restop.chandelier` now floors the trail onto the store's one price grid (`bars_form.PLACES`, a ten-thousandth, downwards: never a looser stop by more than that). (2) SimCity's census pinned `put_stop_back` to the hand-cancelled stop by seed luck: world 7's one such stop drew the one-in-eight "forgotten" branch once the thirds moved its draws. Chosen: a world's first stop cancelled by hand is always put back (if its shares are still held), so every world that loses a stop lives its putting back; one in FORGOTTEN after that is still forgotten, the draws unchanged. (3) The fills replay's tests restated on what the ledger now holds: every buy's stop is raised, so the planted wrong stop is judged against its first (fill less R).
-Golden run re-pinned (canon B5, the desk approves, his 22 Nov): the same 310 days; fills 30 to 52, round trips 15 to 31, profit 255.52 to -98.60 pounds, costs 206.88 to 330.23, the market's 783.73 unchanged. Why: the thirds sell 3 of every 9 shares at +1R and +2R and the trail and breakeven stop sell the rest sooner, so each holding is more trades and more fees, and the big winners that paid the fixture's months are cut short (measured outside the tree: the trail alone 40 fills and 193.37; the thirds alone 40 fills and 69.48). The fixture's figure, never evidence of an edge; it says the thirds and trail as built lose on these months, which is the ladder's to judge, not this box's.
+Golden run re-pinned (canon B5): fills 30 to 52, round trips 15 to 31, profit 255.52 to -98.60 pounds, costs 206.88 to 330.23. Why: the thirds and the trail sell sooner, so more trades, more fees and the big winners cut short. The fixture's figure, never evidence of an edge.
 Check: tests/unit/test_day.py::test_a_backtest_day_sells_a_third_at_1r_as_the_round_does
 ## 2026-12-08 - The build's best setup is four FLOW numbers and six working rules, written into the rulebooks (his words, chat 507, O377)
 His words (Tue 8 Dec 07:2x, to chat 507): "resolve all the recurring issues we have with the builds and lanes and runners ... design a best in class environment. You must then update the relevant md files to remember this optimal setup and process." Earlier: "fix at root, never patch; avoid doom loops, sprawl and bloat" and "yes to all your recommendations". Found overnight (O357-O376): lanes short of startable cards (2 READY in six lanes, 67 held), slots idle behind one claim, 15 runner restarts in 12 h (7 for notes alone) throwing away a third of the blind reviews, returned PRs waiting 7 and 11 h, 11 holds written by hand, orders lost with seats that fill in an hour.
@@ -3260,7 +3137,6 @@ Check: tests/guards/test_guards.py::test_each_limit_has_one_home
 Check: drive: drive_flow
 ## 2026-12-08 - Not enough cards: an open box never gains a prose remainder (ops, his 06:4x)
 His words (8 Dec 06:4x): "we keep having the issue of not enough cards. Fix this at root"; 07:0x: "fix at root and not patch or workaround ... avoid doom loops and sprawl and bloat." Measured (the runner's ready.json, 06:10): 74 boxes open, 0 READY in all six lanes, 69 named unstartable. PLAN alone calls 40 of them free: the holds live in the runner, where no card changes. Options: (a) a floor on each lane's free boxes in the check: refused, it turns the runner's own tick pull requests red when a lane runs low (pattern 20); (b) every open box's check must fail in the tree: refused, a session cannot tick in its own claim, so every landing would go red; (c) chosen, the part this repository produces: the runner hands a box out only while its check fails and ticks it only when its note says nothing remains, so work written as `Remains:` in a box is no card: once the box's check passes it is neither handed out nor ticked (money-time-gaps, 163 set-aside lines; rungs-faults-not-answers shut since 28 Nov with two boxes after it). The plan holds 82 such remainders today (23 open boxes say one); the count over the whole plan may fall, never rise, so a box may still be unticked with its remainder: what remains is its own box with its own failing check, which is a card. The runner's part is O371: its briefs told sessions to write `Remains:`, which this guard refuses on a new line, and a set-aside box that named its own lane's file waits for a seat instead of being widened.
-Driven (A7): `Remains: the measured ramp` planted in the open box data-ibkr-streams: "rise from 82 on main to 83", the planted line named; removed, green (a first draft whose pattern was mistyped stayed green on the plant, and was caught by it). Unticking the ticked money-loss-words (it says Remains:) stays green; a second `Remains:` in a box already saying one is red.
 Check: tests/guards/test_ratchets.py::test_the_plans_prose_remainders_never_rise
 
 ## 2026-12-08 - CPCV reports stretch consistency, never a probability of overfitting (RUNGS, rungs-cpcv-honest)
@@ -3381,10 +3257,6 @@ Check: tests/guards/test_workflow.py::test_a_changed_doc_runs_every_unit_test_th
 ## 2026-12-11 — The runner restarts as soon as new code is swept green (his "Drop the daily cap")
 His words, Fri 11 Dec, to seat #859: "Drop the daily cap", then "why keep the once-an-hour spacing? i told you to chain work to avoid any unecessary pauses." Why: in the build-out each runner fix waited for midnight once four restarts were spent (11 Dec, the hourly rebuild 4ce603c). Kept, none of them a time: a restart only onto new code whose full sweep is green, never twice onto one commit, never with a step half done. Built in the runner by #858, rounds.refuse_restart.
 Check: drive: drive_restart
-
-## 2026-12-12 — Seven carding notes of 11 and 12 Dec, in one
-His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified"; 16:5x, to "I'd do 1-3 first" (the ladder's speed cards): "yes"; 17:4x: "elite desk recommendations to fix in code, in gates, in goals, in loops". Each raised max_open_plan_boxes for a red record (eight on 11 Dec; the ceiling is 20 since 17 Dec); and, 12 Dec, 19 -> 23: two ladder cards read as "plainly over one session" cut in three each.
-Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 
 ## 2026-12-12 — the lab's room rises, and the Monte Carlo rung stays
 His words, Sat 12 Dec 2026 08:4x, of lab/ standing 10 lines under its 20,500: "increase the limit." lab_lines 20,500 -> 22,500 in
@@ -3507,13 +3379,6 @@ Check: drive: drive_stackchain
 Check: gate: rungs-judge-rates-on-their-full-samples
 Open debt: the other drives (R24) are not yet built.
 
-His words, 20 Dec 2026: "raise to 30,000 lines in this time of development." (O584, BUDGET.json lab_lines 27,000 -> 30,000)
-
-## 2026-12-21 - A paper trial by a strategy's own merit gets a one-share ticket (RB-382)
-His words, 21 Dec 2026, typed to the runner seat #987: "yes, loosen the luck rung to the per-strategy mark with a paper trial tier, as in RB-382". RB-382's terms: a strategy whose luck figure clears its own mark (3.16) and fails only the mark raised by how many rules were tried trades one share a line, a machinery test like the zoo, never one survival or the walk refused.
-Options: every PAPER TRIAL (from a figure of 2, the walk's and survival's near misses with it), or luck's alone from its own mark. The second is what he approved. No mark or verdict moves; a trial is no graduate and counts for no A-GATE. A pass and a trial alike now need an answer of the ladder as it is, counted, and neither gets a ticket under a halt or a NO-GO pre-flight.
-Check: tests/unit/test_lab_judge_trial.py::test_any_other_answer_gets_no_ticket
-
 ## 2026-12-21 - A judged strategy's ticket goes down the desk's own order path (RB-388)
 His words, 21 Dec 2026, typed to the runner seat #987: "i expect a list of strategies that i can paper trade by tomorrow morning". Options: a new sender (a second road to the broker, refused), the desk's own side at its full size, or the incubation's side and limits (two lines open, 250 pounds each). The third is built, one share a line even for a pass; the desk buys the London twin of each US fund, on lines it trades already. The 1% liquidity limit, asked until now only when a buy was sized, is asked of every trading round's buy at the gate.
 Check: tests/unit/test_tickets_door.py::test_a_ticket_reaches_the_paper_account_whole_as_one_share_under_its_stop
@@ -3544,11 +3409,6 @@ Options: 5 points alone (a tenth-size line could grow by half untrimmed, and the
 With it, idle money earns the cash fund's gain on no more than the account truly has idle, since a line may now stand over its ask.
 Check: tests/unit/test_lab_judge_book.py::test_a_small_drift_is_never_traded_and_one_past_the_band_is_trimmed_once
 Check: tests/unit/test_lab_judge_book.py::test_simply_holding_is_banded_as_any_strategy_in_dollars_and_in_pounds
-
-## 2026-12-22 - Up to 2 of 200 market-riders may pass the count; no edge stays at none (RB-457, RB-471)
-His words, 22 Dec 2026, typed to chat seat #992: "Yes to all recommendations". They answered that morning's report, which recommended: "allow up to 2 in 200 market-riders, no-edge stays at 0".
-Measured on the banded book, seeds 0-199: ride 1, no edge 0. Without the daily fees a ride beats the market rung's 2.0 by luck about once in 100, so a third ride, RED, will still come up by chance in about a third of counts. The ride's band is 0 to 2, passed and on trial alike; no other band, mark or seed moves.
-Check: tests/unit/test_lab_judge_rates.py::test_one_ride_or_one_no_edge_book_passing_real_money_is_red
 
 ## 2026-12-22 - One book of requirements, docs/NORTH_STAR.md; every other list is history (RB-574)
 His words, 22 Dec 2026, typed to chat seat #1001: "can we consolidate this list once and for all ? collate it all into the current repo and archive the rest?" And, the draft before him, about 13:12: "i agree to the requirements." So the fixed document set gains this one file (ALLOWED_DOCS).
@@ -3615,13 +3475,6 @@ Check: tests/unit/test_lab_ladder_sets.py::test_the_old_ladders_retired_sets_are
 No job ran them. chain's range tests moved to the rulebook's. Lost: set 1's table on each rule's declared lines (the board judges each by name), VAR's register, the rehearsal. `set1.jsonl` has no pooled row, so no graduate rested on it.
 Check: tests/unit/test_lab_ladder_sets.py::test_the_old_ladders_retired_sets_are_offered_by_no_door
 
-## 2026-12-24 - The ladder's bands are frozen again at the lower costs; the paper mark stays (O757)
-The one cost table let more books on to paper, so a recount missed one band by 2 (147, band 118-145). Shown two options, the 28 to 39 of 400 no-edge fakes on paper, that this breaks his 22 Dec condition, and that a second test let in about 16 in 100, he typed: "i keep asking you to make your own decisions ... i am not the expert". He did not name a range; the desk chose. (a) today's paper mark, new bands; (b) paper asks 2.25 errors of luck: 2 fakes of 400, but 134 true 0.4 edges against 287. **(a)**: paper costs nothing, and no fake of 600 reached real money, whose door is unchanged. "Make paper harder" reverses it.
-Check: tests/unit/test_lab_judge_rates.py::test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_size
-
-## 2026-12-24: two desk modules deleted
-`desk/tiers.py` and `desk/events.py` are gone; nothing called them. Lost: the A/B/C data tiers, and the one view of a line's bank-decision and earnings day. The calendar and earnings data stay.
-
 ## 2026-12-22 - One file per card (O637)
 His words: "yes, one file per card, no cap on the total".
 Check: tests/guards/test_plan_cards.py::test_each_card_file_is_one_box_of_its_lane
@@ -3653,3 +3506,83 @@ Check: tests/unit/test_command_preflight_died.py::test_a_red_simcity_night_is_to
 ## 2026-12-27 - A plan edit landing on main skips the unit tests that do not read it
 His words, 27 Dec: "yes", to 'May plan-only edits landing on main skip the tests that don't read the plan?' Measured from main's last green commit, so unproven code still brings every test. About 50 machine-minutes a landing become 10.
 Check: tests/unit/test_check.py::test_a_landing_of_docs_alone_since_mains_last_green_check_runs_their_readers_alone, seen failing first.
+
+## 2026-12-27 - Candidates are listed by the false discovery count (O835, RB-1057)
+His words, 27 Dec about 15:40, to "should picking candidates use the fairer way of counting tries, with the strictest count kept for real money?": "yes". The picks open no door. The strictest count ended on 28 Dec (O860).
+Check: tests/unit/test_lab_judge_results.py::test_the_table_picks_candidates_by_the_false_discovery_count_and_passes_none_by_it
+## 2026-12-27 - Too good on the days it is held bars real money, never paper (RB-1118)
+The coordinating seat, on two blind readings. A planted bug held 3 days in 100 (a Sharpe of 5 on them) and a true yearly 1.0 held as seldom read the same: no figure of the days parts them. Options: stop both everywhere (shut paper to true edges held seldom); stop neither (main, which gave both real money); bar both from real money alone until paper has shown the fills. The third is built. Paper's door is as it was: a yearly Sharpe over 2 is refused there. A few rare-day bugs can still reach real money: with all else passed 11 of 40 (main: 40); and of 40 at 3.3 held 10% of days in blocks the stop missed 18, 2 of them past costs, market and years. A second holding of 20% hides the bug; a true 1.0 held one day in ten is barred 7 times in 40. A lower mark would bar more. Room: 21 Dec's own-merit ticket (RB-382), ended by O723.
+Check: tests/unit/test_lab_judge_own_book.py::test_too_good_on_the_days_it_is_held_bars_real_money_alone
+
+## 2026-12-28 - Real money asks one fixed bar of 3.0; tries count for nothing (O860)
+His words, 28 Dec 2026: "can we not have this rule. if a strategy can beat buy and hold then it should pass. the fact that i have tested it many times should not be a factor in this setup." To 'Strategies with no skill must still fail': "i agree."
+Looser, by that ruling: the market's bar rose with each idea on file, 3.97, now 3.0; a card's own earlier runs shut paper and real money (RB-923), now nothing; the walk's mark rose above 63 settings, now 3.16. Tighter: chance votes for real money (RB-1092).
+Counted on GitHub at 3.0, seeds 3000-3599, of 600: a true 1.0 passes 542, 0.7 278, 0.4 32; no skill, no skill in a rising fund and rides 0. About 3 of 2,007 with no skill or costs would pass. Real money's bands, of 200, two spreads either side: 1.0 172-190 (was 118-146), 0.7 78-107 (18-39), 0.4 4-18 (0-6), none 0, ride 0. Paper's stand (O757). Known: the best of many settings can pass by luck; the neighbours guard is to come.
+Check: tests/unit/test_lab_judge_catalogue_tries.py::test_real_money_asks_one_fixed_bar_and_just_under_it_fails_whatever_was_tried, and tests/unit/test_lab_judge_rates.py::test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_size
+
+## 2026-12-28 - lab/ may hold 41,000 lines, for the rung mends (RB-1118)
+His words, 28 Dec 2026, about 04:36 UK, typed to the chat seat: "Yes to ladder changes. I told you to go with your recommendations". Put to him minutes before, recommended yes: `lab_lines` of phase 3-money-paper in BUDGET.json, 40,000 -> 41,000. No other limit moves.
+Check: tests/guards/test_guards.py::test_the_tree_is_inside_this_phases_ceiling
+
+## 2026-12-27 - GitHub runs only the unit tests a change can alter
+His words, 27 Dec, typed in chat: "GitHub still runs all 3,553 every time"......we must stop this functionality asap." And: "can any re-work only test the updates and not re-run the whole list of tests because most will have not changed? i.e. only test what was touched?"
+A pull request and a train's batch run the unit test files that can read what they change (`check.affected`), on as many machines as those need. Format, lint, types, guards and scenes run every time. Main still runs every test after each landing, so a wrong choice is red there and undone. What the choice does not know (a setting, the workflow, check.py, a conftest.py, a table with no reader found) brings every test; a loader or a listing it cannot follow reads its whole package or folder. `lab/cell.py` walks the lab's code as it loads, only to key kept results: that one walk brings no test.
+Check: tests/unit/test_check_affected.py::test_a_change_brings_every_test_that_can_read_it_and_no_other, seen failing first, and tests/guards/test_workflow.py::test_the_required_check_is_green_only_when_every_step_is.
+The 24 real reds of 26 and 27 Dec replayed, each pull request with the test files run of about 480: #7533 174, #7536 384, #7549 175, #7573 54, #7588 32 NOT CHOSEN, #7601 358, #7614 357, #7631 89, #7667 359, #7666 55, #7718 432, #7736 432, #7736 433, #7771 433, #7773 433, #7783 98, #7736 433, #7736 433, #7848 434, #7877 364, #7941 35, #7959 368, #7961 181, #7982 490. 23 chosen. #7588 was a test racing a 3 second sleep on a full machine (mended by 738975cf4); it never opens the changed lab/grind.py. Seat #1112 let 23 of 24 stand.
+Room: the 29 Nov entry "the unit tests in eight measured shares" is removed: its table by hand is long gone, and test_check.py holds the shares even. Git keeps it, and the 14 Nov train entry's reasons and planted breaks.
+
+## 2026-12-27 - twenty lines on paper, ten ladder trials
+His words, 27 Dec, to 'raising the desk's paper limit from 5 to 20 holdings': "ok", and "i am happy with a limit of 100 if it helps us mitigate bugs and make a robust desk". On paper only; each line stays at most a fifth of the capital, and open risk, the market cap, the loss limits and real money's five are unchanged.
+Golden run, twenty lines for five: 92 fills (68), 56 trips (42), profit 2,704.84 (1,309.92), costs 438.28 (301.31). The one send holds any broker but the paper ones to five (`book._lines_held`).
+Check: gate: money-paper-holds-twenty-lines-and-ten-trials
+## 2026-12-27 - The ladder's proof leaves the landing check where a change cannot affect the rungs
+His words, 27 Dec 13:47: "There's a clear cause: one test share, unit 1 of 16, takes 6 to 7.5 minutes while the others take about 3".....remove or swap it out. A change still proves, before it lands, every rung it can affect; the others' proofs are read back once main has kept them. No rung, mark, market or test is dropped.
+Check: tests/guards/test_workflow.py::test_kept_rung_proofs_are_only_ever_of_the_same_code, seen failing first.
+
+## 2026-12-27 - On paper the morning pre-flight warns and never halts (O848)
+His words, 27 Dec 2026, typed in chat to "Trading halt from 25 December still on": "nothing should halt trading. use strategies to trade to allow us to soak/smoke test the desk."
+Options: (a) lift this halt by hand: the next red calls another; (b) no automatic halt on paper at all; (c) the pre-flight's six reds warn, each by name in its line, on the record and to his phone, and its own standing halt is lifted. **(c)**: the others (the crash watch, a gapped stop, a book not the broker's) are trading emergencies, unchanged.
+It replaces "What still halts" in this day's SimCity entry. Unchanged: his halt, the kill switch, every limit of the one risk gate, the drawdown lines, the refusal of a live account. At any door but the desk's own paper one (`command.on_paper`) each red halts as before.
+While the price check is red a buy of a line it names, or one priced over a tenth under a known live price, is refused that day (`desk/doubt.py`). Left open: an unnamed line with a too-low price and no live price still trades on paper.
+Room: the 13 Nov entry "auto-merge: a green pull request lands with no one present" is removed, superseded by "one merge train" of 14 Nov. Git keeps it.
+Check: tests/unit/test_command_preflight_warns.py::test_on_paper_a_red_check_is_told_by_name_and_halts_no_buying, seen failing first, and ::test_at_any_door_but_the_paper_one_the_same_red_halts_buying.
+
+## 2026-12-28 - Any free data source is approved, beside its record
+His words, 28 Dec 2026, asked about sec.gov, ishares.com, cftc.gov and Ken French's library: "i approve all of them. any free tier data source is approved. remember this."
+A later change adds a host to `SOURCES` (tests/guards/test_guards.py) with its record: what it gives, no sign-up, no key, robots file and terms that allow a program, the rate asked, the day looked at. An exact name only. A desk/ or lab/ file that names one may ask only by `urlopen` or `Request`, called by those names with one address, a timeout, a literal GET and a literal User-Agent: a body, another verb, any other header, an alias or another network module in that file is red. A request built in a file that does not name the site is not seen. A source that needs a key, or refuses programs, does not join this way.
+Looked at that day. On: www.cftc.gov, mba.tuck.dartmouth.edu, and, naming a contact, data.sec.gov and www.sec.gov. Off: www.ishares.com, whose terms (BlackRock's, which it links) refuse "any robot, spider" without permission.
+The SEC contact the operator gave, for the SEC alone, stays in the data folder, never here; only `desk/sec.py` names those sites. Check: tests/guards/test_sec_door.py.
+Room: the 13 Nov entry on Fable's figure and its 97% switch, the runner's own matter and since overtaken, is removed. Git keeps it.
+Check: tests/guards/test_guards.py::test_a_free_source_is_listed_only_beside_its_whole_record
+
+His words, Mon 28 Dec 2026: "increase to 50,000 in this time of development.", on the lab ceiling (`phases:3-money-paper:lab_lines`, 41,000 to 50,000), answering the chat seat: "Your strategy code is full again at 41,000 lines".
+
+## The open-card cap is 90 (Tue 29 Dec 2026)
+
+His words, 29 Dec 2026: "Raise cap of open cards as necessary" (O880), on `max_open_plan_boxes`: 50 to 90, AHEAD 10 to 18 a running lane; then 108, 18 for a sixth, LIBRARY (O898). The 25 unmerged limit is unchanged.
+Check: tests/guards/test_ratchets.py::test_the_open_box_ceiling_never_falls_below_his_cap
+
+## 2026-12-29 - The four-line holding is invested in full, with no borrowing
+His words, 29 Dec 2026, typed in chat: "yes, invest the four-asset holding fully on paper, no borrowing", and to the recommendations beside it: "YES TO ALL. I trust your recommendations."
+On paper, this holding alone: its own buys leave the open-risk cap (3 in 100), which held it to about 30 in 100 of the pot, and the fifth a line, since equal risk puts some lines well over a fifth. Every other limit and every other buy is unchanged; its stops and the quarter-fall sale of the whole book stay. The 0.90 correlation limit stays. His words, 29 Dec: "sell the paper IITU so the holding can buy VUAG": sold that day, parked. The BALANCED switch is not placed until money-four-line-holding-is-bought-in-full is on main: a line bought small is not asked for again before the month end.
+Also: month-end changes within 2 in 100 of the pot are not traded; no fixed swing is forced on the whole book; pysystemtrade (GPL-3.0) is read for ideas, never copied into this public repository; broker and PC stay.
+Room: the 28 Nov tick note on rungs-rows-as-rules is removed; git keeps it.
+Check: gate: money-four-line-holding-is-bought-in-full
+
+His words, 30 Dec: "increase to 45,000": product_lines 40000 -> 45000 (3-money-paper). Room: the 8 Dec drive note on the measured ramp is removed; git keeps it.
+
+## 2026-12-31 - No session started by a count or a clock; done is read where it lands
+Review of 31 Dec (orders O919, O920). His words, 31 Dec 13:55: "when the review is complete, please start building the desk". No session is started by a count or a clock; a fix carries a number, a target, a reading date and an undo rule; done is read where it lands; no desk-wide review before 14 Jan.
+Options: change nothing; keep the lanes and add seven rules; stop building for ten days; two builders, a frozen machine and one page (chosen). Reason: registers/fable-review-2026-12-31.md in the notes, step 5.
+Also checked by the runner's `state/card-writers.hold`, read by cardsagent, and the notes' `hooks/guard.py`.
+Room: the 13 Nov entry "five lanes, and phase 3 begins" is removed, superseded by the later lane rulings; git keeps it.
+Check: tests/guards/test_guards.py::test_every_rule_names_a_check_that_exists
+Check: drive: drive_cardsupply
+
+## 2027-01-01 - The 15 Dec stall scenes go red without the mend of #5754 (RB-903)
+Run on main at 9db474178 and again at dc52628c8, on a scratch copy never committed, with the mend out of the order tests' booking step (`conformance_parts.booked`: shares with no sell stop over them skipped even when the run's own fills account for them). Both timed-out buy tests failed, the order tests' own book left empty: "AssertionError: assert {} == {'AAPL': 486}" and "AssertionError: assert {} == {'NVDA': 486}". With the mend in, both pass. Parked words: `running.LINES_PARKED` messages only.
+Check: tests/unit/test_rehearse_stalls.py::test_shares_a_timed_out_order_test_left_unbooked_go_to_its_own_book_never_the_desks
+
+## 2027-01-01 - The five keep every share and their first stop (RB-1100)
+Golden run re-pinned: 92 fills to 12, 56 trips to 6, profit 2,704.84 to 260.62, costs 438.28 to 64.42. Why: a first stop never raised keeps its whole risk counted, so the 3% open-risk cap refuses most second lines. No limit moves.
+Check: tests/unit/test_restop_five.py::test_a_buy_of_each_of_the_five_keeps_every_share_and_its_first_stop_as_it_rises

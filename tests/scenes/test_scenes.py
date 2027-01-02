@@ -171,6 +171,7 @@ def test_scene_5_the_position_is_closed(tmp_path: Path) -> None:
     for on in sorted({bar.day for bars in CLEAN.values() for bar in bars})[1:]:
         broker.open(on)
         day.trade(tmp_path, before(CLEAN, on), broker, SETTINGS, on, RATES)
+        day.publish(tmp_path, MARKET, broker, SETTINGS, on)
 
     trips = book.round_trips(tmp_path, LINES)
     assert any(
@@ -218,7 +219,13 @@ def test_scene_6_the_book_is_the_brokers(tmp_path: Path) -> None:
     assert last.profit is None, "a mismatched day was reported as a plain number"
 
 
-def test_scene_7_a_day_that_counts_and_the_same_day_replayed(tmp_path: Path) -> None:
+def test_scene_7_a_day_that_counts_and_the_same_day_replayed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    #: the five's rules under names outside the five, so every cost line is charged on buys
+    #: that trail and sell in thirds
+    twins = {f"twin_{n}": rule for n, rule in strategy.STRATEGIES.items()}
+    monkeypatch.setattr(strategy, "STRATEGIES", twins)
     broker = Pretend(MARKET, {})
     records = _run_days(tmp_path, broker, SESSIONS[1:])
 
@@ -264,4 +271,6 @@ def test_golden_run_replays_the_fourteen_months_to_the_penny(tmp_path: Path) -> 
     #: money-heat-cap: 3% open risk held the Feb-Jun 2025 fall to 8 losers, under the fall halt
     #: money-five-buys-no-added-trend-gate: the five buy under a falling index, three fills more
     #: 24 Dec, one cost table by type of line: the same trades, 92.88 pounds less in costs
-    assert golden == (310, 68, 42, Decimal("1309.92"), Decimal("301.31"), Decimal("783.73"))
+    #: his 27 Dec, twenty lines on paper (was five): 24 fills more, 14 round trips more
+    #: RB-1100: the five's stops are never raised, so the 3% cap refuses most second lines
+    assert golden == (310, 12, 6, Decimal("260.62"), Decimal("64.42"), Decimal("783.73"))

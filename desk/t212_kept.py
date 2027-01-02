@@ -4,10 +4,12 @@ and the holding is begun again. No broker, no clock and no file is asked here.""
 
 from __future__ import annotations
 
+import re
 from dataclasses import fields, is_dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
+from pathlib import Path
 from types import NoneType
 from typing import Any, get_args, get_origin, get_type_hints
 
@@ -41,7 +43,9 @@ def _read(kind: Any, kept: Any) -> Any:
         parts = [options[0]] * len(kept) if options[-1] is Ellipsis else options
         return tuple(_read(part, one) for part, one in zip(parts, kept, strict=True))
     if is_dataclass(kind):
-        hints, made = get_type_hints(kind), {f.name: kept[f.name] for f in fields(kind)}
+        #: a row kept before RB-1147 has no `hit`: none, not a mind to refuse
+        named = [f.name for f in fields(kind) if f.name != "hit" or f.name in kept]
+        hints, made = get_type_hints(kind), {name: kept[name] for name in named}
         whole: Any = kind
         return whole(**{name: _read(hints[name], one) for name, one in made.items()})
     return _plain(kind, kept)
@@ -61,3 +65,21 @@ def _plain(kind: Any, kept: Any) -> Any:
     if type(kept) is not kind:
         raise ValueError(f"{kept!r} is no {kind.__name__}")
     return kept
+
+
+def public_leaks(lines: list[str], kept: dict[str, int]) -> list[str]:
+    """The changed lines naming a kept fund code, or a kept share count beside 'share'."""
+    counts = [re.compile(rf"\b{n}\s+shares?\b", re.I) for n in kept.values()]
+    return [x for x in lines if any(code in x for code in kept) or any(c.search(x) for c in counts)]
+
+
+if __name__ == "__main__":
+    import json
+    import sys
+
+    _held = json.loads(Path(sys.argv[1]).read_text())  # bounded: his short list
+    _diff = sys.stdin.read().splitlines()  # bounded: one diff
+    _added = [x[1:] for x in _diff if x.startswith("+")]
+    _found = public_leaks(_added, _held)
+    sys.stderr.write("\n".join(_found))
+    sys.exit(1 if _found else 0)

@@ -1,0 +1,13 @@
+- [x] **A close at a fifty-day low becomes ladder rows for a falling market: the inverse fund held ten sessions** Part of RB-1033 (root-blocker row 1033 (RB-1033)). The page is outside this repository, so all a builder needs is here. Called by: lab.card_rows
+  Must be true: our fund form of the selling side of the trading range break of Brock, Lakonishok and LeBaron (working paper, 1991), who studied the Dow: a sell when the price passes the lowest close of the last 50 days, held ten days, signals inside them blocked. Here the signal is read on one fund and its plain inverse fund is bought: SH on SPY's signal, TBF, the inverse of long Treasuries, on TLT's. A close at or under the lowest of the 50 closes before it buys at the next open; the tenth close held sells at the next open; a signal while held, the tenth day's in, is lost. Chosen 28 Dec 2026, before any test of returns: 50 days, the shortest of the author's three lengths, for the most trades to judge by; no 1 per cent band, his plain form; inverse funds, for the desk sells nothing short; shares and long bonds, for the desk has few rows that gain when either falls. A close equal to the low counts, for the part on main reads it so. Prices with dividends in, no stop. Parts on main: close_at_channel_low with n 50, held_since_lower_high with n 10. Each variant says inverse fund. Measured 28 Dec: the board will not judge SH yet, for three of its opens in the store stand not on the scale of its closes; the other rows it can judge. Named our form, never the author's rule. Each number and part is pinned by a case, and no result is read; a seat freezes the rows later.
+  The page breakout/g2047-brock-trading-range-break-10-day-hold.md, its digest adb787dafc95d9461235dab15bd85dd7e98c6fb1e190e1a323a4bea1b1d87ce3.
+  It needs no new part: this card writes the rows and the test alone.
+  Seen failing: 29 Dec 2026, on main: no row of this page exists.
+  Measured on main: 0 of its rows stand at f9682035e.
+  Done when: the test runs these cases. A close of 101, 49 of 100, then 99, then 99.5: in after days 51 to 60. A close of 98 on day 56 or 61 changes nothing; on day 62 it buys again. No trade when a close of 98 lies 50 back; one when it lies 51 back; none on day 50.
+  {id: rungs-range-break-down-in-inverse-funds-rows; outcome: ag; goal: AG; files: lab/cards/g2047-SH.toml, lab/cards/g2047-TBF.toml, tests/unit/test_lab_row_range_break_down.py; evidence: his-2026-12-27; check: tests/unit/test_lab_row_range_break_down.py::test_a_close_at_a_fifty_day_low_buys_the_inverse_fund_for_ten_sessions;
+      row: RB-1033;
+      priority: normal;
+      risk: code;
+      size: M;
+      model: sonnet}

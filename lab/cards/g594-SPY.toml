@@ -1,0 +1,60 @@
+card = "reversal/g594-percent-r-cross-house.md"
+card_sha256 = "85026afba3c71b5e88df1472423e0909cf8f96a63e6c437910405ce575020481"
+# Chosen 29 Dec 2026, before any test of returns. A house rule of the old code, whose numbers are
+# not trusted, so none is told. Ours: bought and sold at the next open, and the two funds.
+# Williams's own rule, already in the catalogue, is near it, so this is one more try.
+variant = "old house rule; next open and fund ours; near Williams's rule, one more try"
+tried = []
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "with_dividends"
+entry = "close_climbs_off_range_foot"
+exit = "close_climbs_into_range_top"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { n = 14, pct = 20 }, exit = { n = 14, pct = 80 } }
+
+[[cases]] # the page: in on day 15, out on day 16
+bars = [
+    [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 92],
+    [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 92],
+    [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 100],
+    [110, 90, 107],
+]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+
+[[cases]] # on the low line is not over it; a hair over is
+bars = [
+    [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 92],
+    [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 92],
+    [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 94],
+    [110, 90, 94.1],
+]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+
+[[cases]] # on the top line sells nothing; a hair over does
+bars = [
+    [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 92],
+    [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 92],
+    [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 100],
+    [110, 90, 106], [110, 90, 106.1],
+]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0]
+
+[[cases]] # 13 days of prices give no reading the day before
+bars = [
+    [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 92],
+    [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 92],
+    [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 100],
+]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # a high of 130 on day 4 leaves the 14 days on day 18
+bars = [
+    [110, 90, 92], [110, 90, 92], [110, 90, 92], [130, 90, 92], [110, 90, 92],
+    [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 92],
+    [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 92], [110, 90, 100],
+    [110, 90, 107], [110, 90, 107], [110, 90, 107],
+]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0]

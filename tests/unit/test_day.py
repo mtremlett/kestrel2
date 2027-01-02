@@ -7,19 +7,20 @@ from __future__ import annotations
 
 import shutil
 from dataclasses import astuple, replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
 
 import pytest
+from test_balanced import quiet
 from test_orders import FIXED, at_fees
 
 from desk import book, book_parts2, day, day_money, halt, simcity_fills, venues
 from desk.broker import Crash, Fault, Fill, Pretend, Report, Restopping
 from desk.halt import Blocker
 from desk.lines import YARDSTICK, Line
-from desk.orders import Charges, Order, Refused, Sale, Settings, gate, pennies
+from desk.orders import REAL_MONEY_LINES, Charges, Order, Refused, Sale, Settings, gate, pennies
 from desk.store import Bar
 
 #: the days' figures were worked by hand at IBKR's fixed London plan (3 pounds an order), so
@@ -64,7 +65,7 @@ MARKET = {
 
 ARCHIVE_LINES = {line.symbol: line for line in ARCHIVE}
 #: A to D, F move alike; the correlation and open-risk caps are test_book's (money-heat-cap)
-ROOM = Settings(Decimal(10_000), open_risk=Decimal(1))
+ROOM = Settings(Decimal(10_000), open_risk=Decimal(1), lines=REAL_MONEY_LINES)
 FIVE = replace(ROOM, new_lines=5, correlation=Decimal(2))
 
 
@@ -73,7 +74,9 @@ def _trade(
 ) -> tuple[book.Sent, ...]:
     before = {line: tuple(b for b in bars if b.day < on) for line, bars in ARCHIVE.items()}
     rates = {"GBP": Decimal(1)}
-    return day.trade(root, before, broker, FIVE, on, rates, strangers=True, live=market)
+    aged = dict.fromkeys(market or {}, (timedelta(0), timedelta(days=1)))  #: each as it is made
+    shown = partial(day.trade, strangers=True, live=market, aged=aged)
+    return shown(root, before, broker, FIVE, on, rates)
 
 
 class Door:
@@ -227,6 +230,7 @@ def test_a_held_line_with_no_rate_refuses_only_the_buys_its_market_cannot_count(
     broker = Pretend({**ARCHIVE, held: before[held]}, {})
     broker.inject("Z", 5)
     broker.open(DAYS[21])
+    quiet(tmp_path, DAYS[21])
     sent = {
         s.order_id[-1]: s
         for s in day.trade(tmp_path, before, broker, FIVE, DAYS[21], {"GBP": Decimal(1)})

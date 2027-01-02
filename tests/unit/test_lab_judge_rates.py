@@ -1,6 +1,10 @@
 """The whole ladder's frozen bands (rungs-judge-ladder-passes-true-edges-at-frozen-rates)."""
 
+import json
 import types
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -41,9 +45,9 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
     assert bands["none"] == ((0, 0), (11, 28)) and bands["ride"] == ((0, 0), (0, 0))
     edges = [measured[f"edge-{e}"] for e in (1.0, 0.7, 0.4)]
     assert all(a[i] > b[i] for a, b in zip(edges, edges[1:], strict=False) for i in (0, 1))
-    assert bands["edge-1.0"] == ((175, 192), (200, 200))
-    assert bands["edge-0.7"] == ((81, 111), (194, 200))
-    assert bands["edge-0.4"] == ((6, 22), (130, 157))
+    assert bands["edge-1.0"] == ((172, 190), (200, 200))
+    assert bands["edge-0.7"] == ((78, 107), (194, 200))
+    assert bands["edge-0.4"] == ((4, 18), (130, 157))
     #: the deep count asks every fresh seed, none measured, and counts as measured are inside
     seen: list[tuple[str, int]] = []
 
@@ -55,7 +59,7 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
     assert {s for _, s in seen} == set(range(200, 400)) and judge_rates.missed(finals) == []
     told = list(judge_rates.tell(finals))
     assert told[0] == (
-        "edge-1.0: passed 183, paper trial 17, refused 0 of 200; " "refusals by rung: market 17"
+        "edge-1.0: passed 180, paper trial 20, refused 0 of 200; " "refusals by rung: market 20"
     )
     #: the market rung loosened, the real ladder lets a ride of the market through: red
     ride = judge_rates.one(("ride", 204))
@@ -77,7 +81,7 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
         "none",
         "ride",
     ]
-    assert "passed 0 (frozen 6-22)" in judge_rates.missed(finals)[0]
+    assert "passed 0 (frozen 4-18)" in judge_rates.missed(finals)[0]
     assert judge_rates.missed(finals)[0].endswith("refused most by market")
 
 
@@ -153,3 +157,69 @@ def test_the_board_is_handed_the_planted_strategy_as_it_was_planted() -> None:
     assert 0 < closes[-1, -1] / closes[0, -1] - 1 < 0.02
     ride, _ = judge_rates.on_board("ride", 200)
     assert (ride[:, 0] == judge_final.riding(200).closes[:, 0]).all()
+
+
+PLANTED_OF = {  # rung -> planted markets it must refuse, and must pass, by its frozen answers
+    "span": (20, 5),
+    "costs": (200, 200),
+    "luck": (200, 200),
+    "years": (70, 400),
+    "survival": (100, 100),
+    "stress": (5, 85),
+    "alive": (5, 85),
+    "walk": (200, 200),
+    "command": (20, 70),
+    "chance": (100, 10),
+    "market": (1600, 600),
+    "crash": (40, 20),
+}
+
+
+def test_each_rung_is_counted_alone_and_one_row_a_rung_is_kept(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Span and crash asked for real, the others made to refuse everything: twelve rows, each of
+    every planted market; a rung passing everything shows it; a deep count cut off keeps them."""
+    monkeypatch.setenv("KESTREL2_DATA", str(tmp_path))
+    path = tmp_path / "judge" / "rung_rates.jsonl"
+    whole, real = jb.BOARD_RUNGS, judge.lived
+    span = next(r for r in whole if r.name == "span")
+    markets = list((span.asked or judge.PLANTED).values())
+
+    def lived(plant: Any, seed: int) -> Any:
+        return real(plant, seed) if any(plant is p for p in markets) else None
+
+    def always(said: bool) -> Callable[[Any, dict[str, float]], bool]:
+        return lambda _world, _marks: said
+
+    def rows() -> dict[str, dict[str, Any]]:
+        kept = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        assert [row["rung"] for row in kept] == [r.name for r in whole], "one row a rung"
+        assert {row["ladder"] for row in kept} == {judge_counted.mark()}
+        return {row["rung"]: row for row in kept}
+
+    stubs = tuple(
+        r if r.name in ("span", "crash") else r._replace(judge=always(False)) for r in whole
+    )
+    monkeypatch.setattr(judge, "lived", lived)
+    monkeypatch.setattr(jb, "BOARD_RUNGS", stubs)
+    judge_rates.main(["rungs"])
+    got = rows()
+    assert set(got) == set(PLANTED_OF)
+    for rung, (no, yes) in PLANTED_OF.items():
+        passed = yes if rung in ("span", "crash") else 0
+        assert (got[rung]["refuse"], got[rung]["pass"]) == ([no, no], [passed, yes]), rung
+
+    loose = tuple(r._replace(judge=always(True)) if r.name == "span" else r for r in stubs)
+    monkeypatch.setattr(jb, "BOARD_RUNGS", loose)
+    judge_rates.main(["rungs"])
+    assert (rows()["span"]["refuse"], rows()["span"]["pass"]) == ([0, 20], [5, 5])
+
+    def cut_off(*_: object, **__: object) -> None:
+        raise SystemExit("cut off")
+
+    path.unlink()
+    monkeypatch.setattr(judge_rates, "counted", cut_off)
+    with pytest.raises(SystemExit, match="cut off"):
+        judge_rates.main([])
+    assert set(rows()) == set(PLANTED_OF)

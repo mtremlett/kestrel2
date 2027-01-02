@@ -32,7 +32,7 @@ ANSWERS = {
         }
     ],
     "/equity/metadata/instruments": [
-        {"ticker": "VOD_EQ", "isin": "GB00BH4HKS39", "currencyCode": "GBX", "name": "Vodafone"}
+        {"ticker": "VOD_EQ", "isin": "ZZ00FAKE0017", "currencyCode": "GBX", "name": "Vodafone"}
     ],
     "/equity/orders": [
         {"ticker": "VOD_EQ", "type": "STOP", "quantity": -2, "stopPrice": 70.5},
@@ -80,7 +80,7 @@ def test_answers_are_read_into_exact_typed_values() -> None:
     since = datetime(2026, 11, 13, 7, 30, tzinfo=UTC)
     held = t212.Holding("VOD_EQ", Decimal(3), Decimal("71.25"), Decimal("72.5"), since)
     assert client.holdings() == (held,)
-    assert client.instruments() == {"VOD_EQ": ("GB00BH4HKS39", "GBX")}
+    assert client.instruments() == {"VOD_EQ": ("ZZ00FAKE0017", "GBX")}
     assert client.sales() == (  #: his pending sales alone, each a stop or a limit: no buy
         t212.Sale("VOD_EQ", Decimal(2), Decimal("70.5"), stop=True),
         t212.Sale("VOD_EQ", Decimal(1), Decimal(69), stop=True),

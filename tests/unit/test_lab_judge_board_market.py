@@ -1,11 +1,13 @@
 """The market rung asked of each real strategy on the board."""
 
+from datetime import date, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
 from test_lab_judge_board import Built, _given, built  # noqa: F401 - the one board, built once
 
-from lab import judge
+from lab import judge, judge_rung_market, known_answers
 from lab import judge_board as jb
 from lab.judge_kept import Store
 
@@ -15,14 +17,40 @@ def test_the_board_asks_what_is_left_of_each_strategy_after_the_market(
 ) -> None:
     #: "strong" is one strong fund simply held: well past the shares, but past its own share of that
     #: fund it has nothing but its costs, so less than nothing is left
-    assert "market no (left 2.0)" in built.rows["strong"]
-    assert "market no (left 2.0)" in built.rows["chance"]
-    assert "market no (left 2.0)" in built.rows["idle"]
+    #: asked at real money's one fixed mark (O860)
+    for name in ("strong", "chance", "idle"):
+        mark = built.rows[name].partition("market no (left ")[2].partition(")")[0]
+        assert float(mark) == judge_rung_market.REAL_MONEY == 3.0, name
 
 
-@pytest.fixture(scope="module")
-def proved() -> tuple[judge.Rung, ...]:
-    """Each rung's proof asked through the board's kept store: read back where its hash is kept."""
+def test_a_planted_strategy_is_counted_at_the_mark_the_desk_asks_a_real_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Both counts (`judge_rates`, `known_answers`) asked the market rung at 2.96 while the board
+    asked 3.95 of every real strategy: a pass rate of another ladder than the desk's."""
+    asked: list[float] = []
+
+    def extend(_: object, up: tuple[judge.Rung, ...], *__: object, **___: object) -> jb.Kept:
+        asked.append(next(dict(r.marks)["left"] for r in up if r.name == "market"))
+        return {}
+
+    monkeypatch.setattr(jb, "extend", extend)
+    monkeypatch.setattr(jb, "_ladder_whole", lambda: None)
+    closes = np.full((30, 10), 10_000, dtype=np.int64)
+    days = tuple(date(2024, 1, 1) + timedelta(n) for n in range(30))
+    with pytest.raises(jb.Hung):
+        jb.asked_whole("planted", closes, days)
+    with pytest.raises(jb.Hung):
+        known_answers.ask(known_answers.Prices(closes, days), 3.16, ("no-skill", 0))
+    assert asked == [judge_rung_market.REAL_MONEY] * 2
+
+
+@pytest.fixture
+def proved(rung: judge.Rung, monkeypatch: pytest.MonkeyPatch) -> tuple[judge.Rung, ...]:
+    """This rung's proof alone, asked through the board's kept store: read back where its name is
+    kept. All twelve were asked for each, so four workers side by side made every one four times
+    over, 427 s of GitHub's slowest share (RB-1044)."""
+    monkeypatch.setattr(jb, "BOARD_RUNGS", (rung,))
     return jb._proved(Store(jb.PROOFS))
 
 

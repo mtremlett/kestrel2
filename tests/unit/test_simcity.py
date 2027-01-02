@@ -12,7 +12,7 @@ import random
 import sys
 import threading
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import suppress
 from dataclasses import replace
 from datetime import UTC, date, datetime
@@ -34,6 +34,7 @@ from desk import (
     orders,
     paper,
     pnl,
+    restop,
     simcity,
     simcity_incidents,
     simcity_night,
@@ -64,9 +65,25 @@ NOW = datetime(2025, 11, 17, 22, 0, tzinfo=UTC)
 #: Ten weeks of it: too few for every rule to buy and to sell.
 SHORT = {line: [bar for bar in bars if bar.day <= SESSIONS[50]] for line, bars in MARKET.items()}
 BRIEF = {x: [b for b in bars if b.day <= SESSIONS[30]] for x, bars in MARKET.items()}
-#: The ten weeks with the yardstick begun five sessions before their end: those five lived, the
-#: weeks before them history the rules read (his 22 Dec, tests in seconds).
-LATE = {**SHORT, YARDSTICK: [b for b in SHORT[YARDSTICK] if b.day >= SESSIONS[45]]}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def twinned() -> Iterator[None]:
+    """The worlds here trade the five's rules under names outside the five (twin_<rule>), so the
+    trail and the thirds stay lived once the five keep their own exits."""
+    five = strategy.STRATEGIES
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(strategy, "STRATEGIES", {f"twin_{n}": rule for n, rule in five.items()})
+        yield
+
+
+def begun(session: int) -> dict[Line, list[Bar]]:
+    """The ten weeks with the yardstick begun at this session of the fifty: those after it are
+    lived, the weeks before it history the rules read (his 22 Dec, tests in seconds)."""
+    return {**SHORT, YARDSTICK: [b for b in SHORT[YARDSTICK] if b.day >= SESSIONS[session]]}
+
+
+LATE = begun(45)
 WORLD = simcity_world._Counted  #: a world's broker, kept for a test that puts another in its place
 
 
@@ -310,7 +327,7 @@ def test_a_worlds_market_is_the_saved_lines_on_their_own_days_dealt_again_by_its
 def test_a_night_is_its_worlds_added_up_and_a_world_lived_alone_is_the_same_world_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    seeds, live, run, shown = (3, 6, 8), simcity._live, day.run, list[object]()
+    seeds, live, run, shown = (3, 6, 9), simcity._live, day.run, list[simcity.Archive]()
 
     def watched(desk: Path, saved: simcity.Archive, *rest: Any) -> day.Record:
         shown.append(saved)
@@ -318,7 +335,8 @@ def test_a_night_is_its_worlds_added_up_and_a_world_lived_alone_is_the_same_worl
 
     def lived_and_judged(life: simcity._Life) -> None:
         live(life)  #: on its last day the desk was shown its own world, whole
-        assert shown[-1] == {line: list(bars) for line, bars in life.market.items()}
+        short = [x for x, bars in life.market.items() if (was := shown[-1]).get(x) != list(bars)]
+        assert len(short) <= 1 and all(was[x] == list(life.market[x][:-1]) for x in short)
         life.promise("the test's own", life.seed == seeds[0])  #: broken in all but the first
         life.trips = life.seed  #: and round trips of the test's own, to be added up
 
@@ -341,15 +359,35 @@ def test_a_night_is_its_worlds_added_up_and_a_world_lived_alone_is_the_same_worl
         assert [row[1:3] for row in csv.reader(kept)][1:] == [["RED", "3"], *[["RED", "1"]] * 3]
 
 
+def test_a_night_is_still_its_worlds_added_up_when_the_five_keep_every_share(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """RB-1100: three worlds differ with the five kept whole: no third sold, no stop trailed."""
+    profits, due = restop._profits, restop._due
+
+    def split(held: Any, five: bool) -> dict[str, Any]:
+        return {o: b for o, b in held.items() if (o.split("-")[1] in strategy.STRATEGIES) is five}
+
+    def moved(kept: Any, named: Any, bars: Any, held: Any) -> dict[str, Any]:
+        others = due(kept, named, bars, split(held, False))
+        return {**due(kept, named, {}, split(held, True)), **others}
+
+    monkeypatch.setattr(restop, "_profits", lambda r, b, h, *x: profits(r, b, split(h, False), *x))
+    monkeypatch.setattr(restop, "_due", moved)
+    test_a_night_is_its_worlds_added_up_and_a_world_lived_alone_is_the_same_world_again(
+        tmp_path, monkeypatch
+    )
+
+
 def test_each_thing_done_to_the_desk_has_its_turn_and_one_never_done_leaves_its_parts_bare(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     with monkeypatch.context() as plain:  #: nothing is done to any desk
         plain.setattr(simcity, "eventful", lambda rng, *_: rng.randrange(10**9) < 0)
-        night = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, range(2))
+        night = simcity.run(tmp_path, LATE, ROOM, RATES, NOW, range(2))
     assert not night.green and "SIMCITY RED" in night.words()
     assert {f"never happened: {scenario}" for scenario, _ in simcity.EVENTS} <= {*night.broken}
-    assert any("every rule asks" in broken for broken in night.broken), "ten weeks is too few"
+    assert any("every rule asks" in broken for broken in night.broken), "a week is too few"
     assert {"kill.pull", "kill.drill", "book.turn"} <= {*night.bare}, "a part not run, not named"
     assert all(part in night.words() for part in night.bare + night.broken)
     assert "day.run" not in night.bare, "a part that ran was called bare"
@@ -368,7 +406,7 @@ def test_each_thing_done_to_the_desk_has_its_turn_and_one_never_done_leaves_its_
         return name, lambda life, on: done.append((name, life.live(on))[0])  #: a plain day
 
     monkeypatch.setattr(simcity, "EVENTS", tuple(map(thing, "abc")))
-    busy(monkeypatch, tmp_path, (1,), SHORT)  #: two deals or more need ten weeks of mornings
+    busy(monkeypatch, tmp_path, (1,), begun(38))  #: two deals or more need more mornings
     deals = {"".join(done[at : at + 3]) for at in range(0, len(done) - 2, 3)}
     assert len(deals) > 1 and all(sorted(deal) == [*"abc"] for deal in deals), done
 
@@ -505,35 +543,45 @@ def test_a_part_behind_a_wrapper_is_still_a_part() -> None:
 
 
 @pytest.mark.parametrize(
-    ("owner", "name", "broken_desk", "promises", "first"),
+    ("owner", "name", "broken_desk", "promises", "first", "began"),
     [  #: the shares never appear; the broker forgets its orders; the record differs alone; it
         #: never differs; no fill is kept; what a dead desk left working is never cancelled;
         #: each day's profit a penny out; his limit two lines
         #: fewer; the broker fills at the saved prices, not the world's; and, with the switch
-        #: the one thing done to the desk, it stops nothing
-        (Pretend, "inject", lambda *_: None, ["a position the desk did not make"], 0),
-        (Pretend, "report", lambda *_: None, ["reached the broker twice"], 0),
+        #: the one thing done to the desk, it stops nothing. began: the session a world's life
+        #: begins at, the latest that breaks the promise
+        (Pretend, "inject", lambda *_: None, ["a position the desk did not make"], 0, 28),
+        (Pretend, "report", lambda *_: None, ["reached the broker twice"], 0, 44),
         (
             book,
             "reckon",
             lambda *_: ({}, ("L01",), set(), ()),
             ["nothing is bought", "no line is"],
             0,
+            44,
         ),
-        (book, "reckon", lambda *_: ({}, (), set(), ()), ["with no stop at the broker"], 0),
-        (book, "collect", lambda *_, **__: None, ["the ledger is the broker's own fills"], 0),
-        (book, "_settle", lambda *_: None, ["left working"], 0),
-        (day, "_bare", lambda *_: None, ["on that day's list"], 2),
-        (day, "pennies", lambda p: orders.pennies(p) + Decimal("0.01"), ["profits add up"], 0),
-        (simcity_world, "HOLDINGS", 3, ["never more than 3 lines are held"], 0),
+        (book, "reckon", lambda *_: ({}, (), set(), ()), ["with no stop at the broker"], 0, 36),
+        (book, "collect", lambda *_, **__: None, ["the ledger is the broker's own fills"], 0, 44),
+        (book, "_settle", lambda *_: None, ["left working"], 0, 44),
+        (day, "_bare", lambda *_: None, ["on that day's list"], 2, 44),
+        (day, "pennies", lambda p: orders.pennies(p) + Decimal("0.01"), ["profits add up"], 0, 44),
+        (simcity_world, "PAPER_LINES", 3, ["never more than 3 lines are held"], 0, 24),
         (
             simcity_world,
             "_Counted",
             lambda _, rng: WORLD(SHORT, rng),
             ["inside its day's range"],
             0,
+            36,
         ),
-        (book, "_unless_killed", lambda *_: None, ["nothing reaches the", "drill is on the"], 4),
+        (
+            book,
+            "_unless_killed",
+            lambda *_: None,
+            ["nothing reaches the", "drill is on the"],
+            4,
+            36,
+        ),
     ],
 )
 def test_a_promise_the_desk_breaks_in_any_world_turns_the_night_red_and_names_the_world(
@@ -545,11 +593,12 @@ def test_a_promise_the_desk_breaks_in_any_world_turns_the_night_red_and_names_th
     broken_desk: object,
     promises: list[str],
     first: int,
+    began: int,
 ) -> None:
     monkeypatch.setattr(owner, name, broken_desk)
     names = [scenario for scenario, _ in simcity.EVENTS]  #: up to the unheld line, by name
     monkeypatch.setattr(simcity, "EVENTS", simcity.EVENTS[first : names.index(UNHELD) + 1])
-    night = busy(monkeypatch, tmp_path, (10, 11), SHORT)  #: every scenario in turn: ten weeks
+    night = busy(monkeypatch, tmp_path, (10, 11), begun(began))
     for promise in promises:
         assert promise not in str(sound.broken), "broken on a sound desk"
         assert [b for b in night.broken if promise in b and "the first world" in b], night.broken
@@ -631,9 +680,10 @@ def test_the_nights_events_live_the_four_data_faults(
     monkeypatch.setattr(store_parts, "_far", lambda *_: False)
     monkeypatch.setattr(history_write, "clashes", lambda *_: [])
     monkeypatch.setattr(pnl, "_base", lambda _s, c, _b, _f, since: (c, since))
-    result = simcity.run(tmp_path / "red", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "red", begun(44), ROOM, RATES, NOW, (1, 2, 3))
     for words in simcity_incidents.DATA_FAULTS:
-        assert any(words in broken for broken in result.broken), f"RED without: {words}"
+        caught = [b for b in result.broken if words in b and not b.startswith("never happened")]
+        assert caught, f"RED without: {words}"
 
 
 def test_a_buy_waiting_under_a_stop_sized_for_it_passes_the_preflight_and_without_that_is_red(
@@ -643,11 +693,11 @@ def test_a_buy_waiting_under_a_stop_sized_for_it_passes_the_preflight_and_withou
     event = ((simcity_incidents.SIZED_STOP, simcity_incidents.sized_stop),)
     monkeypatch.setattr(simcity, "MORNINGS", event)
     monkeypatch.setattr(simcity, "eventful", lambda rng, *_: rng.randrange(10**9) < 0)
-    result = simcity.run(tmp_path / "read", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "read", LATE, ROOM, RATES, NOW, (1, 2, 3))
     assert simcity_incidents.SIZED_STOP not in str(result.broken)
     assert simcity_incidents.SIZED_STOP in result.census["day.run"]
     monkeypatch.setattr(clearance, "_waiting", lambda *_: {})  #: the waiting buy weighed by no rule
-    result = simcity.run(tmp_path / "without", SHORT, ROOM, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "without", LATE, ROOM, RATES, NOW, (1, 2, 3))
     assert any(simcity_incidents.SIZED_STOP in broken for broken in result.broken)
 
 

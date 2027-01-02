@@ -10,7 +10,17 @@ from pathlib import Path
 from typing import IO, Any
 
 import pytest
-from test_lab_ladder import AAPL, EDGE, ISF, NOISE, VUSA, _door, _rows, _set
+from test_lab_ladder import (  # noqa: F401 - used by name
+    AAPL,
+    EDGE,
+    ISF,
+    NOISE,
+    VUSA,
+    _door,
+    _rows,
+    _set,
+    shares_once,
+)
 
 from lab import cell, ladder, ladder_kept, tape
 

@@ -12,7 +12,10 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
+import sys
+import tomllib
 from pathlib import Path
 from types import ModuleType
 
@@ -20,7 +23,21 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "check.yml"
-STEP = re.compile(r"^ +- step: (\w+)\n(?: +shard: (\d+)/(\d+)\n)?", re.MULTILINE)
+#: The one form the list of machines takes: check.py's own, written once by the run's first job.
+LISTED = """      matrix:
+        include: ${{ fromJSON(needs.weights.outputs.machines) }}
+    steps:
+"""
+Machines = list[dict[str, str]]
+#: What a machine runs, word for word: each step its entry names, and one red step is its red.
+SHARE = "${{ matrix.shard && format('--shard {0}', matrix.shard) || '' }}"
+LOOP = f"""        run: |
+          rc=0
+          for step in ${{{{ matrix.step }}}}; do
+            python check.py --only "$step" {SHARE} || rc=1
+          done
+          exit "$rc"
+"""
 
 
 def _check_py() -> ModuleType:
@@ -38,22 +55,53 @@ def _job(name: str) -> str:
     return found[1]
 
 
+def _lists() -> list[Machines]:
+    """Every list of machines check.py can ask for: the whole run's, and one for each weight a
+    choice can have."""
+    check = _check_py()
+    one = ["tests/unit/test_check.py"]
+    seconds = [0.0, *(check.ONE_SHARE * n + 1 for n in range(12))]
+    return [check.machines(None, {}), *(check.machines(one, {one[0][11:]: s}) for s in seconds)]
+
+
+def _short_of(listed: Machines, full: list[str]) -> list[str]:
+    """What a list of machines leaves out or runs twice."""
+    named = [n for m in listed if m["step"] != "unit" for n in m["step"].split()]
+    shares = [m["shard"] for m in listed if m["step"] == "unit"]
+    whole = [f"{n}/{len(shares)}" for n in range(1, len(shares) + 1)]
+    short = sorted(named) != sorted(n for n in full if n != "unit")
+    odd = any("shard" in m for m in listed if m["step"] != "unit")
+    return ["steps"] * (short or odd) + ["shares"] * (not shares or shares != whole)
+
+
 def test_github_runs_every_step_of_the_full_check() -> None:
-    steps = STEP.findall(_job("step"))
-    named = {name for name, _, _ in steps}
-    assert named == {
-        name for name, _ in _check_py().FULL
-    }, f"workflow steps {named} differ from check.py's"
-    assert "python check.py --only ${{ matrix.step }}" in _job("step")
+    """Whatever the change, each step of check.py's list runs once, and the unit shares are 1 to N
+    with no gap and never none."""
+    job, full = _job("step"), [name for name, _ in _check_py().FULL]
+    assert job.count(LISTED) == 1 and "exclude:" not in job, "the machines are not check.py's list"
+    for listed in _lists():
+        assert _short_of(listed, full) == [], listed
+        for planted, said in ((listed[1:], "steps"), (listed[:-1], "shares")):
+            assert _short_of(planted, full) == [said], f"not seen: {said} left out of {listed}"
+    assert job.count(LOOP) == 1 and job.count('check.py --only "') == 1
     assert "fail-fast: false" in _job("step")
 
 
-def test_the_unit_shares_are_one_to_n_with_no_gap() -> None:
-    shares = [(int(i), int(n)) for name, i, n in STEP.findall(_job("step")) if name == "unit"]
-    assert shares, "the unit step has no shares"
-    parts = {n for _, n in shares}
-    assert len(parts) == 1, f"the unit shares disagree on how many there are: {shares}"
-    assert sorted(i for i, _ in shares) == list(range(1, parts.pop() + 1))
+def _machines(text: str, listed: Machines) -> int:
+    """How many machines one run of this workflow asks for: its jobs, and each entry of `step`."""
+    jobs = re.findall(r"^  ([\w-]+):$", text.split("\njobs:\n")[1], re.MULTILINE)
+    return len(jobs) - jobs.count("step") + len(listed)
+
+
+def test_one_run_asks_for_at_most_twelve_machines() -> None:
+    """GitHub gives the desk about 20 machines at once and one run asked for 24, each some 18 s of
+    setting up: on 27 Dec the shares waited up to 7 minutes for a machine (O812 6.2 item 4)."""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    asked = [_machines(text, listed) for listed in _lists()]
+    assert max(asked) <= 12, f"one run asks for {max(asked)} machines"
+    assert min(asked) == 6, f"a small change asks for {min(asked)} machines, not two steps and one"
+    planted = text + "\n  another:\n    runs-on: ubuntu-latest\n"
+    assert _machines(planted, _lists()[0]) == asked[0] + 1, "a job of its own is not counted"
 
 
 def test_the_shares_hold_every_unit_test_file_exactly_once() -> None:
@@ -73,8 +121,11 @@ def test_the_shares_hold_every_unit_test_file_exactly_once() -> None:
 
 #: The whole of what gives a rung's proof back and keeps one, word for word: any other form is red.
 PROOF_LINES = (
+    "if: matrix.step == 'unit'\n        id: named\n        run: |\n"
+    "          name=$(python -m lab.proof_alone)\n"
+    '          echo "name=$name" >> "$GITHUB_OUTPUT"',
     "key: rung-proofs-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-"
-    "${{ hashFiles('lab/**', 'desk/**', 'requirements.txt') }}",
+    "${{ steps.named.outputs.name }}",
     "if: matrix.step == 'unit' && github.event_name == 'push' && "
     "steps.proofs.outputs.cache-hit != 'true'\n        id: proved",
     "made=$(find /tmp/kestrel2_rung_proofs -maxdepth 1 -name '*.piece' 2>/dev/null | wc -l)",
@@ -94,14 +145,16 @@ def _loose_proofs(job: str) -> list[str]:
 
 
 def test_kept_rung_proofs_are_only_ever_of_the_same_code() -> None:
-    """A proof is taken from an earlier run only when lab/, desk/, the libraries and Python are the
-    same, and only a green main run that made every one keeps them; each way to loosen it is
+    """A proof is taken from an earlier run only under the name the proof itself is made and fenced
+    by (`lab.proof_alone`: every file its making can read, the libraries and Python), never a list
+    typed here, and only a green main run that made every one keeps them; each way to loosen it is
     planted and named."""
     job = _job("step")
     assert _loose_proofs(job) == []
     planted = {
-        "hashFiles('lab/**', ": "hashFiles(",
-        "'desk/**', ": "",
+        "$(python -m lab.proof_alone)": "${{ hashFiles('lab/judge*.py') }}",
+        "name=$(python -m lab.proof_alone)\n": "name=$(python -m lab.proof_alone) || true\n",
+        "-${{ steps.named.outputs.name }}": "",
         "-py${{ steps.python.outputs.python-version }}": "",
         "rung-proofs-${{ runner.os }}": "rung-proofs",
         "        id: proofs\n": "        id: proofs\n        # restore-keys: rung-proofs-\n",
@@ -121,12 +174,24 @@ def test_kept_rung_proofs_are_only_ever_of_the_same_code() -> None:
 def test_the_required_check_is_green_only_when_every_step_is() -> None:
     job = _job("check")
     assert re.search(
-        r"^    needs: step$", job, re.MULTILINE
-    ), "the check job must wait for every step"
+        r"^    needs: \[weights, step\]$", job, re.MULTILINE
+    ), "the check job must wait for the choice and every step"
     assert re.search(
         r"^    if: always\(\)$", job, re.MULTILINE
     ), "a failed step must still run the check, red"
-    assert 'test "${{ needs.step.result }}" = "success"' in job
+    both = "${{ needs.weights.result }} ${{ needs.step.result }}"
+    assert f'test "{both}" = "success success"' in job
+    #: a list short of a step or of a share is red though every machine it asked for is green
+    assert job.count("uses:") == 0 and job.count("continue-on-error") == 0
+    asked = job.partition("          jq -en ")[2]
+    assert "MACHINES: ${{ needs.weights.outputs.machines }}" in job
+    assert " ".join(asked.split()) == (
+        "'env.MACHINES | fromjson "
+        '| ([.[] | select(.step != "unit") | .step | split(" ")[]] | sort) as $short '
+        '| [.[] | select(.step == "unit") | .shard] as $unit | ($unit | length) as $n '
+        '| $short == ["format", "guards", "lint", "scenes", "types"] '
+        'and $n > 0 and $unit == [range(1; $n + 1) | "\\(.)/\\($n)"]\''
+    )
 
 
 def test_the_fast_check_runs_its_guards_on_every_core() -> None:
@@ -189,6 +254,12 @@ def test_a_plan_only_pull_request_runs_every_reader_of_the_plan_and_only_those_u
     #: a landing, never a pull request, is measured from main's last green commit (his 27 Dec)
     told = "KESTREL2_GREEN: ${{ github.event_name == 'push' && needs.weights.outputs.green || '' }}"
     assert told in step and "green: ${{ steps.fetch.outputs.green }}" in _job("weights")
+    first = _job("weights")
+    assert told.replace("needs.weights.outputs", "steps.fetch.outputs") in first
+    assert (
+        "KESTREL2_WEIGHTS: ${{ runner.temp }}/measured" in first and '"$KESTREL2_WEIGHTS/' in first
+    )
+    assert step.count("KESTREL2_TESTS: ${{ needs.weights.outputs.tests }}\n") == 1
     made = re.findall(r"run: (mkdir .*)", step)
     assert made, "the step job writes the weights nowhere"
     for line in made:
@@ -310,6 +381,30 @@ def test_a_unit_test_over_the_ceiling_fails_and_the_ceiling_only_falls(
     assert was >= conftest.CEILING, f"the unit test ceiling rose: {was} -> {conftest.CEILING}"
 
 
+def test_a_planted_test_that_hangs_is_named_in_the_log_before_its_job_is_cancelled(
+    tmp_path: Path,
+) -> None:
+    """27 Dec, batch 8093: one unit share said nothing for eight minutes, was cancelled at its
+    limit and named no test. Every stack is printed once a test outlives the unit ceiling."""
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    said = project["tool"]["pytest"]["ini_options"].get("faulthandler_timeout", 0)
+    ceiling = json.loads((ROOT / "BUDGET.json").read_text(encoding="utf-8"))
+    longest = max(map(int, re.findall(r"timeout-minutes: (\d+)", WORKFLOW.read_text("utf-8"))))
+    assert ceiling["max_seconds_per_unit_test"] < said < longest * 60 / 2
+    planted = tmp_path / "test_planted.py"
+    planted.write_text("import time\ndef test_stuck():\n    time.sleep(1)\n", encoding="utf-8")
+    ask = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "--rootdir", str(tmp_path)]
+    got = subprocess.run(  # noqa: S603
+        [*ask, "-o", "faulthandler_timeout=0.2", str(planted)],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert got.returncode == 0, "it names the test and ends nothing"
+    assert re.search(r"test_planted\.py\W+line 3 in test_stuck", got.stdout + got.stderr)
+
+
 def test_ship_opens_its_pr_with_the_sessions_body_and_no_label() -> None:
     check = _check_py()
     claim, paths, did = ["desk/keeper.py"], ["desk/keeper.py"], list[list[str]]()
@@ -375,3 +470,91 @@ def test_a_step_never_sees_the_setting_of_a_landing_on_main(
     planted = dict(os.environ)  #: the breach: a step handed everything, as before
     assert ["KESTREL2_GREEN" in env for env in (*seen, planted)] == [False, True]
     assert seen[0]["KESTREL2_WEIGHTS"] == "handed-on"
+
+
+GUARD_LIST = "tests/guards/guard_paths.list"
+
+
+def _git(at: Path, *args: str) -> None:
+    who = ["-c", "user.name=planted", "-c", "user.email=planted@example.invalid"]
+    run = ["git", "-C", str(at), *who, *args]
+    subprocess.run(run, check=True, capture_output=True)  # noqa: S603 - a planted repository
+
+
+def _said_of(at: Path, patterns: str, changes: dict[str, str]) -> str:
+    """The workflow's own guard step, run on a planted change to a planted repository."""
+    script = _job("guards-cannot-be-loosened").split("run: |\n", 1)[1]
+    script = script.replace("${{ github.base_ref }}", "main")
+    (at / GUARD_LIST).parent.mkdir(parents=True)
+    (at / GUARD_LIST).write_text(patterns, encoding="utf-8", newline="\n")
+    _git(at, "init", "-q", "-b", "main")
+    _git(at, "add", GUARD_LIST)
+    _git(at, "commit", "-q", "-m", "base")
+    _git(at, "remote", "add", "origin", ".")
+    _git(at, "checkout", "-q", "-b", "planted")
+    for name, text in changes.items():
+        (at / name).parent.mkdir(parents=True, exist_ok=True)
+        (at / name).write_text(text, encoding="utf-8", newline="\n")
+        _git(at, "add", name)
+    _git(at, "commit", "-q", "-m", "planted")
+    git = Path(shutil.which("git") or "git")
+    windows = git.parents[1] / "bin" / "bash.exe"  #: Git's own bash, never WSL's
+    bash = str(windows) if windows.is_file() else "bash"
+    ran = subprocess.run(  # noqa: S603 - the workflow's own step
+        [bash, "-e", "-c", script], cwd=at, check=True, capture_output=True, text=True
+    )
+    return ran.stdout
+
+
+def _unnamed(patterns: list[str], paths: list[str]) -> list[str]:
+    """The paths no line of the guard list names."""
+    return [path for path in paths if not any(re.search(p, path) for p in patterns)]
+
+
+def test_the_guard_list_has_one_home_naming_every_guard_the_rulebook_names() -> None:
+    patterns = (ROOT / GUARD_LIST).read_text(encoding="utf-8").splitlines()
+    assert all(p.startswith("^") for p in patterns), "a blank or open line would match any path"
+    for line in patterns:
+        re.compile(line)  # one line grep cannot read fails the workflow's step for every change
+    rule = re.search(r"\*\*A guard\*\* \((.*?)\)", (ROOT / "CLAUDE.md").read_text("utf-8"))
+    assert rule
+    paths = [*re.findall(r"`([^`]+)`", rule[1]), "pyproject.toml", GUARD_LIST]
+    assert _unnamed(patterns, paths) == [], f"a guard is on no line of {GUARD_LIST}"
+    planted = [p for p in patterns if "BUDGET" not in p]  #: the breach: a line taken off the list
+    assert _unnamed(planted, paths) == ["BUDGET.json"]
+
+
+@pytest.mark.parametrize(
+    ("listed", "changes", "named"),
+    [
+        ("^planted/\n", {"planted/rule.py": "x\n"}, "planted/rule.py"),
+        ("^check\\.py\n", {"check.py": "x\n", GUARD_LIST: "^nothing\n"}, "check.py"),
+        ("^check\\.py\n", {"desk/paper.py": "x\n"}, ""),
+    ],
+    ids=["the-list-is-what-is-read", "a-line-taken-off-still-counts", "no-guard"],
+)
+def test_the_guard_step_names_what_the_one_list_says(
+    tmp_path: Path, listed: str, changes: dict[str, str], named: str
+) -> None:
+    said = _said_of(tmp_path, listed, changes)
+    if named:
+        assert "TOUCHES A GUARD" in said and named in said.splitlines()
+    else:
+        assert "No guard touched." in said
+
+
+@pytest.mark.parametrize(
+    ("listed", "changes"),
+    [
+        ("^check\\.py\n", {"check.py": "x\n", GUARD_LIST: "^check\\.py\n^[\n"}),
+        ("^[\n", {"check.py": "x\n", GUARD_LIST: "^check\\.py\n"}),
+    ],
+    ids=["in-the-change", "in-main"],
+)
+def test_an_unreadable_line_fails_the_guard_step_and_never_says_no_guard(
+    tmp_path: Path, listed: str, changes: dict[str, str]
+) -> None:
+    planted = changes  #: the breach: a guard changed beside a line grep cannot read
+    with pytest.raises(subprocess.CalledProcessError) as failed:
+        _said_of(tmp_path, listed, planted)
+    assert "No guard touched." not in failed.value.stdout
