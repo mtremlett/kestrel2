@@ -328,26 +328,26 @@ def judge_kept(
     code = f"{RUNGS['lab.grid_queue']} {grid_search.LEG}"  #: every file the verdict reaches
     reached = path.with_name(f"{path.stem}_reached.json")
     turn = _in_turn(folder, noted, listed, code, reached)
-    #: each line's prices and their key, read once a call; the stretch bounds how many
+    #: each line's prices and what they are judged on, read once a call; the stretch bounds how many
     held: dict[tuple[Line, str], tuple[Sequence[Bar | Timed], str]] = {}
     opened = 0
     for _, file, where in turn:
         if opened and time.monotonic() >= ends:
             break
         opened += 1
-        span = where[2] if len(where) == 3 else DAILY
+        venue, *rest = where  # a symbol may hold a hyphen; only a span read is a frame
+        span = rest.pop() if rest[-1] in history_bars.READS else DAILY
         try:
-            if (venue_symbol := (where[0], where[1])) not in lines:
+            if (venue_symbol := (venue, "-".join(rest))) not in lines:
                 raise ValueError(f"{file}: {venue_symbol} is no researched or held line")
             line = lines[venue_symbol]
-            read = bars_of if len(where) == 2 else (frames or {}).get(span)
+            read = bars_of if span == DAILY else (frames or {}).get(span)
             if read is None:
                 raise ValueError(f"{file}: no {span} bars were given to judge it on")
             if (line, span) not in held:
                 bars: Sequence[Bar | Timed] = read(line)
-                held[line, span] = bars, grid_judge.key_of("", bars)
-            bars, prices = held[line, span]
-            judged_on = f"{prices} {code}"
+                held[line, span] = bars, f"{grid_judge.key_of('', bars)} {code}"
+            bars, judged_on = held[line, span]
             _judge_new(file, line, bars, path, span, judged_on, noted.get(file.name), listed, total)
         except ValueError as fault:  # told by name below and in main's red end, never dropped
             refused[file.name] = str(fault)
