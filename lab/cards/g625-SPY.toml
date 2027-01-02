@@ -1,4 +1,4 @@
-card = "reversal/g625.md"
+card = "reversal/g625-old-code-ibs-dip-200-day-gate.md"
 card_sha256 = "71cbaa01ce2e6068a09a5bdcc656796e7cc6844b44672b3bb85f42da8e2cfdff"
 # Chosen 28 Dec 2026, before any test of returns. A house rule of the old code: its old numbers
 # are not trusted, so none is printed. Ours: the stop is read at the close and sold at the next
