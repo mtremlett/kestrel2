@@ -9,7 +9,9 @@ called again carries on from the first setting the file lacks and ends with an u
 A last line cut short (RB-1239) is not read, and is cut off before the next is written.
 A bar of the sealed last year (`history_bars.SEALED_TO`) is refused, and no bar of it is read.
 Hourly bars are searched alike (RB-995), an hour by the day it starts; a year is counted in the
-days the bars cover, its Sharpe in the bars those days make."""
+days the bars cover, its Sharpe in the bars those days make.
+His Bollinger reversion over its EMA is tried at widths of 1.5, 1.7 and 2.0 deviations: 1.7 is
+added to his two, because a wave cannot judge a setting's neighbours with only two values."""
 
 from __future__ import annotations
 
@@ -144,6 +146,12 @@ WHOLE_RANGES: dict[str, tuple[tuple[int, ...], ...]] = {
         for low in range(10, 31)
         for run in range(1, 5)
         for high in range(60, 91)
+    ),
+    "bbands_ema_revert": tuple(
+        (n, tenths, length)
+        for n in range(10, 31)
+        for tenths in (15, 17, 20)
+        for length in range(5, 202)
     ),
     "rsi_mean_revert": tuple(
         (n, trend, buy, sell)
