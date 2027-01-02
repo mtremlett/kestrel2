@@ -256,13 +256,13 @@ def exit_kind(order_id: str) -> str | None:
 
 def _sale_due(root: Path, sale: Fill, buy: Fill, opening: Opening) -> Decimal | None:
     """The price a closing fill was due at. A stop's: the level kept for it, or the day's opening
-    price if lower and it stood overnight. A go flat or stand-down sale's: the opening price of the
-    day it filled. A rule's: the close it was decided on (the desk's story) when it filled that
-    day, else the opening price of the day it filled. None when a price it needs is not kept."""
+    price if lower and it stood overnight. A rule's: the close it was decided on (the desk's story)
+    when it filled that day, else the opening price of the day it filled. None when a price it
+    needs is not kept: a go flat or stand-down sale goes at any hour, its moment's price unkept."""
     if sale.order_id.endswith("-stop"):
         price, since = book_parts2.levels(root).get(sale.order_id), buy.day
     elif exit_kind(sale.order_id) is not None:
-        return opening(sale.symbol, sale.day)
+        return None
     else:
         made = next((x for x in book.chains(root) if x.order_id == sale.order_id), None)
         if made is None:

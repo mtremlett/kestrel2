@@ -795,4 +795,6 @@ earlier run's shares are still sold first: a sale waits on no price. A later buy
 stop on a fresh price. Check: `test_conformance_price_age.py`.
 ### 2027-01-02 — a go flat, stand-down or stop sale: exit not judged, counted apart
 Options: judge its day as the rule's (a false "left late"), or drop it (unheard). The unchecked
-limits are the gate's own words. Check: `test_trade_review_who_ordered.py`.
+limits are the gate's own words. A go flat or stand-down sale's cost is told as not checked: it goes
+at any hour and no price of that moment is kept; the day's open would charge it the market's fall.
+Check: `test_trade_review_who_ordered.py`.

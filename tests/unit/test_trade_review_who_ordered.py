@@ -20,7 +20,7 @@ BEFORE = THURSDAY - timedelta(days=1)
 patient = pytest.fixture(autouse=True)(unhurried)
 
 
-def _messages(root: Path, rule: str, sale: str, got: int = 37) -> tuple[str, str]:
+def _messages(root: Path, rule: str, sale: str, paid: int = 37, got: int = 37) -> tuple[str, str]:
     """26 IITU bought Thursday by rule and gone on Friday under the sale's order name: its review
     and the week's count, as the desk's own evening step sends them."""
     p = Decimal(37)
@@ -39,7 +39,7 @@ def _messages(root: Path, rule: str, sale: str, got: int = 37) -> tuple[str, str
     book._record(
         root,
         [
-            Fill("b.01", bought, "IITU", 26, p, THURSDAY),
+            Fill("b.01", bought, "IITU", 26, Decimal(paid), THURSDAY),
             Fill("s.01", sale, "IITU", -26, Decimal(got), FRIDAY),
         ],
     )
@@ -66,8 +66,14 @@ def test_trade_review_names_who_ordered_a_sale_and_every_limit_the_buy_gate_asks
         assert "left late" not in review and "left early" not in review, review
         assert "0 kept" in week and "0 broke" in week, week
         assert "1 apart: their exit was not judged" in week, week
+        assert ("the sale's cost" in review) is (sale != "stop"), review
+        assert ("the cost of 1 not fully checked" in week) is (sale != "stop"), week
+        if sale != "stop":  #: sold at an hour not kept, three below the open: no break of its own
+            review, week = _messages(tmp_path / f"fell {who}", rule, sale, got=34)
+            assert "broken" not in review and "the sale's cost" in review, review
+            assert "0 broke" in week and "1 apart" in week, week
 
-    review, week = _messages(tmp_path / "dear", "rsi2", f"{day}-goflat-IITU", got=34)
+    review, week = _messages(tmp_path / "dear", "rsi2", f"{day}-goflat-IITU", paid=40)
     assert "go flat" in review and "cost over model" in review, review
     assert "1 broke" in week and "apart:" not in week, week
 
