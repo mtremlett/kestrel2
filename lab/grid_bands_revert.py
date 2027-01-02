@@ -21,7 +21,7 @@ import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import NDArray
 
-from lab.grid import _averages
+from lab.grid_ema_reclaim import _exponential
 from lab.grid_zscore import _DOUBT, Mask
 
 Floats = NDArray[np.float64]
@@ -114,7 +114,7 @@ def ema_family(close: Floats, settings: Sequence[tuple[int, ...]]) -> tuple[Mask
     stays if in, and whether the bar is unsure, after each bar. Reads no later bar."""
     if any(n < 2 or tenths < 1 or length < 1 for n, tenths, length in settings):
         raise ValueError(f"band length under 2, or a width or EMA length under 1: {settings}")
-    averages = _averages(close, [length for _, _, length in settings])
+    averages = {n: _exponential(close, n) for n in {length for _, _, length in settings}}
     bands = {(n, k): _under(close, n, k) for n, k, _ in settings}
     enter, stay, unsure = [], [], []
     for n, tenths, length in settings:
