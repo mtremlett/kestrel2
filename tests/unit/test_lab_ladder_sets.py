@@ -26,9 +26,7 @@ from lab import (
     intraday,
     ladder,
     ladder_epon,
-    ladder_kept,
     ladder_parts,
-    ladder_pool,
     ladder_set_epon,
     ladder_sets,
     ladder_survivors,
@@ -316,9 +314,9 @@ def test_a_named_hole_never_refuses_the_set_and_an_unnamed_one_does(
 
     def pool(*a: Any, **_: Any) -> str:
         ran.append(a[3])
-        return ladder.run(a[0], a[1](), *a[2:])
+        return ladder.run(*a)
 
-    monkeypatch.setattr(ladder_pool, "run", pool)
+    monkeypatch.setattr(ladder_set_epon, "run", pool)
     holed = _door({VUSA: EDGE[:4] + EDGE[5:], ISF: NOISE})  #: VUSA lacks 2010-01-05
     named, rule = tmp_path / market.HOLES_FILE, ["trend_50_200"]
 
@@ -348,7 +346,7 @@ def test_the_pooled_set_refuses_input_gaps_and_a_set_over_one_percent_fault_is_w
     from lab.cell import Cell
 
     ran: list[object] = []
-    monkeypatch.setattr(ladder_pool, "run", lambda *a, **_: ran.append(a))  #: the pool never begun
+    monkeypatch.setattr(ladder_set_epon, "run", lambda *a: ran.append(a))  #: no cell ever judged
     rule = ["trend_50_200"]
     holed = _door({VUSA: EDGE, ISF: NOISE[:4] + NOISE[5:]})  #: ISF lacks a session (L20)
     with pytest.raises(folds.Gaps, match="refuses to start, first ISF has no bar on 2010-01-05"):
@@ -365,7 +363,7 @@ def test_the_pooled_set_refuses_input_gaps_and_a_set_over_one_percent_fault_is_w
     with pytest.raises(folds.Gaps, match="refuses to start, first AAPL has no bar on 2010-01-05"):
         ladder_set_epon.pooled(lambda: both)(tmp_path, both, pounds, todo)
     assert not ran
-    monkeypatch.setattr(ladder_pool, "run", lambda *a, **_: ladder.run(a[0], a[1](), *a[2:]))
+    monkeypatch.setattr(ladder_set_epon, "run", ladder.run)
     whole = _door({VUSA: EDGE, ISF: NOISE})
     said = ladder_set_epon.epon(
         tmp_path, whole, {}, [VUSA, ISF], rules=rule, go=ladder_set_epon.pooled(lambda: whole)
@@ -565,31 +563,7 @@ def test_each_finished_set_writes_its_results_file_and_summary(tmp_path: Path) -
     assert len(phone) == 1 and said.splitlines()[-1] in phone[0]
 
 
-def test_a_stopped_pass_writes_no_table_and_the_survivorship_line_counts_the_uncorrected(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    def stopped(*_: object) -> str:
-        raise ladder_pool.Stopped("STOP")
-
-    def judged() -> str:
-        return ladder_set_epon.epon(
-            tmp_path, lambda _line: (), {}, [STAYS], rules=["breakout_20_10"], go=stopped
-        )
-
-    with pytest.raises(ladder_pool.Stopped, match="^stopped after a unit: STOP$"):
-        judged()
-    assert not (tmp_path / "ladder").exists()  #: no register
-    monkeypatch.setattr(ladder_kept.Kept, "get", lambda *_: {})  #: every cell kept from before
-    with pytest.raises(ladder_pool.Stopped):  #: a pass stopped after an earlier whole one:
-        judged()  #: its old rows are not this pass's table
-    assert not (tmp_path / "ladder").exists()  #: no register
-
-    def door(_: object) -> messenger.Post:
-        raise AssertionError("a stopped pass is never told his phone")
-
-    monkeypatch.setattr(ladder_sets, "_judged", lambda *_: stopped())
-    assert ladder_sets.main({"KESTREL2_DATA": str(tmp_path)}, [], door) == 0
-    assert capsys.readouterr().out == "stopped after a unit: STOP\n"
+def test_the_survivorship_line_counts_the_uncorrected() -> None:
     _, notes = ladder_survivors.survivors(["breakout_20_10"], [STAYS, LONDON], {"SP500": RECORD})
     assert ladder_survivors.survivorship_said(notes, 2).startswith("survivorship: 1 of 2 lines not")
 

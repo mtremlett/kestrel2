@@ -19,8 +19,8 @@ WEATHER = {"triple_ema_stack": weather.UP}
 
 
 def judge(home: Path) -> str:
-    """Set SIMPLE on the store's lines, on the pool: only the rules `WEATHER` names, each in its
-    weather (the pool keeps only the trades bought in it), under SIMPLE's own register."""
+    """Set SIMPLE on the store's lines: only the rules `WEATHER` names, each in its weather (the
+    basket keeps only the trades bought in it), under SIMPLE's own register."""
     from lab import ladder_set_epon as run  #: it imports the table, which reads WEATHER from here
 
     make, pounds, held = run.store(home)
