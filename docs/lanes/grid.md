@@ -36,9 +36,7 @@ the full entries.
 **Decided** (folded), on "always go with recommended": the lane started the run itself from a
 pinned copy, each pass a fresh process, hourly; a failed or empty pass or a gap over an hour breaks
 it; no time limit on a pass; a failed cell is written once. Git has the full entry.
-
-### 2026-11-14 — seven days, and a limit on a pass (folded; grid-week, #118, #125)
-
+Seven days, and a limit on a pass (#118, #125):
 The week runs until a pass has ended seven whole days after the first began; a pass ends at 48
 hours (LAD-10), a hung one is a failed pass, and the busy flag is the pass's own. Git has the entries.
 
@@ -797,3 +795,6 @@ paying `grid_search.LEG`. Chosen: no sale is charged for a holding still open at
 charging one never made). Each part's own drop-one test stays before costs, as the card says.
 Files kept earlier were judged before costs: `grid_walk told` counts them rather than call them
 after costs. grid-week's restart ("always go with recommended"): nothing left to restart (above).
+
+### 2027-01-01 — the grid week restart ruling, and the held-line check (grid-hourly-pairs-run-on-his-held-lines)
+The ruling: "runner ops: restart the grid week job with its clone brought up to date with current main, then re-date grid-week's wait in docs/PLAN.md to the restart date plus seven days", under his words "always go with recommended". Not done here: the job is the runner's folder and PLAN.md is never a lane's. PLAN.md holds no grid-week box or wait to re-date, and `sweep.behind` already brings the week's clone to main before each pass. The restart stays with runner ops. The box's behaviour was already on main, built and ticked as `grid-hourly-pairs-asked-of-any-held-line`. Options: a second copy of its test under the new name, or end BLOCKED as premise not matched (RB-156). Chose BLOCKED: nothing is built.
