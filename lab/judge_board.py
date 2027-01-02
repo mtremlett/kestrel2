@@ -486,14 +486,9 @@ def _card(
         return (f"{name}: {why}",)
     door = judge_london.Door(door)
     try:
-        fed = card_board.read(name, door)
-    except card_board.Waits as lacks:
-        return (f"{name}: {lacks}",)
-    try:
-        fed.register(name)
-        read = judge_london.read_by(name, door, RUNG_FILES["command"])
-        judge_strategies.told_again(name, judge_again.card(name, door, fed.days), read)
-        refused = RUNG_FILES["command"].told(Holdings(name, fed.closes, fed.days))
+        command = RUNG_FILES["command"]
+        fed = judge_again.stand(name, door, card_board.read(name, door), command)
+        refused = command.told(Holdings(name, fed.closes, fed.days))
         return (take or _rows)(
             (name,),
             fed.closes,
@@ -504,6 +499,8 @@ def _card(
             said=fed.said + judge_london.words(name) + refused,
             volumes=judge_told.card_volumes(name, door, fed.days),
         )
+    except card_board.Waits as lacks:
+        return (f"{name}: {lacks}",)
     except ValueError as why:  #: too short a history for a rung
         raise Refused(str(why)) from why
 

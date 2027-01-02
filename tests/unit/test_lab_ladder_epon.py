@@ -27,7 +27,6 @@ from lab import (
     history_bars,
     ladder,
     ladder_epon,
-    ladder_pool,
     ladder_set_epon,
     published,
     reproduce,
@@ -253,12 +252,12 @@ def test_a_line_only_the_russell_list_holds_is_never_an_epon_cell(tmp_path: Path
 def test_a_ladder_run_writes_its_planned_cells_at_its_start(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Before the pool runs a cell, one line beside the results: run id, code sha, cells planned."""
+    """Before a cell is judged, one line beside the results: run id, code sha, cells planned."""
     began = datetime(2026, 11, 14, tzinfo=UTC)
     planned = tmp_path / "ladder" / "EPON.planned.json"
     seen: list[object] = []
     monkeypatch.setattr(
-        ladder_pool, "run", lambda *_, **__: seen.append(json.loads(planned.read_text()))
+        ladder_set_epon, "run", lambda *_: seen.append(json.loads(planned.read_text()))
     )
     door, epon = _door({VUSA: EDGE, ISF: NOISE}), ladder_set_epon.EPON
     two = ("donchian_channel_breakout", "faber_tactical")
