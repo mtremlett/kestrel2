@@ -76,28 +76,13 @@ The 2,810 failing cells came from the week's stale clone and from `.faults` note
 carries on (#1562). No stale-clone guard in `lab/`: the runner updates the clone. The wait stayed
 2026-11-28, each time recommended on his "always go with recommended". Git has the full entries.
 
-### 2026-11-23 — catalogue-only rows made into rules inside rulebook (#2104)
+### 2026-11-23 to 27 — catalogue rows as rules, and what the chain takes (folded; #2104 to #2247)
 
-A catalogue row with no `desk/eponymous_*.py` twin was refused by `specs()`. Options: make the rule through
-`variants.rule` (takes bracketed names only, outside the claim), or a tiny `SpecRule` subclass in `lab/rulebook.py`.
-**Decided** the subclass, inside the claim. `specs()` keeps an unused `folder` argument for `lab/ladder.py:384`.
-
-### 2026-11-26 — chain.py skips the pooled BASKET row (#2190)
-
-A catalogue row for the pooled BASKET is no tradable line. Options: skip it, or refuse it. **Decided** skip.
-Ranges ignore a row's own catalogue ranges and use the published value (x2/3, x3/2).
-
-### 2026-11-26 — chain.sweep picks its plan by tag (#2202)
-
-Options: pass a Plan, or look it up by the set's tag in EPON and LEV. **Decided** tag, as the request's signature. The test patches `published.proven` and the ranges, because the real ladder refuses a variant name (R-GRID-9, to RUNGS).
-
-### 2026-11-26 — chain.report uses plateau.choose for the centre (#2227)
-
-Options: add `variants.centre` (outside the claim; rejected), or call `plateau.choose` on a ranged copy of the row. **Decided** `plateau.choose`: the centre has one home, plateau. The request named `variants.centre`, which does not exist.
-
-### 2026-11-27 — lab.chain chains only the known sets (#2247)
-
-Options: chain every json in ladder/sets, or only the sets `chain.sweep` knows (EPON, LEV). **Decided** the known sets: grid-transfer.json and *.cells.json are not set tables. A failed chain does not fail the sweep pass (its line says so), since a failed pass would lose its count line.
+A catalogue row with no `desk/eponymous_*.py` twin is a small `SpecRule` subclass in `lab/rulebook.py`
+(over `variants.rule`); `specs()` keeps an unused `folder` argument for the ladder. The chain skips the
+pooled BASKET row, uses the published value's ranges, and finds its plan by the set's tag, for the known
+sets (EPON, LEV) only; the centre has one home, `plateau.choose`. A failed chain says so on its line and
+does not fail the sweep pass. Git has the full entries.
 
 ### 2026-11-28 — the stale clone refused in the sweep, and the wait moved to 29 Nov (#2430)
 Options for the week's clone running pre-#1210 code: (a) the sweep refuses a pass whose home is behind origin/main; (b) the runner brings the clone to main (R-GRID-8, still open); (c) wait. Chose (a) and (b), as the box says (his "please always go with recommended"). The grid-week wait: re-date, drop or keep; kept, re-dated to 2026-11-29 because its run ended BLOCKED.
@@ -797,3 +782,5 @@ paying `grid_search.LEG`. Chosen: no sale is charged for a holding still open at
 charging one never made). Each part's own drop-one test stays before costs, as the card says.
 Files kept earlier were judged before costs: `grid_walk told` counts them rather than call them
 after costs. grid-week's restart ("always go with recommended"): nothing left to restart (above).
+1 Jan, daily line: grid-week restart ("always go with recommended"): none to do (27 Dec).
+Walk: `daily` is the days, never searched twice; `walk-frames-done.json` marks the other frames.

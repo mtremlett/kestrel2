@@ -5,10 +5,10 @@ lines in his order (`universe.WATCHLIST`, then the list's others, no line twice)
 in its own file, and called again carries on from the first setting not yet tried. The command
 takes the waves in their order (RB-1114, `search_waves`), each wave's whole neighbourhood on
 every line before the next. It reads no model and spends no token.
-Each call ends with one line: the family, the lines done of those
-asked, the settings tried, the settings left, the finds, the hours left at the speed it just ran,
-and each line passed over for no prices before the sealed year (RB-946) or no daily bars at all
-(RB-1069), asked again next call and taking none of its settings.
+Each call ends with one line: the family, the lines done of those asked, the settings tried,
+the settings left, the lines with a setting earning above nothing, the hours left at the speed it
+just ran, and each line passed over for no prices before the sealed year (RB-946) or no daily
+bars at all (RB-1069), asked again next call and taking none of its settings.
 
 RB-994: a line that has tried all it was asked keeps a small note beside its file, one entry an
 asking (a digest of the family, settings, close look and bars): what it held, full or sampled,
@@ -245,7 +245,7 @@ def _day(
     late: Callable[[int], bool] = lambda _: False,
 ) -> tuple[int, int, str]:
     """(settings tried now, lines done, the day line) of one family."""
-    tried_now, tried, done, total, sampled, finds = 0, 0, 0, 0, 0, 0
+    tried_now, tried, done, total, sampled, gaining = 0, 0, 0, 0, 0, 0
     passed: list[str] = []
     started = time.monotonic()
     stopped = ""
@@ -267,7 +267,7 @@ def _day(
         now, note = _line(file, look, line, tried_now, most)
         tried_now += now
         tried += note.held
-        finds += note.found
+        gaining += note.found
         total += len(settings)
         done += note.full
         sampled += note.sampled
@@ -278,7 +278,8 @@ def _day(
         done,
         (
             f"{family}: {done} of {len(lines)} lines done, {tried} settings tried, "
-            f"{total - tried} left, {finds} finds earning above nothing after costs, "
+            f"{total - tried} left, {gaining} lines with a setting earning "
+            "above nothing after costs, "
             f"{hours} hours left at this speed{kept}{''.join(passed)}{stopped}"
         ),
     )

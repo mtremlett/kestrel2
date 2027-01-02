@@ -436,7 +436,7 @@ def test_each_named_economic_series_held_only_in_part_is_asked_whole_once_then_n
     env = {"FRED_API_KEY": HIDDEN}
     assert collector.run(tmp_path, env, now, _fred) == 0
     names = collector.SERIES
-    assert len(names) == len(set(names)) == 62
+    assert len(names) == len(set(names)) == 76
     first = {
         s: [a for a in asked if f"series_id={s}&" in a + "&" and "output_type" not in a]
         for s in names

@@ -25,7 +25,8 @@ def test_one_command_walks_his_lines_through_the_pairs_and_the_combinations_and_
         return 0
 
     def combinations(argv: Sequence[str], _env: Mapping[str, str]) -> int:
-        asked.append(("combinations", argv[0]))
+        if len(argv) == 1:  # the time frames have their own test
+            asked.append(("combinations", argv[0]))
         return 0
 
     monkeypatch.setattr(grid_mtf_search, "main", pairs)
