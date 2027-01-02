@@ -37,7 +37,8 @@ said, and each day's cap stops a start, so Monday to Wednesday always have token
    holds a `Ticks:` line. The train lands it; the runner ticks the box when its check passes on main.
 
 **No one watches a lane.** A question of intended behaviour is decided from the north star, the scenes and his
-rulings, written with its options and reason in its lane's part of `docs/DECISIONS.md`; only his hard lines wait.
+rulings, written with its options and reason on a `Decided:` line of its pull request (his own stay in
+`docs/DECISIONS.md`); only his hard lines wait.
 
 ## The commands
 

@@ -10,7 +10,7 @@ import csv
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import BinaryIO, NamedTuple
+from typing import BinaryIO
 
 from desk import paper, reports
 
@@ -122,23 +122,6 @@ def _firsts(root: Path, *events: str) -> dict[str, dict[str, datetime]]:
 def first_fills(root: Path) -> dict[str, datetime]:
     """Each order's first fill moment, UTC; one with no fill is absent. No record raises."""
     return _firsts(root, "fill")["fill"]
-
-
-class Waits(NamedTuple):
-    """Seconds from sent to first fill for each filled order, and the orders never filled."""
-
-    seconds: dict[str, float]
-    unfilled: tuple[str, ...]
-
-
-def waits(root: Path) -> Waits:
-    """Each kept order's wait from sent to first fill, the unfilled named. No record raises."""
-    found = _firsts(root, "sent", "fill")
-    sent, filled = found["sent"], found["fill"]
-    return Waits(
-        {o: (filled[o] - sent[o]).total_seconds() for o in sent if o in filled},
-        tuple(o for o in sent if o not in filled),
-    )
 
 
 def wordless(root: Path, since: datetime | None = None) -> tuple[str, ...]:
