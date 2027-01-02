@@ -3548,10 +3548,10 @@ Room: the 13 Nov entry "auto-merge: a green pull request lands with no one prese
 Check: tests/unit/test_command_preflight_warns.py::test_on_paper_a_red_check_is_told_by_name_and_halts_no_buying, seen failing first, and ::test_at_any_door_but_the_paper_one_the_same_red_halts_buying.
 
 ## 2026-12-28 - Any free data source is approved, beside its record
-His words, 28 Dec 2026, asked whether the desk may read sec.gov, ishares.com, cftc.gov and Ken French's data library: "i approve all of them. any free tier data source is approved. remember this."
+His words, 28 Dec 2026, asked about sec.gov, ishares.com, cftc.gov and Ken French's library: "i approve all of them. any free tier data source is approved. remember this."
 A later change adds a host to `SOURCES` (tests/guards/test_guards.py) with its record: what it gives, no sign-up, no key, robots file and terms that allow a program, the rate asked, the day looked at. An exact name only. A desk/ or lab/ file that names one may ask only by `urlopen` or `Request`, called by those names with one address, a timeout, a literal GET and a literal User-Agent: a body, another verb, any other header, an alias or another network module in that file is red. A request built in a file that does not name the site is not seen. A source that needs a key, or refuses programs, does not join this way.
 Looked at that day. On: www.cftc.gov, mba.tuck.dartmouth.edu, and, naming a contact, data.sec.gov and www.sec.gov. Off: www.ishares.com, whose terms (BlackRock's, which it links) refuse "any robot, spider" without permission.
-The SEC contact the operator gave, for the SEC alone, stays in the data folder, never here; only `desk/sec.py` names those sites. Check: tests/guards/test_sec_door.py::test_the_sec_is_named_only_by_its_one_reader.
+The SEC contact the operator gave, for the SEC alone, stays in the data folder, never here; only `desk/sec.py` names those sites. Check: tests/guards/test_sec_door.py.
 Room: the 13 Nov entry on Fable's figure and its 97% switch, the runner's own matter and since overtaken, is removed. Git keeps it.
 Check: tests/guards/test_guards.py::test_a_free_source_is_listed_only_beside_its_whole_record
 
