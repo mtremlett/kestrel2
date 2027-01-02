@@ -19,10 +19,12 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
+from desk.day_parts import FALL_CAUSE, FALL_RELEASE, FALL_SIGNED
 from desk.drills import keep as keep_drill
 from desk.messenger import MESSAGES
 
 BACKUP, KEEP = "backup", 2  #: the folder inside the data folder; how many snapshots stay
+FALL_WORDS = (FALL_CAUSE, FALL_RELEASE, FALL_SIGNED)  #: his three words of a big fall, kept whole
 DATABASES = ("market_history.db", "market_live.db", "market.db", "bars.db")  #: those present
 DAILY = "daily"  #: the daily store's folder, copied whole when present
 RECORDS = "desk"  #: the desk's folder, whose top-level csv records are copied
@@ -78,6 +80,9 @@ def snapshot(data: Path, now: datetime, keep: int = KEEP) -> Path:
     (building / TALLY).write_text(json.dumps(counted), encoding="utf-8")
     for record in sorted((data / RECORDS).glob("*.csv")):
         shutil.copy2(record, building / record.name)
+    for word in FALL_WORDS:
+        if (data / RECORDS / word).is_file():
+            shutil.copy2(data / RECORDS / word, building / word)
     if (data / DAILY).is_dir():
         shutil.copytree(data / DAILY, building / DAILY)
     building.rename(final)
