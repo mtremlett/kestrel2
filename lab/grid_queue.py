@@ -17,6 +17,9 @@ is named with its reason, the rest still judged, and the command ends red.
 A file judged is noted beside the list with its size and time, its prices, its
 neighbourhood, a leg's cost and the version of every module the verdict reaches (`cell.RUNGS`), and
 is not opened again while all stand and the list holds its finds.
+After `JUDGE_STRETCH` a call opens no further file, ends well and says how many are left: files
+never judged or changed since go first, and each call starts past the file the last reached.
+A line's prices are read once a call.
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, replace
@@ -45,6 +49,7 @@ from lab.plateau import Setting, Value
 #: The waiting list's file name in the data folder.
 WAITING_FILE = "ladder_waiting.jsonl"
 ASIDE = "stale"  #: the folder inside the grind's for files of prices since changed
+JUDGE_STRETCH = 300.0  #: seconds after which a call opens no further kept file
 
 
 @dataclass(frozen=True)
@@ -229,10 +234,8 @@ def _judge_new(
 ) -> None:
     """Judge a file unless it, what it is judged on and its finds on the list all stand as noted;
     a file judged is noted, a refused one never."""
-    size, changed = file.stat().st_size, file.stat().st_mtime_ns
-    wave = search_waves.WAVES.get(file.stem.split("-")[0])
-    stamp = f"{size} {changed} {judged_on} {wave}"
-    if note and note[0] == stamp and {replace(_entry(r), tries=0) for r in note[1]} <= listed:
+    stamp = _stamp(file, judged_on)
+    if note and note[0] == stamp and _all_listed(note, listed):
         return
     finds = _judge_file(file, line, bars, path, timeframe, total)
     done = [file.name, stamp, [_row_of(f) for f in finds]]
@@ -240,9 +243,56 @@ def _judge_new(
         notes.write(f"\n{json.dumps(done)}\n")  # its own line, past a torn one
 
 
+def _stamp(file: Path, judged_on: str) -> str:
+    """What a file's note holds it was judged on: its size and time, `judged_on` and its wave."""
+    held = file.stat()
+    wave = search_waves.WAVES.get(file.stem.split("-")[0])
+    return f"{held.st_size} {held.st_mtime_ns} {judged_on} {wave}"
+
+
+def _all_listed(note: tuple[str, list[list[object]]], listed: set[Entry]) -> bool:
+    """Whether every find the note holds is still on the list."""
+    return {replace(_entry(r), tries=0) for r in note[1]} <= listed
+
+
+def _in_turn(
+    folder: Path,
+    noted: Mapping[str, tuple[str, list[list[object]]]],
+    listed: set[Entry],
+    code: str,
+    reached: Path,
+) -> list[tuple[bool, Path, list[str]]]:
+    """The kept files in the order a call takes them, each with whether it is fresh (never judged,
+    or changed since, as far as is told without its prices): fresh ones first, then in the waves'
+    order from past the file the last call reached, so a refused one holds none back for ever."""
+    last = ""
+    with suppress(FileNotFoundError, json.JSONDecodeError):  # no mark: from the start
+        last = json.loads(reached.read_text(encoding="utf-8"))  # bounded: one name
+    kept: list[tuple[bool, Path, list[str]]] = []
+    for file, where in search_waves.kept_files(folder):
+        note = noted.get(file.name)
+        fresh = True
+        if note and _all_listed(note, listed):
+            before, after = _stamp(file, "\n").split("\n")  # all but the prices' key
+            fresh = not (note[0].startswith(before) and note[0].endswith(f" {code}{after}"))
+        kept.append((fresh, file, where))
+    at = next((i + 1 for i, (_, file, _) in enumerate(kept) if file.name == last), 0)
+    return sorted(kept[at:] + kept[:at], key=lambda each: not each[0])
+
+
 def _record(path: Path) -> Path:
     """The notes of the files judged, beside the list."""
     return path.with_name(f"{path.stem}_judged.jsonl")
+
+
+def _say_left(left: Sequence[tuple[bool, Path, list[str]]]) -> None:
+    """Say how many files a call's stretch left unopened; nothing when none."""
+    if left:
+        fresh = sum(new for new, _, _ in left)
+        sys.stdout.write(
+            f"{fresh} kept files left to judge, {len(left) - fresh} judged before not yet "
+            "checked against their prices: the next call carries on\n"
+        )
 
 
 def judge_kept(
@@ -251,16 +301,25 @@ def judge_kept(
     path: Path,
     frames: Mapping[str, Callable[[Line], Sequence[Timed]]] | None = None,
 ) -> dict[str, str]:
-    """Judge every daily file and other frame's file the grind kept in the folder, and put each
-    find on the list; a file that cannot be judged (one of a frame with no bars given too) is
-    refused by name with its reason, and the files after it are judged."""
+    """Judge the daily files and other frames' files the grind kept in the folder, until
+    `JUDGE_STRETCH` is spent, and put each find on the list; say how many are left. A file that
+    cannot be judged (one of a frame with no bars given too) is refused by name with its reason,
+    and the files after it are judged."""
+    ends = time.monotonic() + JUDGE_STRETCH
     lines = {(ln.venue, ln.symbol): ln for ln in (*universe.UNIVERSE, *universe.WATCHLIST)}
     refused: dict[str, str] = {}
     noted, total = _noted(_record(path)), cache(partial(tries, folder))  # counted if needed
     listed = {replace(e, tries=0) for e in waiting(path)}
     code = f"{RUNGS['lab.grid_queue']} {grid_search.LEG}"  #: every file the verdict reaches
-    prices: dict[tuple[Line, str], str] = {}
-    for file, where in search_waves.kept_files(folder):
+    reached = path.with_name(f"{path.stem}_reached.json")
+    turn = _in_turn(folder, noted, listed, code, reached)
+    #: each line's prices and their key, read once a call; the stretch bounds how many
+    held: dict[tuple[Line, str], tuple[Sequence[Bar | Timed], str]] = {}
+    opened = 0
+    for _, file, where in turn:
+        if opened and time.monotonic() >= ends:
+            break
+        opened += 1
         span = where[2] if len(where) == 3 else DAILY
         try:
             if (venue_symbol := (where[0], where[1])) not in lines:
@@ -269,13 +328,16 @@ def judge_kept(
             read = bars_of if len(where) == 2 else (frames or {}).get(span)
             if read is None:
                 raise ValueError(f"{file}: no {span} bars were given to judge it on")
-            bars = read(line)
-            if (line, span) not in prices:
-                prices[line, span] = grid_judge.key_of("", bars)
-            judged_on = f"{prices[line, span]} {code}"
+            if (line, span) not in held:
+                bars: Sequence[Bar | Timed] = read(line)
+                held[line, span] = bars, grid_judge.key_of("", bars)
+            bars, prices = held[line, span]
+            judged_on = f"{prices} {code}"
             _judge_new(file, line, bars, path, span, judged_on, noted.get(file.name), listed, total)
         except ValueError as fault:  # told by name below and in main's red end, never dropped
             refused[file.name] = str(fault)
+        reached.write_text(json.dumps(file.name), encoding="utf-8")
+    _say_left(turn[opened:])
     if waiting(path):  # finds listed before rise with the search
         _put(path, (), total())
     return refused
