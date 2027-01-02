@@ -8,7 +8,14 @@ from datetime import date
 from pathlib import Path
 
 from desk import day_parts, paper
+from desk.book_fills import Side, side_of
 from desk.orders import Order, is_zoo
+
+
+def _kept_inc(last: day_parts.Record) -> bool:
+    """Whether the record kept the incubating side at all (RB-1294): by its figure or its worth.
+    A record with no whole profit either is not one made before the side was kept."""
+    return last.inc is not None or last.inc_worth is not None or last.profit is None
 
 
 def _unfigured(root: Path, order: Order) -> date | None:
@@ -19,7 +26,9 @@ def _unfigured(root: Path, order: Order) -> date | None:
     if not kept:
         return None
     last = kept[-1]
-    if last.own is None and last.zoo is None:
+    if side_of(order.order_id) is Side.INC and _kept_inc(last):
+        figure = last.inc
+    elif last.own is None and last.zoo is None:
         figure = last.profit
     elif is_zoo(order.order_id):
         figure = last.zoo
