@@ -1,0 +1,12 @@
+- [ ] **The pot's verdict says how many of its judged days nobody had seen when its list was frozen**
+      Part of RB-1270, the method audit's fault 13, its telling half; the plan page's order of work, step 2, the ladder proved. The pot is the last gate before real money. Its strategies are picked on the whole history and it is then judged on the later half of that same history, and nothing says so beside the answer. It can start now: no rung, mark or answer moves.
+      Must be true: the file of books the pot is judged from also names the day of each gain in it. The pot's verdict then says how many of the days it was judged on came after the day its list was frozen, out of how many; with none it says there is no unseen evidence. The count is kept in the verdict's own row beside the answer. A file that names no days counts none as unseen. Left alone: what passes and what fails, the early days that set the weights, the frozen list and its once-only judging, the range told for the sixty sessions, and what the A-GATE reads. Judging the pot on unseen days alone would change the frozen exam, so it is not done here.
+      Seen failing: 2 January 2027, on main at 7d002656a: a pot whose list was frozen with forty judged days still to come is judged, and its verdict says nothing of which days were unseen. On 1 January the audit's planted pots, the ten best of 300 books of no skill, passed 59 of 60 on such days.
+      Done when: the named test makes the file and judges it by the two commands as they run. It finds forty unseen days told and kept for a list frozen forty days before the end, none and the warning for one frozen after the last day, and the same answer in both.
+      {id: rungs-pot-verdict-counts-the-days-nobody-had-seen; outcome: ag; goal: AG; files: lab/judge_pot.py, lab/pot_books.py, tests/unit/test_lab_judge_pot_unseen.py, tests/unit/test_lab_pot_books.py; evidence: his-2027-01-01; check: tests/unit/test_lab_judge_pot_unseen.py::test_the_pots_verdict_says_how_many_judged_days_came_after_its_list_was_frozen;
+      row: RB-1270;
+      priority: normal;
+      risk: code;
+      size: M;
+      model: sonnet}
+      For the builder: the title starts with feat. The file's new part is "days", one day a gain, in order; the verdict row's new part is "unseen_days". The kept test of that file holds the exact set of its parts: add "days" to it, nothing else there changes. The A-GATE's reader takes a row with a part more as it is.
