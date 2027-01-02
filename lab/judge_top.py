@@ -212,6 +212,7 @@ def told(
 ) -> tuple[str, ...]:
     """The nightly note: each weather's five, who came and went, then the nearest to a place."""
     rows, said = judge_results.newest(data), []
+    ladder = judge_counted.standing(data)
     for name in WEATHERS:
         now, was = row["in"][name], last.get("in", {}).get(name, [])
         here = "the weather now" if name == row["weather"] else "not the weather now"
@@ -219,12 +220,12 @@ def told(
         for who in now:
             figure = row["figures"][who][name]
             said.append(f"  {who}: own luck in {name} {figure:.2f}; {paper(root, who)}")
-            said.append(f"    {judge_results.line(rows[who])}")
+            said.append(f"    {judge_results.line(rows[who], ladder)}")
         said.append(f"  entered: {', '.join(n for n in now if n not in was) or 'none'}")
         said.append(f"  left: {', '.join(n for n in was if n not in now) or 'none'}")
     head = f"BEST FIVE A WEATHER: {short(row['in'])}; prices to {row['day']}"
     head += ", one share a line, paper only"
-    head += judge_counted.standing(data).words()
+    head += ladder.words()
     return head, *said, "NEAREST TO A PLACE:", *_nearest(rows, row["out"])
 
 

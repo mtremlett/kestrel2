@@ -63,14 +63,14 @@ ON_MAIN = (  #: what the audits found on main, and what the row's landed cards b
     "judge_told_unseen.py::test_an_answer_whose_row_names_no_last_day_seen_says_it_has_no_unseen"
     "_evidence",
     "judge_trial.py::test_an_answer_of_a_ladder_changed_since_or_not_counted_is_stale",
+    "judge_results_unvalidated.py::test_a_pass_or_trial_reads_unvalidated_until_the_ladder_that"
+    "_gave_it_is_proved",
 )
 TO_COME = (  #: the checks of the row's cards still open when this was written
     "judge_again_next_open.py::test_a_card_whose_gain_is_only_at_its_own_close_is_answered_at_the"
     "_next_open",
     "judge_counted_road.py::test_an_answer_stands_only_on_the_road_it_came_by_and_names_the_prices"
     "_it_used",
-    "judge_results_unvalidated.py::test_an_answer_of_another_ladder_or_one_not_proved_is_shown_as"
-    "_unvalidated",
     "judge_rung_command_doubt.py::test_a_price_nobody_can_believe_gives_no_verdict_and_a_true_fall"
     "_is_let_through",
 )
