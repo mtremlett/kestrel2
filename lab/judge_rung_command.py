@@ -32,7 +32,7 @@ SAME_CLOSE = Decimal("0.001")  #: how near a close as traded is to the one recor
 TRUE: dict[str, dict[str, float]] = {}  #: a fund's true moves, by day, as last checked at the door
 PARTED: dict[str, judge_inputs.Refusal] = {}  #: a fund whose closes as traded and dividends part
 PAYOUT = 0.10  #: one day's most a dividend can lift closes with dividends in, against as traded
-TIE = 0.005  #: a fall in that ratio is no dividend's: the cents of either series, rounded
+ROUNDED = 0.005  #: a fall in that ratio is no dividend's: the cents of either series, rounded
 TENTH = 0.10  #: a move of a tenth or more, up or down, is asked of whether a true move explains it
 FLAT_SESSIONS = 20  #: sessions a price may stand still through (cash alone may stand longer)
 FIRST_JUDGED = f"s{YEAR + 1:05d}"  #: a year of sessions before it, though a market lacks its first
@@ -190,7 +190,7 @@ def _apart(traded: Sequence[Bar], whole: Sequence[Bar]) -> judge_inputs.Refusal 
         if (both := with_dividends.get(bar.day)) is None:
             continue
         ratio = float(both.close / bar.close)
-        if last is not None and not last[1] * (1 - TIE) <= ratio <= last[1] * (1 + PAYOUT):
+        if last is not None and not last[1] * (1 - ROUNDED) <= ratio <= last[1] * (1 + PAYOUT):
             why = "closes as traded and with dividends part by more than a payout can explain"
             return judge_inputs.Refusal(str(bar.day), float(bar.close), float(both.close), why)
         last = (bar.day, ratio)
