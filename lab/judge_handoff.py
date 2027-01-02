@@ -125,7 +125,8 @@ def _record(name: str, door: Door, judged: date) -> kill_board.Record:
 
 def _written(root: Path, name: str, door: Door, judged: date, day: date) -> str:
     """Write a strategy's four death lines from its own backtest, dated the last finished session,
-    and say so; "" when it has some: lines once kept are never made again. Or say why none could be
+    and say so; "" when it has some: lines once kept are never made again. Its predicted range goes
+    beside them, or why there is none is said and the lines are kept. Or say why no lines could be
     made: one strategy's fault, its read and write too, ends only its own."""
 
     def write() -> str:
@@ -136,11 +137,21 @@ def _written(root: Path, name: str, door: Door, judged: date, day: date) -> str:
         #: one that never fell at one share gets none here, and is asked for it again (`_tickets`)
         one = batch.attempt(partial(kill_board.written, backtest.ticket_closes, day))
         ticket = None if isinstance(one, Exception) else one
-        lines = kill_board.Board(file.fall, file.cost, file.turnover, file.index, ticket)
+        span = batch.attempt(partial(kill_board.range_written, backtest.closes, day))
+        predicted = None if isinstance(span, Exception) else span
+        lines = kill_board.Board(file.fall, file.cost, file.turnover, file.index, ticket, predicted)
         replaced = kill_board.keep(root, name, lines)
         if replaced:
             return replaced
-        return f"its death lines were written tonight, dated {day}: a ticket from the next session"
+        told = (
+            f"no predicted range could be made: {type(span).__name__}: {span}"
+            if isinstance(span, Exception)
+            else f"{span.sessions} sessions should make {span.low:+.1%} to {span.high:+.1%}"
+        )
+        return (
+            f"its death lines were written tonight, dated {day}: a ticket from the next session; "
+            + told
+        )
 
     said = batch.attempt(write)
     if isinstance(said, Exception):
