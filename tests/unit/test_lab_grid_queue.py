@@ -343,3 +343,24 @@ def test_the_kept_results_are_judged_in_the_waves_order_the_first_wave_first(
         (folder / name).write_text(json.dumps("other bars") + "\n", encoding="utf-8")
     refused = grid_queue.judge_kept(folder, lambda _line: [], tmp_path / "waiting.jsonl")
     assert list(refused) == waves
+
+
+def test_a_kept_result_written_for_earlier_prices_is_passed_over_and_is_no_red(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A result for earlier prices is passed over, said, kept and still counted; a damaged one is
+    refused, and so is the earlier one when there are no bars to tell by."""
+    flat = Decimal(100)
+    days = [Bar(d, flat, flat, flat, flat, 1000) for d in _days(1500)]
+    folder, path = tmp_path / "grind", tmp_path / grid_queue.WAITING_FILE
+    _plant(folder, [Bar(d, flat, flat, flat, flat, 999) for d in _days(1500)], line="ISF")
+    earlier = folder / f"{FAMILY}-LSE-ISF.jsonl"
+    old = earlier.read_bytes()
+    damaged = folder / f"{FAMILY}-LSE-VUSA.jsonl"
+    damaged.write_text(json.dumps("damaged") + "\n", encoding="utf-8")
+    counted = grid_queue.tries(folder)
+
+    assert list(grid_queue.judge_kept(folder, lambda _line: days, path)) == [damaged.name]
+    assert earlier.read_bytes() == old and grid_queue.tries(folder) == counted
+    assert f"passed over {earlier.name}: written for earlier prices" in capsys.readouterr().out
+    assert earlier.name in grid_queue.judge_kept(folder, lambda _line: [], path)
