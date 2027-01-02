@@ -44,14 +44,15 @@ def _finals(short: int = 0) -> judge.Finals:
 
 def test_the_ladders_mark_moves_with_every_rungs_file_and_with_no_strategys(tmp_path: Path) -> None:
     """Every landed rung's file, the final judge, the crash rung and the one book are in the mark,
-    and one thing more that any of them does moves it; the strategies judged and the count are not
-    in it."""
+    and one thing more that any of them does moves it, as the road from the store to the answer
+    does (the strategies' files among it); the count is not in it."""
     files = judge_counted.files()
     names = {f.stem for f in files}
     rungs = {m.__name__.removeprefix("lab.") for m in judge_rung.modules()}
     assert len(rungs) >= 12 and names >= rungs
     assert names >= {"judge", "judge_final", "judge_board_crash", "judge_book", "judge_luck"}
-    assert not names & {"judge_strategies", "judge_catalogue", "judge_rates", "rulebook", "cell"}
+    assert names >= {"judge_strategies", "judge_catalogue", "judge_board", "history_bars"}
+    assert not names & {"judge_rates", "judge_told", "rulebook", "cell"}
     assert judge_counted.mark() == judge_counted.digest(files)
     for i, file in enumerate(files):
         changed = tmp_path / file.name
