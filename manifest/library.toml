@@ -8,4 +8,5 @@
 "lab/block_own_high_low_averages.py" = "Kaufman's averages of the highs and of the lows, in a file of its own: a buy on a high over the average high before, a sale on a low under the average low"
 "lab/block_own_donchian_averages.py" = "Donchian's 5 and 20 day averages, in a file of its own: a buy a range over both, a sale a range under either"
 "lab/block_own_qstick.py" = "Chande's Qstick as Kaufman prints it, in a file of its own: a buy as the average body crosses over its own average, a sale as it crosses under"
+"lab/block_own_candle_bodies.py" = "Kaufman's body momentum, in a file of its own: a buy as the rising bodies' share of the last n crosses over a level, a sale while it is under one"
 "lab/block_own_over_band.py" = "Kaufman's buy over a Bollinger band, in a file of its own: a close over the average of the last n closes by more than z of their standard deviations"
