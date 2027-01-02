@@ -153,7 +153,7 @@ def card(name: str, door: Door, days: Sequence[date]) -> Again:
 
 def _at_own_close_alone(row: card_rows.Row) -> bool:
     """Whether a card is judged at its own close only: it does not trade there at all, or its days
-    are the calendar's, known beforehand, or the list holds its author's words for this very card."""
+    are the calendar's, known beforehand, or it is listed with its author's words."""
     calendar = isinstance(row.when, Window) and row.rule is None and row.pair is None
     if row.fill != "same_close" or calendar:
         return True
