@@ -6,3 +6,4 @@
 "lab/block_own_calendar_weeks.py" = "Donchian's 4-Week Rule, in a file of its own: a buy on a high over, and a sale on a low under, those of the whole calendar weeks before this one"
 "lab/block_own_outside_close.py" = "Arnold's outside day, in a file of its own: a buy on an outside day closing over the high of the day before, and an exit after n days held"
 "lab/block_own_donchian_averages.py" = "Donchian's 5 and 20 day averages, in a file of its own: a buy a range over both, a sale a range under either"
+"lab/block_own_over_band.py" = "Kaufman's buy over a Bollinger band, in a file of its own: a close over the average of the last n closes by more than z of their standard deviations"
