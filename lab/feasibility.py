@@ -22,7 +22,7 @@ from pathlib import Path
 from desk import day, rehearse, streak
 from desk.command import CAPITAL
 from desk.drills import DRILLS, DRILLS_KEPT
-from lab import judge_catalogue, judge_trial
+from lab import judge_catalogue, judge_trial, pot_gain
 from lab.feasibility_fills import fill_cost
 from lab.judge_final import VERDICTS, passed_strategies
 from lab.judge_pot import FROZEN_LIST, POT_VERDICTS
@@ -307,11 +307,11 @@ def _range(data: Path) -> tuple[Decimal, Decimal, date, tuple[str, ...]] | None:
 
 
 def _predicted(data: Path, run: streak.Streak, records: Sequence[day.Record]) -> Criterion:
-    """Criterion four: the sixty done, the pot's gain over them inside the range written before
-    the first, and the fills' cost, measured by fills that reach into them, within the model's
-    limit; all that is wanting is named."""
+    """Criterion four: the sixty done, the gain over them of the list's own fills inside the range
+    written before the first, and the fills' cost, measured by fills that reach into them, within
+    the model's limit; all that is wanting is named."""
     wants: list[str] = []
-    told = _range(data)
+    told, listed = _range(data), _listed(data)
     #: the sessions after FIRST-LIGHT, the latest sixty at most, end the records
     sessions = records[len(records) - run.after :]
     if told is None:
@@ -319,7 +319,6 @@ def _predicted(data: Path, run: streak.Streak, records: Sequence[day.Record]) ->
         wants.append("a written range")
     else:
         low, high, written, books = told
-        listed = _listed(data)
         if listed is None or sorted(listed.books) != sorted(books):
             wants.append("a range for the frozen list")
         said = f"range {low} to {high} per cent of the capital, written {written}"
@@ -327,13 +326,10 @@ def _predicted(data: Path, run: streak.Streak, records: Sequence[day.Record]) ->
             wants.append(f"a range written before the first session, {sessions[0].day}")
     if not run.sixty_met:
         wants.append("the sixty sessions")
-    elif told is not None:
-        #: sixty met, each session has its profit
-        profits = (r.profit for r in sessions if r.profit is not None)
-        gain = sum(profits, Decimal(0)) / CAPITAL * 100
-        said += f", gain {gain:.4f}"
-        if not told[0] <= gain <= told[1]:
-            wants.append("a gain inside the range")
+    elif told is not None and listed is not None:
+        first, last = sessions[0].day, sessions[-1].day
+        gain_said, gain_wants = pot_gain.beside(data, listed.books, first, last, told[:2])
+        said, wants = said + gain_said, wants + gain_wants
     cost_said, cost_wants = fill_cost(data / POT_COST, sessions[0].day if sessions else None)
     said += cost_said
     wants += cost_wants
