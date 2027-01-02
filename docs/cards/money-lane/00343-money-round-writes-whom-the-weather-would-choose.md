@@ -4,7 +4,7 @@
   Seen failing: 2 January 2027, on main at 0aef068b3, by test: no such note is kept.
   Done when: the named test finds the kind, the two strategies named for it and the one that would not have traded, then the words for no choice and for a torn one, the orders the same each time.
   For the builder: the title starts with feat.
-  {id: money-round-writes-whom-the-weather-would-choose; outcome: ag; goal: AG; files: desk/rounds.py, tests/unit/test_rounds_weather_choice.py; after: money-paper-trade-carries-the-weather-of-its-round; evidence: his-2027-01-02; check: tests/unit/test_rounds_weather_choice.py::test_each_round_writes_down_whom_the_weather_would_choose_and_moves_no_order;
+  {id: money-round-writes-whom-the-weather-would-choose; outcome: ag; goal: AG; files: desk/rounds.py, tests/unit/test_rounds_weather_choice.py; after: data-weather-of-each-market-read-through-its-day; evidence: his-2027-01-02; check: tests/unit/test_rounds_weather_choice.py::test_each_round_writes_down_whom_the_weather_would_choose_and_moves_no_order;
       row: RB-1118;
       priority: normal;
       risk: money;

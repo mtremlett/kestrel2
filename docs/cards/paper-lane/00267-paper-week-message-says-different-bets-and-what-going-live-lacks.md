@@ -4,7 +4,7 @@
   Seen failing: 2 January 2027, on main at 0aef068b3, by test: neither is in the message.
   Done when: the named test finds the count, an old count dated, a missing one said, and a no on going live naming the counted days and the gate with no record.
   For the builder: the title starts with feat. The file is near its line limit: fold as you add.
-  {id: paper-week-message-says-different-bets-and-what-going-live-lacks; outcome: ag; goal: AG; files: desk/messenger.py, tests/unit/test_messenger_week_bets.py; after: paper-week-profit-is-split-by-strategy-and-by-line; evidence: his-2027-01-02; check: tests/unit/test_messenger_week_bets.py::test_the_weeks_message_counts_papers_different_bets_and_says_what_going_live_lacks;
+  {id: paper-week-message-says-different-bets-and-what-going-live-lacks; outcome: ag; goal: AG; files: desk/messenger.py, tests/unit/test_messenger_week_bets.py; after: paper-week-message-says-pounds-a-day-beside-the-market; evidence: his-2027-01-02; check: tests/unit/test_messenger_week_bets.py::test_the_weeks_message_counts_papers_different_bets_and_says_what_going_live_lacks;
       row: RB-1329;
       priority: normal;
       risk: code;
