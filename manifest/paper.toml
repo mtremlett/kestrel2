@@ -39,3 +39,4 @@
 "desk/trade_review.py" = "one line of review for each closed paper trade, by code: entered and left on its ruled days, at its ruled size, its buy's and its sale's cost against the model, the lines already held when it was bought, a winner that broke a rule called broken"
 "desk/shadow_day.py" = "the shadow desk living a day on its own book in a folder of its own, through the shadow door that never dials: the kill drill on its book and the account's refusal kept as the day's record"
 "desk/answers_start.py" = "the rungs' known answers, started once on the first morning round, 06:00 to 08:00, and not waited for"
+"desk/shadow_broker.py" = "the shadow desk's own pretend broker: it fills at the latest price, rests stops, remembers every order, fill, stop and cost in the shadow folder, and reaches no real broker"

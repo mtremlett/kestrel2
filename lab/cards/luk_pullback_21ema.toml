@@ -1,0 +1,68 @@
+card = "trend/luk_pullback.md"
+card_sha256 = "967be731eb0d902d7b8341c97d8002df315ee0a9678787c6586c514870481e6a"
+# Fixed before any result of ours was read; no other setting is tried.
+variant = """\
+the desk's reading of a pullback to the 21-day average after Martin Luk, not his own rule: \
+selling a third into strength and sizing by risk are left out"""
+lines = ["QQQ"]
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "luk_pullback"
+exit = "close_under_ema"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { n = 21 }, exit = { n = 9 } }
+
+[[cases]] # ours: a low just under the 21-day average is bought, then held and sold by the 9-day
+before = { bars = 150, close = 100 }
+bars = [
+    [101.5, 100.5, 101],
+    [102.5, 101.5, 102],
+    [103.5, 102.5, 103],
+    [104.5, 103.5, 104],
+    [105.5, 104.5, 105],
+    [106.5, 105.5, 106],
+    [107.5, 106.5, 107],
+    [108.5, 107.5, 108],
+    [109.5, 108.5, 109],
+    [110.5, 109.5, 110],
+    [110.5, 104.14, 107],
+    [106.55, 106.55, 106.55],
+    [106.54, 106.54, 106.54],
+]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0]
+
+[[cases]] # ours: a low just over the 21-day average is not
+before = { bars = 150, close = 100 }
+bars = [
+    [101.5, 100.5, 101],
+    [102.5, 101.5, 102],
+    [103.5, 102.5, 103],
+    [104.5, 103.5, 104],
+    [105.5, 104.5, 105],
+    [106.5, 105.5, 106],
+    [107.5, 106.5, 107],
+    [108.5, 107.5, 108],
+    [109.5, 108.5, 109],
+    [110.5, 109.5, 110],
+    [110.5, 104.15, 107],
+]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # ours: a low over 5 per cent under the close is not
+before = { bars = 150, close = 100 }
+bars = [
+    [101.5, 100.5, 101],
+    [102.5, 101.5, 102],
+    [103.5, 102.5, 103],
+    [104.5, 103.5, 104],
+    [105.5, 104.5, 105],
+    [106.5, 105.5, 106],
+    [107.5, 106.5, 107],
+    [108.5, 107.5, 108],
+    [109.5, 108.5, 109],
+    [110.5, 109.5, 110],
+    [110.5, 101.64, 107],
+]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
