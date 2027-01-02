@@ -3,14 +3,14 @@
 Each family hands its in-or-out answer for every day at each of its settings, one row a
 setting. The combinations are listed by `grid_combo.variants` under the phase budget, each is
 judged by `grid_combo.earned` on the days from the cut on, and only those whose every part
-earns are kept, with how many were tried and how many there were in all.
+earns, and which still gain there after every buy and sale pays the single rule's cost
+(`grid_search.LEG`), are kept, with how many were tried and how many there were in all.
 
 `python -m lab.grid_combo_search VUSA [family ...]` runs it over a line's sealed daily bars
 (`... VUSA 4h [family ...]` over that frame's, its file named with the frame):
 each family's setting and stop, of its wave's settings, whose neighbourhood's lowest growth after
 costs is highest is picked on the first half alone, then the sets of those settings are judged on
-the second half, each day's gain from its open to the next, before costs (the ladder charges
-them)."""
+the second half, each day's gain from its open to the next."""
 
 from __future__ import annotations
 
@@ -27,7 +27,9 @@ from numpy.typing import NDArray
 from desk import bars as store
 from lab import cell, grid_adx_search, grid_combo, history_bars, search_waves, universe
 from lab.grid_combo import FEWEST_PARTS, PHASE_CAP, Part, Variant
-from lab.grid_search import WHOLE_RANGES, Priced, daily_gains, day_of, trades_of
+from lab.grid_search import LEG, WHOLE_RANGES, Priced, daily_gains, day_of, trades_of
+
+AFTER_COSTS = "after costs: every buy and sale charged"  #: a kept file's word
 
 
 @dataclass(frozen=True)
@@ -46,7 +48,8 @@ def run(
     cap: int = PHASE_CAP,
 ) -> Search:
     """Every combination of 3-5 families, one setting each, up to `cap`, kept only where its
-    every part earns from `cut` on. A family whose answers are not one row a setting of one
+    every part earns from `cut` on and it
+    gains there after costs. A family whose answers are not one row a setting of one
     answer a day of `gains` is refused by name before any is judged."""
     days = len(gains)
     for family, block in blocks.items():
@@ -57,6 +60,7 @@ def run(
         variant
         for variant in listing.chosen
         if len(grid_combo.earned(_parts(variant, blocks), gains, cut)) == len(variant)
+        and _pays(_parts(variant, blocks), gains, cut)
     )
     return Search(kept, len(listing.chosen), listing.total)
 
@@ -64,6 +68,14 @@ def run(
 def _parts(variant: Variant, blocks: Mapping[str, NDArray[np.bool_]]) -> tuple[Part, ...]:
     """The variant's parts, each named for its family and setting."""
     return tuple(Part(f"{f}[{at}]", f, blocks[f][at]) for f, at in variant)
+
+
+def _pays(parts: tuple[Part, ...], gains: NDArray[np.float64], cut: int) -> bool:
+    """Whether the parts held together gain from `cut` on, each buy and each sale paying `LEG`;
+    a holding still open at the end has made no sale."""
+    held = np.logical_and.reduce([p.held[cut:] for p in parts])
+    legs = np.count_nonzero(np.diff(held.astype(np.int8), prepend=0))
+    return bool(np.prod(1 + np.where(held, gains[cut:], 0.0)) * (1 - LEG) ** legs > 1)
 
 
 Pick = tuple[tuple[int, ...], str, int]  #: its setting, its stop, the settings and stops looked at
@@ -151,13 +163,13 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
         "tried": found.tried,
         "total": found.total,
         "holding_later": float(opens[-1] / opens[cut] - 1),
-        "gains": "before costs: the ladder charges them",
+        "gains": AFTER_COSTS,
     }
     file.write_text(json.dumps(written, indent=1), encoding="utf-8")
     sys.stdout.write(
         f"{found.tried} combinations tried of {found.total}, {len(kept)} kept, parts picked from"
-        f" {written['picked_from']} settings and stops, gains before"
-        f" costs (the ladder charges them); holding the line over the same later days gained"
+        f" {written['picked_from']} settings and stops, kept only"
+        f" if they gain after costs; holding the line over the same later days gained"
         f" {written['holding_later']:+.1%} before costs, in {file}\n"
     )
     return 0
