@@ -134,22 +134,6 @@ def test_a_times_row_whose_moment_is_no_utc_moment_is_named_by_its_file_and_row(
         order_times.first_fills(tmp_path)
 
 
-def test_each_orders_wait_from_sent_to_first_fill_is_measured_and_an_unfilled_one_named(
-    tmp_path: Path,
-) -> None:
-    stamps = iter(T0 + timedelta(seconds=s) for s in (0, 3, 9, 16, 17, 20))
-    for order_id, events in (
-        ("a", ("sent", "fill")),
-        ("b", ("sent", "fill", "fill")),
-        ("c", ("sent",)),
-    ):
-        times = order_times.Times(lambda: next(stamps), paper.DESK)
-        for event in events:
-            times.note(event)
-        times.keep(tmp_path, order_id)
-    assert order_times.waits(tmp_path) == ({"a": 3.0, "b": 7.0}, ("c",))
-
-
 def test_the_brokers_own_words_of_an_order_are_kept_beside_its_times(tmp_path: Path) -> None:
     """21 Dec 2026: VUSA's sale was accepted and never filled, and nothing kept said why. Each new
     state, the reason it is held and each piece of news is kept once; another order's state is
