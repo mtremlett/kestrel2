@@ -1,0 +1,60 @@
+card = "../kaufman/kaufman_high_low_ma_band.toml"
+card_sha256 = "1bc5fda5719ee6ef30847548065fb218ee55a23fd6693ab76b716359d81f987a"
+# Kaufman's averages of the highs and of the lows, PDF pages 300 and 301: "Long positions are
+# entered when today's high crosses the average of the highs and short sales when today's lows
+# cross the average of the lows." Today is left out of both, as page 303 says: "be sure to use
+# yesterday's trend calculations with today's prices". A price that only meets an average does
+# nothing. Forty days is one of the five lengths he printed in Table 8.5, which tests the S&P 500:
+# we pick it. Ours, not his: SPY for his S&P futures; a high standing over the average counts as
+# crossing it; filled at the next open, where he trades inside the day; long or cash, his short
+# side only a sale; prices as traded; no stop but the exit.
+variant = "our SPY form of Kaufman's 40 day average of highs in, of lows out, long only, next open"
+copies = "near: the forty-day and Turtle rows, which read the highest high and not the average"
+lines = ["SPY"]
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "high_over_average_high"
+exit = "low_under_average_low"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { n = 40 }, exit = { n = 40 } }
+
+[[cases]] # the page: over the average of the 40 highs buys; under that of the lows sells
+before = { bars = 40, close = 100, beyond = 1 }
+bars = [[101.01,99,100],[101,99,100],[101,98.99,100]]
+wants = [1, 1, 0]
+
+[[cases]] # ours: a high that only meets 101 buys nothing
+before = { bars = 40, close = 100, beyond = 1 }
+bars = [[101,99,100]]
+wants = [0]
+
+[[cases]] # ours: with only 39 days before it, nothing
+before = { bars = 39, close = 100, beyond = 1 }
+bars = [[101.01,99,100]]
+wants = [0]
+
+[[cases]] # ours: a low of 95 forty days back still holds the average low at 98.9
+before = { bars = 1, close = 100, beyond = 1 }
+bars = [[101,95,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],
+    [101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],
+    [101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],
+    [101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],
+    [101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],
+    [101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101.01,99,100],
+    [101,98.95,100]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1]
+
+[[cases]] # ours: forty-one days back it is forgotten, and 98.95 sells
+before = { bars = 1, close = 100, beyond = 1 }
+bars = [[101,95,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],
+    [101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],
+    [101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],
+    [101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],
+    [101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],
+    [101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],[101,99,100],
+    [101.01,99,100],[101,98.95,100]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
