@@ -269,7 +269,11 @@ def test_a_dear_zoo_buy_is_judged_by_the_zoo_day_and_its_total_never_passes_the_
         bar_rounds._order(desk, ZOO_DAY, buy, YARDSTICK, "1-zoo_flip-VUAG-0805B", dear, {}), Order
     )
     monkeypatch.setattr(intraday, "ZOO_RULES", {"zoo_flip": _Flip})
-    monkeypatch.setattr(bar_rounds, "_latest", lambda *_: {"VUAG": [Mock(close=dear)]})
+    monkeypatch.setattr(
+        bar_rounds,
+        "_latest",
+        lambda *_: {"VUAG": [Mock(close=dear, start=at - timedelta(minutes=5))]},
+    )
     monkeypatch.setattr(intraday, "today", lambda *_: [buy])
     monkeypatch.setattr(day, "_zoo_full", lambda *_: "over the zoo's pounds")
     sent = Mock()
@@ -285,7 +289,7 @@ def test_rounds_send_the_cap_each_round_until_all_twenty_are_sent_at_any_cap(
     desk, at = replace(_desk(tmp_path)[0], zoo=True), venues.hours("LSE", MON.date()).open
     lines = tuple(replace(YARDSTICK, symbol=f"Z{i}") for i in range(20))
     placed: list[str] = []  # R-RUNNER-507: 20 zoo buys at one bar, each waiting up to 120 s
-    candle = Mock(close=Decimal(40))
+    candle = Mock(close=Decimal(40), start=at - timedelta(minutes=5))
     monkeypatch.setattr(intraday, "ZOO_RULES", {"zoo_flip": _Flip})
     monkeypatch.setattr(intraday, "zoo_lines", lambda: lines)
     monkeypatch.setattr(bar_rounds, "_latest", lambda *_: {ln.symbol: [candle] for ln in lines})
@@ -336,7 +340,7 @@ def test_an_intraday_buy_on_a_line_with_no_rate_today_is_refused_by_name_and_the
     buys = [intraday.IntradayDecision("zoo_flip", s, at, Action.BUY) for s in ("Z", "VUAG")]
     monkeypatch.setattr(intraday, "ZOO_RULES", {"zoo_flip": _Flip})
     monkeypatch.setattr(intraday, "zoo_lines", lambda: (usd, YARDSTICK))
-    bar = [Mock(close=Decimal(40))]
+    bar = [Mock(close=Decimal(40), start=at - timedelta(minutes=5))]
     monkeypatch.setattr(bar_rounds, "_latest", lambda *_: dict.fromkeys(("Z", "VUAG"), bar))
     monkeypatch.setattr(intraday, "today", lambda *_: buys)
     monkeypatch.setattr(day, "_send", sent)

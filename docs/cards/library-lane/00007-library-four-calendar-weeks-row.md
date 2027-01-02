@@ -1,0 +1,13 @@
+- [ ] **SPY bought over the high of the four calendar weeks before and sold under their low becomes a ladder row** Part of RB-1267, his order O949; the plan page's order of work, item 4, library rows, coded and unit-tested only. It can start now. Called by: lab.card_rows
+  Must be true: Donchian's 4-Week Rule as Kaufman prints it, page 216 of the PDF: go long "when the current price exceeds the highs of the previous four calendar weeks" and liquidate longs "when the current price falls below the lows of the previous four calendar weeks". The four are the whole weeks before this one, Monday to Sunday: this week's own earlier days are left out, and a week with a holiday is a week still. A price that only meets the old one does nothing. Ours, and the row says so: SPY, for he names futures; the next open, where he trades inside the day; long or cash; prices as traded; no stop but the exit. One setting, one counted try. Near kin: the forty-day and Turtle rows, which count days.
+  The sheet kaufman/kaufman_four_week_rule.toml, its digest e0fa158b6c11542ae6b80033cb345e344d531787f381765d8d4d0d78f7695b09, read against its page on 2 Jan 2027 and found faithful. It is outside this repository, so all a builder needs is here. New, in one file of parts found by itself once registered: the entry and the exit. Beware: a row's warm-up is the sum of its whole numbers, so a length of 4 would warm it for four sessions; give the length in calendar days, 28.
+  The row lands with its known-answer cases. Its ladder answer waits for the hold of O953 to be lifted and a seat to freeze the row. The builder starts no ladder run, reads no result, and changes no rung, mark or ladder rule.
+  Seen failing: 2 Jan 2027, on main: no row of this sheet exists, so the named test fails saying so.
+  Measured on main: 0 of its rows stand at b4562181b.
+  Done when: the test works these by hand: after four weeks of 50 and 45, a high of 50.1 buys and a low of 44.9 sells; a high of 50, or one before the fourth week ends, does nothing; a low this week does not move the line; a high of 60 in the first week counts all the fifth and is forgotten in the sixth.
+  {id: library-four-calendar-weeks-row; outcome: ag; goal: AG; files: lab/block_own_calendar_weeks.py, lab/cards/kaufman_four_week_rule.toml, manifest/library.toml, tests/unit/test_lab_row_library_four_weeks.py; evidence: his-2027-01-01; check: tests/unit/test_lab_row_library_four_weeks.py::test_spy_is_bought_over_four_calendar_weeks_high_and_sold_under_their_low;
+      row: RB-1267;
+      priority: normal;
+      risk: code;
+      size: M;
+      model: sonnet}

@@ -409,7 +409,7 @@ def _apart(
     is on (_zoo), then each INCUBATE rule handed, on its own book line (incubation.trade), then the
     judged strategies' tickets handed, with their live prices' ages (tickets.trade)."""
     if zoo:
-        _zoo(root, broker, *told, due, archive, rates, sent, market)
+        _zoo(root, broker, *told, due, archive, rates, sent, board[1].capital, market)
     else:
         _stand_down_zoo(root, broker, told, archive, sent)
     incubation.trade(root, broker, told, due, archive, rates, sent, incubating, board[1], market)

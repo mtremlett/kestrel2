@@ -22,7 +22,7 @@ from desk.day_send import _answer, _holders, _send, refusal, sold_refusal
 from desk.halt import Blocker
 from desk.lines import TRADED, Line
 from desk.orders import Order, Refused, Sale, Settings, order_id_of, size, traded_value
-from desk.risk import Restart, Standing
+from desk.risk import Exposure, Restart, Standing
 from desk.store import Bar
 from desk.strategy import Action, Decision, Rule
 
@@ -141,6 +141,9 @@ def trade(
     (sent), under the round's one cap. room: the desk's pot, for a big fall (back)."""
     by_symbol = trend.by_symbol(archive, market)
     back = cache(partial(day_parts.restart, root, room, told[0], by_symbol))
+    watch = partial(day_parts._watch, root, archive, rates)
+    pot = replace(SMALL, market_capital=room.capital)
+    buy = partial(_bought, root, broker, told)
     for mine in rules:
         for symbol in sorted(mine.symbols & due.keys()):
             line, held = due[symbol], book.positions(root)
@@ -160,9 +163,7 @@ def trade(
                 answer = _barred(own)
             else:
                 price = archive[line][-1].close, rates[line.currency]
-                answer = _bought(
-                    root, broker, told, d, line, price, sent, archive[line], by_symbol, back
-                )
+                answer = buy(d, line, price, sent, archive[line], by_symbol, back, watch, pot)
             book.chain(root, made, answer)
             sent.append(_answer(root, told[0], answer))
 
@@ -178,11 +179,14 @@ def _bought(
     bars: Sequence[Bar],
     by_symbol: Mapping[str, Sequence[Bar]],
     back: Callable[[], Restart | str | None],
+    watch: Callable[[str], tuple[Exposure, dict[str, tuple[float, ...]]]],
+    pot: Settings,
 ) -> book.Sent:
     """An incubating rule's buy at the line's last close: refused as the desk's own buy is (a line
     held, parked, sold this morning, or against the trend or market filters), sized by buy, and
-    sent through the one gate at SMALL under its own standing (none of the desk's loss, only
-    its new lines). After a big fall it waits for his restart rule, as the desk's buys do."""
+    sent through the one gate at pot (SMALL, capped by the desk's share) under its own standing
+    (none of the desk's loss, only its new lines), given watch's pounds and moves and its close's
+    age. After a big fall it waits for his restart rule, as the desk's buys do."""
     (day, tell), name = told, order_id_of(replace(d, strategy=INC + d.strategy))
     no = refusal(root, name, line, book.positions(root), bars, by_symbol)
     if no := no or sold_refusal(root, name, d.symbol, day, ("zoo", "inc", "desk")):
@@ -194,5 +198,7 @@ def _bought(
     if isinstance(again := back(), str):
         return book.Sent(name, 0, f"{name}: no buy after a big fall, {again}", Blocker.GATE)
     stands = replace(standing(root, day), restart=again)
-    limits = stands, None, None, round_, traded_value(bars, price[1])
-    return _send(root, broker, order, SMALL, tell, *limits)
+    pounds, moves = watch(d.symbol)
+    order = replace(order, aged=day_parts.closed_age(line, bars[-1].day, day))
+    limits = stands, pounds, moves, round_, traded_value(bars, price[1])
+    return _send(root, broker, order, pot, tell, *limits)

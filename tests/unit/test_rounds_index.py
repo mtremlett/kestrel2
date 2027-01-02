@@ -88,7 +88,7 @@ def test_every_buyer_of_a_round_made_again_reads_the_index_it_is_handed(
     market = {"ISF": tuple(Bar(TUE, c, c, c, c, 1) for c in closes)}
     broker, sent, rates = Pretend(BARS, {}), list[book.Sent](), {"GBP": Decimal(1)}
     broker.open(TUE)
-    day_zoo._zoo(tmp_path, broker, TUE, None, {"A": A}, BARS, rates, sent, market)
+    day_zoo._zoo(tmp_path, broker, TUE, None, {"A": A}, BARS, rates, sent, Decimal(10_000), market)
     ((zoo, filled, why),) = [(s.order_id, s.filled, str(s.reason)) for s in sent]
     assert (zoo, filled) == ("20251111-zoo_in-A", 0)
     assert "ISF, the LSE index line, closed under" in why
