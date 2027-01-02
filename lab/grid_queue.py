@@ -20,12 +20,15 @@ is not opened again while all stand and the list holds its finds.
 After `JUDGE_STRETCH` a call opens no further file, ends well and says how many are left: files
 never judged or changed since go first, and each call starts past the file the last reached.
 A line's prices are read once a call.
+A file headed for other prices of its line is passed over and said, never refused: it stays as it
+is, its tries counted, until the grind sets it by and searches the line again (`grind`).
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -233,14 +236,26 @@ def _judge_new(
     total: Callable[[], int],
 ) -> None:
     """Judge a file unless it, what it is judged on and its finds on the list all stand as noted;
-    a file judged is noted, a refused one never."""
+    a file judged is noted, one refused or passed over as for earlier prices never."""
     stamp = _stamp(file, judged_on)
     if note and note[0] == stamp and _all_listed(note, listed):
+        return
+    if bars and _for_earlier_prices(file, judged_on.split()[0]):  # no bars: cannot be told
+        sys.stdout.write(f"passed over {file.name}: written for earlier prices\n")
         return
     finds = _judge_file(file, line, bars, path, timeframe, total)
     done = [file.name, stamp, [_row_of(f) for f in finds]]
     with _record(path).open("a", encoding="utf-8") as notes:
         notes.write(f"\n{json.dumps(done)}\n")  # its own line, past a torn one
+
+
+def _for_earlier_prices(file: Path, digest: str) -> bool:
+    """Whether the file is headed as the grind heads one of its family, but for other prices than
+    those of `digest`. A head of any other shape is not told apart from damage, so it is judged."""
+    if (head := next(grid_search.whole_lines(file), None)) is None:
+        return False
+    family, key = file.stem.split("-")[0], str(json.loads(head))
+    return key != f"{family} {digest}" and bool(re.fullmatch(f"{family} [0-9a-f]{{64}}", key))
 
 
 def _stamp(file: Path, judged_on: str) -> str:
