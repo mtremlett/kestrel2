@@ -120,9 +120,9 @@ def _unready(root: Path, day: date) -> str | None:
 
 
 def _unpriced(root: Path, day: date) -> str | None:
-    """Why the tickets' loss cannot be judged (RB-1005): the week's newest record lacks it."""
-    week = day.isocalendar()[:2]
-    kept = [r for r in day_parts.records(root) if r.day < day and r.day.isocalendar()[:2] == week]
+    """Why the tickets' loss cannot be judged (RB-1005): the newest record kept before the day
+    has neither its whole profit nor the tickets' side, whatever week it is in."""
+    kept = [r for r in day_parts.records(root) if r.day < day]
     if kept and kept[-1].profit is None and kept[-1].inc is None:
         return f"the record of {kept[-1].day} has no profit for the tickets' side"
     return None
