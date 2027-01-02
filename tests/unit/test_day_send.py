@@ -29,7 +29,7 @@ from desk import (
 from desk.broker import Pretend
 from desk.halt import Blocker
 from desk.lines import LINES, TRADED, YARDSTICK
-from desk.orders import REAL_MONEY_LINES, Order, Refused, Settings, gate, order_id_of
+from desk.orders import REAL_MONEY_LINES, ZOO_DAY, Order, Refused, Settings, gate, order_id_of
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
@@ -213,7 +213,8 @@ def test_every_refusal_of_a_buy_is_said_alike_by_the_daily_the_zoo_and_the_five_
                      lambda _: ({}, {}), bars=by_symbol["VUAG"])  # fmt: skip
     zd = Decision("zoo_flip", "VUAG", today, Action.BUY)
     zoo = day_zoo._zoo_buy(tmp_path, Pretend({}, {}), zd, line, price, by_symbol["VUAG"], today,
-                           None, [], {"GBP": Decimal(1)}, by_symbol)  # fmt: skip
+                           None, [], {"GBP": Decimal(1)}, by_symbol, lambda _: ({}, {}),
+                           replace(ZOO_DAY, market_capital=desk.room.capital))  # fmt: skip
     at = venues.hours("LSE", today).open
     buy = intraday.IntradayDecision("flip", "VUAG", at, Action.BUY)
     five = bar_rounds._order(

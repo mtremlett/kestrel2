@@ -53,7 +53,17 @@ def test_a_zoo_sale_of_a_line_the_desk_holds_sells_only_the_zoos_share(
             assert book.send(root, broker, order, room).filled == shares
         broker.open(TUE)
         if n == 0:  #: the zoo rule's own sale
-            day_zoo._zoo(root, broker, TUE, None, {"A": LINE}, BARS, {"GBP": Decimal(1)}, sent)
+            day_zoo._zoo(
+                root,
+                broker,
+                TUE,
+                None,
+                {"A": LINE},
+                BARS,
+                {"GBP": Decimal(1)},
+                sent,
+                Decimal(10_000),
+            )
         else:  #: a desk rule's buy of A, which the desk holds
             wanted = [Decision("desk", "A", TUE, Action.BUY)]
             day_zoo._yields(root, broker, ZOO_DAY, (TUE, None), wanted, BARS, sent)
@@ -78,7 +88,9 @@ def test_a_zoo_sale_of_its_share_beside_the_desks_leaves_the_desks_stop_on_its_o
         order = Order(f"20251110-{oid}-A", LINE, shares, *map(Decimal, (50, 1, 45)))
         assert book.send(tmp_path, broker, order, room).filled == shares
     broker.open(TUE)
-    day_zoo._zoo(tmp_path, broker, TUE, None, {"A": LINE}, BARS, {"GBP": Decimal(1)}, sent)
+    day_zoo._zoo(
+        tmp_path, broker, TUE, None, {"A": LINE}, BARS, {"GBP": Decimal(1)}, sent, Decimal(10_000)
+    )
     assert [(s.order_id, s.filled) for s in sent] == [("20251111-zoo_out-A", 1)]
     assert (book.positions(tmp_path), broker.sides()) == ({"A": 24}, ((("A", 24),), ()))
     assert book.reconcile(tmp_path, broker) == ()
@@ -103,7 +115,7 @@ def test_a_zoo_line_its_ledger_holds_short_gets_no_zoo_order_and_is_named_once_w
     priced, _ = day._priced(
         tmp_path, [LINE, other], {"A": LINE, "B": other}, rates, TUE, bars, live
     )
-    day_zoo._zoo(tmp_path, broker, TUE, None, priced, bars, rates, sent)
+    day_zoo._zoo(tmp_path, broker, TUE, None, priced, bars, rates, sent, Decimal(10_000))
     assert [(s.order_id, s.filled) for s in sent] == [("20251111-zoo_in-B", 1)]
     assert (set(day.short(tmp_path)), broker.sides()) == ({"A"}, ((), (("B", 1),)))
     named = [b.order_id for x in halt.morning(tmp_path, TUE).values() for b in x]
@@ -130,7 +142,7 @@ def test_a_zoo_buy_of_a_line_the_desk_holds_is_judged_on_the_zoos_own_holding(
     desk = Order("20251110-desk-A", LINE, 10, *map(Decimal, (50, 1, 45)))
     assert book.send(tmp_path, broker, desk, room).filled == 10
     broker.open(TUE)
-    day_zoo._zoo(tmp_path, broker, TUE, None, {"A": LINE}, BARS, rates, sent)
+    day_zoo._zoo(tmp_path, broker, TUE, None, {"A": LINE}, BARS, rates, sent, Decimal(10_000))
     holders = [day._holders(tmp_path, side) for side in (book.Side.DESK, book.Side.ZOO)]
     newest = restop._newest(tmp_path)  #: each side's own stop moves by its own buy
     out = [Decision("desk", "A", TUE, Action.SELL)]
@@ -165,7 +177,8 @@ def test_the_zoos_pounds_price_its_lines_at_its_own_buy_never_the_desks(
         broker.open(on)
         order = Order(oid, a, 1, *map(Decimal, (price, 1, price - 1)))
         assert book.send(tmp_path, broker, order, Settings(Decimal(10_000))).filled == 1
-    day_zoo._zoo(tmp_path, broker, TUE, None, {"B": b}, bars, {"GBP": Decimal(1)}, sent)
+    rates = {"GBP": Decimal(1)}
+    day_zoo._zoo(tmp_path, broker, TUE, None, {"B": b}, bars, rates, sent, Decimal(100_000))
     assert [(s.order_id, s.filled) for s in sent] == [("20251111-zoo_in-B", 1)]
 
 
@@ -187,7 +200,9 @@ def test_a_zoo_holding_of_a_line_off_the_zoos_list_still_counts_in_its_pounds(
     for master in ((LINE, b), (b,)):
         monkeypatch.setattr(day_zoo, "POLLED_LINES", master)
         sent = list[book.Sent]()
-        day_zoo._zoo(tmp_path, broker, TUE, None, {"B": b}, bars, {"GBP": Decimal(1)}, sent)
+        day_zoo._zoo(
+            tmp_path, broker, TUE, None, {"B": b}, bars, {"GBP": Decimal(1)}, sent, Decimal(10_000)
+        )
         answers.append((sent[0].filled, sent[0].reason or ""))
     assert answers[0][0] == 0 and "over its" in answers[0][1]
     assert answers[1][0] == 0 and "master lacks A" in answers[1][1]
@@ -230,6 +245,8 @@ def test_a_zoo_buy_over_one_per_cent_of_what_its_line_trades_is_refused_at_the_g
     bars = {LINE: tuple(Bar(d, P, P, P, P, volume) for d in (MON, TUE))}
     broker, sent = Pretend(BARS, {}), list[book.Sent]()
     broker.open(TUE)
-    day_zoo._zoo(tmp_path, broker, TUE, None, {"A": LINE}, bars, {"GBP": Decimal(1)}, sent)
+    day_zoo._zoo(
+        tmp_path, broker, TUE, None, {"A": LINE}, bars, {"GBP": Decimal(1)}, sent, Decimal(10_000)
+    )
     (one,) = sent
     assert (one.filled, "1% of the" in str(one.reason)) == (filled, not filled)
