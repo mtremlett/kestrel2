@@ -1,4 +1,4 @@
-- [ ] **The search's daily line stops calling a setting that merely made money a find** Part of RB-829. A find is a setting with good neighbours that earns again on later days; the daily line gives that name to any line where one setting ended above nothing. Called by: lab.grind, the search job's own command.
+- [x] **The search's daily line stops calling a setting that merely made money a find** Part of RB-829. A find is a setting with good neighbours that earns again on later days; the daily line gives that name to any line where one setting ended above nothing. Called by: lab.grind, the search job's own command.
       Must be true: the daily line says how many lines have a setting earning above nothing after costs, and never calls them finds.
       Seen failing: 29 December, on one made-up line the daily line counts finds from a bare gain, with no neighbours and no later days looked at.
       Done when: on one made-up rising line the daily line counts 1 line with a setting above nothing and does not use the word finds for it.
