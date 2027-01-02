@@ -33,6 +33,16 @@ class _Memory:
     def held(self, symbol: str) -> int:
         return sum(f.quantity for f in self.fills if f.symbol == symbol)
 
+    def side_held(self, symbol: str) -> tuple[int, int]:
+        """The desk's shares of the line and the zoo's: a sale takes its own side's first."""
+        held = [0, 0]
+        for fill in (f for f in self.fills if f.symbol == symbol):
+            side = int(is_zoo(fill.order_id))
+            own = fill.quantity if fill.quantity > 0 else -min(held[side], -fill.quantity)
+            held[side] += own
+            held[1 - side] += fill.quantity - own
+        return held[0], held[1]
+
     def answer(self, order_id: str) -> Report:
         mine = tuple(f for f in self.fills if f.order_id == order_id)
         return Report(order_id, mine, self.orders[order_id])
@@ -54,8 +64,7 @@ def _replayed(path: Path) -> _Memory:
                 price, day = Decimal(kept["price"]), date.fromisoformat(kept["day"])
                 memory.fills.append(Fill(**{**kept, "price": price, "day": day}))
                 memory.costs[kept["execution_id"]] = Decimal(done["cost"])
-            if "stop" in done:
-                side, symbol, stop = done["stop"]
+            for side, symbol, stop in done.get("stops", ()):
                 if stop is None:
                     del memory.stops[side][symbol]
                 else:
@@ -98,15 +107,16 @@ class Shadow:
         if shares and price is not None and fx is not None:
             signed = -shares if sale else shares
             done |= self._fill(memory, order.order_id, order.line, signed, price, fx)
-            side = int(is_zoo(order.order_id))
-            stop, other = memory.stops[side].get(symbol), memory.stops[1 - side].get(symbol)
-            left = memory.held(symbol) + signed - (other[1] if other else 0)
+            side, held = int(is_zoo(order.order_id)), memory.side_held(symbol)
             if isinstance(order, Order):
-                done["stop"] = (side, symbol, (f"{order.order_id}-stop", left, order.stop))
-            elif stop is not None:
-                guarded = min(stop[1], left)
-                kept = (stop[0], guarded, stop[2]) if guarded > 0 else None
-                done["stop"] = (side, symbol, kept)
+                rests = (f"{order.order_id}-stop", held[side], order.stop)
+                done["stops"] = [(side, symbol, rests)]
+            else:  #: no side's stop may guard more than that side still holds
+                done["stops"] = [
+                    (i, symbol, (stop[0], held[i], stop[2]) if held[i] else None)
+                    for i, stops in enumerate(memory.stops)
+                    if (stop := stops.get(symbol)) and stop[1] > held[i]
+                ]
         _journal(self._path, **done)
         return _replayed(self._path).answer(order.order_id)
 
@@ -123,16 +133,17 @@ class Shadow:
                 elif price <= level:
                     memory = _replayed(self._path)  #: the next fill takes the next execution id
                     sold = self._fill(memory, stop_id, line, -shares, price, fx)
-                    _journal(self._path, **sold, stop=(side, symbol, None))
+                    _journal(self._path, **sold, stops=[(side, symbol, None)])
         return tuple(sorted(untested))
 
     def _fill(
         self, memory: _Memory, order_id: str, line: Line, quantity: int, price: Decimal, fx: Decimal
     ) -> dict[str, object]:
-        """The next fill and its cost, as the journal keeps them."""
+        """The next fill and its cost, as the journal keeps them, added to memory's fills."""
         execution = f"S{len(memory.fills) + 1:05}"
         day = self._clock().date()
         fill = Fill(execution, order_id, line.symbol, quantity, price, day)
+        memory.fills.append(fill)
         cost = charges(line, leg_of(order_id, quantity), abs(quantity), price, fx).total
         return {"fill": asdict(fill), "cost": cost}
 
@@ -176,10 +187,10 @@ class Shadow:
         if symbol not in stops:
             raise ValueError(f"{symbol}: no stop rests to be moved")
         stop_id, shares, _ = stops[symbol]
-        _journal(self._path, stop=(int(zoo), symbol, (stop_id, shares, level)))
+        _journal(self._path, stops=[(int(zoo), symbol, (stop_id, shares, level))])
 
     def cancel_stop(self, symbol: str, zoo: bool = False) -> None:
         """Take one side's resting stop off the line."""
         if symbol not in _replayed(self._path).stops[zoo]:
             raise ValueError(f"{symbol}: no stop rests to be cancelled")
-        _journal(self._path, stop=(int(zoo), symbol, None))
+        _journal(self._path, stops=[(int(zoo), symbol, None)])

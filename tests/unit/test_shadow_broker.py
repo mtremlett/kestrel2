@@ -100,6 +100,26 @@ def test_the_shadow_desks_broker_fills_rests_stops_remembers_and_reaches_no_brok
     assert made().place(low).fills == ()
     assert made().place(Sale("l2", vusa, 5, limit=Decimal("101"))).fills == ()
 
+    made().place(Sale("s4", vusa, 5))
+    for many, left in ((15, ()), (12, (("VUSA", 3),))):  # a desk sale that eats the zoo's shares
+        made().place(Order("b5", vusa, 10, Decimal("99"), Decimal("1"), Decimal("90")))
+        made().place(
+            Order("20261224-zoo_a-VUSA", vusa, 5, Decimal("99"), Decimal("1"), Decimal("90"))
+        )
+        made().place(Sale("s5", vusa, many))
+        assert made().stops() == left and made().holdings() == left
+    made().place(Sale("20261224-zoo_s-VUSA", vusa, 3))
+
+    made().place(Order("b6", vusa, 5, Decimal("99"), Decimal("1"), Decimal("90")))
+    made().cancel_stop("VUSA")
+    made().place(Order("20261224-zoo_b-VUSA", vusa, 3, Decimal("99"), Decimal("1"), Decimal("90")))
+    assert made().sides() == ((), (("VUSA", 3),))  # never the desk's unstopped five
+    made().place(Sale("s6", vusa, 5))
+    prices["VUSA"] = Decimal("89")
+    made().look()
+    assert made().holdings() == () and made().stops() == ()
+    prices["VUSA"] = Decimal("100")
+
     del prices["VUSA"]
     unfilled = made().place(Order("b4", vusa, 5, Decimal("99"), Decimal("1"), Decimal("90")))
     assert unfilled.fills == () and unfilled.reason
