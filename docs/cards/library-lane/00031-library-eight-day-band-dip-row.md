@@ -1,0 +1,13 @@
+- [ ] **SPY bought under its eight day Bollinger band, and sold over the upper one, becomes a ladder row that adds no code** Part of RB-1267, his order O949; the plan page's order of work, item 4, library rows, coded and unit-tested only. The lab's code is at its line limit, and this row needs none of it: every part is on main. It can start now. Called by: lab.card_rows
+  Must be true: the Bollinger example on QuantifiedStrategies' page of oscillators: "a buy signal happens when the lower band is penetrated", and its chart is "8 days, one standard deviation for entry, and 1.8 standard deviations for exit". SPY and all three numbers are the page's. Ours, and the row says so: a close under the lower band buys and a close over the upper one sells; the average is the plain one and the deviation that of the whole eight closes, today's in both; on a band is not beyond it; the next open, for the page names no fill; long or cash; prices as traded; no stop but the exit. The page compares several lengths and calls six to ten days the best, so its numbers were chosen with the results in view, and the row says that too. One setting, one counted try.
+  The sheet QS-oscillating-indicators-5, its digest 71eef21547ad51fdcfb55bd2b39e7e3ce27e731bb2067e09ccdcd4f6c3cb0be7, read against the saved page on 2 Jan 2027: found faithful. It is in the strategy library's reversal shelf, outside this repository; all needed is here. On main: zscore_under, zscore_over, no_stop, no_filter. Nothing new is written but the row, its cases and its test. Tried that way on 2 Jan, the named test passes.
+  The row lands with its known-answer cases; its ladder answer waits for the hold of O953 to lift and a seat to freeze the row. The builder starts no ladder run and changes no rung, mark or ladder rule.
+  Seen failing: 2 Jan 2027, on main: no row of this sheet exists, so the named test fails saying so.
+  Measured on main: 0 of its rows stand at ef7681439.
+  Done when: the test works these by hand: after closes of 99 and 101 by turns, a close on the band buys nothing and one a tenth under it buys, which neither seven nor nine days would do; seven known days are too few and eight are enough; a close 1.75 deviations over the average, well past the middle, holds, and one 1.81 over sells; closes that never move buy nothing.
+  {id: library-eight-day-band-dip-row; outcome: ag; goal: AG; files: lab/cards/QS-oscillating-indicators-5.toml, tests/unit/test_lab_row_library_qs_eight_day_band.py; evidence: his-2027-01-01; check: tests/unit/test_lab_row_library_qs_eight_day_band.py::test_spy_is_bought_under_its_eight_day_band_and_sold_over_the_upper_one;
+      priority: normal;
+      risk: code;
+      size: S;
+      model: sonnet;
+      row: RB-1267}

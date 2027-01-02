@@ -3,10 +3,11 @@
 list's, today the plain four-line holding alone, its gain of each day as its replay kept it. Beside
 them stand the market, the desk's yardstick, and cash, the board's sterling cash fund, both with
 their dividends in, by the same sealed door: each
-move runs from the day kept before, the first from the first day held, so a session the holding
-missed is in the next move, and no cost is taken from it, the harder test. The early days, which
-weigh the books, are the first half, fixed here before any answer is seen. A file is kept once: one
-that differs is told, never written over. A list, a day or a price it lacks is refused by name.
+move runs from the day kept before, the first from the first day held, each gain's day named,
+so a session the holding missed is in the next move, and no cost is taken from it, the harder test.
+The early days, which weigh the books, are the first half, fixed here before any answer is seen.
+A file is kept once: one that differs is told, never written over. A list, a day or a price it
+lacks is refused by name.
 It freezes no list and judges nothing."""
 
 from __future__ import annotations
@@ -80,6 +81,7 @@ def main(argv: Sequence[str], door: Door | None = None) -> int:
     cash = _moves(door, STERLING_CASH, [first, *gains])
     books = {BALANCED_WORD: list(gains.values())}
     said = {"insample": len(market) // 2, "market": market, "cash": cash, "books": books}
+    said["days"] = list(gains)
     return _keep_days(home / POT_FILES[times], said | {"times_true_costs": times})
 
 
