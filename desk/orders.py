@@ -143,8 +143,10 @@ BUY_LIMITS: dict[str, tuple[str, ...]] = {
     "_liquid": ("liquidity",),
     "_within_open_risk": ("open risk",),
 }
-#: the three of those limits the night's promises judge (simcity._cost_and_limits), in words
-PROMISES_JUDGE = frozenset({"loss limits", "room", "open risk"})
+#: those of them a promise judges on the days a night lives: in simcity._cost_and_limits, the
+#: lines held and entered in simcity_world's each day, and the broker never short (simcity)
+PROMISES_JUDGE = frozenset({"loss limits", "room", "open risk", "lines held", "new lines a day"})
+PROMISES_JUDGE |= {"sales past the shares held"}
 UNJUDGED_HEAD = "Limits of the buy gate no promise of this night judges: "
 
 

@@ -11,8 +11,10 @@ from test_simcitycmd import NOW, saved  # noqa: F401 - the rehearsal lines stand
 
 from desk import orders, orders_parts2, simcity, simcitycmd
 
-#: what the night's own promises judge of a buy (simcity._cost_and_limits), so never named
-JUDGED = {"loss limits", "room", "open risk"}
+#: what the night's own promises judge on the days it lives, so never named: its reckoning of the
+#: buys, its count each day of the lines held and entered, and the broker never short
+JUDGED = {"loss limits", "room", "open risk", "lines held", "new lines a day"}
+JUDGED |= {"sales past the shares held"}
 TOLD = "Limits of the buy gate no promise of this night judges: "
 
 
@@ -49,7 +51,7 @@ def test_orders_buy_limits_name_every_refusal_of_the_buy_gate(
     assert {name: len(words) for name, words in told.items()} == want
     said = [words for each in told.values() for words in each]
     assert all(words.strip() and "," not in words for words in said), said
-    assert {*JUDGED, "lines held", "correlation", "liquidity"} <= set(said), said
+    assert {*JUDGED, "correlation", "liquidity"} <= set(said), said
     for part in ("new lines", "buys a line"):
         assert any(part in words for words in said), part
 
