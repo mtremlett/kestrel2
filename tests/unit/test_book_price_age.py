@@ -75,7 +75,8 @@ def test_book_refuses_the_desks_buy_whose_price_age_is_not_given_and_every_buyer
     assert f"{EVE:%Y%m%d}-rsi2-VUAG" in str(untold.reason), untold
     assert _handed(tmp_path / "told", "rsi2", FIVE)[0].filled == 10
     for name in ("zoo_x", "inc_x"):
-        assert _handed(tmp_path / name, name, None)[0].filled == 10, f"{name} goes as today"
+        untold, reached = _handed(tmp_path / name, name, None)
+        assert reached == () and SAID in str(untold.reason), f"{name} went untold: {untold}"
 
     buy = Decision("rsi2_pullback", "IITU", EVE, Action.BUY)
     monkeypatch.setattr(day, "_decide", lambda *_: (buy,))
